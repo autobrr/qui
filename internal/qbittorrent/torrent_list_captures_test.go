@@ -169,7 +169,7 @@ func TestStatusRuleMatchesQBittorrent(t *testing.T) {
 			def, known := lookupStatus(status)
 			for state, verdict := range states {
 				qui := "no"
-				if known && def.matches(&qbt.Torrent{State: qbt.TorrentState(state)}, nil) {
+				if known && def.matches(&qbt.Torrent{State: qbt.TorrentState(state)}, nil, nil) {
 					qui = "yes"
 				}
 				if qui == verdict {

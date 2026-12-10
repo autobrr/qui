@@ -863,6 +863,32 @@
       "openInstance8": "Instanz 8 öffnen",
       "openInstance9": "Instanz 9 öffnen",
       "openUnified": "Vereinheitlicht öffnen"
+    },
+    "keys": {
+      "ctrl": "Strg",
+      "alt": "Alt",
+      "shift": "Umschalt",
+      "meta": "Meta",
+      "enter": "Eingabe",
+      "backspace": "Rücktaste",
+      "escape": "Esc",
+      "delete": "Entf",
+      "insert": "Einfg",
+      "space": "Leertaste",
+      "tab": "Tab",
+      "arrowUp": "Pfeil hoch",
+      "arrowDown": "Pfeil runter",
+      "arrowLeft": "Pfeil links",
+      "arrowRight": "Pfeil rechts",
+      "home": "Pos1",
+      "end": "Ende",
+      "pageUp": "Bild hoch",
+      "pageDown": "Bild runter",
+      "clear": "Löschen",
+      "contextMenu": "Menü",
+      "help": "Hilfe",
+      "pause": "Pause",
+      "printScreen": "Druck"
     }
   }
 }

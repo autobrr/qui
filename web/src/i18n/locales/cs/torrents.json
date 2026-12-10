@@ -1139,7 +1139,8 @@
       "unregistered": "Neregistrované",
       "trackerDown": "Tracker je nedostupný",
       "crossSeeds": "Křížové sdílení",
-      "trackerError": "Chyba trackeru"
+      "trackerError": "Chyba trackeru",
+      "scheduledDelete": "Naplánované smazání"
     },
     "showEmptyCount_one": "Zobrazit {{count}} prázdnou",
     "showEmptyCount_few": "Zobrazit {{count}} prázdné",

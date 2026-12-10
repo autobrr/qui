@@ -1052,7 +1052,8 @@
       "unregistered": "Unregistered",
       "trackerDown": "Tracker Down",
       "crossSeeds": "Cross Seeds",
-      "trackerError": "Tracker Error"
+      "trackerError": "Tracker Error",
+      "scheduledDelete": "Scheduled delete"
     },
     "showEmptyCount_one": "Show {{count}} empty",
     "showEmptyCount_other": "Show {{count}} empty",

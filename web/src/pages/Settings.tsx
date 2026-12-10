@@ -12,6 +12,7 @@ import { ClientApiKeysManager } from "@/components/settings/ClientApiKeysManager
 import { ApplicationInfoPanel } from "@/components/settings/ApplicationSettings"
 import { GazelleSettingsCard } from "@/components/settings/GazelleSettingsCard"
 import { InstancesManager } from "@/components/settings/InstancesSettings"
+import { KeyboardShortcutsSettings } from "@/components/settings/KeyboardShortcutsSettings"
 import { prefetchSettingsSection } from "@/components/settings/settings-prefetch"
 import { applicationInfoQuery } from "@/components/settings/settings-queries"
 import { DEFAULT_SETTINGS_TAB, SETTINGS_NAV_GROUPS, type SettingsTab } from "@/components/settings/tabs"
@@ -139,6 +140,10 @@ export function Settings({ search, onSearchChange, tabHref }: SettingsProps) {
 
           {activeTab === "display-profiles" && (
             <DisplayProfilesSettings />
+          )}
+
+          {activeTab === "keyboard-shortcuts" && (
+            <KeyboardShortcutsSettings />
           )}
 
           {activeTab === "statistics" && (

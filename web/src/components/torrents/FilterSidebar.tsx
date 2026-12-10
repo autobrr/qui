@@ -23,6 +23,7 @@ import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
 
 import { useDebounce } from "@/hooks/useDebounce"
+import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useSubcategoriesEnabled } from "@/hooks/usePreferenceValues"
 import { useInstances } from "@/hooks/useInstances"
@@ -45,6 +46,7 @@ import { useVirtualizer } from "@tanstack/react-virtual"
 import {
   AlertCircle,
   CheckCircle2,
+  Clock,
   Download,
   GitBranch,
   Info,
@@ -70,6 +72,7 @@ import {
   TagItemContextMenu,
   TrackerItemContextMenu
 } from "./filter-sidebar/FilterItemContextMenus"
+import { SCHEDULED_DELETE_STATUS } from "./filter-sidebar/metadata"
 import { useCategoryExpansion } from "./filter-sidebar/useCategoryExpansion"
 import { useFilterItemManagement } from "./filter-sidebar/useFilterItemManagement"
 import { FilterViewsSection } from "./FilterViewsSection"
@@ -141,6 +144,7 @@ const TORRENT_STATES: Array<{ value: string; labelKey: string; icon: LucideIcon 
   { value: "unregistered", labelKey: "filterSidebar.states.unregistered", icon: TRACKER_HEALTH_DISPLAY.unregistered.icon },
   { value: "tracker_down", labelKey: "filterSidebar.states.trackerDown", icon: TRACKER_HEALTH_DISPLAY.tracker_down.icon },
   { value: "tracker_error", labelKey: "filterSidebar.states.trackerError", icon: TRACKER_HEALTH_DISPLAY.tracker_error.icon },
+  { value: SCHEDULED_DELETE_STATUS, labelKey: "filterSidebar.states.scheduledDelete", icon: Clock },
   { value: "cross-seeds", labelKey: "filterSidebar.states.crossSeeds", icon: GitBranch },
 ]
 
@@ -225,10 +229,16 @@ const FilterSidebarComponent = ({
   const [showHiddenCategories, setShowHiddenCategories] = usePersistedShowEmptyState("categories", false)
   const [showHiddenTags, setShowHiddenTags] = usePersistedShowEmptyState("tags", false)
 
+  const scheduledDeleteOn = useExperimentalFeature("scheduledDelete")
+
   const visibleTorrentStates = useMemo(() => {
     let states = TORRENT_STATES
     if (!supportsTrackerHealth) {
       states = TORRENT_STATES.filter(state => !Object.hasOwn(TRACKER_HEALTH_DISPLAY, state.value))
+    }
+
+    if (!scheduledDeleteOn) {
+      states = states.filter(state => state.value !== SCHEDULED_DELETE_STATUS)
     }
 
     if (!selectedFilters.expr) {
@@ -236,7 +246,7 @@ const FilterSidebarComponent = ({
     }
 
     return states
-  }, [supportsTrackerHealth, selectedFilters.expr])
+  }, [supportsTrackerHealth, scheduledDeleteOn, selectedFilters.expr])
 
   const debouncedCategorySearch = useDebounce(categorySearch, 300)
   const debouncedTagSearch = useDebounce(tagSearch, 300)

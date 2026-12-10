@@ -2496,7 +2496,7 @@ paths:
           in: query
           schema:
             type: string
-            description: JSON object with filter criteria (`status`, `categories`, `tags`, `excludeTags`, `trackers`)
+            description: JSON object with filter criteria (`status`, `categories`, `tags`, `excludeTags`, `trackers`). While the Experimental feature scheduledDelete is on, the status `scheduled_delete` matches the torrents that have a Scheduled delete.
         - name: groupCopies
           in: query
           schema:
@@ -2543,6 +2543,15 @@ paths:
                   exprError:
                     type: string
                     description: The error of the Expression filter in `filters.expr` when it does not compile. The torrent list then has no rows. Absent when the filter compiles.
+                  counts:
+                    type: object
+                    description: The number of torrents for the entries of the filter sidebar, before the filters apply.
+                    properties:
+                      status:
+                        type: object
+                        description: The number of torrents for each status, keyed by status. `scheduled_delete` counts the torrents that have a Scheduled delete, and is present only while the Experimental feature scheduledDelete is on.
+                        additionalProperties:
+                          type: integer
     post:
       tags:
         - Torrents
@@ -16302,7 +16311,7 @@ components:
           type: array
           items:
             type: string
-          description: Filter by torrent status. A value is a status of qui, for example `seeding` or `completed`, or a qBittorrent state name such as `stalledUP`, in any letter case. A value that qui does not know gives no rows.
+          description: Filter by torrent status. A value is a status of qui, for example `seeding`, `completed`, or `scheduled_delete`, or a qBittorrent state name such as `stalledUP`, in any letter case. A value that qui does not know gives no rows.
         excludeStatus:
           type: array
           items:

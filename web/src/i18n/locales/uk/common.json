@@ -919,6 +919,32 @@
       "openInstance8": "Відкрити екземпляр 8",
       "openInstance9": "Відкрити екземпляр 9",
       "openUnified": "Відкрити Об'єднано"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "meta": "Meta",
+      "enter": "Enter",
+      "backspace": "Backspace",
+      "escape": "Esc",
+      "delete": "Delete",
+      "insert": "Insert",
+      "space": "Пробіл",
+      "tab": "Tab",
+      "arrowUp": "Стрілка вгору",
+      "arrowDown": "Стрілка вниз",
+      "arrowLeft": "Стрілка вліво",
+      "arrowRight": "Стрілка вправо",
+      "home": "Home",
+      "end": "End",
+      "pageUp": "Page Up",
+      "pageDown": "Page Down",
+      "clear": "Очистити",
+      "contextMenu": "Меню",
+      "help": "Довідка",
+      "pause": "Pause",
+      "printScreen": "Print Screen"
     }
   }
 }

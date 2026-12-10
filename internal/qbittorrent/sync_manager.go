@@ -1489,6 +1489,7 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 		} else {
 			counts = sm.calculateCountsFromTorrentsWithTrackers(ctx, client, allTorrents(), mainData, trackerHealthSupported, useSubcategories)
 		}
+		counts = sm.withScheduledDeleteCount(counts, instanceID, syncSnapshot)
 	}
 
 	var paginatedViews []TorrentView
@@ -3037,7 +3038,11 @@ func (sm *SyncManager) torrentListRuleFor(client *Client, filters FilterOptions,
 			}
 		}
 	}
-	return newTorrentListRule(filters, health, useSubcategories, trackers)
+	rule := newTorrentListRule(filters, health, useSubcategories, trackers)
+	if client != nil {
+		rule.scheduled = sm.scheduledDeletesOf(client.instanceID)
+	}
+	return rule
 }
 
 func (sm *SyncManager) trackerSources(client *Client, mainData *qbt.MainData) trackerSources {

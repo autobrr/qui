@@ -38,6 +38,7 @@ vi.mock("@/components/settings/NotificationsManager", () => ({ NotificationsMana
 vi.mock("@/components/settings/TimeLanguageSettings", () => ({ TimeLanguageSettings: () => <div data-testid="section-datetime" /> }))
 vi.mock("@/components/settings/SecuritySettings", () => ({ SecuritySettings: () => <div data-testid="section-security" /> }))
 vi.mock("@/components/display-profiles/DisplayProfilesSettings", () => ({ DisplayProfilesSettings: () => <div data-testid="section-display-profiles" /> }))
+vi.mock("@/components/settings/KeyboardShortcutsSettings", () => ({ KeyboardShortcutsSettings: () => <div data-testid="section-keyboard-shortcuts" /> }))
 vi.mock("@/components/settings/LogSettingsPanel", () => ({ LogSettingsPanel: () => <div data-testid="section-logs" /> }))
 vi.mock("@/components/settings/McpSettings", () => ({ McpSettings: () => <div data-testid="section-mcp" /> }))
 vi.mock("@/components/shares/ShareSettingsForm", () => ({ ShareSettingsForm: () => <div data-testid="section-shares" /> }))

@@ -15,6 +15,7 @@
     "notifications": "Notifications",
     "dateTime": "Time & language",
     "displayProfiles": "Display profiles",
+    "keyboardShortcuts": "Keyboard shortcuts",
     "statistics": "Statistics",
     "trackers": "Tracker customizations",
     "premiumThemes": "Themes",
@@ -35,6 +36,7 @@
       "application": "Version, updates, and server details",
       "dateTime": "Time zone, date format, and language",
       "displayProfiles": "Saved looks of the torrent list",
+      "keyboardShortcuts": "Set keys for pages and instances",
       "statistics": "What qui records and how long it keeps it",
       "trackers": "Rename trackers and merge their domains",
       "premiumThemes": "Themes, the theme menu, and your license",
@@ -1484,5 +1486,58 @@
     "toasts": {
       "saveFailed": "Could not save the MCP settings"
     }
+  },
+  "shortcuts": {
+    "groupDescriptions": {
+      "navigation": "Open a page from anywhere.",
+      "instances": "Open an instance, in sidebar order.",
+      "fixedKeys": "Built in. These keys cannot change."
+    },
+    "groups": {
+      "navigation": "Navigation",
+      "instances": "Instances",
+      "fixedKeys": "Fixed keys"
+    },
+    "fixedKeys": {
+      "openPalette": "Open the palette",
+      "focusSearch": "Focus the search field",
+      "selectAll": "Select all",
+      "moveRow": "Move one row",
+      "extendSelection": "Extend the selection",
+      "openDetails": "Open the details",
+      "escape": "Close the details, clear the ticks, or clear the search",
+      "scrollList": "Scroll the list"
+    },
+    "addFor": "Add shortcut for {{command}}",
+    "changeKey": "Change {{key}} for {{command}}",
+    "removeKey": "Remove {{key}}",
+    "recorderLabel": "Record shortcut for {{command}}",
+    "pressAKey": "Press a key…",
+    "browserReservedHint": "Keys that the browser or the system keeps, such as Ctrl+T, do not arrive here.",
+    "errors": {
+      "fixedKey": "{{key}} is a fixed key: {{action}}",
+      "takenBy": "{{key}} is already used by {{command}}",
+      "ime": "Turn the input method off to record a key",
+      "dead": "Dead keys combine with the next key, so they cannot be part of a Shortcut",
+      "altgr": "AltGr types characters, so it cannot be part of a Shortcut"
+    },
+    "inactiveReason": "Not active — {{command}} uses {{key}}",
+    "status": {
+      "started": "Recording shortcut for {{command}}. Press a key, or Escape to cancel.",
+      "recorded": "Recorded {{key}} for {{command}}.",
+      "cancelled": "Recording cancelled.",
+      "removed": "Removed {{key}} from {{command}}."
+    },
+    "description": "Open a group, then select a key to change it, or + to add one.",
+    "places": {
+      "everywhere": "Everywhere",
+      "torrentList": "Torrent list"
+    },
+    "openNamedInstance": "Open {{name}}",
+    "instanceSlot": "Instance {{number}}",
+    "noInstance": "No instance",
+    "noActiveInstances": "No active instances.",
+    "keyCount_one": "{{count}} key",
+    "keyCount_other": "{{count}} keys"
   }
 }

@@ -863,6 +863,32 @@
       "openInstance8": "Abrir instância 8",
       "openInstance9": "Abrir instância 9",
       "openUnified": "Abrir Unificado"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "meta": "Meta",
+      "enter": "Enter",
+      "backspace": "Backspace",
+      "escape": "Esc",
+      "delete": "Delete",
+      "insert": "Insert",
+      "space": "Espaço",
+      "tab": "Tab",
+      "arrowUp": "Seta para cima",
+      "arrowDown": "Seta para baixo",
+      "arrowLeft": "Seta para a esquerda",
+      "arrowRight": "Seta para a direita",
+      "home": "Home",
+      "end": "End",
+      "pageUp": "Page Up",
+      "pageDown": "Page Down",
+      "clear": "Limpar",
+      "contextMenu": "Menu",
+      "help": "Ajuda",
+      "pause": "Pause",
+      "printScreen": "Print Screen"
     }
   }
 }

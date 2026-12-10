@@ -842,6 +842,32 @@
       "openInstance8": "開啟實例 8",
       "openInstance9": "開啟實例 9",
       "openUnified": "開啟統一檢視"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "meta": "Meta",
+      "enter": "Enter",
+      "backspace": "Backspace",
+      "escape": "Esc",
+      "delete": "Delete",
+      "insert": "Insert",
+      "space": "空白鍵",
+      "tab": "Tab",
+      "arrowUp": "向上鍵",
+      "arrowDown": "向下鍵",
+      "arrowLeft": "向左鍵",
+      "arrowRight": "向右鍵",
+      "home": "Home",
+      "end": "End",
+      "pageUp": "Page Up",
+      "pageDown": "Page Down",
+      "clear": "清除",
+      "contextMenu": "選單鍵",
+      "help": "說明",
+      "pause": "Pause",
+      "printScreen": "Print Screen"
     }
   }
 }

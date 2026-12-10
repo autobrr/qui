@@ -15,6 +15,7 @@
     "notifications": "Notificações",
     "dateTime": "Data e Hora",
     "displayProfiles": "Perfis de exibição",
+    "keyboardShortcuts": "Atalhos de teclado",
     "statistics": "Estatísticas",
     "trackers": "Personalização de trackers",
     "premiumThemes": "Temas",
@@ -35,6 +36,7 @@
       "application": "Versão, atualizações e detalhes do servidor",
       "dateTime": "Fuso horário, formato de data e idioma",
       "displayProfiles": "Aparências salvas da lista de torrents",
+      "keyboardShortcuts": "Defina teclas para páginas e instâncias",
       "statistics": "O que o qui registra e por quanto tempo guarda",
       "trackers": "Renomeie trackers e una os domínios deles",
       "premiumThemes": "Temas, o menu de temas e sua licença",
@@ -1484,5 +1486,58 @@
     "toasts": {
       "saveFailed": "Não foi possível salvar as configurações de MCP"
     }
+  },
+  "shortcuts": {
+    "groupDescriptions": {
+      "navigation": "Abre uma página de qualquer lugar.",
+      "instances": "Abre uma instância, na ordem da barra lateral.",
+      "fixedKeys": "Integradas. Estas teclas não podem mudar."
+    },
+    "groups": {
+      "navigation": "Navegação",
+      "instances": "Instâncias",
+      "fixedKeys": "Teclas fixas"
+    },
+    "fixedKeys": {
+      "openPalette": "Abrir a paleta",
+      "focusSearch": "Focar o campo de busca",
+      "selectAll": "Selecionar tudo",
+      "moveRow": "Mover uma linha",
+      "extendSelection": "Estender a seleção",
+      "openDetails": "Abrir os detalhes",
+      "escape": "Fechar os detalhes, limpar a seleção ou limpar a busca",
+      "scrollList": "Rolar a lista"
+    },
+    "addFor": "Adicionar atalho para {{command}}",
+    "changeKey": "Alterar {{key}} para {{command}}",
+    "removeKey": "Remover {{key}}",
+    "recorderLabel": "Gravar atalho para {{command}}",
+    "pressAKey": "Pressione uma tecla…",
+    "browserReservedHint": "Teclas reservadas pelo navegador ou pelo sistema, como Ctrl+T, não chegam aqui.",
+    "errors": {
+      "fixedKey": "{{key}} é uma tecla fixa: {{action}}",
+      "takenBy": "{{key}} já está em uso por {{command}}",
+      "ime": "Desative o método de entrada para gravar uma tecla",
+      "dead": "Teclas mortas se combinam com a próxima tecla e não podem fazer parte de um atalho",
+      "altgr": "AltGr digita caracteres, portanto não pode fazer parte de um atalho"
+    },
+    "inactiveReason": "Inativo — {{command}} usa {{key}}",
+    "status": {
+      "started": "Gravando atalho para {{command}}. Pressione uma tecla ou Esc para cancelar.",
+      "recorded": "{{key}} gravado para {{command}}.",
+      "cancelled": "Gravação cancelada.",
+      "removed": "{{key}} removido de {{command}}."
+    },
+    "description": "Abra um grupo e selecione uma tecla para alterá-la, ou + para adicionar uma.",
+    "places": {
+      "everywhere": "Em qualquer lugar",
+      "torrentList": "Lista de torrents"
+    },
+    "openNamedInstance": "Abrir {{name}}",
+    "instanceSlot": "Instância {{number}}",
+    "noInstance": "Sem instância",
+    "noActiveInstances": "Nenhuma instância ativa.",
+    "keyCount_one": "{{count}} tecla",
+    "keyCount_other": "{{count}} teclas"
   }
 }

@@ -15,6 +15,7 @@
     "notifications": "알림",
     "dateTime": "시간 및 언어",
     "displayProfiles": "표시 프로필",
+    "keyboardShortcuts": "키보드 단축키",
     "statistics": "통계",
     "trackers": "트래커 사용자 지정",
     "premiumThemes": "테마",
@@ -35,6 +36,7 @@
       "application": "버전, 업데이트, 서버 정보",
       "dateTime": "시간대, 날짜 형식, 언어",
       "displayProfiles": "저장된 토렌트 목록 모양",
+      "keyboardShortcuts": "페이지와 인스턴스를 여는 키 설정",
       "statistics": "qui가 기록하는 내용과 보관 기간",
       "trackers": "트래커 이름 변경 및 도메인 병합",
       "premiumThemes": "테마, 테마 메뉴, 라이선스",
@@ -1472,5 +1474,57 @@
     "toasts": {
       "saveFailed": "MCP 설정을 저장하지 못했습니다"
     }
+  },
+  "shortcuts": {
+    "groupDescriptions": {
+      "navigation": "어디서나 페이지를 엽니다.",
+      "instances": "사이드바 순서대로 인스턴스를 엽니다.",
+      "fixedKeys": "기본 제공. 이 키는 변경할 수 없습니다."
+    },
+    "groups": {
+      "navigation": "탐색",
+      "instances": "인스턴스",
+      "fixedKeys": "고정 키"
+    },
+    "fixedKeys": {
+      "openPalette": "명령 팔레트 열기",
+      "focusSearch": "검색 필드로 포커스 이동",
+      "selectAll": "모두 선택",
+      "moveRow": "한 행 이동",
+      "extendSelection": "선택 영역 확장",
+      "openDetails": "세부 정보 열기",
+      "escape": "세부 정보 닫기, 선택 해제 또는 검색 지우기",
+      "scrollList": "목록 스크롤"
+    },
+    "addFor": "{{command}} 단축키 추가",
+    "changeKey": "{{command}}의 {{key}} 변경",
+    "removeKey": "{{key}} 제거",
+    "recorderLabel": "{{command}} 단축키 기록",
+    "pressAKey": "키를 누르세요…",
+    "browserReservedHint": "Ctrl+T처럼 브라우저나 시스템이 예약한 키는 여기에 전달되지 않습니다.",
+    "errors": {
+      "fixedKey": "{{key}}은(는) 고정 키입니다: {{action}}",
+      "takenBy": "{{key}}은(는) 이미 {{command}}에서 사용 중입니다",
+      "ime": "키를 기록하려면 입력기를 끄세요",
+      "dead": "데드 키는 다음 키와 조합되므로 단축키로 사용할 수 없습니다",
+      "altgr": "AltGr은 문자를 입력하므로 단축키에 포함할 수 없습니다"
+    },
+    "inactiveReason": "비활성 — {{command}}에서 {{key}} 사용 중",
+    "status": {
+      "started": "{{command}} 단축키를 기록하는 중입니다. 키를 누르거나 Esc를 눌러 취소하세요.",
+      "recorded": "{{command}}에 {{key}}을(를) 기록했습니다.",
+      "cancelled": "기록이 취소되었습니다.",
+      "removed": "{{command}}에서 {{key}}을(를) 제거했습니다."
+    },
+    "description": "그룹을 연 다음 키를 선택해 바꾸거나 +를 눌러 추가하세요.",
+    "places": {
+      "everywhere": "어디서나",
+      "torrentList": "토렌트 목록"
+    },
+    "openNamedInstance": "{{name}} 열기",
+    "instanceSlot": "인스턴스 {{number}}",
+    "noInstance": "인스턴스 없음",
+    "noActiveInstances": "활성 인스턴스가 없습니다.",
+    "keyCount_other": "{{count}}개 키"
   }
 }
