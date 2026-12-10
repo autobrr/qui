@@ -69,7 +69,10 @@ export function buildScheduleDeletePlan(
       torrent.scheduled_delete,
     ]))
     : undefined
-  const requests = deleteRequests(published, crossSeedTargets, deleteFiles).map(request => {
+  const planned = deleteRequests(published, crossSeedTargets, deleteFiles)
+  const undoByRequest = planned.map(request => selectedByKey ? resolveUndoEntries(request.editTargets, selectedByKey) : undefined)
+  const undoKnown = undoByRequest.every(entries => entries !== undefined)
+  const requests = planned.map((request, index) => {
     const body = {
       ...request.body,
       action: "scheduleDelete" as const,
@@ -77,7 +80,7 @@ export function buildScheduleDeletePlan(
       ratio: terms.ratio,
       blockCrossSeeds,
     }
-    const undo = selectedByKey ? resolveUndoEntries(request.editTargets, selectedByKey) : undefined
+    const undo = undoKnown ? undoByRequest[index] : undefined
     return { ...request, scope: requestInstanceId(published, body.targets), body, editId: beginTorrentEdit(request.editTargets, predictRowEdit(body)), undo }
   })
   return { requests, terms, deleteFiles, pageInstanceId: instanceId }

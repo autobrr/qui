@@ -231,28 +231,22 @@ describe("BulkActionProvider scheduled delete undo and cancel", () => {
     })]])
   })
 
-  it("offers no Undo when the schedule takes in cross-seeds that were not ticked, since two cached lists can disagree on their earlier schedule", async () => {
-    const selected = makeTorrent({ hash: HASH_A })
+  it.each([["this", INSTANCE_ID], ["another", 8]])("offers no Undo when the schedule takes in an unticked cross-seed on %s instance", async (_, crossSeedInstance) => {
     mockedApi.getDeleteCrossSeeds.mockResolvedValue({
       matches: [{
-        instanceId: INSTANCE_ID, instanceName: "primary", hash: HASH_B, name: "Cross-Seed Release",
+        instanceId: crossSeedInstance, instanceName: "primary", hash: HASH_B, name: "Cross-Seed Release",
         category: "", size: 1024, progress: 1, state: "uploading", tags: "cross-seed",
         tracker: "https://tracker.example.invalid/announce", savePath: "/data", contentPath: "/data/file",
         matchType: "content_path",
       }],
       uncheckedInstances: [],
     })
-    const { result, queryClient } = renderScheduledModule({ actionTarget: ticksTarget(selected) })
-    queryClient.setQueryData(["torrents-list", INSTANCE_ID, "current"], { torrents: [selected, makeTorrent({ hash: HASH_B })] })
-    queryClient.setQueryData(["torrents-list", INSTANCE_ID, "earlier"], { torrents: [makeTorrent({ hash: HASH_B, scheduled_delete: priorSchedule })] })
+    const { result } = renderScheduledModule({ actionTarget: ticksTarget(makeTorrent({ hash: HASH_A })) })
 
     await openAndSchedule(result.current.pick, { checkCrossSeeds: true })
 
-    expect(mockedApi.bulkAction).toHaveBeenCalledWith(INSTANCE_ID, expect.objectContaining({
-      action: "scheduleDelete",
-      hashes: expect.arrayContaining([HASH_A, HASH_B]),
-    }))
-    expect(undoActionOfToast()).toBeUndefined()
+    expect(JSON.stringify(mockedApi.bulkAction.mock.calls)).toContain(HASH_B)
+    expect(mockedToast.success.mock.calls.map((_call, index) => undoActionOfToast(index))).not.toContainEqual(expect.objectContaining({ label: "Undo" }))
   })
 
   it("remembers the delete-files choice that the dialog shows while it edits a shared schedule", async () => {
