@@ -73,7 +73,7 @@ function resolveDataPick(pick: BulkActionDataPick): PickOutcome {
   }
 }
 
-export function resolvePick(pick: BulkActionPick, count: number): PickOutcome {
+export function resolvePick(pick: BulkActionPick, count: number): PickOutcome | null {
   if (typeof pick !== "string") {
     return resolveDataPick(pick)
   }
@@ -122,7 +122,7 @@ export function resolvePick(pick: BulkActionPick, count: number): PickOutcome {
     case "torrent.set-comment":
       return { kind: "open", dialog: { name: "setComment" } }
     case "torrent.rename":
-      return { kind: "open", dialog: { name: "renameTorrent" } }
+      return count === 1 ? { kind: "open", dialog: { name: "renameTorrent" } } : null
     case "torrent.export":
       return { kind: "export" }
     case "torrent.transfer":

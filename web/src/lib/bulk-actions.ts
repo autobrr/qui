@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { ActionTarget } from "./torrent-selection"
+
 export const BULK_ACTION_IDS = [
   "torrent.pause",
   "torrent.resume",
@@ -33,13 +35,14 @@ export const BULK_ACTION_IDS = [
 
 export type BulkActionId = (typeof BULK_ACTION_IDS)[number]
 
-export type QueueBulkActionId = Extract<
-  BulkActionId,
-  | "torrent.top-priority"
-  | "torrent.increase-priority"
-  | "torrent.decrease-priority"
-  | "torrent.bottom-priority"
->
+export const QUEUE_BULK_ACTION_IDS = [
+  "torrent.top-priority",
+  "torrent.increase-priority",
+  "torrent.decrease-priority",
+  "torrent.bottom-priority",
+] as const satisfies readonly BulkActionId[]
+
+export type QueueBulkActionId = (typeof QUEUE_BULK_ACTION_IDS)[number]
 
 export type BulkActionDataPick = {
   kind: "category"
@@ -47,3 +50,20 @@ export type BulkActionDataPick = {
 }
 
 export type BulkActionPick = BulkActionId | BulkActionDataPick
+
+export type BulkActionBlockedReason =
+  | "switching"
+  | "empty"
+  | "single-only"
+  | "not-offered"
+  | "pending"
+
+export type BulkActionAvailability =
+  | { canRun: true }
+  | { canRun: false; reason: BulkActionBlockedReason }
+
+export type BulkActionCanRun = (id: BulkActionId, target: ActionTarget) => BulkActionAvailability
+
+export function isBulkActionOffered(availability: BulkActionAvailability): boolean {
+  return availability.canRun || availability.reason !== "not-offered"
+}

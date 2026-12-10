@@ -34,6 +34,7 @@ interface MobilePinnedActionsTrayProps {
   activeMixedFlag: MobileFlagActionId | null
   settingsSettled: boolean
   isDisabled: (id: MobileActionId) => boolean
+  isBulkDisabled: (id: BulkActionId) => boolean
   onToggleEditPins: () => void
   onTogglePin: (id: MobileActionId) => void
   onRunAction: (id: MobileActionId) => void
@@ -50,6 +51,7 @@ export function MobilePinnedActionsTray({
   activeMixedFlag,
   settingsSettled,
   isDisabled,
+  isBulkDisabled,
   onToggleEditPins,
   onTogglePin,
   onRunAction,
@@ -172,6 +174,7 @@ export function MobilePinnedActionsTray({
               type="button"
               variant="outline"
               size="xs"
+              disabled={isBulkDisabled(flagBulkAction(activeMixedFlag, true))}
               aria-labelledby={`${mixedPromptId} ${enableAllId}`}
               onClick={() => onRunBulk(flagBulkAction(activeMixedFlag, true))}
             >
@@ -182,6 +185,7 @@ export function MobilePinnedActionsTray({
               type="button"
               variant="outline"
               size="xs"
+              disabled={isBulkDisabled(flagBulkAction(activeMixedFlag, false))}
               aria-labelledby={`${mixedPromptId} ${disableAllId}`}
               onClick={() => onRunBulk(flagBulkAction(activeMixedFlag, false))}
             >

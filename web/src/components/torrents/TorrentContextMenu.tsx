@@ -15,14 +15,12 @@ import {
 } from "@/components/ui/context-menu"
 import { useCrossSeedFilter } from "@/hooks/useCrossSeedFilter"
 import { crossSeedAnalysisQueryOptions } from "@/hooks/useCrossSeedSearch"
-import { useInstancesSupport, type CapabilityFlag } from "@/hooks/useInstanceCapabilities"
 import { prefetchTorrentContextMenu } from "@/hooks/torrent-table/prefetchContextMenu"
-import type { BulkActionPick } from "@/lib/bulk-actions"
+import { isBulkActionOffered, type BulkActionCanRun, type BulkActionId, type BulkActionPick } from "@/lib/bulk-actions"
 import { queryClient } from "@/lib/query-client"
-import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
-import { actionTargetInstanceIds, type ActionTarget } from "@/lib/torrent-selection"
+import type { ActionTarget } from "@/lib/torrent-selection"
 import { getToggleSelectionState } from "@/lib/torrent-utils"
-import type { InstanceCapabilities, Torrent, TorrentFilters } from "@/types"
+import type { Torrent, TorrentFilters } from "@/types"
 import {
   ArrowRightLeft,
   Blocks,
@@ -48,7 +46,7 @@ import {
   Tag,
   Trash2
 } from "lucide-react"
-import { memo, useCallback, useMemo, useState, type ReactNode } from "react"
+import { memo, useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { BulkWarmAction } from "./bulk-actions/bulk-action-state"
 import { useBulkActionCategories } from "./bulk-actions/bulk-actions-context"
@@ -56,7 +54,6 @@ import { CategorySubmenu } from "./CategorySubmenu"
 import { ExternalProgramsSubmenu } from "./ExternalProgramsSubmenu"
 import { QueueSubmenu } from "./QueueSubmenu"
 import { prefetchShareSettings } from "./share-prefetch"
-import { transferShareOffer } from "./transfer-share-offer"
 import { useTorrentCopyActions, type FetchTorrentField } from "./useTorrentCopyActions"
 
 const STOPPED_STATE = /^(paused|stopped)(DL|UP)$/
@@ -81,9 +78,7 @@ export interface TorrentContextMenuProps {
   onTorrentSelect?: (torrent: Torrent | null) => void
   onPick: (pick: BulkActionPick) => void
   onWarm?: (action: BulkWarmAction) => void
-  isPending?: boolean
-  isExporting?: boolean
-  capabilities?: InstanceCapabilities
+  canRun: BulkActionCanRun
   canCrossSeedSearch?: boolean
   onCrossSeedSearch?: (torrent: Torrent) => void
   isCrossSeedSearching?: boolean
@@ -95,10 +90,6 @@ export interface TorrentContextMenuProps {
 }
 
 export type TorrentRowMenuProps = Omit<TorrentContextMenuProps, "children" | "torrent" | "isSelected" | "open" | "onOpenChange">
-
-function WhenSupported({ instanceIds, capability, children }: { instanceIds: number[] | undefined; capability: CapabilityFlag; children: ReactNode }) {
-  return useInstancesSupport(instanceIds, capability) ? children : null
-}
 
 type TorrentContextMenuBodyProps = Omit<TorrentContextMenuProps, "children" | "torrent" | "open" | "onOpenChange"> & {
   torrent: Torrent
@@ -113,9 +104,7 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
   onTorrentSelect,
   onPick,
   onWarm,
-  isPending = false,
-  isExporting = false,
-  capabilities,
+  canRun,
   canCrossSeedSearch = false,
   onCrossSeedSearch,
   isCrossSeedSearching = false,
@@ -134,11 +123,6 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
   [useSelection, actionTarget.previewTorrents, torrent]
   )
   const hashes = useMemo(() => torrents.map(t => t.hash), [torrents])
-
-  const targetInstanceIds = useMemo(
-    () => useSelection ? actionTargetInstanceIds(actionTarget, _instanceId) : [getTorrentTargetInstanceId(torrent, _instanceId)],
-    [useSelection, actionTarget, _instanceId, torrent]
-  )
 
   const count = useSelection ? effectiveSelectionCount : 1
   const mixedLabel = count > 1 ? `${t("contextMenu.mixed")} (${count})` : t("contextMenu.mixed")
@@ -184,7 +168,12 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
   }, [_instanceId, torrent.hash, torrent.progress])
 
   const supportsInstanceScopedActions = _instanceId > 0
-  const offer = transferShareOffer(torrents, count, targetInstanceIds, useSelection && isAllSelected)
+  const availabilityOf = (id: BulkActionId) => canRun(id, actionTarget)
+  const renameAvailability = availabilityOf("torrent.rename")
+  const setCommentAvailability = availabilityOf("torrent.set-comment")
+  const exportAvailability = availabilityOf("torrent.export")
+  const transferAvailability = availabilityOf("torrent.transfer")
+  const shareAvailability = availabilityOf("torrent.share")
   const countSuffix = count > 1 ? ` (${count})` : ""
   const runState = selectionRunState(torrents, stateUnknownForSelection)
   const canFilterCrossSeeds = Boolean(onFilterChange) && supportsInstanceScopedActions
@@ -222,45 +211,68 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
           </ContextMenuItem>
           <ContextMenuSeparator />
           {runState !== "running" && (
-            <ContextMenuItem onClick={() => onPick("torrent.resume")}>
+            <ContextMenuItem
+              onClick={() => onPick("torrent.resume")}
+              disabled={!availabilityOf("torrent.resume").canRun}
+            >
               <Play className="mr-2 h-4 w-4" />
               {t("contextMenu.resume")}{countSuffix}
             </ContextMenuItem>
           )}
           {runState !== "stopped" && (
-            <ContextMenuItem onClick={() => onPick("torrent.pause")}>
+            <ContextMenuItem
+              onClick={() => onPick("torrent.pause")}
+              disabled={!availabilityOf("torrent.pause").canRun}
+            >
               <Pause className="mr-2 h-4 w-4" />
               {t("contextMenu.pause")}{countSuffix}
             </ContextMenuItem>
           )}
           {forceStartMixed ? (
             <>
-              <ContextMenuItem onClick={() => handleForceStartToggle(true)}>
+              <ContextMenuItem
+                onClick={() => handleForceStartToggle(true)}
+                disabled={!availabilityOf("torrent.force-start-on").canRun}
+              >
                 <FastForward className="mr-2 h-4 w-4" />
                 {t("contextMenu.forceStart")} {mixedLabel}
               </ContextMenuItem>
-              <ContextMenuItem onClick={() => handleForceStartToggle(false)}>
+              <ContextMenuItem
+                onClick={() => handleForceStartToggle(false)}
+                disabled={!availabilityOf("torrent.force-start-off").canRun}
+              >
                 <FastForward className="mr-2 h-4 w-4" />
                 {t("contextMenu.disableForceStart")} {mixedLabel}
               </ContextMenuItem>
             </>
           ) : (
-            <ContextMenuItem onClick={() => handleForceStartToggle(!allForceStarted)}>
+            <ContextMenuItem
+              onClick={() => handleForceStartToggle(!allForceStarted)}
+              disabled={!availabilityOf(allForceStarted ? "torrent.force-start-off" : "torrent.force-start-on").canRun}
+            >
               <FastForward className="mr-2 h-4 w-4" />
               {allForceStarted ? t("contextMenu.disableForceStart") : t("contextMenu.forceStart")}{countSuffix}
             </ContextMenuItem>
           )}
-          <ContextMenuItem onClick={() => onPick("torrent.recheck")}>
+          <ContextMenuItem
+            onClick={() => onPick("torrent.recheck")}
+            disabled={!availabilityOf("torrent.recheck").canRun}
+          >
             <CheckCircle className="mr-2 h-4 w-4" />
             {count > 1 ? t("managementBar.forceRecheckDialog") : t("contextMenu.forceRecheck")}{countSuffix}
           </ContextMenuItem>
-          <ContextMenuItem onClick={() => onPick("torrent.reannounce")}>
+          <ContextMenuItem
+            onClick={() => onPick("torrent.reannounce")}
+            disabled={!availabilityOf("torrent.reannounce").canRun}
+          >
             <Radio className="mr-2 h-4 w-4" />
             {count > 1 ? t("managementBar.reannounceDialog") : t("contextMenu.reannounce")}{countSuffix}
           </ContextMenuItem>
           <QueueSubmenu
             type="context"
             hashCount={count}
+            actionTarget={actionTarget}
+            canRun={canRun}
             onQueueAction={onPick}
           />
           <ContextMenuSeparator />
@@ -268,6 +280,7 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
             onClick={() => onPick("torrent.set-tags")}
             onPointerDown={() => onWarm?.("setTags")}
             onFocus={() => onWarm?.("setTags")}
+            disabled={!availabilityOf("torrent.set-tags").canRun}
           >
             <Tag className="mr-2 h-4 w-4" />
             {t("contextMenu.setTags")}{countSuffix}
@@ -279,7 +292,7 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
           />
           <ContextMenuItem
             onClick={() => onPick("torrent.set-location")}
-            disabled={isPending}
+            disabled={!availabilityOf("torrent.set-location").canRun}
           >
             <FolderOpen className="mr-2 h-4 w-4" />
             {t("contextMenu.setLocation")}{countSuffix}
@@ -290,11 +303,17 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
               {t("contextMenu.limits")}
             </ContextMenuSubTrigger>
             <ContextMenuSubContent>
-              <ContextMenuItem onClick={() => onPick("torrent.set-share-limits")}>
+              <ContextMenuItem
+                onClick={() => onPick("torrent.set-share-limits")}
+                disabled={!availabilityOf("torrent.set-share-limits").canRun}
+              >
                 <Sprout className="mr-2 h-4 w-4" />
                 {t("contextMenu.setShareLimits")}{countSuffix}
               </ContextMenuItem>
-              <ContextMenuItem onClick={() => onPick("torrent.set-speed-limits")}>
+              <ContextMenuItem
+                onClick={() => onPick("torrent.set-speed-limits")}
+                disabled={!availabilityOf("torrent.set-speed-limits").canRun}
+              >
                 <Gauge className="mr-2 h-4 w-4" />
                 {t("contextMenu.setSpeedLimits")}{countSuffix}
               </ContextMenuItem>
@@ -354,79 +373,104 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
             <ContextMenuSubContent>
               {seqDlMixed ? (
                 <>
-                  <ContextMenuItem onClick={() => handleSeqDlToggle(true)}>
+                  <ContextMenuItem
+                    onClick={() => handleSeqDlToggle(true)}
+                    disabled={!availabilityOf("torrent.sequential-download-on").canRun}
+                  >
                     <Blocks className="mr-2 h-4 w-4" />
                     {t("contextMenu.enableSequentialDownload")} {mixedLabel}
                   </ContextMenuItem>
-                  <ContextMenuItem onClick={() => handleSeqDlToggle(false)}>
+                  <ContextMenuItem
+                    onClick={() => handleSeqDlToggle(false)}
+                    disabled={!availabilityOf("torrent.sequential-download-off").canRun}
+                  >
                     <Blocks className="mr-2 h-4 w-4" />
                     {t("contextMenu.disableSequentialDownload")} {mixedLabel}
                   </ContextMenuItem>
                 </>
               ) : (
-                <ContextMenuItem onClick={() => handleSeqDlToggle(!allSeqDlEnabled)}>
+                <ContextMenuItem
+                  onClick={() => handleSeqDlToggle(!allSeqDlEnabled)}
+                  disabled={!availabilityOf(allSeqDlEnabled ? "torrent.sequential-download-off" : "torrent.sequential-download-on").canRun}
+                >
                   <Blocks className="mr-2 h-4 w-4" />
                   {allSeqDlEnabled ? t("contextMenu.disableSequentialDownload") : t("contextMenu.enableSequentialDownload")}{countSuffix}
                 </ContextMenuItem>
               )}
               {mixed ? (
                 <>
-                  <ContextMenuItem onClick={() => handleTmmToggle(true)}>
+                  <ContextMenuItem
+                    onClick={() => handleTmmToggle(true)}
+                    disabled={!availabilityOf("torrent.auto-tmm-on").canRun}
+                  >
                     <Sparkles className="mr-2 h-4 w-4" />
                     {t("contextMenu.enableTmm")} {mixedLabel}
                   </ContextMenuItem>
-                  <ContextMenuItem onClick={() => handleTmmToggle(false)}>
+                  <ContextMenuItem
+                    onClick={() => handleTmmToggle(false)}
+                    disabled={!availabilityOf("torrent.auto-tmm-off").canRun}
+                  >
                     <Settings2 className="mr-2 h-4 w-4" />
                     {t("contextMenu.disableTmm")} {mixedLabel}
                   </ContextMenuItem>
                 </>
               ) : (
-                <ContextMenuItem onClick={() => handleTmmToggle(!allEnabled)}>
+                <ContextMenuItem
+                  onClick={() => handleTmmToggle(!allEnabled)}
+                  disabled={!availabilityOf(allEnabled ? "torrent.auto-tmm-off" : "torrent.auto-tmm-on").canRun}
+                >
                   {allEnabled ? <Settings2 className="mr-2 h-4 w-4" /> : <Sparkles className="mr-2 h-4 w-4" />}
                   {allEnabled ? t("contextMenu.disableTmm") : t("contextMenu.enableTmm")}{countSuffix}
                 </ContextMenuItem>
               )}
-              {supportsInstanceScopedActions && (capabilities?.supportsRenameTorrent ?? true) && (
+              {isBulkActionOffered(renameAvailability) && (
                 <ContextMenuItem
                   onClick={() => onPick("torrent.rename")}
-                  disabled={count !== 1}
+                  disabled={!renameAvailability.canRun}
                 >
                   <Pencil className="mr-2 h-4 w-4" />
-                  {count !== 1 ? (
+                  {!renameAvailability.canRun && renameAvailability.reason === "single-only" ? (
                     <span className="text-muted-foreground">{t("contextMenu.renameSingleOnly")}</span>
                   ) : t("renameSubmenu.renameTorrent")}
                 </ContextMenuItem>
               )}
-              <WhenSupported instanceIds={targetInstanceIds} capability="supportsSetComment">
-                <ContextMenuItem onClick={() => onPick("torrent.set-comment")}>
+              {isBulkActionOffered(setCommentAvailability) && (
+                <ContextMenuItem
+                  onClick={() => onPick("torrent.set-comment")}
+                  disabled={!setCommentAvailability.canRun}
+                >
                   <MessageSquare className="mr-2 h-4 w-4" />
                   {t("contextMenu.setComment")}{countSuffix}
                 </ContextMenuItem>
-              </WhenSupported>
+              )}
               {supportsInstanceScopedActions && <ExternalProgramsSubmenu instanceId={_instanceId} hashes={hashes} />}
             </ContextMenuSubContent>
           </ContextMenuSub>
           <ContextMenuSeparator />
-          <WhenSupported instanceIds={targetInstanceIds} capability="supportsTorrentExport">
+          {isBulkActionOffered(exportAvailability) && (
             <ContextMenuItem
               onClick={() => onPick("torrent.export")}
-              disabled={isExporting}
+              disabled={!exportAvailability.canRun}
             >
               <Download className="mr-2 h-4 w-4" />
               {count > 1 ? t("contextMenu.exportTorrents", { count }) : t("contextMenu.exportTorrent")}
             </ContextMenuItem>
-          </WhenSupported>
-          {offer.transfer && (
-            <ContextMenuItem onClick={() => onPick("torrent.transfer")}>
+          )}
+          {isBulkActionOffered(transferAvailability) && (
+            <ContextMenuItem
+              onClick={() => onPick("torrent.transfer")}
+              disabled={!transferAvailability.canRun}
+            >
               <ArrowRightLeft className="mr-2 h-4 w-4" />
               {t("contextMenu.transferToInstance")}
             </ContextMenuItem>
           )}
-          {offer.share && (
+          {isBulkActionOffered(shareAvailability) && (
             <ContextMenuItem
               onClick={() => onPick("torrent.share")}
               onPointerEnter={prefetchShareSettings}
               onFocus={prefetchShareSettings}
+              disabled={!shareAvailability.canRun}
             >
               <Share2 className="mr-2 h-4 w-4" />
               {t("contextMenu.shareWithSomeone")}
@@ -457,6 +501,7 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
             onClick={() => onPick("torrent.delete")}
             onPointerDown={() => onWarm?.("delete")}
             onFocus={() => onWarm?.("delete")}
+            disabled={!availabilityOf("torrent.delete").canRun}
             className="text-destructive"
           >
             <Trash2 className="mr-2 h-4 w-4" />

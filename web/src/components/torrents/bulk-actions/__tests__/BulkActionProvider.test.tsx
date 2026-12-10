@@ -9,7 +9,7 @@ import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/api", () => ({
-  api: { bulkAction: vi.fn(), getDeleteCrossSeeds: vi.fn(), getUnregisteredDeleteWarning: vi.fn(), addCrossSeedBlocklist: vi.fn(), renameTorrent: vi.fn(), getTorrents: vi.fn(), exportTorrent: vi.fn() },
+  api: { bulkAction: vi.fn(), getDeleteCrossSeeds: vi.fn(), getUnregisteredDeleteWarning: vi.fn(), addCrossSeedBlocklist: vi.fn(), renameTorrent: vi.fn(), getTorrents: vi.fn(), exportTorrent: vi.fn(), getInstanceCapabilities: vi.fn() },
 }))
 
 vi.mock("sonner", () => ({
@@ -74,6 +74,7 @@ import { BulkActionProvider } from "../BulkActionProvider"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useBulkActions } from "../bulk-actions-context"
 import { TorrentSelectionProvider, useTorrentSelectionContext, type TorrentSelectionSummary } from "@/contexts/TorrentSelectionContext"
+import { instanceCapabilitiesQuery } from "@/hooks/useInstanceCapabilities"
 import { api } from "@/lib/api"
 import { BULK_ACTION_IDS, type BulkActionId } from "@/lib/bulk-actions"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
@@ -184,6 +185,11 @@ beforeEach(() => {
   localStorage.clear()
   mockedApi.bulkAction.mockResolvedValue(undefined as never)
   mockedApi.getUnregisteredDeleteWarning.mockResolvedValue({ count: 0, trackers: [] })
+  mockedApi.getInstanceCapabilities.mockResolvedValue({
+    supportsRenameTorrent: true,
+    supportsSetComment: true,
+    supportsTorrentExport: true,
+  } as never)
 })
 
 afterEach(() => {
@@ -1081,7 +1087,7 @@ describe("bulk action module - dialogs with values", () => {
     expect(dialogTitle()).toBeNull()
     await flush()
 
-    expect(result.current.isPending).toBe(false)
+    expect(result.current.canRun("torrent.set-location", ticks("h1"))).toEqual({ canRun: true })
     expect(shownRows("h1").map(row => [row.up_limit, row.dl_limit])).toEqual([[102400, 204800]])
 
     upload.resolve()
@@ -1190,9 +1196,9 @@ describe("bulk action module - dialogs with values", () => {
     expect(dialogValues("share")).toBe(JSON.stringify([INSTANCE_ID, [{ hash: "a", name: "A" }, { hash: "b", name: "B" }]]))
   })
 
-  it("renames the first torrent of the Action target on the instance of the page, with the follow-up refetch", async () => {
+  it("renames one torrent on the instance of the page, with the follow-up refetch", async () => {
     mockedApi.renameTorrent.mockResolvedValue(undefined)
-    const actionTarget: ActionTarget = { kind: "ticks", hashes: ["a", "b"], count: 2, previewTorrents: [makeTorrent({ hash: "a", name: "Old.Name" }), makeTorrent({ hash: "b" })] }
+    const actionTarget: ActionTarget = { kind: "ticks", hashes: ["a"], count: 1, previewTorrents: [makeTorrent({ hash: "a", name: "Old.Name" })] }
     const { result, refetchSpy } = renderModule({ actionTarget })
 
     act(() => result.current.pick("torrent.rename"))
@@ -1211,6 +1217,16 @@ describe("bulk action module - dialogs with values", () => {
       await vi.advanceTimersByTimeAsync(3000)
     })
     expect(countListRefetches(refetchSpy)).toBe(2)
+  })
+
+  it("opens no Rename dialog when two torrents are the target", () => {
+    const actionTarget: ActionTarget = { kind: "ticks", hashes: ["a", "b"], count: 2, previewTorrents: [makeTorrent({ hash: "a", name: "Old.Name" }), makeTorrent({ hash: "b" })] }
+    const { result } = renderModule({ actionTarget })
+
+    act(() => result.current.pick("torrent.rename"))
+
+    expect(dialogTitle()).toBeNull()
+    expect(mockedApi.renameTorrent).not.toHaveBeenCalled()
   })
 
   it("renames a cross-seed row of another instance on that instance, not on the instance of the page", async () => {
@@ -1264,13 +1280,21 @@ describe("bulk action module - export", () => {
     mockedApi.getTorrents.mockReturnValueOnce(new Promise(resolve => {
       finish = () => resolve({ torrents: [], hasMore: false } as never)
     }))
-    const { result } = renderModule({ actionTarget: selectAll(40, { search: "linux" }), listFacts: { ...LIST_FACTS, sortField: "size", sortOrder: "asc" } })
+    const target = selectAll(40, { search: "linux" })
+    const { result, queryClient } = renderModule({ actionTarget: target, listFacts: { ...LIST_FACTS, sortField: "size", sortOrder: "asc" } })
+    act(() => {
+      queryClient.setQueryData(instanceCapabilitiesQuery(INSTANCE_ID).queryKey, {
+        supportsRenameTorrent: true,
+        supportsSetComment: true,
+        supportsTorrentExport: true,
+      })
+    })
 
     act(() => result.current.pick("torrent.export"))
     await flush()
     expect(mockedApi.getTorrents).toHaveBeenCalledWith(INSTANCE_ID, expect.objectContaining({ search: "linux", sort: "size", order: "asc" }))
-    expect(result.current.isExporting).toBe(true)
-    expect(result.current.isPending).toBe(false)
+    expect(result.current.canRun("torrent.export", target)).toEqual({ canRun: false, reason: "pending" })
+    expect(result.current.canRun("torrent.set-location", target)).toEqual({ canRun: true })
 
     act(() => result.current.pick("torrent.pause"))
     await flush()
@@ -1278,7 +1302,7 @@ describe("bulk action module - export", () => {
 
     finish()
     await flush()
-    expect(result.current.isExporting).toBe(false)
+    expect(result.current.canRun("torrent.export", target)).toEqual({ canRun: true })
     expect(mockedToast.info).toHaveBeenCalledWith("contextMenu.toast.noTorrentsFoundToExport")
   })
 })
@@ -1349,7 +1373,14 @@ describe("bulk action module - all 25 Bulk action ids", () => {
   it.each(BULK_ACTION_IDS)("handles %s with the same dialog, export, or request", async (id) => {
     const pendingExport = pendingRequest()
     mockedApi.exportTorrent.mockReturnValue(pendingExport.promise)
-    const { result } = renderModule({ actionTarget: ticks("h1") })
+    const { result, queryClient } = renderModule({ actionTarget: ticks("h1") })
+    act(() => {
+      queryClient.setQueryData(instanceCapabilitiesQuery(INSTANCE_ID).queryKey, {
+        supportsRenameTorrent: true,
+        supportsSetComment: true,
+        supportsTorrentExport: true,
+      })
+    })
 
     act(() => result.current.pick(id))
     await flush()
@@ -1360,7 +1391,7 @@ describe("bulk action module - all 25 Bulk action ids", () => {
       expect(dialogTitle()).toBeNull()
     } else if (expected.kind === "export") {
       expect(mockedApi.exportTorrent).toHaveBeenCalledWith(INSTANCE_ID, "h1")
-      expect(result.current.isExporting).toBe(true)
+      expect(result.current.canRun("torrent.export", ticks("h1"))).toEqual({ canRun: false, reason: "pending" })
     } else if (expected.kind === "alert") {
       expect(alertTitle()).toBe(expected.title)
       expect(mockedApi.bulkAction).not.toHaveBeenCalled()

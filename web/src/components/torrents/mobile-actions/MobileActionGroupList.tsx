@@ -34,6 +34,7 @@ interface MobileActionGroupListProps {
   pinnedActions: readonly MobileActionId[]
   settingsSettled: boolean
   isDisabled: (id: MobileActionId) => boolean
+  isBulkDisabled: (id: BulkActionId) => boolean
   disabledReason?: (id: MobileActionId) => string | undefined
   onRunAction: (id: MobileActionId) => void
   onActionIntent: (id: MobileActionId) => void
@@ -79,6 +80,7 @@ export function MobileActionGroupList({
   pinnedActions,
   settingsSettled,
   isDisabled,
+  isBulkDisabled,
   disabledReason,
   onRunAction,
   onActionIntent,
@@ -118,6 +120,7 @@ export function MobileActionGroupList({
                         type="button"
                         variant="outline"
                         size="xs"
+                        disabled={isBulkDisabled(flagBulkAction(id, true))}
                         aria-labelledby={`${labelId} ${onId}`}
                         onClick={() => onRunBulk(flagBulkAction(id, true))}
                       >
@@ -128,6 +131,7 @@ export function MobileActionGroupList({
                         type="button"
                         variant="outline"
                         size="xs"
+                        disabled={isBulkDisabled(flagBulkAction(id, false))}
                         aria-labelledby={`${labelId} ${offId}`}
                         onClick={() => onRunBulk(flagBulkAction(id, false))}
                       >
@@ -138,8 +142,9 @@ export function MobileActionGroupList({
                 ) : (
                   <button
                     type="button"
+                    disabled={disabled}
                     onClick={() => onRunAction(id)}
-                    className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-3 text-left text-sm font-medium transition-colors hover:bg-muted cursor-pointer"
+                    className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-3 text-left text-sm font-medium transition-colors hover:bg-muted cursor-pointer disabled:pointer-events-none disabled:opacity-45"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       {renderActionIcon(id, "h-4 w-4 shrink-0 text-muted-foreground")}
