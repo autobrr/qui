@@ -249,7 +249,7 @@ func someOf(hashes []string) []string {
 }
 
 func (s *Service) startOne(ctx context.Context, req Request, hash string, allowed Allowed) (*planned, error) {
-	req.Hash, req.inBatch = hash, true
+	req.Hash, req.folderOfOldest = hash, true
 	if req.LeaveCrossSeeds {
 		req.Allowed = allowed
 	}

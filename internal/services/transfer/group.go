@@ -244,11 +244,10 @@ func (s *Service) members(ctx context.Context, from, target *models.Instance, gr
 	return members, nil
 }
 
-func oldestFirst(group []*source) []*source {
-	oldest := slices.Index(group, slices.MinFunc(group, func(a, b *source) int {
+func oldestOf(group []*source) *source {
+	return slices.MinFunc(group, func(a, b *source) int {
 		return qbittorrent.CompareRepresentative(0, &a.torrent, 0, &b.torrent)
-	}))
-	return slices.Concat(group[oldest:oldest+1], group[:oldest], group[oldest+1:])
+	})
 }
 
 func categoryLeaves(category, name string, target *models.Instance) string {

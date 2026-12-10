@@ -31,10 +31,10 @@ type Request struct {
 	StartedBy StartedBy
 	RuleID    *int
 
-	groups     GroupFinder
-	replanning int64
-	inBatch    bool
-	read       map[infohash.Hash]*source
+	groups         GroupFinder
+	replanning     int64
+	folderOfOldest bool
+	read           map[infohash.Hash]*source
 }
 
 type RefusalError struct {
@@ -132,16 +132,16 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	if err != nil {
 		return nil, err
 	}
-	if req.inBatch {
-		group = oldestFirst(group)
-		src = group[0]
+	folderFrom := src
+	if req.folderOfOldest {
+		folderFrom = oldestOf(group)
 	}
 
 	targetFiles, err := s.deps.Files.GetBackend(ctx, target.ID)
 	if err != nil {
 		return nil, fmt.Errorf("read the files of %s: %w", target.Name, err)
 	}
-	placement, folderOf, err := s.groupFolder(ctx, req.Placement, target, targetFiles, group, src)
+	placement, folderOf, err := s.groupFolder(ctx, req.Placement, target, targetFiles, group, folderFrom)
 	if err != nil {
 		return nil, err
 	}
@@ -154,6 +154,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	}
 
 	options := req.Options
+	options.FolderOfOldest = req.folderOfOldest
 	if options.After == "" {
 		options.After = AfterRemoveWithFiles
 	}
