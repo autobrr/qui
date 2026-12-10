@@ -42,45 +42,16 @@ export function shouldUseDashboardStatsFallback(
   return !streamConnected || !hasLiveDashboardStatsPayload
 }
 
-export type DashboardDataStatusKind = "error" | "cached" | "fallback" | "live" | null
+export type DashboardDataStatusKind = "error" | "cached" | null
 
-export function resolveDashboardDataStatusKind({
-  streamError,
-  fallbackActive,
-  cacheMetadata,
-  isFirstLoad,
-  streamConnected,
-}: {
-  streamError: string | null
-  fallbackActive: boolean
+export function resolveDashboardDataStatusKind(
+  streamError: string | null,
   cacheMetadata: CacheMetadata | null | undefined
-  isFirstLoad: boolean
-  streamConnected: boolean
-}): DashboardDataStatusKind {
+): DashboardDataStatusKind {
   if (streamError) {
     return "error"
   }
-
-  if (cacheMetadata?.source === "cache") {
-    return "cached"
-  }
-
-  if (fallbackActive) {
-    if (!isFirstLoad) {
-      return "fallback"
-    }
-    return null
-  }
-
-  if (streamConnected) {
-    return "live"
-  }
-
-  if (!isFirstLoad) {
-    return "fallback"
-  }
-
-  return null
+  return cacheMetadata?.source === "cache" ? "cached" : null
 }
 
 export function resolveDashboardStreamError(

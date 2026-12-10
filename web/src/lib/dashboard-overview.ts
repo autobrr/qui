@@ -28,12 +28,9 @@ export interface DashboardInstanceStats {
   appInfo: QBittorrentAppInfo | null
   altSpeedEnabled: boolean
   isLoading: boolean
-  isBootHydrated?: boolean
   error: unknown
-  streamConnected: boolean
   streamError: string | null
   hasLiveDashboardStatsPayload: boolean
-  isDashboardStatsFallbackActive: boolean
   cacheMetadata: CacheMetadata | null | undefined
   instanceMeta: InstanceMeta | null
   disk: InstanceDisk | null

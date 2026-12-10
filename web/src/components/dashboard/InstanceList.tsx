@@ -43,7 +43,7 @@ import { cn, formatBytes, formatBytesOrFallback, formatDuration } from "@/lib/ut
 import type { TransferHistoryBytes } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { AlertCircle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Database, Plus, RefreshCcw, Turtle } from "lucide-react"
+import { AlertCircle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Database, Plus, Turtle } from "lucide-react"
 import { lazy, memo, Suspense, useCallback, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react"
 
 const LazyResponsiveDialog = lazy(() => import("@/components/kit/ResponsiveDialog").then(m => ({ default: m.ResponsiveDialog })))
@@ -138,25 +138,15 @@ function Swatch({ d, layer }: { d: DashboardInstanceStats; layer: number }) {
 
 function DataStatus({ d }: { d: DashboardInstanceStats }) {
   const { t } = useTranslation("dashboard")
-  const kind = resolveDashboardDataStatusKind({
-    streamError: d.streamError,
-    fallbackActive: d.isDashboardStatsFallbackActive,
-    cacheMetadata: d.cacheMetadata,
-    isFirstLoad: (d.isLoading && !d.stats) || Boolean(d.isBootHydrated),
-    streamConnected: d.streamConnected,
-  })
+  const kind = resolveDashboardDataStatusKind(d.streamError, d.cacheMetadata)
+  if (!kind) return null
   const status = kind === "error"
     ? { Icon: AlertCircle, className: "text-destructive", label: t("instances.streamStatus.error") }
-    : kind === "cached"
-      ? { Icon: Database, className: d.cacheMetadata?.isStale ? "text-warning" : "text-info", label: t("instances.streamStatus.cached") }
-      : kind === "fallback"
-        ? { Icon: RefreshCcw, className: "text-muted-foreground", label: t("instances.streamStatus.fallback") }
-        : undefined
-  if (!status) return null
+    : { Icon: Database, className: d.cacheMetadata?.isStale ? "text-warning" : "text-info", label: t("instances.streamStatus.cached") }
   return (
     <Tooltip>
       <TooltipTrigger asChild openOnTap="only">
-        <span role="img" aria-label={status.label} className={cn("shrink-0", kind === "fallback" && "animate-appear")}>
+        <span role="img" aria-label={status.label} className="shrink-0">
           <status.Icon className={cn("size-3.5", status.className)} aria-hidden="true" />
         </span>
       </TooltipTrigger>

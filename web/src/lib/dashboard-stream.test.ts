@@ -120,54 +120,12 @@ describe("resolveDashboardStreamError", () => {
 })
 
 describe("resolveDashboardDataStatusKind", () => {
-  it("reports fallback before live when fallback data is active on a connected stream", () => {
-    expect(resolveDashboardDataStatusKind({
-      streamError: null,
-      fallbackActive: true,
-      cacheMetadata: null,
-      isFirstLoad: false,
-      streamConnected: true,
-    })).toBe("fallback")
-  })
-
-  it("reports cached before live when fallback-active data came from cache", () => {
-    expect(resolveDashboardDataStatusKind({
-      streamError: null,
-      fallbackActive: true,
-      cacheMetadata: { source: "cache", age: 0, isStale: false },
-      isFirstLoad: false,
-      streamConnected: true,
-    })).toBe("cached")
-  })
-
-  it("keeps initial fallback-active no-data state from reporting live", () => {
-    expect(resolveDashboardDataStatusKind({
-      streamError: null,
-      fallbackActive: true,
-      cacheMetadata: null,
-      isFirstLoad: true,
-      streamConnected: true,
-    })).toBeNull()
-  })
-
-  it("reports live when connected and no fallback data is active", () => {
-    expect(resolveDashboardDataStatusKind({
-      streamError: null,
-      fallbackActive: false,
-      cacheMetadata: null,
-      isFirstLoad: false,
-      streamConnected: true,
-    })).toBe("live")
-  })
-
-  it("reports cached stream data as cached instead of live", () => {
-    expect(resolveDashboardDataStatusKind({
-      streamError: null,
-      fallbackActive: false,
-      cacheMetadata: { source: "cache", age: 30, isStale: true },
-      isFirstLoad: false,
-      streamConnected: true,
-    })).toBe("cached")
+  it.each([
+    ["a stream error over cached data", "stream down", { source: "cache", age: 30, isStale: true }, "error"],
+    ["cached data", null, { source: "cache", age: 30, isStale: true }, "cached"],
+    ["no status for fresh data", null, { source: "fresh", age: 0, isStale: false }, null],
+  ] as const)("reports %s", (_name, streamError, cacheMetadata, kind) => {
+    expect(resolveDashboardDataStatusKind(streamError, cacheMetadata)).toBe(kind)
   })
 })
 
