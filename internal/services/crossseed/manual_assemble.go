@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/autobrr/rls"
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
@@ -150,22 +151,9 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	if err != nil {
 		return nil, err
 	}
-	route, routeErr := s.routeOf(ctx, inst.ID)
-	var (
-		routeStatus  runresult.Reason
-		routeMessage string
-		routeRefused bool
-	)
-	switch {
-	case routeErr != nil && route == nil:
-		return nil, routeErr
-	case routeErr != nil:
-		routeStatus, routeMessage = routeFailure(routeErr)
-		routeRefused = true
-	case route != nil:
-		if routeStatus, routeMessage, routeRefused = s.loadSource(ctx, route, inst.ID); !routeRefused {
-			inst = route.source
-		}
+	route, inst, routeStatus, routeMessage, routeRefused, err := s.manualAssembleRoute(ctx, inst)
+	if err != nil {
+		return nil, err
 	}
 	prep := &seasonPackPrep{
 		manual: true, rejected: make(map[string]string), settings: settings,
@@ -202,73 +190,18 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	hashes := targetHashKeys(req.TargetHashes)
 	var candidates map[episodeIdentity][]episodeMatch
 	if len(hashes) == 0 {
-		proposals, err := s.ManualMatchProposals(ctx, inst.ID, torrentBytes, infohash.Hash{})
+		target, category, err := s.manualWholeTorrentTarget(ctx, inst.ID, torrentBytes, meta.Files, packRelease)
 		if err != nil {
 			return nil, err
 		}
-		usableFiles := func(files qbt.TorrentFiles) qbt.TorrentFiles {
-			return slices.DeleteFunc(slices.Clone(files), func(file qbt.TorrentFile) bool {
-				return shouldIgnoreFile(file.Name, normalizerForService(s))
-			})
-		}
-		uploadFiles := usableFiles(meta.Files)
-		for _, proposal := range proposals.Proposals {
-			files, err := s.syncManager.GetTorrentFilesBatch(ctx, inst.ID, []string{proposal.Hash}, qbittorrent.FileListRead{})
-			if err != nil {
-				return nil, err
-			}
-			match := s.matcher().getMatchTypeWithReason(s.releaseCache.Parse(proposal.Name), packRelease, files[proposal.Hash], meta.Files, defaultSizeMismatchTolerancePercent)
-			_, unmatched := matchSourceFilesToCandidates(uploadFiles, usableFiles(files[proposal.Hash]))
-			if match.MatchType != "" && len(uploadFiles) > 0 && len(unmatched) == 0 {
-				resp.Targets = append(resp.Targets, ManualAssembleTarget{Hash: proposal.Hash, Name: proposal.Name})
-				resp.DefaultCategory = proposal.Category
-				return planned, nil
-			}
+		if target != nil {
+			resp.Targets = append(resp.Targets, *target)
+			resp.DefaultCategory = category
+			return planned, nil
 		}
 		candidates = s.matchEpisodeCandidatesDetailed(inst.ID, cached, prep.packName, packRelease, prep.packEpisodes, settings, nil)
 	} else {
-		candidates = make(map[episodeIdentity][]episodeMatch)
-		for _, hash := range hashes {
-			torrent, found := torrents[hash]
-			if !found {
-				prep.rejected[hash] = "target_not_found"
-				continue
-			}
-			switch s.sourceGate().check(inst.ID, torrent, sourceFilter{}) {
-			case sourceIncomplete:
-				prep.rejected[hash] = "incomplete"
-				continue
-			case sourceScheduledDelete:
-				prep.rejected[hash] = "scheduled_delete"
-				continue
-			case sourceErrored:
-				prep.rejected[hash] = "errored"
-				continue
-			case sourceMovingOrChecking:
-				prep.rejected[hash] = "not_settled"
-				continue
-			default:
-			}
-			parsed := s.releaseCache.Parse(torrent.Name)
-			if parsed == nil {
-				prep.rejected[hash] = "no_episode_identity"
-				continue
-			}
-			id := episodeIdentity{series: parsed.Series, episode: parsed.Episode}
-			if releases.IsEpisodeRange(parsed) {
-				id = rangeEpisodeIdentity(parsed)
-			} else if id.episode <= 0 {
-				prep.rejected[hash] = "no_episode_identity"
-				continue
-			}
-			clone := *parsed
-			id.series = cmp.Or(id.series, packRelease.Series)
-			clone.Series = id.series
-			candidates[id] = append(candidates[id], episodeMatch{
-				manual: true, torrentHash: hash, contentPath: torrent.ContentPath,
-				category: torrent.Category, release: &clone,
-			})
-		}
+		candidates = s.manualTargetCandidates(inst.ID, prep, hashes, torrents, packRelease)
 	}
 	if reason := manualAssemblyUnavailableReason(inst); reason != "" {
 		resp.Reason = reason
@@ -278,6 +211,106 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	if planErr != nil && !errors.Is(planErr, errLayoutMismatch) {
 		return nil, planErr
 	}
+	resp.Targets = appendManualAssembleTargets(resp.Targets, hashes, prep.rejected, torrents, episodes)
+	resp.MatchedEpisodes = len(episodes)
+	resp.Coverage = float64(len(episodes)) / float64(prep.totalEpisodes)
+	resp.DefaultCategory = s.resolveSeasonPackCategory(ctx, prep, "", episodes)
+	setManualAssemblePlanResult(resp, route, plan, planErr)
+	planned.build, planned.episodes = plan, episodes
+	return planned, nil
+}
+
+func (s *Service) manualAssembleRoute(ctx context.Context, inst *models.Instance) (route *candidateRoute, source *models.Instance, status runresult.Reason, message string, refused bool, err error) {
+	route, routeErr := s.routeOf(ctx, inst.ID)
+	switch {
+	case routeErr != nil && route == nil:
+		return nil, nil, status, "", false, routeErr
+	case routeErr != nil:
+		status, message = routeFailure(routeErr)
+		return route, inst, status, message, true, nil
+	case route != nil:
+		if status, message, refused = s.loadSource(ctx, route, inst.ID); !refused {
+			inst = route.source
+		}
+	}
+	return route, inst, status, message, refused, nil
+}
+
+func (s *Service) manualWholeTorrentTarget(ctx context.Context, instanceID int, torrentBytes []byte, packFiles qbt.TorrentFiles, packRelease *rls.Release) (*ManualAssembleTarget, string, error) {
+	proposals, err := s.ManualMatchProposals(ctx, instanceID, torrentBytes, infohash.Hash{})
+	if err != nil {
+		return nil, "", err
+	}
+	usableFiles := func(files qbt.TorrentFiles) qbt.TorrentFiles {
+		return slices.DeleteFunc(slices.Clone(files), func(file qbt.TorrentFile) bool {
+			return shouldIgnoreFile(file.Name, normalizerForService(s))
+		})
+	}
+	uploadFiles := usableFiles(packFiles)
+	for _, proposal := range proposals.Proposals {
+		files, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{proposal.Hash}, qbittorrent.FileListRead{})
+		if err != nil {
+			return nil, "", err
+		}
+		match := s.matcher().getMatchTypeWithReason(s.releaseCache.Parse(proposal.Name), packRelease, files[proposal.Hash], packFiles, defaultSizeMismatchTolerancePercent)
+		_, unmatched := matchSourceFilesToCandidates(uploadFiles, usableFiles(files[proposal.Hash]))
+		if match.MatchType != "" && len(uploadFiles) > 0 && len(unmatched) == 0 {
+			return &ManualAssembleTarget{Hash: proposal.Hash, Name: proposal.Name}, proposal.Category, nil
+		}
+	}
+	return nil, "", nil
+}
+
+func (s *Service) manualTargetCandidates(instanceID int, prep *seasonPackPrep, hashes []string, torrents map[string]*qbt.Torrent, packRelease *rls.Release) map[episodeIdentity][]episodeMatch {
+	candidates := make(map[episodeIdentity][]episodeMatch)
+	for _, hash := range hashes {
+		torrent, found := torrents[hash]
+		if !found {
+			prep.rejected[hash] = "target_not_found"
+			continue
+		}
+		id, release, reason := s.manualTargetIdentity(instanceID, torrent, packRelease)
+		if reason != "" {
+			prep.rejected[hash] = reason
+			continue
+		}
+		candidates[id] = append(candidates[id], episodeMatch{
+			manual: true, torrentHash: hash, contentPath: torrent.ContentPath,
+			category: torrent.Category, release: release,
+		})
+	}
+	return candidates
+}
+
+func (s *Service) manualTargetIdentity(instanceID int, torrent *qbt.Torrent, packRelease *rls.Release) (episodeIdentity, *rls.Release, string) {
+	switch s.sourceGate().check(instanceID, torrent, sourceFilter{}) {
+	case sourceIncomplete:
+		return episodeIdentity{}, nil, "incomplete"
+	case sourceScheduledDelete:
+		return episodeIdentity{}, nil, "scheduled_delete"
+	case sourceErrored:
+		return episodeIdentity{}, nil, "errored"
+	case sourceMovingOrChecking:
+		return episodeIdentity{}, nil, "not_settled"
+	default:
+	}
+	parsed := s.releaseCache.Parse(torrent.Name)
+	if parsed == nil {
+		return episodeIdentity{}, nil, "no_episode_identity"
+	}
+	id := episodeIdentity{series: parsed.Series, episode: parsed.Episode}
+	if releases.IsEpisodeRange(parsed) {
+		id = rangeEpisodeIdentity(parsed)
+	} else if id.episode <= 0 {
+		return episodeIdentity{}, nil, "no_episode_identity"
+	}
+	clone := *parsed
+	id.series = cmp.Or(id.series, packRelease.Series)
+	clone.Series = id.series
+	return id, &clone, ""
+}
+
+func appendManualAssembleTargets(targets []ManualAssembleTarget, hashes []string, rejected map[string]string, torrents map[string]*qbt.Torrent, episodes map[episodeIdentity]episodeMatch) []ManualAssembleTarget {
 	selected := make(map[string]struct{}, len(episodes))
 	for _, episode := range episodes {
 		selected[episode.torrentHash] = struct{}{}
@@ -286,7 +319,7 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 		hashes = slices.Sorted(maps.Keys(selected))
 	}
 	for _, hash := range hashes {
-		reason := prep.rejected[hash]
+		reason := rejected[hash]
 		if _, ok := selected[hash]; !ok && reason == "" {
 			reason = "not_paired"
 		}
@@ -294,11 +327,12 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 		if torrent := torrents[hash]; torrent != nil {
 			name = torrent.Name
 		}
-		resp.Targets = append(resp.Targets, ManualAssembleTarget{Hash: hash, Name: name, Reason: reason})
+		targets = append(targets, ManualAssembleTarget{Hash: hash, Name: name, Reason: reason})
 	}
-	resp.MatchedEpisodes = len(episodes)
-	resp.Coverage = float64(len(episodes)) / float64(prep.totalEpisodes)
-	resp.DefaultCategory = s.resolveSeasonPackCategory(ctx, prep, "", episodes)
+	return targets
+}
+
+func setManualAssemblePlanResult(resp *ManualAssembleResponse, route *candidateRoute, plan *seasonPackPlanBuild, planErr error) {
 	if plan != nil {
 		resp.LinkedBytes = plan.linkedBytes
 		resp.MissingBytes = plan.totalBytes - plan.linkedBytes
@@ -314,8 +348,6 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	} else {
 		resp.Ready = true
 	}
-	planned.build, planned.episodes = plan, episodes
-	return planned, nil
 }
 
 func targetHashKeys(values []string) []string {
