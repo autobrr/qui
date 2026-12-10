@@ -305,20 +305,20 @@ describe("BulkActionProvider scheduled delete undo and cancel", () => {
     expect(mockedApi.bulkAction).not.toHaveBeenCalled()
   })
 
-  it("turns an earlier Undo stale when Select all cancels torrents that the list has not loaded", async () => {
+  it.each([["turns stale", INSTANCE_ID, 0], ["keeps", 9, 1]])("%s an earlier Undo when Select all on instance %i cancels torrents that the list has not loaded", async (_, selectAllInstance, undoCalls) => {
     const replaced = makeTorrent({ hash: HASH_A, scheduled_delete: priorSchedule })
     const { result, select } = renderScheduledModule({ actionTarget: ticksTarget(replaced) })
     await openAndSchedule(result.current.pick, { button: "Update schedule", days: "10" })
     const undo = undoActionOfToast()
 
-    select({ actionTarget: selectAllTarget(25, makeTorrent({ hash: HASH_B, scheduled_delete: nextSchedule })) })
+    select({ instanceId: selectAllInstance, actionTarget: selectAllTarget(25, makeTorrent({ hash: HASH_B, scheduled_delete: nextSchedule })) })
     act(() => result.current.pick("torrent.cancel-scheduled-delete"))
     await flush(2)
     mockedApi.bulkAction.mockClear()
     act(() => undo!.onClick())
     await flush(2)
 
-    expect(mockedApi.bulkAction).not.toHaveBeenCalled()
+    expect(mockedApi.bulkAction).toHaveBeenCalledTimes(undoCalls)
   })
 
   it("shows no Undo after scheduling with Select all", async () => {

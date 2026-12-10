@@ -89,14 +89,16 @@ export function buildScheduleDeletePlan(
 export function useScheduleDelete() {
   const { t } = useTranslation("torrents")
   const queryClient = useQueryClient()
-  const generationByKey = useRef(new Map<string, number>())
+  const generationByKey = useRef(new Map<string, { instanceId: number; generation: number }>())
   const nextGeneration = useRef(1)
 
-  const stampTargets = useCallback((targets: readonly TorrentActionTarget[], selectAll: boolean) => {
+  const stampTargets = useCallback((targets: readonly TorrentActionTarget[], selectAllScope?: number) => {
     const generation = nextGeneration.current++
-    if (selectAll) generationByKey.current.clear()
+    for (const [key, stamp] of generationByKey.current) {
+      if (selectAllScope === ALL_INSTANCES_ID || stamp.instanceId === selectAllScope) generationByKey.current.delete(key)
+    }
     for (const target of targets) {
-      generationByKey.current.set(torrentEditKey(target.instanceId, target.hash), generation)
+      generationByKey.current.set(torrentEditKey(target.instanceId, target.hash), { instanceId: target.instanceId, generation })
     }
     return generation
   }, [])
@@ -117,7 +119,7 @@ export function useScheduleDelete() {
 
   const { mutate: undo } = useMutation({
     mutationFn: async ({ entries, pageInstanceId, generation }: UndoPlan) => {
-      const isCurrent = ({ target }: ScheduledDeleteUndoEntry) => generationByKey.current.get(torrentEditKey(target.instanceId, target.hash)) === generation
+      const isCurrent = ({ target }: ScheduledDeleteUndoEntry) => generationByKey.current.get(torrentEditKey(target.instanceId, target.hash))?.generation === generation
       const current = entries.filter(isCurrent)
       if (current.length === 0) return
       const steps = buildUndoScheduledDeleteSteps(current, pageInstanceId).map(step => ({
@@ -163,7 +165,7 @@ export function useScheduleDelete() {
     mutationFn: async ({ requests, terms, deleteFiles, pageInstanceId }: SchedulePlan) => {
       const unsettled = new Set(requests.map(request => request.editId))
       const description = describeScheduledDeleteTerms(t, scheduledDeleteRow(terms, deleteFiles))
-      const generation = stampTargets(requests.flatMap(request => request.editTargets), requests.some(request => request.body.selectAll === true))
+      const generation = stampTargets(requests.flatMap(request => request.editTargets), requests.find(request => request.body.selectAll === true)?.scope)
       try {
         for (const { scope, body, count, editId, undo: undoEntries } of requests) {
           try {
@@ -202,7 +204,7 @@ export function useScheduleDelete() {
 
   const { mutate: cancelMutation } = useMutation({
     mutationFn: async ({ scope, body, count, editTargets, editId }: CancelPlan) => {
-      stampTargets(editTargets, body.selectAll === true)
+      stampTargets(editTargets, body.selectAll === true ? scope : undefined)
       try {
         await api.bulkAction(scope, body)
       } catch (error) {
