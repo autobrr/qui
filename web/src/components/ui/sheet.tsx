@@ -48,7 +48,7 @@ function SheetOverlay({
   )
 }
 
-const clearTopEdge = "border-t-[length:calc(var(--app-inset-top)+var(--app-fade-gap))] border-t-transparent"
+const clearTopEdge = "border-t-[length:var(--app-inset-top)] border-t-transparent"
 
 function SheetContent({
   className,

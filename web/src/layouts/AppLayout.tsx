@@ -71,14 +71,15 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
     ? { mode: "hidden", flyoutOpen, openButtonRef: openSidebarButtonRef, onOpen: () => setFlyout({ kind: "open", pathname }) }
     : { mode: sidebarIconOnly ? "icons" : "full" }
   const { isFooterVisible } = useMobileScroll()
-  const isInstanceRoute = useLayoutRoute().state.instanceId !== null
+  const { instanceId, showInstanceControls } = useLayoutRoute().state
+  const isInstanceRoute = instanceId !== null
   const spreadsheetDisguise = useSpreadsheetDisguise()
-  const topBarShowsSideways = isInstanceRoute || spreadsheetDisguise
   const showDesktopSidebar = !belowLg
   const showDesktopHeader = !isMobile || spreadsheetDisguise || (isInstanceRoute && connectionModalRequested)
+  const torrentCardsPadBottom = isMobile && showInstanceControls
 
   return (
-    <div className={cn("flex min-h-0 flex-1 md:pt-(--app-fade-gap)", !topBarShowsSideways && "sideways:pt-0")}>
+    <div className="flex min-h-0 flex-1">
       {showDesktopSidebar && (
         <div
           ref={dockedSidebarRef}
@@ -134,9 +135,7 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
         <ReminderBar />
         <main className={cn(
           "flex-1 overflow-y-auto",
-          isInstanceRoute ? "max-md:pt-(--app-fade-gap)" : "max-md:pt-[max(0px,var(--app-fade-gap)_-_0.5rem)]",
-          !topBarShowsSideways && "sideways:pt-[max(0px,var(--app-fade-gap)_-_0.5rem)]",
-          isFooterVisible ? "pb-[calc(4rem+env(safe-area-inset-bottom))]" : "pb-0",
+          isFooterVisible && !torrentCardsPadBottom ? "pb-[calc(4rem+env(safe-area-inset-bottom))]" : "pb-0",
           "lg:pb-0"
         )}>
           {children ?? <Outlet />}

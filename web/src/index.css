@@ -303,18 +303,25 @@
     overflow: hidden;
   }
 
-  /* Full-height layouts subtract both, because #root clips what extends below the screen. */
   :root {
     --app-inset-top: env(safe-area-inset-top);
-    --app-fade-gap: 0px;
-    --app-page-gap: max(0px, calc(var(--app-fade-gap) - 0.5rem));
   }
 
-  /* iOS 26.1+ Home Screen web apps fade the content below the status bar (autobrr/qui#2520); the top inset can be 0 there, so the gap is fixed. */
+  #ios-top-edge {
+    display: none;
+  }
+
   @media (display-mode: standalone) {
     @supports (-webkit-touch-callout: none) {
-      :root {
-        --app-fade-gap: 36px;
+      #ios-top-edge {
+        display: block;
+        position: fixed;
+        inset: 0 0 auto;
+        z-index: 40;
+        height: 12px;
+        background-color: var(--background);
+        background-clip: text;
+        pointer-events: none;
       }
     }
   }
