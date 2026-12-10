@@ -16,6 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { useTranslation } from "react-i18next"
 import type { Torrent, UnregisteredDeleteWarning } from "@/types"
 import { AlertTriangle } from "lucide-react"
+import { isDemo } from "@/lib/demo"
 import { cn } from "@/lib/utils"
 import { useIncognito } from "@/lib/incognito"
 import {
@@ -176,7 +177,7 @@ export function DeleteTorrentDialog({
         isLocked={isDeleteFilesLocked}
         onToggleLock={() => onToggleDeleteFilesLock(effectiveDeleteFiles)}
       />
-      <DeleteLaterFields state={deleteLater} ratioMayNeverFire={ratioMayNeverFire} replacedNotice={replacedNotice} />
+      {!isDemo && <DeleteLaterFields state={deleteLater} ratioMayNeverFire={ratioMayNeverFire} replacedNotice={replacedNotice} />}
       {crossSeedWarning && (
         <CrossSeedWarning
           affectedTorrents={crossSeedWarning.affectedTorrents}

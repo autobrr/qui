@@ -17,10 +17,13 @@ import "@/i18n"
 
 const incognito = vi.hoisted(() => ({ on: false }))
 vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
+const demo = vi.hoisted(() => ({ isDemo: false }))
+vi.mock("@/lib/demo", () => ({ get isDemo() { return demo.isDemo } }))
 
 afterEach(() => {
   cleanup()
   incognito.on = false
+  demo.isDemo = false
 })
 
 const torrents = ["Alpha", "Bravo", "Charlie", "Delta"].map(name => makeTorrent({ hash: `hash-${name}`, name }))
@@ -288,6 +291,14 @@ describe("DeleteTorrentDialog with Delete later", () => {
 
   const deleteLater = () => screen.getByRole("checkbox", { name: "Delete later" })
   const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement
+
+  it("shows no Delete later line in the demo, which saves no schedule", () => {
+    demo.isDemo = true
+    renderDialog({})
+
+    expect(screen.queryByRole("checkbox", { name: "Delete later" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Delete 1 torrent" })).not.toBeNull()
+  })
 
   it("starts unticked and deletes as before", () => {
     const onConfirm = vi.fn()
