@@ -1553,6 +1553,12 @@
       "title": "Reset all shortcuts?",
       "description_one": "{{count}} changed command goes back to its default keys.",
       "description_other": "{{count}} changed commands go back to their default keys."
+    },
+    "search": {
+      "label": "Search by command, group, or key",
+      "placeholder": "Search shortcuts...",
+      "noMatch": "No command or key matches “{{query}}”.",
+      "matchCount": "{{shown}} of {{total}}"
     }
   }
 }

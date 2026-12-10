@@ -19,7 +19,8 @@ import {
   COMMANDS,
   type CommandDefinition,
   type CommandId,
-  type CommandOwner
+  type CommandOwner,
+  type CommandPlace
 } from "@/lib/shortcuts/commands"
 import {
   addCommandShortcut,
@@ -36,12 +37,15 @@ import { formatShortcutLabel } from "@/lib/shortcuts/label"
 import type { KeyPress, Platform } from "@/lib/shortcuts/press"
 import { formatShortcut } from "@/lib/shortcuts/shortcut"
 import { readStoredCommandShortcuts, writeStoredCommandShortcuts, writeStoredShortcuts } from "@/lib/shortcuts/store"
+import { cn } from "@/lib/utils"
 import {
   ShortcutCommandRow,
   type RecordingTarget,
   type VisibleCommandRow
 } from "./ShortcutCommandRow"
 import { ShortcutGroups, type ShortcutGroupView } from "./ShortcutGroups"
+import { ShortcutSearchField, ShortcutSearchNoMatch } from "./ShortcutSearchField"
+import { matchesShortcutSearch, searchWords, shortcutKeyTexts } from "./shortcutSearch"
 import { COMMAND_BY_ID, INITIAL_STATE, shortcutsPageReducer } from "./shortcutsPageState"
 
 const NAVIGATION_COMMANDS = COMMANDS.filter((command) => command.group === "navigation")
@@ -71,7 +75,7 @@ interface KeyboardShortcutsSettingsProps {
 
 export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSettingsProps) {
   const { t } = useTranslation("settings")
-  const { t: tCommon } = useTranslation("common")
+  const { t: tCommon, i18n } = useTranslation("common")
   const effectiveSet = useEffectiveShortcuts()
   const settled = useClientSettingsSettled()
   const { data: instances } = useQuery({
@@ -85,11 +89,12 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
   const pendingFocusRef = useRef<PendingFocus | null>(null)
   const focusAfterQuestionRef = useRef<FocusAfterQuestion | null>(null)
   const firstGroupTriggerRef = useRef<HTMLButtonElement>(null)
+  const searchFieldRef = useRef<HTMLInputElement>(null)
   const addButtonsRef = useRef(new Map<CommandId, HTMLButtonElement>())
   const keyButtonsRef = useRef(new Map<string, HTMLButtonElement>())
   const hintId = useId()
 
-  const { openGroups, recording, feedback, announcement, question, questionOpen } = state
+  const { openGroups, recording, feedback, announcement, question, questionOpen, search, focusedRow } = state
   const changedIds = new Set(
     COMMANDS.filter((command) => isCommandChanged(readStoredCommandShortcuts(command.id))).map((command) => command.id)
   )
@@ -364,10 +369,12 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
       onBlurCancel={cancelOnBlur}
       onFeedback={(message) => dispatch({ type: "feedback", message })}
       onRemove={handleRemove}
+      onFocusRow={(commandId) => dispatch({ type: "focusRow", commandId })}
+      onLeaveRow={(commandId) => dispatch({ type: "leaveRow", commandId })}
     />
   )
 
-  const groups: readonly ShortcutGroupView[] = [
+  const allGroups: readonly ShortcutGroupView[] = [
     {
       kind: "commands",
       id: "navigation",
@@ -397,13 +404,63 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
     },
   ]
 
+  const words = searchWords(search)
+  const tEnglish = i18n.getFixedT("en", "common")
+  const keyTexts = (press: KeyPress) => shortcutKeyTexts(press, resolvedPlatform, tCommon, tEnglish)
+  const placeLabel = (place: CommandPlace) =>
+    place === "everywhere" ? t("shortcuts.places.everywhere") : t("shortcuts.places.torrentList")
+
+  const searchGroup = (group: ShortcutGroupView): ShortcutGroupView => {
+    if (group.kind === "fixed") {
+      const rows = group.rows.filter((row) => matchesShortcutSearch(words, [
+        t(row.actionKey),
+        group.title,
+        placeLabel(row.place),
+        ...row.keys.flatMap((entry) => keyTexts(entry.press)),
+      ]))
+      return { ...group, rows, matchCount: rows.length }
+    }
+    const rows = group.rows.filter((row) => row.command.id === focusedRow || matchesShortcutSearch(words, [
+      row.label,
+      tCommon(row.command.labelKey),
+      row.slotLabel ?? "",
+      row.vacantLabel ?? "",
+      group.title,
+      placeLabel(row.command.place),
+      ...(effectiveSet.byCommand.get(row.command.id) ?? []).flatMap((entry) => keyTexts(entry.press)),
+    ]))
+    return { ...group, rows, matchCount: rows.length }
+  }
+
+  const searching = words.length > 0
+  const groups = searching
+    ? allGroups.map(searchGroup).filter((group) => group.rows.length > 0)
+    : allGroups
+
+  const clearSearch = () => {
+    dispatch({ type: "search", search: "" })
+    searchFieldRef.current?.focus()
+  }
+
+
   return (
     <Section title={t("tabs.keyboardShortcuts")} description={t("shortcuts.description")}>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </div>
 
-      <div className="sticky top-0 z-10 -mt-2 mb-0 flex items-center justify-end gap-2 border-b border-border/50 bg-card py-2">
+      <div
+        className={cn(
+          "sticky top-0 z-10 -mt-2 mb-0 flex items-center justify-end gap-2 bg-card py-2",
+          groups.length > 0 && "border-b border-border/50 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:mt-px after:h-4 after:bg-linear-to-b after:from-card after:to-transparent"
+        )}
+      >
+        <ShortcutSearchField
+          value={search}
+          onChange={(nextSearch) => dispatch({ type: "search", search: nextSearch })}
+          onClear={clearSearch}
+          inputRef={searchFieldRef}
+        />
         <Button
           type="button"
           variant="outline"
@@ -415,14 +472,20 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
         </Button>
       </div>
 
-      <ShortcutGroups
-        groups={groups}
-        openGroups={openGroups}
-        onOpenGroupsChange={(nextOpenGroups) => dispatch({ type: "setOpenGroups", openGroups: nextOpenGroups })}
-        firstTriggerRef={firstGroupTriggerRef}
-        platform={resolvedPlatform}
-        renderCommandRow={renderCommandRow}
-      />
+      {groups.length === 0 ? (
+        <ShortcutSearchNoMatch query={search.trim()} onClear={clearSearch} />
+      ) : (
+        <ShortcutGroups
+          groups={groups}
+          openGroups={searching ? groups.map((group) => group.id) : openGroups}
+          onOpenGroupsChange={(nextOpenGroups) => {
+            if (!searching) dispatch({ type: "setOpenGroups", openGroups: nextOpenGroups })
+          }}
+          firstTriggerRef={firstGroupTriggerRef}
+          platform={resolvedPlatform}
+          renderCommandRow={renderCommandRow}
+        />
+      )}
 
       <ConfirmDialog
         open={questionOpen && question?.kind === "move"}

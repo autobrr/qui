@@ -18,6 +18,7 @@ interface ShortcutGroupBase {
   readonly title: string
   readonly description: string
   readonly count: number
+  readonly matchCount?: number
 }
 
 export interface CommandGroupView extends ShortcutGroupBase {
@@ -62,6 +63,7 @@ export function ShortcutGroups({
             <GroupHeader
               title={group.title}
               count={group.count}
+              matchCount={group.matchCount}
               description={group.description}
               isOpen={openGroups.includes(group.id)}
               activeKeyLabels={group.kind === "commands" ? group.activeKeyLabels : undefined}

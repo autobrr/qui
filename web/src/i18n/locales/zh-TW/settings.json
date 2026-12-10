@@ -1539,6 +1539,12 @@
       "action": "全部還原",
       "title": "還原所有快捷鍵？",
       "description_other": "{{count}} 個已變更的命令將還原為預設按鍵。"
+    },
+    "search": {
+      "label": "依命令、分組或按鍵搜尋",
+      "placeholder": "搜尋快速鍵...",
+      "noMatch": "沒有符合「{{query}}」的命令或按鍵。",
+      "matchCount": "{{shown}} / {{total}}"
     }
   }
 }

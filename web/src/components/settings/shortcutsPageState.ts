@@ -33,6 +33,8 @@ interface ShortcutsPageState {
   readonly announcement: string
   readonly question: ShortcutQuestion | null
   readonly questionOpen: boolean
+  readonly search: string
+  readonly focusedRow: CommandId | null
 }
 
 type ShortcutsPageAction =
@@ -46,6 +48,9 @@ type ShortcutsPageAction =
   | { readonly type: "ask"; readonly question: ShortcutQuestion }
   | { readonly type: "answer"; readonly announcement: string }
   | { readonly type: "decline"; readonly announcement: string }
+  | { readonly type: "search"; readonly search: string }
+  | { readonly type: "focusRow"; readonly commandId: CommandId }
+  | { readonly type: "leaveRow"; readonly commandId: CommandId }
 
 export const INITIAL_STATE: ShortcutsPageState = {
   openGroups: [],
@@ -54,6 +59,8 @@ export const INITIAL_STATE: ShortcutsPageState = {
   announcement: "",
   question: null,
   questionOpen: false,
+  search: "",
+  focusedRow: null,
 }
 
 export function shortcutsPageReducer(
@@ -120,6 +127,13 @@ export function shortcutsPageReducer(
         feedback: null,
         announcement: action.announcement,
       }
+    case "search":
+      return { ...state, search: action.search }
+    case "focusRow":
+      return state.focusedRow === action.commandId ? state : { ...state, focusedRow: action.commandId }
+    case "leaveRow":
+      if (state.questionOpen || state.focusedRow !== action.commandId) return state
+      return { ...state, focusedRow: null }
     case "decline": {
       if (!state.questionOpen) return state
       const endsRecording = state.question?.kind === "move" && state.question.fromRecording
