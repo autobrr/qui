@@ -436,3 +436,18 @@ func TestScheduledDeleteChecksTheScheduleWhileItHoldsTheInstance(t *testing.T) {
 
 	require.False(t, cancelled && len(rig.deletes()) > 0, "a cancel that runs alone on the instance after the check is not followed by the delete")
 }
+
+func TestScheduledDeleteRunDoesNotCountAnInfiniteRatioAsReached(t *testing.T) {
+	rig := newScheduledRig(t, map[string]map[string]any{
+		scheduledHashA: scheduledTorrent(map[string]any{"seeding_time": 3600, "ratio": -1}),
+		scheduledHashB: scheduledTorrent(map[string]any{"seeding_time": 3600, "ratio": -1}),
+	})
+	rig.schedule(scheduleTerms(t, nil, new(1.0), false, false), scheduledHashA)
+	rig.schedule(scheduleTerms(t, new(int64(60)), new(1.0), false, false), scheduledHashB)
+
+	rig.run()
+
+	require.Equal(t, map[string]bool{scheduledHashB: false}, rig.deletes(),
+		"qBittorrent reports an infinite ratio as -1: a ratio alone is never reached, and the seeding time still is")
+	require.True(t, rig.scheduled(scheduledHashA))
+}
