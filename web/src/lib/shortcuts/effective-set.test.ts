@@ -96,6 +96,18 @@ describe("buildEffectiveShortcuts", () => {
     expect(ctrlAndMeta.lookup(press("meta+e"), "mac")?.id).toBe("nav.backups")
   })
 
+  it("keeps both ctrl+g and mod+g on the same Command on macOS in either order", () => {
+    for (const added of [["ctrl+g", "mod+g"], ["mod+g", "ctrl+g"]]) {
+      const set = buildEffectiveShortcuts(TEST_COMMANDS, {
+        "nav.dashboard": stored(added),
+      })
+      expect(set.lookup(press("ctrl+g"), "mac")?.id).toBe("nav.dashboard")
+      expect(set.lookup(press("meta+g"), "mac")?.id).toBe("nav.dashboard")
+      expect(set.lookup(press("ctrl+g"), "other")?.id).toBe("nav.dashboard")
+      expect(set.byCommand.get("nav.dashboard")?.filter((entry) => entry.active).map((entry) => entry.shortcut)).toEqual(added)
+    }
+  })
+
   it("drops unknown ids and fixed keys, treats blank values as defaults, and marks empty sets", () => {
     const empty = buildEffectiveShortcuts(TEST_COMMANDS.slice(0, 3), {})
     expect(empty.isEmpty).toBe(true)

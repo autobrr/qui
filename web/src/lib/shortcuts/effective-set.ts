@@ -132,18 +132,18 @@ export function buildEffectiveShortcuts<
     const macWinner = macWinners.get(macKey)
     const otherWinner = otherWinners.get(otherKey)
 
-    if (!macWinner && !otherWinner) {
-      const winner: Winner<Id, Owner> = { command, priority: source === "added" ? 0 : 1, rank }
-      macWinners.set(macKey, winner)
-      otherWinners.set(otherKey, winner)
-      target.push({ shortcut, press, source, active: true })
-      return
-    }
-
     const rival = pickRival(macWinner, otherWinner, command.id)
     if (rival) {
       target.push({ shortcut, press, source, active: false, overriddenBy: rival.command.id })
+      return
     }
+
+    if (macWinner && otherWinner) return
+
+    const winner: Winner<Id, Owner> = { command, priority: source === "added" ? 0 : 1, rank }
+    if (!macWinner) macWinners.set(macKey, winner)
+    if (!otherWinner) otherWinners.set(otherKey, winner)
+    target.push({ shortcut, press, source, active: true })
   }
 
   for (let rank = 0; rank < sorted.length; rank++) {
