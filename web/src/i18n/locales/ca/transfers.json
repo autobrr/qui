@@ -38,7 +38,7 @@
   },
   "ways": {
     "sftp": "Còpia per SFTP",
-    "local": "Còpia al disc de qui",
+    "local": "Enllaç o còpia al disc de qui",
     "none": "Sense còpia",
     "bittorrent": "BitTorrent",
     "fallback": "Mètode desconegut"
@@ -244,8 +244,8 @@
     "crossSeedsLeft_other": "{{count}} cross-seeds es queden a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat.",
     "crossSeedsLeftLinked_one": "{{count}} cross-seed es queda a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat. Conserva els seus propis fitxers a través de hardlinks.",
     "crossSeedsLeftLinked_other": "{{count}} cross-seeds es queden a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat. Conserven els seus propis fitxers a través de hardlinks.",
-    "crossSeedsLeftAtPath_one": "{{count}} cross-seed es queda a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat. Llegeix aquests fitxers al mateix camí, així que es queden a {{source}}, i qui no els elimina quan se'n va. Un cross-seed amb hardlinks o reflinks ho evita.",
-    "crossSeedsLeftAtPath_other": "{{count}} cross-seeds es queden a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat. Llegeixen aquests fitxers al mateix camí, així que els fitxers es queden a {{source}}, i qui no els elimina quan els cross-seeds se'n van. Els cross-seeds amb hardlinks o reflinks ho eviten.",
+    "crossSeedsLeftAtPath_one": "{{count}} cross-seed es queda a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat. Comparteix fitxers al mateix camí, així que es queden a {{source}}, i qui no els elimina quan se'n va. Un cross-seed amb hardlinks o reflinks ho evita.",
+    "crossSeedsLeftAtPath_other": "{{count}} cross-seeds es queden a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat. Comparteixen fitxers al mateix camí, així que els fitxers es queden a {{source}}, i qui no els elimina quan els cross-seeds se'n van. Els cross-seeds amb hardlinks o reflinks ho eviten.",
     "linkedFiles_one": "{{count}} fitxer ja és a {{target}} d’una transferència anterior. qui l’hi enllaça, o el copia si l’enllaç falla.",
     "linkedFiles_other": "{{count}} fitxers ja són a {{target}} d’una transferència anterior. qui els hi enllaça, o copia el fitxer l’enllaç del qual falla.",
     "crossSeed": "Cross-seed",
