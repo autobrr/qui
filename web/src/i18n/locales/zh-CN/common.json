@@ -842,6 +842,32 @@
       "openInstance8": "打开实例 8",
       "openInstance9": "打开实例 9",
       "openUnified": "打开统一视图"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "meta": "Meta",
+      "enter": "回车",
+      "backspace": "退格",
+      "escape": "Esc",
+      "delete": "Delete",
+      "insert": "Insert",
+      "space": "空格",
+      "tab": "Tab",
+      "arrowUp": "上方向键",
+      "arrowDown": "下方向键",
+      "arrowLeft": "左方向键",
+      "arrowRight": "右方向键",
+      "home": "Home",
+      "end": "End",
+      "pageUp": "Page Up",
+      "pageDown": "Page Down",
+      "clear": "清除",
+      "contextMenu": "菜单键",
+      "help": "帮助",
+      "pause": "Pause",
+      "printScreen": "Print Screen"
     }
   }
 }

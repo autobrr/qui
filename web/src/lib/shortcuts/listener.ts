@@ -3,21 +3,15 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { readClientSetting, subscribeClientSettingsPrefix } from "@/lib/client-settings"
 import { isMac } from "@/lib/keyboard"
-import { COMMANDS, type CommandId, type CommandOwner, type OwnerCommandId } from "./commands"
-import {
-  buildEffectiveShortcuts,
-  SHORTCUT_SETTING_PREFIX,
-  shortcutSettingKey,
-  type EffectiveShortcuts
-} from "./effective-set"
+import type { CommandOwner, OwnerCommandId } from "./commands"
 import type { Platform } from "./press"
 import {
   resolveShortcutAction,
   type ControlFocusKind,
   type FocusContext
 } from "./resolver"
+import { getEffectiveShortcuts, resetEffectiveShortcutsForTests } from "./store"
 
 export interface CommandHandler {
   readonly canRun: () => boolean
@@ -27,8 +21,6 @@ export interface CommandHandler {
 export type OwnerHandlers<O extends CommandOwner> = Readonly<
   Record<OwnerCommandId<O>, CommandHandler>
 >
-
-const RAW_SETTING_OPTIONS = { defaultValue: "", parse: (raw: string) => raw }
 
 const NON_TEXT_INPUT_TYPES = new Set([
   "button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit",
@@ -78,26 +70,6 @@ const registeredOwners = new Map<CommandOwner, () => Readonly<Record<string, Com
 const commandHandlers = new Map<string, HandlerGetter>()
 
 let recording = false
-let cachedEffectiveSet: EffectiveShortcuts<CommandId, CommandOwner> | null = null
-let subscribed = false
-
-function getEffectiveShortcuts(): EffectiveShortcuts<CommandId, CommandOwner> {
-  if (!subscribed && typeof window !== "undefined") {
-    subscribed = true
-    subscribeClientSettingsPrefix(SHORTCUT_SETTING_PREFIX, () => {
-      cachedEffectiveSet = null
-    })
-  }
-  if (cachedEffectiveSet === null) {
-    const values: Record<string, string> = {}
-    for (const command of COMMANDS) {
-      const raw = readClientSetting(shortcutSettingKey(command.id), RAW_SETTING_OPTIONS)
-      if (raw !== "") values[command.id] = raw
-    }
-    cachedEffectiveSet = buildEffectiveShortcuts(COMMANDS, values)
-  }
-  return cachedEffectiveSet
-}
 
 function rebuildCommandHandlers(): void {
   commandHandlers.clear()
@@ -131,7 +103,7 @@ export function resetShortcutListenerForTests(): void {
   registeredOwners.clear()
   commandHandlers.clear()
   recording = false
-  cachedEffectiveSet = null
+  resetEffectiveShortcutsForTests()
 }
 
 function isContentEditableElement(element: Element): boolean {

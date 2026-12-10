@@ -15,6 +15,7 @@
     "notifications": "Notifications",
     "dateTime": "Heure et Langue",
     "displayProfiles": "Profils d’affichage",
+    "keyboardShortcuts": "Raccourcis clavier",
     "statistics": "Statistiques",
     "trackers": "Personnalisation des trackers",
     "premiumThemes": "Thèmes",
@@ -35,6 +36,7 @@
       "application": "Version, mises à jour et détails du serveur",
       "dateTime": "Fuseau horaire, format de date et langue",
       "displayProfiles": "Apparences enregistrées de la liste des torrents",
+      "keyboardShortcuts": "Définir des touches pour les pages et les instances",
       "statistics": "Ce que qui enregistre et combien de temps il le garde",
       "trackers": "Renommer les trackers et fusionner leurs domaines",
       "premiumThemes": "Thèmes, menu des thèmes et votre licence",
@@ -1484,5 +1486,58 @@
     "toasts": {
       "saveFailed": "Impossible d'enregistrer les paramètres MCP"
     }
+  },
+  "shortcuts": {
+    "groupDescriptions": {
+      "navigation": "Ouvre une page depuis n'importe où.",
+      "instances": "Ouvre une instance, dans l'ordre de la barre latérale.",
+      "fixedKeys": "Intégrées. Ces touches ne peuvent pas être modifiées."
+    },
+    "groups": {
+      "navigation": "Navigation",
+      "instances": "Instances",
+      "fixedKeys": "Touches fixes"
+    },
+    "fixedKeys": {
+      "openPalette": "Ouvrir la palette",
+      "focusSearch": "Placer le focus dans le champ de recherche",
+      "selectAll": "Tout sélectionner",
+      "moveRow": "Déplacer d’une ligne",
+      "extendSelection": "Étendre la sélection",
+      "openDetails": "Ouvrir les détails",
+      "escape": "Fermer les détails, effacer la sélection ou vider la recherche",
+      "scrollList": "Faire défiler la liste"
+    },
+    "addFor": "Ajouter un raccourci pour {{command}}",
+    "changeKey": "Modifier {{key}} pour {{command}}",
+    "removeKey": "Supprimer {{key}}",
+    "recorderLabel": "Enregistrer un raccourci pour {{command}}",
+    "pressAKey": "Appuyez sur une touche…",
+    "browserReservedHint": "Les touches réservées par le navigateur ou le système, comme Ctrl+T, n’arrivent pas ici.",
+    "errors": {
+      "fixedKey": "{{key}} est une touche fixe : {{action}}",
+      "takenBy": "{{key}} est déjà utilisé par {{command}}",
+      "ime": "Désactivez la méthode de saisie pour enregistrer une touche",
+      "dead": "Les touches mortes se combinent avec la touche suivante et ne peuvent pas faire partie d’un raccourci",
+      "altgr": "AltGr saisit des caractères et ne peut donc pas faire partie d’un raccourci"
+    },
+    "inactiveReason": "Inactif — {{command}} utilise {{key}}",
+    "status": {
+      "started": "Enregistrement du raccourci pour {{command}}. Appuyez sur une touche ou sur Échap pour annuler.",
+      "recorded": "{{key}} enregistré pour {{command}}.",
+      "cancelled": "Enregistrement annulé.",
+      "removed": "{{key}} supprimé de {{command}}."
+    },
+    "description": "Ouvrez un groupe, puis sélectionnez une touche pour la modifier ou + pour en ajouter une.",
+    "places": {
+      "everywhere": "Partout",
+      "torrentList": "Liste des torrents"
+    },
+    "openNamedInstance": "Ouvrir {{name}}",
+    "instanceSlot": "Instance {{number}}",
+    "noInstance": "Aucune instance",
+    "noActiveInstances": "Aucune instance active.",
+    "keyCount_one": "{{count}} touche",
+    "keyCount_other": "{{count}} touches"
   }
 }

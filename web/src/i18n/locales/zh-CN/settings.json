@@ -15,6 +15,7 @@
     "notifications": "通知",
     "dateTime": "时间与语言",
     "displayProfiles": "显示配置",
+    "keyboardShortcuts": "键盘快捷键",
     "statistics": "统计",
     "trackers": "Tracker 自定义",
     "premiumThemes": "主题",
@@ -35,6 +36,7 @@
       "application": "版本、更新和服务器信息",
       "dateTime": "时区、日期格式和语言",
       "displayProfiles": "已保存的种子列表外观",
+      "keyboardShortcuts": "为页面和实例设置快捷键",
       "statistics": "qui 记录的内容及保留时长",
       "trackers": "重命名 Tracker 并合并其域名",
       "premiumThemes": "主题、主题菜单和许可证",
@@ -1472,5 +1474,57 @@
     "toasts": {
       "saveFailed": "无法保存 MCP 设置"
     }
+  },
+  "shortcuts": {
+    "groupDescriptions": {
+      "navigation": "从任意位置打开页面。",
+      "instances": "按侧边栏顺序打开实例。",
+      "fixedKeys": "内置按键，无法更改。"
+    },
+    "groups": {
+      "navigation": "导航",
+      "instances": "实例",
+      "fixedKeys": "固定按键"
+    },
+    "fixedKeys": {
+      "openPalette": "打开命令面板",
+      "focusSearch": "聚焦到搜索框",
+      "selectAll": "全选",
+      "moveRow": "上下移动一行",
+      "extendSelection": "扩展选区",
+      "openDetails": "打开详情",
+      "escape": "关闭详情、清除勾选或清空搜索",
+      "scrollList": "滚动列表"
+    },
+    "addFor": "为{{command}}添加快捷键",
+    "changeKey": "更改{{command}}的 {{key}}",
+    "removeKey": "移除 {{key}}",
+    "recorderLabel": "录制{{command}}的快捷键",
+    "pressAKey": "请按键…",
+    "browserReservedHint": "由浏览器或系统保留的按键（例如 Ctrl+T）不会传递到这里。",
+    "errors": {
+      "fixedKey": "{{key}} 是固定按键：{{action}}",
+      "takenBy": "{{key}} 已被{{command}}占用",
+      "ime": "请先关闭输入法再录制按键",
+      "dead": "死键会与下一个按键组合输入字符，无法用作快捷键",
+      "altgr": "AltGr 用于输入字符，无法作为快捷键的一部分"
+    },
+    "inactiveReason": "未生效——{{command}}正在使用 {{key}}",
+    "status": {
+      "started": "正在为{{command}}录制快捷键。请按键，或按 Esc 取消。",
+      "recorded": "已为{{command}}录制 {{key}}。",
+      "cancelled": "已取消录制。",
+      "removed": "已从{{command}}移除 {{key}}。"
+    },
+    "description": "展开分组，然后选择按键以更改，或选择 + 添加新按键。",
+    "places": {
+      "everywhere": "全局",
+      "torrentList": "种子列表"
+    },
+    "openNamedInstance": "打开 {{name}}",
+    "instanceSlot": "实例 {{number}}",
+    "noInstance": "无实例",
+    "noActiveInstances": "没有活动实例。",
+    "keyCount_other": "{{count}} 个按键"
   }
 }
