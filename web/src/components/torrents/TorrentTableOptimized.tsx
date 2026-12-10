@@ -272,7 +272,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   const [columnSizing, setColumnSizing] = usePersistedColumnSizing(DEFAULT_COLUMN_SIZING, instanceId)
   const [columnFilters, setColumnFilters] = usePersistedColumnFilters(instanceId)
 
-  const { pick: pickBulkAction, warm: warmBulkAction, isPending, isExporting } = useBulkActions()
+  const { pick: pickBulkAction, warm: warmBulkAction, canRun: canRunBulkAction } = useBulkActions()
 
   const navigate = useNavigate()
 
@@ -296,6 +296,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     useSubcategories: subcategoriesFromData,
     isLoading,
     showsPreviousScope,
+    isSwitching,
     isCachedData,
     isStaleData,
     isLoadingMore,
@@ -605,13 +606,14 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
 
   const listFacts = useMemo<ListFacts>(() => ({
     isCrossInstance: Boolean(isCrossInstanceEndpoint),
+    isSwitching,
     categories,
     tags,
     allowSubcategories,
     capabilities,
     sortField: activeSortField,
     sortOrder: activeSortOrder,
-  }), [isCrossInstanceEndpoint, categories, tags, allowSubcategories, capabilities, activeSortField, activeSortOrder])
+  }), [isCrossInstanceEndpoint, isSwitching, categories, tags, allowSubcategories, capabilities, activeSortField, activeSortOrder])
 
   useTorrentTableNotifications({
     onFilteredDataUpdate,
@@ -820,16 +822,14 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     onTorrentSelect,
     onPick: pickBulkAction,
     onWarm: warmBulkAction,
-    isPending,
-    isExporting,
-    capabilities,
+    canRun: canRunBulkAction,
     canCrossSeedSearch,
     onCrossSeedSearch,
     isCrossSeedSearching,
     onManualCrossSeed,
     onFilterChange,
     onFetchTorrentField: fetchTorrentField,
-  }), [instanceId, isReadOnly, actionTarget, onTorrentSelect, pickBulkAction, warmBulkAction, isPending, isExporting, capabilities, canCrossSeedSearch, onCrossSeedSearch, isCrossSeedSearching, onManualCrossSeed, onFilterChange, fetchTorrentField])
+  }), [instanceId, isReadOnly, actionTarget, onTorrentSelect, pickBulkAction, warmBulkAction, canRunBulkAction, canCrossSeedSearch, onCrossSeedSearch, isCrossSeedSearching, onManualCrossSeed, onFilterChange, fetchTorrentField])
 
   const showCompactCheckbox = table.getColumn("select")?.getIsVisible() !== false
   const compactRowProps = useMemo<CompactRowSharedProps>(() => ({

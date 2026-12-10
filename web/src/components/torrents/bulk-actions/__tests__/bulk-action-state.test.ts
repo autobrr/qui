@@ -55,6 +55,12 @@ describe("resolvePick", () => {
     expect(resolvePick("torrent.reannounce", 2)).toEqual({ kind: "open", dialog: { name: "reannounce" } })
   })
 
+  it("refuses Rename unless exactly one torrent is the target", () => {
+    expect(resolvePick("torrent.rename", 0)).toBeNull()
+    expect(resolvePick("torrent.rename", 2)).toBeNull()
+    expect(resolvePick("torrent.rename", 1)).toEqual({ kind: "open", dialog: { name: "renameTorrent" } })
+  })
+
   it("runs a category from the category submenu at once", () => {
     expect(resolvePick({ kind: "category", category: "movies" }, 40)).toEqual({ kind: "run", pick: { action: "setCategory", category: "movies" } })
     expect(resolvePick({ kind: "category", category: "" }, 40)).toEqual({ kind: "run", pick: { action: "setCategory", category: "" } })
@@ -72,7 +78,7 @@ describe("bulkDialogReducer", () => {
   it("starts each open of the delete dialog with \"also delete cross-seeds\" cleared", () => {
     const openDelete = (state: BulkDialog) => {
       const outcome = resolvePick("torrent.delete", 2)
-      if (outcome.kind !== "open") throw new Error("delete must open a dialog")
+      if (!outcome || outcome.kind !== "open") throw new Error("delete must open a dialog")
       return bulkDialogReducer(state, { type: "open", dialog: outcome.dialog })
     }
     const checked = bulkDialogReducer(openDelete(CLOSED_DIALOG), { type: "deleteCrossSeeds", checked: true })

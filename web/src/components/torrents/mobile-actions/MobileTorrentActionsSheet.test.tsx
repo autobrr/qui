@@ -4,6 +4,8 @@
  */
 
 import { _resetClientSettingsForTests, markClientSettingsUnavailable, readClientSetting } from "@/lib/client-settings"
+import type { BulkActionCanRun, BulkActionId } from "@/lib/bulk-actions"
+import type { ActionTarget } from "@/lib/torrent-selection"
 import { makeTorrent } from "@/test/mockTorrent"
 import { stubPhone } from "@/test/stubPhone"
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react"
@@ -39,6 +41,14 @@ vi.mock("react-i18next", () => ({
 
 type SheetProps = ComponentProps<typeof MobileTorrentActionsSheet>
 
+function canRunWith(notOffered: readonly BulkActionId[] = []): BulkActionCanRun {
+  return (id, target) => {
+    if (notOffered.includes(id)) return { canRun: false, reason: "not-offered" }
+    if (id === "torrent.rename" && target.count !== 1) return { canRun: false, reason: "single-only" }
+    return { canRun: true }
+  }
+}
+
 function renderSheet(overrides: Partial<SheetProps> = {}) {
   const torrent = makeTorrent({ hash: "hash-1", name: "Alpha", auto_tmm: true, force_start: false, seq_dl: false, progress: 1 })
   const sheetShownAtPick: boolean[] = []
@@ -49,16 +59,25 @@ function renderSheet(overrides: Partial<SheetProps> = {}) {
   const onFilterCrossSeeds = vi.fn()
   const onCrossSeedSearch = vi.fn()
   const onManualCrossSeed = vi.fn()
+  const selectedTorrents = overrides.selectedTorrents ?? [torrent]
+  const effectiveSelectionCount = overrides.effectiveSelectionCount ?? selectedTorrents.length
+  const actionTarget: ActionTarget = overrides.actionTarget ?? {
+    kind: "ticks",
+    hashes: selectedTorrents.map(t => t.hash),
+    count: effectiveSelectionCount,
+    previewTorrents: selectedTorrents,
+  }
 
   const props: SheetProps = {
     open: true,
     onOpenChange,
+    actionTarget,
+    canRunBulkAction: canRunWith(),
     isAllSelected: false,
-    effectiveSelectionCount: 1,
-    selectedTorrents: [torrent],
+    effectiveSelectionCount,
+    selectedTorrents,
     singleSelectedTorrent: torrent,
     stateUnknownForSelection: false,
-    offer: { transfer: true, share: true },
     canFilterCrossSeeds: true,
     isFilteringCrossSeeds: false,
     onFilterCrossSeeds,
@@ -66,11 +85,7 @@ function renderSheet(overrides: Partial<SheetProps> = {}) {
     isCrossSeedSearching: false,
     onCrossSeedSearch,
     onManualCrossSeed,
-    supportsTorrentExport: true,
-    supportsRenameTorrent: true,
-    supportsSetComment: true,
     instanceId: 1,
-    isExporting: false,
     onPickBulkAction,
     ...overrides,
   }
@@ -202,7 +217,7 @@ describe("MobileTorrentActionsSheet", () => {
   })
 
   it("hides Rename and Comment when the instance cannot do them", () => {
-    const { dialog } = renderSheet({ supportsRenameTorrent: false, supportsSetComment: false })
+    const { dialog } = renderSheet({ canRunBulkAction: canRunWith(["torrent.rename", "torrent.set-comment"]) })
     const sheet = dialog()
 
     fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.edit/ }))
@@ -328,7 +343,7 @@ describe("MobileTorrentActionsSheet", () => {
     localStorage.setItem(MOBILE_PINNED_ACTIONS_KEY, JSON.stringify(["transfer", "share", "filterCrossSeeds"]))
 
     const { dialog } = renderSheet({
-      offer: { transfer: false, share: false },
+      canRunBulkAction: canRunWith(["torrent.transfer", "torrent.share"]),
       canFilterCrossSeeds: false,
     })
     const sheet = dialog()
@@ -368,8 +383,7 @@ describe("MobileTorrentActionsSheet", () => {
     _resetClientSettingsForTests()
 
     const { dialog } = renderSheet({
-      offer: { transfer: false, share: false },
-      supportsTorrentExport: false,
+      canRunBulkAction: canRunWith(["torrent.transfer", "torrent.share", "torrent.export"]),
       canFilterCrossSeeds: false,
       canCrossSeedSearch: false,
       onCrossSeedSearch: undefined,
