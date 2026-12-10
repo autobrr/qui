@@ -271,7 +271,7 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 		var sourceTitleBuf [16]string
 		var sameSeason []*qbt.Torrent
 		for _, torrent := range torrents {
-			if s.sourceGate().check(torrent, req.sourceFilter) != sourcePass {
+			if s.sourceGate().check(instanceID, torrent, req.sourceFilter) != sourcePass {
 				continue
 			}
 
@@ -326,7 +326,7 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 		}
 
 		if len(sameSeason) > 0 {
-			usable := s.usableEpisodes(seasonedSide, sameSeason, packSettings, packAliasTitles)
+			usable := s.usableEpisodes(instanceID, seasonedSide, sameSeason, packSettings, packAliasTitles)
 			response.seasonPackUsableEpisodes = max(response.seasonPackUsableEpisodes, usable)
 		}
 

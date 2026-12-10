@@ -70,7 +70,7 @@ func (s *Service) sourceGate() sourceGate {
 	return sourceGate{recoverErrored: s.recoverErroredTorrentsEnabled}
 }
 
-func (g sourceGate) check(torrent *qbt.Torrent, filter sourceFilter) sourceAnswer {
+func (g sourceGate) check(instanceID int, torrent *qbt.Torrent, filter sourceFilter) sourceAnswer {
 	switch {
 	case !filter.match(torrent):
 		return sourceOutsideFilter
@@ -85,8 +85,8 @@ func (g sourceGate) check(torrent *qbt.Torrent, filter sourceFilter) sourceAnswe
 	}
 }
 
-func (s *Service) requireSource(torrent *qbt.Torrent) error {
-	switch s.sourceGate().check(torrent, sourceFilter{}) {
+func (s *Service) requireSource(instanceID int, torrent *qbt.Torrent) error {
+	switch s.sourceGate().check(instanceID, torrent, sourceFilter{}) {
 	case sourceErrored:
 		return ErrSourceErrored
 	case sourceMovingOrChecking:

@@ -200,8 +200,8 @@ func (s *Service) webhookMatchFound(ctx, readsCtx context.Context, input webhook
 	gate := s.sourceGate()
 	webhookFilter := defaultsFor(triggerWebhook, input.settings).sourceFilter
 	candidates := lookup.candidates()
-	if !anyHeld(candidates, func(torrent *qbt.Torrent) bool {
-		return !gate.check(torrent, webhookFilter).lasting()
+	if !anyHeld(candidates, func(instanceID int, torrent *qbt.Torrent) bool {
+		return !gate.check(instanceID, torrent, webhookFilter).lasting()
 	}) {
 		return webhookCheckAnswer{nothingHeld: true}, nil
 	}
@@ -211,7 +211,7 @@ func (s *Service) webhookMatchFound(ctx, readsCtx context.Context, input webhook
 	for instanceID, found := range candidates {
 		pendingReads[instanceID] = s.requestLocalReads(ctx, instanceID, func(yield func(*qbt.Torrent) bool) {
 			for _, torrent := range slices.Concat(found.held, found.waiting) {
-				if !gate.check(torrent, webhookFilter).lasting() && !yield(torrent) {
+				if !gate.check(instanceID, torrent, webhookFilter).lasting() && !yield(torrent) {
 					return
 				}
 			}
@@ -254,9 +254,9 @@ func (s *Service) webhookMatchFound(ctx, readsCtx context.Context, input webhook
 	return answer, nil
 }
 
-func anyHeld(candidates map[int]heldCandidates, readable func(*qbt.Torrent) bool) bool {
-	for _, found := range candidates {
-		if len(found.held) > 0 || slices.ContainsFunc(found.waiting, readable) {
+func anyHeld(candidates map[int]heldCandidates, readable func(int, *qbt.Torrent) bool) bool {
+	for instanceID, found := range candidates {
+		if len(found.held) > 0 || slices.ContainsFunc(found.waiting, func(torrent *qbt.Torrent) bool { return readable(instanceID, torrent) }) {
 			return true
 		}
 	}

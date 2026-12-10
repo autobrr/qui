@@ -232,7 +232,7 @@ func TestScheduledSearchQueue_SeasonGroupDatedByNewestEpisode(t *testing.T) {
 		episode("Azure.Compass.S01E03.1080p.WEB.H264-KIRI", 2),
 	})
 
-	virtual := service.buildEnsembleSeasonCandidates(episodes, episodes, nil)
+	virtual := service.buildEnsembleSeasonCandidates(1, episodes, episodes, nil)
 	require.Len(t, virtual, 1)
 
 	queue := scheduledSearchQueue(virtual, nil, 14, now)

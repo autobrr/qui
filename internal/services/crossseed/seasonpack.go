@@ -595,7 +595,7 @@ func (s *Service) assembleSeasonPack(
 		return nil, nil, fmt.Errorf("link_failed: %w", err)
 	}
 
-	candidates, _ := s.matchEpisodeTorrents(torrents, prep.packName, prep.packRelease, prep.packEpisodes, prep.settings, prep.aliasTitles)
+	candidates, _ := s.matchEpisodeTorrents(inst.ID, torrents, prep.packName, prep.packRelease, prep.packEpisodes, prep.settings, prep.aliasTitles)
 	if len(candidates) < winner.matched {
 		return nil, nil, fmt.Errorf("%w: episode count drifted during apply", errLayoutMismatch)
 	}
@@ -1013,7 +1013,7 @@ func (s *Service) computeCoverage(ctx context.Context, prep *seasonPackPrep, loo
 			return nil, nil, false, fmt.Errorf("load cached torrents for instance %d: %w", inst.ID, err)
 		}
 
-		matched, filtered := s.matchEpisodeTorrents(torrents, prep.packName, prep.packRelease, prep.packEpisodes, prep.settings, prep.aliasTitles)
+		matched, filtered := s.matchEpisodeTorrents(inst.ID, torrents, prep.packName, prep.packRelease, prep.packEpisodes, prep.settings, prep.aliasTitles)
 		sourceFiltered = sourceFiltered || filtered
 		if len(matched) == 0 {
 			continue
@@ -1044,6 +1044,7 @@ func titlesByHash(matched map[episodeIdentity][]episodeMatch) map[string][]strin
 }
 
 func (s *Service) matchEpisodeTorrents(
+	instanceID int,
 	torrents iter.Seq2[*qbt.Torrent, []string],
 	packName string,
 	packRelease *rls.Release,
@@ -1051,11 +1052,12 @@ func (s *Service) matchEpisodeTorrents(
 	settings *models.CrossSeedAutomationSettings,
 	aliasTitles []string,
 ) (map[episodeIdentity][]episodeMatch, bool) {
-	return s.matchEpisodesUnder(seasonPackPolicy(settings), torrents, packName, packRelease, packEpisodes, settings, aliasTitles)
+	return s.matchEpisodesUnder(seasonPackPolicy(settings), instanceID, torrents, packName, packRelease, packEpisodes, settings, aliasTitles)
 }
 
 func (s *Service) matchEpisodesUnder(
 	policy matchPolicy,
+	instanceID int,
 	torrents iter.Seq2[*qbt.Torrent, []string],
 	packName string,
 	packRelease *rls.Release,
@@ -1089,13 +1091,13 @@ func (s *Service) matchEpisodesUnder(
 	webhookFilter := defaultsFor(triggerWebhook, settings).sourceFilter
 
 	for torrent, alternateTitles := range torrents {
-		answer := gate.check(torrent, webhookFilter)
+		answer := gate.check(instanceID, torrent, webhookFilter)
 		outsideFilter := answer == sourceOutsideFilter
 		if outsideFilter {
 			if sourceFiltered || len(candidates) > 0 {
 				continue
 			}
-			answer = gate.check(torrent, sourceFilter{})
+			answer = gate.check(instanceID, torrent, sourceFilter{})
 		}
 		if answer.lasting() {
 			continue
