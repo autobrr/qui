@@ -168,6 +168,10 @@ func (s *Service) runBatch(ctx context.Context, b *batch, req BatchRequest) {
 	log.Info().Int64("batch", id).Int("source", req.SourceInstanceID).Int("target", req.TargetInstanceID).Int("torrents", len(req.Hashes)).
 		Msg("transfer: a Transfer batch started")
 	allowed := Only(infohash.ParseAll(req.Hashes)...)
+	hashes := req.Hashes
+	if order, ok := s.deps.Groups.(packOrder); ok {
+		hashes = order.SeasonPacksFirst(ctx, req.SourceInstanceID, req.Hashes)
+	}
 	req.groups = s.batchGroups()
 	moved := infohash.NewSet()
 	planned := 0
@@ -189,7 +193,7 @@ func (s *Service) runBatch(ctx context.Context, b *batch, req BatchRequest) {
 		}
 		b.skipped(outcome)
 	}
-	for _, raw := range req.Hashes {
+	for _, raw := range hashes {
 		if ctx.Err() != nil {
 			break
 		}
@@ -221,7 +225,7 @@ func (s *Service) runBatch(ctx context.Context, b *batch, req BatchRequest) {
 	}
 
 	var rest []string
-	for _, raw := range req.Hashes[planned:] {
+	for _, raw := range hashes[planned:] {
 		if hash, _ := infohash.Parse(raw); !hash.IsZero() && moved.Has(hash) {
 			b.started(false)
 			continue
