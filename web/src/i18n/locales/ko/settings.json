@@ -1539,6 +1539,12 @@
       "action": "모두 재설정",
       "title": "모든 단축키를 재설정할까요?",
       "description_other": "변경된 명령 {{count}}개가 기본 키로 돌아갑니다."
+    },
+    "search": {
+      "label": "명령, 그룹 또는 키로 검색",
+      "placeholder": "단축키 검색...",
+      "noMatch": "“{{query}}”와(과) 일치하는 명령이나 키가 없습니다.",
+      "matchCount": "{{total}}개 중 {{shown}}개"
     }
   }
 }

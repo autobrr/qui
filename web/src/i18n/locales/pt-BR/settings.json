@@ -1553,6 +1553,12 @@
       "title": "Restaurar todos os atalhos?",
       "description_one": "{{count}} comando alterado volta às teclas padrão.",
       "description_other": "{{count}} comandos alterados voltam às teclas padrão."
+    },
+    "search": {
+      "label": "Pesquisar por comando, grupo ou tecla",
+      "placeholder": "Pesquisar atalhos...",
+      "noMatch": "Nenhum comando ou tecla corresponde a “{{query}}”.",
+      "matchCount": "{{shown}} de {{total}}"
     }
   }
 }

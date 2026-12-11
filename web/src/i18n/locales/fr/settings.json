@@ -1553,6 +1553,12 @@
       "title": "Rétablir tous les raccourcis ?",
       "description_one": "{{count}} commande modifiée retrouve ses touches par défaut.",
       "description_other": "{{count}} commandes modifiées retrouvent leurs touches par défaut."
+    },
+    "search": {
+      "label": "Rechercher par commande, groupe ou touche",
+      "placeholder": "Chercher des raccourcis...",
+      "noMatch": "Aucune commande ni touche ne correspond à « {{query}} ».",
+      "matchCount": "{{shown}} sur {{total}}"
     }
   }
 }

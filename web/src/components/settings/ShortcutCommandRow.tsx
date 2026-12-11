@@ -59,6 +59,8 @@ interface ShortcutCommandRowProps {
   readonly onBlurCancel: (target: RecordingTarget) => void
   readonly onFeedback: (message: string) => void
   readonly onRemove: (command: CommandDefinition<CommandId, CommandOwner>, entry: EffectiveCommandShortcut<CommandId>) => void
+  readonly onFocusRow: (commandId: CommandId) => void
+  readonly onLeaveRow: (commandId: CommandId) => void
 }
 
 export function ShortcutCommandRow({
@@ -84,6 +86,8 @@ export function ShortcutCommandRow({
   onBlurCancel,
   onFeedback,
   onRemove,
+  onFocusRow,
+  onLeaveRow,
 }: ShortcutCommandRowProps) {
   const { t } = useTranslation("settings")
   const { t: tCommon } = useTranslation("common")
@@ -94,7 +98,14 @@ export function ShortcutCommandRow({
   const resetChosenRef = useRef(false)
 
   return (
-    <li className="py-2.5 last:pb-0">
+    <li
+      className="py-2.5 last:pb-0"
+      onFocus={() => onFocusRow(command.id)}
+      onBlur={(event) => {
+        if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
+        onLeaveRow(command.id)
+      }}
+    >
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2 max-sm:min-h-9">
         <div className="flex min-w-28 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="text-sm text-foreground">{label}</span>

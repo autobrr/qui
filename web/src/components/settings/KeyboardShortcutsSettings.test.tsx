@@ -259,18 +259,18 @@ describe("KeyboardShortcutsSettings", () => {
 
       await user.click(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
       fireEvent.keyDown(screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" }), { key: "Escape", code: "Escape" })
-      expect(screen.queryByRole("textbox")).toBeNull()
+      expect(screen.queryByRole("textbox", { name: /^Record shortcut/ })).toBeNull()
       expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
       expect(screen.getByRole("status").textContent).toBe("Recording cancelled.")
 
       await user.click(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
       await user.click(screen.getByRole("button", { name: "Cancel" }))
-      expect(screen.queryByRole("textbox")).toBeNull()
+      expect(screen.queryByRole("textbox", { name: /^Record shortcut/ })).toBeNull()
       expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
 
       await user.click(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
       await user.tab()
-      expect(screen.queryByRole("textbox")).toBeNull()
+      expect(screen.queryByRole("textbox", { name: /^Record shortcut/ })).toBeNull()
       expect(document.activeElement).not.toBe(document.body)
 
       await user.click(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
@@ -279,11 +279,11 @@ describe("KeyboardShortcutsSettings", () => {
       expect(screen.queryByRole("textbox", { name: "Record shortcut for Open Dashboard" })).toBeNull()
 
       fireEvent.blur(screen.getByRole("textbox", { name: "Record shortcut for Open Search" }))
-      expect(screen.queryByRole("textbox")).toBeNull()
+      expect(screen.queryByRole("textbox", { name: /^Record shortcut/ })).toBeNull()
 
       await user.click(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
       await user.click(screen.getByRole("button", { name: "Remove S" }))
-      expect(screen.queryByRole("textbox")).toBeNull()
+      expect(screen.queryByRole("textbox", { name: /^Record shortcut/ })).toBeNull()
       expect(screen.getByRole("status").textContent).toBe("Removed S from Open Statistics.")
       expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add shortcut for Open Statistics" }))
     } finally {

@@ -1553,6 +1553,12 @@
       "title": "Alle Tastenkürzel zurücksetzen?",
       "description_one": "{{count}} geänderter Befehl erhält wieder seine Standardtasten.",
       "description_other": "{{count}} geänderte Befehle erhalten wieder ihre Standardtasten."
+    },
+    "search": {
+      "label": "Nach Befehl, Gruppe oder Taste suchen",
+      "placeholder": "Tastenkürzel durchsuchen...",
+      "noMatch": "Kein Befehl und keine Taste passt zu „{{query}}“.",
+      "matchCount": "{{shown}} von {{total}}"
     }
   }
 }

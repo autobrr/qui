@@ -10,12 +10,13 @@ const MAX_HEADER_KEYS = 4
 interface GroupHeaderProps {
   readonly title: string
   readonly count: number
+  readonly matchCount?: number
   readonly description: string
   readonly isOpen: boolean
   readonly activeKeyLabels?: readonly string[]
 }
 
-export function GroupHeader({ title, count, description, isOpen, activeKeyLabels }: GroupHeaderProps) {
+export function GroupHeader({ title, count, matchCount, description, isOpen, activeKeyLabels }: GroupHeaderProps) {
   const { t } = useTranslation("settings")
   const keyCount = activeKeyLabels?.length ?? 0
   const showPreview = !isOpen && keyCount > 0
@@ -28,7 +29,9 @@ export function GroupHeader({ title, count, description, isOpen, activeKeyLabels
         <div className="flex items-baseline gap-2">
           <span className="text-sm font-semibold text-foreground">{title}</span>
           {" "}
-          <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>
+          <span className="text-xs font-normal tabular-nums text-muted-foreground">
+            {matchCount === undefined ? count : t("shortcuts.search.matchCount", { shown: matchCount, total: count })}
+          </span>
         </div>
         <p className="mt-0.5 text-xs font-normal text-muted-foreground">{description}</p>
       </div>

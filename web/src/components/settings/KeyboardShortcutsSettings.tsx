@@ -10,7 +10,6 @@ import { useTranslation } from "react-i18next"
 
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Section } from "@/components/kit/Section"
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
 import { useEffectiveShortcuts } from "@/hooks/useEffectiveShortcuts"
 import { instancesQuery } from "@/hooks/useInstances"
@@ -20,7 +19,8 @@ import {
   COMMANDS,
   type CommandDefinition,
   type CommandId,
-  type CommandOwner
+  type CommandOwner,
+  type CommandPlace
 } from "@/lib/shortcuts/commands"
 import {
   addCommandShortcut,
@@ -37,12 +37,15 @@ import { formatShortcutLabel } from "@/lib/shortcuts/label"
 import type { KeyPress, Platform } from "@/lib/shortcuts/press"
 import { formatShortcut } from "@/lib/shortcuts/shortcut"
 import { readStoredCommandShortcuts, writeStoredCommandShortcuts, writeStoredShortcuts } from "@/lib/shortcuts/store"
+import { cn } from "@/lib/utils"
 import {
   ShortcutCommandRow,
   type RecordingTarget,
   type VisibleCommandRow
 } from "./ShortcutCommandRow"
-import { GroupHeader } from "./ShortcutGroupHeader"
+import { ShortcutGroups, type ShortcutGroupView } from "./ShortcutGroups"
+import { ShortcutSearchField, ShortcutSearchNoMatch } from "./ShortcutSearchField"
+import { matchesShortcutSearch, searchWords, shortcutKeyTexts } from "./shortcutSearch"
 import { COMMAND_BY_ID, INITIAL_STATE, shortcutsPageReducer } from "./shortcutsPageState"
 
 const NAVIGATION_COMMANDS = COMMANDS.filter((command) => command.group === "navigation")
@@ -72,7 +75,7 @@ interface KeyboardShortcutsSettingsProps {
 
 export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSettingsProps) {
   const { t } = useTranslation("settings")
-  const { t: tCommon } = useTranslation("common")
+  const { t: tCommon, i18n } = useTranslation("common")
   const effectiveSet = useEffectiveShortcuts()
   const settled = useClientSettingsSettled()
   const { data: instances } = useQuery({
@@ -86,11 +89,12 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
   const pendingFocusRef = useRef<PendingFocus | null>(null)
   const focusAfterQuestionRef = useRef<FocusAfterQuestion | null>(null)
   const firstGroupTriggerRef = useRef<HTMLButtonElement>(null)
+  const searchFieldRef = useRef<HTMLInputElement>(null)
   const addButtonsRef = useRef(new Map<CommandId, HTMLButtonElement>())
   const keyButtonsRef = useRef(new Map<string, HTMLButtonElement>())
   const hintId = useId()
 
-  const { openGroups, recording, feedback, announcement, question, questionOpen } = state
+  const { openGroups, recording, feedback, announcement, question, questionOpen, search, focusedRow } = state
   const changedIds = new Set(
     COMMANDS.filter((command) => isCommandChanged(readStoredCommandShortcuts(command.id))).map((command) => command.id)
   )
@@ -340,37 +344,104 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
     else focusAdd(target.commandId)
   }
 
-  const renderCommandRows = (rows: readonly VisibleCommandRow[], ariaLabel: string) => (
-    <ul aria-label={ariaLabel} className="divide-y divide-border/50 border-t border-border/50 pl-3 sm:pl-4">
-      {rows.map((row) => (
-        <ShortcutCommandRow
-          key={row.command.id}
-          row={row}
-          entries={effectiveSet.byCommand.get(row.command.id) ?? []}
-          changed={changedIds.has(row.command.id)}
-          effectiveSet={effectiveSet}
-          platform={resolvedPlatform}
-          settled={settled}
-          recording={recording}
-          feedback={feedback}
-          hintId={hintId}
-          getCommandName={getCommandName}
-          addButtonRef={addButtonRef(row.command.id)}
-          keyButtonRef={keyButtonRef(row.command.id)}
-          onStartRecording={startRecording}
-          onCommitRecording={commitRecording}
-          onFinishUnchanged={finishUnchanged}
-          onConflict={(commandId, replacing, press, holderId) => askMove(commandId, replacing, press, holderId, true)}
-          onMoveHere={(commandId, press, holderId) => askMove(commandId, null, press, holderId, false)}
-          onReset={handleReset}
-          onCancelRecording={cancelWithReturnFocus}
-          onBlurCancel={cancelOnBlur}
-          onFeedback={(message) => dispatch({ type: "feedback", message })}
-          onRemove={handleRemove}
-        />
-      ))}
-    </ul>
+  const renderCommandRow = (row: VisibleCommandRow) => (
+    <ShortcutCommandRow
+      key={row.command.id}
+      row={row}
+      entries={effectiveSet.byCommand.get(row.command.id) ?? []}
+      changed={changedIds.has(row.command.id)}
+      effectiveSet={effectiveSet}
+      platform={resolvedPlatform}
+      settled={settled}
+      recording={recording}
+      feedback={feedback}
+      hintId={hintId}
+      getCommandName={getCommandName}
+      addButtonRef={addButtonRef(row.command.id)}
+      keyButtonRef={keyButtonRef(row.command.id)}
+      onStartRecording={startRecording}
+      onCommitRecording={commitRecording}
+      onFinishUnchanged={finishUnchanged}
+      onConflict={(commandId, replacing, press, holderId) => askMove(commandId, replacing, press, holderId, true)}
+      onMoveHere={(commandId, press, holderId) => askMove(commandId, null, press, holderId, false)}
+      onReset={handleReset}
+      onCancelRecording={cancelWithReturnFocus}
+      onBlurCancel={cancelOnBlur}
+      onFeedback={(message) => dispatch({ type: "feedback", message })}
+      onRemove={handleRemove}
+      onFocusRow={(commandId) => dispatch({ type: "focusRow", commandId })}
+      onLeaveRow={(commandId) => dispatch({ type: "leaveRow", commandId })}
+    />
   )
+
+  const allGroups: readonly ShortcutGroupView[] = [
+    {
+      kind: "commands",
+      id: "navigation",
+      title: t("shortcuts.groups.navigation"),
+      description: t("shortcuts.groupDescriptions.navigation"),
+      count: navigationRows.length,
+      rows: navigationRows,
+      activeKeyLabels: navigationActiveKeys,
+    },
+    {
+      kind: "commands",
+      id: "instances",
+      title: t("shortcuts.groups.instances"),
+      description: t("shortcuts.groupDescriptions.instances"),
+      count: instanceRows.length,
+      rows: instanceRows,
+      activeKeyLabels: instanceActiveKeys,
+      emptyText: t("shortcuts.noActiveInstances"),
+    },
+    {
+      kind: "fixed",
+      id: "fixed-keys",
+      title: t("shortcuts.groups.fixedKeys"),
+      description: t("shortcuts.groupDescriptions.fixedKeys"),
+      count: FIXED_KEY_ROWS.length,
+      rows: FIXED_KEY_ROWS,
+    },
+  ]
+
+  const words = searchWords(search)
+  const tEnglish = i18n.getFixedT("en", "common")
+  const keyTexts = (press: KeyPress) => shortcutKeyTexts(press, resolvedPlatform, tCommon, tEnglish)
+  const placeLabel = (place: CommandPlace) =>
+    place === "everywhere" ? t("shortcuts.places.everywhere") : t("shortcuts.places.torrentList")
+
+  const searchGroup = (group: ShortcutGroupView): ShortcutGroupView => {
+    if (group.kind === "fixed") {
+      const rows = group.rows.filter((row) => matchesShortcutSearch(words, [
+        t(row.actionKey),
+        group.title,
+        placeLabel(row.place),
+        ...row.keys.flatMap((entry) => keyTexts(entry.press)),
+      ]))
+      return { ...group, rows, matchCount: rows.length }
+    }
+    const rows = group.rows.filter((row) => row.command.id === focusedRow || matchesShortcutSearch(words, [
+      row.label,
+      tCommon(row.command.labelKey),
+      row.slotLabel ?? "",
+      row.vacantLabel ?? "",
+      group.title,
+      placeLabel(row.command.place),
+      ...(effectiveSet.byCommand.get(row.command.id) ?? []).flatMap((entry) => keyTexts(entry.press)),
+    ]))
+    return { ...group, rows, matchCount: rows.length }
+  }
+
+  const searching = words.length > 0
+  const groups = searching
+    ? allGroups.map(searchGroup).filter((group) => group.rows.length > 0)
+    : allGroups
+
+  const clearSearch = () => {
+    dispatch({ type: "search", search: "" })
+    searchFieldRef.current?.focus()
+  }
+
 
   return (
     <Section title={t("tabs.keyboardShortcuts")} description={t("shortcuts.description")}>
@@ -378,7 +449,18 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
         {announcement}
       </div>
 
-      <div className="sticky top-0 z-10 -mt-2 mb-0 flex items-center justify-end gap-2 border-b border-border/50 bg-card py-2">
+      <div
+        className={cn(
+          "sticky top-0 z-10 -mt-2 mb-0 flex items-center justify-end gap-2 bg-card py-2",
+          groups.length > 0 && "border-b border-border/50 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:mt-px after:h-4 after:bg-linear-to-b after:from-card after:to-transparent"
+        )}
+      >
+        <ShortcutSearchField
+          value={search}
+          onChange={(nextSearch) => dispatch({ type: "search", search: nextSearch })}
+          onClear={clearSearch}
+          inputRef={searchFieldRef}
+        />
         <Button
           type="button"
           variant="outline"
@@ -390,86 +472,20 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
         </Button>
       </div>
 
-      <Accordion
-        type="multiple"
-        value={openGroups}
-        onValueChange={(nextOpenGroups) => dispatch({ type: "setOpenGroups", openGroups: nextOpenGroups })}
-      >
-        <AccordionItem value="navigation">
-          <AccordionTrigger ref={firstGroupTriggerRef} className="items-center py-3.5 hover:no-underline">
-            <GroupHeader
-              title={t("shortcuts.groups.navigation")}
-              count={navigationRows.length}
-              description={t("shortcuts.groupDescriptions.navigation")}
-              isOpen={openGroups.includes("navigation")}
-              activeKeyLabels={navigationActiveKeys}
-            />
-          </AccordionTrigger>
-          <AccordionContent className="pb-3">
-            {renderCommandRows(navigationRows, t("shortcuts.groups.navigation"))}
-          </AccordionContent>
-        </AccordionItem>
-
-        <AccordionItem value="instances">
-          <AccordionTrigger className="items-center py-3.5 hover:no-underline">
-            <GroupHeader
-              title={t("shortcuts.groups.instances")}
-              count={instanceRows.length}
-              description={t("shortcuts.groupDescriptions.instances")}
-              isOpen={openGroups.includes("instances")}
-              activeKeyLabels={instanceActiveKeys}
-            />
-          </AccordionTrigger>
-          <AccordionContent className="pb-3">
-            {instanceRows.length > 0 ? (
-              renderCommandRows(instanceRows, t("shortcuts.groups.instances"))
-            ) : (
-              <p className="border-t border-border/50 pt-3 pl-3 text-xs text-muted-foreground sm:pl-4">
-                {t("shortcuts.noActiveInstances")}
-              </p>
-            )}
-          </AccordionContent>
-        </AccordionItem>
-
-        <AccordionItem value="fixed-keys">
-          <AccordionTrigger className="items-center py-3.5 hover:no-underline">
-            <GroupHeader
-              title={t("shortcuts.groups.fixedKeys")}
-              count={FIXED_KEY_ROWS.length}
-              description={t("shortcuts.groupDescriptions.fixedKeys")}
-              isOpen={openGroups.includes("fixed-keys")}
-            />
-          </AccordionTrigger>
-          <AccordionContent className="pb-3">
-            <ul aria-label={t("shortcuts.groups.fixedKeys")} className="divide-y divide-border/50 border-t border-border/50 pl-3 sm:pl-4">
-              {FIXED_KEY_ROWS.map((row) => (
-                <li key={row.id} className="py-2.5 last:pb-0">
-                  <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2 max-sm:min-h-9">
-                    <div className="flex min-w-28 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="text-sm text-foreground">{t(row.actionKey)}</span>
-                      <span className="text-xs text-muted-foreground max-sm:hidden">
-                        {row.place === "everywhere"
-                          ? t("shortcuts.places.everywhere")
-                          : t("shortcuts.places.torrentList")}
-                      </span>
-                    </div>
-                    <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-                      {row.keys.map((entry) => (
-                        <kbd
-                          key={entry.id}
-                          className="inline-flex h-6 min-w-6 items-center justify-center rounded border bg-transparent px-1.5 font-sans text-xs font-medium text-muted-foreground"
-                        >
-                          {formatShortcutLabel(entry.press, resolvedPlatform, tCommon)}
-                        </kbd>
-                      ))}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
+      {groups.length === 0 ? (
+        <ShortcutSearchNoMatch query={search.trim()} onClear={clearSearch} />
+      ) : (
+        <ShortcutGroups
+          groups={groups}
+          openGroups={searching ? groups.map((group) => group.id) : openGroups}
+          onOpenGroupsChange={(nextOpenGroups) => {
+            if (!searching) dispatch({ type: "setOpenGroups", openGroups: nextOpenGroups })
+          }}
+          firstTriggerRef={firstGroupTriggerRef}
+          platform={resolvedPlatform}
+          renderCommandRow={renderCommandRow}
+        />
+      )}
 
       <ConfirmDialog
         open={questionOpen && question?.kind === "move"}

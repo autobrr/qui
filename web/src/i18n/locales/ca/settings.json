@@ -1553,6 +1553,12 @@
       "title": "Vols restablir totes les dreceres?",
       "description_one": "{{count}} ordre canviada torna a les seves tecles per defecte.",
       "description_other": "{{count}} ordres canviades tornen a les seves tecles per defecte."
+    },
+    "search": {
+      "label": "Cerca per ordre, grup o tecla",
+      "placeholder": "Cerca dreceres...",
+      "noMatch": "Cap ordre ni tecla coincideix amb «{{query}}».",
+      "matchCount": "{{shown}} de {{total}}"
     }
   }
 }

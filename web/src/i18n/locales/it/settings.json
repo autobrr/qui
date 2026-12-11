@@ -1553,6 +1553,12 @@
       "title": "Ripristinare tutte le scorciatoie?",
       "description_one": "{{count}} comando modificato torna ai suoi tasti predefiniti.",
       "description_other": "{{count}} comandi modificati tornano ai loro tasti predefiniti."
+    },
+    "search": {
+      "label": "Cerca per comando, gruppo o tasto",
+      "placeholder": "Cerca scorciatoie...",
+      "noMatch": "Nessun comando o tasto corrisponde a «{{query}}».",
+      "matchCount": "{{shown}} di {{total}}"
     }
   }
 }

@@ -1580,6 +1580,12 @@
       "description_one": "{{count}} změněný příkaz se vrátí ke svým výchozím klávesám.",
       "description_few": "{{count}} změněné příkazy se vrátí ke svým výchozím klávesám.",
       "description_other": "{{count}} změněných příkazů se vrátí ke svým výchozím klávesám."
+    },
+    "search": {
+      "label": "Hledat podle příkazu, skupiny nebo klávesy",
+      "placeholder": "Hledat zkratky...",
+      "noMatch": "Hledání „{{query}}“ neodpovídá žádný příkaz ani klávesa.",
+      "matchCount": "{{shown}} z {{total}}"
     }
   }
 }

@@ -1539,6 +1539,12 @@
       "action": "全部恢复",
       "title": "恢复所有快捷键？",
       "description_other": "{{count}} 个已更改的命令将恢复为默认按键。"
+    },
+    "search": {
+      "label": "按命令、分组或按键搜索",
+      "placeholder": "搜索快捷键...",
+      "noMatch": "没有与“{{query}}”匹配的命令或按键。",
+      "matchCount": "{{shown}} / {{total}}"
     }
   }
 }

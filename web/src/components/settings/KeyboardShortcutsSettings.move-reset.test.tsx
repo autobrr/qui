@@ -166,7 +166,7 @@ describe("KeyboardShortcutsSettings move and reset", () => {
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }))
 
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change S for Open Statistics" })))
-    expect(screen.queryByRole("textbox")).toBeNull()
+    expect(screen.queryByRole("textbox", { name: /^Record shortcut/ })).toBeNull()
     expect(screen.getByRole("button", { name: "Change G for Open Dashboard" })).toBeTruthy()
     expect(localStorage.getItem("qui-shortcut:nav.dashboard")).toBe(JSON.stringify({ added: ["g"], removed: [] }))
     expect(localStorage.getItem("qui-shortcut:nav.statistics")).toBe(JSON.stringify({ added: ["s"], removed: [] }))

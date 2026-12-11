@@ -25,6 +25,16 @@ The shortcut saves immediately and works across qui right away. Your shortcuts a
 - **Remove a key:** select **×** next to the shortcut you want to remove (or move to it with Tab and activate it).
 - **Cancel recording:** press **Escape**, select **Cancel**, or press **Tab** to leave the field without changing anything.
 
+## Find a command or a key
+
+Type in the search field at the top of the list. It finds a command by its name, its group, where it works (such as "torrent list"), or its keys. On an **Instances** row it also finds the instance name and the position, such as "Open instance 1".
+
+- Type a key the way qui shows it (**⌘K**) or spell it out: "cmd k" and "ctrl+k" both find the command palette. English key names, such as "page down", work in every language.
+- Each word you type must match the start of a word: "dash" finds **Open Dashboard**, "board" does not. In Chinese and Japanese, a word matches anywhere in a name. Case and accents do not matter.
+- While you search, each group with a match opens and shows only its matching rows. The group header counts them, such as "2 of 10".
+- A row that you change stays in the list until you leave it, even when it no longer matches.
+- Clear the field to get your groups back the way you left them.
+
 ## Move a key from another command
 
 Each key belongs to only one command. When you record a key that another command uses, qui asks **Move it here?**. Select **Move it here** to take the key from every other command and give it to this one, or **Cancel** to change nothing.
