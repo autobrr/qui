@@ -11,6 +11,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
+import { StatusBarTint } from "@/components/ui/status-bar-tint"
 
 function AlertDialog({
   ...props
@@ -46,7 +47,9 @@ function AlertDialogOverlay({
         className
       )}
       {...props}
-    />
+    >
+      <StatusBarTint />
+    </AlertDialogPrimitive.Overlay>
   )
 }
 

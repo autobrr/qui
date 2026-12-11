@@ -87,7 +87,7 @@ import { makeFilters } from "@/test/mockFilters"
 import { LIST_FACTS } from "@/test/mockListFacts"
 import { makeTorrent } from "@/test/mockTorrent"
 import { formatBytes } from "@/lib/utils"
-import type { ExperimentalFeature, LocalCrossSeedMatch, Torrent } from "@/types"
+import type { LocalCrossSeedMatch, Torrent } from "@/types"
 import { toast } from "sonner"
 
 const mockedApi = vi.mocked(api, true)
@@ -113,9 +113,8 @@ function makeHarness() {
   return { queryClient, wrapper, refetchSpy, invalidateSpy }
 }
 
-function renderModule(published?: Partial<TorrentSelectionSummary> & { actionTarget: ActionTarget }, features: ExperimentalFeature[] = []) {
+function renderModule(published?: Partial<TorrentSelectionSummary> & { actionTarget: ActionTarget }) {
   const harness = makeHarness()
-  harness.queryClient.setQueryData(["application-info"], { experimentalFeatures: features })
   const { result } = renderHook(() => {
     const { selection, dispatch, publishSummary } = useTorrentSelectionContext()
     return { ...useBulkActions(), publish: publishSummary, selection, dispatchSelection: dispatch }
@@ -1379,7 +1378,7 @@ describe("bulk action module - all 25 Bulk action ids", () => {
     const actionTarget = id === "torrent.cancel-scheduled-delete"
       ? { kind: "ticks" as const, hashes: ["h1"], count: 1, previewTorrents: [makeTorrent({ hash: "h1", scheduled_delete: { ratio: 1, delete_files: false } })] }
       : ticks("h1")
-    const { result, queryClient } = renderModule({ actionTarget }, id === "torrent.cancel-scheduled-delete" ? ["scheduledDelete"] : [])
+    const { result, queryClient } = renderModule({ actionTarget })
     act(() => {
       queryClient.setQueryData(instanceCapabilitiesQuery(INSTANCE_ID).queryKey, {
         supportsRenameTorrent: true,
@@ -1429,8 +1428,6 @@ describe("bulk action module - Delete later", () => {
     seedAndMarkReady({})
   })
 
-  const scheduling = (published: Partial<TorrentSelectionSummary> & { actionTarget: ActionTarget }) => renderModule(published, ["scheduledDelete"])
-
   async function scheduleDelete() {
     fireEvent.click(checkbox("deleteLater"))
     clickButton("scheduledDelete.confirm")
@@ -1438,18 +1435,10 @@ describe("bulk action module - Delete later", () => {
     await flush()
   }
 
-  it("offers no Delete later while the Experimental feature is off", () => {
-    const { result } = renderModule({ actionTarget: ticks("h1") })
-
-    act(() => result.current.pick("torrent.delete"))
-
-    expect(document.getElementById("deleteLater")).toBeNull()
-  })
-
   it("schedules the ticked torrents, shows the schedule on their rows at once, and names the count and the terms", async () => {
     const request = pendingRequest()
     mockedApi.bulkAction.mockReturnValueOnce(request.promise)
-    const { result } = scheduling({ actionTarget: ticks("h1", "h2") })
+    const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
 
     act(() => result.current.pick("torrent.delete"))
     fireEvent.click(checkbox("deleteLater"))
@@ -1473,7 +1462,7 @@ describe("bulk action module - Delete later", () => {
   })
 
   it("schedules ticked rows of another instance on an instance page through the all-instances scope, so the server schedules each one", async () => {
-    const { result } = scheduling({ actionTarget: pairs([{ instanceId: INSTANCE_ID, hash: "h1" }, { instanceId: 9, hash: "h2" }]) })
+    const { result } = renderModule({ actionTarget: pairs([{ instanceId: INSTANCE_ID, hash: "h1" }, { instanceId: 9, hash: "h2" }]) })
 
     act(() => result.current.pick("torrent.delete"))
     await scheduleDelete()
@@ -1487,7 +1476,7 @@ describe("bulk action module - Delete later", () => {
     localStorage.setItem("qui-delete-files-lock", JSON.stringify(true))
     localStorage.setItem("qui-delete-files-default", JSON.stringify(true))
     const actionTarget: ActionTarget = { kind: "ticks", hashes: [SCHEDULED_HASH], count: 1, previewTorrents: [makeTorrent({ hash: SCHEDULED_HASH, tags: "cross-seed" })] }
-    const { result } = scheduling({ actionTarget })
+    const { result } = renderModule({ actionTarget })
 
     act(() => result.current.pick("torrent.delete"))
     await findCrossSeeds([crossSeedMatch({ hash: CROSS_SEED_HASH })])
@@ -1503,7 +1492,7 @@ describe("bulk action module - Delete later", () => {
 
   it("schedules the Select all scope", async () => {
     const scope = { filters: makeFilters(), search: "ubuntu", excludeHashes: [EXCLUDED_HASH] }
-    const { result } = scheduling({ actionTarget: selectAll(100, scope, [SCHEDULED_HASH]) })
+    const { result } = renderModule({ actionTarget: selectAll(100, scope, [SCHEDULED_HASH]) })
 
     act(() => result.current.pick("torrent.delete"))
     await scheduleDelete()
@@ -1514,7 +1503,7 @@ describe("bulk action module - Delete later", () => {
 
   it("names the part that was scheduled, reads the list before it names a request across instances that failed, and says that a clock marks each saved one", async () => {
     mockedApi.bulkAction.mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new Error("offline"))
-    const { result, refetchSpy } = scheduling({ actionTarget: selectAll(50, { filters: makeFilters(), search: "" }, [SCHEDULED_HASH]) })
+    const { result, refetchSpy } = renderModule({ actionTarget: selectAll(50, { filters: makeFilters(), search: "" }, [SCHEDULED_HASH]) })
 
     act(() => result.current.pick("torrent.delete"))
     await findCrossSeeds([crossSeedMatch({ instanceId: 9, hash: OTHER_CROSS_SEED_HASH })])
@@ -1535,7 +1524,7 @@ describe("bulk action module - Delete later", () => {
 
   it("takes the schedule off the rows and names the failure when the server refuses", async () => {
     mockedApi.bulkAction.mockRejectedValueOnce(new Error("boom"))
-    const { result } = scheduling({ actionTarget: ticks("h1", "h2") })
+    const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
 
     act(() => result.current.pick("torrent.delete"))
     await scheduleDelete()

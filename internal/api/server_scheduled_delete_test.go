@@ -15,7 +15,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/scheduleddelete"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
@@ -32,17 +31,10 @@ type scheduleRig struct {
 	first, second int
 }
 
-func newScheduleRig(t *testing.T, features ...experimental.Feature) *scheduleRig {
+func newScheduleRig(t *testing.T) *scheduleRig {
 	t.Helper()
-	names := make([]string, 0, 2+len(features))
-	names = append(names, string(experimental.ProblemReports), string(experimental.SearchStream))
-	for _, feature := range features {
-		names = append(names, string(feature))
-	}
-	rig := &scheduleRig{permissionRig: newPermissionRig(t, func(deps *Dependencies) { deps.Experimental = experimental.New(names) })}
-	if slices.Contains(features, experimental.ScheduledDelete) {
-		rig.deps.SyncManager.SetScheduledDeletes(rig.deps.ScheduledDeletes)
-	}
+	rig := &scheduleRig{permissionRig: newPermissionRig(t)}
+	rig.deps.SyncManager.SetScheduledDeletes(rig.deps.ScheduledDeletes)
 	instance := func(name string, torrents ...qbtstub.Torrent) int {
 		stub := qbtstub.New(t, t.TempDir())
 		for _, torrent := range torrents {
@@ -73,23 +65,8 @@ func (rig *scheduleRig) schedule(instanceID int, hash string) (scheduleddelete.S
 	return rig.deps.ScheduledDeletes.Lookup(instanceID, hash)
 }
 
-func TestScheduledDeleteActionsAnswerAsAnUnknownActionWhileTheFeatureIsOff(t *testing.T) {
-	rig := newScheduleRig(t)
-	cookie := rig.sessionCookie(t)
-	wantStatus, wantBody := rig.bulk(t, rig.first, "", cookie, map[string]any{"action": "noSuchAction", "hashes": []string{scheduleHashA}})
-	require.Equal(t, http.StatusBadRequest, wantStatus)
-
-	for _, action := range []string{"scheduleDelete", "cancelScheduledDelete"} {
-		status, body := rig.bulk(t, rig.first, "", cookie, map[string]any{"action": action, "hashes": []string{scheduleHashA}, "seedingTimeSeconds": 60})
-		require.Equal(t, wantStatus, status, action)
-		require.Equal(t, wantBody, body, action)
-	}
-	_, scheduled := rig.schedule(rig.first, scheduleHashA)
-	require.False(t, scheduled)
-}
-
 func TestScheduleDeleteSavesTheSelectionAndCancelRemovesIt(t *testing.T) {
-	rig := newScheduleRig(t, experimental.ScheduledDelete)
+	rig := newScheduleRig(t)
 	cookie := rig.sessionCookie(t)
 
 	status, body := rig.bulk(t, rig.first, "", cookie, map[string]any{"action": "scheduleDelete", "hashes": []string{scheduleHashA}, "seedingTimeSeconds": 3600})
@@ -130,7 +107,7 @@ func TestScheduleDeleteSavesTheSelectionAndCancelRemovesIt(t *testing.T) {
 }
 
 func TestScheduleDeleteRefusesTermsWithoutAPositiveSeedingTimeOrRatio(t *testing.T) {
-	rig := newScheduleRig(t, experimental.ScheduledDelete)
+	rig := newScheduleRig(t)
 	cookie := rig.sessionCookie(t)
 	for name, terms := range map[string]map[string]any{
 		"neither":           {},
@@ -148,7 +125,7 @@ func TestScheduleDeleteRefusesTermsWithoutAPositiveSeedingTimeOrRatio(t *testing
 }
 
 func TestScheduledDeleteActionsNeedTorrentsWriteOnTheInstance(t *testing.T) {
-	rig := newScheduleRig(t, experimental.ScheduledDelete)
+	rig := newScheduleRig(t)
 	write := []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}
 	tests := map[string]struct {
 		key    string
@@ -204,7 +181,7 @@ func (rig *scheduleRig) listedSchedules(t *testing.T, cookie *http.Cookie, path 
 }
 
 func TestTorrentRowsCarryTheirScheduledDelete(t *testing.T) {
-	rig := newScheduleRig(t, experimental.ScheduledDelete)
+	rig := newScheduleRig(t)
 	cookie := rig.sessionCookie(t)
 	require.Empty(t, rig.listedSchedules(t, cookie, instanceList(rig.first)), "a row with no schedule has no scheduled_delete field")
 
@@ -223,22 +200,6 @@ func TestTorrentRowsCarryTheirScheduledDelete(t *testing.T) {
 	status, body = rig.bulk(t, rig.first, "", cookie, map[string]any{"action": "cancelScheduledDelete", "hashes": []string{scheduleHashA}})
 	require.Equal(t, http.StatusOK, status, body)
 	require.Empty(t, rig.listedSchedules(t, cookie, instanceList(rig.first)))
-}
-
-func TestTorrentRowsCarryNoScheduledDeleteWhileTheFeatureIsOff(t *testing.T) {
-	rig := newScheduleRig(t)
-	cookie := rig.sessionCookie(t)
-	require.NoError(t, rig.deps.ScheduledDeletes.Schedule(t.Context(), rig.first, []scheduleddelete.Torrent{{Hash: scheduleHashA, AddedOn: 1_700_000_100}}, mustTerms(t)))
-
-	require.Empty(t, rig.listedSchedules(t, cookie, instanceList(rig.first)))
-	require.Empty(t, rig.listedSchedules(t, cookie, allInstancesList))
-}
-
-func mustTerms(t *testing.T) scheduleddelete.Terms {
-	t.Helper()
-	terms, err := scheduleddelete.NewTerms(new(int64(60)), nil, false, false)
-	require.NoError(t, err)
-	return terms
 }
 
 type statusListing struct {
@@ -277,7 +238,7 @@ func (rig *scheduleRig) listStatus(t *testing.T, cookie *http.Cookie, path, stat
 }
 
 func TestScheduledDeleteStatusListsAndCountsTheScheduledTorrents(t *testing.T) {
-	rig := newScheduleRig(t, experimental.ScheduledDelete)
+	rig := newScheduleRig(t)
 	cookie := rig.sessionCookie(t)
 
 	listing := rig.listStatus(t, cookie, instanceList(rig.first), "scheduled_delete")
@@ -303,17 +264,4 @@ func TestScheduledDeleteStatusListsAndCountsTheScheduledTorrents(t *testing.T) {
 	listing = rig.listStatus(t, cookie, instanceList(rig.first), "scheduled_delete")
 	require.Empty(t, listing.hashes)
 	require.Equal(t, 0, listing.counts["scheduled_delete"], "the count follows a cancel without a reload")
-}
-
-func TestScheduledDeleteStatusIsNotCountedWhileTheFeatureIsOff(t *testing.T) {
-	rig := newScheduleRig(t)
-	cookie := rig.sessionCookie(t)
-	require.NoError(t, rig.deps.ScheduledDeletes.Schedule(t.Context(), rig.first, []scheduleddelete.Torrent{{Hash: scheduleHashA, AddedOn: 1_700_000_100}}, mustTerms(t)))
-
-	for _, path := range []string{instanceList(rig.first), allInstancesList} {
-		listing := rig.listStatus(t, cookie, path, "scheduled_delete")
-		require.Empty(t, listing.hashes, path)
-		require.NotEmpty(t, listing.counts, path)
-		require.NotContains(t, listing.counts, "scheduled_delete", path)
-	}
 }

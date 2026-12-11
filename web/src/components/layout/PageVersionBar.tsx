@@ -80,7 +80,7 @@ export function PageVersionBar() {
   return (
     <div inert={!behind} className={collapseRowClassName(!behind)}>
       <div className="min-h-0 overflow-hidden">
-        <div className="bg-primary pt-(--app-fade-gap) text-primary-foreground">
+        <div className="bg-primary text-primary-foreground">
           <div className="flex h-9 items-center justify-center gap-3 px-4 text-xs">
             <p role="status" className="min-w-0 truncate">
               {headline}

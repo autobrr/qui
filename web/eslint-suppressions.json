@@ -792,9 +792,6 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-arbitrary-values": {
       "count": 5
     }
@@ -1851,7 +1848,7 @@
       "count": 1
     },
     "shadcn/no-arbitrary-values": {
-      "count": 4
+      "count": 2
     }
   },
   "src/lib/add-torrent-urls.ts": {

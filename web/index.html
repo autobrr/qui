@@ -9,7 +9,6 @@
     <meta name="theme-color" content="#0a0a0a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>qui</title>
     <script>
       (function() {
@@ -78,8 +77,6 @@
           if (csMeta) csMeta.setAttribute('content', isDark ? 'dark' : 'light');
           var tcMeta = document.querySelector('meta[name="theme-color"]');
           if (tcMeta) tcMeta.setAttribute('content', bgHex);
-          var sbMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
-          if (sbMeta) sbMeta.setAttribute('content', isDark ? 'black-translucent' : 'default');
         } catch (e) {
           root.style.setProperty('--boot-bg', 'oklch(0.1450 0 0)');
           root.style.backgroundColor = 'oklch(0.1450 0 0)';
@@ -174,6 +171,7 @@
     </style>
   </head>
   <body>
+    <div class="status-bar-tint" aria-hidden="true"></div>
     <div id="boot-shell" aria-hidden="true"><div class="boot-sidebar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="boot-main"><i></i><i></i></div><i class="boot-card"></i></div>
     <div id="root"></div>
     <script>

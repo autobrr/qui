@@ -42,9 +42,6 @@ func TestScheduledDeleteCountHoldsOnlyTheTorrentsThatWereScheduled(t *testing.T)
 	row := &ScheduledDeleteRow{SeedingTimeSeconds: 3600}
 	base := &TorrentCounts{Status: map[string]int{"all": 4}}
 
-	off := NewSyncManager(nil, nil)
-	require.NotContains(t, off.withScheduledDeleteCount(base, 1, snapshot).Status, scheduledDeleteStatus, "the feature is off")
-
 	on := NewSyncManager(nil, nil)
 	on.SetScheduledDeletes(fixedSchedules{
 		scheduled: {AddedOn: 1700000100, Row: row},

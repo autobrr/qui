@@ -2,7 +2,7 @@
 sidebar_position: 14
 title: Manage torrents in qui
 sidebar_label: Torrent Management
-description: Tags, categories, tracker URLs, leftover folders after deletes and moves, saved filter views, keyboard control, table columns, torrent creation, export, MediaInfo, and BDInfo reports.
+description: Delete later, tags, categories, tracker URLs, leftover folders after deletes and moves, saved filter views, keyboard control, table columns, torrent creation, export, MediaInfo, and BDInfo reports.
 ---
 
 # Torrent Management
@@ -31,6 +31,54 @@ qui waits up to two minutes for qBittorrent to finish deleting or moving the fil
 Before it sends a delete or move, qui checks the content for at most 5 seconds for a request that comes through the reverse proxy, and for at most 30 seconds for one from the qui UI or an automation, even when a disk or network mount stops answering. Content it has not checked by then is left to orphan scan.
 
 qui does not clean up after a delete made in the qBittorrent WebUI, by qBittorrent's share limits, or by a client that talks to qBittorrent directly. Orphan scan's **Delete Abandoned Directories** covers those. On a remote instance where orphan scan cannot delete, a folder that this cleanup leaves stays in place. See [Remote instances](./orphan-scan.md#remote-instances).
+
+## Delete later
+
+Use **Delete later** to delete a torrent after it has seeded enough for its tracker, without coming back to it.
+
+1. Open the delete dialog of one or more torrents.
+2. Tick **Delete later**, under **Also delete files from disk**.
+3. Enter a seeding time in days, a ratio, or both. A seeding time can have decimals: `0.5` is half a day. With both, the first one reached wins.
+4. Click **Schedule delete**.
+
+The dialog starts with 7 days and ratio 1, and after that with the last values that you used, in every browser. **Also delete files from disk** is saved with the schedule. When you tick **Also delete these cross-seeded torrents**, those torrents get the same schedule, and each one is deleted when it reaches the terms by itself. When you tick **Block cross-seed infohashes**, qui adds the hash to the cross-seed [Blocklist](./cross-seed/overview.md#blocklist) when it deletes the torrent, not when you schedule it.
+
+When qui deletes a torrent:
+
+- qui waits until the torrent is complete. A download that reaches the ratio before it finishes stays.
+- qui checks schedules every 15 minutes, so a delete can come a little more than 15 minutes after the torrent reaches the terms.
+- qBittorrent counts seeding time only while the torrent seeds. A stopped torrent does not get closer to its seeding time.
+- A torrent with an infinite ratio never reaches a ratio. The dialog warns when you give only a ratio for such a torrent.
+- With **Also delete files from disk**, qui deletes the files as a delete by hand does. It does not check whether a cross-seed uses the same files when the delete is due.
+- A torrent that a Transfer or a Share holds stays, and qui tries again on its next check.
+- The delete shows in the Recent Activity of the instance as **Scheduled delete**, and in the `automations_actions_applied` [notification](./notifications.md).
+
+While a torrent waits:
+
+- A clock icon shows before its name in the table and in the compact rows, and after its name on the phone cards. Its tooltip gives the terms, whether the files go, and the seeding time left.
+- The **Scheduled delete** entry of the Status filter lists every torrent that waits. It hides with the other empty entries when no torrent waits.
+- qui adds no new cross-seeds for the torrent on that instance. A manual cross-seed against it fails with a reason, and an autobrr webhook check finds no match in it. The same torrent on another instance still gets cross-seeds.
+- Workflows act on it as on any other torrent. When a workflow and the schedule are both due in one run, the schedule deletes the torrent.
+
+The schedule ends when the torrent leaves qBittorrent, whoever deletes it. A torrent that you add again later starts with no schedule. Restarting qui or qBittorrent keeps each schedule.
+
+### Change or cancel a scheduled delete
+
+- **Delete dialog:** open it on a scheduled torrent. **Delete later** is ticked with the saved values. Change them and click **Update schedule**, or click **Cancel scheduled delete**. When you schedule torrents that already have a schedule, the dialog says that their schedule is replaced.
+- **Right-click menu:** click **Cancel scheduled delete**. With several torrents selected, it shows how many of them have a schedule.
+- **Phone:** tap **Cancel scheduled delete** beside **Delete** in the action sheet.
+- **Undo:** the message after scheduling has an **Undo** button that puts each torrent back to the schedule, or to no schedule, that it had before. It shows only when you ticked the torrents. It does not show after Ctrl/Cmd + A, or when the schedule also covers cross-seeds that you did not tick.
+
+After a cancel, cross-seeds are allowed again at once.
+
+### API
+
+`POST /api/instances/{instanceID}/torrents/bulk-action` takes two actions, with the same selection as every bulk action:
+
+- `scheduleDelete`, with `seedingTimeSeconds`, `ratio`, or both, each greater than 0, and `deleteFiles` and `blockCrossSeeds`. Select all schedules the torrents that match at that moment.
+- `cancelScheduledDelete`.
+
+Both need the `Torrents: write` [Permission](../api/permissions.md). Each torrent row of the torrent list carries a `scheduled_delete` field while the torrent has a schedule, and the status `scheduled_delete` filters the list to those torrents. Over [MCP](./mcp.md), `delete_torrents` schedules a delete when you give it a seeding time or a ratio, only while **Allow deletes** is on, and `change_torrents` cancels one with `cancelScheduledDelete`.
 
 ## Tags and categories
 

@@ -25,23 +25,21 @@ import (
 )
 
 const (
-	changeTorrentsName          = "change_torrents"
-	actionScheduleDelete        = "scheduleDelete"
-	actionCancelScheduledDelete = "cancelScheduledDelete"
-	routeBulkAction             = "POST /instances/{instanceID}/torrents/bulk-action"
-	routeTorrentField           = "POST /instances/{instanceID}/torrents/field"
-	deletesTurnedOff            = "deletes are turned off in qui's MCP settings"
-	scheduleDeleteRefusal       = "change_torrents refuses scheduleDelete: use delete_torrents with seeding_time_seconds or ratio, and expected_count after the user agrees to the count"
-	trackerEditRefusal          = "editTrackers is off limits: this changes an address that qBittorrent calls with a stored credential, do this in qui"
-	shareLimitRemoval           = "change_torrents never sets a limit that can remove torrents, also while deletes are allowed"
-	trackerRemoval              = "change_torrents never removes trackers, so that the user approves each removal; " +
+	changeTorrentsName    = "change_torrents"
+	actionScheduleDelete  = "scheduleDelete"
+	routeBulkAction       = "POST /instances/{instanceID}/torrents/bulk-action"
+	routeTorrentField     = "POST /instances/{instanceID}/torrents/field"
+	deletesTurnedOff      = "deletes are turned off in qui's MCP settings"
+	scheduleDeleteRefusal = "change_torrents refuses scheduleDelete: use delete_torrents with seeding_time_seconds or ratio, and expected_count after the user agrees to the count"
+	trackerEditRefusal    = "editTrackers is off limits: this changes an address that qBittorrent calls with a stored credential, do this in qui"
+	shareLimitRemoval     = "change_torrents never sets a limit that can remove torrents, also while deletes are allowed"
+	trackerRemoval        = "change_torrents never removes trackers, so that the user approves each removal; " +
 		"remove them from one torrent with `delete_operation` and DELETE /instances/{instanceID}/torrents/{hash}/trackers, " +
 		"whose urls takes whole tracker URLs, and qui shows an MCP client only their scheme and host, so ask the user for the URLs"
 )
 
 var (
 	deleteActions    = []string{"delete", "deleteWithFiles"}
-	scheduleActions  = []string{actionScheduleDelete, actionCancelScheduledDelete}
 	scheduleFields   = []string{"seedingTimeSeconds", "ratio", "blockCrossSeeds"}
 	selectionFields  = []string{"action", "hashes", "targets", "selectAll", "filters", "search", "excludeHashes", "excludeTargets", "instanceIds", "deleteFiles"}
 	keptLimitEnds    = []string{"Stop", "EnableSuperSeeding"}
@@ -181,14 +179,14 @@ func bulkActionSchema() *apiSchema {
 	return apiDescriptions().resolve(doc.Body)
 }
 
-func bulkActions(scheduledDelete bool) []string {
+func bulkActions() []string {
 	actionSchema := bulkActionSchema().Properties["action"]
 	if actionSchema == nil {
 		panic("the API description of " + routeBulkAction + " has no action")
 	}
 	var actions []string
 	for _, value := range actionSchema.Enum {
-		if action, ok := value.(string); ok && !slices.Contains(deleteActions, action) && (scheduledDelete || !slices.Contains(scheduleActions, action)) {
+		if action, ok := value.(string); ok && !slices.Contains(deleteActions, action) {
 			actions = append(actions, action)
 		}
 	}
@@ -207,7 +205,7 @@ func asJSONSchema(schema *apiSchema) *jsonschema.Schema {
 	return &out
 }
 
-var changeTorrentsInputSchemas = sync.OnceValue(func() map[bool]*jsonschema.Schema {
+var changeTorrentsInputSchema = sync.OnceValue(func() *jsonschema.Schema {
 	schema := mustSchema[changeTorrentsInput](filterSchemas())
 	options := &jsonschema.Schema{Type: "object", Properties: map[string]*jsonschema.Schema{}, AdditionalProperties: &jsonschema.Schema{Not: &jsonschema.Schema{}}}
 	for name, field := range bulkActionSchema().Properties {
@@ -217,28 +215,17 @@ var changeTorrentsInputSchemas = sync.OnceValue(func() map[bool]*jsonschema.Sche
 	}
 	options.Description = schema.Properties["options"].Description
 	schema.Properties["options"] = options
-	withSchedules := schema.CloneSchemas()
-	schema.Properties["action"].Enum = enumOf(bulkActions(false))
-	withSchedules.Properties["action"].Enum = enumOf(bulkActions(true))
-	return map[bool]*jsonschema.Schema{false: schema, true: withSchedules}
+	schema.Properties["action"].Enum = enumOf(bulkActions())
+	return schema
 })
 
-const (
-	changeTorrentsDescription = "Runs a bulk action of the torrent list, such as pause, resume, recheck, reannounce, setCategory, addTags or setLocation, " +
-		"on the torrents of an instance that hashes, a filter or all name, and answers how many torrents it changed. " +
-		"It has no preview step: count first with summarize_torrents when the user did not name the torrents. " +
-		"It removes no trackers: delete_operation does that, one torrent at a time. " +
-		"setShareLimit takes only the shareLimitAction Stop or EnableSuperSeeding, and editTrackers is off limits."
-	cancelScheduledDeleteDescription = " It schedules no delete: delete_torrents does that. " +
-		"cancelScheduledDelete cancels the Scheduled delete of the named torrents, even while deletes are turned off."
-)
-
-func changeTorrentsToolDescription(scheduledDelete bool) string {
-	if scheduledDelete {
-		return changeTorrentsDescription + cancelScheduledDeleteDescription
-	}
-	return changeTorrentsDescription
-}
+const changeTorrentsDescription = "Runs a bulk action of the torrent list, such as pause, resume, recheck, reannounce, setCategory, addTags or setLocation, " +
+	"on the torrents of an instance that hashes, a filter or all name, and answers how many torrents it changed. " +
+	"It has no preview step: count first with summarize_torrents when the user did not name the torrents. " +
+	"It removes no trackers: delete_operation does that, one torrent at a time. " +
+	"setShareLimit takes only the shareLimitAction Stop or EnableSuperSeeding, and editTrackers is off limits. " +
+	"It schedules no delete: delete_torrents does that. " +
+	"cancelScheduledDelete cancels the Scheduled delete of the named torrents, even while deletes are turned off."
 
 var changeTorrentsOutputSchema = sync.OnceValue(func() *jsonschema.Schema {
 	return mustSchema[changeTorrentsOutput](nil)
@@ -251,9 +238,9 @@ var changeTorrentsTool = namedTool{
 	add: func(server *sdk.Server, c toolCaller) {
 		sdk.AddTool(server, &sdk.Tool{
 			Name:         c.tool,
-			Description:  changeTorrentsToolDescription(c.scheduledDelete),
+			Description:  changeTorrentsDescription,
 			Annotations:  &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(true)},
-			InputSchema:  changeTorrentsInputSchemas()[c.scheduledDelete],
+			InputSchema:  changeTorrentsInputSchema(),
 			OutputSchema: changeTorrentsOutputSchema(),
 		}, func(ctx context.Context, _ *sdk.CallToolRequest, in changeTorrentsInput) (*sdk.CallToolResult, changeTorrentsOutput, error) {
 			target, err := in.target()
