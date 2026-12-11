@@ -9,7 +9,7 @@ import { MobileScrollProvider } from "@/contexts/MobileScrollContext"
 import { TorrentSelectionProvider } from "@/contexts/TorrentSelectionContext"
 import { BulkActionProvider } from "@/components/torrents/bulk-actions/BulkActionProvider"
 import { api } from "@/lib/api"
-import { _resetClientSettingsForTests, writeClientSetting } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, seedAndMarkReady, writeClientSetting } from "@/lib/client-settings"
 import { TORRENT_ACTION_COMMANDS } from "@/lib/shortcuts/commands"
 import { shortcutSettingKey } from "@/lib/shortcuts/effective-set"
 import { attachShortcutListener, isCommandRegisteredForTests, resetShortcutListenerForTests } from "@/lib/shortcuts/listener"
@@ -26,10 +26,14 @@ const scenario = vi.hoisted(() => ({
   capabilities: undefined as InstanceCapabilities | undefined,
 }))
 
+const HASH_A = "abcdef0123456789abcdef0123456789abcdef01"
+const HASH_B = "1234567890abcdef1234567890abcdef12345678"
+const HASH_C = "fedcba9876543210fedcba9876543210fedcba98"
+
 const torrents = [
-  makeTorrent({ hash: "hash-aaa", name: "Alpha Release", state: "downloading", progress: 0.5 }),
-  makeTorrent({ hash: "hash-bbb", name: "Bravo Release", state: "uploading", progress: 1 }),
-  makeTorrent({ hash: "hash-ccc", name: "Charlie Release", state: "stalledUP", progress: 1 }),
+  makeTorrent({ hash: HASH_A, name: "Alpha Release", state: "downloading", progress: 0.5 }),
+  makeTorrent({ hash: HASH_B, name: "Bravo Release", state: "uploading", progress: 1 }),
+  makeTorrent({ hash: HASH_C, name: "Charlie Release", state: "stalledUP", progress: 1, seq_dl: true }),
 ]
 
 vi.mock("react-i18next", async (importOriginal) => {
@@ -185,6 +189,7 @@ let detachListener: () => void = () => {}
 beforeEach(() => {
   localStorage.clear()
   _resetClientSettingsForTests()
+  seedAndMarkReady({})
   scenario.showsPreviousScope = false
   scenario.capabilities = undefined
   detachListener = attachShortcutListener({ getPlatform: () => "other", getOnTorrentList: () => true })
@@ -239,7 +244,7 @@ describe("torrent action Shortcuts on the torrent list", () => {
 
     expect(press({ key: "p", code: "KeyP" }).defaultPrevented).toBe(true)
     await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(1))
-    expect(bulkActionBodies()[0]).toMatchObject({ action: "pause", hashes: ["hash-aaa", "hash-bbb", "hash-ccc"] })
+    expect(bulkActionBodies()[0]).toMatchObject({ action: "pause", hashes: [HASH_A, HASH_B, HASH_C] })
     expect(dialogTitle()).toBeNull()
   })
 
@@ -261,7 +266,7 @@ describe("torrent action Shortcuts on the torrent list", () => {
     tick(container, "Alpha Release")
     press({ key: "r", code: "KeyR" })
     await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(1))
-    expect(bulkActionBodies()[0]).toMatchObject({ action: "recheck", hashes: ["hash-aaa"] })
+    expect(bulkActionBodies()[0]).toMatchObject({ action: "recheck", hashes: [HASH_A] })
     expect(dialogTitle()).toBeNull()
 
     tick(container, "Bravo Release")
@@ -278,7 +283,7 @@ describe("torrent action Shortcuts on the torrent list", () => {
 
     press({ key: "p", code: "KeyP" })
     await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(1))
-    expect(bulkActionBodies()[0]).toMatchObject({ action: "pause", selectAll: true, excludeHashes: ["hash-bbb"] })
+    expect(bulkActionBodies()[0]).toMatchObject({ action: "pause", selectAll: true, excludeHashes: [HASH_B] })
   })
 
   it("swallows a torrent action key with nothing ticked and during a switch, and runs nothing", async () => {
@@ -296,6 +301,26 @@ describe("torrent action Shortcuts on the torrent list", () => {
     await settle()
     expect(api.bulkAction).not.toHaveBeenCalled()
     expect(dialogTitle()).toBeNull()
+  })
+
+  it("runs Sequential download on and off by key only on torrents that it changes", async () => {
+    writeClientSetting(shortcutSettingKey("torrent.sequential-download-on"), { added: ["s"], removed: [] })
+    writeClientSetting(shortcutSettingKey("torrent.sequential-download-off"), { added: ["shift+s"], removed: [] })
+    const { container } = renderTable()
+    tick(container, "Charlie Release")
+
+    expect(press({ key: "s", code: "KeyS" }).defaultPrevented).toBe(true)
+    await settle()
+    expect(api.bulkAction).not.toHaveBeenCalled()
+
+    press({ key: "S", code: "KeyS", shiftKey: true })
+    await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(1))
+    expect(bulkActionBodies()[0]).toMatchObject({ action: "toggleSequentialDownload", enable: false, hashes: [HASH_C] })
+
+    tick(container, "Alpha Release")
+    press({ key: "s", code: "KeyS" })
+    await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(2))
+    expect(bulkActionBodies()[1]).toMatchObject({ action: "toggleSequentialDownload", enable: true })
   })
 
   it("swallows Export by key while an export runs", async () => {

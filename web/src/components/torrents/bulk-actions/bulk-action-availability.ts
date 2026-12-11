@@ -39,6 +39,10 @@ function targetSupportsCapability(
   return ids.every(id => context.capabilitiesByInstance?.[id]?.[capability] === true)
 }
 
+function everyKnownTorrentHas(target: ActionTarget, seqDl: boolean): boolean {
+  return target.previewTorrents.length >= target.count && target.previewTorrents.every(torrent => torrent.seq_dl === seqDl)
+}
+
 export function canRunBulkAction(
   id: BulkActionId,
   target: ActionTarget,
@@ -66,8 +70,6 @@ export function canRunBulkAction(
     case "torrent.bottom-priority":
     case "torrent.force-start-on":
     case "torrent.force-start-off":
-    case "torrent.sequential-download-on":
-    case "torrent.sequential-download-off":
     case "torrent.auto-tmm-on":
     case "torrent.auto-tmm-off":
     case "torrent.set-category":
@@ -75,6 +77,11 @@ export function canRunBulkAction(
     case "torrent.set-share-limits":
     case "torrent.set-speed-limits":
       return CAN_RUN_BULK_ACTION
+    case "torrent.sequential-download-on":
+    case "torrent.sequential-download-off":
+      return everyKnownTorrentHas(target, id === "torrent.sequential-download-on")
+        ? blocked("not-offered")
+        : CAN_RUN_BULK_ACTION
     case "torrent.set-location":
       return context.pending.setLocation ? blocked("pending") : CAN_RUN_BULK_ACTION
     case "torrent.set-comment":

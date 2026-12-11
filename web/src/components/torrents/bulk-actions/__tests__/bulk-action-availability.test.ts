@@ -39,8 +39,8 @@ describe("canRunBulkAction", () => {
     ...overrides,
   })
 
-  it("allows every Bulk action id for 1 ticked torrent on a capable instance", () => {
-    for (const id of BULK_ACTION_IDS) {
+  it("allows every Bulk action id for 1 ticked torrent on a capable instance, except a switch to its current state", () => {
+    for (const id of BULK_ACTION_IDS.filter(id => id !== "torrent.sequential-download-off")) {
       expect(canRunBulkAction(id, scheduledOneTick, ctx()), id).toEqual({ canRun: true })
     }
   })
@@ -76,6 +76,9 @@ describe("canRunBulkAction", () => {
     ["Transfer stays offered for Select all >100 on one instance", "torrent.transfer", selectAllTarget(101), {}, { canRun: true }],
     ["Transfer is not offered for a qui helper torrent", "torrent.transfer", { kind: "ticks", hashes: [one.hash], count: 1, previewTorrents: [makeTorrent({ hash: one.hash, qui_helper: "transfer" })] }, {}, { canRun: false, reason: "not-offered" }],
     ["Cancel scheduled delete is not offered when no loaded torrent has a schedule", "torrent.cancel-scheduled-delete", oneTick, {}, { canRun: false, reason: "not-offered" }],
+    ["Sequential download on is not offered when every ticked torrent has it", "torrent.sequential-download-on", { kind: "ticks", hashes: [one.hash], count: 1, previewTorrents: [makeTorrent({ hash: one.hash, seq_dl: true })] }, {}, { canRun: false, reason: "not-offered" }],
+    ["Sequential download on and off are offered on a mixed selection", "torrent.sequential-download-off", { kind: "ticks", hashes: two.map(t => t.hash), count: 2, previewTorrents: [two[0], { ...two[1], seq_dl: true }] }, {}, { canRun: true }],
+    ["Sequential download off stays offered in Select all while some torrents are not loaded", "torrent.sequential-download-off", selectAllTarget(10), {}, { canRun: true }],
     ["Missing instance scope offers no Bulk action", "torrent.pause", oneTick, { instanceId: -1 }, { canRun: false, reason: "not-offered" }],
   ]
 

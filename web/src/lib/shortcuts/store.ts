@@ -4,7 +4,9 @@
  */
 
 import {
+  isClientSettingsSettled,
   readClientSetting,
+  subscribeClientSettingsLoaded,
   subscribeClientSettingsPrefix,
   writeClientSettingsTogether
 } from "@/lib/client-settings"
@@ -23,6 +25,7 @@ import type { KeyPress, Platform } from "./press"
 import { formatShortcut, matchesShortcut, shortcutsClash } from "./shortcut"
 
 const RAW_SETTING_OPTIONS = { defaultValue: "", parse: (raw: string) => raw }
+const COMMANDS_BEFORE_SETTLE: readonly CommandDefinition[] = COMMANDS.map((command) => ({ ...command, defaults: [] }))
 
 let cachedEffectiveSet: EffectiveShortcuts<CommandId, CommandOwner> | null = null
 let subscribed = false
@@ -30,9 +33,11 @@ let subscribed = false
 function ensureSubscribed(): void {
   if (subscribed || typeof window === "undefined") return
   subscribed = true
-  subscribeClientSettingsPrefix(SHORTCUT_SETTING_PREFIX, () => {
+  const clearCache = () => {
     cachedEffectiveSet = null
-  })
+  }
+  subscribeClientSettingsPrefix(SHORTCUT_SETTING_PREFIX, clearCache)
+  subscribeClientSettingsLoaded(clearCache)
 }
 
 export function getEffectiveShortcuts(): EffectiveShortcuts<CommandId, CommandOwner> {
@@ -43,17 +48,23 @@ export function getEffectiveShortcuts(): EffectiveShortcuts<CommandId, CommandOw
       const raw = readClientSetting(shortcutSettingKey(command.id), RAW_SETTING_OPTIONS)
       if (raw !== "") values[command.id] = raw
     }
-    cachedEffectiveSet = buildEffectiveShortcuts(COMMANDS, values)
+    cachedEffectiveSet = buildEffectiveShortcuts(isClientSettingsSettled() ? COMMANDS : COMMANDS_BEFORE_SETTLE, values)
   }
   return cachedEffectiveSet
 }
 
 export function subscribeEffectiveShortcuts(callback: () => void): () => void {
   ensureSubscribed()
-  return subscribeClientSettingsPrefix(SHORTCUT_SETTING_PREFIX, () => {
+  const onChange = () => {
     cachedEffectiveSet = null
     callback()
-  })
+  }
+  const unsubscribePrefix = subscribeClientSettingsPrefix(SHORTCUT_SETTING_PREFIX, onChange)
+  const unsubscribeLoaded = subscribeClientSettingsLoaded(onChange)
+  return () => {
+    unsubscribePrefix()
+    unsubscribeLoaded()
+  }
 }
 
 export function readStoredCommandShortcuts(commandId: CommandId): StoredCommandShortcuts | null {
