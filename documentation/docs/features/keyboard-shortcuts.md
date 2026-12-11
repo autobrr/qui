@@ -2,19 +2,19 @@
 sidebar_position: 14.6
 title: Keyboard shortcuts in qui
 sidebar_label: Keyboard Shortcuts
-description: Set keyboard shortcuts to open pages and instances in qui, view fixed keys, and sync your shortcuts across browsers.
+description: Set keyboard shortcuts to open pages and instances and to run torrent actions in qui, view fixed keys, and sync your shortcuts across browsers.
 ---
 
 # Keyboard Shortcuts
 
-You can set keyboard shortcuts to jump straight to pages and qBittorrent instances without opening the [command palette](./command-palette.md) or reaching for the mouse.
+You can set keyboard shortcuts to jump straight to pages and qBittorrent instances, and to run torrent actions such as **Pause** or **Set Location** on the selected torrents, without opening the [command palette](./command-palette.md) or reaching for the mouse.
 
-Every command starts with no shortcut assigned. Open **Settings › Keyboard shortcuts** in qui for the full list of commands and fixed keys.
+Three keys work from the start: **Delete** and **Backspace** open the delete dialog, and **F2** opens **Rename Torrent**. Every other command starts with no shortcut. Open **Settings › Keyboard shortcuts** in qui for the full list of commands and fixed keys.
 
 ## Set a shortcut
 
 1. Open **Settings › Keyboard shortcuts**.
-2. Expand the group you want (**Navigation** or **Instances**).
+2. Expand the group you want (**Navigation**, **Instances**, or **Torrent actions**).
 3. Select **+** on a command row (or press Enter or Space while **+** is focused).
 4. Press the key or key combination you want to use.
 
@@ -46,7 +46,16 @@ A key that is not active is struck through. The line under its row names the com
 - **Reset one command:** a changed command has a dot after its name. Select the dot, then **Reset to default**.
 - **Reset every command:** select **Reset all** at the top of the list. qui asks before it resets anything.
 
-A reset gives a command back its default keys. Commands start with no keys, so a reset command has none.
+A reset gives a command back its default keys. A default key that you removed comes back too, such as **Backspace** on **Delete**. Most commands have no default key, so a reset leaves them with none.
+
+## Torrent actions
+
+A torrent action runs on the selected torrents of the torrent list, the same as its entry in the right-click menu. A key opens the same dialog as the menu, so **Delete** always asks before it deletes, and **Force Recheck** asks when more than one torrent is selected.
+
+- With no torrent selected, the key does nothing.
+- **Rename Torrent** needs exactly one selected torrent.
+- In **Select all** mode, the key acts on the same torrents as the bar above the list, without the ones you left out.
+- On a phone, a key acts on the selected cards, or on the card that you swiped open.
 
 ## Cross-platform keys
 
@@ -60,4 +69,4 @@ When you record a shortcut with **Cmd** on macOS or **Ctrl** on Windows and Linu
 
 ## When shortcuts stay quiet
 
-Shortcuts do not run while you type in a text field, except navigation shortcuts with **Ctrl**, **Cmd**, or a function key (while keeping standard text editing keys). Shortcuts also stay quiet while a dialog, menu, popover, or the command palette is open, and when a key is not assigned to any command it passes through to the browser unchanged.
+Shortcuts do not run while you type in a text field, except navigation shortcuts with **Ctrl**, **Cmd**, or a function key (while keeping standard text editing keys). A torrent action never runs in a text field, and it does nothing while focus is inside the details panel. Shortcuts also stay quiet while a dialog, menu, popover, or the command palette is open, and when a key is not assigned to any command it passes through to the browser unchanged.

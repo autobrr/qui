@@ -33,6 +33,7 @@ const ARROW_CONTROLS = new Set<ControlFocusKind>([
 export interface FocusContext {
   readonly inField: boolean
   readonly controls: readonly ControlFocusKind[]
+  readonly inDetailsPanel: boolean
 }
 
 export interface ShortcutKeyEvent extends KeyEventInput {
@@ -72,6 +73,8 @@ function isStoppedByQuietRules(
   if (typeof context.overlayOpen === "function" ? context.overlayOpen() : context.overlayOpen) {
     return true
   }
+
+  if (command.group === "torrent-actions" && context.focus.inDetailsPanel) return true
 
   const resolved = resolvePress(press, context.platform)
 

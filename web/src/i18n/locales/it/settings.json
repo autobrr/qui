@@ -1491,12 +1491,21 @@
     "groupDescriptions": {
       "navigation": "Apre una pagina da qualsiasi punto.",
       "instances": "Apre un'istanza, nell'ordine della barra laterale.",
+      "torrentActions": "Agisce sui torrent spuntati di un elenco torrent.",
       "fixedKeys": "Integrate. Questi tasti non possono cambiare."
     },
     "groups": {
       "navigation": "Navigazione",
       "instances": "Istanze",
+      "torrentActions": "Azioni sui torrent",
       "fixedKeys": "Tasti fissi"
+    },
+    "subgroups": {
+      "state": "Stato",
+      "queue": "Coda",
+      "organize": "Organizza",
+      "limitsAndModes": "Limiti e modalità",
+      "copyAndShare": "Copia e condividi"
     },
     "fixedKeys": {
       "openPalette": "Apri la palette",

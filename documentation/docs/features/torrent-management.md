@@ -176,8 +176,12 @@ A view stores the sidebar filter selection only. It does not include search text
 | Shift + Arrow Up / Shift + Arrow Down | Extends or shrinks the selection one row at a time |
 | Enter | Opens the details panel for the focused row |
 | Escape | Closes the details panel and clears the selection. If no row is selected and the panel is closed, Escape clears the search text of the list. |
+| Delete / Backspace | Opens the delete dialog for the selected torrents |
+| F2 | Opens **Rename Torrent** when one torrent is selected |
 
 Plain arrow keys replace the selection with the focused row, the same as a plain click. When the details panel is open, it follows the arrow keys. If you type in an input field or open a dialog, hotkeys are inactive.
+
+To change Delete, Backspace, or F2, or to give a key to another torrent action such as **Pause**, open **Settings › Keyboard shortcuts**. See [Keyboard shortcuts](./keyboard-shortcuts.md).
 
 On phones, swipe a card to the left to show two buttons for that torrent: **Pause** or **Resume**, and **Delete**. **Delete** opens the delete dialog. To hide the buttons, swipe the card to the right, or tap anywhere outside the buttons. A card does not swipe while torrents are selected.
 

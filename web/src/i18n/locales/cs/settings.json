@@ -1516,12 +1516,21 @@
     "groupDescriptions": {
       "navigation": "Otevře stránku odkudkoli.",
       "instances": "Otevře instanci v pořadí z postranního panelu.",
+      "torrentActions": "Spustí se na zaškrtnutých torrentech v seznamu torrentů.",
       "fixedKeys": "Vestavěné. Tyto klávesy nelze změnit."
     },
     "groups": {
       "navigation": "Navigace",
       "instances": "Instance",
+      "torrentActions": "Akce torrentů",
       "fixedKeys": "Pevné klávesy"
+    },
+    "subgroups": {
+      "state": "Stav",
+      "queue": "Fronta",
+      "organize": "Uspořádání",
+      "limitsAndModes": "Limity a režimy",
+      "copyAndShare": "Kopírování a sdílení"
     },
     "fixedKeys": {
       "openPalette": "Otevřít paletu příkazů",

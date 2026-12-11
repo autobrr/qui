@@ -3,8 +3,19 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { TorrentActionSubgroup } from "@/lib/shortcuts/commands"
 import { formatShortcutLabel } from "@/lib/shortcuts/label"
 import type { KeyPress, Platform } from "@/lib/shortcuts/press"
+
+// i18n-namespace: settings
+
+export const SUBGROUP_LABEL_KEYS: Readonly<Record<TorrentActionSubgroup, string>> = {
+  state: "shortcuts.subgroups.state",
+  queue: "shortcuts.subgroups.queue",
+  organize: "shortcuts.subgroups.organize",
+  limitsAndModes: "shortcuts.subgroups.limitsAndModes",
+  copyAndShare: "shortcuts.subgroups.copyAndShare",
+}
 
 type Translate = (key: string) => string
 

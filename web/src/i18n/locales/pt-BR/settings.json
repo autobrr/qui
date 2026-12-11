@@ -1491,12 +1491,21 @@
     "groupDescriptions": {
       "navigation": "Abre uma página de qualquer lugar.",
       "instances": "Abre uma instância, na ordem da barra lateral.",
+      "torrentActions": "Executa nos torrents marcados de uma lista de torrents.",
       "fixedKeys": "Integradas. Estas teclas não podem mudar."
     },
     "groups": {
       "navigation": "Navegação",
       "instances": "Instâncias",
+      "torrentActions": "Ações de torrent",
       "fixedKeys": "Teclas fixas"
+    },
+    "subgroups": {
+      "state": "Estado",
+      "queue": "Fila",
+      "organize": "Organizar",
+      "limitsAndModes": "Limites e modos",
+      "copyAndShare": "Copiar e compartilhar"
     },
     "fixedKeys": {
       "openPalette": "Abrir a paleta",

@@ -29,6 +29,7 @@ import { toast } from "sonner"
 import { TAG_BASELINE_KEY, tagSelectionRequest, warmTagBaseline } from "../tag-baseline"
 import { BulkActionCategoriesContext, BulkActionsContext } from "./bulk-actions-context"
 import { canRunBulkAction } from "./bulk-action-availability"
+import { useBulkActionCommands } from "./useBulkActionCommands"
 import { useBulkDelete } from "./useBulkDelete"
 import { buildScheduleDeletePlan, useScheduleDelete } from "./useScheduleDelete"
 import { bulkDialogReducer, bulkRequest, CLOSED_DIALOG, deleteRequests, deleteSize, dialogLists, dialogPick, editTargets, isConfirmationDialog, requestInstanceId, resolvePick, type BulkRequestValues, type BulkWarmAction } from "./bulk-action-state"
@@ -284,6 +285,8 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
     activeInstanceIds,
     pending: { setLocation: isPending, export: isExporting },
   }), [instanceId, isSwitching, effectiveCapabilities, activeInstanceIds, isPending, isExporting])
+
+  useBulkActionCommands({ onTorrentList: published !== null, getActionTarget: () => publishedRef.current?.actionTarget, canRun, pick })
 
   const value = useMemo(() => ({ pick, warm, canRun }), [pick, warm, canRun])
   const count = actionTarget.count

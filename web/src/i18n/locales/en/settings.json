@@ -1491,12 +1491,21 @@
     "groupDescriptions": {
       "navigation": "Open a page from anywhere.",
       "instances": "Open an instance, in sidebar order.",
+      "torrentActions": "Run on the ticked torrents of a torrent list.",
       "fixedKeys": "Built in. These keys cannot change."
     },
     "groups": {
       "navigation": "Navigation",
       "instances": "Instances",
+      "torrentActions": "Torrent actions",
       "fixedKeys": "Fixed keys"
+    },
+    "subgroups": {
+      "state": "State",
+      "queue": "Queue",
+      "organize": "Organize",
+      "limitsAndModes": "Limits and modes",
+      "copyAndShare": "Copy and share"
     },
     "fixedKeys": {
       "openPalette": "Open the palette",

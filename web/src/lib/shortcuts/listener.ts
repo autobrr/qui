@@ -95,6 +95,10 @@ export function registerCommandOwner<O extends CommandOwner>(
   }
 }
 
+export function isCommandRegistered(commandId: string): boolean {
+  return commandHandlers.has(commandId)
+}
+
 export function setShortcutRecording(active: boolean): void {
   recording = active
 }
@@ -147,7 +151,8 @@ export function readFocusContext(target: EventTarget | null): FocusContext {
     : document.activeElement instanceof Element
       ? document.activeElement
       : null
-  if (!element) return { inField: false, controls: [] }
+  if (!element) return { inField: false, controls: [], inDetailsPanel: false }
+  const inDetailsPanel = element.closest("[data-torrent-details-panel]") !== null
 
   const role = element.getAttribute("role")?.trim().toLowerCase() ?? null
   const inField = isFieldElement(element, role)
@@ -163,7 +168,7 @@ export function readFocusContext(target: EventTarget | null): FocusContext {
     if (ancestor) addControl(tagControlKind(ancestor))
   }
 
-  return { inField, controls }
+  return { inField, controls, inDetailsPanel }
 }
 
 function isElementVisible(element: Element): boolean {

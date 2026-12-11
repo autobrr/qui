@@ -17,6 +17,7 @@ import { useClientSettingsSettled } from "@/lib/client-settings"
 import { isMac } from "@/lib/keyboard"
 import {
   COMMANDS,
+  TORRENT_ACTION_COMMANDS,
   type CommandDefinition,
   type CommandId,
   type CommandOwner,
@@ -45,7 +46,7 @@ import {
 } from "./ShortcutCommandRow"
 import { ShortcutGroups, type ShortcutGroupView } from "./ShortcutGroups"
 import { ShortcutSearchField, ShortcutSearchNoMatch } from "./ShortcutSearchField"
-import { matchesShortcutSearch, searchWords, shortcutKeyTexts } from "./shortcutSearch"
+import { matchesShortcutSearch, searchWords, shortcutKeyTexts, SUBGROUP_LABEL_KEYS } from "./shortcutSearch"
 import { COMMAND_BY_ID, INITIAL_STATE, shortcutsPageReducer } from "./shortcutsPageState"
 
 const NAVIGATION_COMMANDS = COMMANDS.filter((command) => command.group === "navigation")
@@ -166,8 +167,10 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
     return labels
   }
 
-  const navigationActiveKeys = collectActiveKeyLabels(navigationRows)
-  const instanceActiveKeys = collectActiveKeyLabels(instanceRows)
+  const torrentActionRows: VisibleCommandRow[] = TORRENT_ACTION_COMMANDS.map((command) => ({
+    command,
+    label: tCommon(command.labelKey),
+  }))
 
   const focusAdd = (commandId: CommandId) => {
     const button = addButtonsRef.current.get(commandId)
@@ -382,7 +385,7 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
       description: t("shortcuts.groupDescriptions.navigation"),
       count: navigationRows.length,
       rows: navigationRows,
-      activeKeyLabels: navigationActiveKeys,
+      activeKeyLabels: collectActiveKeyLabels(navigationRows),
     },
     {
       kind: "commands",
@@ -391,8 +394,17 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
       description: t("shortcuts.groupDescriptions.instances"),
       count: instanceRows.length,
       rows: instanceRows,
-      activeKeyLabels: instanceActiveKeys,
+      activeKeyLabels: collectActiveKeyLabels(instanceRows),
       emptyText: t("shortcuts.noActiveInstances"),
+    },
+    {
+      kind: "commands",
+      id: "torrent-actions",
+      title: t("shortcuts.groups.torrentActions"),
+      description: t("shortcuts.groupDescriptions.torrentActions"),
+      count: torrentActionRows.length,
+      rows: torrentActionRows,
+      activeKeyLabels: collectActiveKeyLabels(torrentActionRows),
     },
     {
       kind: "fixed",
@@ -426,6 +438,7 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
       row.slotLabel ?? "",
       row.vacantLabel ?? "",
       group.title,
+      row.command.subgroup ? t(SUBGROUP_LABEL_KEYS[row.command.subgroup]) : "",
       placeLabel(row.command.place),
       ...(effectiveSet.byCommand.get(row.command.id) ?? []).flatMap((entry) => keyTexts(entry.press)),
     ]))

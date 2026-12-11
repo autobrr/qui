@@ -1491,12 +1491,21 @@
     "groupDescriptions": {
       "navigation": "Öffnet eine Seite von überall.",
       "instances": "Öffnet eine Instanz in der Reihenfolge der Seitenleiste.",
+      "torrentActions": "Wirkt auf die markierten Torrents einer Torrent-Liste.",
       "fixedKeys": "Eingebaut. Diese Tasten können nicht geändert werden."
     },
     "groups": {
       "navigation": "Navigation",
       "instances": "Instanzen",
+      "torrentActions": "Torrent-Aktionen",
       "fixedKeys": "Feste Tasten"
+    },
+    "subgroups": {
+      "state": "Status",
+      "queue": "Warteschlange",
+      "organize": "Organisieren",
+      "limitsAndModes": "Limits und Modi",
+      "copyAndShare": "Kopieren und teilen"
     },
     "fixedKeys": {
       "openPalette": "Befehlspalette öffnen",

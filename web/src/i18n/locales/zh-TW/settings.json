@@ -1479,12 +1479,21 @@
     "groupDescriptions": {
       "navigation": "從任意位置開啟頁面。",
       "instances": "依側邊欄順序開啟實例。",
+      "torrentActions": "對種子清單中勾選的種子執行。",
       "fixedKeys": "內建按鍵，無法變更。"
     },
     "groups": {
       "navigation": "導覽",
       "instances": "實例",
+      "torrentActions": "種子操作",
       "fixedKeys": "固定按鍵"
+    },
+    "subgroups": {
+      "state": "狀態",
+      "queue": "佇列",
+      "organize": "整理",
+      "limitsAndModes": "限制與模式",
+      "copyAndShare": "複製與分享"
     },
     "fixedKeys": {
       "openPalette": "開啟指令面板",

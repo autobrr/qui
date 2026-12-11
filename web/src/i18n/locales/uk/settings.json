@@ -1529,12 +1529,21 @@
     "groupDescriptions": {
       "navigation": "Відкриває сторінку з будь-якого місця.",
       "instances": "Відкриває інстанс у порядку бічної панелі.",
+      "torrentActions": "Виконується для позначених торентів у списку торентів.",
       "fixedKeys": "Вбудовані. Ці клавіші не можна змінити."
     },
     "groups": {
       "navigation": "Навігація",
       "instances": "Екземпляри",
+      "torrentActions": "Дії з торентами",
       "fixedKeys": "Фіксовані клавіші"
+    },
+    "subgroups": {
+      "state": "Стан",
+      "queue": "Черга",
+      "organize": "Упорядкування",
+      "limitsAndModes": "Обмеження та режими",
+      "copyAndShare": "Копіювання та поширення"
     },
     "fixedKeys": {
       "openPalette": "Відкрити палітру",
