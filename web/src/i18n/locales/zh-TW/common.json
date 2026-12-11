@@ -848,6 +848,7 @@
       "forceStartOff": "停用強制開始",
       "recheck": "強制重新檢查",
       "reannounce": "重新通報",
+      "cancelScheduledDelete": "取消排程刪除",
       "delete": "刪除",
       "topPriority": "最高優先順序",
       "increasePriority": "提高優先順序",

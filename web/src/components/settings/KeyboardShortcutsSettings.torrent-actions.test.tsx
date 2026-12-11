@@ -37,13 +37,13 @@ beforeEach(() => {
 })
 
 describe("KeyboardShortcutsSettings torrent actions", () => {
-  it("shows 25 torrent actions in five sub-groups, in the order of the right-click menu", async () => {
+  it("shows 26 torrent actions in five sub-groups, in the order of the right-click menu", async () => {
     seedAndMarkReady({})
     const user = userEvent.setup()
     renderPage()
 
     const trigger = groupTrigger("Torrent actions")
-    expect(within(trigger).getByText("25")).toBeTruthy()
+    expect(within(trigger).getByText("26")).toBeTruthy()
     expect(within(trigger).getByText("Delete")).toBeTruthy()
     expect(within(trigger).getByText("Backspace")).toBeTruthy()
     expect(within(trigger).getByText("F2")).toBeTruthy()
@@ -52,7 +52,7 @@ describe("KeyboardShortcutsSettings torrent actions", () => {
     expect(screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent))
       .toEqual(["State", "Queue", "Organize", "Limits and modes", "Copy and share"])
     expect(rowNames("State")).toEqual([
-      "Resume", "Pause", "Force Start", "Disable Force Start", "Force Recheck", "Reannounce", "Delete",
+      "Resume", "Pause", "Force Start", "Disable Force Start", "Force Recheck", "Reannounce", "Cancel scheduled delete", "Delete",
     ])
     expect(rowNames("Queue")).toEqual(["Top Priority", "Increase Priority", "Decrease Priority", "Bottom Priority"])
     expect(rowNames("Organize")).toEqual(["Set Tags", "Set Category", "Set Location", "Rename Torrent", "Set Comment"])
@@ -72,7 +72,7 @@ describe("KeyboardShortcutsSettings torrent actions", () => {
 
     await user.type(screen.getByRole("textbox", { name: "Search by command, group, or key" }), "queue")
 
-    expect(within(groupTrigger("Torrent actions")).getByText("4 of 25")).toBeTruthy()
+    expect(within(groupTrigger("Torrent actions")).getByText("4 of 26")).toBeTruthy()
     expect(rowNames("Queue")).toEqual(["Top Priority", "Increase Priority", "Decrease Priority", "Bottom Priority"])
     expect(screen.queryByRole("list", { name: "State" })).toBeNull()
   })

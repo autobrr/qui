@@ -869,6 +869,7 @@
       "forceStartOff": "Disable Force Start",
       "recheck": "Force Recheck",
       "reannounce": "Reannounce",
+      "cancelScheduledDelete": "Cancel scheduled delete",
       "delete": "Delete",
       "topPriority": "Top Priority",
       "increasePriority": "Increase Priority",

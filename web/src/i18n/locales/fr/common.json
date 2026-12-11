@@ -869,6 +869,7 @@
       "forceStartOff": "Désactiver Forcer le démarrage",
       "recheck": "Forcer la revérification",
       "reannounce": "Réannoncer",
+      "cancelScheduledDelete": "Annuler la suppression planifiée",
       "delete": "Supprimer",
       "topPriority": "Priorité maximale",
       "increasePriority": "Augmenter la priorité",

@@ -54,6 +54,7 @@ A torrent action runs on the selected torrents of the torrent list, the same as 
 
 - With no torrent selected, the key does nothing.
 - **Rename Torrent** needs exactly one selected torrent, on the page of one instance.
+- **Cancel scheduled delete** has no key until you give it one. The key does something only when a selected torrent has a scheduled delete.
 - In **Select all** mode, the key acts on the same torrents as the bar above the list, without the ones you left out.
 - On a phone, a key acts on the selected cards, or on the card that you swiped open.
 

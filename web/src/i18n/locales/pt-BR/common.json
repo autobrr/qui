@@ -869,6 +869,7 @@
       "forceStartOff": "Desativar Forçar Início",
       "recheck": "Forçar Verificação",
       "reannounce": "Anunciar Novamente",
+      "cancelScheduledDelete": "Cancelar exclusão agendada",
       "delete": "Excluir",
       "topPriority": "Prioridade Máxima",
       "increasePriority": "Aumentar Prioridade",

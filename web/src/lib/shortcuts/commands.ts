@@ -67,9 +67,7 @@ export const INSTANCE_COMMANDS = [
 
 export type InstanceCommandId = (typeof INSTANCE_COMMANDS)[number]["id"]
 
-type BulkActionWithoutCommand = "torrent.cancel-scheduled-delete"
-
-export type TorrentActionCommandId = Exclude<BulkActionId, BulkActionWithoutCommand>
+export type TorrentActionCommandId = BulkActionId
 
 interface TorrentActionCommand<Id extends TorrentActionCommandId>
   extends CommandDefinition<Id, "bulk-actions"> {
@@ -92,6 +90,7 @@ const TORRENT_ACTION_COMMAND_BY_ID: { readonly [Id in TorrentActionCommandId]: T
   "torrent.force-start-off": torrentAction("torrent.force-start-off", "shortcuts.commands.forceStartOff", "state"),
   "torrent.recheck": torrentAction("torrent.recheck", "shortcuts.commands.recheck", "state"),
   "torrent.reannounce": torrentAction("torrent.reannounce", "shortcuts.commands.reannounce", "state"),
+  "torrent.cancel-scheduled-delete": torrentAction("torrent.cancel-scheduled-delete", "shortcuts.commands.cancelScheduledDelete", "state"),
   "torrent.delete": torrentAction("torrent.delete", "shortcuts.commands.delete", "state", ["delete", "backspace"]),
   "torrent.top-priority": torrentAction("torrent.top-priority", "shortcuts.commands.topPriority", "queue"),
   "torrent.increase-priority": torrentAction("torrent.increase-priority", "shortcuts.commands.increasePriority", "queue"),

@@ -848,6 +848,7 @@
       "forceStartOff": "강제 시작 비활성화",
       "recheck": "강제 재확인",
       "reannounce": "재요청",
+      "cancelScheduledDelete": "예약된 삭제 취소",
       "delete": "삭제",
       "topPriority": "최상위 우선순위",
       "increasePriority": "우선순위 높이기",

@@ -848,6 +848,7 @@
       "forceStartOff": "禁用强制开始",
       "recheck": "强制重新校验",
       "reannounce": "重新汇报",
+      "cancelScheduledDelete": "取消计划删除",
       "delete": "删除",
       "topPriority": "最高优先级",
       "increasePriority": "提高优先级",

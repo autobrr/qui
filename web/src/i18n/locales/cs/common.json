@@ -898,6 +898,7 @@
       "forceStartOff": "Vypnout vynucený start",
       "recheck": "Vynutit opětovné ověření",
       "reannounce": "Opětovné ohlášení",
+      "cancelScheduledDelete": "Zrušit naplánované smazání",
       "delete": "Smazat",
       "topPriority": "Nejvyšší priorita",
       "increasePriority": "Zvýšit prioritu",

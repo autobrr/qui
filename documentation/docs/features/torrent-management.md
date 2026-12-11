@@ -67,6 +67,7 @@ The schedule ends when the torrent leaves qBittorrent, whoever deletes it. A tor
 - **Delete dialog:** open it on a scheduled torrent. **Delete later** is ticked with the saved values. Change them and click **Update schedule**, or click **Cancel scheduled delete**. When you schedule torrents that already have a schedule, the dialog says that their schedule is replaced.
 - **Right-click menu:** click **Cancel scheduled delete**. With several torrents selected, it shows how many of them have a schedule.
 - **Phone:** tap **Cancel scheduled delete** beside **Delete** in the action sheet.
+- **Keyboard:** give **Cancel scheduled delete** a key in **Settings › Keyboard shortcuts**, then press it with the torrents selected.
 - **Undo:** the message after scheduling has an **Undo** button that puts each torrent back to the schedule, or to no schedule, that it had before. It shows only when you ticked the torrents. It does not show after Ctrl/Cmd + A, or when the schedule also covers cross-seeds that you did not tick.
 
 After a cancel, cross-seeds are allowed again at once.

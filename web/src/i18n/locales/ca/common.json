@@ -869,6 +869,7 @@
       "forceStartOff": "Desactiva la forçada d'inici",
       "recheck": "Força la comprovació",
       "reannounce": "Reanuncia",
+      "cancelScheduledDelete": "Cancel·la l'eliminació programada",
       "delete": "Elimina",
       "topPriority": "Prioritat màxima",
       "increasePriority": "Augmenta la prioritat",

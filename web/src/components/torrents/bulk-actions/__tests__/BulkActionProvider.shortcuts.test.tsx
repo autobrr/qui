@@ -32,7 +32,10 @@ const HASH_C = "fedcba9876543210fedcba9876543210fedcba98"
 
 const torrents = [
   makeTorrent({ hash: HASH_A, name: "Alpha Release", state: "downloading", progress: 0.5 }),
-  makeTorrent({ hash: HASH_B, name: "Bravo Release", state: "uploading", progress: 1 }),
+  makeTorrent({
+    hash: HASH_B, name: "Bravo Release", state: "uploading", progress: 1,
+    scheduled_delete: { seeding_time_seconds: 3 * 86400, ratio: 2, delete_files: false },
+  }),
   makeTorrent({ hash: HASH_C, name: "Charlie Release", state: "stalledUP", progress: 1, seq_dl: true }),
 ]
 
@@ -321,6 +324,21 @@ describe("torrent action Shortcuts on the torrent list", () => {
     press({ key: "s", code: "KeyS" })
     await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(2))
     expect(bulkActionBodies()[1]).toMatchObject({ action: "toggleSequentialDownload", enable: true })
+  })
+
+  it("cancels the scheduled delete of the ticked torrents by key, and does nothing when none has one", async () => {
+    writeClientSetting(shortcutSettingKey("torrent.cancel-scheduled-delete"), { added: ["x"], removed: [] })
+    const { container } = renderTable()
+    tick(container, "Alpha Release")
+
+    expect(press({ key: "x", code: "KeyX" }).defaultPrevented).toBe(true)
+    await settle()
+    expect(api.bulkAction).not.toHaveBeenCalled()
+
+    tick(container, "Bravo Release")
+    press({ key: "x", code: "KeyX" })
+    await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(1))
+    expect(bulkActionBodies()[0]).toMatchObject({ action: "cancelScheduledDelete", hashes: [HASH_B], selectAll: false })
   })
 
   it("swallows Export by key while an export runs", async () => {

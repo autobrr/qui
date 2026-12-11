@@ -869,6 +869,7 @@
       "forceStartOff": "Start erzwingen deaktivieren",
       "recheck": "Neuprüfung erzwingen",
       "reannounce": "Neu ankündigen",
+      "cancelScheduledDelete": "Geplantes Löschen abbrechen",
       "delete": "Löschen",
       "topPriority": "Höchste Priorität",
       "increasePriority": "Priorität erhöhen",

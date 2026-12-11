@@ -869,6 +869,7 @@
       "forceStartOff": "Disabilita forza avvio",
       "recheck": "Forza riverifica",
       "reannounce": "Riannuncia",
+      "cancelScheduledDelete": "Annulla eliminazione pianificata",
       "delete": "Elimina",
       "topPriority": "Priorità massima",
       "increasePriority": "Aumenta priorità",
