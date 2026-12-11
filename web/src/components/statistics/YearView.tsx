@@ -12,7 +12,7 @@ import { useSeriesColors } from "@/hooks/useSeriesColors"
 import { formatCalendarDay } from "@/lib/dateTimeUtils"
 import { calendarDays, daysSinceMonday, formatGapLength, monthBars, yearSummary, type CalendarDay, type StatisticsBar } from "@/lib/statistics"
 import { cn, formatBytes } from "@/lib/utils"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 const CHART_ID = "statistics-year"
@@ -76,12 +76,10 @@ function Calendar({ days }: { days: CalendarDay[] }) {
   const { t, i18n } = useTranslation("statistics")
   const locale = i18n.resolvedLanguage ?? i18n.language
   const { preferences } = usePersistedDateTimePreferences()
-  const scroller = useRef<HTMLDivElement>(null)
   const [shown, setShown] = useState<number>()
-
-  useEffect(() => {
-    if (scroller.current) {
-      scroller.current.scrollLeft = scroller.current.scrollWidth
+  const scrollToEnd = useCallback((scroller: HTMLDivElement | null) => {
+    if (scroller && days.length > 0) {
+      scroller.scrollLeft = scroller.scrollWidth
     }
   }, [days])
 
@@ -119,7 +117,7 @@ function Calendar({ days }: { days: CalendarDay[] }) {
           {t("yearView.more")}
         </span>
       </div>
-      <div ref={scroller} className="overflow-x-auto pb-1">
+      <div ref={scrollToEnd} className="overflow-x-auto pb-1">
         <ol className="grid w-full min-w-min auto-cols-[minmax(0.75rem,1.125rem)] grid-flow-col gap-[3px] pe-0.5" aria-label={t("yearView.calendar")} onMouseLeave={() => setShown(undefined)}>
           {weeks.map((week, index) => {
             const first = week.find(day => day && new Date(day.start).getDate() === 1)
