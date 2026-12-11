@@ -303,3 +303,11 @@ Reflinks use copy-on-write semantics:
 :::note
 Hardlink and reflink modes are mutually exclusive. You can enable only one per instance.
 :::
+
+### Switch between hardlink and reflink mode
+
+A change of the **Cross-seed mode** applies only to cross-seeds that qui adds after the change. qui does not convert, move, or relink the cross-seeds it already added, so one instance can hold hardlinked and reflinked cross-seeds side by side. Both modes use the same base directories and directory organization.
+
+Check your automations before you switch to reflink mode. [Hardlink scope](../automations.md#hardlink-detection) does not detect reflinks, so every reflinked cross-seed gets scope `none`. A rule that left your hardlinked cross-seeds alone, such as [Remove Upgraded Torrents](../automations.md#example-remove-upgraded-torrents), can delete the reflinked ones.
+
+If you use [pooled partial completion](#pooled-partial-completion), qui stops completing the unfinished pool members that it added in the old mode. It pauses the member that is downloading, and moves unfinished members to manual review instead of resuming them. Switching back does not return them to the pool. Members that already finished keep seeding.
