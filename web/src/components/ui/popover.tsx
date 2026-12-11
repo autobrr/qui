@@ -7,9 +7,13 @@ import * as React from "react"
 import * as PopoverPrimitive from "@radix-ui/react-popover"
 
 import { focusPanelOnTouch } from "@/hooks/useMediaQuery"
+import { usePanelOpen } from "@/hooks/useCloseOnBack"
 import { cn } from "@/lib/utils"
 
-const Popover = PopoverPrimitive.Root
+function Popover(props: React.ComponentProps<typeof PopoverPrimitive.Root>) {
+  const panel = usePanelOpen(props)
+  return <PopoverPrimitive.Root {...props} {...panel} />
+}
 
 const PopoverTrigger = PopoverPrimitive.Trigger
 

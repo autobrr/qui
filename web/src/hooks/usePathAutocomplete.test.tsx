@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { act, cleanup, renderHook } from "@testing-library/react"
+import { act, cleanup, fireEvent, renderHook } from "@testing-library/react"
 import type { KeyboardEvent } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -69,6 +69,18 @@ describe("usePathAutocomplete outside dismissal", () => {
     expect(result.current.showSuggestions).toBe(false)
     expect(result.current.inputValue).toBe("/data/al")
     expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it("cancels the browser's Escape action only while suggestions are visible", () => {
+    const { result } = renderHook(() => usePathAutocomplete(vi.fn(), 1))
+    const { input } = mountRefs(result)
+    act(() => result.current.handleInputChange("/data/al"))
+    expect(result.current.showSuggestions).toBe(true)
+
+    expect(fireEvent.keyDown(input, { key: "Escape" })).toBe(false)
+    expect(result.current.showSuggestions).toBe(false)
+    expect(result.current.inputValue).toBe("/data/al")
+    expect(fireEvent.keyDown(input, { key: "Escape" })).toBe(true)
   })
 
   it("keeps the list open for pointer interactions inside the input or the list", () => {

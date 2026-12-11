@@ -166,6 +166,7 @@ const pageSelectors = [
 const layers = ['types', 'utils', 'config', 'i18n', 'lib', 'contexts', 'hooks', 'components', 'layouts', 'pages', 'routes']
 
 const effectHooks = {
+  'src/hooks/useCloseOnBack.ts': 'Routes browser close requests to the top open panel.',
   'src/hooks/useCommandOwner.ts': 'Registers a Command owner with the shortcut listener while the owner is mounted.',
   'src/hooks/useCrossSeedFilter.ts': 'Discards a pending cross-seed filter when the user leaves the instance.',
   'src/hooks/useDebounce.ts': 'Gives a value after it has stayed the same for a delay.',

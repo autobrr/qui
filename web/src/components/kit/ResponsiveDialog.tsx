@@ -51,8 +51,8 @@ type PanelBehavior = {
 }
 
 type PanelShape =
-  | { kind: "quick"; closeButton?: boolean }
-  | { kind: "form"; closeButton?: never }
+  | { kind: "quick"; closeButton?: boolean; blockBack?: never }
+  | { kind: "form"; closeButton?: never; blockBack?: boolean }
 
 export type BottomSheetProps = PanelSlots & PanelBehavior & ({ kind?: "quick"; closeButton?: boolean } | { kind: "form"; closeButton?: never })
 
@@ -269,7 +269,7 @@ export function BottomSheet({ kind = "quick", ...props }: BottomSheetProps) {
   return <PhonePanel kind={kind} role="dialog" bodyScroll="auto" {...props} />
 }
 
-export function ResponsiveDialog({ kind, size = "default", role = "dialog", closeButton, bodyScroll = "auto", ...props }: ResponsiveDialogProps) {
+export function ResponsiveDialog({ kind, size = "default", role = "dialog", closeButton, blockBack, bodyScroll = "auto", ...props }: ResponsiveDialogProps) {
   const phone = useIsPhone()
   const coarse = useMediaQuery(COARSE_POINTER_QUERY)
   const asSheet = phone && kind === "form"
@@ -304,7 +304,7 @@ export function ResponsiveDialog({ kind, size = "default", role = "dialog", clos
 
   if (role === "alertdialog") {
     return (
-      <AlertDialog open={open} onOpenChange={handleOpenChange}>
+      <AlertDialog open={open} onOpenChange={handleOpenChange} blockBack={blockBack}>
         {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
         <AlertDialogContent {...contentProps}>
           <PanelLayout frame={asSheet ? ALERT_SHEET_FRAME : ALERT_FRAME} slots={slots} scroll={compact ? "panel" : bodyScroll} aboveKeyboard={aboveKeyboard} close={close} />
@@ -314,7 +314,7 @@ export function ResponsiveDialog({ kind, size = "default", role = "dialog", clos
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange} blockBack={blockBack}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent showCloseButton={false} {...contentProps}>
         <PanelLayout frame={asSheet ? DIALOG_SHEET_FRAME : DIALOG_FRAME} slots={slots} scroll={compact ? "panel" : bodyScroll} aboveKeyboard={aboveKeyboard} close={close} />
