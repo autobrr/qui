@@ -38,7 +38,6 @@ function matchesWordStart(haystack: string, word: string): boolean {
 }
 
 export function matchesShortcutSearch(words: readonly string[], texts: readonly string[]): boolean {
-  if (words.length === 0) return true
   const haystack = texts.map(foldSearchText).join("\n")
   return words.every((word) => matchesWordStart(haystack, word))
 }
@@ -51,7 +50,6 @@ export function shortcutKeyTexts(press: KeyPress, platform: Platform, t: Transla
   return [
     formatShortcutLabel(press, platform, t),
     formatShortcutLabel(press, "mac", tEnglish),
-    formatShortcutLabel(press, "other", tEnglish),
     [...modifierWords, formatShortcutLabel(keyOnly, "other", tEnglish)].join(" "),
   ]
 }
