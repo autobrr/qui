@@ -8,11 +8,13 @@ import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { usePanelOpen } from "@/hooks/useCloseOnBack"
 import { cn } from "@/lib/utils"
 import { StatusBarTint } from "@/components/ui/status-bar-tint"
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+function Sheet(props: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  const panel = usePanelOpen(props)
+  return <SheetPrimitive.Root data-slot="sheet" {...props} {...panel} />
 }
 
 function SheetTrigger({

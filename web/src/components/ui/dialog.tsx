@@ -8,13 +8,13 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { usePanelOpen } from "@/hooks/useCloseOnBack"
 import { cn } from "@/lib/utils"
 import { StatusBarTint } from "@/components/ui/status-bar-tint"
 
-function Dialog({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+function Dialog({ blockBack, ...props }: React.ComponentProps<typeof DialogPrimitive.Root> & { blockBack?: boolean }) {
+  const panel = usePanelOpen(props, blockBack)
+  return <DialogPrimitive.Root data-slot="dialog" {...props} {...panel} />
 }
 
 function DialogTrigger({

@@ -9,14 +9,14 @@ import * as React from "react"
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 import { cva, type VariantProps } from "class-variance-authority"
 
+import { usePanelOpen } from "@/hooks/useCloseOnBack"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 import { StatusBarTint } from "@/components/ui/status-bar-tint"
 
-function AlertDialog({
-  ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+function AlertDialog({ blockBack, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Root> & { blockBack?: boolean }) {
+  const panel = usePanelOpen(props, blockBack)
+  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} {...panel} />
 }
 
 function AlertDialogTrigger({

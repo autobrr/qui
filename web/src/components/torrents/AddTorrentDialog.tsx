@@ -873,6 +873,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
         kind="form"
         size="default"
         open={addOpen}
+        blockBack={mutation.isPending}
         onOpenChange={(nextOpen) => {
           if (!nextOpen && manualCrossSeed.kind === "opening") return
           setOpen(nextOpen)

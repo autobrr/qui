@@ -9,12 +9,12 @@ import * as React from "react"
 import * as SelectPrimitive from "@radix-ui/react-select"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 
+import { usePanelOpen } from "@/hooks/useCloseOnBack"
 import { cn } from "@/lib/utils"
 
-function Select({
-  ...props
-}: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />
+function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  const panel = usePanelOpen(props)
+  return <SelectPrimitive.Root data-slot="select" {...props} {...panel} />
 }
 
 function SelectGroup({

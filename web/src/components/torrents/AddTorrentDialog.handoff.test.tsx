@@ -5,6 +5,7 @@
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
+import { stubCloseWatcher } from "@/test/stubCloseWatcher"
 import { stubPhone } from "@/test/stubPhone"
 import type { ManualCrossSeedProposalsResponse } from "@/types"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
@@ -188,4 +189,56 @@ describe("AddTorrentDialog manual cross-seed handoff guards", () => {
     fireEvent.click(matchButton)
     expect(screen.queryByRole("heading", { name: "Manual cross-seed match" })).toBeNull()
   })
+})
+
+const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+
+function openAddTorrentWithMagnet() {
+  render(<AddTorrentDialog instanceId={1} />, { wrapper: createWrapper() })
+  fireEvent.click(screen.getByRole("button", { name: "Add Torrent" }))
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "URL" }))
+  fireEvent.change(screen.getByLabelText("URLs / Magnet Links"), { target: { value: magnet } })
+}
+
+it("Back closes Tags and keeps the typed magnet until the next Back closes Add torrent", async () => {
+  stubPhone("upright")
+  const back = stubCloseWatcher()
+  openAddTorrentWithMagnet()
+  fireEvent.click(screen.getByRole("button", { name: "Add tags" }))
+  await screen.findByRole("option", { name: "freeleech" })
+
+  back()
+  expect(screen.queryByRole("option", { name: "freeleech" })).toBeNull()
+  expect(screen.getByDisplayValue(magnet)).toBeTruthy()
+
+  back()
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(back()).toBe("navigate")
+})
+
+it.each(["Back after failure", "Escape", "Cancel"])("repeated Back leaves the upload open until %s", async action => {
+  stubPhone("upright")
+  const back = stubCloseWatcher()
+  let fail: (error: Error) => void = () => {}
+  mocks.api.addTorrent.mockReturnValueOnce(new Promise((_, reject) => { fail = reject }))
+  openAddTorrentWithMagnet()
+  fireEvent.click(screen.getByRole("button", { name: "Add Torrent" }))
+  await waitFor(() => expect(mocks.api.addTorrent).toHaveBeenCalledOnce())
+  await screen.findByRole("button", { name: "Adding..." })
+
+  expect(back()).toBe("handled")
+  expect(back()).toBe("handled")
+  expect(screen.getByDisplayValue(magnet)).toBeTruthy()
+
+  if (action === "Escape") {
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+  } else if (action === "Cancel") {
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+  } else {
+    fail(new Error("Upload failed"))
+    await screen.findByRole("button", { name: "Add Torrent" })
+    back()
+  }
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(back()).toBe("navigate")
 })
