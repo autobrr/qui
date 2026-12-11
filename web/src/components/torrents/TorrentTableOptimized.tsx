@@ -304,6 +304,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     loadedRows,
     hasMoreRows,
     reportNearEnd,
+    findUnloadedTorrent,
     listKey,
     streamConnected,
     streamMeta,
@@ -634,6 +635,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   })
 
   const commandsFor = useTorrentEntryCommands({
+    lookup: { listKey, excluded: selection.excluded, findUnloadedTorrent },
     instanceId, actionTarget, listFacts, onTorrentSelect, onFilterChange, canCrossSeedSearch,
     onCrossSeedSearch, isCrossSeedSearching, onManualCrossSeed, readOnly,
   })

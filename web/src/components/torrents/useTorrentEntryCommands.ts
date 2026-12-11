@@ -7,16 +7,22 @@ import type { ListFacts } from "@/contexts/TorrentSelectionContext"
 import { useCommandOwner } from "@/hooks/useCommandOwner"
 import { useCrossSeedFilter } from "@/hooks/useCrossSeedFilter"
 import type { BulkActionAvailability, BulkActionBlockedReason } from "@/lib/bulk-actions"
-import type { TorrentEntryId } from "@/lib/shortcuts/commands"
+import { TORRENT_ACTION_COMMANDS, type TorrentEntryId } from "@/lib/shortcuts/commands"
 import type { CommandHandler } from "@/lib/shortcuts/listener"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import type { Torrent, TorrentFilters } from "@/types"
-import { useCallback } from "react"
+import { useCallback, useLayoutEffect, useRef } from "react"
+import { toast } from "sonner"
 import { useTorrentCopyActions } from "./useTorrentCopyActions"
 
 interface TorrentEntryOptions {
   instanceId: number
   actionTarget: ActionTarget
+  lookup?: {
+    listKey: string
+    excluded: ReadonlySet<string>
+    findUnloadedTorrent: (excluded: ReadonlySet<string>, signal: AbortSignal) => Promise<Torrent | undefined>
+  }
   listFacts: Pick<ListFacts, "isSwitching" | "isCrossInstance" | "sortField" | "sortOrder">
   readOnly?: boolean
   onTorrentSelect?: (torrent: Torrent | null) => void
@@ -41,20 +47,30 @@ function entry(reason: BulkActionBlockedReason | undefined, run: () => void) {
 }
 
 export function useTorrentEntryCommands({
-  instanceId, actionTarget, listFacts, readOnly, onTorrentSelect, onFilterChange, canCrossSeedSearch,
+  instanceId, actionTarget, listFacts, lookup, readOnly, onTorrentSelect, onFilterChange, canCrossSeedSearch,
   isCrossSeedSearching, onCrossSeedSearch, onManualCrossSeed,
 }: TorrentEntryOptions) {
   const copy = useTorrentCopyActions(instanceId, actionTarget, listFacts)
   const { isFilteringCrossSeeds, filterCrossSeeds } = useCrossSeedFilter({ instanceId, onFilterChange })
   const { isSwitching } = listFacts
 
-  const commandsFor = useCallback((row?: Torrent): TorrentEntries => {
+  const pending = useRef<AbortController | null>(null)
+  const missing = actionTarget.kind === "selectAll" && actionTarget.count === 1 && !actionTarget.previewTorrents.length
+  useLayoutEffect(() => {
+    return () => {
+      pending.current?.abort()
+      pending.current = null
+    }
+  }, [instanceId, lookup?.listKey, lookup?.excluded, isSwitching, actionTarget.count, canCrossSeedSearch, isCrossSeedSearching, readOnly])
+
+  const commandsFor = useCallback((row?: Torrent, resolved?: Torrent): TorrentEntries => {
     const readOnlyRow = readOnly ? row : undefined
-    const single = actionTarget.count === 1 ? actionTarget.previewTorrents[0] : undefined
+    const single = resolved ?? (actionTarget.count === 1 && actionTarget.previewTorrents.length === 1 ? actionTarget.previewTorrents[0] : undefined)
     const torrent = row ?? single
     const selection = isSwitching ? "switching" : actionTarget.count <= 0 ? "empty" : undefined
     const copyReason = readOnlyRow && !isSwitching ? undefined : selection
-    const rowReason = isSwitching ? "switching" : torrent ? undefined : selection ?? "single-only"
+    const singleReason = selection ?? (single ? undefined : missing ? "unloaded" : "single-only")
+    const rowReason = row && !isSwitching ? undefined : singleReason
     const instanceTools = !readOnly && instanceId > 0
     return {
       "torrent.copy-name": entry(copyReason, () => void copy("name", readOnlyRow)),
@@ -73,12 +89,33 @@ export function useTorrentEntryCommands({
         () => { if (torrent) onManualCrossSeed?.(torrent) }
       ),
       "torrent.filter-cross-seeds": entry(
-        !instanceTools || !onFilterChange ? "not-offered" : isFilteringCrossSeeds ? "pending" : selection ?? (single ? undefined : "single-only"),
-        () => void filterCrossSeeds(actionTarget.previewTorrents)
+        !instanceTools || !onFilterChange ? "not-offered" : isFilteringCrossSeeds ? "pending" : singleReason,
+        () => { if (single) void filterCrossSeeds([single]) }
       ),
     }
-  }, [actionTarget, canCrossSeedSearch, copy, filterCrossSeeds, instanceId, isCrossSeedSearching, isFilteringCrossSeeds, isSwitching, onCrossSeedSearch, onFilterChange, onManualCrossSeed, onTorrentSelect, readOnly])
+  }, [actionTarget, canCrossSeedSearch, copy, filterCrossSeeds, instanceId, isCrossSeedSearching, isFilteringCrossSeeds, isSwitching, missing, onCrossSeedSearch, onFilterChange, onManualCrossSeed, onTorrentSelect, readOnly])
 
-  useCommandOwner("torrent-list", commandsFor())
+  const handlers = commandsFor()
+  if (missing && lookup) {
+    for (const command of TORRENT_ACTION_COMMANDS) {
+      if (command.owner !== "torrent-list") continue
+      const { id } = command
+      const { availability } = handlers[id]
+      if (availability.canRun || availability.reason !== "unloaded") continue
+      handlers[id] = entry(undefined, () => {
+        if (pending.current) return
+        const controller = new AbortController()
+        pending.current = controller
+        void lookup.findUnloadedTorrent(lookup.excluded, controller.signal).then(torrent => {
+          if (torrent && !controller.signal.aborted) commandsFor(undefined, torrent)[id].run()
+        }).catch(error => {
+          if (!controller.signal.aborted) toast.error(error.message)
+        }).finally(() => {
+          if (pending.current === controller) pending.current = null
+        })
+      })
+    }
+  }
+  useCommandOwner("torrent-list", handlers)
   return commandsFor
 }

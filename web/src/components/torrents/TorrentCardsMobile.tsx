@@ -887,6 +887,7 @@ export function TorrentCardsMobile({
     loadedRows,
     hasMoreRows,
     reportNearEnd,
+    findUnloadedTorrent,
     listKey,
     isCrossInstanceEndpoint,
     visibleRows,
@@ -1092,6 +1093,7 @@ export function TorrentCardsMobile({
   }, [pick])
 
   const commandsFor = useTorrentEntryCommands({
+    lookup: { listKey, excluded: selection.excluded, findUnloadedTorrent },
     instanceId, actionTarget, listFacts, onTorrentSelect, onFilterChange, canCrossSeedSearch,
     onCrossSeedSearch, isCrossSeedSearching, onManualCrossSeed,
   })
