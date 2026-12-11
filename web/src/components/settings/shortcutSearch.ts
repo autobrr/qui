@@ -18,6 +18,8 @@ const MODIFIER_WORDS: Readonly<Record<"mod" | "ctrl" | "alt" | "shift" | "meta",
 
 const WORD_SEPARATOR = /[\s+]+/u
 const COMBINING_MARK = /\p{Mark}/gu
+const LETTER_OR_DIGIT = /[\p{Letter}\p{Number}]/u
+const SCRIPT_WITHOUT_SPACES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
 
 function foldSearchText(value: string): string {
   return value.normalize("NFD").replace(COMBINING_MARK, "").toLowerCase()
@@ -27,10 +29,18 @@ export function searchWords(query: string): readonly string[] {
   return foldSearchText(query).split(WORD_SEPARATOR).filter((word) => word !== "")
 }
 
+function matchesWordStart(haystack: string, word: string): boolean {
+  if (SCRIPT_WITHOUT_SPACES.test(word)) return haystack.includes(word)
+  for (let index = haystack.indexOf(word); index !== -1; index = haystack.indexOf(word, index + 1)) {
+    if (index === 0 || !LETTER_OR_DIGIT.test(haystack[index - 1])) return true
+  }
+  return false
+}
+
 export function matchesShortcutSearch(words: readonly string[], texts: readonly string[]): boolean {
   if (words.length === 0) return true
   const haystack = texts.map(foldSearchText).join("\n")
-  return words.every((word) => haystack.includes(word))
+  return words.every((word) => matchesWordStart(haystack, word))
 }
 
 export function shortcutKeyTexts(press: KeyPress, platform: Platform, t: Translate, tEnglish: Translate): string[] {

@@ -161,6 +161,29 @@ describe("KeyboardShortcutsSettings search", () => {
     }
   })
 
+  it("matches the middle of a Chinese name and a Korean noun with a particle", async () => {
+    settle()
+    const user = userEvent.setup()
+    await ensureNamespaces(["common", "settings"], "zh-CN")
+    await ensureNamespaces(["common", "settings"], "ko")
+    try {
+      await i18n.changeLanguage("zh-CN")
+      const { unmount } = renderPage("other")
+      await user.click(screen.getByRole("textbox", { name: "按命令、分组或按键搜索" }))
+      await user.paste("仪表盘")
+      expect(rowNames("导航")).toEqual(["打开仪表盘"])
+      unmount()
+
+      await i18n.changeLanguage("ko")
+      renderPage("other")
+      await user.click(screen.getByRole("textbox", { name: "명령, 그룹 또는 키로 검색" }))
+      await user.paste("필드")
+      expect(rowNames("고정 키")).toEqual(["검색 필드로 포커스 이동"])
+    } finally {
+      await i18n.changeLanguage("en")
+    }
+  })
+
   it("shows one line without a match, and Clear search brings back the groups as the user left them", async () => {
     settle()
     const user = userEvent.setup()

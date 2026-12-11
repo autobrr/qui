@@ -41,6 +41,24 @@ describe("matchesShortcutSearch", () => {
     expect(searchWords("cmd   k")).toEqual(["cmd", "k"])
   })
 
+  it("matches a word at the start of a word, not inside one", () => {
+    expect(matchesShortcutSearch(searchWords("board"), ["Open Dashboard"])).toBe(false)
+    expect(matchesShortcutSearch(searchWords("g"), ["Open Logs", "Navigation"])).toBe(false)
+    expect(matchesShortcutSearch(searchWords("g"), ["Open Dashboard", "G"])).toBe(true)
+    expect(matchesShortcutSearch(searchWords("seed"), ["Open Cross-Seed"])).toBe(true)
+    expect(matchesShortcutSearch(searchWords("instance"), ["Ouvrir l’instance 1"])).toBe(true)
+    expect(matchesShortcutSearch(searchWords("k"), ["⌘K"])).toBe(true)
+  })
+
+  it("matches inside a word of a script that writes no spaces", () => {
+    expect(matchesShortcutSearch(searchWords("仪表盘"), ["打开仪表盘"])).toBe(true)
+    expect(matchesShortcutSearch(searchWords("面板"), ["打开命令面板"])).toBe(true)
+  })
+
+  it("matches a Korean noun with a particle after it", () => {
+    expect(matchesShortcutSearch(searchWords("필드"), ["검색 필드로 포커스 이동"])).toBe(true)
+  })
+
   it("does not let a word reach across two texts", () => {
     expect(matchesShortcutSearch(searchWords("dashboardnav"), ["Dashboard", "nav"])).toBe(false)
   })
