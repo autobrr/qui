@@ -76,7 +76,7 @@ const selection: TorrentSelectionState = { ...EMPTY_SELECTION, isAllSelected: tr
 
 vi.mock("@/hooks/useTorrentsList", () => ({
   TORRENT_STREAM_POLL_INTERVAL_SECONDS: 2,
-  useTorrentsList: () => ({ torrents: rows, totalCount: 301, isCrossInstanceEndpoint: false }),
+  useTorrentsList: () => ({ torrents: rows, totalCount: 301, nextPage: 1, isCrossInstanceEndpoint: false }),
 }))
 
 afterEach(() => {

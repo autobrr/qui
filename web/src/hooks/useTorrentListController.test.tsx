@@ -9,6 +9,7 @@ import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { StreamState } from "@/contexts/SyncStreamContext"
+import { makeFilters } from "@/test/mockFilters"
 import { makeTorrent } from "@/test/mockTorrent"
 import type { TorrentFilters, TorrentResponse } from "@/types"
 
@@ -48,16 +49,7 @@ import { STREAM_HIDDEN_PAUSE_DELAY_MS, TORRENT_STREAM_POLL_INTERVAL_MS } from "@
 
 const mockedApi = vi.mocked(api, true)
 
-const FILTERS: TorrentFilters = {
-  status: [],
-  excludeStatus: [],
-  categories: [],
-  excludeCategories: [],
-  tags: [],
-  excludeTags: [],
-  trackers: [],
-  excludeTrackers: [],
-}
+const FILTERS = makeFilters()
 
 function makeResponse(overrides: Partial<TorrentResponse> = {}): TorrentResponse {
   return { torrents: [], total: 0, hasMore: false, ...overrides }
@@ -191,16 +183,19 @@ describe("useTorrentListController — list", () => {
   })
 })
 
+const pagesRequested = () => mockedApi.getTorrents.mock.calls.map(([, params]) => params.page)
+const representative = (hash: string, id: string) =>
+  makeTorrent({ hash, copy_group: { id, first_sorted: { instance_id: 1, hash } } })
+const member = (hash: string, id: string) => makeTorrent({ hash, copy_group: { id } })
+
 describe("useTorrentListController — load more", () => {
-  const rows = (count: number, from = 0) => Array.from({ length: count }, (_, i) => makeTorrent({ hash: `h${from + i}` }))
+  const rows = (count: number, from = 0) => Array.from({ length: count }, (_, i) => makeTorrent({ hash: String(from + i).padStart(40, "0") }))
 
   beforeEach(() => {
     mockedApi.getTorrents.mockImplementation(async (_instanceId, params) => params.page === 0
       ? makeResponse({ torrents: rows(300), total: 350, hasMore: true })
       : makeResponse({ torrents: rows(50, 300), total: 350, hasMore: false }))
   })
-
-  const pagesRequested = () => mockedApi.getTorrents.mock.calls.map(([, params]) => params.page)
 
   async function scrollToEnd(result: { current: ReturnType<typeof useLayout> }) {
     while (result.current.list.loadedRows < result.current.list.torrents.length) {
@@ -241,22 +236,28 @@ describe("useTorrentListController — load more", () => {
     expect(result.current.list.loadedRows).toBe(300)
   })
 
-  it("shows the rows of a page that was still loading when the user reached the end", async () => {
-    let sendPage: () => void = () => {}
-    mockedApi.getTorrents.mockImplementation((_instanceId, params) => params.page === 0
-      ? Promise.resolve(makeResponse({ torrents: rows(300), total: 350, hasMore: true }))
-      : new Promise(resolve => { sendPage = () => resolve(makeResponse({ torrents: rows(50, 300), total: 350, hasMore: false })) }))
-    const { result } = renderLayout()
+  it("reuses the next grouped page for the last selected row", async () => {
+    const first = [representative("a".repeat(40), "g"), member("b".repeat(40), "g"), ...rows(299)]
+    const [last] = rows(1, 299)
+    let sendPage = () => {}
+    mockedApi.getTorrents
+      .mockResolvedValueOnce(makeResponse({ torrents: first, total: 302, hasMore: true }))
+      .mockImplementationOnce(() => new Promise(resolve => { sendPage = () => resolve(makeResponse({ torrents: [last], total: 302 })) }))
+    const { result } = renderLayout({ groupCopies: true })
+    const nearEnd = () => act(() => result.current.list.reportNearEnd())
     await flush()
-    act(() => result.current.list.reportNearEnd())
-    act(() => result.current.list.reportNearEnd())
+    nearEnd()
+    nearEnd()
     await flush()
     expect(result.current.list.isLoadingMore).toBe(true)
 
-    act(() => result.current.list.reportNearEnd())
+    nearEnd()
+    const selected = result.current.list.findUnloadedTorrent(new Set(first.map(t => t.hash)), new AbortController().signal)
     sendPage()
     await flush()
-    expect(result.current.list.loadedRows).toBe(350)
+    expect(pagesRequested()).toEqual([0, 1])
+    expect(await selected).toEqual(last)
+    expect(result.current.list.loadedRows).toBe(301)
   })
 
   it("starts again at the first rows when the user changes a filter, the search or the sort", async () => {
@@ -333,9 +334,6 @@ describe("useTorrentListController — load more", () => {
 })
 
 describe("useTorrentListController — Copy groups", () => {
-  const representative = (hash: string, id: string) =>
-    makeTorrent({ hash, copy_group: { id, first_sorted: { instance_id: 1, hash } } })
-  const member = (hash: string, id: string) => makeTorrent({ hash, copy_group: { id } })
   const visible = (result: { current: ReturnType<typeof useLayout> }) => result.current.list.visibleRows.map(row => row.hash)
 
   it("shows the loaded rows as they are on a flat list", async () => {
@@ -438,7 +436,7 @@ describe("useTorrentListController — Copy groups", () => {
     act(() => result.current.list.reportNearEnd())
     expect(result.current.list.loadedRows).toBe(150)
     await flush()
-    expect(mockedApi.getTorrents.mock.calls.map(([, params]) => params.page)).toContain(1)
+    expect(pagesRequested()).toContain(1)
   })
 })
 

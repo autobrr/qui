@@ -47,7 +47,7 @@ export function useTorrentListController({
 
   const requestGroups = groupCopies && !isCrossSeedExpr(filters.expr)
 
-  const { loadMore: loadNextPage, ...list } = useTorrentsList(instanceId, {
+  const { loadMore: loadNextPage, nextPage, ...list } = useTorrentsList(instanceId, {
     pollingEnabled: isHiddenDelayed || isVisible,
     instanceIds,
     search,
@@ -114,7 +114,6 @@ export function useTorrentListController({
     if (hasLoadedAll) return
     const view = { instanceId, instanceIds, filters: listFilters, search, sort, order, groupCopies: requestGroups }
     let selected: Torrent | undefined
-    const nextPage = Math.ceil(torrents.length / TORRENT_LIST_PAGE_SIZE)
     const remainingPages = Math.ceil((list.totalCount - torrents.length) / TORRENT_LIST_PAGE_SIZE)
     for (let page = nextPage; page < nextPage + remainingPages; page++) {
       const query = queryClient.getQueryCache().find<TorrentResponse>({ queryKey: torrentListQueryKey(view, page) })
