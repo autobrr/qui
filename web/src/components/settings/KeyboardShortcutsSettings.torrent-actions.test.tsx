@@ -37,20 +37,20 @@ beforeEach(() => {
 })
 
 describe("KeyboardShortcutsSettings torrent actions", () => {
-  it("shows 26 torrent actions in five sub-groups, in the order of the right-click menu", async () => {
+  it("shows 34 torrent actions in six sub-groups, in the order of the right-click menu", async () => {
     seedAndMarkReady({})
     const user = userEvent.setup()
     renderPage()
 
     const trigger = groupTrigger("Torrent actions")
-    expect(within(trigger).getByText("26")).toBeTruthy()
+    expect(within(trigger).getByText("34")).toBeTruthy()
     expect(within(trigger).getByText("Delete")).toBeTruthy()
     expect(within(trigger).getByText("Backspace")).toBeTruthy()
     expect(within(trigger).getByText("F2")).toBeTruthy()
     await user.click(trigger)
 
     expect(screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent))
-      .toEqual(["State", "Queue", "Organize", "Limits and modes", "Copy and share"])
+      .toEqual(["State", "Queue", "Organize", "Limits and modes", "Cross-Seed", "Copy and share"])
     expect(rowNames("State")).toEqual([
       "Resume", "Pause", "Force Start", "Disable Force Start", "Force Recheck", "Reannounce", "Cancel scheduled delete", "Delete",
     ])
@@ -60,7 +60,11 @@ describe("KeyboardShortcutsSettings torrent actions", () => {
       "Set Share Limits", "Set Speed Limits", "Enable Sequential Download", "Disable Sequential Download",
       "Enable TMM", "Disable TMM",
     ])
-    expect(rowNames("Copy and share")).toEqual(["Export Torrent", "Transfer to instance", "Share with someone"])
+    expect(rowNames("Cross-Seed")).toEqual(["Search Cross-Seeds…", "Add Cross-Seed Manually…", "Filter Cross-Seeds"])
+    expect(rowNames("Copy and share")).toEqual([
+      "View Details", "Copy Name", "Copy Hash", "Copy Full Path", "Copy Magnet Link",
+      "Export Torrent", "Transfer to instance", "Share with someone",
+    ])
     expect(screen.getByRole("button", { name: "Change Backspace for Delete" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Change F2 for Rename Torrent" })).toBeTruthy()
   })
@@ -72,7 +76,7 @@ describe("KeyboardShortcutsSettings torrent actions", () => {
 
     await user.type(screen.getByRole("textbox", { name: "Search by command, group, or key" }), "queue")
 
-    expect(within(groupTrigger("Torrent actions")).getByText("4 of 26")).toBeTruthy()
+    expect(within(groupTrigger("Torrent actions")).getByText("4 of 34")).toBeTruthy()
     expect(rowNames("Queue")).toEqual(["Top Priority", "Increase Priority", "Decrease Priority", "Bottom Priority"])
     expect(screen.queryByRole("list", { name: "State" })).toBeNull()
   })

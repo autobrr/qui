@@ -14,11 +14,12 @@ import type { ActionTarget } from "@/lib/torrent-selection"
 import { getToggleSelectionState } from "@/lib/torrent-utils"
 import type { Torrent } from "@/types"
 import { ChevronLeft, ChevronRight, TimerOff, Trash2 } from "lucide-react"
-import { useReducer } from "react"
+import { useReducer, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { prefetchShareSettings } from "../share-prefetch"
-import { useTorrentCopyActions, type FetchTorrentField } from "../useTorrentCopyActions"
+import type { TorrentEntries } from "../useTorrentEntryCommands"
+import type { TorrentActionCommandId, TorrentEntryId } from "@/lib/shortcuts/commands"
 import { MobileActionGroupList, type FlagStates } from "./MobileActionGroupList"
 import { MobilePinnedActionsTray } from "./MobilePinnedActionsTray"
 import { flagBulkAction, groupTitle, renderGroupIcon } from "./mobile-actions-meta"
@@ -44,24 +45,15 @@ export interface MobileTorrentActionsSheetProps {
   isAllSelected: boolean
   effectiveSelectionCount: number
   selectedTorrents: Torrent[]
-  singleSelectedTorrent: Torrent | null
   stateUnknownForSelection: boolean
-  canFilterCrossSeeds: boolean
-  isFilteringCrossSeeds: boolean
-  onFilterCrossSeeds: () => void
-  canCrossSeedSearch: boolean
-  isCrossSeedSearching: boolean
-  onCrossSeedSearch?: (torrent: Torrent) => void
-  onManualCrossSeed?: (torrent: Torrent) => void
+  entries: TorrentEntries
   onPickBulkAction: (pick: BulkActionId) => void
   onDeleteIntent?: () => void
-  instanceId: number
-  onFetchTorrentField?: FetchTorrentField
 }
 
 const FLAG_ACTION_IDS: readonly MobileFlagActionId[] = ["forceStart", "sequentialDownload", "autoTmm"]
 
-function mobileBulkActionId(id: MobileActionId, flagStates: FlagStates): BulkActionId | null {
+function mobileCommandId(id: MobileActionId, flagStates: FlagStates): TorrentActionCommandId {
   if (isMobileFlagActionId(id)) {
     return flagBulkAction(id, !flagStates[id].allEnabled)
   }
@@ -95,13 +87,19 @@ function mobileBulkActionId(id: MobileActionId, flagStates: FlagStates): BulkAct
     case "setComment":
       return "torrent.set-comment"
     case "filterCrossSeeds":
+      return "torrent.filter-cross-seeds"
     case "searchCrossSeeds":
+      return "torrent.search-cross-seeds"
     case "manualCrossSeed":
+      return "torrent.manual-cross-seed"
     case "copyName":
+      return "torrent.copy-name"
     case "copyHash":
+      return "torrent.copy-hash"
     case "copyFullPath":
+      return "torrent.copy-full-path"
     case "copyMagnetLink":
-      return null
+      return "torrent.copy-magnet-link"
   }
 }
 
@@ -113,31 +111,17 @@ export function MobileTorrentActionsSheet({
   isAllSelected,
   effectiveSelectionCount,
   selectedTorrents,
-  singleSelectedTorrent,
   stateUnknownForSelection,
-  canFilterCrossSeeds,
-  isFilteringCrossSeeds,
-  onFilterCrossSeeds,
-  canCrossSeedSearch,
-  isCrossSeedSearching,
-  onCrossSeedSearch,
-  onManualCrossSeed,
+  entries,
   onPickBulkAction,
   onDeleteIntent,
-  instanceId,
-  onFetchTorrentField,
 }: MobileTorrentActionsSheetProps) {
   const { t } = useTranslation("torrents")
   const [sheetState, dispatch] = useReducer(mobileActionsSheetReducer, INITIAL_MOBILE_ACTIONS_SHEET_STATE)
   const [pinnedActions, setPinnedActions] = useClientSetting(MOBILE_PINNED_ACTIONS_KEY, PINNED_MOBILE_ACTIONS_SETTING)
   const settingsSettled = useClientSettingsSettled()
-  const copy = useTorrentCopyActions({
-    instanceId,
-    torrents: selectedTorrents,
-    isAllSelected,
-    count: effectiveSelectionCount,
-    onFetchTorrentField,
-  })
+  const latestEntries = useRef(entries)
+  latestEntries.current = entries
 
   const flagStates: FlagStates = {
     forceStart: getToggleSelectionState(selectedTorrents.map((item) => item.force_start), stateUnknownForSelection),
@@ -145,50 +129,20 @@ export function MobileTorrentActionsSheet({
     autoTmm: getToggleSelectionState(selectedTorrents.map((item) => item.auto_tmm), stateUnknownForSelection),
   }
 
-  const isOffered = (id: MobileActionId): boolean => {
-    const bulkId = mobileBulkActionId(id, flagStates)
-    if (bulkId !== null) {
-      return isBulkActionOffered(canRunBulkAction(bulkId, actionTarget))
-    }
-    switch (id) {
-      case "filterCrossSeeds":
-        return canFilterCrossSeeds
-      case "searchCrossSeeds":
-        return Boolean(canCrossSeedSearch && onCrossSeedSearch)
-      case "manualCrossSeed":
-        return Boolean(onManualCrossSeed)
-      default:
-        return true
-    }
+  const isEntry = (id: TorrentActionCommandId): id is TorrentEntryId => id in entries
+  const availabilityOf = (id: MobileActionId) => {
+    const command = mobileCommandId(id, flagStates)
+    return isEntry(command) ? entries[command].availability : canRunBulkAction(command, actionTarget)
   }
-
-  const isDisabled = (id: MobileActionId): boolean => {
-    const bulkId = mobileBulkActionId(id, flagStates)
-    if (bulkId !== null) {
-      return !canRunBulkAction(bulkId, actionTarget).canRun
-    }
-    switch (id) {
-      case "filterCrossSeeds":
-        return isFilteringCrossSeeds || selectedTorrents.length !== 1
-      case "searchCrossSeeds":
-        return effectiveSelectionCount !== 1 || !singleSelectedTorrent || isCrossSeedSearching
-      case "manualCrossSeed":
-        return effectiveSelectionCount !== 1 || !singleSelectedTorrent || singleSelectedTorrent.progress < 1
-      default:
-        return false
-    }
-  }
+  const isOffered = (id: MobileActionId) => isBulkActionOffered(availabilityOf(id))
+  const isDisabled = (id: MobileActionId) => !availabilityOf(id).canRun
 
   const disabledReason = (id: MobileActionId): string | undefined => {
-    if (id === "manualCrossSeed" && effectiveSelectionCount === 1 && singleSelectedTorrent && singleSelectedTorrent.progress < 1) {
-      return t("mobileCards.actionsSheet.completeOnlyHint")
-    }
-    const bulkId = mobileBulkActionId(id, flagStates)
-    if (bulkId !== null) {
-      const availability = canRunBulkAction(bulkId, actionTarget)
-      if (!availability.canRun && availability.reason === "single-only") {
-        return t("mobileCards.actionsSheet.summaries.singleTorrentOnly")
-      }
+    const availability = availabilityOf(id)
+    if (availability.canRun) return undefined
+    if (availability.reason === "incomplete") return t("mobileCards.actionsSheet.completeOnlyHint")
+    if (availability.reason === "single-only" && !isEntry(mobileCommandId(id, flagStates))) {
+      return t("mobileCards.actionsSheet.summaries.singleTorrentOnly")
     }
     return undefined
   }
@@ -212,12 +166,6 @@ export function MobileTorrentActionsSheet({
     if (id === "share") prefetchShareSettings()
   }
 
-  const runCopy = (copyAction: () => void) => {
-    dispatch({ type: "reset" })
-    onOpenChange(false)
-    copyAction()
-  }
-
   const runAction = (id: MobileActionId) => {
     if (isDisabled(id)) return
 
@@ -231,36 +179,14 @@ export function MobileTorrentActionsSheet({
       return
     }
 
-    const bulkId = mobileBulkActionId(id, flagStates)
-    if (bulkId !== null) {
-      runBulk(bulkId)
-      return
-    }
-
-    switch (id) {
-      case "filterCrossSeeds":
-        handoff.handOff(onFilterCrossSeeds)
-        return
-      case "searchCrossSeeds":
-        if (!singleSelectedTorrent || !onCrossSeedSearch) return
-        handoff.handOff(() => onCrossSeedSearch(singleSelectedTorrent))
-        return
-      case "manualCrossSeed":
-        if (!singleSelectedTorrent || !onManualCrossSeed) return
-        handoff.handOff(() => onManualCrossSeed(singleSelectedTorrent))
-        return
-      case "copyName":
-        runCopy(copy.copyNames)
-        return
-      case "copyHash":
-        runCopy(copy.copyHashes)
-        return
-      case "copyFullPath":
-        runCopy(copy.copyFullPaths)
-        return
-      case "copyMagnetLink":
-        runCopy(copy.copyMagnetLinks)
-        return
+    const command = mobileCommandId(id, flagStates)
+    if (!isEntry(command)) {
+      runBulk(command)
+    } else if (command.startsWith("torrent.copy-")) {
+      handleOpenChange(false)
+      entries[command].run()
+    } else {
+      handoff.handOff(() => latestEntries.current[command].run())
     }
   }
 

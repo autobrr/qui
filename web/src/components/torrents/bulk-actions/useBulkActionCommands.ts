@@ -4,25 +4,24 @@
  */
 
 import { useCommandOwner } from "@/hooks/useCommandOwner"
-import type { BulkActionCanRun, BulkActionPick } from "@/lib/bulk-actions"
-import { TORRENT_ACTION_COMMANDS, type TorrentActionCommandId } from "@/lib/shortcuts/commands"
+import { BULK_ACTION_IDS, type BulkActionCanRun, type BulkActionId, type BulkActionPick } from "@/lib/bulk-actions"
 import type { CommandHandler, OwnerHandlers } from "@/lib/shortcuts/listener"
 import type { ActionTarget } from "@/lib/torrent-selection"
 
-function hasAllTorrentActionCommands(
-  handlers: Partial<Record<TorrentActionCommandId, CommandHandler>>
-): handlers is Record<TorrentActionCommandId, CommandHandler> {
-  return TORRENT_ACTION_COMMANDS.every((command) => handlers[command.id] !== undefined)
+function hasAllBulkActionCommands(
+  handlers: Partial<Record<BulkActionId, CommandHandler>>
+): handlers is Record<BulkActionId, CommandHandler> {
+  return BULK_ACTION_IDS.every((id) => handlers[id] !== undefined)
 }
 
 function buildBulkActionHandlers(
-  createHandler: (id: TorrentActionCommandId) => CommandHandler
+  createHandler: (id: BulkActionId) => CommandHandler
 ): OwnerHandlers<"bulk-actions"> {
-  const handlers: Partial<Record<TorrentActionCommandId, CommandHandler>> = {}
-  for (const command of TORRENT_ACTION_COMMANDS) {
-    handlers[command.id] = createHandler(command.id)
+  const handlers: Partial<Record<BulkActionId, CommandHandler>> = {}
+  for (const id of BULK_ACTION_IDS) {
+    handlers[id] = createHandler(id)
   }
-  if (!hasAllTorrentActionCommands(handlers)) {
+  if (!hasAllBulkActionCommands(handlers)) {
     throw new Error("Torrent action command list is incomplete")
   }
   return handlers

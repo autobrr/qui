@@ -11,6 +11,7 @@ import { stubPhone } from "@/test/stubPhone"
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react"
 import { useState, type ComponentProps } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { useTorrentEntryCommands } from "../useTorrentEntryCommands"
 import { MobileTorrentActionsSheet } from "./MobileTorrentActionsSheet"
 import { MOBILE_PINNED_ACTIONS_KEY, PINNED_MOBILE_ACTIONS_SETTING } from "./mobile-actions-state"
 
@@ -49,14 +50,16 @@ function canRunWith(notOffered: readonly BulkActionId[] = []): BulkActionCanRun 
   }
 }
 
-function renderSheet(overrides: Partial<SheetProps> = {}) {
+function renderSheet({
+  canFilterCrossSeeds = true, canCrossSeedSearch = true, canManualCrossSeed = true, ...overrides
+}: Partial<SheetProps> & { canFilterCrossSeeds?: boolean; canCrossSeedSearch?: boolean; canManualCrossSeed?: boolean } = {}) {
   const torrent = makeTorrent({ hash: "hash-1", name: "Alpha", auto_tmm: true, force_start: false, seq_dl: false, progress: 1 })
   const sheetShownAtPick: boolean[] = []
   const onOpenChange = vi.fn()
   const onPickBulkAction = vi.fn(() => {
     sheetShownAtPick.push(document.querySelector("[role=dialog]") !== null)
   })
-  const onFilterCrossSeeds = vi.fn()
+  const onFilterChange = vi.fn()
   const onCrossSeedSearch = vi.fn()
   const onManualCrossSeed = vi.fn()
   const selectedTorrents = overrides.selectedTorrents ?? [torrent]
@@ -68,7 +71,7 @@ function renderSheet(overrides: Partial<SheetProps> = {}) {
     previewTorrents: selectedTorrents,
   }
 
-  const props: SheetProps = {
+  const props: Omit<SheetProps, "entries"> = {
     open: true,
     onOpenChange,
     actionTarget,
@@ -76,27 +79,27 @@ function renderSheet(overrides: Partial<SheetProps> = {}) {
     isAllSelected: false,
     effectiveSelectionCount,
     selectedTorrents,
-    singleSelectedTorrent: torrent,
     stateUnknownForSelection: false,
-    canFilterCrossSeeds: true,
-    isFilteringCrossSeeds: false,
-    onFilterCrossSeeds,
-    canCrossSeedSearch: true,
-    isCrossSeedSearching: false,
-    onCrossSeedSearch,
-    onManualCrossSeed,
-    instanceId: 1,
     onPickBulkAction,
     ...overrides,
   }
 
   let setOpen: (open: boolean) => void = () => {}
   function Harness() {
+    const commandsFor = useTorrentEntryCommands({
+      instanceId: 1, actionTarget,
+      listFacts: { isSwitching: false, isCrossInstance: false, sortField: "name", sortOrder: "asc" },
+      onFilterChange: canFilterCrossSeeds ? onFilterChange : undefined,
+      canCrossSeedSearch,
+      onCrossSeedSearch,
+      onManualCrossSeed: canManualCrossSeed ? onManualCrossSeed : undefined,
+    })
     const [open, setShown] = useState(true)
     setOpen = setShown
     return (
       <MobileTorrentActionsSheet
         {...props}
+        entries={commandsFor()}
         open={open}
         onOpenChange={(next) => {
           onOpenChange(next)
@@ -205,7 +208,7 @@ describe("MobileTorrentActionsSheet", () => {
   it("offers Rename for one torrent only and says why", () => {
     const first = makeTorrent({ hash: "hash-1", name: "Alpha", progress: 1 })
     const second = makeTorrent({ hash: "hash-2", name: "Beta", progress: 1 })
-    const { dialog, props } = renderSheet({ effectiveSelectionCount: 2, selectedTorrents: [first, second], singleSelectedTorrent: null })
+    const { dialog, props } = renderSheet({ effectiveSelectionCount: 2, selectedTorrents: [first, second] })
     const sheet = dialog()
 
     fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.edit/ }))
@@ -301,7 +304,6 @@ describe("MobileTorrentActionsSheet", () => {
     const { dialog, picked, reopen } = renderSheet({
       effectiveSelectionCount: 2,
       selectedTorrents: [first, second],
-      singleSelectedTorrent: first,
     })
     let sheet = dialog()
 
@@ -386,8 +388,7 @@ describe("MobileTorrentActionsSheet", () => {
       canRunBulkAction: canRunWith(["torrent.transfer", "torrent.share", "torrent.export"]),
       canFilterCrossSeeds: false,
       canCrossSeedSearch: false,
-      onCrossSeedSearch: undefined,
-      onManualCrossSeed: undefined,
+      canManualCrossSeed: false,
     })
     const sheet = dialog()
 

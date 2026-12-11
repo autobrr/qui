@@ -56,6 +56,7 @@ export type BulkActionBlockedReason =
   | "switching"
   | "empty"
   | "single-only"
+  | "incomplete"
   | "not-offered"
   | "pending"
 

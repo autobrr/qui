@@ -15,13 +15,14 @@ export type CommandGroup = "navigation" | "instances" | "torrent-actions"
 
 export type CommandPlace = "everywhere" | "torrent-list"
 
-export type CommandOwner = "app-shell" | "bulk-actions"
+export type CommandOwner = "app-shell" | "bulk-actions" | "torrent-list"
 
 export const TORRENT_ACTION_SUBGROUPS = [
   "state",
   "queue",
   "organize",
   "limitsAndModes",
+  "crossSeed",
   "copyAndShare",
 ] as const
 
@@ -67,20 +68,34 @@ export const INSTANCE_COMMANDS = [
 
 export type InstanceCommandId = (typeof INSTANCE_COMMANDS)[number]["id"]
 
-export type TorrentActionCommandId = BulkActionId
+export type TorrentEntryId =
+  | "torrent.search-cross-seeds"
+  | "torrent.manual-cross-seed"
+  | "torrent.filter-cross-seeds"
+  | "torrent.view-details"
+  | "torrent.copy-name"
+  | "torrent.copy-hash"
+  | "torrent.copy-full-path"
+  | "torrent.copy-magnet-link"
+
+export type TorrentActionCommandId = BulkActionId | TorrentEntryId
 
 interface TorrentActionCommand<Id extends TorrentActionCommandId>
-  extends CommandDefinition<Id, "bulk-actions"> {
+  extends CommandDefinition<Id, Id extends BulkActionId ? "bulk-actions" : "torrent-list"> {
   readonly subgroup: TorrentActionSubgroup
 }
 
-function torrentAction<Id extends TorrentActionCommandId>(
+function torrentAction<Id extends BulkActionId>(
   id: Id,
   labelKey: string,
   subgroup: TorrentActionSubgroup,
   defaults: readonly string[] = []
-): TorrentActionCommand<Id> {
-  return { id, labelKey, group: "torrent-actions", place: "torrent-list", owner: "bulk-actions", defaults, subgroup }
+) {
+  return { id, labelKey, group: "torrent-actions", place: "torrent-list", owner: "bulk-actions", defaults, subgroup } as const
+}
+
+function torrentEntry<Id extends TorrentEntryId>(id: Id, { labelKey, subgroup }: { labelKey: string; subgroup: TorrentActionSubgroup }) {
+  return { id, labelKey, group: "torrent-actions", place: "torrent-list", owner: "torrent-list", defaults: [], subgroup } as const
 }
 
 const TORRENT_ACTION_COMMAND_BY_ID: { readonly [Id in TorrentActionCommandId]: TorrentActionCommand<Id> } = {
@@ -107,6 +122,14 @@ const TORRENT_ACTION_COMMAND_BY_ID: { readonly [Id in TorrentActionCommandId]: T
   "torrent.sequential-download-off": torrentAction("torrent.sequential-download-off", "shortcuts.commands.sequentialDownloadOff", "limitsAndModes"),
   "torrent.auto-tmm-on": torrentAction("torrent.auto-tmm-on", "shortcuts.commands.autoTmmOn", "limitsAndModes"),
   "torrent.auto-tmm-off": torrentAction("torrent.auto-tmm-off", "shortcuts.commands.autoTmmOff", "limitsAndModes"),
+  "torrent.search-cross-seeds": torrentEntry("torrent.search-cross-seeds", { labelKey: "torrents:contextMenu.searchCrossSeeds", subgroup: "crossSeed" }),
+  "torrent.manual-cross-seed": torrentEntry("torrent.manual-cross-seed", { labelKey: "torrents:contextMenu.manualCrossSeed", subgroup: "crossSeed" }),
+  "torrent.filter-cross-seeds": torrentEntry("torrent.filter-cross-seeds", { labelKey: "torrents:contextMenu.filterCrossSeeds", subgroup: "crossSeed" }),
+  "torrent.view-details": torrentEntry("torrent.view-details", { labelKey: "torrents:contextMenu.viewDetails", subgroup: "copyAndShare" }),
+  "torrent.copy-name": torrentEntry("torrent.copy-name", { labelKey: "torrents:contextMenu.copyName", subgroup: "copyAndShare" }),
+  "torrent.copy-hash": torrentEntry("torrent.copy-hash", { labelKey: "torrents:contextMenu.copyHash", subgroup: "copyAndShare" }),
+  "torrent.copy-full-path": torrentEntry("torrent.copy-full-path", { labelKey: "torrents:contextMenu.copyFullPath", subgroup: "copyAndShare" }),
+  "torrent.copy-magnet-link": torrentEntry("torrent.copy-magnet-link", { labelKey: "torrents:contextMenu.copyMagnetLink", subgroup: "copyAndShare" }),
   "torrent.export": torrentAction("torrent.export", "shortcuts.commands.export", "copyAndShare"),
   "torrent.transfer": torrentAction("torrent.transfer", "shortcuts.commands.transfer", "copyAndShare"),
   "torrent.share": torrentAction("torrent.share", "shortcuts.commands.share", "copyAndShare"),

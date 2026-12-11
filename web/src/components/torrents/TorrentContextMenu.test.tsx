@@ -4,7 +4,7 @@
  */
 
 import { QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
@@ -13,19 +13,23 @@ import type { ActionTarget } from "@/lib/torrent-selection"
 import { makeTorrent } from "@/test/mockTorrent"
 import { canRunBulkAction, type BulkActionCanRunContext } from "./bulk-actions/bulk-action-availability"
 import { BulkActionCategoriesContext } from "./bulk-actions/bulk-actions-context"
+import { useTorrentEntryCommands } from "./useTorrentEntryCommands"
 import { TorrentContextMenu } from "./TorrentContextMenu"
 import type { BulkActionCanRun, BulkActionPick } from "@/lib/bulk-actions"
 
 const mocks = vi.hoisted(() => ({
-  copy: { copyNames: () => {}, copyHashes: () => {}, copyFullPaths: () => {}, copyMagnetLinks: () => {} },
-  crossSeedFilter: { isFilteringCrossSeeds: false, filterCrossSeeds: () => {} },
   categories: { categories: {}, useSubcategories: false },
 }))
 
-vi.mock("@/hooks/useCrossSeedFilter", () => ({ useCrossSeedFilter: () => mocks.crossSeedFilter }))
-vi.mock("./useTorrentCopyActions", () => ({ useTorrentCopyActions: () => mocks.copy }))
 vi.mock("@/hooks/useUnregisteredDeleteWarning", () => ({ prefetchUnregisteredDeleteWarning: () => {} }))
 vi.mock("@/hooks/useTorrentDetailTab", () => ({ prefetchTorrentDetailTab: () => {} }))
+
+function renderCommands(actionTarget: ActionTarget, isSwitching = false) {
+  return renderHook(() => useTorrentEntryCommands({
+    instanceId: 1, actionTarget,
+    listFacts: { isSwitching, isCrossInstance: false, sortField: "name", sortOrder: "asc" },
+  })).result.current
+}
 
 function openMenuFor(state: string, canRunOverride?: BulkActionCanRun, contextOverrides: Partial<BulkActionCanRunContext> = {}) {
   const torrent = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef01", state, progress: 0.5 })
@@ -39,7 +43,15 @@ function openMenuFor(state: string, canRunOverride?: BulkActionCanRun, contextOv
   render(
     <QueryClientProvider client={queryClient}>
       <BulkActionCategoriesContext.Provider value={mocks.categories}>
-        <TorrentContextMenu instanceId={1} torrent={torrent} isSelected={false} actionTarget={actionTarget} onPick={() => {}} canRun={canRun}>
+        <TorrentContextMenu
+          instanceId={1}
+          commandsFor={renderCommands(actionTarget, contextOverrides.isSwitching)}
+          torrent={torrent}
+          isSelected={false}
+          actionTarget={actionTarget}
+          onPick={() => {}}
+          canRun={canRun}
+        >
           <div>row</div>
         </TorrentContextMenu>
       </BulkActionCategoriesContext.Provider>
@@ -103,6 +115,7 @@ describe("TorrentContextMenu", () => {
               instanceId={1}
               torrent={options.torrents[0]}
               isSelected={options.torrents.length > 1 || target.kind === "selectAll"}
+              commandsFor={renderCommands(target)}
               actionTarget={target}
               onPick={onPick}
               canRun={canRun}

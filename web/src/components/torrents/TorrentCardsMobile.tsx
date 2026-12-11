@@ -38,8 +38,7 @@ import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
 import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
 import { buildActionTarget, EMPTY_ACTION_TARGET, getSelectionIdentity as selectionIdentity, hasSelection, rememberTickedTorrents, selectAllButtonEvent, selectionReducer, type ActionTargetScope } from "@/lib/torrent-selection"
 import { getTotalSize } from "@/lib/torrent-utils"
-import { api } from "@/lib/api"
-import { buildTorrentFieldRequest, type TorrentFieldName, type TorrentFieldScope, type TorrentFieldSelection } from "@/lib/torrent-field-request"
+import { useTorrentEntryCommands } from "./useTorrentEntryCommands"
 import { isAllInstancesScope } from "@/lib/instances"
 import { loadAheadRowCount } from "@/lib/load-more-window"
 import { useNavigate, useSearch } from "@tanstack/react-router"
@@ -81,7 +80,6 @@ import { useBusyTorrentKeys } from "@/hooks/usePendingTorrentEdits"
 import { torrentEditKey } from "@/lib/pending-torrent-edits"
 import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import { useTorrentSelectionContext, type ListFacts } from "@/contexts/TorrentSelectionContext"
-import { useCrossSeedFilter } from "@/hooks/useCrossSeedFilter"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { usePersistedGroupCopies } from "@/hooks/usePersistedGroupCopies"
@@ -967,17 +965,6 @@ export function TorrentCardsMobile({
     return buildActionTarget(actionSelection, scope, { loaded: torrents, ticked, totalCount })
   }, [actionSelection, torrents, getSelectionIdentity, instanceId, instanceIds, filters, effectiveSearch, isCrossInstanceEndpoint, totalCount])
   const { count: effectiveSelectionCount, previewTorrents: selectedTorrents } = actionTarget
-  const selectAllTarget = actionTarget.kind === "selectAll" ? actionTarget.selectAll : undefined
-  const fetchTorrentField = useCallback(async (field: TorrentFieldName, fieldSelection?: TorrentFieldSelection): Promise<string[]> => {
-    const scope: TorrentFieldScope = {
-      isCrossInstance: isCrossInstanceEndpoint ?? false,
-      sort: backendSortField,
-      order: sortOrder,
-      ...selectAllTarget,
-    }
-    const response = await api.getTorrentField(instanceId, field, buildTorrentFieldRequest(scope, fieldSelection))
-    return response.values
-  }, [instanceId, selectAllTarget, backendSortField, sortOrder, isCrossInstanceEndpoint])
 
   const selectionBarVisible = selectionMode && effectiveSelectionCount > 0
 
@@ -1104,12 +1091,10 @@ export function TorrentCardsMobile({
     setShowActionsSheet(false)
   }, [pick])
 
-  const { isFilteringCrossSeeds, filterCrossSeeds } = useCrossSeedFilter({
-    instanceId,
-    onFilterChange,
+  const commandsFor = useTorrentEntryCommands({
+    instanceId, actionTarget, listFacts, onTorrentSelect, onFilterChange, canCrossSeedSearch,
+    onCrossSeedSearch, isCrossSeedSearching, onManualCrossSeed,
   })
-
-  const singleSelectedTorrent = selectedTorrents[0] ?? null
 
   const stateUnknownForSelection = isAllSelected && selectedTorrents.length < effectiveSelectionCount
 
@@ -1426,19 +1411,10 @@ export function TorrentCardsMobile({
         isAllSelected={isAllSelected}
         effectiveSelectionCount={effectiveSelectionCount}
         selectedTorrents={selectedTorrents}
-        singleSelectedTorrent={singleSelectedTorrent}
         stateUnknownForSelection={stateUnknownForSelection}
-        canFilterCrossSeeds={Boolean(onFilterChange && !isAllInstancesView)}
-        isFilteringCrossSeeds={isFilteringCrossSeeds}
-        onFilterCrossSeeds={() => filterCrossSeeds(selectedTorrents)}
-        canCrossSeedSearch={Boolean(canCrossSeedSearch)}
-        isCrossSeedSearching={Boolean(isCrossSeedSearching)}
-        onCrossSeedSearch={onCrossSeedSearch}
-        onManualCrossSeed={onManualCrossSeed}
+        entries={commandsFor()}
         onPickBulkAction={pickBulkAction}
         onDeleteIntent={warmDelete}
-        instanceId={instanceId}
-        onFetchTorrentField={fetchTorrentField}
       />
 
       <DisplayProfileSheet open={showProfileSheet} onOpenChange={setShowProfileSheet} returnFocusRef={sortButtonRef} />

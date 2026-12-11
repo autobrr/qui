@@ -50,10 +50,11 @@ A reset gives a command back its default keys. A default key that you removed co
 
 ## Torrent actions
 
-A torrent action runs on the selected torrents of the torrent list, the same as its entry in the right-click menu. A key opens the same dialog as the menu, so **Delete** always asks before it deletes, and **Force Recheck** asks when more than one torrent is selected.
+A torrent shortcut acts on the selected torrents. A key opens the same dialog as the menu, so **Delete** always asks before it deletes, and **Force Recheck** asks when more than one torrent is selected.
 
 - With no torrent selected, the key does nothing.
 - **Rename Torrent** needs exactly one selected torrent, on the page of one instance.
+- **View Details**, **Search Cross-Seeds**, and **Add Cross-Seed Manually** need one selected torrent by key. In the menu, they use the torrent you right-click, even if you select several.
 - **Cancel scheduled delete** has no key until you give it one. The key does something only when a selected torrent has a scheduled delete.
 - In **Select all** mode, the key acts on the same torrents as the bar above the list, without the ones you left out.
 - On a phone, a key acts on the selected cards, or on the card that you swiped open.
