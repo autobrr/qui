@@ -9,11 +9,13 @@ import { useEffect, useEffectEvent } from "react"
 
 export function useCommandOwner<O extends CommandOwner>(
   owner: O,
-  handlers: OwnerHandlers<O>
+  handlers: OwnerHandlers<O>,
+  active = true
 ): void {
   const getHandlers = useEffectEvent(() => handlers)
 
   useEffect(() => {
+    if (!active) return
     return registerCommandOwner(owner, getHandlers)
-  }, [owner])
+  }, [owner, active])
 }

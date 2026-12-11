@@ -1491,12 +1491,21 @@
     "groupDescriptions": {
       "navigation": "Obre una pàgina des de qualsevol lloc.",
       "instances": "Obre una instància, en l'ordre de la barra lateral.",
+      "torrentActions": "S'executa sobre els torrents marcats d'una llista de torrents.",
       "fixedKeys": "Integrades. Aquestes tecles no es poden canviar."
     },
     "groups": {
       "navigation": "Navegació",
       "instances": "Instàncies",
+      "torrentActions": "Accions de torrent",
       "fixedKeys": "Tecles fixes"
+    },
+    "subgroups": {
+      "state": "Estat",
+      "queue": "Cua",
+      "organize": "Organització",
+      "limitsAndModes": "Límits i modes",
+      "copyAndShare": "Copia i comparteix"
     },
     "fixedKeys": {
       "openPalette": "Obre la paleta",

@@ -18,8 +18,8 @@ import {
 } from "./resolver"
 import { parseShortcut, resolvedPressKey } from "./shortcut"
 
-const NO_FOCUS: FocusContext = { inField: false, controls: [] }
-const FIELD_FOCUS: FocusContext = { inField: true, controls: [] }
+const NO_FOCUS: FocusContext = { inField: false, controls: [], inDetailsPanel: false }
+const FIELD_FOCUS: FocusContext = { inField: true, controls: [], inDetailsPanel: false }
 
 const TEST_COMMANDS: readonly CommandDefinition<string, string>[] = [
   { id: "nav.dashboard", labelKey: "shortcuts.commands.openDashboard", group: "navigation", place: "everywhere", owner: "app-shell", defaults: [] },
@@ -73,6 +73,9 @@ describe("resolveShortcutAction", () => {
     ["cannot run swallows press", keyEvent(), screen(), false, { kind: "swallow" }],
     ["repeat swallows held key", keyEvent({ repeat: true }), screen(), true, { kind: "swallow" }],
     ["quiet rule 4: overlay stops commands", keyEvent({ key: "D", code: "KeyD", ctrlKey: true, shiftKey: true }), screen({ overlayOpen: true }), true, { kind: "none" }],
+    ["quiet rule 5: details panel stops a torrent action", keyEvent({ key: "p", code: "KeyP" }), screen({ focus: { ...NO_FOCUS, inDetailsPanel: true } }), true, { kind: "none" }],
+    ["quiet rule 5: details panel stops a torrent action that cannot run", keyEvent({ key: "p", code: "KeyP" }), screen({ focus: { ...NO_FOCUS, inDetailsPanel: true } }), false, { kind: "none" }],
+    ["quiet rule 5: details panel keeps navigation", keyEvent(), screen({ focus: { ...NO_FOCUS, inDetailsPanel: true } }), true, { kind: "run", commandId: "nav.dashboard" }],
   ] as const)("%s", (_name, event, ctx, canRun, expected) => {
     expect(resolveShortcutAction({ event, context: ctx, effectiveSet: baseEffective, canRun: () => canRun })).toEqual(expected)
   })
@@ -170,7 +173,7 @@ describe("resolveShortcutAction", () => {
     )("keeps %s %s", (control, shortcut, event) => {
       expect(resolveShortcutAction({
         event,
-        context: screen({ focus: { inField: false, controls: [control] } }),
+        context: screen({ focus: { inField: false, controls: [control], inDetailsPanel: false } }),
         effectiveSet: directLookup([[shortcut, dashboard]]),
         canRun: () => true,
       })).toEqual({ kind: "none" })
@@ -179,7 +182,7 @@ describe("resolveShortcutAction", () => {
     it.each(arrowControls)("keeps modified arrow on %s", (control) => {
       expect(resolveShortcutAction({
         event: keyEvent({ key: "ArrowLeft", code: "ArrowLeft", altKey: true }),
-        context: screen({ focus: { inField: false, controls: [control] } }),
+        context: screen({ focus: { inField: false, controls: [control], inDetailsPanel: false } }),
         effectiveSet: directLookup([["alt+arrowleft", dashboard]]),
         canRun: () => true,
       })).toEqual({ kind: "none" })
@@ -187,7 +190,7 @@ describe("resolveShortcutAction", () => {
 
     it("allows unrelated shortcuts on focused controls", () => {
       const lookup = directLookup([["g", dashboard], ["mod+space", dashboard], ["alt+arrowleft", dashboard]])
-      const buttonCtx = screen({ focus: { inField: false, controls: ["button"] } })
+      const buttonCtx = screen({ focus: { inField: false, controls: ["button"], inDetailsPanel: false } })
       expect(resolveShortcutAction({ event: keyEvent(), context: buttonCtx, effectiveSet: lookup, canRun: () => true }))
         .toEqual({ kind: "run", commandId: "nav.dashboard" })
       expect(resolveShortcutAction({ event: keyEvent({ key: " ", code: "Space", ctrlKey: true }), context: buttonCtx, effectiveSet: lookup, canRun: () => true }))

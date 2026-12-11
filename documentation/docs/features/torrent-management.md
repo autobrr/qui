@@ -67,6 +67,7 @@ The schedule ends when the torrent leaves qBittorrent, whoever deletes it. A tor
 - **Delete dialog:** open it on a scheduled torrent. **Delete later** is ticked with the saved values. Change them and click **Update schedule**, or click **Cancel scheduled delete**. When you schedule torrents that already have a schedule, the dialog says that their schedule is replaced.
 - **Right-click menu:** click **Cancel scheduled delete**. With several torrents selected, it shows how many of them have a schedule.
 - **Phone:** tap **Cancel scheduled delete** beside **Delete** in the action sheet.
+- **Keyboard:** give **Cancel scheduled delete** a key in **Settings › Keyboard shortcuts**, then press it with the torrents selected.
 - **Undo:** the message after scheduling has an **Undo** button that puts each torrent back to the schedule, or to no schedule, that it had before. It shows only when you ticked the torrents. It does not show after Ctrl/Cmd + A, or when the schedule also covers cross-seeds that you did not tick.
 
 After a cancel, cross-seeds are allowed again at once.
@@ -176,8 +177,12 @@ A view stores the sidebar filter selection only. It does not include search text
 | Shift + Arrow Up / Shift + Arrow Down | Extends or shrinks the selection one row at a time |
 | Enter | Opens the details panel for the focused row |
 | Escape | Closes the details panel and clears the selection. If no row is selected and the panel is closed, Escape clears the search text of the list. |
+| Delete / Backspace | Opens the delete dialog for the selected torrents |
+| F2 | Opens **Rename Torrent** when one torrent is selected. Unified has no Rename. |
 
 Plain arrow keys replace the selection with the focused row, the same as a plain click. When the details panel is open, it follows the arrow keys. If you type in an input field or open a dialog, hotkeys are inactive.
+
+To change Delete, Backspace, or F2, or to give a key to another torrent action such as **Pause**, open **Settings › Keyboard shortcuts**. See [Keyboard shortcuts](./keyboard-shortcuts.md).
 
 On phones, swipe a card to the left to show two buttons for that torrent: **Pause** or **Resume**, and **Delete**. **Delete** opens the delete dialog. To hide the buttons, swipe the card to the right, or tap anywhere outside the buttons. A card does not swipe while torrents are selected.
 

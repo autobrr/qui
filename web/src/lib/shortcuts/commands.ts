@@ -6,6 +6,7 @@
 // i18n-namespace: common
 
 import { NAV_ITEM_DEFINITIONS, type NavItemId } from "@/config/navigation"
+import type { BulkActionId } from "@/lib/bulk-actions"
 import { findFixedKey } from "./fixed-keys"
 import type { KeyPress } from "./press"
 import { parseShortcut, shortcutsClash } from "./shortcut"
@@ -14,7 +15,17 @@ export type CommandGroup = "navigation" | "instances" | "torrent-actions"
 
 export type CommandPlace = "everywhere" | "torrent-list"
 
-export type CommandOwner = "app-shell"
+export type CommandOwner = "app-shell" | "bulk-actions"
+
+export const TORRENT_ACTION_SUBGROUPS = [
+  "state",
+  "queue",
+  "organize",
+  "limitsAndModes",
+  "copyAndShare",
+] as const
+
+export type TorrentActionSubgroup = (typeof TORRENT_ACTION_SUBGROUPS)[number]
 
 export interface CommandDefinition<
   Id extends string = CommandId,
@@ -26,6 +37,7 @@ export interface CommandDefinition<
   readonly place: CommandPlace
   readonly owner: Owner
   readonly defaults: readonly string[]
+  readonly subgroup?: TorrentActionSubgroup
 }
 
 export type NavCommandId = `nav.${NavItemId}`
@@ -55,15 +67,65 @@ export const INSTANCE_COMMANDS = [
 
 export type InstanceCommandId = (typeof INSTANCE_COMMANDS)[number]["id"]
 
-export type CommandId = NavCommandId | InstanceCommandId
+export type TorrentActionCommandId = BulkActionId
+
+interface TorrentActionCommand<Id extends TorrentActionCommandId>
+  extends CommandDefinition<Id, "bulk-actions"> {
+  readonly subgroup: TorrentActionSubgroup
+}
+
+function torrentAction<Id extends TorrentActionCommandId>(
+  id: Id,
+  labelKey: string,
+  subgroup: TorrentActionSubgroup,
+  defaults: readonly string[] = []
+): TorrentActionCommand<Id> {
+  return { id, labelKey, group: "torrent-actions", place: "torrent-list", owner: "bulk-actions", defaults, subgroup }
+}
+
+const TORRENT_ACTION_COMMAND_BY_ID: { readonly [Id in TorrentActionCommandId]: TorrentActionCommand<Id> } = {
+  "torrent.resume": torrentAction("torrent.resume", "shortcuts.commands.resume", "state"),
+  "torrent.pause": torrentAction("torrent.pause", "shortcuts.commands.pause", "state"),
+  "torrent.force-start-on": torrentAction("torrent.force-start-on", "shortcuts.commands.forceStartOn", "state"),
+  "torrent.force-start-off": torrentAction("torrent.force-start-off", "shortcuts.commands.forceStartOff", "state"),
+  "torrent.recheck": torrentAction("torrent.recheck", "shortcuts.commands.recheck", "state"),
+  "torrent.reannounce": torrentAction("torrent.reannounce", "shortcuts.commands.reannounce", "state"),
+  "torrent.cancel-scheduled-delete": torrentAction("torrent.cancel-scheduled-delete", "shortcuts.commands.cancelScheduledDelete", "state"),
+  "torrent.delete": torrentAction("torrent.delete", "shortcuts.commands.delete", "state", ["delete", "backspace"]),
+  "torrent.top-priority": torrentAction("torrent.top-priority", "shortcuts.commands.topPriority", "queue"),
+  "torrent.increase-priority": torrentAction("torrent.increase-priority", "shortcuts.commands.increasePriority", "queue"),
+  "torrent.decrease-priority": torrentAction("torrent.decrease-priority", "shortcuts.commands.decreasePriority", "queue"),
+  "torrent.bottom-priority": torrentAction("torrent.bottom-priority", "shortcuts.commands.bottomPriority", "queue"),
+  "torrent.set-tags": torrentAction("torrent.set-tags", "shortcuts.commands.setTags", "organize"),
+  "torrent.set-category": torrentAction("torrent.set-category", "shortcuts.commands.setCategory", "organize"),
+  "torrent.set-location": torrentAction("torrent.set-location", "shortcuts.commands.setLocation", "organize"),
+  "torrent.rename": torrentAction("torrent.rename", "shortcuts.commands.rename", "organize", ["f2"]),
+  "torrent.set-comment": torrentAction("torrent.set-comment", "shortcuts.commands.setComment", "organize"),
+  "torrent.set-share-limits": torrentAction("torrent.set-share-limits", "shortcuts.commands.setShareLimits", "limitsAndModes"),
+  "torrent.set-speed-limits": torrentAction("torrent.set-speed-limits", "shortcuts.commands.setSpeedLimits", "limitsAndModes"),
+  "torrent.sequential-download-on": torrentAction("torrent.sequential-download-on", "shortcuts.commands.sequentialDownloadOn", "limitsAndModes"),
+  "torrent.sequential-download-off": torrentAction("torrent.sequential-download-off", "shortcuts.commands.sequentialDownloadOff", "limitsAndModes"),
+  "torrent.auto-tmm-on": torrentAction("torrent.auto-tmm-on", "shortcuts.commands.autoTmmOn", "limitsAndModes"),
+  "torrent.auto-tmm-off": torrentAction("torrent.auto-tmm-off", "shortcuts.commands.autoTmmOff", "limitsAndModes"),
+  "torrent.export": torrentAction("torrent.export", "shortcuts.commands.export", "copyAndShare"),
+  "torrent.transfer": torrentAction("torrent.transfer", "shortcuts.commands.transfer", "copyAndShare"),
+  "torrent.share": torrentAction("torrent.share", "shortcuts.commands.share", "copyAndShare"),
+}
+
+export const TORRENT_ACTION_COMMANDS = Object.values(TORRENT_ACTION_COMMAND_BY_ID)
+
+export type CommandId = NavCommandId | InstanceCommandId | TorrentActionCommandId
 
 export const COMMANDS: readonly CommandDefinition[] = [
   ...NAV_COMMANDS,
   ...INSTANCE_COMMANDS,
+  ...TORRENT_ACTION_COMMANDS,
 ]
 
 export type OwnerCommandId<O extends CommandOwner> = Extract<
-  (typeof NAV_COMMANDS)[number] | (typeof INSTANCE_COMMANDS)[number],
+  | (typeof NAV_COMMANDS)[number]
+  | (typeof INSTANCE_COMMANDS)[number]
+  | (typeof TORRENT_ACTION_COMMANDS)[number],
   { readonly owner: O }
 >["id"]
 

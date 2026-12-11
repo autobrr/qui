@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { _resetClientSettingsForTests, applyServerSettings, writeClientSetting } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, applyServerSettings, markClientSettingsUnavailable, seedAndMarkReady, writeClientSetting } from "@/lib/client-settings"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { COMMANDS, type CommandId } from "./commands"
 import { shortcutSettingKey } from "./effective-set"
@@ -41,7 +41,7 @@ afterEach(() => {
 })
 
 describe("attachShortcutListener", () => {
-  it("runs no Command and never calls preventDefault when no Shortcut is stored", () => {
+  it("runs no Command and never calls preventDefault for a press without a Shortcut", () => {
     const { handlers, calls } = makeHandlers()
     const unregister = registerCommandOwner("app-shell", handlers)
     const detach = attachShortcutListener({ getPlatform: () => "other", getOnTorrentList: () => true })
@@ -50,7 +50,7 @@ describe("attachShortcutListener", () => {
         { key: "g", code: "KeyG" },
         { key: "/", code: "Slash" },
         { key: "D", code: "KeyD", ctrlKey: true, shiftKey: true },
-        { key: "F2", code: "F2" },
+        { key: "F4", code: "F4" },
         { key: "ArrowDown", code: "ArrowDown" },
       ]) {
         expect(dispatchKey(document.body, init).defaultPrevented).toBe(false)
@@ -80,6 +80,39 @@ describe("attachShortcutListener", () => {
       setShortcutRecording(false)
       expect(dispatchKey(document.body, { key: "g", code: "KeyG" }).defaultPrevented).toBe(true)
       expect(calls).toEqual(["nav.dashboard", "nav.dashboard"])
+    } finally {
+      detach()
+      unregister()
+    }
+  })
+
+  it("holds the default Shortcuts until the first read of the saved Shortcuts settles", () => {
+    const { handlers, calls } = makeHandlers()
+    const unregister = registerCommandOwner("app-shell", handlers)
+    const detach = attachShortcutListener({ getPlatform: () => "other", getOnTorrentList: () => true })
+    try {
+      expect(dispatchKey(document.body, { key: "Backspace", code: "Backspace" }).defaultPrevented).toBe(false)
+      const serverSettings = { [shortcutSettingKey("torrent.delete")]: JSON.stringify({ added: [], removed: ["backspace"] }) }
+      applyServerSettings(serverSettings)
+      seedAndMarkReady(serverSettings)
+      expect(dispatchKey(document.body, { key: "Backspace", code: "Backspace" }).defaultPrevented).toBe(false)
+      expect(dispatchKey(document.body, { key: "Delete", code: "Delete" }).defaultPrevented).toBe(true)
+      expect(calls).toEqual(["torrent.delete"])
+    } finally {
+      detach()
+      unregister()
+    }
+  })
+
+  it("turns the default Shortcuts on when the saved Shortcuts cannot load", () => {
+    const { handlers, calls } = makeHandlers()
+    const unregister = registerCommandOwner("app-shell", handlers)
+    const detach = attachShortcutListener({ getPlatform: () => "other", getOnTorrentList: () => true })
+    try {
+      expect(dispatchKey(document.body, { key: "F2", code: "F2" }).defaultPrevented).toBe(false)
+      markClientSettingsUnavailable()
+      expect(dispatchKey(document.body, { key: "F2", code: "F2" }).defaultPrevented).toBe(true)
+      expect(calls).toEqual(["torrent.rename"])
     } finally {
       detach()
       unregister()
@@ -163,10 +196,21 @@ describe("attachShortcutListener", () => {
     const selectTrigger = document.createElement("button")
     selectTrigger.setAttribute("role", "combobox")
 
-    expect(readFocusContext(document.createElement("textarea"))).toEqual({ inField: true, controls: [] })
-    expect(readFocusContext(document.createElement("select"))).toEqual({ inField: true, controls: [] })
-    expect(readFocusContext(child)).toEqual({ inField: true, controls: [] })
-    expect(readFocusContext(checkbox)).toEqual({ inField: false, controls: ["checkbox"] })
-    expect(readFocusContext(selectTrigger)).toEqual({ inField: false, controls: ["button", "combobox"] })
+    expect(readFocusContext(document.createElement("textarea"))).toEqual({ inField: true, controls: [], inDetailsPanel: false })
+    expect(readFocusContext(document.createElement("select"))).toEqual({ inField: true, controls: [], inDetailsPanel: false })
+    expect(readFocusContext(child)).toEqual({ inField: true, controls: [], inDetailsPanel: false })
+    expect(readFocusContext(checkbox)).toEqual({ inField: false, controls: ["checkbox"], inDetailsPanel: false })
+    expect(readFocusContext(selectTrigger)).toEqual({ inField: false, controls: ["button", "combobox"], inDetailsPanel: false })
+  })
+
+  it("marks focus inside the details panel", () => {
+    const panel = document.createElement("div")
+    panel.setAttribute("data-torrent-details-panel", "")
+    const tab = document.createElement("button")
+    panel.appendChild(tab)
+    document.body.appendChild(panel)
+
+    expect(readFocusContext(tab)).toEqual({ inField: false, controls: ["button"], inDetailsPanel: true })
+    expect(readFocusContext(document.createElement("button")).inDetailsPanel).toBe(false)
   })
 })

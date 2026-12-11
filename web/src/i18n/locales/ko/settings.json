@@ -1479,12 +1479,21 @@
     "groupDescriptions": {
       "navigation": "어디서나 페이지를 엽니다.",
       "instances": "사이드바 순서대로 인스턴스를 엽니다.",
+      "torrentActions": "토렌트 목록에서 체크한 토렌트에 실행합니다.",
       "fixedKeys": "기본 제공. 이 키는 변경할 수 없습니다."
     },
     "groups": {
       "navigation": "탐색",
       "instances": "인스턴스",
+      "torrentActions": "토렌트 작업",
       "fixedKeys": "고정 키"
+    },
+    "subgroups": {
+      "state": "상태",
+      "queue": "대기열",
+      "organize": "정리",
+      "limitsAndModes": "제한 및 모드",
+      "copyAndShare": "복사 및 공유"
     },
     "fixedKeys": {
       "openPalette": "명령 팔레트 열기",

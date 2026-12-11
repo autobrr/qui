@@ -1491,12 +1491,21 @@
     "groupDescriptions": {
       "navigation": "Ouvre une page depuis n'importe où.",
       "instances": "Ouvre une instance, dans l'ordre de la barre latérale.",
+      "torrentActions": "S'applique aux torrents cochés d'une liste de torrents.",
       "fixedKeys": "Intégrées. Ces touches ne peuvent pas être modifiées."
     },
     "groups": {
       "navigation": "Navigation",
       "instances": "Instances",
+      "torrentActions": "Actions sur les torrents",
       "fixedKeys": "Touches fixes"
+    },
+    "subgroups": {
+      "state": "État",
+      "queue": "File d'attente",
+      "organize": "Organiser",
+      "limitsAndModes": "Limites et modes",
+      "copyAndShare": "Copier et partager"
     },
     "fixedKeys": {
       "openPalette": "Ouvrir la palette",

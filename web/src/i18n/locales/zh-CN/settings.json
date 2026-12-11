@@ -1479,12 +1479,21 @@
     "groupDescriptions": {
       "navigation": "从任意位置打开页面。",
       "instances": "按侧边栏顺序打开实例。",
+      "torrentActions": "对种子列表中勾选的种子执行。",
       "fixedKeys": "内置按键，无法更改。"
     },
     "groups": {
       "navigation": "导航",
       "instances": "实例",
+      "torrentActions": "种子操作",
       "fixedKeys": "固定按键"
+    },
+    "subgroups": {
+      "state": "状态",
+      "queue": "队列",
+      "organize": "整理",
+      "limitsAndModes": "限制与模式",
+      "copyAndShare": "复制与分享"
     },
     "fixedKeys": {
       "openPalette": "打开命令面板",
