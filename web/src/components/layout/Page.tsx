@@ -70,7 +70,7 @@ export function Page({ title, description, badge, controls, utilityControls, too
   )
 
   return (
-    <div className={cn("p-4 lg:p-6", !desktopHeader && "pt-0", fill && "lg:flex lg:h-full lg:flex-col lg:overflow-hidden")}>
+    <div className={cn("p-4 max-sm:pt-0 lg:p-6", fill && "lg:flex lg:h-full lg:flex-col lg:overflow-hidden")}>
       {dockedHeader}
       {dockedUtility}
       {!docked && (
