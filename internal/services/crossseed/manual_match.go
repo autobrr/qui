@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/autobrr/rls"
 	"github.com/rs/zerolog/log"
 	"golang.org/x/sync/errgroup"
 
@@ -115,12 +116,7 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 		return nil, fmt.Errorf("%w: failed to parse torrent: %w", ErrInvalidRequest, err)
 	}
 
-	var sourceTotal int64
-	sourceSizes := make(map[int64]int, len(meta.Files))
-	for _, f := range meta.Files {
-		sourceTotal += f.Size
-		sourceSizes[f.Size]++
-	}
+	sourceTotal, sourceSizes := manualSourceSizes(meta.Files)
 	if sourceTotal <= 0 {
 		return nil, fmt.Errorf("%w: uploaded torrent has no files", ErrInvalidRequest)
 	}
@@ -135,32 +131,84 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 	}
 
 	sourceRelease := s.releaseCache.Parse(meta.Name)
-	packRelease := s.matcher().parseSeasonPackName(meta.Name)
-	packEpisodeCount := 0
-	if isTVSeasonPack(packRelease) {
-		packEpisodeCount = len(s.matcher().extractPackEpisodes(meta.Files, packRelease))
-	}
-	packMode := isTVSeasonPack(sourceRelease) || packEpisodeCount > 0
-	proposalLimit := manualMatchProposalLimit
-	assemblyUnavailable := ""
-	if packMode {
-		proposalLimit = min(manualMatchCoarseLimit, packEpisodeCount+manualMatchProposalLimit)
-		assemblyUnavailable = manualAssemblyUnavailableReason(instance)
-		if packEpisodeCount == 0 {
-			assemblyUnavailable = "no_episode_files"
-		}
-	}
+	pack := s.manualPackScope(instance, meta, sourceRelease)
 	sourceTitle := ""
 	if sourceRelease != nil {
 		sourceTitle = s.stringNormalizer.Normalize(sourceRelease.Title)
 	}
 
-	type coarseEntry struct {
-		torrent *qbt.Torrent
-		ratio   float64
-		keep    bool
+	shortlist, requestedTorrent := s.manualShortlist(instanceID, views, requested, sourceTotal, sourceTitle)
+
+	filesByHash := s.batchLoadCandidateFiles(ctx, instanceID, shortlist, qbittorrent.FileListRead{})
+	trackerDomain := ParseTorrentAnnounceDomain(torrentBytes)
+
+	linkMode := instance != nil && (instance.UseReflinks || instance.UseHardlinks)
+	proposals, linkTargets := s.buildManualProposals(shortlist, filesByHash, requested, sourceSizes, sourceTotal, linkMode, sourceRelease, meta.Files, pack.proposalLimit)
+	proposalsTruncated := len(proposals) > pack.proposalLimit || (pack.packMode && pack.packEpisodeCount > manualMatchCoarseLimit)
+	proposals = trimManualProposals(proposals, pack.proposalLimit, requestedTorrent)
+	if len(linkTargets) > 0 {
+		s.previewLinkSavePaths(ctx, instance, meta, trackerDomain, proposals, linkTargets, filesByHash)
 	}
-	coarse := make([]coarseEntry, 0, manualMatchCoarseLimit)
+
+	defaultTags, pinnedCategory := s.manualDefaultTags(ctx)
+
+	return &ManualMatchProposalsResponse{
+		PackMode:                  pack.packMode,
+		PackEpisodeCount:          pack.packEpisodeCount,
+		AssemblyUnavailableReason: pack.assemblyUnavailable,
+		ProposalLimit:             pack.proposalLimit,
+		ProposalsTruncated:        proposalsTruncated,
+		SourceName:                meta.Name,
+		SourceSize:                sourceTotal,
+		SourceFileCount:           len(meta.Files),
+		DefaultTags:               defaultTags,
+		PinnedCategory:            pinnedCategory,
+		Proposals:                 proposals,
+	}, nil
+}
+
+func manualSourceSizes(files qbt.TorrentFiles) (int64, map[int64]int) {
+	var sourceTotal int64
+	sourceSizes := make(map[int64]int, len(files))
+	for _, f := range files {
+		sourceTotal += f.Size
+		sourceSizes[f.Size]++
+	}
+	return sourceTotal, sourceSizes
+}
+
+type manualPackScope struct {
+	packMode            bool
+	packEpisodeCount    int
+	proposalLimit       int
+	assemblyUnavailable string
+}
+
+func (s *Service) manualPackScope(instance *models.Instance, meta TorrentMetadata, sourceRelease *rls.Release) manualPackScope {
+	packRelease := s.matcher().parseSeasonPackName(meta.Name)
+	scope := manualPackScope{proposalLimit: manualMatchProposalLimit}
+	if isTVSeasonPack(packRelease) {
+		scope.packEpisodeCount = len(s.matcher().extractPackEpisodes(meta.Files, packRelease))
+	}
+	scope.packMode = isTVSeasonPack(sourceRelease) || scope.packEpisodeCount > 0
+	if scope.packMode {
+		scope.proposalLimit = min(manualMatchCoarseLimit, scope.packEpisodeCount+manualMatchProposalLimit)
+		scope.assemblyUnavailable = manualAssemblyUnavailableReason(instance)
+		if scope.packEpisodeCount == 0 {
+			scope.assemblyUnavailable = "no_episode_files"
+		}
+	}
+	return scope
+}
+
+type manualCoarseEntry struct {
+	torrent *qbt.Torrent
+	ratio   float64
+	keep    bool
+}
+
+func (s *Service) manualShortlist(instanceID int, views []qbittorrent.CrossInstanceTorrentView, requested infohash.Hash, sourceTotal int64, sourceTitle string) ([]*qbt.Torrent, *qbt.Torrent) {
+	coarse := make([]manualCoarseEntry, 0, manualMatchCoarseLimit)
 	var requestedTorrent *qbt.Torrent
 	for _, view := range views {
 		if view.Torrent == nil {
@@ -174,19 +222,9 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 		if s.sourceGate().check(instanceID, torrent, sourceFilter{}) != sourcePass {
 			continue
 		}
-		entry := coarseEntry{torrent: torrent}
-		if torrent.Size > 0 {
-			entry.ratio = float64(min(torrent.Size, sourceTotal)) / float64(max(torrent.Size, sourceTotal))
-		}
-		if sourceTitle != "" {
-			if release := s.releaseCache.Parse(torrent.Name); release != nil &&
-				s.stringNormalizer.Normalize(release.Title) == sourceTitle {
-				entry.keep = true
-			}
-		}
-		coarse = append(coarse, entry)
+		coarse = append(coarse, s.manualCoarseEntry(torrent, sourceTotal, sourceTitle))
 	}
-	slices.SortFunc(coarse, func(a, b coarseEntry) int {
+	slices.SortFunc(coarse, func(a, b manualCoarseEntry) int {
 		return cmp.Compare(b.ratio, a.ratio)
 	})
 
@@ -207,13 +245,35 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 			shortlist = append(shortlist, entry.torrent)
 		}
 	}
+	return shortlist, requestedTorrent
+}
 
-	filesByHash := s.batchLoadCandidateFiles(ctx, instanceID, shortlist, qbittorrent.FileListRead{})
-	trackerDomain := ParseTorrentAnnounceDomain(torrentBytes)
+func (s *Service) manualCoarseEntry(torrent *qbt.Torrent, sourceTotal int64, sourceTitle string) manualCoarseEntry {
+	entry := manualCoarseEntry{torrent: torrent}
+	if torrent.Size > 0 {
+		entry.ratio = float64(min(torrent.Size, sourceTotal)) / float64(max(torrent.Size, sourceTotal))
+	}
+	if sourceTitle != "" {
+		if release := s.releaseCache.Parse(torrent.Name); release != nil &&
+			s.stringNormalizer.Normalize(release.Title) == sourceTitle {
+			entry.keep = true
+		}
+	}
+	return entry
+}
 
-	linkMode := instance != nil && (instance.UseReflinks || instance.UseHardlinks)
+func (s *Service) buildManualProposals(
+	shortlist []*qbt.Torrent,
+	filesByHash map[string]qbt.TorrentFiles,
+	requested infohash.Hash,
+	sourceSizes map[int64]int,
+	sourceTotal int64,
+	linkMode bool,
+	sourceRelease *rls.Release,
+	sourceFiles qbt.TorrentFiles,
+	proposalLimit int,
+) ([]ManualMatchProposal, map[string]*qbt.Torrent) {
 	linkTargets := make(map[string]*qbt.Torrent)
-
 	proposals := make([]ManualMatchProposal, 0, proposalLimit+1)
 	for _, torrent := range shortlist {
 		candidateFiles := filesByHash[torrent.Hash]
@@ -223,7 +283,7 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 			continue
 		}
 		if linkMode && overlap > 0 &&
-			s.matcher().getMatchTypeWithReason(s.releaseCache.Parse(torrent.Name), sourceRelease, candidateFiles, meta.Files, defaultSizeMismatchTolerancePercent).MatchType != "" {
+			s.matcher().getMatchTypeWithReason(s.releaseCache.Parse(torrent.Name), sourceRelease, candidateFiles, sourceFiles, defaultSizeMismatchTolerancePercent).MatchType != "" {
 			linkTargets[torrent.Hash] = torrent
 		}
 		proposals = append(proposals, ManualMatchProposal{
@@ -239,18 +299,22 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 	slices.SortFunc(proposals, func(a, b ManualMatchProposal) int {
 		return cmp.Or(cmp.Compare(b.OverlapBytes, a.OverlapBytes), strings.Compare(a.Name, b.Name))
 	})
-	proposalsTruncated := len(proposals) > proposalLimit || (packMode && packEpisodeCount > manualMatchCoarseLimit)
+	return proposals, linkTargets
+}
+
+func trimManualProposals(proposals []ManualMatchProposal, proposalLimit int, requestedTorrent *qbt.Torrent) []ManualMatchProposal {
 	if requestedIdx := slices.IndexFunc(proposals, func(p ManualMatchProposal) bool {
 		return requestedTorrent != nil && p.Hash == requestedTorrent.Hash
 	}); requestedIdx >= proposalLimit {
-		proposals = append(proposals[:proposalLimit], proposals[requestedIdx])
-	} else if len(proposals) > proposalLimit {
-		proposals = proposals[:proposalLimit]
+		return append(proposals[:proposalLimit], proposals[requestedIdx])
 	}
-	if len(linkTargets) > 0 {
-		s.previewLinkSavePaths(ctx, instance, meta, trackerDomain, proposals, linkTargets, filesByHash)
+	if len(proposals) > proposalLimit {
+		return proposals[:proposalLimit]
 	}
+	return proposals
+}
 
+func (s *Service) manualDefaultTags(ctx context.Context) ([]string, string) {
 	defaultTags := []string{"cross-seed"}
 	pinnedCategory := ""
 	if settings, err := s.GetAutomationSettings(ctx); err == nil && settings != nil {
@@ -265,20 +329,7 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 	} else if err != nil {
 		log.Debug().Err(err).Msg("[CROSSSEED] Manual match proposals: failed to load automation settings for default tags")
 	}
-
-	return &ManualMatchProposalsResponse{
-		PackMode:                  packMode,
-		PackEpisodeCount:          packEpisodeCount,
-		AssemblyUnavailableReason: assemblyUnavailable,
-		ProposalLimit:             proposalLimit,
-		ProposalsTruncated:        proposalsTruncated,
-		SourceName:                meta.Name,
-		SourceSize:                sourceTotal,
-		SourceFileCount:           len(meta.Files),
-		DefaultTags:               defaultTags,
-		PinnedCategory:            pinnedCategory,
-		Proposals:                 proposals,
-	}, nil
+	return defaultTags, pinnedCategory
 }
 
 func overlapBytesBySize(sourceSizes map[int64]int, candidateFiles qbt.TorrentFiles) int64 {
