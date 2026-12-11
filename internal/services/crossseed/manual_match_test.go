@@ -38,7 +38,7 @@ func manualMatchServiceOn(tb testing.TB, instance *models.Instance, sync service
 }
 
 func TestManualMatchPackProposalLimit(t *testing.T) {
-	for _, count := range []int{14, manualMatchCoarseLimit + 1} {
+	for _, count := range []int{14, manualMatchCoarseLimit, manualMatchCoarseLimit + 1} {
 		t.Run(strconv.Itoa(count), func(t *testing.T) {
 			const packName = "Cedar.Harbor.S01.1080p.WEB.x264-PINE"
 			names := make([]string, 0, count)
@@ -750,6 +750,81 @@ func TestCachedFilesystemChecks(t *testing.T) {
 			tt.ask(t, newCachedFilesystemChecks(inner))
 			require.Equal(t, tt.wantSame, inner.sameCalls, "same-filesystem checks")
 			require.Equal(t, tt.wantStat, inner.statCalls, "folder lookups")
+		})
+	}
+}
+
+func manualShortlistRun(t *testing.T, candidates []qbt.Torrent, files map[string]qbt.TorrentFiles) []string {
+	t.Helper()
+	const name = "Cedar.Harbor.2024.1080p.WEB.x264-PINE"
+	torrentBytes := createNamedFileTestTorrent(t, name, name+".mkv", 4<<20)
+	svc := manualMatchTestService(t, &models.Instance{ID: 1, Name: "main"}, candidates, files)
+	resp, err := svc.ManualMatchProposals(t.Context(), 1, torrentBytes, infohash.Hash{})
+	require.NoError(t, err)
+	hashes := make([]string, 0, len(resp.Proposals))
+	for _, p := range resp.Proposals {
+		hashes = append(hashes, p.Hash)
+	}
+	return hashes
+}
+
+func manualShortlistDecoys(files map[string]qbt.TorrentFiles, size int64) []qbt.Torrent {
+	decoys := make([]qbt.Torrent, 0, manualMatchCoarseLimit)
+	for i := range manualMatchCoarseLimit {
+		decoy := qbt.Torrent{Hash: fmt.Sprintf("%040x", i+1), Name: fmt.Sprintf("Decoy.Number.%02d.2024.1080p.WEB.x264-KIRI", i+1), SavePath: "/downloads", Progress: 1, Size: size}
+		files[decoy.Hash] = qbt.TorrentFiles{{Name: decoy.Name + ".mkv", Size: 777}}
+		decoys = append(decoys, decoy)
+	}
+	return decoys
+}
+
+func TestManualMatchProposalsShortlistsTheClosestSizeFirst(t *testing.T) {
+	t.Parallel()
+
+	const source = 4 << 20
+	files := map[string]qbt.TorrentFiles{}
+	match := qbt.Torrent{Hash: strings.Repeat("a", 40), Name: "Other.Title.2024.1080p.WEB.x264-KIRI", SavePath: "/downloads", Progress: 1, Size: source}
+	files[match.Hash] = qbt.TorrentFiles{{Name: match.Name + ".mkv", Size: source}}
+
+	hashes := manualShortlistRun(t, append(manualShortlistDecoys(files, 2*source), match), files)
+
+	require.Equal(t, []string{match.Hash}, hashes, "a torrent of the same size beats 60 torrents of twice the size")
+}
+
+func TestManualMatchProposalsShortlistsTheSameTitleFirst(t *testing.T) {
+	t.Parallel()
+
+	const source = 4 << 20
+	files := map[string]qbt.TorrentFiles{}
+	sameTitle := qbt.Torrent{Hash: strings.Repeat("b", 40), Name: "Cedar.Harbor.2024.2160p.WEB.x265-KIRI", SavePath: "/downloads", Progress: 1, Size: 10 * source}
+	files[sameTitle.Hash] = qbt.TorrentFiles{{Name: sameTitle.Name + ".mkv", Size: source}}
+
+	hashes := manualShortlistRun(t, append(manualShortlistDecoys(files, source), sameTitle), files)
+
+	require.Equal(t, []string{sameTitle.Hash}, hashes, "a torrent of the same title beats 60 torrents of the same size")
+}
+
+func TestManualMatchProposalsTruncatesOnlyPastTheLimit(t *testing.T) {
+	t.Parallel()
+
+	const source = 4 << 20
+	const name = "Cedar.Harbor.2024.1080p.WEB.x264-PINE"
+	torrentBytes := createNamedFileTestTorrent(t, name, name+".mkv", source)
+	for _, count := range []int{manualMatchProposalLimit, manualMatchProposalLimit + 1} {
+		t.Run(strconv.Itoa(count), func(t *testing.T) {
+			torrents := make([]qbt.Torrent, 0, count)
+			files := map[string]qbt.TorrentFiles{}
+			for i := range count {
+				torrent := qbt.Torrent{Hash: fmt.Sprintf("%040x", i+1), Name: fmt.Sprintf("Cedar.Harbor.2024.1080p.WEB.x264-G%02d", i), SavePath: "/downloads", Progress: 1, Size: source}
+				files[torrent.Hash] = qbt.TorrentFiles{{Name: torrent.Name + ".mkv", Size: source}}
+				torrents = append(torrents, torrent)
+			}
+			svc := manualMatchTestService(t, &models.Instance{ID: 1, Name: "main"}, torrents, files)
+			resp, err := svc.ManualMatchProposals(t.Context(), 1, torrentBytes, infohash.Hash{})
+			require.NoError(t, err)
+			require.False(t, resp.PackMode)
+			require.Len(t, resp.Proposals, manualMatchProposalLimit)
+			require.Equal(t, count > manualMatchProposalLimit, resp.ProposalsTruncated)
 		})
 	}
 }
