@@ -792,9 +792,6 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-arbitrary-values": {
       "count": 5
     }
