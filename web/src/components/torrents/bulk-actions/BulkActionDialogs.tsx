@@ -48,8 +48,8 @@ export interface BulkActionDialogsProps {
   crossSeedWarning: CrossSeedWarningResult
   unregisteredWarning: { warning: UnregisteredDeleteWarning | null; isLoading: boolean }
   confirmDelete: () => void
-  confirmScheduleDelete?: (terms: DeleteLaterTerms, deleteFiles: boolean, blockCrossSeeds: boolean) => void
-  confirmCancelScheduledDelete?: () => void
+  confirmScheduleDelete: (terms: DeleteLaterTerms, deleteFiles: boolean, blockCrossSeeds: boolean) => void
+  confirmCancelScheduledDelete: () => void
   actionTarget: ActionTarget
   previewTorrents: Torrent[]
   lists: {

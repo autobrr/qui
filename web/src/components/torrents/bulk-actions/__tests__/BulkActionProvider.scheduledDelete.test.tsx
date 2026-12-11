@@ -36,7 +36,7 @@ import type { ActionTarget } from "@/lib/torrent-selection"
 import { makeFilters } from "@/test/mockFilters"
 import { LIST_FACTS } from "@/test/mockListFacts"
 import { makeTorrent } from "@/test/mockTorrent"
-import type { ExperimentalFeature, ScheduledDeleteRow, Torrent } from "@/types"
+import type { ScheduledDeleteRow, Torrent } from "@/types"
 import { toast } from "sonner"
 import { BulkActionProvider } from "../BulkActionProvider"
 import { useBulkActions } from "../bulk-actions-context"
@@ -79,12 +79,8 @@ function selectAllTarget(count: number, ...previewTorrents: Torrent[]): ActionTa
   return { kind: "selectAll", selectAll: { filters: makeFilters(), search: "" }, count, previewTorrents }
 }
 
-function renderScheduledModule(
-  published: Partial<TorrentSelectionSummary> & { actionTarget: ActionTarget },
-  experimentalFeatures: ExperimentalFeature[] = ["scheduledDelete"]
-) {
+function renderScheduledModule(published: Partial<TorrentSelectionSummary> & { actionTarget: ActionTarget }) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  queryClient.setQueryData(["application-info"], { experimentalFeatures })
   const refetchSpy = vi.spyOn(queryClient, "refetchQueries")
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
@@ -155,14 +151,6 @@ afterEach(() => {
 })
 
 describe("BulkActionProvider scheduled delete undo and cancel", () => {
-  it("hides Delete later and Cancel scheduled delete on a scheduled torrent while the Experimental feature is off", async () => {
-    const { result } = renderScheduledModule({ actionTarget: ticksTarget(makeTorrent({ hash: HASH_A, scheduled_delete: priorSchedule })) }, [])
-    act(() => result.current.pick("torrent.delete"))
-    await flush()
-    expect(document.getElementById("deleteLater")).toBeNull()
-    expect(buttonByText("Cancel scheduled delete")).toBeUndefined()
-  })
-
   it("shows Undo after scheduling ticked rows and restores each torrent including blockCrossSeeds", async () => {
     const unscheduled = makeTorrent({ hash: HASH_A })
     const replaced = makeTorrent({ hash: HASH_B, scheduled_delete: priorSchedule })
@@ -400,13 +388,6 @@ describe("BulkActionProvider scheduled delete undo and cancel", () => {
     )
     expect(shownSchedule([rowA, rowC], ALL_INSTANCES_ID)).toEqual([undefined, undefined])
     expect(refetchSpy).toHaveBeenCalledTimes(1)
-  })
-
-  it("ignores cancelScheduledDelete while the Experimental feature is off", async () => {
-    const { result } = renderScheduledModule({ actionTarget: ticksTarget(makeTorrent({ hash: HASH_A, scheduled_delete: priorSchedule })) }, [])
-    act(() => result.current.pick("torrent.cancel-scheduled-delete"))
-    await flush()
-    expect(mockedApi.bulkAction).not.toHaveBeenCalled()
   })
 
   it("rolls back optimistic undo changes and shows an error toast when undo fails", async () => {

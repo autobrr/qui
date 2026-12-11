@@ -2496,7 +2496,7 @@ paths:
           in: query
           schema:
             type: string
-            description: JSON object with filter criteria (`status`, `categories`, `tags`, `excludeTags`, `trackers`). While the Experimental feature scheduledDelete is on, the status `scheduled_delete` matches the torrents that have a Scheduled delete.
+            description: JSON object with filter criteria (`status`, `categories`, `tags`, `excludeTags`, `trackers`). The status `scheduled_delete` matches the torrents that have a Scheduled delete.
         - name: groupCopies
           in: query
           schema:
@@ -2549,7 +2549,7 @@ paths:
                     properties:
                       status:
                         type: object
-                        description: The number of torrents for each status, keyed by status. `scheduled_delete` counts the torrents that have a Scheduled delete, and is present only while the Experimental feature scheduledDelete is on.
+                        description: The number of torrents for each status, keyed by status. `scheduled_delete` counts the torrents that have a Scheduled delete.
                         additionalProperties:
                           type: integer
     post:
@@ -2824,7 +2824,7 @@ paths:
                   type: integer
                   format: int64
                   minimum: 1
-                  description: For scheduleDelete, the seeding time in seconds after which qui deletes a complete torrent. Give it, ratio, or both; qui deletes at the first one reached. scheduleDelete and cancelScheduledDelete exist only while the Experimental feature scheduledDelete is on; otherwise they answer as an unknown action.
+                  description: For scheduleDelete, the seeding time in seconds after which qui deletes a complete torrent. Give it, ratio, or both; qui deletes at the first one reached.
                 ratio:
                   type: number
                   format: double
@@ -13200,7 +13200,7 @@ components:
               type: string
     ScheduledDeleteRow:
       type: object
-      description: Sent only on the row of a torrent with a Scheduled delete, and only while the Experimental feature scheduledDelete is on. qui deletes the torrent once it is complete and has reached the seeding time or the ratio, whichever comes first.
+      description: Sent only on the row of a torrent with a Scheduled delete. qui deletes the torrent once it is complete and has reached the seeding time or the ratio, whichever comes first.
       required: [delete_files]
       properties:
         seeding_time_seconds:

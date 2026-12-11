@@ -85,46 +85,33 @@ type toolSchemas struct {
 	in, out *jsonschema.Schema
 }
 
-var deleteTorrentsSchemas = sync.OnceValue(func() map[bool]toolSchemas {
+var deleteTorrentsSchemas = sync.OnceValue(func() toolSchemas {
 	in, out := mustSchema[deleteTorrentsInput](filterSchemas()), mustSchema[deleteTorrentsOutput](nil)
 	for name, kind := range map[string]string{"seeding_time_seconds": "integer", "ratio": "number"} {
 		in.Properties[name].Types, in.Properties[name].Type, in.Properties[name].ExclusiveMinimum = nil, kind, new(0.0)
 	}
-	withoutSchedules := toolSchemas{in: in.CloneSchemas(), out: out.CloneSchemas()}
-	delete(withoutSchedules.in.Properties, "seeding_time_seconds")
-	delete(withoutSchedules.in.Properties, "ratio")
-	delete(withoutSchedules.out.Properties, "scheduled")
-	return map[bool]toolSchemas{true: {in: in, out: out}, false: withoutSchedules}
+	return toolSchemas{in: in, out: out}
 })
 
-const (
-	deleteTorrentsDescription = "Deletes the torrents of an instance that hashes, a filter or all name, and with delete_files also their files on the disk. " +
-		"It runs only while the user has turned on Allow deletes in qui's MCP settings. " +
-		"Count the torrents with summarize_torrents first, tell the user the count and whether the files go too, and pass the count that the user agreed to as expected_count. " +
-		"qui deletes nothing when the target names another number, and deletes only the torrents that it counted, never one that arrives during the call. " +
-		"With delete_files, qui also deletes nothing when a torrent outside the call uses the same files, such as a cross-seed or a hardlinked copy, and names those torrents."
-	scheduleDeleteDescription = " With seeding_time_seconds, ratio, or both, qui deletes nothing now and saves a Scheduled delete for each counted torrent. " +
-		"qui deletes each once it is complete and has either seeded that many seconds or reached that ratio, whichever comes first. " +
-		"With delete_files, qui checks for other torrents that use the files now, not when the delete is due. " +
-		"change_torrents with cancelScheduledDelete cancels a Scheduled delete."
-)
-
-func deleteTorrentsToolDescription(scheduledDelete bool) string {
-	if scheduledDelete {
-		return deleteTorrentsDescription + scheduleDeleteDescription
-	}
-	return deleteTorrentsDescription
-}
+const deleteTorrentsDescription = "Deletes the torrents of an instance that hashes, a filter or all name, and with delete_files also their files on the disk. " +
+	"It runs only while the user has turned on Allow deletes in qui's MCP settings. " +
+	"Count the torrents with summarize_torrents first, tell the user the count and whether the files go too, and pass the count that the user agreed to as expected_count. " +
+	"qui deletes nothing when the target names another number, and deletes only the torrents that it counted, never one that arrives during the call. " +
+	"With delete_files, qui also deletes nothing when a torrent outside the call uses the same files, such as a cross-seed or a hardlinked copy, and names those torrents. " +
+	"With seeding_time_seconds, ratio, or both, qui deletes nothing now and saves a Scheduled delete for each counted torrent. " +
+	"qui deletes each once it is complete and has either seeded that many seconds or reached that ratio, whichever comes first. " +
+	"With delete_files, qui checks for other torrents that use the files now, not when the delete is due. " +
+	"change_torrents with cancelScheduledDelete cancels a Scheduled delete."
 
 var deleteTorrentsTool = namedTool{
 	name:       deleteTorrentsName,
 	operations: []string{routeBulkAction, routeListTorrents},
 	needs:      &models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite},
 	add: func(server *sdk.Server, c toolCaller) {
-		schemas := deleteTorrentsSchemas()[c.scheduledDelete]
+		schemas := deleteTorrentsSchemas()
 		sdk.AddTool(server, &sdk.Tool{
 			Name:         c.tool,
-			Description:  deleteTorrentsToolDescription(c.scheduledDelete),
+			Description:  deleteTorrentsDescription,
 			Annotations:  deleteAnnotations(),
 			Meta:         deleteMeta(),
 			InputSchema:  schemas.in,

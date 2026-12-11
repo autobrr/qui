@@ -23,7 +23,6 @@ import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
 
 import { useDebounce } from "@/hooks/useDebounce"
-import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useSubcategoriesEnabled } from "@/hooks/usePreferenceValues"
 import { useInstances } from "@/hooks/useInstances"
@@ -229,16 +228,10 @@ const FilterSidebarComponent = ({
   const [showHiddenCategories, setShowHiddenCategories] = usePersistedShowEmptyState("categories", false)
   const [showHiddenTags, setShowHiddenTags] = usePersistedShowEmptyState("tags", false)
 
-  const scheduledDeleteOn = useExperimentalFeature("scheduledDelete")
-
   const visibleTorrentStates = useMemo(() => {
     let states = TORRENT_STATES
     if (!supportsTrackerHealth) {
       states = TORRENT_STATES.filter(state => !Object.hasOwn(TRACKER_HEALTH_DISPLAY, state.value))
-    }
-
-    if (!scheduledDeleteOn) {
-      states = states.filter(state => state.value !== SCHEDULED_DELETE_STATUS)
     }
 
     if (!selectedFilters.expr) {
@@ -246,7 +239,7 @@ const FilterSidebarComponent = ({
     }
 
     return states
-  }, [supportsTrackerHealth, scheduledDeleteOn, selectedFilters.expr])
+  }, [supportsTrackerHealth, selectedFilters.expr])
 
   const debouncedCategorySearch = useDebounce(categorySearch, 300)
   const debouncedTagSearch = useDebounce(tagSearch, 300)

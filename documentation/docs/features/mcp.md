@@ -70,10 +70,10 @@ Every tool that acts on one instance takes the instance ID from `list_instances`
 | `preview_automation` | `Automations: read` | Shows which torrents a drafted rule matches now, like Preview in the rule editor. Saves nothing. |
 | `dry_run_automation` | `Automations: run` | Runs a drafted rule once as a Dry run with any action. Saves no rule and changes no torrent. |
 | `save_automation` | `Automations: write` | Saves a new or edited rule, always as a Dry run. Editing a live rule turns it into a Dry run. Refuses any rule whose action runs an External program. |
-| `change_torrents` | `Torrents: write` | Runs the bulk changes of the torrent list, such as pause, resume, recheck, reannounce, category, tags, share limits, speed limits, and save path. Returns how many torrents changed. Has no preview step. It deletes nothing, removes no trackers, edits no tracker URL, and sets no share limit that removes torrents when it is reached. |
+| `change_torrents` | `Torrents: write` | Runs the bulk changes of the torrent list, such as pause, resume, recheck, reannounce, category, tags, share limits, speed limits, and save path. Returns how many torrents changed. Has no preview step. Cancels a Scheduled delete with `cancelScheduledDelete`. It deletes nothing, removes no trackers, edits no tracker URL, and sets no share limit that removes torrents when it is reached. |
 | `add_torrent` | `Torrents: write` | Adds magnet links and web links with category, tags, save path, and start paused options. |
 | `set_speed_limits` | `Instances: write` | Sets global download and upload limits, alternative limits, and the alternative speed switch. |
-| `delete_torrents` | `Torrents: write` | Deletes torrents when **Allow deletes** is on. Requires an expected count and a file deletion choice. |
+| `delete_torrents` | `Torrents: write` | Deletes torrents when **Allow deletes** is on. Requires an expected count and a file deletion choice. With a seeding time or a ratio, it schedules the delete instead. See [Delete later](./torrent-management.md#delete-later). |
 
 `list_automations`, `preview_automation`, `dry_run_automation` and `save_automation` also take Global rules, the rules that run on every instance. A Global rule saved through MCP is a Dry run too.
 

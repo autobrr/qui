@@ -22,7 +22,6 @@ const unscheduled = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef6
 
 function renderSheet(options: {
   torrents: ReturnType<typeof makeTorrent>[]
-  scheduledDelete: boolean
 }) {
   const actionTarget: ActionTarget = {
     kind: "ticks",
@@ -33,7 +32,6 @@ function renderSheet(options: {
   const canRunBulkActionFn: BulkActionCanRun = (id, target) => canRunBulkAction(id, target, {
     instanceId: 1,
     isSwitching: false,
-    scheduledDelete: options.scheduledDelete,
     pending: { setLocation: false, export: false },
   })
   const onPickBulkAction = vi.fn()
@@ -75,20 +73,20 @@ beforeEach(() => {
 })
 
 describe("MobileTorrentActionsSheet Cancel scheduled delete", () => {
-  it("hides Cancel scheduled delete while the Experimental feature is off", () => {
-    const { dialog } = renderSheet({ torrents: [scheduledA], scheduledDelete: false })
+  it("hides Cancel scheduled delete when no torrent has a schedule", () => {
+    const { dialog } = renderSheet({ torrents: [unscheduled] })
     expect(dialog.queryByRole("button", { name: /^Cancel scheduled delete/ })).toBeNull()
   })
 
   it("shows Cancel scheduled delete beside Delete and picks the cancel action", async () => {
-    const { dialog, onPickBulkAction } = renderSheet({ torrents: [scheduledA], scheduledDelete: true })
+    const { dialog, onPickBulkAction } = renderSheet({ torrents: [scheduledA] })
     const button = dialog.getByRole("button", { name: "Cancel scheduled delete" })
     fireEvent.click(button)
     await waitFor(() => expect(onPickBulkAction).toHaveBeenCalledWith("torrent.cancel-scheduled-delete"))
   })
 
   it("shows the count of scheduled torrents on a mixed selection", () => {
-    const { dialog } = renderSheet({ torrents: [scheduledA, unscheduled, scheduledB], scheduledDelete: true })
+    const { dialog } = renderSheet({ torrents: [scheduledA, unscheduled, scheduledB] })
     expect(dialog.getByRole("button", { name: "Cancel scheduled delete (2)" })).toBeTruthy()
   })
 })

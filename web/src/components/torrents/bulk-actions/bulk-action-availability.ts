@@ -14,7 +14,6 @@ export interface BulkActionCanRunContext {
   isSwitching: boolean
   capabilitiesByInstance?: Readonly<Record<number, InstanceCapabilities | undefined>>
   activeInstanceIds?: readonly number[]
-  scheduledDelete?: boolean
   pending: {
     setLocation: boolean
     export: boolean
@@ -107,7 +106,7 @@ export function canRunBulkAction(
       return offer.share ? CAN_RUN_BULK_ACTION : blocked("not-offered")
     }
     case "torrent.cancel-scheduled-delete":
-      return context.scheduledDelete && target.previewTorrents.some(hasScheduledDelete)
+      return target.previewTorrents.some(hasScheduledDelete)
         ? CAN_RUN_BULK_ACTION
         : blocked("not-offered")
   }

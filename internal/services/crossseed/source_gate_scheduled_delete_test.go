@@ -59,24 +59,22 @@ func TestSourceGateRefusesATorrentWithAScheduledDelete(t *testing.T) {
 	scheduledOn, other := rig.instances[0].ID, rig.instances[1].ID
 	torrent := qbt.Torrent{Hash: "5ced00000000000000000000000000000000a001", Name: "Quiet.Harbor.2025.1080p.WEB-DL.H.264-LUMA", Progress: 1, State: qbt.TorrentStateUploading, AddedOn: 100}
 
-	featureOff := testService(t, Parts{})
-	featureOn := testService(t, Parts{})
-	featureOn.SetScheduledDeletes(rig.module)
+	service := testService(t, Parts{})
+	service.SetScheduledDeletes(rig.module)
 
-	assert.Equal(t, sourcePass, featureOn.sourceGate().check(scheduledOn, &torrent, sourceFilter{}), "no schedule yet")
+	assert.Equal(t, sourcePass, service.sourceGate().check(scheduledOn, &torrent, sourceFilter{}), "no schedule yet")
 
 	rig.schedule(t, scheduledOn, torrent)
-	answer := featureOn.sourceGate().check(scheduledOn, &torrent, sourceFilter{})
+	answer := service.sourceGate().check(scheduledOn, &torrent, sourceFilter{})
 	assert.Equal(t, sourceScheduledDelete, answer)
 	assert.True(t, answer.lasting(), "a Scheduled delete is a lasting refusal")
-	assert.Equal(t, sourcePass, featureOn.sourceGate().check(other, &torrent, sourceFilter{}), "the same hash on another instance")
-	assert.Equal(t, sourcePass, featureOff.sourceGate().check(scheduledOn, &torrent, sourceFilter{}), "Experimental feature off")
+	assert.Equal(t, sourcePass, service.sourceGate().check(other, &torrent, sourceFilter{}), "the same hash on another instance")
 	addedAgain := torrent
 	addedAgain.AddedOn = 200
-	assert.Equal(t, sourcePass, featureOn.sourceGate().check(scheduledOn, &addedAgain, sourceFilter{}), "the torrent was added again with the same hash")
+	assert.Equal(t, sourcePass, service.sourceGate().check(scheduledOn, &addedAgain, sourceFilter{}), "the torrent was added again with the same hash")
 
 	rig.cancel(t, scheduledOn, torrent)
-	assert.Equal(t, sourcePass, featureOn.sourceGate().check(scheduledOn, &torrent, sourceFilter{}), "right after a cancel")
+	assert.Equal(t, sourcePass, service.sourceGate().check(scheduledOn, &torrent, sourceFilter{}), "right after a cancel")
 }
 
 func TestWebhookCheckFindsNoMatchInATorrentWithAScheduledDelete(t *testing.T) {

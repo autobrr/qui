@@ -169,7 +169,7 @@ func TestMCPChangeTorrentsOffersEveryDescribedBulkActionButTheDeletes(t *testing
 	actions := described.Paths["/api/instances/{instanceID}/torrents/bulk-action"].Post.RequestBody.Content["application/json"].Schema.Properties["action"].Enum
 	require.Contains(t, actions, "pause")
 	want := slices.DeleteFunc(slices.Clone(actions), func(action string) bool {
-		return slices.Contains([]string{"delete", "deleteWithFiles", "scheduleDelete", "cancelScheduledDelete"}, action)
+		return slices.Contains([]string{"delete", "deleteWithFiles"}, action)
 	})
 
 	rig := newTorrentListRig(t, "2.16.0")

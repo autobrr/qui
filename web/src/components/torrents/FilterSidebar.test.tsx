@@ -139,29 +139,17 @@ describe("FilterSidebar while the next instance loads", () => {
 })
 
 describe("FilterSidebar Scheduled delete status", () => {
-  const withFeatures = (experimentalFeatures: string[]) => {
-    const client = newClient()
-    client.setQueryData(["application-info"], { experimentalFeatures })
-    return client
-  }
   const counts = (scheduled: number) => ({ ...lastInstance.torrentCounts, "status:downloading": 1, "status:scheduled_delete": scheduled })
 
   it("shows the Scheduled delete entry with its count", () => {
-    render(sidebar({ torrentCounts: counts(3) }, withFeatures(["scheduledDelete"])))
+    render(sidebar({ torrentCounts: counts(3) }))
 
     const label = screen.getByText("filterSidebar.states.scheduledDelete").closest("label")
     expect(label?.textContent).toContain("3")
   })
 
   it("hides the Scheduled delete entry with the other empty entries when no torrent is scheduled", () => {
-    render(sidebar({ torrentCounts: counts(0) }, withFeatures(["scheduledDelete"])))
-
-    expect(screen.getByText("filterSidebar.states.downloading")).not.toBeNull()
-    expect(screen.queryByText("filterSidebar.states.scheduledDelete")).toBeNull()
-  })
-
-  it("renders no Scheduled delete entry while the Experimental feature is off", () => {
-    render(sidebar({ torrentCounts: counts(3) }, withFeatures([])))
+    render(sidebar({ torrentCounts: counts(0) }))
 
     expect(screen.getByText("filterSidebar.states.downloading")).not.toBeNull()
     expect(screen.queryByText("filterSidebar.states.scheduledDelete")).toBeNull()

@@ -826,17 +826,14 @@ func (app *Application) runServer() {
 	automationService.SetCrossSeedRoutes(crossSeedRoutes)
 	automationService.SetClaimedTorrents(transfers)
 	automationService.SetPendingDeleteStore(models.NewPendingDeleteStore(db))
-	var scheduledDeletes *scheduleddelete.Module
-	if experimentalFeatures.Enabled(experimental.ScheduledDelete) {
-		scheduledDeletes, err = scheduleddelete.New(context.Background(), db, crossSeedBlocklistStore)
-		if err != nil {
-			log.Fatal().Err(err).Msg("Failed to load the Scheduled deletes")
-		}
-		crossSeedService.SetScheduledDeletes(scheduledDeletes)
-		clientPool.AddSyncEventSink(scheduledDeletes)
-		automationService.SetScheduledDeletes(scheduledDeletes)
-		syncManager.SetScheduledDeletes(scheduledDeletes)
+	scheduledDeletes, err := scheduleddelete.New(context.Background(), db, crossSeedBlocklistStore)
+	if err != nil {
+		log.Fatal().Err(err).Msg("Failed to load the Scheduled deletes")
 	}
+	crossSeedService.SetScheduledDeletes(scheduledDeletes)
+	clientPool.AddSyncEventSink(scheduledDeletes)
+	automationService.SetScheduledDeletes(scheduledDeletes)
+	syncManager.SetScheduledDeletes(scheduledDeletes)
 
 	orphanScanStore := models.NewOrphanScanStore(db)
 	orphanScanService := orphanscan.NewService(orphanscan.DefaultConfig(), instanceStore, orphanScanStore, syncManager, notificationService, backendPool)

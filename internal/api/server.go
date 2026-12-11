@@ -311,9 +311,7 @@ func (s *Server) searchStreamRoute(r chi.Router, jackettHandler *handlers.Jacket
 func (s *Server) newTorrentsHandler() *handlers.TorrentsHandler {
 	torrentsHandler := handlers.NewTorrentsHandler(s.syncManager, s.jackettService, s.instanceStore, s.crossSeedService)
 	torrentsHandler.SetInstallPaths(s.config)
-	if s.experimental.Enabled(experimental.ScheduledDelete) {
-		torrentsHandler.SetScheduledDeletes(s.scheduledDeletes)
-	}
+	torrentsHandler.SetScheduledDeletes(s.scheduledDeletes)
 	return torrentsHandler
 }
 
@@ -334,7 +332,7 @@ func (s *Server) requireMCPSetting(next http.Handler) http.Handler {
 }
 
 func (s *Server) mcpHandler(api http.Handler) http.Handler {
-	return mcp.NewHandler(s.stopping, api, s.version, s.mcpCalls, s.mcpSettingsStore, s.experimental)
+	return mcp.NewHandler(s.stopping, api, s.version, s.mcpCalls, s.mcpSettingsStore)
 }
 
 func (s *Server) newProxyHandler() *proxy.Handler {

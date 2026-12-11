@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
@@ -69,6 +69,19 @@ describe("ConfirmDialog", () => {
     fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" })
 
     expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it("shows the secondary step beside Cancel, and runs it without the confirm", () => {
+    const onConfirm = vi.fn()
+    const undo = vi.fn()
+    render(<ConfirmDialog open onOpenChange={() => {}} title="Delete later?" description="It goes later." confirmLabel="Update schedule" onConfirm={onConfirm} secondary={<button type="button" onClick={undo}>Cancel scheduled delete</button>} />)
+
+    const alert = screen.getByRole("alertdialog")
+    fireEvent.click(within(alert).getByRole("button", { name: "Cancel scheduled delete" }))
+
+    expect(undo).toHaveBeenCalledOnce()
+    expect(onConfirm).not.toHaveBeenCalled()
+    expect(within(alert).getByRole("button", { name: "Cancel" })).not.toBeNull()
   })
 
   it("closes at once with closeAtOnce while the step still runs", () => {

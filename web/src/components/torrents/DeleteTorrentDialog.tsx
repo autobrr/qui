@@ -16,6 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { useTranslation } from "react-i18next"
 import type { Torrent, UnregisteredDeleteWarning } from "@/types"
 import { AlertTriangle } from "lucide-react"
+import { isDemo } from "@/lib/demo"
 import { cn } from "@/lib/utils"
 import { useIncognito } from "@/lib/incognito"
 import {
@@ -48,8 +49,8 @@ interface DeleteTorrentDialogProps {
   unregisteredWarning?: UnregisteredDeleteWarning | null
   isUnregisteredWarningLoading?: boolean
   onConfirm: () => void
-  onScheduleDelete?: (terms: DeleteLaterTerms, deleteFiles: boolean, blockCrossSeeds: boolean) => void
-  onCancelScheduledDelete?: () => void
+  onScheduleDelete: (terms: DeleteLaterTerms, deleteFiles: boolean, blockCrossSeeds: boolean) => void
+  onCancelScheduledDelete: () => void
   isAllSelected?: boolean
   previewTorrents?: Torrent[]
 }
@@ -82,9 +83,9 @@ export function DeleteTorrentDialog({
   const incognito = useIncognito()
   const hasAnyScheduled = previewTorrents.some(hasScheduledDelete)
   const allScheduled = previewTorrents.length > 0 && previewTorrents.every(hasScheduledDelete)
-  const sharedSchedule = onScheduleDelete ? sharedScheduledDelete(previewTorrents) : undefined
+  const sharedSchedule = sharedScheduledDelete(previewTorrents)
   const deleteLater = useDeleteLater(open, sharedSchedule)
-  const scheduling = onScheduleDelete !== undefined && deleteLater.later
+  const scheduling = deleteLater.later
   const useSavedScheduleChoices = scheduling && deleteLater.hasSharedSchedule
   const effectiveDeleteFiles = useSavedScheduleChoices ? deleteLater.deleteFiles : deleteFiles
   const handleDeleteFilesChange = (checked: boolean) => {
@@ -116,7 +117,7 @@ export function DeleteTorrentDialog({
     : null
 
   const scheduleDelete = () => {
-    if (!onScheduleDelete || !deleteLater.terms) return
+    if (!deleteLater.terms) return
     deleteLater.remember()
     onScheduleDelete(deleteLater.terms, effectiveDeleteFiles, effectiveBlockCrossSeeds)
   }
@@ -176,9 +177,7 @@ export function DeleteTorrentDialog({
         isLocked={isDeleteFilesLocked}
         onToggleLock={() => onToggleDeleteFilesLock(effectiveDeleteFiles)}
       />
-      {onScheduleDelete && (
-        <DeleteLaterFields state={deleteLater} ratioMayNeverFire={ratioMayNeverFire} replacedNotice={replacedNotice} />
-      )}
+      {!isDemo && <DeleteLaterFields state={deleteLater} ratioMayNeverFire={ratioMayNeverFire} replacedNotice={replacedNotice} />}
       {crossSeedWarning && (
         <CrossSeedWarning
           affectedTorrents={crossSeedWarning.affectedTorrents}
@@ -221,7 +220,7 @@ export function DeleteTorrentDialog({
       onConfirm={confirm.onConfirm}
       reversible={scheduling}
       confirmDisabled={confirm.disabled}
-      secondary={onCancelScheduledDelete && hasAnyScheduled ? (
+      secondary={hasAnyScheduled ? (
         <Button
           type="button"
           variant="secondary"

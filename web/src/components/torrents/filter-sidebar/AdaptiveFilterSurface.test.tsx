@@ -36,15 +36,12 @@ function renderAdaptiveSurface({
   variant = "compact",
   settingsSettled = true,
   counts = baseCounts,
-  experimentalFeatures = [],
 }: {
   variant?: "compact" | "rail"
   settingsSettled?: boolean
   counts?: Record<string, number>
-  experimentalFeatures?: string[]
 } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  client.setQueryData(["application-info"], { experimentalFeatures })
   const onFilterChange = vi.fn<(filters: TorrentFilters) => void>()
   const railRef = { current: null }
   const result = render(
@@ -276,20 +273,13 @@ describe("AdaptiveFilterSurface Scheduled delete status", () => {
   const scheduledCounts = { ...baseCounts, "status:scheduled_delete": 3 }
 
   it.each(["compact", "rail"] as const)("shows the Scheduled delete entry with its count in the %s view", (variant) => {
-    renderAdaptiveSurface({ variant, counts: scheduledCounts, experimentalFeatures: ["scheduledDelete"] })
+    renderAdaptiveSurface({ variant, counts: scheduledCounts })
 
     expect(screen.getByRole("button", { name: "Scheduled delete (3)" })).not.toBeNull()
   })
 
   it.each(["compact", "rail"] as const)("hides the Scheduled delete entry in the %s view when no torrent is scheduled", (variant) => {
-    renderAdaptiveSurface({ variant, counts: { ...baseCounts, "status:scheduled_delete": 0 }, experimentalFeatures: ["scheduledDelete"] })
-
-    expect(screen.getByRole("button", { name: "Downloading (2)" })).not.toBeNull()
-    expect(screen.queryByRole("button", { name: /Scheduled delete/ })).toBeNull()
-  })
-
-  it.each(["compact", "rail"] as const)("renders no Scheduled delete entry in the %s view while the Experimental feature is off", (variant) => {
-    renderAdaptiveSurface({ variant, counts: scheduledCounts })
+    renderAdaptiveSurface({ variant, counts: { ...baseCounts, "status:scheduled_delete": 0 } })
 
     expect(screen.getByRole("button", { name: "Downloading (2)" })).not.toBeNull()
     expect(screen.queryByRole("button", { name: /Scheduled delete/ })).toBeNull()
