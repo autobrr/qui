@@ -170,6 +170,7 @@ export function usePathAutocomplete(
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      e.preventDefault();
       e.stopPropagation();
       setHighlightedIndex(-1);
       setDismissed(true);
