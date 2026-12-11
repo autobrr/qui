@@ -53,7 +53,7 @@ A reset gives a command back its default keys. A default key that you removed co
 A torrent action runs on the selected torrents of the torrent list, the same as its entry in the right-click menu. A key opens the same dialog as the menu, so **Delete** always asks before it deletes, and **Force Recheck** asks when more than one torrent is selected.
 
 - With no torrent selected, the key does nothing.
-- **Rename Torrent** needs exactly one selected torrent.
+- **Rename Torrent** needs exactly one selected torrent, on the page of one instance.
 - In **Select all** mode, the key acts on the same torrents as the bar above the list, without the ones you left out.
 - On a phone, a key acts on the selected cards, or on the card that you swiped open.
 
