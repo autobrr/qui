@@ -15,7 +15,7 @@ import { shortcutSettingKey } from "@/lib/shortcuts/effective-set"
 import { attachShortcutListener, isCommandRegisteredForTests, resetShortcutListenerForTests } from "@/lib/shortcuts/listener"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react"
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { makeTorrent } from "@/test/mockTorrent"
 import { makeFilters } from "@/test/mockFilters"
@@ -23,6 +23,7 @@ import type { InstanceCapabilities } from "@/types"
 
 const scenario = vi.hoisted(() => ({
   showsPreviousScope: false,
+  totalCount: 3,
   capabilities: undefined as InstanceCapabilities | undefined,
 }))
 
@@ -31,12 +32,12 @@ const HASH_B = "1234567890abcdef1234567890abcdef12345678"
 const HASH_C = "fedcba9876543210fedcba9876543210fedcba98"
 
 const torrents = [
-  makeTorrent({ hash: HASH_A, name: "Alpha Release", state: "downloading", progress: 0.5 }),
+  makeTorrent({ hash: HASH_A, name: "Alpha", content_path: "/downloads/Alpha", state: "downloading", progress: 0.5 }),
   makeTorrent({
-    hash: HASH_B, name: "Bravo Release", state: "uploading", progress: 1,
+    hash: HASH_B, name: "Bravo", content_path: "/downloads/Bravo", state: "uploading", progress: 1,
     scheduled_delete: { seeding_time_seconds: 3 * 86400, ratio: 2, delete_files: false },
   }),
-  makeTorrent({ hash: HASH_C, name: "Charlie Release", state: "stalledUP", progress: 1, seq_dl: true }),
+  makeTorrent({ hash: HASH_C, name: "Charlie", state: "stalledUP", progress: 1, seq_dl: true }),
 ]
 
 vi.mock("react-i18next", async (importOriginal) => {
@@ -111,7 +112,7 @@ vi.mock("@/hooks/useTorrentsList", () => {
     useTorrentsList: () => {
       result ??= {
         torrents,
-        totalCount: torrents.length,
+        get totalCount() { return scenario.totalCount },
         stats: { total: torrents.length, downloading: 1, seeding: 2, paused: 0, error: 0, totalDownloadSpeed: 0, totalUploadSpeed: 0, totalDownloadData: 0, totalUploadData: 0, totalSize: 0 },
         counts: { status: {}, categories: {}, tags: {}, trackers: {} },
         categories: {},
@@ -143,7 +144,7 @@ vi.mock("@/hooks/useTorrentsList", () => {
   }
 })
 
-function renderTable() {
+function renderTable(props: Partial<ComponentProps<typeof TorrentTableOptimized>> = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
@@ -156,14 +157,18 @@ function renderTable() {
       </TooltipProvider>
     </QueryClientProvider>
   )
-  return render(<TorrentTableOptimized instanceId={1} filters={makeFilters()} />, { wrapper })
+  return render(<TorrentTableOptimized instanceId={1} filters={makeFilters()} {...props} />, { wrapper })
 }
 
-function press(init: KeyboardEventInit, target: EventTarget = document.body): KeyboardEvent {
-  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })
-  act(() => {
-    target.dispatchEvent(event)
-  })
+function bind(command: string, key: string) {
+  writeClientSetting(shortcutSettingKey(command), { added: [key], removed: [] })
+}
+
+function press(key: string, target: EventTarget = document.body): KeyboardEvent {
+  const code = key.length === 1 ? `Key${key.toUpperCase()}` : key
+  const shiftKey = /^[A-Z]$/.test(key)
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, code, shiftKey })
+  act(() => { target.dispatchEvent(event) })
   return event
 }
 
@@ -171,6 +176,13 @@ function tick(container: HTMLElement, ...names: string[]) {
   for (const name of names) {
     fireEvent.click(within(container).getByText(name), { ctrlKey: true })
   }
+}
+
+function stubClipboard() {
+  const writeText = vi.fn(async () => {})
+  vi.stubGlobal("isSecureContext", true)
+  vi.stubGlobal("navigator", { userAgent: navigator.userAgent, platform: navigator.platform, clipboard: { writeText } })
+  return writeText
 }
 
 function dialogTitle() {
@@ -193,6 +205,7 @@ beforeEach(() => {
   localStorage.clear()
   _resetClientSettingsForTests()
   seedAndMarkReady({})
+  scenario.totalCount = torrents.length
   scenario.showsPreviousScope = false
   scenario.capabilities = undefined
   detachListener = attachShortcutListener({ getPlatform: () => "other", getOnTorrentList: () => true })
@@ -206,7 +219,7 @@ afterEach(() => {
 })
 
 describe("torrent action Shortcuts on the torrent list", () => {
-  it("registers an owner for every torrent action Command while the list shows, and drops it after", () => {
+  it("owns every torrent action only while the list is mounted", () => {
     const view = renderTable()
     for (const command of TORRENT_ACTION_COMMANDS) {
       expect(isCommandRegisteredForTests(command.id), command.id).toBe(true)
@@ -217,35 +230,124 @@ describe("torrent action Shortcuts on the torrent list", () => {
     }
   })
 
+  it.each([
+    ["torrent.copy-name", "Alpha\nBravo"],
+    ["torrent.copy-hash", `${HASH_A}\n${HASH_B}`],
+    ["torrent.copy-full-path", "/downloads/Alpha\n/downloads/Bravo"],
+  ] as const)("copies the ticked rows immediately on %s without fetching", (id, expected) => {
+    const clipboard = stubClipboard()
+    bind(id, "c")
+    const { container } = renderTable()
+    expect(press("c").defaultPrevented).toBe(true)
+    expect(clipboard).not.toHaveBeenCalled()
+    tick(container, "Alpha", "Bravo")
+    press("c")
+    expect(clipboard).toHaveBeenCalledWith(expected)
+    expect(api.getTorrentField).not.toHaveBeenCalled()
+  })
+
+  it("copies hashes past the loaded rows with the same Exclusions as the menu", async () => {
+    const clipboard = stubClipboard()
+    bind("torrent.copy-hash", "h")
+    scenario.totalCount = 4
+    const values = [HASH_A, HASH_C, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+    vi.mocked(api.getTorrentField).mockResolvedValueOnce({ values, total: values.length })
+    const { container } = renderTable()
+    fireEvent.click(container.querySelectorAll("[role=checkbox]")[0])
+    tick(container, "Bravo")
+    press("h")
+    await waitFor(() => expect(clipboard).toHaveBeenCalledWith(values.join("\n")))
+    expect(api.getTorrentField).toHaveBeenCalledExactlyOnceWith(1, "hash", expect.objectContaining({ excludeHashes: [HASH_B] }))
+  })
+
+  it("copies the magnet link for the ticked torrent with one field request", async () => {
+    const clipboard = stubClipboard()
+    bind("torrent.copy-magnet-link", "m")
+    const link = `magnet:?xt=urn:btih:${HASH_B}`
+    vi.mocked(api.getTorrentField).mockResolvedValueOnce({ values: [link], total: 1 })
+    const { container } = renderTable()
+    tick(container, "Bravo")
+    press("m")
+    await waitFor(() => expect(clipboard).toHaveBeenCalledWith(link))
+    expect(api.getTorrentField).toHaveBeenCalledExactlyOnceWith(1, "magnet_uri", { hashes: [HASH_B] })
+  })
+
+  describe.each([
+    ["torrent.view-details", "contextMenu.viewDetails", "onTorrentSelect"],
+    ["torrent.search-cross-seeds", "contextMenu.searchCrossSeeds", "onCrossSeedSearch"],
+    ["torrent.manual-cross-seed", "contextMenu.manualCrossSeed", "onManualCrossSeed"],
+  ] as const)("%s", (id, label, handler) => {
+    it("needs one tick by key", () => {
+      bind(id, "v")
+      const open = vi.fn()
+      const { container } = renderTable({ canCrossSeedSearch: true, [handler]: open })
+      tick(container, "Bravo", "Charlie")
+      expect(press("v").defaultPrevented).toBe(true)
+      expect(open).not.toHaveBeenCalled()
+      tick(container, "Charlie")
+      press("v")
+      expect(open).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hash: HASH_B }))
+    })
+
+    it("uses the right-clicked row with three ticks", async () => {
+      const open = vi.fn()
+      const { container, findByText } = renderTable({ canCrossSeedSearch: true, [handler]: open })
+      tick(container, "Alpha", "Bravo", "Charlie")
+      fireEvent.contextMenu(within(container).getByText("Charlie"))
+      const item = { selector: "[role=menuitem]" }
+      if (id !== "torrent.view-details") {
+        fireEvent.keyDown(await findByText("contextMenu.crossSeed", item), { key: "ArrowRight" })
+      }
+      fireEvent.click(await findByText(label, item))
+      expect(open).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hash: HASH_C }))
+    })
+  })
+
+  it("filters by local matches only with one tick", async () => {
+    bind("torrent.filter-cross-seeds", "f")
+    const onFilterChange = vi.fn()
+    vi.mocked(api.getLocalCrossSeedMatches).mockResolvedValueOnce([{
+      ...torrents[2], instanceId: 1, instanceName: "Local", savePath: "", contentPath: "", matchType: "name",
+    }])
+    const { container } = renderTable({ onFilterChange })
+    tick(container, "Alpha", "Bravo")
+    press("f")
+    expect(api.getLocalCrossSeedMatches).not.toHaveBeenCalled()
+    tick(container, "Alpha")
+    press("f")
+    await waitFor(() => expect(onFilterChange).toHaveBeenCalledWith(expect.objectContaining({ expr: `Hash == "${HASH_C}" || Hash == "${HASH_B}"` })))
+    expect(api.getLocalCrossSeedMatches).toHaveBeenCalledExactlyOnceWith(1, HASH_B)
+  })
+
   it("opens the delete dialog on Delete and on Backspace with one torrent ticked", async () => {
     const { container } = renderTable()
-    tick(container, "Alpha Release")
+    tick(container, "Alpha")
 
-    expect(press({ key: "Delete", code: "Delete" }).defaultPrevented).toBe(true)
+    expect(press("Delete").defaultPrevented).toBe(true)
     await waitFor(() => expect(dialogTitle()).not.toBeNull())
     const deleteTitle = dialogTitle()
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
     await waitFor(() => expect(dialogTitle()).toBeNull())
 
-    expect(press({ key: "Backspace", code: "Backspace" }).defaultPrevented).toBe(true)
+    expect(press("Backspace").defaultPrevented).toBe(true)
     await waitFor(() => expect(dialogTitle()).toBe(deleteTitle))
     expect(api.bulkAction).not.toHaveBeenCalled()
   })
 
   it("pauses the ticked torrents on a stored key, and the key types in a text field", async () => {
-    writeClientSetting(shortcutSettingKey("torrent.pause"), { added: ["p"], removed: [] })
+    bind("torrent.pause", "p")
     const { container } = renderTable()
-    tick(container, "Alpha Release", "Bravo Release", "Charlie Release")
+    tick(container, "Alpha", "Bravo", "Charlie")
 
     const field = document.createElement("input")
     document.body.appendChild(field)
     field.focus()
-    expect(press({ key: "p", code: "KeyP" }, field).defaultPrevented).toBe(false)
-    expect(press({ key: "Backspace", code: "Backspace" }, field).defaultPrevented).toBe(false)
+    expect(press("p", field).defaultPrevented).toBe(false)
+    expect(press("Backspace", field).defaultPrevented).toBe(false)
     expect(api.bulkAction).not.toHaveBeenCalled()
     field.remove()
 
-    expect(press({ key: "p", code: "KeyP" }).defaultPrevented).toBe(true)
+    expect(press("p").defaultPrevented).toBe(true)
     await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(1))
     expect(bulkActionBodies()[0]).toMatchObject({ action: "pause", hashes: [HASH_A, HASH_B, HASH_C] })
     expect(dialogTitle()).toBeNull()
@@ -253,127 +355,127 @@ describe("torrent action Shortcuts on the torrent list", () => {
 
   it("opens Rename on F2 with one torrent ticked and does nothing with three", async () => {
     const view = renderTable()
-    tick(view.container, "Alpha Release", "Bravo Release", "Charlie Release")
-    expect(press({ key: "F2", code: "F2" }).defaultPrevented).toBe(true)
+    tick(view.container, "Alpha", "Bravo", "Charlie")
+    expect(press("F2").defaultPrevented).toBe(true)
     expect(dialogTitle()).toBeNull()
 
-    tick(view.container, "Bravo Release", "Charlie Release")
-    expect(press({ key: "F2", code: "F2" }).defaultPrevented).toBe(true)
+    tick(view.container, "Bravo", "Charlie")
+    expect(press("F2").defaultPrevented).toBe(true)
     await waitFor(() => expect(dialogTitle()).not.toBeNull())
     expect(api.renameTorrent).not.toHaveBeenCalled()
   })
 
   it("asks before Recheck by key when more than one torrent is ticked, as the menu does", async () => {
-    writeClientSetting(shortcutSettingKey("torrent.recheck"), { added: ["r"], removed: [] })
+    bind("torrent.recheck", "r")
     const { container } = renderTable()
-    tick(container, "Alpha Release")
-    press({ key: "r", code: "KeyR" })
+    tick(container, "Alpha")
+    press("r")
     await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(1))
     expect(bulkActionBodies()[0]).toMatchObject({ action: "recheck", hashes: [HASH_A] })
     expect(dialogTitle()).toBeNull()
 
-    tick(container, "Bravo Release")
-    press({ key: "r", code: "KeyR" })
+    tick(container, "Bravo")
+    press("r")
     await waitFor(() => expect(dialogTitle()).not.toBeNull())
     expect(api.bulkAction).toHaveBeenCalledTimes(1)
   })
 
   it("leaves the Exclusions out in Select all mode", async () => {
-    writeClientSetting(shortcutSettingKey("torrent.pause"), { added: ["p"], removed: [] })
+    bind("torrent.pause", "p")
     const { container } = renderTable()
     fireEvent.click(container.querySelectorAll("[role=\"checkbox\"]")[0])
-    tick(container, "Bravo Release")
+    tick(container, "Bravo")
 
-    press({ key: "p", code: "KeyP" })
+    press("p")
     await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(1))
     expect(bulkActionBodies()[0]).toMatchObject({ action: "pause", selectAll: true, excludeHashes: [HASH_B] })
   })
 
-  it("swallows a torrent action key with nothing ticked and during a switch, and runs nothing", async () => {
-    writeClientSetting(shortcutSettingKey("torrent.pause"), { added: ["p"], removed: [] })
+  it("swallows keys with no ticks and during a switch", async () => {
+    bind("torrent.pause", "p")
     const view = renderTable()
-    expect(press({ key: "p", code: "KeyP" }).defaultPrevented).toBe(true)
-    expect(press({ key: "Delete", code: "Delete" }).defaultPrevented).toBe(true)
+    expect(press("p").defaultPrevented).toBe(true)
+    expect(press("Delete").defaultPrevented).toBe(true)
 
-    tick(view.container, "Alpha Release")
+    tick(view.container, "Alpha")
     scenario.showsPreviousScope = true
     view.rerender(<TorrentTableOptimized instanceId={1} filters={makeFilters({ status: ["completed"] })} />)
-    expect(press({ key: "p", code: "KeyP" }).defaultPrevented).toBe(true)
-    expect(press({ key: "Delete", code: "Delete" }).defaultPrevented).toBe(true)
+    expect(press("p").defaultPrevented).toBe(true)
+    expect(press("Delete").defaultPrevented).toBe(true)
 
     await settle()
     expect(api.bulkAction).not.toHaveBeenCalled()
     expect(dialogTitle()).toBeNull()
   })
 
-  it("runs Sequential download on and off by key only on torrents that it changes", async () => {
-    writeClientSetting(shortcutSettingKey("torrent.sequential-download-on"), { added: ["s"], removed: [] })
-    writeClientSetting(shortcutSettingKey("torrent.sequential-download-off"), { added: ["shift+s"], removed: [] })
+  it("toggles Sequential download only when it would change", async () => {
+    bind("torrent.sequential-download-on", "s")
+    bind("torrent.sequential-download-off", "shift+s")
     const { container } = renderTable()
-    tick(container, "Charlie Release")
+    tick(container, "Charlie")
 
-    expect(press({ key: "s", code: "KeyS" }).defaultPrevented).toBe(true)
+    expect(press("s").defaultPrevented).toBe(true)
     await settle()
     expect(api.bulkAction).not.toHaveBeenCalled()
 
-    press({ key: "S", code: "KeyS", shiftKey: true })
+    press("S")
     await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(1))
     expect(bulkActionBodies()[0]).toMatchObject({ action: "toggleSequentialDownload", enable: false, hashes: [HASH_C] })
 
-    tick(container, "Alpha Release")
-    press({ key: "s", code: "KeyS" })
+    tick(container, "Alpha")
+    press("s")
     await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(2))
     expect(bulkActionBodies()[1]).toMatchObject({ action: "toggleSequentialDownload", enable: true })
   })
 
-  it("cancels the scheduled delete of the ticked torrents by key, and does nothing when none has one", async () => {
-    writeClientSetting(shortcutSettingKey("torrent.cancel-scheduled-delete"), { added: ["x"], removed: [] })
+  it("cancels only scheduled deletes on ticked torrents", async () => {
+    bind("torrent.cancel-scheduled-delete", "x")
     const { container } = renderTable()
-    tick(container, "Alpha Release")
+    tick(container, "Alpha")
 
-    expect(press({ key: "x", code: "KeyX" }).defaultPrevented).toBe(true)
+    expect(press("x").defaultPrevented).toBe(true)
     await settle()
     expect(api.bulkAction).not.toHaveBeenCalled()
 
-    tick(container, "Bravo Release")
-    press({ key: "x", code: "KeyX" })
+    tick(container, "Bravo")
+    press("x")
     await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(1))
     expect(bulkActionBodies()[0]).toMatchObject({ action: "cancelScheduledDelete", hashes: [HASH_B], selectAll: false })
   })
 
   it("swallows Export by key while an export runs", async () => {
-    writeClientSetting(shortcutSettingKey("torrent.export"), { added: ["e"], removed: [] })
+    bind("torrent.export", "e")
     scenario.capabilities = { supportsTorrentExport: true } as InstanceCapabilities
     let finishExport = () => {}
     vi.mocked(api.exportTorrent).mockReturnValueOnce(new Promise((resolve) => {
       finishExport = () => resolve({ blob: new Blob(), filename: "built.torrent" })
     }))
     const { container } = renderTable()
-    tick(container, "Alpha Release")
+    tick(container, "Alpha")
 
-    press({ key: "e", code: "KeyE" })
+    press("e")
     await waitFor(() => expect(api.exportTorrent).toHaveBeenCalledTimes(1))
-    expect(press({ key: "e", code: "KeyE" }).defaultPrevented).toBe(true)
+    expect(press("e").defaultPrevented).toBe(true)
     await settle()
     expect(api.exportTorrent).toHaveBeenCalledTimes(1)
     await act(async () => finishExport())
   })
 
   it("swallows Set comment by key on an instance that does not offer it", async () => {
-    writeClientSetting(shortcutSettingKey("torrent.set-comment"), { added: ["c"], removed: [] })
+    bind("torrent.set-comment", "c")
     scenario.capabilities = { supportsSetComment: false } as InstanceCapabilities
     const { container } = renderTable()
-    tick(container, "Alpha Release")
+    tick(container, "Alpha")
 
-    expect(press({ key: "c", code: "KeyC" }).defaultPrevented).toBe(true)
+    expect(press("c").defaultPrevented).toBe(true)
     await settle()
     expect(dialogTitle()).toBeNull()
   })
 
   it("runs no torrent action while focus is inside the details panel or a dialog is open", async () => {
-    writeClientSetting(shortcutSettingKey("torrent.pause"), { added: ["p"], removed: [] })
+    bind("torrent.pause", "p")
     const { container } = renderTable()
-    tick(container, "Alpha Release")
+    tick(container, "Alpha")
 
     const panel = document.createElement("div")
     panel.setAttribute("data-torrent-details-panel", "")
@@ -381,24 +483,24 @@ describe("torrent action Shortcuts on the torrent list", () => {
     panel.appendChild(tabButton)
     document.body.appendChild(panel)
     tabButton.focus()
-    expect(press({ key: "p", code: "KeyP" }, tabButton).defaultPrevented).toBe(false)
-    expect(press({ key: "Delete", code: "Delete" }, tabButton).defaultPrevented).toBe(false)
+    expect(press("p", tabButton).defaultPrevented).toBe(false)
+    expect(press("Delete", tabButton).defaultPrevented).toBe(false)
     panel.remove()
 
-    press({ key: "Delete", code: "Delete" })
+    press("Delete")
     await waitFor(() => expect(dialogTitle()).not.toBeNull())
-    expect(press({ key: "p", code: "KeyP" }).defaultPrevented).toBe(false)
+    expect(press("p").defaultPrevented).toBe(false)
     expect(api.bulkAction).not.toHaveBeenCalled()
   })
 
   it("leaves Backspace alone after the user removes it from Delete, and keeps Delete", async () => {
     writeClientSetting(shortcutSettingKey("torrent.delete"), { added: [], removed: ["backspace"] })
     const { container } = renderTable()
-    tick(container, "Alpha Release")
+    tick(container, "Alpha")
 
-    expect(press({ key: "Backspace", code: "Backspace" }).defaultPrevented).toBe(false)
+    expect(press("Backspace").defaultPrevented).toBe(false)
     expect(dialogTitle()).toBeNull()
-    expect(press({ key: "Delete", code: "Delete" }).defaultPrevented).toBe(true)
+    expect(press("Delete").defaultPrevented).toBe(true)
     await waitFor(() => expect(dialogTitle()).not.toBeNull())
   })
 })

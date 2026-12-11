@@ -13,6 +13,7 @@ import { _resetClientSettingsForTests, markClientSettingsUnavailable } from "@/l
 import type { BulkActionCanRun } from "@/lib/bulk-actions"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import { makeTorrent } from "@/test/mockTorrent"
+import { useTorrentEntryCommands } from "../useTorrentEntryCommands"
 import { MobileTorrentActionsSheet } from "./MobileTorrentActionsSheet"
 
 const schedule = { seeding_time_seconds: 7 * 86400, ratio: 1, delete_files: false }
@@ -37,6 +38,10 @@ function renderSheet(options: {
   const onPickBulkAction = vi.fn()
   const onOpenChange = vi.fn()
   function Harness() {
+    const commandsFor = useTorrentEntryCommands({
+      instanceId: 1, actionTarget,
+      listFacts: { isSwitching: false, isCrossInstance: false, sortField: "name", sortOrder: "asc" },
+    })
     const [open, setOpen] = useState(true)
     return (
       <MobileTorrentActionsSheet
@@ -50,15 +55,9 @@ function renderSheet(options: {
         isAllSelected={false}
         effectiveSelectionCount={options.torrents.length}
         selectedTorrents={options.torrents}
-        singleSelectedTorrent={options.torrents.length === 1 ? options.torrents[0] : null}
         stateUnknownForSelection={false}
-        canFilterCrossSeeds={false}
-        isFilteringCrossSeeds={false}
-        onFilterCrossSeeds={() => {}}
-        canCrossSeedSearch={false}
-        isCrossSeedSearching={false}
+        entries={commandsFor()}
         onPickBulkAction={onPickBulkAction}
-        instanceId={1}
       />
     )
   }

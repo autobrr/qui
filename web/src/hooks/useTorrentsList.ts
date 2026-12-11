@@ -649,6 +649,7 @@ export function useTorrentsList(
     [shownRows, pendingEdits, instanceId]
   )
 
+  const nextPage = lastProcessedPage + 1
   const loadMore = () => {
     const now = Date.now()
 
@@ -669,7 +670,6 @@ export function useTorrentsList(
       return
     }
 
-    const nextPage = currentPage + 1
     if (requestedPageRef.current >= nextPage) {
       return
     }
@@ -709,6 +709,7 @@ export function useTorrentsList(
     isFetching: effectiveIsFetching,
     isLoadingMore,
     hasLoadedAll,
+    nextPage,
     loadMore,
     isCrossInstance: data?.isCrossInstance ?? useCrossInstanceEndpoint,
     isCrossSeedFiltering,

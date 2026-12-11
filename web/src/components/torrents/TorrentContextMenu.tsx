@@ -13,7 +13,6 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger
 } from "@/components/ui/context-menu"
-import { useCrossSeedFilter } from "@/hooks/useCrossSeedFilter"
 import { crossSeedAnalysisQueryOptions } from "@/hooks/useCrossSeedSearch"
 import { prefetchTorrentContextMenu } from "@/hooks/torrent-table/prefetchContextMenu"
 import { isBulkActionOffered, type BulkActionCanRun, type BulkActionId, type BulkActionPick } from "@/lib/bulk-actions"
@@ -21,7 +20,7 @@ import { queryClient } from "@/lib/query-client"
 import { hasScheduledDelete, scheduledDeleteCountSuffix } from "@/lib/scheduled-delete"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import { getToggleSelectionState } from "@/lib/torrent-utils"
-import type { Torrent, TorrentFilters } from "@/types"
+import type { Torrent } from "@/types"
 import {
   ArrowRightLeft,
   Blocks,
@@ -56,7 +55,7 @@ import { CategorySubmenu } from "./CategorySubmenu"
 import { ExternalProgramsSubmenu } from "./ExternalProgramsSubmenu"
 import { QueueSubmenu } from "./QueueSubmenu"
 import { prefetchShareSettings } from "./share-prefetch"
-import { useTorrentCopyActions, type FetchTorrentField } from "./useTorrentCopyActions"
+import type { TorrentEntries } from "./useTorrentEntryCommands"
 
 const STOPPED_STATE = /^(paused|stopped)(DL|UP)$/
 const FAULT_STATE = /^(error|missingFiles)$/
@@ -77,16 +76,10 @@ export interface TorrentContextMenuProps {
   torrent: Torrent | null
   isSelected: boolean
   actionTarget: ActionTarget
-  onTorrentSelect?: (torrent: Torrent | null) => void
+  commandsFor: (row: Torrent) => TorrentEntries
   onPick: (pick: BulkActionPick) => void
   onWarm?: (action: BulkWarmAction) => void
   canRun: BulkActionCanRun
-  canCrossSeedSearch?: boolean
-  onCrossSeedSearch?: (torrent: Torrent) => void
-  isCrossSeedSearching?: boolean
-  onManualCrossSeed?: (torrent: Torrent) => void
-  onFilterChange?: (filters: TorrentFilters) => void
-  onFetchTorrentField?: FetchTorrentField
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }
@@ -103,16 +96,10 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
   torrent,
   isSelected,
   actionTarget,
-  onTorrentSelect,
+  commandsFor,
   onPick,
   onWarm,
   canRun,
-  canCrossSeedSearch = false,
-  onCrossSeedSearch,
-  isCrossSeedSearching = false,
-  onManualCrossSeed,
-  onFilterChange,
-  onFetchTorrentField,
 }: TorrentContextMenuBodyProps) {
   const { t } = useTranslation("torrents")
 
@@ -129,22 +116,13 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
   const count = useSelection ? effectiveSelectionCount : 1
   const mixedLabel = count > 1 ? `${t("contextMenu.mixed")} (${count})` : t("contextMenu.mixed")
 
-  const { isFilteringCrossSeeds, filterCrossSeeds } = useCrossSeedFilter({
-    instanceId: _instanceId,
-    onFilterChange,
-  })
-
-  const handleFilterCrossSeeds = useCallback(() => {
-    filterCrossSeeds(torrents)
-  }, [filterCrossSeeds, torrents])
-
-  const { copyNames: handleCopyNames, copyHashes: handleCopyHashes, copyFullPaths: handleCopyFullPaths, copyMagnetLinks: handleCopyMagnetLinks } = useTorrentCopyActions({
-    instanceId: _instanceId,
-    torrents,
-    isAllSelected,
-    count: effectiveSelectionCount,
-    onFetchTorrentField,
-  })
+  const entries = commandsFor(torrent)
+  const details = entries["torrent.view-details"]
+  const search = entries["torrent.search-cross-seeds"]
+  const manual = entries["torrent.manual-cross-seed"]
+  const filter = entries["torrent.filter-cross-seeds"]
+  const incomplete = !manual.availability.canRun && manual.availability.reason === "incomplete"
+  const filtering = !filter.availability.canRun && filter.availability.reason === "pending"
 
   const stateUnknownForSelection = isAllSelected && torrents.length < effectiveSelectionCount
 
@@ -180,8 +158,24 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
   const scheduledCount = torrents.filter(hasScheduledDelete).length
   const countSuffix = count > 1 ? ` (${count})` : ""
   const runState = selectionRunState(torrents, stateUnknownForSelection)
-  const canFilterCrossSeeds = Boolean(onFilterChange) && supportsInstanceScopedActions
-  const showsCrossSeed = canCrossSeedSearch || Boolean(onManualCrossSeed) || canFilterCrossSeeds
+  const showsCrossSeed = [search, manual, filter].some(command => isBulkActionOffered(command.availability))
+
+  const copyItems = (
+    <>
+      <ContextMenuItem onClick={entries["torrent.copy-name"].run} disabled={!entries["torrent.copy-name"].canRun()}>
+        {t("contextMenu.copyName")}
+      </ContextMenuItem>
+      <ContextMenuItem onClick={entries["torrent.copy-hash"].run} disabled={!entries["torrent.copy-hash"].canRun()}>
+        {t("contextMenu.copyHash")}
+      </ContextMenuItem>
+      <ContextMenuItem onClick={entries["torrent.copy-full-path"].run} disabled={!entries["torrent.copy-full-path"].canRun()}>
+        {t("contextMenu.copyFullPath")}
+      </ContextMenuItem>
+      <ContextMenuItem onClick={entries["torrent.copy-magnet-link"].run} disabled={!entries["torrent.copy-magnet-link"].canRun()}>
+        {t("contextMenu.copyMagnetLink")}
+      </ContextMenuItem>
+    </>
+  )
 
   return (
     <ContextMenuContent
@@ -189,31 +183,12 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
       collisionPadding={10}
       className="ml-2"
     >
-      {readOnly ? (
+      <ContextMenuItem onClick={details.run} disabled={!details.canRun()}>
+        {t("contextMenu.viewDetails")}
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      {readOnly ? copyItems : (
         <>
-          <ContextMenuItem onClick={() => onTorrentSelect?.(torrent)}>
-            {t("contextMenu.viewDetails")}
-          </ContextMenuItem>
-          <ContextMenuSeparator />
-          <ContextMenuItem onClick={handleCopyNames}>
-            {t("contextMenu.copyName")}
-          </ContextMenuItem>
-          <ContextMenuItem onClick={handleCopyHashes}>
-            {t("contextMenu.copyHash")}
-          </ContextMenuItem>
-          <ContextMenuItem onClick={handleCopyFullPaths}>
-            {t("contextMenu.copyFullPath")}
-          </ContextMenuItem>
-          <ContextMenuItem onClick={handleCopyMagnetLinks}>
-            {t("contextMenu.copyMagnetLink")}
-          </ContextMenuItem>
-        </>
-      ) : (
-        <>
-          <ContextMenuItem onClick={() => onTorrentSelect?.(torrent)}>
-            {t("contextMenu.viewDetails")}
-          </ContextMenuItem>
-          <ContextMenuSeparator />
           {runState !== "running" && (
             <ContextMenuItem
               onClick={() => onPick("torrent.resume")}
@@ -330,32 +305,32 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
                 {t("contextMenu.crossSeed")}
               </ContextMenuSubTrigger>
               <ContextMenuSubContent>
-                {canCrossSeedSearch && (
+                {isBulkActionOffered(search.availability) && (
                   <ContextMenuItem
-                    onClick={() => onCrossSeedSearch?.(torrent)}
+                    onClick={search.run}
                     onPointerEnter={prefetchCrossSeedAnalysis}
                     onFocus={prefetchCrossSeedAnalysis}
-                    disabled={isCrossSeedSearching}
+                    disabled={!search.canRun()}
                   >
                     <Search className="mr-2 h-4 w-4" />
                     {t("contextMenu.searchCrossSeeds")}
                   </ContextMenuItem>
                 )}
-                {onManualCrossSeed && (
+                {isBulkActionOffered(manual.availability) && (
                   <ContextMenuItem
-                    onClick={() => onManualCrossSeed(torrent)}
-                    disabled={torrent.progress < 1}
+                    onClick={manual.run}
+                    disabled={!manual.canRun()}
                   >
                     <FileUp className="mr-2 h-4 w-4" />
-                    {torrent.progress < 1 ? (
+                    {incomplete ? (
                       <span className="text-muted-foreground">{t("contextMenu.manualCrossSeedIncomplete")}</span>
                     ) : t("contextMenu.manualCrossSeed")}
                   </ContextMenuItem>
                 )}
-                {canFilterCrossSeeds && (
+                {isBulkActionOffered(filter.availability) && (
                   <ContextMenuItem
-                    onClick={handleFilterCrossSeeds}
-                    disabled={isFilteringCrossSeeds || count > 1}
+                    onClick={filter.run}
+                    disabled={!filter.canRun()}
                   >
                     <GitBranch className="mr-2 h-4 w-4" />
                     {count > 1 ? (
@@ -363,7 +338,7 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
                     ) : (
                       <>{t("contextMenu.filterCrossSeeds")}</>
                     )}
-                    {isFilteringCrossSeeds && <span className="ml-1 text-xs text-muted-foreground">...</span>}
+                    {filtering && <span className="ml-1 text-xs text-muted-foreground">...</span>}
                   </ContextMenuItem>
                 )}
               </ContextMenuSubContent>
@@ -486,18 +461,7 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
               {t("contextMenu.copy")}
             </ContextMenuSubTrigger>
             <ContextMenuSubContent>
-              <ContextMenuItem onClick={handleCopyNames}>
-                {t("contextMenu.copyName")}
-              </ContextMenuItem>
-              <ContextMenuItem onClick={handleCopyHashes}>
-                {t("contextMenu.copyHash")}
-              </ContextMenuItem>
-              <ContextMenuItem onClick={handleCopyFullPaths}>
-                {t("contextMenu.copyFullPath")}
-              </ContextMenuItem>
-              <ContextMenuItem onClick={handleCopyMagnetLinks}>
-                {t("contextMenu.copyMagnetLink")}
-              </ContextMenuItem>
+              {copyItems}
             </ContextMenuSubContent>
           </ContextMenuSub>
           <ContextMenuSeparator />

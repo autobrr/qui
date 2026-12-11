@@ -3,8 +3,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { ListFacts } from "@/contexts/TorrentSelectionContext"
+import { api } from "@/lib/api"
 import { buildTorrentActionTargets } from "@/lib/torrent-action-targets"
-import type { TorrentFieldName, TorrentFieldSelection } from "@/lib/torrent-field-request"
+import { buildTorrentFieldRequest, type TorrentFieldName } from "@/lib/torrent-field-request"
+import type { ActionTarget } from "@/lib/torrent-selection"
 import { getTorrentDisplayHash, getTorrentFullPaths } from "@/lib/torrent-utils"
 import { copyTextToClipboard } from "@/lib/utils"
 import type { Torrent } from "@/types"
@@ -12,93 +15,89 @@ import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-type CopyKind = "name" | "hash" | "full path" | "magnet link"
-
-const PLURAL_COPY_KINDS: Record<CopyKind, string> = {
-  name: "names",
-  hash: "hashes",
-  "full path": "full paths",
-  "magnet link": "magnet links",
+const COPY_LABELS = {
+  name: ["name", "names"],
+  hash: ["hash", "hashes"],
+  full_path: ["full path", "full paths"],
+  magnet_uri: ["magnet link", "magnet links"],
 }
 
-export type FetchTorrentField = (field: TorrentFieldName, selection?: TorrentFieldSelection) => Promise<string[]>
-
-export interface TorrentCopyActionsOptions {
-  instanceId: number
-  torrents: Torrent[]
-  isAllSelected: boolean
-  count: number
-  onFetchTorrentField?: FetchTorrentField
+function loadedValues(field: Exclude<TorrentFieldName, "magnet_uri">, torrents: Torrent[]) {
+  switch (field) {
+    case "name": return torrents.map(torrent => (torrent.name ?? "").trim()).filter(Boolean)
+    case "hash": return torrents.map(torrent => (getTorrentDisplayHash(torrent) || torrent.hash || "").trim()).filter(Boolean)
+    case "full_path": return getTorrentFullPaths(torrents)
+  }
 }
 
-export interface TorrentCopyActions {
-  copyNames: () => void
-  copyHashes: () => void
-  copyFullPaths: () => void
-  copyMagnetLinks: () => void
-}
-
-export function useTorrentCopyActions({ instanceId, torrents, isAllSelected, count, onFetchTorrentField }: TorrentCopyActionsOptions): TorrentCopyActions {
-  const { t } = useTranslation("torrents")
-  const coversUnloadedRows = isAllSelected && torrents.length < count
-  const fetchesAll = coversUnloadedRows && Boolean(onFetchTorrentField)
-
-  const copyToClipboard = useCallback(async (text: string, type: CopyKind, itemCount: number, toastId?: string | number) => {
+async function writeFetchedText(text: Promise<string>): Promise<void> {
+  if (window.isSecureContext && navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+    const blob = text.then(value => new Blob([value], { type: "text/plain" }))
     try {
-      await copyTextToClipboard(text)
-      const label = itemCount > 1 ? PLURAL_COPY_KINDS[type] : type
-      toast.success(t("contextMenu.toast.torrentCopied", { label }), { id: toastId })
-    } catch {
-      toast.error(t("contextMenu.toast.failedToCopy"), { id: toastId })
-    }
-  }, [t])
-
-  const copyFetched = useCallback(async (field: TorrentFieldName, type: CopyKind, missing: string, failed: string, selection?: TorrentFieldSelection) => {
-    if (!onFetchTorrentField) {
-      toast.error(missing)
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })])
       return
+    } catch {
+      await blob
     }
-    const toastId = toast.loading(t("contextMenu.toast.fetchingForCopy"))
+  }
+  await copyTextToClipboard(await text)
+}
+
+export function useTorrentCopyActions(instanceId: number, target: ActionTarget, facts: Pick<ListFacts, "sortField" | "sortOrder" | "isCrossInstance">) {
+  const { t } = useTranslation("torrents")
+
+  return useCallback(async (field: TorrentFieldName, readOnlyRow?: Torrent) => {
+    const torrents = readOnlyRow ? [readOnlyRow] : target.previewTorrents
+    const unloaded = !readOnlyRow && torrents.length < target.count
+    const missing = {
+      name: t("contextMenu.toast.nameNotAvailable"),
+      hash: t("contextMenu.toast.hashNotAvailable"),
+      full_path: t("contextMenu.toast.fullPathNotAvailable"),
+      magnet_uri: t("contextMenu.toast.magnetNotAvailable"),
+    }
+    let id: string | number | undefined
+    let values: string[] | undefined
     try {
-      const values = await onFetchTorrentField(field, selection)
-      if (values.length === 0) {
-        toast.error(missing, { id: toastId })
+      if (unloaded || field === "magnet_uri") {
+        id = toast.loading(t("contextMenu.toast.fetchingForCopy"))
+        const selection = unloaded
+          ? target.kind === "selectAll" ? undefined : { hashes: target.hashes, targets: target.targets ?? [] }
+          : { hashes: torrents.map(torrent => torrent.hash), targets: buildTorrentActionTargets(torrents, instanceId) }
+        const request = buildTorrentFieldRequest({
+          isCrossInstance: facts.isCrossInstance,
+          sort: facts.sortField,
+          order: facts.sortOrder,
+          ...(target.kind === "selectAll" ? target.selectAll : undefined),
+        }, selection)
+        const text = api.getTorrentField(instanceId, field, request).then(response => {
+          values = response.values
+          if (!values.length) throw new Error("Empty torrent field")
+          return values.join("\n")
+        })
+        await writeFetchedText(text)
+      } else {
+        values = loadedValues(field, torrents)
+        if (!values.length) {
+          toast.error(missing[field], { id })
+          return
+        }
+        await copyTextToClipboard(values.join("\n"))
+      }
+      const label = COPY_LABELS[field][values && values.length > 1 ? 1 : 0]
+      toast.success(t("contextMenu.toast.torrentCopied", { label }), { id })
+    } catch (error) {
+      if (values) {
+        toast.error(values.length ? t("contextMenu.toast.failedToCopy") : missing[field], { id })
         return
       }
-      void copyToClipboard(values.join("\n"), type, values.length, toastId)
-    } catch (error) {
       console.error(`Failed to fetch torrent ${field}:`, error)
-      toast.error(failed, { id: toastId })
+      const failed = {
+        name: t("contextMenu.toast.failedToFetchNames"),
+        hash: t("contextMenu.toast.failedToFetchHashes"),
+        full_path: t("contextMenu.toast.failedToFetchPaths"),
+        magnet_uri: t("contextMenu.toast.failedToFetchMagnets"),
+      }
+      toast.error(failed[field], { id })
     }
-  }, [copyToClipboard, onFetchTorrentField, t])
-
-  const copyLoaded = useCallback((values: string[], type: CopyKind, missing: string) => {
-    if (values.length === 0) {
-      toast.error(missing)
-      return
-    }
-    void copyToClipboard(values.join("\n"), type, values.length)
-  }, [copyToClipboard])
-
-  const copyNames = useCallback(() => {
-    if (fetchesAll) return void copyFetched("name", "name", t("contextMenu.toast.nameNotAvailable"), t("contextMenu.toast.failedToFetchNames"))
-    copyLoaded(torrents.map(torrent => (torrent.name ?? "").trim()).filter(Boolean), "name", t("contextMenu.toast.nameNotAvailable"))
-  }, [fetchesAll, copyFetched, copyLoaded, torrents, t])
-
-  const copyHashes = useCallback(() => {
-    if (fetchesAll) return void copyFetched("hash", "hash", t("contextMenu.toast.hashNotAvailable"), t("contextMenu.toast.failedToFetchHashes"))
-    copyLoaded(torrents.map(torrent => (getTorrentDisplayHash(torrent) || torrent.hash || "").trim()).filter(Boolean), "hash", t("contextMenu.toast.hashNotAvailable"))
-  }, [fetchesAll, copyFetched, copyLoaded, torrents, t])
-
-  const copyFullPaths = useCallback(() => {
-    if (fetchesAll) return void copyFetched("full_path", "full path", t("contextMenu.toast.fullPathNotAvailable"), t("contextMenu.toast.failedToFetchPaths"))
-    copyLoaded(getTorrentFullPaths(torrents), "full path", t("contextMenu.toast.fullPathNotAvailable"))
-  }, [fetchesAll, copyFetched, copyLoaded, torrents, t])
-
-  const copyMagnetLinks = useCallback(() => {
-    const selection = coversUnloadedRows ? undefined : { hashes: torrents.map(torrent => torrent.hash), targets: buildTorrentActionTargets(torrents, instanceId) }
-    void copyFetched("magnet_uri", "magnet link", t("contextMenu.toast.magnetNotAvailable"), t("contextMenu.toast.failedToFetchMagnets"), selection)
-  }, [copyFetched, coversUnloadedRows, torrents, instanceId, t])
-
-  return { copyNames, copyHashes, copyFullPaths, copyMagnetLinks }
+  }, [instanceId, target, facts, t])
 }

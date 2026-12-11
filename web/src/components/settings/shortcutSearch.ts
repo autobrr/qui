@@ -14,6 +14,7 @@ export const SUBGROUP_LABEL_KEYS: Readonly<Record<TorrentActionSubgroup, string>
   queue: "shortcuts.subgroups.queue",
   organize: "shortcuts.subgroups.organize",
   limitsAndModes: "shortcuts.subgroups.limitsAndModes",
+  crossSeed: "torrents:contextMenu.crossSeed",
   copyAndShare: "shortcuts.subgroups.copyAndShare",
 }
 
