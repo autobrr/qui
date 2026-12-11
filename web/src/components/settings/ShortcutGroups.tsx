@@ -11,6 +11,7 @@ import { TORRENT_ACTION_SUBGROUPS } from "@/lib/shortcuts/commands"
 import type { FixedKeyRow } from "@/lib/shortcuts/fixed-keys"
 import { formatShortcutLabel } from "@/lib/shortcuts/label"
 import type { Platform } from "@/lib/shortcuts/press"
+import { cn } from "@/lib/utils"
 import type { VisibleCommandRow } from "./ShortcutCommandRow"
 import { GroupHeader } from "./ShortcutGroupHeader"
 import { SUBGROUP_LABEL_KEYS } from "./shortcutSearch"
@@ -114,16 +115,17 @@ function SubgroupColumns({
   readonly renderCommandRow: (row: VisibleCommandRow) => ReactNode
 }) {
   const { t } = useTranslation("settings")
+  const subgroups = TORRENT_ACTION_SUBGROUPS
+    .map((subgroup) => ({ subgroup, rows: group.rows.filter((row) => row.command.subgroup === subgroup) }))
+    .filter(({ rows }) => rows.length > 0)
   return (
     <div className="@container border-t border-border/50">
-      <div className="gap-x-10 @xl:columns-2">
-        {TORRENT_ACTION_SUBGROUPS.map((subgroup) => {
-          const rows = group.rows.filter((row) => row.command.subgroup === subgroup)
-          if (rows.length === 0) return null
+      <div className={cn("gap-x-10", subgroups.length > 1 && "@xl:columns-2")}>
+        {subgroups.map(({ subgroup, rows }) => {
           const title = t(SUBGROUP_LABEL_KEYS[subgroup])
           return (
-            <div key={subgroup} className="break-inside-avoid pt-3 pl-3 sm:pl-4">
-              <h4 className="text-xs font-medium text-muted-foreground">{title}</h4>
+            <div key={subgroup} className="break-inside-avoid pt-5 pl-3 sm:pl-4">
+              <h4 className="pb-1 text-xs font-medium text-muted-foreground">{title}</h4>
               <ul aria-label={title} className="divide-y divide-border/50">
                 {rows.map(renderCommandRow)}
               </ul>
