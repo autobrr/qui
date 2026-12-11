@@ -9,6 +9,7 @@ import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
+import { StatusBarTint } from "@/components/ui/status-bar-tint"
 
 function Dialog({
   ...props
@@ -46,7 +47,9 @@ function DialogOverlay({
         className
       )}
       {...props}
-    />
+    >
+      <StatusBarTint />
+    </DialogPrimitive.Overlay>
   )
 }
 

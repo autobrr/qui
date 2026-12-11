@@ -15,7 +15,7 @@ describe("initializePWANativeTheme", () => {
     localStorage.clear()
   })
 
-  it("uses black-translucent in dark mode and default in light mode", () => {
+  it("follows the theme without setting an iOS status bar style", () => {
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
       cb(0)
       return 1
@@ -25,12 +25,13 @@ describe("initializePWANativeTheme", () => {
     document.documentElement.classList.add("dark")
     initializePWANativeTheme()
 
-    const statusBarMeta = document.querySelector("meta[name=\"apple-mobile-web-app-status-bar-style\"]")
-    expect(statusBarMeta?.getAttribute("content")).toBe("black-translucent")
+    const colorSchemeMeta = document.querySelector("meta[name=\"color-scheme\"]")
+    expect(colorSchemeMeta?.getAttribute("content")).toBe("dark")
 
     document.documentElement.classList.remove("dark")
     window.dispatchEvent(new CustomEvent("themechange"))
 
-    expect(statusBarMeta?.getAttribute("content")).toBe("default")
+    expect(colorSchemeMeta?.getAttribute("content")).toBe("light")
+    expect(document.querySelector("meta[name=\"apple-mobile-web-app-status-bar-style\"]")).toBeNull()
   })
 })
