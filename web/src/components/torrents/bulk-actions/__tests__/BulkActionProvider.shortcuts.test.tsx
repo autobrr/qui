@@ -12,7 +12,7 @@ import { api } from "@/lib/api"
 import { _resetClientSettingsForTests, writeClientSetting } from "@/lib/client-settings"
 import { TORRENT_ACTION_COMMANDS } from "@/lib/shortcuts/commands"
 import { shortcutSettingKey } from "@/lib/shortcuts/effective-set"
-import { attachShortcutListener, isCommandRegistered, resetShortcutListenerForTests } from "@/lib/shortcuts/listener"
+import { attachShortcutListener, isCommandRegisteredForTests, resetShortcutListenerForTests } from "@/lib/shortcuts/listener"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react"
 import type { ReactNode } from "react"
@@ -201,11 +201,11 @@ describe("torrent action Shortcuts on the torrent list", () => {
   it("registers an owner for every torrent action Command while the list shows, and drops it after", () => {
     const view = renderTable()
     for (const command of TORRENT_ACTION_COMMANDS) {
-      expect(isCommandRegistered(command.id), command.id).toBe(true)
+      expect(isCommandRegisteredForTests(command.id), command.id).toBe(true)
     }
     view.unmount()
     for (const command of TORRENT_ACTION_COMMANDS) {
-      expect(isCommandRegistered(command.id), command.id).toBe(false)
+      expect(isCommandRegisteredForTests(command.id), command.id).toBe(false)
     }
   })
 
@@ -296,6 +296,24 @@ describe("torrent action Shortcuts on the torrent list", () => {
     await settle()
     expect(api.bulkAction).not.toHaveBeenCalled()
     expect(dialogTitle()).toBeNull()
+  })
+
+  it("swallows Export by key while an export runs", async () => {
+    writeClientSetting(shortcutSettingKey("torrent.export"), { added: ["e"], removed: [] })
+    scenario.capabilities = { supportsTorrentExport: true } as InstanceCapabilities
+    let finishExport = () => {}
+    vi.mocked(api.exportTorrent).mockReturnValueOnce(new Promise((resolve) => {
+      finishExport = () => resolve({ blob: new Blob(), filename: "built.torrent" })
+    }))
+    const { container } = renderTable()
+    tick(container, "Alpha Release")
+
+    press({ key: "e", code: "KeyE" })
+    await waitFor(() => expect(api.exportTorrent).toHaveBeenCalledTimes(1))
+    expect(press({ key: "e", code: "KeyE" }).defaultPrevented).toBe(true)
+    await settle()
+    expect(api.exportTorrent).toHaveBeenCalledTimes(1)
+    await act(async () => finishExport())
   })
 
   it("swallows Set comment by key on an instance that does not offer it", async () => {

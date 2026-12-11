@@ -95,7 +95,7 @@ export function registerCommandOwner<O extends CommandOwner>(
   }
 }
 
-export function isCommandRegistered(commandId: string): boolean {
+export function isCommandRegisteredForTests(commandId: string): boolean {
   return commandHandlers.has(commandId)
 }
 
