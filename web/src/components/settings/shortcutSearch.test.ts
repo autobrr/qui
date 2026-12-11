@@ -64,7 +64,7 @@ describe("matchesShortcutSearch", () => {
   })
 
   it("matches every row while the search holds no word", () => {
-    expect(searchWords(" + ")).toEqual([])
+    expect(searchWords("   ")).toEqual([])
     expect(matchesShortcutSearch([], ["Open Dashboard"])).toBe(true)
   })
 })
@@ -96,5 +96,16 @@ describe("shortcutKeyTexts", () => {
     expect(keyMatches("option shift p", press("p", { alt: true, shift: true }), "mac")).toBe(true)
     expect(keyMatches("control g", press("g", { ctrl: true }), "other")).toBe(true)
     expect(keyMatches("cmd g", press("g", { ctrl: true }), "other")).toBe(false)
+  })
+
+  it("reads a plus sign after a letter as a join and any other plus sign as the plus key", () => {
+    const modPlus = press("+", { mod: true })
+    expect(keyMatches("Ctrl++", modPlus, "other")).toBe(true)
+    expect(keyMatches("⌘+", modPlus, "mac")).toBe(true)
+    expect(keyMatches("+", modPlus, "other")).toBe(true)
+    expect(keyMatches("Ctrl++", modK, "other")).toBe(false)
+    expect(keyMatches("+", modK, "other")).toBe(false)
+    expect(keyMatches("ctrl+", modK, "other")).toBe(true)
+    expect(keyMatches("ctrl + k", modK, "other")).toBe(true)
   })
 })

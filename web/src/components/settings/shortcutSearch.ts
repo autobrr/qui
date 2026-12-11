@@ -16,7 +16,7 @@ const MODIFIER_WORDS: Readonly<Record<"mod" | "ctrl" | "alt" | "shift" | "meta",
   meta: ["cmd", "command", "meta"],
 }
 
-const WORD_SEPARATOR = /[\s+]+/u
+const SEARCH_WORD = /[^\s+]+|(?<![\p{Letter}\p{Number}]\s*)\+/gu
 const COMBINING_MARK = /\p{Mark}/gu
 const LETTER_OR_DIGIT = /[\p{Letter}\p{Number}]/u
 const SCRIPT_WITHOUT_SPACES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
@@ -26,7 +26,7 @@ function foldSearchText(value: string): string {
 }
 
 export function searchWords(query: string): readonly string[] {
-  return foldSearchText(query).split(WORD_SEPARATOR).filter((word) => word !== "")
+  return foldSearchText(query).match(SEARCH_WORD) ?? []
 }
 
 function matchesWordStart(haystack: string, word: string): boolean {
