@@ -1417,8 +1417,8 @@ export function TorrentCardsMobile({
         selectedTorrents={selectedTorrents}
         stateUnknownForSelection={stateUnknownForSelection}
         entries={commandsFor()}
-        onPickBulkAction={pickBulkAction}
-        onDeleteIntent={warmDelete}
+        onPickBulkAction={pick}
+        onWarmBulkAction={warm}
       />
 
       <DisplayProfileSheet open={showProfileSheet} onOpenChange={setShowProfileSheet} returnFocusRef={sortButtonRef} />

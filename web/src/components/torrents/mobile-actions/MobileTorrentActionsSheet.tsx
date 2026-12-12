@@ -7,7 +7,7 @@ import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { useHandoff } from "@/components/kit/use-handoff"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { isBulkActionOffered, type BulkActionCanRun, type BulkActionId } from "@/lib/bulk-actions"
+import { isBulkActionOffered, type BulkActionCanRun, type BulkActionPick } from "@/lib/bulk-actions"
 import { useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
 import { hasScheduledDelete, scheduledDeleteCountSuffix } from "@/lib/scheduled-delete"
 import type { ActionTarget } from "@/lib/torrent-selection"
@@ -17,12 +17,14 @@ import { ChevronLeft, ChevronRight, TimerOff, Trash2 } from "lucide-react"
 import { useReducer, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import type { BulkWarmAction } from "../bulk-actions/bulk-action-state"
+import { bulkActionCommands } from "../bulk-actions/useBulkActionCommands"
 import { prefetchShareSettings } from "../share-prefetch"
 import type { TorrentEntries } from "../useTorrentEntryCommands"
 import type { TorrentActionCommandId, TorrentEntryId } from "@/lib/shortcuts/commands"
 import { MobileActionGroupList, type FlagStates } from "./MobileActionGroupList"
 import { MobilePinnedActionsTray } from "./MobilePinnedActionsTray"
-import { flagBulkAction, groupTitle, renderGroupIcon } from "./mobile-actions-meta"
+import { groupTitle, renderGroupIcon } from "./mobile-actions-meta"
 import {
   INITIAL_MOBILE_ACTIONS_SHEET_STATE,
   MAX_PINNED_MOBILE_ACTIONS,
@@ -30,6 +32,7 @@ import {
   MOBILE_PINNED_ACTIONS_KEY,
   PINNED_MOBILE_ACTIONS_SETTING,
   isMobileFlagActionId,
+  mobileActionCommand,
   mobileActionsSheetReducer,
   togglePinnedMobileAction,
   type MobileActionGroupId,
@@ -47,61 +50,11 @@ export interface MobileTorrentActionsSheetProps {
   selectedTorrents: Torrent[]
   stateUnknownForSelection: boolean
   entries: TorrentEntries
-  onPickBulkAction: (pick: BulkActionId) => void
-  onDeleteIntent?: () => void
+  onPickBulkAction: (pick: BulkActionPick) => void
+  onWarmBulkAction?: (action: BulkWarmAction) => void
 }
 
 const FLAG_ACTION_IDS: readonly MobileFlagActionId[] = ["forceStart", "sequentialDownload", "autoTmm"]
-
-function mobileCommandId(id: MobileActionId, flagStates: FlagStates): TorrentActionCommandId {
-  if (isMobileFlagActionId(id)) {
-    return flagBulkAction(id, !flagStates[id].allEnabled)
-  }
-  switch (id) {
-    case "recheck":
-      return "torrent.recheck"
-    case "reannounce":
-      return "torrent.reannounce"
-    case "topPriority":
-      return "torrent.top-priority"
-    case "increasePriority":
-      return "torrent.increase-priority"
-    case "decreasePriority":
-      return "torrent.decrease-priority"
-    case "bottomPriority":
-      return "torrent.bottom-priority"
-    case "setShareLimit":
-      return "torrent.set-share-limits"
-    case "setSpeedLimits":
-      return "torrent.set-speed-limits"
-    case "setLocation":
-      return "torrent.set-location"
-    case "transfer":
-      return "torrent.transfer"
-    case "share":
-      return "torrent.share"
-    case "export":
-      return "torrent.export"
-    case "renameTorrent":
-      return "torrent.rename"
-    case "setComment":
-      return "torrent.set-comment"
-    case "filterCrossSeeds":
-      return "torrent.filter-cross-seeds"
-    case "searchCrossSeeds":
-      return "torrent.search-cross-seeds"
-    case "manualCrossSeed":
-      return "torrent.manual-cross-seed"
-    case "copyName":
-      return "torrent.copy-name"
-    case "copyHash":
-      return "torrent.copy-hash"
-    case "copyFullPath":
-      return "torrent.copy-full-path"
-    case "copyMagnetLink":
-      return "torrent.copy-magnet-link"
-  }
-}
 
 export function MobileTorrentActionsSheet({
   open,
@@ -114,14 +67,23 @@ export function MobileTorrentActionsSheet({
   stateUnknownForSelection,
   entries,
   onPickBulkAction,
-  onDeleteIntent,
+  onWarmBulkAction,
 }: MobileTorrentActionsSheetProps) {
   const { t } = useTranslation("torrents")
   const [sheetState, dispatch] = useReducer(mobileActionsSheetReducer, INITIAL_MOBILE_ACTIONS_SHEET_STATE)
   const [pinnedActions, setPinnedActions] = useClientSetting(MOBILE_PINNED_ACTIONS_KEY, PINNED_MOBILE_ACTIONS_SETTING)
   const settingsSettled = useClientSettingsSettled()
-  const latestEntries = useRef(entries)
-  latestEntries.current = entries
+  const commands = {
+    ...bulkActionCommands({
+      getActionTarget: () => actionTarget,
+      canRun: canRunBulkAction,
+      pick: onPickBulkAction,
+      warm: onWarmBulkAction,
+    }),
+    ...entries,
+  }
+  const latestCommands = useRef(commands)
+  latestCommands.current = commands
 
   const flagStates: FlagStates = {
     forceStart: getToggleSelectionState(selectedTorrents.map((item) => item.force_start), stateUnknownForSelection),
@@ -130,10 +92,7 @@ export function MobileTorrentActionsSheet({
   }
 
   const isEntry = (id: TorrentActionCommandId): id is TorrentEntryId => id in entries
-  const availabilityOf = (id: MobileActionId) => {
-    const command = mobileCommandId(id, flagStates)
-    return isEntry(command) ? entries[command].availability : canRunBulkAction(command, actionTarget)
-  }
+  const availabilityOf = (id: MobileActionId) => commands[mobileActionCommand(id, flagStates)].availability
   const isOffered = (id: MobileActionId) => isBulkActionOffered(availabilityOf(id))
   const isDisabled = (id: MobileActionId) => !availabilityOf(id).canRun
 
@@ -141,16 +100,17 @@ export function MobileTorrentActionsSheet({
     const availability = availabilityOf(id)
     if (availability.canRun) return undefined
     if (availability.reason === "incomplete") return t("mobileCards.actionsSheet.completeOnlyHint")
-    if (availability.reason === "single-only" && !isEntry(mobileCommandId(id, flagStates))) {
+    if (availability.reason === "single-only" && !isEntry(mobileActionCommand(id, flagStates))) {
       return t("mobileCards.actionsSheet.summaries.singleTorrentOnly")
     }
     return undefined
   }
 
-  const deleteAvailability = canRunBulkAction("torrent.delete", actionTarget)
-  const cancelScheduledAvailability = canRunBulkAction("torrent.cancel-scheduled-delete", actionTarget)
+  const deleteCommand = commands["torrent.delete"]
+  const deleteAvailability = deleteCommand.availability
+  const cancelScheduledAvailability = commands["torrent.cancel-scheduled-delete"].availability
   const scheduledCount = selectedTorrents.filter(hasScheduledDelete).length
-  const isBulkDisabled = (id: BulkActionId) => !canRunBulkAction(id, actionTarget).canRun
+  const isCommandDisabled = (id: TorrentActionCommandId) => !commands[id].availability.canRun
 
   const handleOpenChange = (nextOpen: boolean) => {
     dispatch({ type: "reset" })
@@ -158,8 +118,15 @@ export function MobileTorrentActionsSheet({
   }
   const handoff = useHandoff(handleOpenChange)
 
-  const runBulk = (pick: BulkActionId) => {
-    handoff.handOff(() => onPickBulkAction(pick))
+  const runCommand = (id: TorrentActionCommandId) => {
+    const command = commands[id]
+    if (!command.canRun()) return
+    if (id.startsWith("torrent.copy-")) {
+      handleOpenChange(false)
+      command.run()
+      return
+    }
+    handoff.handOff(() => latestCommands.current[id].run())
   }
 
   const handleActionIntent = (id: MobileActionId) => {
@@ -169,25 +136,11 @@ export function MobileTorrentActionsSheet({
   const runAction = (id: MobileActionId) => {
     if (isDisabled(id)) return
 
-    if (isMobileFlagActionId(id)) {
-      const current = flagStates[id]
-      if (current.mixed) {
-        dispatch({ type: "toggleMixedPin", flag: id })
-        return
-      }
-      runBulk(flagBulkAction(id, !current.allEnabled))
+    if (isMobileFlagActionId(id) && flagStates[id].mixed) {
+      dispatch({ type: "toggleMixedPin", flag: id })
       return
     }
-
-    const command = mobileCommandId(id, flagStates)
-    if (!isEntry(command)) {
-      runBulk(command)
-    } else if (command.startsWith("torrent.copy-")) {
-      handleOpenChange(false)
-      entries[command].run()
-    } else {
-      handoff.handOff(() => latestEntries.current[command].run())
-    }
+    runCommand(mobileActionCommand(id, flagStates))
   }
 
   const handleTogglePin = (id: MobileActionId) => {
@@ -314,11 +267,11 @@ export function MobileTorrentActionsSheet({
           pinnedActions={pinnedActions}
           settingsSettled={settingsSettled}
           isDisabled={isDisabled}
-          isBulkDisabled={isBulkDisabled}
+          isCommandDisabled={isCommandDisabled}
           disabledReason={(id) => disabledReason(id)}
           onRunAction={runAction}
           onActionIntent={handleActionIntent}
-          onRunBulk={runBulk}
+          onRunCommand={runCommand}
           onTogglePin={handleTogglePin}
         />
       ) : (
@@ -354,12 +307,12 @@ export function MobileTorrentActionsSheet({
             activeMixedFlag={activeMixedFlag}
             settingsSettled={settingsSettled}
             isDisabled={isDisabled}
-            isBulkDisabled={isBulkDisabled}
+            isCommandDisabled={isCommandDisabled}
             onToggleEditPins={() => dispatch({ type: "toggleEditPins" })}
             onTogglePin={handleTogglePin}
             onRunAction={runAction}
             onActionIntent={handleActionIntent}
-            onRunBulk={runBulk}
+            onRunCommand={runCommand}
           />
 
           {((isBulkActionOffered(cancelScheduledAvailability) && scheduledCount > 0) || isBulkActionOffered(deleteAvailability)) && (
@@ -369,7 +322,7 @@ export function MobileTorrentActionsSheet({
                   type="button"
                   variant="secondary"
                   disabled={!cancelScheduledAvailability.canRun}
-                  onClick={() => runBulk("torrent.cancel-scheduled-delete")}
+                  onClick={() => runCommand("torrent.cancel-scheduled-delete")}
                   className="w-full"
                 >
                   <TimerOff className="size-4" aria-hidden="true" />
@@ -382,9 +335,9 @@ export function MobileTorrentActionsSheet({
                   type="button"
                   variant="destructive"
                   disabled={!deleteAvailability.canRun}
-                  onClick={() => runBulk("torrent.delete")}
-                  onPointerDown={onDeleteIntent}
-                  onFocus={onDeleteIntent}
+                  onClick={() => runCommand("torrent.delete")}
+                  onPointerDown={deleteCommand.warm?.run}
+                  onFocus={deleteCommand.warm?.run}
                   className="w-full"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />

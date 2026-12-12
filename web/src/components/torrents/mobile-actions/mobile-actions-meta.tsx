@@ -31,7 +31,6 @@ import {
   Sprout,
   Type
 } from "lucide-react"
-import type { BulkActionId } from "@/lib/bulk-actions"
 import type { MobileActionGroupId, MobileActionId, MobileFlagActionId } from "./mobile-actions-state"
 
 // i18n-namespace: torrents
@@ -237,16 +236,5 @@ export function actionShortLabel(id: MobileActionId, count: number, t: TFunction
       return t("mobileCards.actionsSheet.shortLabels.copyFullPath")
     case "copyMagnetLink":
       return t("mobileCards.actionsSheet.shortLabels.copyMagnetLink")
-  }
-}
-
-export function flagBulkAction(flag: MobileFlagActionId, enable: boolean): BulkActionId {
-  switch (flag) {
-    case "forceStart":
-      return enable ? "torrent.force-start-on" : "torrent.force-start-off"
-    case "sequentialDownload":
-      return enable ? "torrent.sequential-download-on" : "torrent.sequential-download-off"
-    case "autoTmm":
-      return enable ? "torrent.auto-tmm-on" : "torrent.auto-tmm-off"
   }
 }

@@ -21,6 +21,19 @@ describe("parsePinnedMobileActions", () => {
     ])
   })
 
+  it.each([
+    ["recheck", "reannounce", "forceStart"],
+    ["sequentialDownload", "autoTmm", "topPriority"],
+    ["increasePriority", "decreasePriority", "bottomPriority"],
+    ["filterCrossSeeds", "searchCrossSeeds", "manualCrossSeed"],
+    ["setShareLimit", "setSpeedLimits", "setLocation"],
+    ["transfer", "share", "export"],
+    ["renameTorrent", "setComment", "copyName"],
+    ["copyHash", "copyFullPath", "copyMagnetLink"],
+  ])("reads the stored pins %s, %s, %s back unchanged", (...pins) => {
+    expect(parsePinnedMobileActions(JSON.stringify(pins))).toEqual(pins)
+  })
+
   it("keeps an explicit empty array so unpinning everything sticks", () => {
     expect(parsePinnedMobileActions("[]")).toEqual([])
   })

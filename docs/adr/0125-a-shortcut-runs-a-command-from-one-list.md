@@ -7,7 +7,7 @@ date: 2026-12-11
 
 Keys in qui were fixed, and the right-click menu, the bar above the torrent list, and the phone action sheet each held their own entries. Now one module holds a closed set of Commands, one listener turns a key press into a Command, and the user sets the Shortcuts in Settings.
 
-The compiler fails on a Command without a name, a group, a place, or code, and on a Bulk action without a Command. Lint fails on a key listener outside the listener module. Lint fails on an entry of the right-click menu, the queue submenu, or the bar above the list that has click code of its own.
+The compiler fails on a Command without a name, a group, a place, or code, and on a Bulk action without a Command. A phone action without a Command does not compile. Lint fails on a key listener outside the listener module. Lint fails on an entry of the right-click menu, the queue submenu, or the bar above the list that has click code of its own.
 
 ## Consequences
 
