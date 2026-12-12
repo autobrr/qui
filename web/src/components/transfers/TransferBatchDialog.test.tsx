@@ -4,18 +4,22 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
+import { useIncognito } from "@/lib/incognito"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import type { TransferBatchRequest, TransferBatchSummary, TransferDefaults } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
 import { makeTorrent } from "@/test/mockTorrent"
 
 import { TransferBatchDialog } from "./TransferBatchDialog"
+
+const incognito = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("sonner", () => ({ toast }))
@@ -73,6 +77,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  incognito.on = false
   cleanup()
   vi.useRealTimers()
 })
@@ -112,6 +117,25 @@ const figure = (label: string) =>
 const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Start Transfer" })
 
 describe("the Transfer dialog of a batch", () => {
+  it("masks saved paths and tags in incognito mode and submits the real values", async () => {
+    incognito.on = true
+    const fake = renderHook(() => useIncognito()).result.current
+    const fields = { savePath: "/private-library", tags: ["private-first", "private-second"] }
+    defaults = { ...defaults, ...fields, targetInstanceId: 2 }
+    renderDialog()
+    fireEvent.click(await screen.findByRole("button", { name: /More options/ }))
+    const path = await screen.findByRole<HTMLInputElement>("textbox", { name: /^Save path/ })
+    const tags = screen.getByRole<HTMLInputElement>("textbox", { name: /tags/i })
+    expect([path.value, tags.value]).toEqual(["", ""])
+    expect(path.placeholder).toBe(fake.savePath(fields.savePath))
+    expect(tags.placeholder).toBe(fake.tags(fields.tags.join(", ")))
+    expect(document.body.innerHTML).not.toContain("private-")
+    await flushDebounce()
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts[0]).toMatchObject(fields))
+  })
+
   it("opens with the Transfer defaults, and starts the batch with them", async () => {
     defaults = { ...defaults, targetInstanceId: 3, after: "keepFiles", savePathFromSource: true, leaveCrossSeeds: true }
     renderDialog()

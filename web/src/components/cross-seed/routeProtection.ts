@@ -8,6 +8,7 @@ import { instancesKey } from "@/hooks/useInstances"
 import { api } from "@/lib/api"
 import type { CrossSeedRouteRow, CrossSeedRouteStatus } from "@/types"
 import type { QueryClient } from "@tanstack/react-query"
+import type { ReactNode } from "react"
 import { toast } from "sonner"
 
 // i18n-namespace: crossseed
@@ -65,6 +66,7 @@ export interface RouteRetryCheck {
 interface ConfirmProtectedRouteOptions {
   source: { id: number; name: string }
   t: (key: "routeConfirm.routeChanged" | "routeConfirm.routeReadFailed", values: { source: string }) => string
+  describeError: (error: unknown) => ReactNode
   retry: boolean
   check: RouteRetryCheck
   queryClient?: QueryClient
@@ -76,6 +78,7 @@ export async function confirmProtectedRoute({
   source,
   t,
   retry,
+  describeError,
   check,
   queryClient,
   onFailed,
@@ -87,7 +90,7 @@ export async function confirmProtectedRoute({
       current = await api.getCrossSeedRoute(source.id)
     } catch (error) {
       toast.error(t("routeConfirm.routeReadFailed", { source: source.name }), {
-        description: error instanceof Error ? error.message : String(error),
+        description: describeError(error),
       })
       throw error
     }
@@ -99,7 +102,7 @@ export async function confirmProtectedRoute({
           applied = await check.isApplied(current, queryClient)
         } catch (error) {
           toast.error(t("routeConfirm.routeReadFailed", { source: source.name }), {
-            description: error instanceof Error ? error.message : String(error),
+            description: describeError(error),
           })
           throw error
         }

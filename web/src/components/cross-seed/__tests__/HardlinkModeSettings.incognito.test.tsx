@@ -91,6 +91,23 @@ describe("HardlinkModeSettings incognito", () => {
     })
   })
 
+  it("hides base folders in a rejected route change", async () => {
+    mocks.incognito.on = true
+    mocks.instances.instances = [makeInstance("/private-source")]
+    mocks.getCrossSeedRoute.mockResolvedValue({
+      sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [{ baseDir: "/private-source", mappedPath: "/target" }],
+    })
+    render(<HardlinkModeSettings />)
+    fireEvent.click(screen.getByText("qbit"))
+    fireEvent.change(screen.getByLabelText("rules.baseDirectories"), { target: { value: "/private-source, /target/child" } })
+    fireEvent.click(screen.getByRole("button", { name: "rules.saveInstance" }))
+    await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1))
+    const [, callbacks] = mocks.instances.updateInstance.mock.calls[0]
+    act(() => callbacks.onError(new Error("/private-source and /target/child map to nested folders")))
+    const message = render(<>{mocks.toastError.mock.lastCall?.[1].description}</>)
+    expect(message.container.textContent).toBe("transfers:incognitoHidden")
+  })
+
   it("lets the user edit Base directories in incognito mode, saves the typed path, and masks it again after saving", async () => {
     mocks.incognito.on = true
     const planted = "/srv/planted-secret/links"

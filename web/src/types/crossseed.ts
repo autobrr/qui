@@ -584,8 +584,8 @@ export interface SeasonPackRun {
 }
 
 export interface CrossSeedRouteRow {
-  baseDir: string
-  mappedPath: string
+  baseDir: SavePath
+  mappedPath: SavePath
 }
 
 export interface CrossSeedRoute {
@@ -596,12 +596,12 @@ export interface CrossSeedRoute {
 
 export interface CrossSeedRouteStatus extends CrossSeedRoute {
   rows: (CrossSeedRouteRow & { routedTorrents: number | null })[]
-  brokenRule?: string
+  brokenRule?: FailureReason
 }
 
 export type CrossSeedRouteTestRowResult = "sees" | "seesFolderNotMarker" | "cannotSeeFolder" | "cannotWrite"
 
 export interface CrossSeedRouteTestResult {
-  crossSeedUnavailable?: string
-  rows: { baseDir: string; listedPath: string; result: CrossSeedRouteTestRowResult; error?: string }[]
+  crossSeedUnavailable?: FailureReason
+  rows: { baseDir: SavePath; listedPath: SavePath; result: CrossSeedRouteTestRowResult; error?: FailureReason }[]
 }

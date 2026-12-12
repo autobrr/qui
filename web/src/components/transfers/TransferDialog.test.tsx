@@ -128,6 +128,25 @@ const openMoreOptions = () => fireEvent.click(screen.getByRole("button", { name:
 const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Start Transfer" })
 
 describe("the Transfer dialog", () => {
+  it("masks saved paths and tags in incognito mode and submits the real values", async () => {
+    incognito.on = true
+    const fake = renderHook(() => useIncognito()).result.current
+    const fields = { savePath: "/private-library", tags: ["private-first", "private-second"] }
+    defaults = { ...defaults, ...fields, targetInstanceId: 2 }
+    renderDialog()
+    fireEvent.click(await screen.findByRole("button", { name: /More options/ }))
+    const path = await screen.findByRole<HTMLInputElement>("textbox", { name: /^Save path/ })
+    const tags = screen.getByRole<HTMLInputElement>("textbox", { name: /tags/i })
+    expect([path.value, tags.value]).toEqual(["", ""])
+    expect(path.placeholder).toBe(fake.savePath(fields.savePath))
+    expect(tags.placeholder).toBe(fake.tags(fields.tags.join(", ")))
+    expect(document.body.innerHTML).not.toContain("private-")
+    await flushDebounce()
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts[0]).toMatchObject(fields))
+  })
+
   it("waits for the instances before it shows the form, and asks for another instance only when none exists", async () => {
     let answer: () => void = () => {}
     const loaded = new Promise<void>(resolve => { answer = resolve })

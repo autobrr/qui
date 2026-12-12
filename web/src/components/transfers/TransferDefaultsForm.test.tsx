@@ -80,6 +80,62 @@ async function pick(label: string, option: string) {
 }
 
 describe("TransferDefaultsForm", () => {
+  it("masks saved paths and tags in incognito mode and submits the real values", async () => {
+    incognito.on = true
+    const fake = renderHook(() => useIncognito()).result.current
+    const fields = { savePath: "/private-library", tags: ["private-first", "private-second"] }
+    stored = { ...factory, ...fields, tagsFromSource: false }
+    renderForm()
+    const path = await screen.findByRole<HTMLInputElement>("textbox", { name: /^Save path/ })
+    const tags = screen.getByRole<HTMLInputElement>("textbox", { name: /tags/i })
+    expect([path.value, tags.value]).toEqual(["", ""])
+    expect(path.placeholder).toBe(fake.savePath(fields.savePath))
+    expect(tags.placeholder).toBe(fake.tags(fields.tags.join(", ")))
+    expect(document.body.innerHTML).not.toContain("private-")
+    fireEvent.click(screen.getByRole("switch", { name: "Move its cross-seeds too" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(saved[0]).toMatchObject(fields))
+  })
+
+  it.each(["deleteContent", "deleteWord"])("clears hidden paths and tags on %s", async inputType => {
+    incognito.on = true
+    stored = { ...factory, savePath: "/private-library", tags: ["private-tag"] }
+    renderForm()
+    const path = await screen.findByRole<HTMLInputElement>("textbox", { name: /^Save path/ })
+    const tags = screen.getByRole<HTMLInputElement>("textbox", { name: /tags/i })
+    fireEvent(path, new InputEvent("beforeinput", { inputType: `${inputType}Forward`, bubbles: true }))
+    fireEvent(tags, new InputEvent("beforeinput", { inputType: `${inputType}Backward`, bubbles: true }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(saved[0]).toBeDefined())
+    expect(saved[0]).toMatchObject({ savePath: "", tags: [] })
+  })
+
+  it("hides replacements after saving and preserves drafts when switching incognito mode", async () => {
+    incognito.on = true
+    stored = { ...factory, savePath: "/original", tags: ["first"] }
+    const fake = renderHook(() => useIncognito()).result.current
+    renderForm()
+    const path = await screen.findByRole<HTMLInputElement>("textbox", { name: /^Save path/ })
+    const tags = screen.getByRole<HTMLInputElement>("textbox", { name: /tags/i })
+    const toggleOption = screen.getByRole("switch", { name: "Move its cross-seeds too" })
+    fireEvent.change(path, { target: { value: "/replacement" } })
+    expect(path.value).toBe("/replacement")
+    expect(tags.value).toBe("")
+    incognito.on = false
+    fireEvent.click(toggleOption)
+    expect([path.value, tags.value]).toEqual(["/replacement", "first"])
+    fireEvent.change(tags, { target: { value: "edited" } })
+    incognito.on = true
+    fireEvent.click(toggleOption)
+    expect([path.value, tags.value]).toEqual(["", ""])
+    expect(tags.placeholder).toBe(fake.tag("edited"))
+    fireEvent.change(path, { target: { value: "/final" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(path.placeholder).toBe(fake.savePath("/final")))
+    expect(path.value).toBe("")
+    expect(saved).toEqual([{ ...factory, savePath: "/final", tags: ["edited"] }])
+  })
+
   it("shows the factory values with every option open, and saves a target and After the Transfer", async () => {
     renderForm()
     const save = await screen.findByRole<HTMLButtonElement>("button", { name: "Save" })
