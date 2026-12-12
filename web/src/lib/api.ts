@@ -187,7 +187,8 @@ import type {
   RunningRelease,
   UpdateChannel,
   UpdateChannelSettings,
-  McpSettings
+  McpSettings,
+  TrackerAddress
 } from "@/types"
 import type {
   ArrInstance,
@@ -2230,6 +2231,11 @@ class ApiClient {
 
   async getActiveTrackers(instanceId: number): Promise<Record<string, string>> {
     return this.request(`/instances/${instanceId}/trackers`)
+  }
+
+  async getTrackerURLs(instanceId: number, domain: string): Promise<Array<{ url: TrackerAddress; count: number }>> {
+    const params = new URLSearchParams({ domain })
+    return this.request(`/instances/${instanceId}/trackers/urls?${params}`)
   }
 
   async getDirectoryContent(

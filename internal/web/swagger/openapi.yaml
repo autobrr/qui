@@ -4321,6 +4321,42 @@ paths:
         '500':
           description: Failed to get active trackers
 
+  /api/instances/{instanceID}/trackers/urls:
+    get:
+      tags:
+        - Trackers
+      summary: List tracker URLs for a domain
+      description: Get all unique full tracker URLs and torrent counts for a tracker domain on an instance. A key without write access to torrents gets each URL as its scheme and host.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+        - name: domain
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Tracker domain hostname to list URLs for.
+      responses:
+        '200':
+          description: Unique tracker URLs and torrent counts for the domain
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - url
+                    - count
+                  properties:
+                    url:
+                      type: string
+                    count:
+                      type: integer
+        '400':
+          description: Invalid instance ID or missing domain parameter
+        '500':
+          description: Failed to get tracker URLs
+
   /api/instances/{instanceID}/transfer-history:
     get:
       tags:

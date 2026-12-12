@@ -551,7 +551,6 @@
       "multipleUrlsHelp": "Знайдено декілька URL-адрес трекера. Виберіть ту, яку потрібно оновити.",
       "currentUrlPlaceholder": "наприклад, http://{{tracker}}:6969/announce",
       "currentUrlNoDetectedHelp": "Введіть повний URL трекера, включаючи шлях оголошення",
-      "currentUrlDetectedHelp": "Попередньо заповнюється з виявленого URL. Відредагуйте, якщо потрібно (наприклад, інша схема).",
       "newUrl": "Новий повний URL трекера",
       "newUrlPlaceholder": "наприклад, http://{{tracker}}:6969/announce?passkey=new_key",
       "newUrlHelp": "Введіть новий повний URL (зазвичай з оновленим паролем)",
@@ -566,7 +565,6 @@
       "confirmCount_few": "Оновити {{count}} торенти",
       "confirmCount_many": "Оновити {{count}} торентів",
       "confirmCount_other": "Оновити {{count}} торента",
-      "scanningProgress": "Перевірка торентів: {{done}} з {{total}}…",
       "convertingProgress": "Перетворення {{done}} з {{total}}…"
     },
     "shareLimit": {

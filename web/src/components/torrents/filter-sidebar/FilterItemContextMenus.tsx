@@ -214,8 +214,8 @@ export function FilterItemDialogs({
   showEditTrackerDialog,
   onEditTrackerOpenChange,
   trackerToEdit,
-  trackerFullURLs,
-  trackerURLScan,
+  trackerURLs,
+  loadingTrackerURLs,
   onConfirmEditTracker,
   isEditingTracker,
   onConvertHttpToHttps,
@@ -283,11 +283,9 @@ export function FilterItemDialogs({
       <EditTrackerDialog
         open={supportsTrackerEditing && showEditTrackerDialog}
         onOpenChange={onEditTrackerOpenChange}
-        instanceId={instanceId}
         tracker={trackerToEdit}
-        trackerURLs={trackerFullURLs}
-        loadingURLs={trackerURLScan !== null}
-        scanProgress={trackerURLScan?.total ? trackerURLScan : undefined}
+        trackerURLs={trackerURLs}
+        loadingURLs={loadingTrackerURLs}
         torrentCount={torrentCounts?.[`tracker:${trackerToEdit}`]}
         selectedHashes={[]}
         onConfirm={onConfirmEditTracker}

@@ -1449,7 +1449,6 @@
       "multipleUrlsHelp": "S'han trobat diversos URL de tracker. Selecciona el que vulguis actualitzar.",
       "currentUrlPlaceholder": "p. ex., http://{{tracker}}:6969/announce",
       "currentUrlNoDetectedHelp": "Introdueix l'URL complet del tracker, inclòs el camí d'anunci",
-      "currentUrlDetectedHelp": "S'ha emplenat a partir de l'URL detectat. Edita'l si cal (p. ex., un esquema diferent).",
       "newUrl": "URL complet nou del tracker",
       "newUrlPlaceholder": "p. ex., http://{{tracker}}:6969/announce?passkey=new_key",
       "newUrlHelp": "Introdueix l'URL complet nou (normalment amb la passkey actualitzada)",
@@ -1462,7 +1461,6 @@
       "confirm": "Actualitza el tracker",
       "confirmCount_one": "Actualitza {{count}} torrent",
       "confirmCount_other": "Actualitza {{count}} torrents",
-      "scanningProgress": "S'estan comprovant els torrents: {{done}} de {{total}}…",
       "convertingProgress": "S'està convertint {{done}} de {{total}}…"
     },
     "shareLimit": {

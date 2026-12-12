@@ -425,7 +425,6 @@
       "multipleUrlsHelp": "Trovati più URL del tracker. Seleziona quello che vuoi aggiornare.",
       "currentUrlPlaceholder": "es. http://{{tracker}}:6969/announce",
       "currentUrlNoDetectedHelp": "Inserisci l'URL completo del tracker incluso il percorso di annuncio",
-      "currentUrlDetectedHelp": "Precompilato dall'URL rilevato. Modifica se necessario (es. schema diverso).",
       "newUrl": "Nuovo URL completo del tracker",
       "newUrlPlaceholder": "es. http://{{tracker}}:6969/announce?passkey=new_key",
       "newUrlHelp": "Inserisci il nuovo URL completo (di solito con la passkey aggiornata)",
@@ -438,7 +437,6 @@
       "confirm": "Aggiorna tracker",
       "confirmCount_one": "Aggiorna {{count}} torrent",
       "confirmCount_other": "Aggiorna {{count}} torrent",
-      "scanningProgress": "Controllo dei torrent: {{done}} di {{total}}…",
       "convertingProgress": "Conversione {{done}} di {{total}}…"
     },
     "shareLimit": {

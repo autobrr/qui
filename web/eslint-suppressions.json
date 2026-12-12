@@ -1093,11 +1093,8 @@
     "qui/button-icon-size": {
       "count": 1
     },
-    "qui/disable-reason": {
-      "count": 1
-    },
     "qui/no-direct-effect": {
-      "count": 6
+      "count": 4
     },
     "shadcn/no-restyle": {
       "count": 2

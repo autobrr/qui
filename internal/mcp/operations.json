@@ -225,6 +225,7 @@
 {"method":"GET","route":"/instances/{instanceID}/torrents/{hash}/webseeds","permission":{"area":"torrents","level":"read"},"reach":"general"},
 {"method":"GET","route":"/instances/{instanceID}/tracker-groups","permission":{"area":"torrents","level":"read"},"reach":"general"},
 {"method":"GET","route":"/instances/{instanceID}/trackers","permission":{"area":"torrents","level":"read"},"reach":"general"},
+{"method":"GET","route":"/instances/{instanceID}/trackers/urls","permission":{"area":"torrents","level":"read"},"reach":"general"},
 {"method":"GET","route":"/instances/{instanceID}/transfer-history","permission":{"area":"torrents","level":"read"},"reach":"general"},
 {"method":"GET","route":"/instances/{instanceID}/transfer-history/deletes","permission":{"area":"torrents","level":"read"},"reach":"general"},
 {"method":"GET","route":"/instances/{instanceID}/transfer-history/library","permission":{"area":"torrents","level":"read"},"reach":"general"},

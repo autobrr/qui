@@ -795,6 +795,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 					r.With(torrents.Write).Delete("/tags", torrentsHandler.DeleteTags)
 
 					r.With(torrents.Read).Get("/trackers", torrentsHandler.GetActiveTrackers)
+					r.With(torrents.Read).Get("/trackers/urls", torrentsHandler.GetTrackerURLs)
 
 					r.With(torrents.Read).Get("/transfer-history", transferHistoryHandler.Transfer)
 					r.With(torrents.Read).Get("/transfer-history/library", transferHistoryHandler.Library)

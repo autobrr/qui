@@ -126,6 +126,17 @@ export function createRoutes(store: DemoStore): Route[] {
     for (const t of store.instance(id(params))?.torrents ?? []) out[trackerDomain(t)] ??= t.tracker
     return json(out)
   })
+  on("GET", "/instances/:instanceId/trackers/urls", ({ params, url }) => {
+    const domain = (url.searchParams.get("domain") ?? "").trim().toLowerCase()
+    if (!domain) return json({ error: "Tracker domain is required" }, 400)
+    const counts = new Map<string, number>()
+    for (const t of store.instance(id(params))?.torrents ?? []) {
+      if (trackerDomain(t).toLowerCase() !== domain) continue
+      const trackerURL = t.tracker.trim()
+      if (trackerURL) counts.set(trackerURL, (counts.get(trackerURL) ?? 0) + 1)
+    }
+    return json([...counts.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([trackerURL, count]) => ({ url: trackerURL, count })))
+  })
 
   on("GET", "/instances/:instanceId/torrents", ({ params, url }) => json(store.query([id(params)], parseListParams(url), false)))
   on("GET", "/torrents/cross-instance", ({ url }) => {

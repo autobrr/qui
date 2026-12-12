@@ -45,7 +45,7 @@ const FIELD_DIALOGS = {
 }
 
 const OTHER_DIALOGS = {
-  "Edit tracker": () => <EditTrackerDialog open onOpenChange={() => {}} instanceId={1} tracker="tracker.example.invalid" trackerURLs={["https://tracker.example.invalid/announce"]} selectedHashes={["hash-1"]} onConfirm={() => {}} />,
+  "Edit tracker": () => <EditTrackerDialog open onOpenChange={() => {}} tracker="tracker.example.invalid" trackerURLs={[{ url: "https://tracker.example.invalid/announce" }]} selectedHashes={["hash-1"]} onConfirm={() => {}} />,
   "Tag editor": () => <TagEditorDialog open onOpenChange={() => {}} availableTags={["one"]} selectedTorrents={[makeTorrent({ hash: "hash-1", tags: "one" })]} hashCount={1} onConfirm={() => {}} />,
   "Set category": () => <SetCategoryDialog open onOpenChange={() => {}} availableCategories={Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`c${index}`, { name: `c${index}`, savePath: "" }]))} hashCount={1} onConfirm={() => {}} />,
   "Share limits": () => <ShareLimitDialog open onOpenChange={() => {}} hashCount={1} torrents={[]} onConfirm={() => {}} instanceIds={[1]} />,
@@ -56,7 +56,7 @@ const LOCKED_DIALOGS = {
   "Set location": (onOpenChange: (open: boolean) => void) => <SetLocationDialog open onOpenChange={onOpenChange} hashCount={1} onConfirm={() => {}} initialLocation="/srv/data" isPending />,
   "Rename file": (onOpenChange: (open: boolean) => void) => <RenameTorrentFileDialog open onOpenChange={onOpenChange} files={[{ name: "dir/file.mkv" }]} onConfirm={() => {}} initialPath="dir/file.mkv" isPending />,
   "Rename folder": (onOpenChange: (open: boolean) => void) => <RenameTorrentFolderDialog open onOpenChange={onOpenChange} folders={[{ name: "dir/sub" }]} onConfirm={() => {}} initialPath="dir/sub" isPending />,
-  "Edit tracker": (onOpenChange: (open: boolean) => void) => <EditTrackerDialog open onOpenChange={onOpenChange} instanceId={1} tracker="tracker.example.invalid" trackerURLs={["https://tracker.example.invalid/announce"]} selectedHashes={["hash-1"]} onConfirm={() => {}} isPending />,
+  "Edit tracker": (onOpenChange: (open: boolean) => void) => <EditTrackerDialog open onOpenChange={onOpenChange} tracker="tracker.example.invalid" trackerURLs={[{ url: "https://tracker.example.invalid/announce" }]} selectedHashes={["hash-1"]} onConfirm={() => {}} isPending />,
 }
 
 describe("a dialog while its change runs", () => {
