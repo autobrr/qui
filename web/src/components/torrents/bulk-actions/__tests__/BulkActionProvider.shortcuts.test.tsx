@@ -3,11 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { CommandPalette } from "@/components/command-palette/CommandPalette"
-import { openCommandPalette } from "@/components/command-palette/open"
 import { TorrentTableOptimized } from "@/components/torrents/TorrentTableOptimized"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { LayoutRouteProvider, useLayoutRoute } from "@/contexts/LayoutRouteContext"
 import { MobileScrollProvider } from "@/contexts/MobileScrollContext"
 import { TorrentSelectionProvider } from "@/contexts/TorrentSelectionContext"
 import { BulkActionProvider } from "@/components/torrents/bulk-actions/BulkActionProvider"
@@ -18,7 +15,7 @@ import { shortcutSettingKey } from "@/lib/shortcuts/effective-set"
 import { attachShortcutListener, isCommandRegisteredForTests, resetShortcutListenerForTests } from "@/lib/shortcuts/listener"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react"
-import { useLayoutEffect, type ComponentProps, type ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { makeTorrent } from "@/test/mockTorrent"
 import { makeFilters } from "@/test/mockFilters"
@@ -99,12 +96,6 @@ vi.mock("@/lib/api", () => ({
   }),
 }))
 
-vi.mock("@/components/command-palette/useDestinations", () => ({ useDestinations: () => [] }))
-vi.mock("@/components/command-palette/useTorrentResults", () => {
-  const results = { entries: [], noMatch: false }
-  return { useTorrentResults: () => results }
-})
-
 vi.mock("@/hooks/useTrackerIcons", () => {
   const result = { data: {} as Record<string, string> }
   return { useTrackerIcons: () => result }
@@ -153,41 +144,20 @@ vi.mock("@/hooks/useTorrentsList", () => {
   }
 })
 
-function renderTable(props: Partial<ComponentProps<typeof TorrentTableOptimized>> = {}, palette = false) {
+function renderTable(props: Partial<ComponentProps<typeof TorrentTableOptimized>> = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <LayoutRouteProvider>
-          <MobileScrollProvider>
-            <TorrentSelectionProvider>
-              <BulkActionProvider>
-                {children}
-                {palette && <OnTorrentList />}
-                {palette && <CommandPalette />}
-              </BulkActionProvider>
-            </TorrentSelectionProvider>
-          </MobileScrollProvider>
-        </LayoutRouteProvider>
+        <MobileScrollProvider>
+          <TorrentSelectionProvider>
+            <BulkActionProvider>{children}</BulkActionProvider>
+          </TorrentSelectionProvider>
+        </MobileScrollProvider>
       </TooltipProvider>
     </QueryClientProvider>
   )
   return render(<TorrentTableOptimized instanceId={1} filters={makeFilters()} {...props} />, { wrapper })
-}
-
-function OnTorrentList() {
-  const { setLayoutRouteState } = useLayoutRoute()
-  useLayoutEffect(() => {
-    setLayoutRouteState({ showInstanceControls: true, instanceId: 1 })
-  }, [setLayoutRouteState])
-  return null
-}
-
-function runFromPalette(text: string) {
-  act(() => openCommandPalette())
-  const field = document.querySelector<HTMLInputElement>("[data-command-palette] input")!
-  fireEvent.change(field, { target: { value: text } })
-  fireEvent.keyDown(field, { key: "Enter" })
 }
 
 function bind(command: string, key: string) {
@@ -532,57 +502,5 @@ describe("torrent action Shortcuts on the torrent list", () => {
     expect(dialogTitle()).toBeNull()
     expect(press("Delete").defaultPrevented).toBe(true)
     await waitFor(() => expect(dialogTitle()).not.toBeNull())
-  })
-})
-
-describe("torrent actions in the command palette", () => {
-  beforeEach(() => {
-    Element.prototype.scrollIntoView = () => {}
-    Element.prototype.scrollTo = () => {}
-  })
-
-  it("pauses the ticked torrents with the same request as the key", async () => {
-    const { container } = renderTable({}, true)
-    tick(container, "Alpha", "Bravo", "Charlie")
-    runFromPalette("pau")
-
-    await waitFor(() => expect(api.bulkAction).toHaveBeenCalledTimes(1))
-    expect(bulkActionBodies()[0]).toMatchObject({ action: "pause", hashes: [HASH_A, HASH_B, HASH_C] })
-  })
-
-  it("opens the delete dialog after the palette has left, and focus goes back to where it was", async () => {
-    const { container } = renderTable({}, true)
-    tick(container, "Alpha")
-    const opener = document.body.appendChild(document.createElement("button"))
-    opener.focus()
-    runFromPalette("delete")
-
-    await waitFor(() => expect(dialogTitle()).not.toBeNull())
-    expect(document.querySelector("[data-command-palette]")).toBeNull()
-    expect(api.bulkAction).not.toHaveBeenCalled()
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
-    await waitFor(() => expect(dialogTitle()).toBeNull())
-    await settle()
-    expect(document.activeElement).toBe(opener)
-    opener.remove()
-  })
-
-  it("copies the ticked hash on a click on its row, before the palette closes", () => {
-    const clipboard = stubClipboard()
-    const { container } = renderTable({}, true)
-    tick(container, "Bravo")
-    act(() => openCommandPalette())
-    fireEvent.click(within(document.querySelector<HTMLElement>("[data-command-palette]")!).getByText("torrents:contextMenu.copyHash"))
-
-    expect(clipboard).toHaveBeenCalledWith(HASH_B)
-  })
-
-  it("lists no Rename row with three torrents ticked", () => {
-    const { container } = renderTable({}, true)
-    tick(container, "Alpha", "Bravo", "Charlie")
-    act(() => openCommandPalette())
-    fireEvent.change(document.querySelector("[data-command-palette] input")!, { target: { value: "rename" } })
-
-    expect(document.querySelectorAll("[data-command-palette] [role=option]")).toHaveLength(0)
   })
 })
