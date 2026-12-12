@@ -4498,6 +4498,10 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
         dryRun={formState.dryRun}
         onDryRunChange={setDryRun}
         confirmLabel={t("preferences.workflowDialog.saveRule")}
+        withoutPreview={{
+          label: t("preferences.workflowPreview.saveWithoutPreview"),
+          hint: t("preferences.workflowPreview.skipPreviewHint"),
+        }}
         isConfirming={createOrUpdate.isPending}
         destructive={isDeleteRule && formState.enabled}
         showPreviewViewToggle={isDeleteRule && deleteUsesFreeSpace}

@@ -63,6 +63,9 @@ function selectTab(dialog: ReturnType<typeof within>, name: string) {
 }
 
 export function testWorkflowConfirmation(confirm: "Save Rule" | "Enable Rule", open: Open) {
+  const pendingLabel = confirm === "Enable Rule" ? "Enable without preview" : "Save without preview"
+  const hint = confirm === "Enable Rule" ? /turns this rule on for every instance/ : /save without waiting for the preview/
+
   it("keeps the displayed preview for paging and CSV after either switch fails", async () => {
     const download = captureDownload()
     const needed = rows("Needed-", 40)
@@ -157,6 +160,8 @@ export function testWorkflowConfirmation(confirm: "Save Rule" | "Enable Rule", o
       return { totalMatches: 1, examples: rows("Eligible", 1) }
     }))
     await dialog.findByText(/Needed unavailable/)
+    expect(dialog.getByText(hint)).toBeTruthy()
+    expect(dialog.getByRole("button", { name: confirm })).toBeTruthy()
     selectTab(dialog, "All eligible")
     await dialog.findByText("Eligible0")
     expect(dialog.queryByText(/Needed unavailable/)).toBeNull()
@@ -185,7 +190,8 @@ export function testWorkflowConfirmation(confirm: "Save Rule" | "Enable Rule", o
     expect(dialog.getByRole("tab", { name: "All eligible", selected: true })).toBeTruthy()
     await pickInstance(dialog, "main")
     await act(async () => old.resolve({ totalMatches: 1, examples: rows("Obsolete", 1) }))
-    expect(dialog.getByRole("button", { name: "Save without preview" })).toBeTruthy()
+    expect(dialog.getByRole("button", { name: pendingLabel })).toBeTruthy()
+    expect(dialog.getByText(hint)).toBeTruthy()
     await act(async () => back.resolve({ totalMatches: 1, examples: rows("Current", 1) }))
     await act(async () => spare.reject(new Error("Late failure")))
     expect(dialog.getByText("Current0")).toBeTruthy()

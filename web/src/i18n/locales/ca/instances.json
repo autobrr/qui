@@ -461,6 +461,7 @@
       "loadMore": "Carrega'n més",
       "exportCSV": "Exporta a CSV",
       "saveWithoutPreview": "Desa sense previsualitzar",
+      "enableWithoutPreview": "Activa sense previsualitzar",
       "previewFailed": "Ha fallat la previsualització: {{error}}",
       "skipPreviewHint": "La regla actuarà igualment sobre tots els torrents coincidents a la propera execució. Pots desar-la sense esperar la previsualització.",
       "deletes": "Eliminació",

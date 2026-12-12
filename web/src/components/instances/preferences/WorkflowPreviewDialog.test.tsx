@@ -42,6 +42,7 @@ const baseProps = {
   title: "title",
   description: <p>description</p>,
   confirmLabel: "save",
+  withoutPreview: { label: "Save without preview", hint: "You can save now." },
   isConfirming: false,
 }
 
@@ -73,7 +74,7 @@ describe("WorkflowPreviewDialog", () => {
     const onConfirm = vi.fn()
     render(<WorkflowPreviewDialog {...baseProps} onConfirm={onConfirm} preview={dialogPreview({ loading: true })} />)
 
-    fireEvent.click(screen.getByText("preferences.workflowPreview.saveWithoutPreview"))
+    fireEvent.click(screen.getByRole("button", { name: baseProps.withoutPreview.label }))
 
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })

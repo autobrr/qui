@@ -833,6 +833,7 @@
       "loadMore": "Carica altri",
       "exportCSV": "Esporta CSV",
       "saveWithoutPreview": "Salva senza anteprima",
+      "enableWithoutPreview": "Abilita senza anteprima",
       "previewFailed": "Anteprima non riuscita: {{error}}",
       "skipPreviewHint": "La regola agirà comunque su ogni torrent corrispondente alla prossima esecuzione. Puoi salvare senza attendere l'anteprima.",
       "deletes": "Eliminazione",

@@ -290,6 +290,7 @@ describe("Workflow alertdialog Cancel focus and RunWorkflowNowDialog pending loc
           preview={dialogPreview({ result: { totalMatches: 1, examples: [] } })}
           onConfirm={() => {}}
           confirmLabel="Save"
+          withoutPreview={{ label: "Save without preview", hint: "You can save now." }}
           isConfirming={false}
         />
       ),

@@ -1476,6 +1476,7 @@ export function WorkflowsOverview() {
         condition={enableConfirm ? previewCondition(enableConfirm.rule) : null}
         onConfirm={confirmEnableRule}
         confirmLabel={t("preferences.workflowsOverview.enableRule")}
+        withoutPreview={{ label: t("preferences.workflowPreview.enableWithoutPreview"), hint: enableNote }}
         isConfirming={toggleEnabled.isPending}
         destructive={enableConfirm ? isDeleteRule(enableConfirm.rule) : false}
         showPreviewViewToggle={enableConfirm ? ruleUsesFreeSpace(enableConfirm.rule) : false}

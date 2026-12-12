@@ -40,6 +40,7 @@ interface WorkflowPreviewDialogProps {
   condition?: RuleCondition | null
   onConfirm: () => void
   confirmLabel: string
+  withoutPreview: { label: string; hint: string }
   isConfirming: boolean
   destructive?: boolean
   showPreviewViewToggle?: boolean
@@ -248,6 +249,7 @@ export function WorkflowPreviewDialog({
   condition,
   onConfirm,
   confirmLabel,
+  withoutPreview,
   isConfirming,
   destructive = true,
   showPreviewViewToggle = false,
@@ -292,7 +294,6 @@ export function WorkflowPreviewDialog({
   const confirmVariant = destructive ? "destructive" : "default"
 
   const dryRunToggle = onDryRunChange && <DryRunToggle checked={dryRun} onCheckedChange={onDryRunChange} />
-  const loadingLabel = t("preferences.workflowPreview.saveWithoutPreview")
   const pinnedContent = (instancePicker || showPreviewViewToggle) ? (
     <div className="max-h-[25dvh] space-y-3 overflow-y-auto">
       {instancePicker}
@@ -345,13 +346,13 @@ export function WorkflowPreviewDialog({
           {previewError ? (
             <>
               <p className="text-destructive font-medium">{t("preferences.workflowPreview.previewFailed", { error: previewError })}</p>
-              <p className="text-muted-foreground text-sm">{t("preferences.workflowPreview.skipPreviewHint")}</p>
+              <p className="text-muted-foreground text-sm">{withoutPreview.hint}</p>
             </>
           ) : isInitialLoading ? (
             <>
               <span className="sr-only">{t("preferences.workflowPreview.loadingPreview")}</span>
               <Skeleton className="h-4 w-72 max-w-full" />
-              <p className="text-muted-foreground text-sm">{t("preferences.workflowPreview.skipPreviewHint")}</p>
+              <p className="text-muted-foreground text-sm">{withoutPreview.hint}</p>
             </>
           ) : description}
         </div>
@@ -381,8 +382,8 @@ export function WorkflowPreviewDialog({
             {t("preferences.workflowPreview.cancel")}
           </Button>
           <Button type="button" onClick={onConfirm} pending={isConfirming} variant={confirmVariant} className="min-w-0">
-            <StableText reserve={[loadingLabel, confirmLabel]} className="min-w-0 items-center whitespace-normal leading-tight [overflow-wrap:anywhere]">
-              {isInitialLoading ? loadingLabel : confirmLabel}
+            <StableText reserve={[withoutPreview.label, confirmLabel]} className="min-w-0 items-center whitespace-normal leading-tight [overflow-wrap:anywhere]">
+              {isInitialLoading ? withoutPreview.label : confirmLabel}
             </StableText>
           </Button>
         </DialogActions>
