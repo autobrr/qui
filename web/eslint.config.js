@@ -179,6 +179,7 @@ const effectHooks = {
   'src/hooks/useTabTitle.ts': 'Writes the browser tab title.',
   'src/components/torrents/useTorrentEntryCommands.ts': 'Cancels the lookup of a selected torrent when the list or selection changes.',
   'src/hooks/useToastCenter.ts': 'Runs the clock of each toast on screen, and forgets the toasts when Incognito mode turns on.',
+  'src/hooks/useWorkflowPreview.ts': 'Cancels the pending preview when the user leaves the workflow editor or overview.',
 }
 
 export default withModalGuard(tseslint.config([

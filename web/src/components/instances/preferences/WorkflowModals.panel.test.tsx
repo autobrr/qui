@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { instanceScope } from "@/lib/workflow-scope"
+import { dialogPreview } from "@/test/workflow-confirmation"
 import { stubPhone } from "@/test/stubPhone"
 import type { Automation, GlobalAutomation, InstanceResponse } from "@/types"
 
@@ -283,11 +284,10 @@ describe("Workflow alertdialog Cancel focus and RunWorkflowNowDialog pending loc
       "WorkflowPreviewDialog",
       () => (
         <WorkflowPreviewDialog
-          open
           onOpenChange={() => {}}
           title="Preview"
           description="Matches 1 torrent"
-          preview={{ totalMatches: 1, examples: [] }}
+          preview={dialogPreview({ result: { totalMatches: 1, examples: [] } })}
           onConfirm={() => {}}
           confirmLabel="Save"
           isConfirming={false}

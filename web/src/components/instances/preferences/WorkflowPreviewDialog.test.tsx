@@ -29,6 +29,7 @@ const incognito = vi.hoisted(() => ({ mode: [false, () => {}] as [boolean, () =>
 vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => incognito.mode }))
 
 import { WorkflowPreviewDialog } from "@/components/instances/preferences/WorkflowPreviewDialog"
+import { dialogPreview } from "@/test/workflow-confirmation"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 afterEach(() => {
@@ -37,23 +38,21 @@ afterEach(() => {
 })
 
 const baseProps = {
-  open: true,
   onOpenChange: () => {},
   title: "title",
   description: <p>description</p>,
-  preview: null,
   confirmLabel: "save",
   isConfirming: false,
 }
 
 describe("WorkflowPreviewDialog", () => {
   it.each([
-    { name: "while the preview loads", props: { isInitialLoading: true } },
-    { name: "after the preview fails", props: { previewError: "HTTP error status 504" } },
-    { name: "with a loaded preview", props: { preview: { totalMatches: 0, examples: [] } } },
+    { name: "while the preview loads", props: { loading: true } },
+    { name: "after the preview fails", props: { error: "HTTP error status 504" } },
+    { name: "with a loaded preview", props: { result: { totalMatches: 0, examples: [] } } },
   ])("shows the dry-run toggle $name", ({ props }) => {
     const onDryRunChange = vi.fn()
-    render(<WorkflowPreviewDialog {...baseProps} {...props} onConfirm={() => {}} dryRun onDryRunChange={onDryRunChange} />)
+    render(<WorkflowPreviewDialog {...baseProps} preview={dialogPreview(props)} onConfirm={() => {}} dryRun onDryRunChange={onDryRunChange} />)
 
     const toggle = screen.getByRole("switch", { name: "preferences.workflowDialog.footer.dryRun" })
     expect(toggle.getAttribute("aria-checked")).toBe("true")
@@ -62,17 +61,17 @@ describe("WorkflowPreviewDialog", () => {
   })
 
   it.each([
-    { name: "while the preview loads", props: { isInitialLoading: true } },
-    { name: "with a loaded preview", props: { preview: { totalMatches: 0, examples: [] } } },
+    { name: "while the preview loads", props: { loading: true } },
+    { name: "with a loaded preview", props: { result: { totalMatches: 0, examples: [] } } },
   ])("shows no dry-run toggle $name for a caller without one", ({ props }) => {
-    render(<WorkflowPreviewDialog {...baseProps} {...props} onConfirm={() => {}} />)
+    render(<WorkflowPreviewDialog {...baseProps} preview={dialogPreview(props)} onConfirm={() => {}} />)
 
     expect(screen.queryByRole("switch")).toBeNull()
   })
 
   it("lets the user save while the preview is still loading", () => {
     const onConfirm = vi.fn()
-    render(<WorkflowPreviewDialog {...baseProps} onConfirm={onConfirm} isInitialLoading />)
+    render(<WorkflowPreviewDialog {...baseProps} onConfirm={onConfirm} preview={dialogPreview({ loading: true })} />)
 
     fireEvent.click(screen.getByText("preferences.workflowPreview.saveWithoutPreview"))
 
@@ -81,7 +80,7 @@ describe("WorkflowPreviewDialog", () => {
 
   it("says why the rule does not run on the instance", () => {
     const preview = { totalMatches: 0, examples: [], skipped: { field: "PRIVATE", requires: "qBittorrent 5.0+" } }
-    render(<WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={preview} />)
+    render(<WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={dialogPreview({ result: preview })} />)
 
     expect(screen.getByText("queryBuilder.ruleSkip")).toBeTruthy()
   })
@@ -94,7 +93,7 @@ describe("WorkflowPreviewDialog", () => {
 
   it("says for each row whether the rule deletes it now or when its wait ends", () => {
     const preview = { totalMatches: 1, waitingCount: 3, examples: [row("due"), row("waiting", 4102444800), row("tracker down", 1)] }
-    render(<WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={preview} onExport={() => {}} />)
+    render(<WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={dialogPreview({ result: preview })} />)
 
     const cells = screen.getAllByRole("row").slice(1).map(tr => within(tr).getAllByRole("cell")).map(td => [td[1].textContent, td[5].textContent])
     expect(cells).toEqual([
@@ -109,7 +108,7 @@ describe("WorkflowPreviewDialog", () => {
   it("shows no planted torrent name, tracker, category or path in incognito mode", () => {
     incognito.mode = [true, () => {}]
     const planted = { ...row("0123456789abcdef0123456789abcdef01234567"), name: "Planted.Show.S01.1080p-GRP", tracker: "planted-tracker.example.invalid", category: "planted-category", contentPath: "/data/planted-path" }
-    render(<TooltipProvider><WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={{ totalMatches: 1, examples: [planted] }} /></TooltipProvider>)
+    render(<TooltipProvider><WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={dialogPreview({ result: { totalMatches: 1, examples: [planted] } })} /></TooltipProvider>)
 
     const table = screen.getByRole("table")
     expect(within(table).getAllByRole("row")).toHaveLength(2)
@@ -119,7 +118,7 @@ describe("WorkflowPreviewDialog", () => {
   })
 
   it("shows no deletes column when no torrent waits", () => {
-    render(<WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={{ totalMatches: 1, examples: [row("due")] }} />)
+    render(<WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={dialogPreview({ result: { totalMatches: 1, examples: [row("due")] } })} />)
 
     expect(screen.getByText("due")).toBeTruthy()
     expect(screen.queryByText("preferences.workflowPreview.deletes")).toBeNull()
@@ -127,7 +126,7 @@ describe("WorkflowPreviewDialog", () => {
 
   it("keeps the dialog open with the error when the preview fails", () => {
     const onConfirm = vi.fn()
-    render(<WorkflowPreviewDialog {...baseProps} onConfirm={onConfirm} previewError="HTTP error status 504" />)
+    render(<WorkflowPreviewDialog {...baseProps} onConfirm={onConfirm} preview={dialogPreview({ error: "HTTP error status 504" })} />)
 
     expect(screen.getByText("preferences.workflowPreview.previewFailed:HTTP error status 504")).toBeTruthy()
     expect(screen.queryByText("description")).toBeNull()

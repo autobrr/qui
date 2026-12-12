@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
+import { testWorkflowConfirmation } from "@/test/workflow-confirmation"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 import type { AutomationInput, AutomationPreviewInput, AutomationPreviewResult, GlobalAutomation, GlobalRunResult } from "@/types"
 
@@ -25,7 +26,7 @@ const mocks = vi.hoisted(() => ({
   trackerData: { data: undefined },
   globalRules: [] as GlobalAutomation[],
   previews: [] as number[],
-  preview: null as ((instanceId: number, payload: AutomationPreviewInput) => Promise<AutomationPreviewResult>) | null,
+  preview: null as ((instanceId: number, payload: AutomationPreviewInput, signal?: AbortSignal) => Promise<AutomationPreviewResult>) | null,
   updates: [] as { ruleId: number; payload: AutomationInput }[],
   dryRuns: [] as { instanceId: number; payload: AutomationInput }[],
   runResult: { instances: [] } as GlobalRunResult,
@@ -51,9 +52,9 @@ vi.mock("@/lib/api", () => ({
     listGlobalAutomations: () => {
       return Promise.resolve(mocks.globalRules)
     },
-    previewGlobalAutomation: (instanceId: number, payload: AutomationPreviewInput) => {
+    previewGlobalAutomation: (instanceId: number, payload: AutomationPreviewInput, signal?: AbortSignal) => {
       mocks.previews.push(instanceId)
-      return mocks.preview?.(instanceId, payload) ?? Promise.resolve({ totalMatches: 0, examples: [] })
+      return mocks.preview?.(instanceId, payload, signal) ?? Promise.resolve({ totalMatches: 0, examples: [] })
     },
     updateGlobalAutomation: (ruleId: number, payload: AutomationInput) => {
       const unknown = Object.keys(payload).find(key => !["name", "trackerPattern", "conditions", "freeSpaceSource", "sortingConfig", "enabled", "dryRun", "notify", "sortOrder", "intervalSeconds"].includes(key))
@@ -72,12 +73,14 @@ vi.mock("@/lib/api", () => ({
 }))
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = () => {}
   localStorage.clear()
   _resetClientSettingsForTests()
   seedAndMarkReady({})
 })
 
 afterEach(() => {
+  Reflect.deleteProperty(Element.prototype, "scrollIntoView")
   mocks.instances.instances = mocks.instances.instances.slice(0, 2)
   mocks.globalRules = []
   mocks.previews = []
@@ -127,15 +130,20 @@ async function openRuleMenu(name: string) {
 }
 
 async function pickInstance(container: HTMLElement, name: string) {
-  Element.prototype.scrollIntoView = () => {}
-  onTestFinished(() => {
-    Reflect.deleteProperty(Element.prototype, "scrollIntoView")
-  })
   fireEvent.keyDown(within(container).getByRole("combobox", { name: "On:" }), { key: "Enter" })
   fireEvent.keyDown(await screen.findByRole("option", { name: new RegExp(`^${name}`) }), { key: "Enter" })
 }
 
 describe("WorkflowsOverview Global row", () => {
+  testWorkflowConfirmation("Enable Rule", async (conditions, preview) => {
+    mocks.globalRules = [{ ...deleteRule, conditions, willNotRunOn: [] }]
+    mocks.preview = preview
+    renderOverview()
+    await openGlobalRow()
+    fireEvent.click(await screen.findByRole("switch"))
+    return screen.findByRole("alertdialog", {}, { timeout: 3000 })
+  })
+
   it("puts the Global row first with the count of Global rules that are turned on", async () => {
     mocks.globalRules = [globalRule(1, "On rule"), globalRule(2, "Off rule", { enabled: false })]
     renderOverview()
