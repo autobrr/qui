@@ -154,9 +154,11 @@ describe("Library run dialog", () => {
       render(<ul>
         <ResultLine kind="library" result={{ ...row, reason: "no_site", detail: "Redacted (source site) · Orpheus (you already seed it there)" }} />
         <ResultLine kind="library" result={{ ...row, reason: "no_match", detail: "Orpheus (filename search returned no results) · Torznab (year mismatch ×3, 2 excluded by content filters)" }} />
+        <ResultLine kind="library" result={{ ...row, reason: "no_match", detail: "Redacted (no admissible file evidence: incomplete or inconsistent catalog-file evidence) · Orpheus (invalid or duplicate full file table entry)" }} />
       </ul>)
       expect(screen.getByText("Redacted (Quellseite) · Orpheus (du seedest dort bereits)")).toBeTruthy()
       expect(screen.getByText("Orpheus (Dateinamensuche ohne Treffer) · Torznab (Jahr stimmt nicht überein ×3, 2 durch Inhaltsfilter ausgeschlossen)")).toBeTruthy()
+      expect(screen.getByText("Redacted (Torrent-Details fehlen oder widersprechen sich) · Orpheus (ungültige Dateiliste)")).toBeTruthy()
     } finally {
       await changeLanguage("en")
     }
