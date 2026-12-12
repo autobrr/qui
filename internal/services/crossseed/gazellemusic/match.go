@@ -9,10 +9,10 @@ import (
 	"context"
 	"errors"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/autobrr/go-torrent/metainfo"
@@ -93,7 +93,7 @@ func findByHash(ctx context.Context, c *Client, hashes []infohash.Hash) (*Match,
 func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64, totalSize, maxAutoResumeBytes int64) (match *Match, decided bool, err error) {
 	hasAudio := hasAudioFile(localFiles)
 	reserve := c.browseFollowUpReserve()
-	var browsed bool
+	var browsed, emptyTrackSearch bool
 	var lookupErr error
 	for _, fname := range selectSearchFilenames(localFiles, 5) {
 		if errors.Is(ctx.Err(), context.Canceled) {
@@ -117,8 +117,11 @@ func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64,
 		if match, decided, err := matchBrowseResults(ctx, c, fname, hasAudio, localFiles, totalSize, maxAutoResumeBytes, results, lookupErr); decided {
 			return match, true, err
 		}
+		if len(results) == 0 && IsAudioFile(fname) {
+			emptyTrackSearch = true
+		}
 	}
-	return nil, false, lookupErr
+	return nil, emptyTrackSearch, lookupErr
 }
 
 func hasAudioFile(files map[string]int64) bool {
@@ -165,7 +168,7 @@ func matchBrowseResults(
 		if audioMatch != nil {
 			return audioMatch, true, nil
 		}
-		return nil, true, lookupErr
+		return nil, len(results) > 0, lookupErr
 	}
 	if !hasAudio {
 		return nil, true, lookupErr
@@ -264,12 +267,6 @@ func selectSearchFilenames(files map[string]int64, maxCount int) []string {
 	return result
 }
 
-var (
-	garbledChars   = regexp.MustCompile(`[^\p{L}\p{N}\s\-_.'()\[\]{}]`)
-	multipleSpaces = regexp.MustCompile(`\s+`)
-	zeroWidthChars = regexp.MustCompile("[\x00-\x1F\x7F\u200B-\u200D\uFEFF]")
-)
-
 var genericFilenames = map[string]bool{
 	"cover":    true,
 	"folder":   true,
@@ -291,15 +288,10 @@ var genericFilenames = map[string]bool{
 
 func makeSearchQuery(filename string) string {
 	name := path.Base(filename)
-	ext := path.Ext(name)
-	if ext != "" {
-		name = strings.TrimSuffix(name, ext)
-	}
-
-	name = zeroWidthChars.ReplaceAllString(name, "")
-	name = garbledChars.ReplaceAllString(name, " ")
-	name = multipleSpaces.ReplaceAllString(name, " ")
-	name = strings.TrimSpace(name)
+	name = strings.TrimSuffix(name, path.Ext(name))
+	name = strings.Join(strings.FieldsFunc(name, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}), " ")
 
 	if genericFilenames[strings.ToLower(name)] {
 		return ""
