@@ -31,7 +31,9 @@ func RunInEachProcessZone(t *testing.T, zones []string, check func(t *testing.T)
 			for i, level := range levels {
 				levels[i] = "^" + regexp.QuoteMeta(level) + "$"
 			}
-			cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run="+strings.Join(levels, "/"), "-test.count=1", "-test.timeout=5m", "-test.v") //nolint:gosec // G204: re-runs this test binary, selecting the test by its own name.
+			executable, err := os.Executable()
+			require.NoError(t, err)
+			cmd := exec.CommandContext(t.Context(), executable, "-test.run="+strings.Join(levels, "/"), "-test.count=1", "-test.timeout=5m", "-test.v")
 			cmd.Env = append(os.Environ(), processZoneEnv+"="+zone)
 			out, err := cmd.CombinedOutput()
 			require.NoError(t, err, "the run in %s:\n%s", zone, out)

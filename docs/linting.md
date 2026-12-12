@@ -54,6 +54,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | A line that fires on each request, tick, or torrent goes at TRACE | `TestWebhookCheckWritesDebugOnlyForAMatchOrNearMiss` and `TestSeasonPackCheckWritesNoDebugLineWithoutMatch` for the checks that autobrr calls on each announce, `logbudget.AssertFlat` for loops over torrents. Other paths: judgment |
 | A code file stays under 20,000 bytes. A file already over it on `develop` may grow ("File Size" below) | `make lint-ratchet` (`.file-size.json`) |
 | A lint exception gives its reason on the line, and a maintainer approves a new one | `nolintlint`, ESLint `qui/disable-reason`, the Exceptions workflow |
+| Only tests and test helpers can import packages that skip the subprocess check (G204) | depguard (`test-helpers-stay-in-tests`) |
 | A list that shows one value of one field uses the List filter from the kit | the `no-restricted-syntax` List filter guard; Tabs or a dropdown: the reviewer rule |
 | Effects only in listed hooks, the folder order, feature entry files, no `title=` tooltips, each page in `Page` | `pnpm lint` |
 | Frontend source gets a narrower type from a type guard, a zod schema, or a type on the source of the value, with no new `as` cast and no new `!` (ADR 0089) | `pnpm lint` |
@@ -80,6 +81,12 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | Each ADR in `docs/adr/` has a number of its own | `TestNoTwoADRsShareANumber` |
 | No code that nothing uses: a frontend file, export, exported type, or dependency, or a Go function that no `main` package or test reaches on Linux and Windows (ADR 0119) | `pnpm check:unused` (`knip`), `make lint-deadcode` |
 | No private tracker links or release names in public text, new UI copies an existing page | judgment: the root `AGENTS.md` and `web/AGENTS.md` |
+
+## Test Helpers
+
+Moving a subprocess call from a Go test to a shared test helper should not require a G204 suppression. The G204 and depguard rules in `.golangci.yml` list the packages under `internal/testutil` that only tests use. New packages start with G204 enabled. Keep the two lists in sync.
+
+All other checks still apply to helpers. To rerun the test binary, use `os.Executable()`. Reading the program name from `os.Args[0]` also triggers G702.
 
 ## Prove a New Rule
 
