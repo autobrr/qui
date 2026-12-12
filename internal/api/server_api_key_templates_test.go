@@ -41,6 +41,7 @@ var quiExtensionCalls = []templateCall{
 	{http.MethodGet, "/api/instances/{instanceID}/categories", false},
 	{http.MethodGet, "/api/instances/{instanceID}/capabilities", false},
 	{http.MethodGet, "/api/instances/{instanceID}/getDirectoryContent", false},
+	{http.MethodGet, "/api/instances/{instanceID}/torrents", false},
 	{http.MethodPost, "/api/instances/{instanceID}/torrents", false},
 	{http.MethodPost, "/api/instances/{instanceID}/torrents/check-duplicates", false},
 }
@@ -71,7 +72,6 @@ var routesByTemplate = map[string]templateRoutes{
 	}},
 	"quiExtension": {Calls: quiExtensionCalls},
 	"quiExtensionCrossSeed": {Calls: slices.Concat(quiExtensionCalls, []templateCall{
-		{http.MethodGet, "/api/instances/{instanceID}/torrents", false},
 		{http.MethodPost, "/api/cross-seed/webhook/preview", false},
 		{http.MethodPost, "/api/cross-seed/manual/proposals", false},
 		{http.MethodPost, "/api/cross-seed/manual/apply", false},
