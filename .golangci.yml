@@ -45,6 +45,18 @@ linters:
   settings:
     depguard:
       rules:
+        test-helpers-stay-in-tests:
+          list-mode: lax
+          files:
+            - $all
+            - "!$test"
+            - "!**/internal/testutil/*.go"
+            - "!**/internal/testutil/{arrreplay,biglib,logbudget,qbtstub,sshtest,syncsnap,testdb,winreparse}/*.go"
+          allow:
+            - github.com/autobrr/qui/internal/testutil/fakebrrbin$
+          deny:
+            - { pkg: github.com/autobrr/qui/internal/testutil$, desc: "only tests and test helpers may import testutil" }
+            - { pkg: github.com/autobrr/qui/internal/testutil/, desc: "only tests and test helpers may import test-only packages" }
         models-is-a-leaf:
           files: ["**/internal/models/**"]
           deny:
@@ -762,6 +774,11 @@ linters:
           - gosec
         text: "G101"
         source: "configTemplate := "
+
+      - path: ^internal/testutil/((arrreplay|biglib|logbudget|qbtstub|sshtest|syncsnap|testdb|winreparse)/)?[^/]+\.go$
+        linters:
+          - gosec
+        text: "^G204:"
 
       # Test fixtures are allowed to hold obvious fake credentials, build
       # requests without a context, and set cookies without the production
