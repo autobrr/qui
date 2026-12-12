@@ -73,7 +73,9 @@ func (h *AutomationHandler) ApplyGlobalRuleNow(w http.ResponseWriter, r *http.Re
 		return
 	}
 	status := http.StatusAccepted
-	if slices.ContainsFunc(runs, func(run automations.InstanceRun) bool { return run.Status != automations.InstanceRan }) {
+	if slices.ContainsFunc(runs, func(run automations.InstanceRun) bool {
+		return run.Status != automations.InstanceRan && run.Status != automations.InstanceExcluded
+	}) {
 		status = http.StatusServiceUnavailable
 	}
 	RespondJSON(w, r, status, GlobalRunResult{Instances: runs})
@@ -104,6 +106,10 @@ func (h *AutomationHandler) CheckGlobal(w http.ResponseWriter, r *http.Request) 
 	var payload AutomationPayload
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		RespondError(w, http.StatusBadRequest, "Invalid request payload")
+		return
+	}
+	if status, msg := h.checkSelection(r, &payload, models.GlobalRuleOwner(), nil, false); status != 0 {
+		RespondError(w, status, msg)
 		return
 	}
 	if payload.Conditions == nil {

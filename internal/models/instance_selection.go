@@ -1,0 +1,153 @@
+// Copyright (c) 2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package models
+
+import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"encoding/json/v2"
+	"errors"
+	"slices"
+
+	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/internal/dbinterface"
+)
+
+type InstanceSelectionMode string
+
+const (
+	SelectAll    InstanceSelectionMode = "all"
+	SelectOnly   InstanceSelectionMode = "only"
+	SelectExcept InstanceSelectionMode = "except"
+)
+
+type InstanceReference struct {
+	Key     string `json:"key"`
+	Name    string `json:"name,omitempty"`
+	Missing bool   `json:"missing,omitzero"`
+}
+
+type InstanceSelection struct {
+	Mode      InstanceSelectionMode `json:"mode"`
+	Instances []InstanceReference   `json:"instances"`
+}
+
+func (s InstanceSelection) Restricted() bool { return s.Mode != "" && s.Mode != SelectAll }
+
+func (s InstanceSelection) Includes(key string) bool {
+	if !s.Restricted() {
+		return true
+	}
+	if key == "" {
+		return false
+	}
+	listed := slices.ContainsFunc(s.Instances, func(ref InstanceReference) bool { return ref.Key == key })
+	return s.Mode == SelectOnly && listed || s.Mode == SelectExcept && !listed
+}
+
+func (s *InstanceSelection) UnmarshalJSON(data []byte) error {
+	return s.decode(data, true)
+}
+
+func (s *InstanceSelection) decode(data []byte, strict bool) error {
+	type selection InstanceSelection
+	var decoded selection
+	if err := json.Unmarshal(data, &decoded, json.RejectUnknownMembers(strict)); err != nil {
+		return err
+	}
+	switch decoded.Mode {
+	case SelectAll:
+		if len(decoded.Instances) != 0 {
+			return errors.New("instanceSelection: all cannot list instances")
+		}
+	case SelectOnly, SelectExcept:
+		if decoded.Instances == nil {
+			return errors.New("instanceSelection: provide an instances array")
+		}
+	default:
+		return errors.New("instanceSelection: mode must be all, only or except")
+	}
+	seen := make(map[string]bool, len(decoded.Instances))
+	for _, ref := range decoded.Instances {
+		if ref.Key == "" || seen[ref.Key] {
+			return errors.New("instanceSelection: give each instance key once")
+		}
+		seen[ref.Key] = true
+	}
+	*s = InstanceSelection(decoded)
+	return nil
+}
+
+type storedSelection struct {
+	ruleID    *int
+	selection *InstanceSelection
+}
+
+func (s storedSelection) Scan(src any) error {
+	var value sql.NullString
+	if err := value.Scan(src); err != nil {
+		return err
+	}
+	if !value.Valid {
+		*s.selection = InstanceSelection{}
+		return nil
+	}
+	if err := s.selection.decode([]byte(value.String), false); err != nil {
+		log.Error().Int("ruleID", *s.ruleID).Msg("automations: cannot read instance selection, skipping rule")
+		*s.selection = InstanceSelection{Mode: SelectOnly, Instances: []InstanceReference{}}
+	}
+	return nil
+}
+
+func (s InstanceSelection) Value() (driver.Value, error) {
+	if !s.Restricted() {
+		return nil, nil
+	}
+	data, err := json.Marshal(s)
+	return string(data), err
+}
+
+func rememberDeletedInstance(ctx context.Context, tx dbinterface.TxQuerier, id int) error {
+	query := `SELECT a.id, a.instance_selection, i.selection_key, n.value
+		FROM automations a
+		JOIN instances i ON i.id = ?
+		JOIN string_pool n ON n.id = i.name_id
+		WHERE a.instance_selection IS NOT NULL AND i.selection_key IS NOT NULL
+		ORDER BY a.id`
+	if dbinterface.DialectOf(tx) == "postgres" {
+		query += " FOR UPDATE OF a"
+	}
+	rows, err := tx.QueryContext(ctx, query, id)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	changed := make(map[int]InstanceSelection)
+	for rows.Next() {
+		var ruleID int
+		var selection InstanceSelection
+		var key, name string
+		if err := rows.Scan(&ruleID, storedSelection{&ruleID, &selection}, &key, &name); err != nil {
+			return err
+		}
+		for i, ref := range selection.Instances {
+			if ref.Key == key {
+				selection.Instances[i] = InstanceReference{Key: key, Name: name, Missing: true}
+				changed[ruleID] = selection
+				break
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for ruleID, selection := range changed {
+		if _, err := tx.ExecContext(ctx, `UPDATE automations SET instance_selection = ? WHERE id = ?`, selection, ruleID); err != nil {
+			return err
+		}
+	}
+	return nil
+}

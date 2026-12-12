@@ -16,9 +16,10 @@ import (
 type InstanceRunStatus string
 
 const (
-	InstanceRan    InstanceRunStatus = "ran"
-	InstanceBusy   InstanceRunStatus = "busy"
-	InstanceFailed InstanceRunStatus = "failed"
+	InstanceExcluded InstanceRunStatus = "excluded"
+	InstanceRan      InstanceRunStatus = "ran"
+	InstanceBusy     InstanceRunStatus = "busy"
+	InstanceFailed   InstanceRunStatus = "failed"
 )
 
 type InstanceRun struct {
@@ -45,6 +46,10 @@ func (s *Service) ApplyGlobalRuleNow(ctx context.Context, rule *models.Automatio
 
 func (s *Service) runGlobalRuleOn(ctx context.Context, instance *models.Instance, rule *models.Automation) InstanceRun {
 	run := InstanceRun{InstanceID: instance.ID, InstanceName: instance.Name, Status: InstanceRan}
+	if !s.selects(rule, instance) {
+		run.Status = InstanceExcluded
+		return run
+	}
 	var err error
 	run.Activities, err = s.ApplyRuleNow(ctx, instance.ID, rule)
 	switch {

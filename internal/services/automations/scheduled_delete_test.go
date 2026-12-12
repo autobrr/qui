@@ -94,7 +94,7 @@ func (r *scheduledRig) schedule(terms scheduleddelete.Terms, hashes ...string) {
 
 func (r *scheduledRig) run() {
 	r.t.Helper()
-	require.NoError(r.t, r.svc.applyForInstance(r.t.Context(), r.instanceID, false))
+	require.NoError(r.t, r.svc.applyForInstance(r.t.Context(), &models.Instance{ID: r.instanceID}, false))
 }
 
 func (r *scheduledRig) sync() {
@@ -318,7 +318,7 @@ func TestScheduledDeleteRunSendsNothingForAnInstanceWithNoSchedule(t *testing.T)
 	terms := scheduleTerms(t, new(int64(60)), nil, false, false)
 	require.NoError(t, module.Schedule(t.Context(), instanceIDs[0], []scheduleddelete.Torrent{{Hash: scheduledHashA, AddedOn: scheduledAdded}}, terms))
 
-	require.NoError(t, svc.applyForInstance(t.Context(), instanceIDs[1], false))
+	require.NoError(t, svc.applyForInstance(t.Context(), &models.Instance{ID: instanceIDs[1]}, false))
 
 	quietStub.mu.Lock()
 	defer quietStub.mu.Unlock()
@@ -397,7 +397,7 @@ func TestScheduledDeleteBlocksTheHashOfAnEarlierBatchWhenTheRunIsCancelled(t *te
 	}
 	rig.stub.mu.Unlock()
 
-	_ = rig.svc.applyForInstance(ctx, rig.instanceID, false)
+	_ = rig.svc.applyForInstance(ctx, &models.Instance{ID: rig.instanceID}, false)
 
 	deleted := rig.deletes()
 	require.Len(t, deleted, 1)

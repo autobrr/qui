@@ -22,6 +22,7 @@ const (
 )
 
 type InstanceSkip struct {
+	Excluded     bool   `json:"excluded,omitzero"`
 	InstanceID   int    `json:"instanceId"`
 	InstanceName string `json:"instanceName"`
 	RuleSkip
@@ -105,13 +106,36 @@ func (s *Service) WhereRulesCannotRun(ctx context.Context, rules []*models.Autom
 	if err != nil {
 		return nil, err
 	}
+	var names map[string]string
+	for _, rule := range rules {
+		if !rule.InstanceSelection.Restricted() || !s.cfg.InstanceSelection {
+			continue
+		}
+		if names == nil {
+			names = instanceNames(instances)
+		}
+		for i, ref := range rule.InstanceSelection.Instances {
+			name, ok := names[ref.Key]
+			if ok {
+				rule.InstanceSelection.Instances[i].Name = name
+			}
+			rule.InstanceSelection.Instances[i].Missing = !ok
+		}
+	}
 	skips := make([][]InstanceSkip, len(rules))
 	for _, instance := range instances {
 		if !instance.IsActive {
 			continue
 		}
-		supports := s.knownSupports(ctx, instance.ID)
+		var supports func(qbittorrent.Capability) bool
 		for i, rule := range rules {
+			if !s.selects(rule, instance) {
+				skips[i] = append(skips[i], InstanceSkip{InstanceID: instance.ID, InstanceName: instance.Name, Excluded: true})
+				continue
+			}
+			if supports == nil {
+				supports = s.knownSupports(ctx, instance.ID)
+			}
 			if skip, ok := ruleSkipOn(rule, instance, supports); ok {
 				skips[i] = append(skips[i], InstanceSkip{InstanceID: instance.ID, InstanceName: instance.Name, RuleSkip: skip})
 			}

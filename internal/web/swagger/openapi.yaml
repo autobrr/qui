@@ -1025,7 +1025,7 @@ paths:
         - Instances
       summary: List the Global automation rules
       description: |
-        Lists the Global rules in their order. A Global rule runs on every instance together with the rules of that instance, and an instance rule beats it. A Global rule has no `instanceId`. Each rule has `willNotRunOn`, the active instances where it will not run and why, as `POST /api/automations/global/check` gives them.
+        Lists the Global rules in their order. A Global rule runs on each selected active instance together with the rules of that instance, and an instance rule beats it. A Global rule has no `instanceId`. Each rule has `willNotRunOn`, the active instances where it will not run and why, as `POST /api/automations/global/check` gives them.
         It answers 403 to an API key with an Instance limit.
       responses:
         '200':
@@ -1061,7 +1061,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AutomationRulePayload'
+              $ref: '#/components/schemas/GlobalAutomationRulePayload'
       responses:
         '201':
           description: The rule as qui saved it
@@ -1088,13 +1088,46 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/automations/global/instances:
+    get:
+      tags:
+        - Instances
+      summary: List instance keys for Global rules
+      description: Requires Automations read access across all instances.
+      responses:
+        '200':
+          description: Active and inactive instances in display order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [instanceId, key, name, isActive]
+                  properties:
+                    instanceId:
+                      type: integer
+                    key:
+                      type: string
+                      description: Stable across renames and unique to this instance
+                    name:
+                      type: string
+                    isActive:
+                      type: boolean
+        '403':
+          description: Missing permission or a key with an Instance limit
+        '404':
+          description: Instance selection is off
+        '500':
+          description: Failed to list instances
+
   /api/automations/global/{ruleID}:
     put:
       tags:
         - Instances
       summary: Update a Global automation rule
       description: |
-        Replaces a saved Global rule with the rule in the body, with the checks of create. A key that is left out takes its default, and `sortOrder` 0 when it is left out.
+        Replaces a saved Global rule with the rule in the body, with the checks of create. Omit `instanceSelection` to keep the current selection. Other omitted keys take their defaults, including 0 for `sortOrder`.
       parameters:
         - in: path
           name: ruleID
@@ -1107,7 +1140,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AutomationRulePayload'
+              $ref: '#/components/schemas/GlobalAutomationRulePayload'
       responses:
         '200':
           description: The rule as qui saved it
@@ -1228,10 +1261,10 @@ paths:
     post:
       tags:
         - Instances
-      summary: Run one Global automation now on every active instance
+      summary: Run one Global automation now on each selected active instance
       description: |
-        Runs one saved Global rule now on each active instance, one instance at a time, and applies its actions. The run ignores the interval of the rule, and it also runs a rule that is turned off. A rule with dryRun set stays a simulation.
-        The answer has one line for each active instance: `ran`, `busy` when a run was in progress there, or `failed` with the reason, also when one action of the rule failed there. When one instance did not run or an action failed, the answer is 503 and still lists every instance with its activity rows.
+        Runs one saved Global rule now on each selected active instance, one instance at a time, and applies its actions. The run ignores the interval of the rule, and it also runs a rule that is turned off. A rule with dryRun set stays a simulation.
+        Each active instance gets a status of `excluded` when outside the selection, `ran` when included, `busy` when a run was in progress there, or `failed` with the reason, also when one action of the rule failed there. When an instance was busy or an action failed, the answer is 503 and still lists every instance with its activity rows.
         On an instance where the rule cannot run (a field that needs a newer qBittorrent, a field or `includeHardlinks` that needs filesystem access, or a free space source that the instance cannot read), the line is `ran` and its activities hold one `rule_skipped` row with the `field` and what it `requires`.
       parameters:
         - in: path
@@ -1242,7 +1275,7 @@ paths:
           description: Automation ID
       responses:
         '202':
-          description: The rule ran on every active instance
+          description: The rule ran on each selected active instance
           content:
             application/json:
               schema:
@@ -1272,7 +1305,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: The rule did not run on one instance or more (the line for each instance), or the automations service is not available (an error)
+          description: An included instance was busy or failed (the line for each instance), or the automations service is not available (an error)
           content:
             application/json:
               schema:
@@ -1286,7 +1319,7 @@ paths:
         - Instances
       summary: Preview a drafted Global rule on one instance
       description: |
-        Gives the torrents of one instance that a drafted Global rule matches now, and saves nothing, as the preview of an instance rule does. When the rule cannot run on that instance, the answer has no matches and `skipped` says why.
+        Gives the torrents of one instance that a drafted Global rule matches now, and saves nothing, as the preview of an instance rule does. An excluded target returns 400. For an incompatible target, the answer has no matches and `skipped` says why.
       parameters:
         - $ref: '#/components/parameters/globalRunInstance'
       requestBody:
@@ -1295,7 +1328,7 @@ paths:
           application/json:
             schema:
               allOf:
-                - $ref: '#/components/schemas/AutomationRulePayload'
+                - $ref: '#/components/schemas/GlobalAutomationRulePayload'
                 - type: object
                   properties:
                     previewLimit:
@@ -1357,7 +1390,7 @@ paths:
         - Instances
       summary: Dry run a drafted Global rule on one instance
       description: |
-        Runs a drafted Global rule once as a Dry run on one instance, and saves no rule. The run changes no torrent and runs no program, and it writes dry-run activity rows on that instance. When the rule cannot run on that instance, the run writes one `rule_skipped` row that says why.
+        Runs a drafted Global rule once as a Dry run on one instance, and saves no rule. The run changes no torrent and runs no program, and it writes dry-run activity rows on that instance. An excluded target returns 400. For an incompatible target, the run writes one `rule_skipped` row that says why.
       parameters:
         - $ref: '#/components/parameters/globalRunInstance'
       requestBody:
@@ -1365,7 +1398,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AutomationRulePayload'
+              $ref: '#/components/schemas/GlobalAutomationRulePayload'
       responses:
         '202':
           description: The Dry run is complete
@@ -1427,13 +1460,13 @@ paths:
         - Instances
       summary: Check where a drafted Global rule will not run
       description: |
-        Names each active instance where a drafted Global rule will not run, and why: a field that needs a newer qBittorrent, a field or `includeHardlinks` that needs filesystem access, or a free space source that the instance cannot read. It saves nothing. qui reads the qBittorrent version that it last saw, and leaves out the version check for an instance that it has not reached yet.
+        An excluded instance has `excluded: true`. For other active instances the check reports compatibility problems such as a field that needs a newer qBittorrent, a field or `includeHardlinks` that needs filesystem access, or a free space source that the instance cannot read. It saves nothing. qui reads the qBittorrent version that it last saw, and leaves out the version check for an instance that it has not reached yet.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AutomationRulePayload'
+              $ref: '#/components/schemas/GlobalAutomationRulePayload'
       responses:
         '200':
           description: The instances where the rule will not run
@@ -11301,9 +11334,49 @@ components:
               type: string
               format: date-time
 
-    GlobalAutomationRule:
+    GlobalAutomationRulePayload:
       allOf:
         - $ref: '#/components/schemas/AutomationRulePayload'
+        - type: object
+          properties:
+            instanceSelection:
+              $ref: '#/components/schemas/InstanceSelection'
+
+    InstanceSelection:
+      type: object
+      additionalProperties: false
+      required: [mode]
+      description: |
+        Available only when instance selection is on. New rules default to all instances.
+        Both `only` and `except` require an array of distinct instance keys.
+        Only `all` and `except` include new instances automatically.
+        Save an empty `only` list with `enabled: false`. It selects no instances.
+      properties:
+        mode:
+          type: string
+          enum: [all, only, except]
+        instances:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [key]
+            properties:
+              key:
+                type: string
+                description: Use the key from GET /api/automations/global/instances.
+              name:
+                type: string
+                readOnly: true
+                description: Current name or the saved name of a deleted instance
+              missing:
+                type: boolean
+                readOnly: true
+                description: True when the instance no longer exists
+
+    GlobalAutomationRule:
+      allOf:
+        - $ref: '#/components/schemas/GlobalAutomationRulePayload'
         - type: object
           required:
             - id
@@ -11339,6 +11412,9 @@ components:
           type: integer
         instanceName:
           type: string
+        excluded:
+          type: boolean
+          description: True for an exclusion. The field and requires strings are then empty.
         field:
           type: string
           description: The condition field, `includeHardlinks`, or `FREE_SPACE` for a free space source that the instance cannot read
@@ -11382,6 +11458,7 @@ components:
                 type: string
                 enum:
                   - ran
+                  - excluded
                   - busy
                   - failed
               reason:

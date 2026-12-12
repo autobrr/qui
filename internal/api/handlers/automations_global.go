@@ -118,6 +118,9 @@ func (h *AutomationHandler) decodeGlobalPayload(r *http.Request, stored *models.
 		log.Warn().Err(err).Msg("automations: invalid Global rule payload")
 		return nil, http.StatusBadRequest, err.Error()
 	}
+	if status, msg := h.checkSelection(r, payload, models.GlobalRuleOwner(), stored, saves); status != 0 {
+		return nil, status, msg
+	}
 	if status, message := h.checkProgram(r, payload.Conditions); status != 0 {
 		return nil, status, message
 	}
@@ -131,4 +134,43 @@ func parseRuleID(w http.ResponseWriter, r *http.Request) (int, bool) {
 		return 0, false
 	}
 	return ruleID, true
+}
+
+type GlobalInstance struct {
+	InstanceID int    `json:"instanceId"`
+	Key        string `json:"key"`
+	Name       string `json:"name"`
+	Active     bool   `json:"isActive"`
+}
+
+func (h *AutomationHandler) GlobalInstances(w http.ResponseWriter, r *http.Request) {
+	instances, err := h.instanceStore.List(r.Context())
+	if err != nil {
+		log.Error().Err(err).Msg("automations: failed to list instances for Global rules")
+		RespondError(w, http.StatusInternalServerError, "Failed to list instances")
+		return
+	}
+	choices := make([]GlobalInstance, 0, len(instances))
+	for _, instance := range instances {
+		choices = append(choices, GlobalInstance{InstanceID: instance.ID, Key: instance.SelectionKey, Name: instance.Name, Active: instance.IsActive})
+	}
+	RespondJSON(w, r, http.StatusOK, choices)
+}
+
+func (h *AutomationHandler) checkSelection(r *http.Request, payload *AutomationPayload, owner models.RuleOwner, stored *models.Automation, save bool) (int, string) {
+	if payload.InstanceSelection.Mode == "" && (stored == nil || stored.InstanceSelection.Mode == "") {
+		return 0, ""
+	}
+	rule := payload.toModel(owner, 0)
+	if err := h.service.ResolveSelection(r.Context(), rule, stored, save); err != nil {
+		if refusal, ok := errors.AsType[*automations.RuleError](err); ok {
+			return http.StatusBadRequest, refusal.Error()
+		}
+		log.Error().Err(err).Msg("automations: failed to read selected instances")
+		return http.StatusInternalServerError, "Failed to read the selected instances"
+	}
+	if payload.InstanceSelection.Mode != "" {
+		payload.InstanceSelection = rule.InstanceSelection
+	}
+	return 0, ""
 }

@@ -34,6 +34,7 @@ import (
 )
 
 type Config struct {
+	InstanceSelection     bool
 	ScanInterval          time.Duration
 	SkipWithin            time.Duration
 	MaxBatchHashes        int
@@ -780,7 +781,7 @@ func (s *Service) applyAll(ctx context.Context) {
 		if !instance.IsActive {
 			continue
 		}
-		if err := s.applyForInstance(ctx, instance.ID, false); errors.Is(err, ErrRunInProgress) {
+		if err := s.applyForInstance(ctx, instance, false); errors.Is(err, ErrRunInProgress) {
 			log.Debug().Int("instanceID", instance.ID).Msg("automations: run in progress, skipping instance until the next check")
 		} else if err != nil {
 			log.Error().Err(err).Int("instanceID", instance.ID).Msg("automations: apply failed")
@@ -789,7 +790,7 @@ func (s *Service) applyAll(ctx context.Context) {
 }
 
 func (s *Service) ApplyOnceForInstance(ctx context.Context, instanceID int) error {
-	return s.applyForInstance(context.WithoutCancel(ctx), instanceID, true)
+	return s.applyForInstance(context.WithoutCancel(ctx), &models.Instance{ID: instanceID}, true)
 }
 
 var ErrRunInProgress = errors.New("automations: a run is in progress on this instance")
@@ -816,6 +817,9 @@ func (s *Service) unlockRun(instanceID int) {
 func (s *Service) ApplyRuleNow(ctx context.Context, instanceID int, rule *models.Automation) ([]*models.AutomationActivity, error) {
 	if s.syncManager == nil || s.instanceStore == nil {
 		return nil, nil
+	}
+	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
+		return nil, err
 	}
 	if rule.DryRun {
 		activities, err := s.ApplyRuleDryRun(ctx, instanceID, rule)
@@ -861,6 +865,9 @@ func (s *Service) ApplyRuleDryRun(ctx context.Context, instanceID int, rule *mod
 		return nil, nil
 	}
 
+	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
+		return nil, err
+	}
 	dryRunRule := prepareRuleForDryRun(rule, instanceID)
 	activities, err := s.applyRulesForInstance(ctx, instanceID, true, []*models.Automation{dryRunRule}, true)
 	if err != nil {
@@ -1109,6 +1116,9 @@ func (s *Service) PreviewDeleteRule(ctx context.Context, instanceID int, rule *m
 		return &PreviewResult{}, nil
 	}
 
+	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
+		return nil, err
+	}
 	torrents, err := s.syncManager.GetAllTorrentRefs(ctx, instanceID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
@@ -1355,6 +1365,9 @@ func (s *Service) previewPlanPart(ctx context.Context, instanceID int, rule *mod
 	}
 	rule = prepareRuleForPreview(rule, instanceID)
 
+	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
+		return nil, err
+	}
 	torrents, err := s.syncManager.GetAllTorrentRefs(ctx, instanceID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
@@ -1531,7 +1544,8 @@ func (s *Service) blockedDeleteCandidates(
 	return s.verifyDeleteCandidates(ctx, instanceID, hardlinkIndex, torrentByHash, candidates)
 }
 
-func (s *Service) applyForInstance(ctx context.Context, instanceID int, force bool) error {
+func (s *Service) applyForInstance(ctx context.Context, instance *models.Instance, force bool) error {
+	instanceID := instance.ID
 	if !s.tryLockRun(instanceID) {
 		return ErrRunInProgress
 	}
@@ -1541,7 +1555,7 @@ func (s *Service) applyForInstance(ctx context.Context, instanceID int, force bo
 	if !force {
 		scheduled = s.scheduledRules(instanceID)
 	}
-	rules, err := s.rulesOfInstance(ctx, instanceID)
+	rules, err := s.rulesOfInstance(ctx, instance)
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to load rules")
 		s.notifyAutomationFailure(ctx, instanceID, err)

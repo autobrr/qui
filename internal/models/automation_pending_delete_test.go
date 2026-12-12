@@ -5,6 +5,7 @@ package models_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -169,6 +170,44 @@ func runPendingDeleteWaitPerInstance(t *testing.T, db *database.DB) {
 	}))
 	require.Empty(t, pendingHashes(t, store, first.ID))
 	require.Equal(t, map[int][]string{rule.ID: {hash}}, pendingHashes(t, store, second.ID), "removing the wait on one instance keeps the other")
+
+	rules := models.NewAutomationStore(db)
+	global, err := rules.Create(ctx, &models.Automation{Owner: models.GlobalRuleOwner(), Name: "Global", Enabled: true, TrackerPattern: "*", Conditions: rule.Conditions})
+	require.NoError(t, err)
+	change := models.PendingDeleteChange{Put: []models.PendingDelete{{RuleID: global.ID, Hash: hash, UnregisteredSince: firstSince}}}
+	require.NoError(t, store.ApplyPendingDeletes(ctx, first.ID, change))
+	require.NoError(t, store.ApplyPendingDeletes(ctx, second.ID, change))
+	legacy := *global
+	start := make(chan struct{})
+	const writers = 8
+	results := make(chan error, writers)
+	for range writers {
+		go func() {
+			<-start
+			results <- store.ApplyPendingDeletes(ctx, second.ID, change)
+		}()
+	}
+	global.InstanceSelection = models.InstanceSelection{Mode: models.SelectOnly, Instances: []models.InstanceReference{{Key: first.SelectionKey}}}
+	close(start)
+	saved, err := rules.Update(ctx, global)
+	for range writers {
+		if writeErr := <-results; writeErr != nil && !errors.Is(writeErr, models.ErrPendingDeleteRuleChanged) {
+			t.Errorf("concurrent pending delete: %v", writeErr)
+		}
+	}
+	require.NoError(t, err)
+	require.Equal(t, global.InstanceSelection, saved.InstanceSelection)
+	require.Equal(t, map[int][]string{global.ID: {hash}}, pendingHashes(t, store, first.ID))
+	require.Equal(t, map[int][]string{rule.ID: {hash}}, pendingHashes(t, store, second.ID))
+	require.ErrorIs(t, store.ApplyPendingDeletes(ctx, second.ID, change), models.ErrPendingDeleteRuleChanged)
+	legacy.Name = "Renamed"
+	saved, err = rules.Update(ctx, &legacy)
+	require.NoError(t, err)
+	require.Equal(t, global.InstanceSelection, saved.InstanceSelection)
+	require.NoError(t, instances.Delete(ctx, first.ID))
+	saved, err = rules.Get(ctx, models.GlobalRuleOwner(), global.ID)
+	require.NoError(t, err)
+	require.Equal(t, []models.InstanceReference{{Key: first.SelectionKey, Name: "first", Missing: true}}, saved.InstanceSelection.Instances)
 }
 
 func TestPendingDeleteStoreWritesNoLineWhenTheCommitFails(t *testing.T) {

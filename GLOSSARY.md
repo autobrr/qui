@@ -248,8 +248,9 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Automations
 
-- **Automation rule**: One saved set of conditions and actions that qui runs on an interval against the torrents of one instance, or of every instance for a Global rule. The UI calls it a workflow. _Avoid_: Workflow (outside UI copy), automation (for one rule).
-- **Global rule**: An Automation rule that belongs to no instance and runs on every instance, where an instance rule beats it. The UI calls it a Global workflow. _Avoid_: shared rule, template, multi-instance rule.
+- **Automation rule**: One saved set of conditions and actions that qui runs on an interval for one instance or, for a Global rule, across its selected instances. The UI calls it a workflow. _Avoid_: workflow (outside UI copy), automation (for one rule).
+- **Global rule**: An Automation rule that belongs to no instance and runs on the active instances in its Instance selection, subject to compatibility. An Instance rule takes precedence. The UI calls it a Global workflow. _Avoid_: shared rule, template, multi-instance rule.
+- **Instance selection**: The choice of instances on which a Global rule can run. It covers all instances, only the ones listed, or all except the ones listed. _Avoid_: Instance limit (for API keys), Rule scope (for torrents).
 - **Instance rule**: An Automation rule that belongs to one instance. _Avoid_: local rule.
 - **Rule file**: A JSON file that Export writes, with the Automation rules of Global and of the instances that the user ticked, one part per row. Import also reads one rule or a list of rules. _Avoid_: workflow backup, backup (a backup holds torrents).
 - **Dry run**: A rule mode that evaluates conditions and logs matches to Recent Activity without changing any torrents. _Avoid_: preview (a preview runs on demand without logging), test run.

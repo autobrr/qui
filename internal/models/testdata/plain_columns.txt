@@ -72,6 +72,7 @@ automations.enabled
 automations.free_space_source
 automations.id
 automations.instance_id
+automations.instance_selection
 automations.interval_seconds
 automations.name
 automations.notify
@@ -466,6 +467,7 @@ instances.has_local_filesystem_access
 instances.id
 instances.is_active
 instances.name_id
+instances.selection_key
 instances.sort_order
 instances.ssh_hardlink
 instances.ssh_host_key_encrypted

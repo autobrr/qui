@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/domain"
@@ -20,6 +21,7 @@ import (
 var ErrInstanceNotFound = errors.New("instance not found")
 
 type Instance struct {
+	SelectionKey             string  `json:"-"`
 	ID                       int     `json:"id"`
 	Name                     string  `json:"name"`
 	Host                     string  `json:"host"`
@@ -315,6 +317,7 @@ func (s *InstanceStore) Create(ctx context.Context, name, rawHost, username, pas
 		localAccess = *hasLocalFilesystemAccess
 	}
 
+	selectionKey := strings.ReplaceAll(uuid.NewV4().String(), "-", "")
 	err = tx.QueryRowContext(ctx, `
 		WITH next_sort AS (
 			SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order FROM instances
@@ -329,9 +332,10 @@ func (s *InstanceStore) Create(ctx context.Context, name, rawHost, username, pas
 			basic_password_encrypted,
 			tls_skip_verify,
 			has_local_filesystem_access,
+			selection_key,
 			sort_order
 		)
-		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, next_order FROM next_sort
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, next_order FROM next_sort
 		RETURNING id, password_encrypted, basic_password_encrypted, tls_skip_verify, sort_order, is_active, has_local_filesystem_access
 		`,
 		nameID,
@@ -343,6 +347,7 @@ func (s *InstanceStore) Create(ctx context.Context, name, rawHost, username, pas
 		encryptedBasicPassword,
 		BoolToSQLite(tlsSkipVerify),
 		BoolToSQLite(localAccess),
+		selectionKey,
 	).Scan(
 		&instanceID,
 		&passwordEncrypted,
@@ -357,6 +362,7 @@ func (s *InstanceStore) Create(ctx context.Context, name, rawHost, username, pas
 	}
 
 	instance := &Instance{
+		SelectionKey:             selectionKey,
 		ID:                       instanceID,
 		Name:                     name,
 		Host:                     normalizedHost,
@@ -383,7 +389,7 @@ func (s *InstanceStore) Create(ctx context.Context, name, rawHost, username, pas
 	return instance, nil
 }
 
-const instanceViewColumns = `id, name, host, username, password_encrypted, api_key_encrypted, basic_username, basic_password_encrypted, tls_skip_verify, sort_order, is_active, has_local_filesystem_access, use_hardlinks, hardlink_base_dir, hardlink_dir_preset, use_reflinks, fallback_to_regular_mode, ssh_host, ssh_port, ssh_username, ssh_key_encrypted, ssh_host_key_encrypted, ssh_tier, ssh_hardlink, public_peer_address`
+const instanceViewColumns = `id, name, host, username, password_encrypted, api_key_encrypted, basic_username, basic_password_encrypted, tls_skip_verify, sort_order, is_active, has_local_filesystem_access, use_hardlinks, hardlink_base_dir, hardlink_dir_preset, use_reflinks, fallback_to_regular_mode, ssh_host, ssh_port, ssh_username, ssh_key_encrypted, ssh_host_key_encrypted, ssh_tier, ssh_hardlink, public_peer_address, COALESCE((SELECT selection_key FROM instances WHERE instances.id = instances_view.id), '')`
 
 func scanInstance(scan func(dest ...any) error) (*Instance, error) {
 	var instanceID int
@@ -397,7 +403,7 @@ func scanInstance(scan func(dest ...any) error) (*Instance, error) {
 	var sshPort int
 	var sshKeyEncrypted, sshHostKeyEncrypted, sshTier string
 	var sshHardlink sql.NullBool
-	var publicPeerAddress string
+	var publicPeerAddress, selectionKey string
 
 	err := scan(
 		&instanceID, &name, &host, &username,
@@ -409,13 +415,14 @@ func scanInstance(scan func(dest ...any) error) (*Instance, error) {
 		&useReflinks, &fallbackToRegularMode,
 		&sshHost, &sshPort, &sshUsername,
 		&sshKeyEncrypted, &sshHostKeyEncrypted, &sshTier, &sshHardlink,
-		&publicPeerAddress,
+		&publicPeerAddress, &selectionKey,
 	)
 	if err != nil {
 		return nil, err
 	}
 
 	instance := &Instance{
+		SelectionKey:             selectionKey,
 		ID:                       instanceID,
 		Name:                     name,
 		Host:                     host,
@@ -769,6 +776,9 @@ func (s *InstanceStore) Delete(ctx context.Context, id int) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if err := rememberDeletedInstance(ctx, tx, id); err != nil {
+		return err
+	}
 	query := `DELETE FROM instances WHERE id = ?`
 
 	result, err := tx.ExecContext(ctx, query, id)
