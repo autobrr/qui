@@ -31,6 +31,7 @@ vi.mock("@/lib/api", () => ({
   api: {
     getTorrents: vi.fn(),
     getCrossInstanceTorrents: vi.fn(),
+    getTorrentField: vi.fn(),
   },
 }))
 
@@ -73,6 +74,7 @@ vi.mock("@/contexts/SyncStreamContext", () => ({
 
 import { api } from "@/lib/api"
 import { useInstances } from "@/hooks/useInstances"
+import { torrentListQueryOptions } from "@/hooks/useTorrentsListQuery"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useTorrentTableNotifications } from "@/hooks/torrent-table/useTorrentTableNotifications"
 import { beginTorrentEdit, dropTorrentEdit, resetTorrentEditsForTests } from "@/lib/pending-torrent-edits"
@@ -199,6 +201,62 @@ describe("torrent selection on list updates", () => {
       return { selection, dispatch, target }
     }, { wrapper: makeWrapper() })
   }
+
+  it("checks a browser-filtered cross-seed selection before and after the first poll", async () => {
+    const filters = makeFilters({ expr: `Hash == "${a.hash}" || Hash == "${b.hash}"` })
+    const view = { instanceId: 1, filters, search: "", sort: "added_on", order: "desc", groupCopies: false } as const
+    const matches = [a, b].map((row, i) => ({ ...row, name: `Example.S01E0${i + 1}`, instanceId: 1, instanceName: "Local" }))
+    const page = makeResponse({ isCrossInstance: true, crossInstanceTorrents: matches, total: 2 })
+    mockedApi.getCrossInstanceTorrents.mockResolvedValue(page)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const query = torrentListQueryOptions(view)
+    const warm = client.prefetchQuery(query)
+    const { result } = renderHook(() => {
+      const list = useTorrentsList(1, view)
+      const { selection, dispatch } = useTorrentSelectionContext()
+      const target = buildActionTarget(selection, {
+        ...view, isCrossInstance: true, columnFilters: { inBrowser: true, expr: "Name contains \"S01E01\"" },
+      }, { loaded: list.torrents.filter(row => row.name.includes("S01E01")), ticked: [], totalCount: list.totalCount })
+      return { dispatch, target, verify: () => target.kind === "selectAll" && list.verifySingle(new AbortController(), target) }
+    }, { wrapper: makeWrapper(client) })
+    await act(async () => { await warm })
+    await flush()
+    act(() => result.current.dispatch({ type: "selectAll" }))
+    expect(result.current.target.count).toBe(1)
+    await act(async () => { expect.soft(await result.current.verify()).toBe(1) })
+    await act(async () => { await client.refetchQueries({ queryKey: query.queryKey }) })
+    await flush()
+    await act(async () => { expect.soft(await result.current.verify()).toBe(1) })
+    expect(mockedApi.getTorrentField).not.toHaveBeenCalled()
+    mockedApi.getCrossInstanceTorrents.mockResolvedValue({ ...page, total: 3, hasMore: true })
+    await act(async () => { await client.refetchQueries({ queryKey: query.queryKey }) })
+    await flush()
+    mockedApi.getTorrentField.mockResolvedValueOnce({ values: [], total: 2 })
+    await act(async () => { expect(await result.current.verify()).toBe(2) })
+    expect(result.current.target.count).toBe(2)
+    mockedApi.getCrossInstanceTorrents.mockResolvedValue({ ...page, total: 4, hasMore: true })
+    await act(async () => { await client.refetchQueries({ queryKey: query.queryKey }) })
+    await flush()
+    expect(result.current.target.count).toBe(2)
+    act(() => result.current.dispatch({ type: "tick", keys: [`1:${c.hash}`], checked: false }))
+    mockedApi.getTorrentField.mockResolvedValueOnce({ values: [], total: 1 })
+    await act(async () => { expect(await result.current.verify()).toBe(1) })
+    expect(result.current.target.count).toBe(1)
+    expect(mockedApi.getTorrentField.mock.calls[1]?.[2]).toMatchObject({
+      filters: { expr: `(Name contains "S01E01") && (${filters.expr})` },
+      excludeTargets: [{ instanceId: 1, hash: c.hash }],
+    })
+    mockedApi.getTorrentField.mockResolvedValueOnce({ values: [], total: 2 })
+    await act(async () => { expect(await result.current.verify()).toBe(2) })
+    mockedApi.getCrossInstanceTorrents.mockResolvedValue(page)
+    await act(async () => { await client.refetchQueries({ queryKey: query.queryKey }) })
+    await flush()
+    expect(result.current.target.count).toBe(1)
+    mockedApi.getCrossInstanceTorrents.mockResolvedValue({ ...page, partialResults: true })
+    await act(async () => { await client.refetchQueries({ queryKey: query.queryKey }) })
+    await flush()
+    expect(await result.current.verify()).toBeUndefined()
+  })
 
   it("drops a removed tick from the count and request on an order-only delta", async () => {
     mockedApi.getTorrents.mockResolvedValue(initial)

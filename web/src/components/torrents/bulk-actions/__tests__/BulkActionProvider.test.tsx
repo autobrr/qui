@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 
 vi.mock("@/lib/api", () => ({
-  api: { bulkAction: vi.fn(), getDeleteCrossSeeds: vi.fn(), getUnregisteredDeleteWarning: vi.fn(), addCrossSeedBlocklist: vi.fn(), renameTorrent: vi.fn(), getTorrents: vi.fn(), exportTorrent: vi.fn(), getInstanceCapabilities: vi.fn() },
+  api: { bulkAction: vi.fn(), getDeleteCrossSeeds: vi.fn(), getUnregisteredDeleteWarning: vi.fn(), addCrossSeedBlocklist: vi.fn(), renameTorrent: vi.fn(), getTorrents: vi.fn(), getTorrentField: vi.fn(), exportTorrent: vi.fn(), getInstanceCapabilities: vi.fn() },
 }))
 
 vi.mock("sonner", () => ({
@@ -295,7 +295,7 @@ describe("Select all confirmation on a partial page", () => {
 
   function renderPage(keep = a, complete = false) {
     const { result } = renderHook(() => {
-      const [snapshot, setSnapshot] = useState(complete ? { torrents: rows, total: 5, hasMore: false } : page)
+      const [snapshot, setSnapshot] = useState<TorrentResponse>(complete ? { torrents: rows, total: 5, hasMore: false } : page)
       const { selection, dispatch, publishSummary } = useTorrentSelectionContext()
       const { reconcileSelection, verifySingle } = useTorrentSelectionMembership(view, false)
       const listFacts = useMemo(() => ({ ...LIST_FACTS, verifySingle }), [verifySingle])
@@ -324,6 +324,7 @@ describe("Select all confirmation on a partial page", () => {
     const action = "recheck"
     mockedApi.getTorrents.mockResolvedValueOnce({ torrents: [c, d, e], total: 3 })
       .mockResolvedValue({ torrents: [d, e], total: 2 })
+    mockedApi.getTorrentField.mockResolvedValueOnce({ values: [], total: 2 })
     const result = renderPage()
     await flush()
     await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
@@ -335,22 +336,46 @@ describe("Select all confirmation on a partial page", () => {
     expect(result.current.actionTarget.count).toBe(2)
     expect(alertTitle()).toBe(`${action}Dialog.title/2`)
     act(() => result.current.update())
-    expect(mockedApi.getTorrents).toHaveBeenCalledTimes(2)
+    expect(mockedApi.getTorrentField).toHaveBeenCalledTimes(1)
     clickButton(`${action}Dialog.confirm`)
     await flush()
     expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action, selectAll: true, excludeHashes: excluded })]])
     expect(mockedApi.bulkAction.mock.calls[0][1].requireSingle).toBeFalsy()
   })
 
+  it("checks again when a verified pair shrinks to one and grows back", async () => {
+    mockedApi.getTorrents.mockResolvedValue({ torrents: [c, d, e], total: 3 })
+    mockedApi.getTorrentField.mockResolvedValueOnce({ values: [], total: 2 })
+      .mockResolvedValueOnce({ values: [], total: 1 })
+      .mockResolvedValueOnce({ values: [], total: 2 })
+    const result = renderPage()
+    await flush()
+    act(() => result.current.pick("torrent.recheck"))
+    await flush()
+    expect(alertTitle()).toBe("recheckDialog.title/2")
+    clickButton("recheckDialog.confirm")
+    await flush()
+    act(() => result.current.pick("torrent.reannounce"))
+    await flush()
+    expect(alertTitle()).toBeNull()
+    expect(mockedApi.bulkAction.mock.calls[1]?.[1]).toMatchObject({ action: "reannounce", requireSingle: true })
+    expect(result.current.actionTarget.count).toBe(1)
+    act(() => result.current.pick("torrent.recheck"))
+    await flush()
+    expect(alertTitle()).toBe("recheckDialog.title/2")
+    expect(mockedApi.bulkAction).toHaveBeenCalledTimes(2)
+  })
+
   it("keeps a verified off-page single through an unrelated speed update", async () => {
     const answer = { torrents: [d, e], total: 2 }
-    let finish!: (response: TorrentResponse) => void
-    mockedApi.getTorrents.mockResolvedValueOnce(answer).mockReturnValueOnce(new Promise(done => { finish = done }))
+    let finish!: (response: { values: string[]; total: number }) => void
+    mockedApi.getTorrents.mockResolvedValueOnce(answer)
+    mockedApi.getTorrentField.mockReturnValueOnce(new Promise(done => { finish = done }))
     const result = renderPage(c)
     await flush()
     act(() => result.current.pick("torrent.reannounce"))
     act(() => result.current.update({ ...page, torrents: [{ ...a, upspeed: 123 }, b] }))
-    finish(answer)
+    finish({ values: [], total: 1 })
     await flush()
     expect(alertTitle()).toBeNull()
     expect(mockedApi.bulkAction.mock.calls[0]?.[1]).toMatchObject({
@@ -363,23 +388,35 @@ describe("Select all confirmation on a partial page", () => {
     act(() => result.current.pick("torrent.recheck"))
     await flush()
     expect(mockedApi.getTorrents).not.toHaveBeenCalled()
+    expect(mockedApi.getTorrentField).not.toHaveBeenCalled()
     expect(mockedApi.bulkAction.mock.calls[0][1]).toMatchObject({ action: "recheck", requireSingle: true, selectAll: true })
   })
 
-  it.each(["scope", "tick", "error", "stale", "timeout", "replacement"])("does not run after an invalid verification (%s)", async reason => {
+  it("waits for a verified count when the last poll has expired", async () => {
+    const result = renderPage(a, true)
+    act(() => result.current.update({ torrents: rows, total: 5, cacheMetadata: { isStale: true, source: "cache", age: 3 } }))
+    mockedApi.getTorrentField.mockResolvedValueOnce({ values: [], total: 1 })
+    act(() => result.current.pick("torrent.recheck"))
+    await flush()
+    expect(mockedApi.getTorrentField.mock.calls[0]?.[2]).toMatchObject({ selectAll: true, excludeHashes: excluded })
+    expect(mockedApi.bulkAction.mock.calls[0]?.[1]).toMatchObject({ action: "recheck", requireSingle: true })
+  })
+
+  it.each(["scope", "tick", "error", "partial", "timeout", "replacement"])("does not run after an invalid verification (%s)", async reason => {
     const answer = { torrents: [c, d, e], total: 3 }
     mockedApi.getTorrents.mockResolvedValueOnce(answer).mockResolvedValue({ torrents: [b, d, e], total: 3 })
     const result = renderPage()
     await flush()
-    let finish!: (response: TorrentResponse) => void
-    if (reason === "error") mockedApi.getTorrents.mockRejectedValueOnce(new Error("offline"))
-    else mockedApi.getTorrents.mockReturnValueOnce(new Promise(done => { finish = done }))
+    let finish!: (response: { values: string[]; total: number }) => void
+    if (reason === "error") mockedApi.getTorrentField.mockRejectedValueOnce(new Error("offline"))
+    else mockedApi.getTorrentField.mockReturnValueOnce(new Promise(done => { finish = done }))
     act(() => result.current.pick("torrent.recheck"))
     if (reason === "scope") act(() => result.current.dispatch({ type: "scope", scope: "changed" }))
     if (reason === "tick") act(() => result.current.dispatch({ type: "tick", keys: [b.hash], checked: true }))
     if (reason === "timeout") act(() => vi.advanceTimersByTime(10000))
     if (reason === "replacement") act(() => result.current.update({ ...page, torrents: [a, c] }))
-    if (reason !== "error") finish(reason === "stale" ? { ...answer, cacheMetadata: { isStale: true, source: "cache", age: 10 } } : answer)
+    if (reason === "partial") act(() => result.current.update({ ...page, partialResults: true }))
+    if (reason !== "error") finish({ values: [], total: 1 })
     await flush()
     expect(mockedApi.bulkAction).not.toHaveBeenCalled()
     expect(alertTitle()).toBeNull()

@@ -239,9 +239,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
 
   const send = useCallback((values: BulkRequestValues) => {
     const target = publishedRef.current
-    if (target) {
-      mutate(bulkRequest(values, target))
-    }
+    if (target) mutate(bulkRequest(values, target))
   }, [mutate])
 
   const cancelScheduledDelete = useCallback(() => {
@@ -250,23 +248,24 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
   }, [mutateCancelScheduledDelete])
 
   const pick = useCallback((pick: BulkActionPick) => {
-    const target = publishedRef.current
-    if (!target || target.listFacts.isSwitching) return
+    const list = publishedRef.current
+    if (!list || list.listFacts.isSwitching) return
+    const { actionTarget: target, listFacts } = list
     checking.current?.abort()
     checking.current = null
-    const outcome = resolvePick(pick, target.actionTarget.count)
+    const outcome = resolvePick(pick, target.count, !!selection.verifiedCount && target.previewTorrents.length < 2)
     if (!outcome) return
     if (outcome.kind === "open") {
       dispatch({ type: "open", dialog: outcome.dialog })
     } else if (outcome.kind === "export") {
-      void exportRef.current(target.actionTarget, target.listFacts.sortField, target.listFacts.sortOrder)
+      void exportRef.current(target, listFacts.sortField, listFacts.sortOrder)
     } else if (outcome.kind === "cancelScheduledDelete") {
       cancelScheduledDelete()
-    } else if (target.actionTarget.kind === "selectAll" && (outcome.pick.action === "recheck" || outcome.pick.action === "reannounce")) {
+    } else if (target.kind === "selectAll" && (outcome.pick.action === "recheck" || outcome.pick.action === "reannounce")) {
       const action = outcome.pick.action
       const controller = new AbortController()
       checking.current = controller
-      void Promise.resolve(target.listFacts.verifySingle?.(controller)).then(count => {
+      void Promise.resolve(listFacts.verifySingle?.(controller, target)).then(count => {
         if (checking.current !== controller) return
         checking.current = null
         if (!count) toast.error(getActionErrorMessage(t, action, 1))
@@ -276,7 +275,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
     } else {
       send(outcome.pick)
     }
-  }, [send, cancelScheduledDelete, t])
+  }, [send, cancelScheduledDelete, t, selection.verifiedCount])
 
   const warm = useCallback((action: BulkWarmAction) => {
     const target = publishedRef.current
@@ -289,7 +288,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
   }, [queryClient])
 
   const isSwitching = listFacts?.isSwitching ?? false
-  const effectiveCapabilities = useMemo(() => (
+  const capabilities = useMemo(() => (
     instanceId > 0 && listCapabilities
       ? { ...capabilitiesByInstance, [instanceId]: listCapabilities }
       : capabilitiesByInstance
@@ -297,10 +296,10 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
   const canRun = useCallback<BulkActionCanRun>((id, target) => canRunBulkAction(id, target, {
     instanceId,
     isSwitching,
-    capabilitiesByInstance: effectiveCapabilities,
+    capabilitiesByInstance: capabilities,
     activeInstanceIds,
     pending: { setLocation: isPending, export: isExporting },
-  }), [instanceId, isSwitching, effectiveCapabilities, activeInstanceIds, isPending, isExporting])
+  }), [instanceId, isSwitching, capabilities, activeInstanceIds, isPending, isExporting])
 
   useBulkActionCommands({ onTorrentList: published !== null, getActionTarget: () => publishedRef.current?.actionTarget, canRun, pick })
 

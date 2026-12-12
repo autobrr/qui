@@ -78,7 +78,7 @@ function resolveDataPick(pick: BulkActionDataPick): PickOutcome {
   }
 }
 
-export function resolvePick(pick: BulkActionPick, count: number): PickOutcome | null {
+export function resolvePick(pick: BulkActionPick, count: number, checkAgain = false): PickOutcome | null {
   if (typeof pick !== "string") {
     return resolveDataPick(pick)
   }
@@ -89,9 +89,9 @@ export function resolvePick(pick: BulkActionPick, count: number): PickOutcome | 
     case "torrent.resume":
       return { kind: "run", pick: { action: "resume" } }
     case "torrent.recheck":
-      return count > 1 ? { kind: "open", dialog: { name: "recheck" } } : { kind: "run", pick: { action: "recheck" } }
+      return count > 1 && !checkAgain ? { kind: "open", dialog: { name: "recheck" } } : { kind: "run", pick: { action: "recheck" } }
     case "torrent.reannounce":
-      return count > 1 ? { kind: "open", dialog: { name: "reannounce" } } : { kind: "run", pick: { action: "reannounce" } }
+      return count > 1 && !checkAgain ? { kind: "open", dialog: { name: "reannounce" } } : { kind: "run", pick: { action: "reannounce" } }
     case "torrent.delete":
       return { kind: "open", dialog: { name: "delete", deleteCrossSeeds: false } }
     case "torrent.cancel-scheduled-delete":
@@ -158,7 +158,7 @@ export function bulkRequest(values: BulkRequestValues, published: TorrentSelecti
   const { actionTarget, instanceIds } = published
   return {
     scope: requestInstanceId(published),
-    count: actionTarget.count,
+    count: values.requireSingle ? 1 : actionTarget.count,
     editTargets: editTargets(published),
     body: { ...values, instanceIds, ...actionTargetRequest(actionTarget) },
   }

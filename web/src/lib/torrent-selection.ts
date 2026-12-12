@@ -19,6 +19,7 @@ export interface TorrentSelectionState {
   selected: ReadonlySet<string>
   excluded: ReadonlySet<string>
   absentExclusions: ReadonlySet<string>
+  verifiedCount?: { total: number | null; count: number }
   scope: string
   rangeRun: SelectionRangeRun | null
 }
@@ -36,6 +37,7 @@ export type TorrentSelectionEvent =
   | { type: "clear" }
   | { type: "restore"; selection: TorrentSelectionState }
   | { type: "scope"; scope: string }
+  | { type: "verified"; selection: TorrentSelectionState; result?: TorrentSelectionState["verifiedCount"] }
   | { type: "membership"; selection: TorrentSelectionState; absent: ReadonlySet<string> }
 
 export const EMPTY_SELECTION: TorrentSelectionState = {
@@ -65,6 +67,7 @@ export function selectionReducer(state: TorrentSelectionState, event: TorrentSel
       if (state.isAllSelected) {
         return {
           ...state,
+          verifiedCount: undefined,
           excluded: withKeys(state.excluded, event.keys, !event.checked),
           absentExclusions: withKeys(state.absentExclusions, event.keys, false),
           rangeRun: null,
@@ -110,12 +113,15 @@ export function selectionReducer(state: TorrentSelectionState, event: TorrentSel
       return event.selection.scope === state.scope && !hasSelection(state)
         ? { ...event.selection, rangeRun: null }
         : state
+    case "verified":
+      if (state !== event.selection || !state.isAllSelected) return state
+      return { ...state, verifiedCount: event.result }
     case "membership": {
       const { absent } = event
       if (state.isAllSelected) {
         if (!event.selection.isAllSelected || event.selection.scope !== state.scope || event.selection.excluded !== state.excluded) return state
         if (absent.size === state.absentExclusions.size && [...absent].every(key => state.absentExclusions.has(key))) return state
-        return { ...state, absentExclusions: absent }
+        return { ...state, absentExclusions: absent, verifiedCount: state.verifiedCount?.total === null ? state.verifiedCount : undefined }
       }
       if (event.selection !== state || !absent.size) return state
       return { ...state, selected: withKeys(state.selected, [...absent], false), rangeRun: null }
@@ -145,6 +151,7 @@ export function isKeySelected(state: Pick<TorrentSelectionState, "isAllSelected"
 }
 
 export function selectionCount(state: TorrentSelectionState, totalCount: number): number {
+  if (state.verifiedCount?.total === totalCount) return state.verifiedCount.count
   return state.isAllSelected ? Math.max(0, totalCount - state.excluded.size + state.absentExclusions.size) : state.selected.size
 }
 
@@ -264,6 +271,7 @@ export function buildActionTarget(
 
   const previewTorrents = rows.loaded.filter(torrent => !selection.excluded.has(getSelectionIdentity(torrent, isCrossInstance, instanceId)))
   const excluded = selectionKeyTargets(selection.excluded, isCrossInstance, instanceId)
+  const selectedCount = columnFilters?.inBrowser ? selection.verifiedCount?.count ?? 0 : selectionCount(selection, rows.totalCount)
   return {
     kind: "selectAll",
     selectAll: {
@@ -271,7 +279,7 @@ export function buildActionTarget(
       search: scope.search,
       ...(isCrossInstance ? { instanceIds: scope.instanceIds, excludeTargets: excluded } : { excludeHashes: excluded.map(target => target.hash) }),
     },
-    count: columnFilters?.inBrowser ? previewTorrents.length : Math.max(previewTorrents.length, selectionCount(selection, rows.totalCount)),
+    count: Math.max(previewTorrents.length, selectedCount),
     previewTorrents,
   }
 }

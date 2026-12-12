@@ -299,6 +299,7 @@ func TestBulkAction_SelectAllExcludesHybridByV1Hash(t *testing.T) {
 
 	var mu sync.Mutex
 	var rechecked []string
+	var refreshes atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v2/torrents/recheck":
@@ -307,6 +308,7 @@ func TestBulkAction_SelectAllExcludesHybridByV1Hash(t *testing.T) {
 			rechecked = append(rechecked, r.Form.Get("hashes"))
 			mu.Unlock()
 		case "/api/v2/sync/maindata":
+			refreshes.Add(1)
 			_, _ = w.Write([]byte(`{"rid":1,"full_update":true,"torrents":{"aaa0000000000000000000000000000000000000":{"name":"Plain","hash":"aaa0000000000000000000000000000000000000","added_on":2},"ddd0000000000000000000000000000000000000":{"name":"Hybrid","hash":"ddd0000000000000000000000000000000000000","infohash_v1":"eee0000000000000000000000000000000000000","added_on":1}}}`))
 			return
 		}
@@ -318,7 +320,6 @@ func TestBulkAction_SelectAllExcludesHybridByV1Hash(t *testing.T) {
 	require.NoError(t, err)
 	testutil.SetUnexportedField(t, clientPool, "clients", map[int]*qbittorrent.Client{instance.ID: newStaleCachedClient(t, srv.URL, []qbt.Torrent{
 		{Name: "Plain", Hash: "aaa0000000000000000000000000000000000000", AddedOn: 2},
-		{Name: "Hybrid", Hash: "ddd0000000000000000000000000000000000000", InfohashV1: "eee0000000000000000000000000000000000000", AddedOn: 1},
 	})})
 
 	handler := NewTorrentsHandler(qbittorrent.NewSyncManager(clientPool, nil), nil, instanceStore, nil)
@@ -327,6 +328,13 @@ func TestBulkAction_SelectAllExcludesHybridByV1Hash(t *testing.T) {
 		"action": "recheck", "selectAll": true, "instanceIds": []int{instance.ID}, "requireSingle": true,
 	}))
 	require.Equal(t, http.StatusConflict, conflict.Code, conflict.Body.String())
+
+	count := httptest.NewRecorder()
+	handler.GetTorrentField(count, newTorrentFieldRequest(t, allInstancesID, map[string]any{
+		"field": "count", "selectAll": true, "instanceIds": []int{instance.ID},
+		"excludeTargets": []BulkActionTarget{{InstanceID: instance.ID, Hash: "eee0000000000000000000000000000000000000"}},
+	}))
+	require.JSONEq(t, `{"values":[],"total":1}`, count.Body.String())
 
 	req := newTorrentFieldRequest(t, allInstancesID, map[string]any{
 		"action":        "recheck",
@@ -342,6 +350,7 @@ func TestBulkAction_SelectAllExcludesHybridByV1Hash(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	mu.Lock()
 	defer mu.Unlock()
+	require.EqualValues(t, 1, refreshes.Load())
 	require.Equal(t, []string{"aaa0000000000000000000000000000000000000"}, rechecked)
 }
 

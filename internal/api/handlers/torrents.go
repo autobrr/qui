@@ -342,7 +342,7 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 	}
 	req.InstanceIDs = normalizedInstanceIDs
 
-	if len(req.ExcludeHashes) > 512 {
+	if req.Field != "count" && len(req.ExcludeHashes) > 512 {
 		RespondError(w, http.StatusBadRequest, "Too many exclude hashes provided (maximum 512)")
 		return
 	}
@@ -351,8 +351,12 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if req.Field != "name" && req.Field != "hash" && req.Field != "full_path" && req.Field != "tags" && req.Field != "magnet_uri" {
-		RespondError(w, http.StatusBadRequest, "Invalid field: must be name, hash, full_path, tags, or magnet_uri")
+	if req.Field == "count" && !req.SelectAll {
+		RespondError(w, http.StatusBadRequest, "Counting torrents requires selectAll")
+		return
+	}
+	if req.Field != "count" && req.Field != "name" && req.Field != "hash" && req.Field != "full_path" && req.Field != "tags" && req.Field != "magnet_uri" {
+		RespondError(w, http.StatusBadRequest, "Invalid field: must be name, hash, full_path, tags, magnet_uri, or count")
 		return
 	}
 	if req.Field == "magnet_uri" && !middleware.HasPermission(w, r, models.AreaTorrents, models.LevelWrite) {
@@ -372,7 +376,7 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 		if instanceID == allInstancesID && len(req.Hashes) > 0 && len(req.Targets) == 0 {
 			seenTargets := make(map[int]map[string]struct{})
 			requestedHashes := buildExcludeHashSet(req.Hashes)
-			torrents, crossErr := selectAllTorrents(r, h.syncManager, true, allInstancesID, "", "", "", qbittorrent.FilterOptions{}, req.InstanceIDs, nil, nil)
+			torrents, crossErr := selectAllTorrents(r, h.syncManager, selectionCached, allInstancesID, "", "", "", qbittorrent.FilterOptions{}, req.InstanceIDs, nil, nil)
 			if crossErr != nil {
 				respondTorrentFieldSelectionError(w, crossErr, req.Field, req.InstanceIDs)
 				return
@@ -443,7 +447,11 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	torrents, err := selectAllTorrents(r, h.syncManager, true, instanceID, req.Sort, req.Order, req.Search, req.Filters, req.InstanceIDs, req.ExcludeHashes, req.ExcludeTargets)
+	mode := selectionCached
+	if req.Field == "count" {
+		mode = selectionVerified
+	}
+	torrents, err := selectAllTorrents(r, h.syncManager, mode, instanceID, req.Sort, req.Order, req.Search, req.Filters, req.InstanceIDs, req.ExcludeHashes, req.ExcludeTargets)
 	if err != nil {
 		if instanceID != allInstancesID && respondIfInstanceDisabled(w, err, instanceID, "torrents:metadata") {
 			return
@@ -452,6 +460,10 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if req.Field == "count" {
+		RespondJSON(w, r, http.StatusOK, &qbittorrent.TorrentFieldResponse{Values: []string{}, Total: len(torrents)})
+		return
+	}
 	values := make([]string, 0, len(torrents))
 	for _, torrent := range torrents {
 		value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.Torrent.MagnetURI) //nolint:forbidigo // a magnet_uri request without Torrents: write got its 403 above
@@ -1129,42 +1141,44 @@ func explicitTargets(scope int, targets []BulkActionTarget, hashes []string) map
 	return targetsByInstance
 }
 
-func selectAllTorrents(r *http.Request, syncManager *qbittorrent.SyncManager, cacheOnly bool, scope int, sort, order, search string, filters qbittorrent.FilterOptions, instanceIDs []int, excludeHashes []string, excludeTargets []BulkActionTarget) ([]qbittorrent.CrossInstanceTorrentView, error) {
+type selectionReadMode uint8
+
+const (
+	selectionDefault selectionReadMode = iota
+	selectionCached
+	selectionVerified
+)
+
+func selectAllTorrents(r *http.Request, syncManager *qbittorrent.SyncManager, mode selectionReadMode, scope int, sort, order, search string, filters qbittorrent.FilterOptions, instanceIDs []int, excludeHashes []string, excludeTargets []BulkActionTarget) ([]qbittorrent.CrossInstanceTorrentView, error) {
 	ctx := r.Context()
-	view := qbittorrent.TorrentListView{
-		InstanceID:         scope,
-		Sort:               sort,
-		Order:              order,
-		Search:             search,
-		Filters:            filters,
-		CacheOnly:          cacheOnly,
-		Audience:           middleware.AudienceOf(r),
-		WithHelperTorrents: true,
+	if mode == selectionVerified {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
 	}
-	var torrents []qbittorrent.CrossInstanceTorrentView
-	if scope == allInstancesID {
-		view.Unified, view.InstanceIDs = true, instanceIDs
-		response, err := syncManager.ListTorrents(ctx, view)
-		if err != nil {
-			return nil, err
-		}
-		if response.PartialResults {
-			return nil, errPartialResults
-		}
-		torrents = response.CrossInstanceTorrents
-	} else {
-		response, err := syncManager.ListTorrents(ctx, view)
-		if err != nil {
-			if !errors.Is(err, qbittorrent.ErrInstanceDisabled) {
-				if recordErr := syncManager.GetErrorStore().RecordError(ctx, scope, err); recordErr != nil {
-					log.Error().Err(recordErr).Int("instanceID", scope).Msg("Failed to record torrent error")
-				}
+	view := qbittorrent.TorrentListView{
+		InstanceID: scope, Unified: scope == allInstancesID, InstanceIDs: instanceIDs,
+		Sort: sort, Order: order, Search: search, Filters: filters,
+		CacheOnly: mode == selectionCached, RequireFresh: mode == selectionVerified,
+		Audience: middleware.AudienceOf(r), WithHelperTorrents: true,
+	}
+	response, err := syncManager.ListTorrents(ctx, view)
+	if err != nil {
+		if !view.Unified && !errors.Is(err, qbittorrent.ErrInstanceDisabled) {
+			if recordErr := syncManager.GetErrorStore().RecordError(ctx, view.InstanceID, err); recordErr != nil {
+				log.Error().Err(recordErr).Int("instanceID", view.InstanceID).Msg("Failed to record torrent error")
 			}
-			return nil, err
 		}
-		torrents = make([]qbittorrent.CrossInstanceTorrentView, 0, len(response.Torrents))
+		return nil, err
+	}
+	if response.PartialResults || (view.RequireFresh && response.ExprError != "") {
+		return nil, errPartialResults
+	}
+	torrents := response.CrossInstanceTorrents
+	if !view.Unified {
+		torrents = make([]qbittorrent.CrossInstanceTorrentView, len(response.Torrents))
 		for i := range response.Torrents {
-			torrents = append(torrents, qbittorrent.CrossInstanceTorrentView{TorrentView: &response.Torrents[i], InstanceID: scope})
+			torrents[i] = qbittorrent.CrossInstanceTorrentView{TorrentView: &response.Torrents[i], InstanceID: view.InstanceID}
 		}
 	}
 
@@ -1439,7 +1453,11 @@ func resolveTorrentSelection(w http.ResponseWriter, r *http.Request, syncManager
 			req.Filters = &qbittorrent.FilterOptions{}
 		}
 
-		torrents, selectErr := selectAllTorrents(r, syncManager, false, instanceID, "added_on", "desc", req.Search, *req.Filters, req.InstanceIDs, req.ExcludeHashes, req.ExcludeTargets)
+		mode := selectionDefault
+		if req.RequireSingle {
+			mode = selectionVerified
+		}
+		torrents, selectErr := selectAllTorrents(r, syncManager, mode, instanceID, "added_on", "desc", req.Search, *req.Filters, req.InstanceIDs, req.ExcludeHashes, req.ExcludeTargets)
 		if selectErr != nil {
 			if instanceID != allInstancesID && respondIfInstanceDisabled(w, selectErr, instanceID, "torrents:selectAll") {
 				return nil, false

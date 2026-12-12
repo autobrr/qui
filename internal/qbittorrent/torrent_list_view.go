@@ -27,6 +27,7 @@ type TorrentListView struct {
 	CopyGroups    bool
 	UniqueSize    bool
 	CacheOnly     bool
+	RequireFresh  bool
 	Audience      secrets.Audience
 
 	WithHelperTorrents bool

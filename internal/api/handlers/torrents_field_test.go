@@ -316,6 +316,57 @@ func TestCrossInstanceStreamReadStartsNoSync(t *testing.T) {
 	require.Equal(t, []bool{true}, h.warm.requestsFromTest(), "the stream read started a sync")
 }
 
+func TestSelectionCountRefreshesScopedInstancesTogether(t *testing.T) {
+	h := newUnifiedPollHarness(t)
+	h.makeWarmDataStale(t)
+	release := h.warm.hold(t)
+	defer release()
+	req := newTorrentFieldRequest(t, allInstancesID, map[string]any{
+		"field": "count", "selectAll": true, "instanceIds": []int{h.warmID, h.coldID},
+	})
+	rec := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		h.handler.GetTorrentField(rec, req)
+	}()
+	select {
+	case <-done:
+		t.Fatalf("the second instance waited for the first: %s", rec.Body.String())
+	case <-h.cold.requested:
+		release()
+	}
+	<-done
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Len(t, h.warm.requestsFromTest(), 1)
+	require.Len(t, h.cold.requestsFromTest(), 1)
+}
+
+func TestSelectionCountWaitsForExpiredDataAndStopsOnCancellation(t *testing.T) {
+	h := newUnifiedPollHarness(t)
+	h.makeWarmDataStale(t)
+	release := h.warm.hold(t)
+	defer release()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	req := newTorrentFieldRequestWithContext(ctx, t, h.warmID, map[string]any{"field": "count", "selectAll": true})
+	rec := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		h.handler.GetTorrentField(rec, req)
+	}()
+	select {
+	case <-done:
+		t.Fatalf("count used expired data: %s", rec.Body.String())
+	case <-h.warm.requested:
+		cancel()
+	}
+	<-done
+	require.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
+	require.Empty(t, h.cold.requestsFromTest())
+}
+
 func TestGetTorrentFieldCrossInstanceReadSkipsFreshData(t *testing.T) {
 	handler, release := createStaleCrossInstanceReadHarness(t)
 	defer release()

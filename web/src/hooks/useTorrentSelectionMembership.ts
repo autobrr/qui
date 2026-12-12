@@ -7,7 +7,8 @@ import { useTorrentSelectionContext } from "@/contexts/TorrentSelectionContext"
 import type { TorrentListView } from "@/hooks/useTorrentsListQuery"
 import { api } from "@/lib/api"
 import { EMPTY_SIDEBAR_FILTERS, hasSidebarFilters } from "@/lib/filter-views"
-import { getSelectionIdentity, selectionCount, selectionHashesByInstance, type TorrentSelectionState } from "@/lib/torrent-selection"
+import { actionTargetRequest, getSelectionIdentity, selectionHashesByInstance, type ActionTarget, type TorrentSelectionState } from "@/lib/torrent-selection"
+import { isCrossSeedExpr } from "@/lib/torrent-filters"
 import type { TorrentResponse } from "@/types"
 import { useCallback, useRef } from "react"
 
@@ -17,8 +18,12 @@ const RETRY_DELAY_MS = 30000
 const RECHECK_INTERVAL_MS = 60000
 const CHANGE_COOLDOWN_MS = 10000
 
+function isUnavailable(snapshot: TorrentResponse) {
+  return snapshot.partialResults || snapshot.instanceMeta?.connected === false || snapshot.exprError
+}
+
 function isIncomplete(snapshot: TorrentResponse) {
-  return snapshot.partialResults || snapshot.cacheMetadata?.isStale || snapshot.instanceMeta?.connected === false || snapshot.exprError
+  return isUnavailable(snapshot) || snapshot.cacheMetadata?.isStale
 }
 
 function missingKeys(snapshot: TorrentResponse, keys: ReadonlySet<string>, crossInstance: boolean, instanceId: number) {
@@ -95,13 +100,16 @@ export function useTorrentSelectionMembership(view: TorrentListView, crossInstan
   const reconcileSelection = useCallback((snapshot: TorrentResponse) => {
     latest.current = snapshot
     const keys = selection.isAllSelected ? selection.excluded : selection.selected
-    if (!keys.size) {
+    if (!keys.size && !selection.verifiedCount) {
       cancel()
       return
     }
 
     const { rows, missing, complete } = missingKeys(snapshot, keys, crossInstance, view.instanceId)
     const incomplete = isIncomplete(snapshot)
+    if (selection.verifiedCount && !incomplete && (complete || (selection.verifiedCount.total !== null && selection.verifiedCount.total !== snapshot.total))) {
+      dispatch({ type: "verified", selection })
+    }
     if (selection.absentExclusions.size && (!complete || incomplete)) {
       const absent = new Set([...selection.absentExclusions].filter(key => missing.has(key)))
       if (absent.size !== selection.absentExclusions.size) dispatch({ type: "membership", selection, absent })
@@ -140,17 +148,33 @@ export function useTorrentSelectionMembership(view: TorrentListView, crossInstan
     })
   }, [selection, dispatch, view, crossInstance, cancel])
 
-  const verifySingle = useCallback(async (controller: AbortController) => {
+  const verifySingle = useCallback(async (controller: AbortController, target: Extract<ActionTarget, { kind: "selectAll" }>) => {
     const snapshot = latest.current
-    if (!snapshot || !selection.isAllSelected || isIncomplete(snapshot)) return
+    if (!snapshot || !selection.isAllSelected || isUnavailable(snapshot)) return
     const { missing, complete } = missingKeys(snapshot, selection.excluded, crossInstance, view.instanceId)
+    if (!snapshot.cacheMetadata?.isStale && (complete || (!missing.size && !isCrossSeedExpr(view.filters?.expr)))) {
+      return target.count
+    }
+
     if (!lookup.current?.result) cancel()
-    const absent = complete ? missing : await checkMissing(missing, view, crossInstance, true, controller)
-    const current = latest.current
-    if (!absent || controller.signal.aborted || !current || isIncomplete(current) || current.total !== snapshot.total) return
-    if (current !== snapshot && !sameKeys(missing, missingKeys(current, selection.excluded, crossInstance, view.instanceId).missing)) return
-    dispatch({ type: "membership", selection, absent })
-    return selectionCount({ ...selection, absentExclusions: absent }, snapshot.total)
+    const timeout = setTimeout(() => controller.abort(), BATCH_TIMEOUT_MS)
+    try {
+      const { total } = await api.getTorrentField(view.instanceId, "count", actionTargetRequest(target), controller.signal)
+      const current = latest.current
+      if (controller.signal.aborted || !current || isUnavailable(current) || current.total !== snapshot.total) return
+      if (current !== snapshot && !sameKeys(missing, missingKeys(current, selection.excluded, crossInstance, view.instanceId).missing)) return
+      if (!Number.isSafeInteger(total) || total < 1) return
+      if (total !== target.count) {
+        const listTotal = isCrossSeedExpr(view.filters?.expr) ? null : snapshot.total
+        dispatch({ type: "verified", selection, result: { total: listTotal, count: total } })
+      }
+      return total
+    } catch (error) {
+      if (!controller.signal.aborted) console.warn("Could not verify torrent selection", error)
+      return
+    } finally {
+      clearTimeout(timeout)
+    }
   }, [selection, dispatch, view, crossInstance, cancel])
 
   const reset = useCallback(() => {

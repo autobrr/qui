@@ -2850,7 +2850,7 @@ paths:
       tags:
         - Torrents
       summary: Get torrent field values
-      description: Returns field values for torrents matching the given filters. Used for select all copy operations and bulk tag baselines.
+      description: Returns field values for torrents matching the given filters. For `field=count`, set `selectAll` to true. The server refreshes expired data and counts matching torrents after exclusions.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       requestBody:
@@ -2871,6 +2871,7 @@ paths:
                     - full_path
                     - tags
                     - magnet_uri
+                    - count
                 sort:
                   type: string
                   description: Sort field. Defaults to added_on.
@@ -2924,6 +2925,21 @@ paths:
                       type: array
                       items:
                         type: string
+                instanceIds:
+                  type: array
+                  items:
+                    type: integer
+                  description: Limit a Unified selection to these instances.
+                excludeTargets:
+                  type: array
+                  items:
+                    type: object
+                    required: [instanceId, hash]
+                    properties:
+                      instanceId:
+                        type: integer
+                      hash:
+                        type: string
                 excludeHashes:
                   type: array
                   items:
@@ -2937,6 +2953,9 @@ paths:
               schema:
                 type: object
                 properties:
+                  total:
+                    type: integer
+                    description: Number of matching torrents for `field=count`, otherwise the number of values.
                   values:
                     type: array
                     items:
@@ -2944,7 +2963,13 @@ paths:
                     description: |
                       List of per-torrent field values for the matching torrents. When `field=tags`, each item is the raw
                       comma-separated tag string returned for one matching torrent, and an empty string indicates
-                      an untagged torrent.
+                      an untagged torrent. For `field=count`, this array is empty.
+        '400':
+          description: Invalid field or selection
+        '500':
+          description: The server could not resolve the selection.
+        '503':
+          description: The server could only resolve part of the selection.
         '403':
           description: 'The API key needs `Torrents: write` to read `magnet_uri`'
 

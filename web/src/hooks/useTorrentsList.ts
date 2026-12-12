@@ -529,7 +529,7 @@ export function useTorrentsList(
 
     const newerStreamSnapshot = getNewerStreamSnapshot(data)
     const newerStreamSnapshotExists = newerStreamSnapshot !== null
-    if (!newerStreamSnapshotExists && isFetchedAfterMount && !isFetching && responseRevisions.has(data) &&
+    if (!newerStreamSnapshotExists && isFetchedAfterMount && !isFetching && (isCrossSeedFiltering || responseRevisions.has(data)) &&
       (currentPage === 0 || data.windowPageCount)) {
       reconcilePoll(data)
     }
@@ -596,7 +596,7 @@ export function useTorrentsList(
       }
     }
 
-  }, [data, dataUpdatedAt, currentPage, lastProcessedPage, isFetching, isFetchedAfterMount, isPlaceholderData, getNewerStreamSnapshot, queryClient, rememberCountsSnapshot, updateAppInfoCache, updateMetadataCache, viewScopeKey])
+  }, [data, dataUpdatedAt, currentPage, lastProcessedPage, isCrossSeedFiltering, isFetching, isFetchedAfterMount, isPlaceholderData, getNewerStreamSnapshot, queryClient, rememberCountsSnapshot, updateAppInfoCache, updateMetadataCache, viewScopeKey])
 
   const stats = useMemo(() => {
     const source = activeData ?? data

@@ -9,7 +9,7 @@ import type { Dispatch, ReactNode } from "react"
 import { createContext, useContext, useMemo, useReducer, useState } from "react"
 
 export interface ListFacts {
-  verifySingle?: (controller: AbortController) => Promise<number | undefined>
+  verifySingle?: (controller: AbortController, target: Extract<ActionTarget, { kind: "selectAll" }>) => Promise<number | undefined>
   isCrossInstance: boolean
   isSwitching: boolean
   categories?: Record<string, Category>
