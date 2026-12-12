@@ -4,7 +4,7 @@
  */
 
 import { Circle } from "lucide-react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, expectTypeOf, it } from "vitest"
 import { type DestinationEntry, findEntry, INITIAL_PALETTE_STATE, type PaletteEntry, type PaletteGroup, type PaletteKeyContext, paletteKeyAction, paletteReducer, searchEntries } from "./palette"
 
 function entry(id: string, label: string, extra: Partial<DestinationEntry> = {}): DestinationEntry {
@@ -134,8 +134,12 @@ describe("paletteKeyAction", () => {
   })
 })
 
+const pauseRow = { id: "command.Pause", commandId: "torrent.pause", label: "Pause", icon: Circle } as const
+expectTypeOf(pauseRow).toExtend<PaletteEntry>()
+expectTypeOf({ ...pauseRow, run: () => {} }).not.toExtend<PaletteEntry>()
+
 describe("torrent action rows", () => {
-  const row = (label: string): PaletteEntry => ({ id: `command.${label}`, commandId: "torrent.pause", label, icon: Circle })
+  const row = (label: string): PaletteEntry => ({ ...pauseRow, id: `command.${label}`, label })
   const found = (labels: string[], query: string) => searchEntries([{ id: "torrent-actions", entries: labels.map(row) }], query).map(entry => entry.label)
 
   it("match the start of a word, and anywhere in Chinese and Japanese", () => {
@@ -143,11 +147,5 @@ describe("torrent action rows", () => {
     expect(found(["Pause", "Resume"], "pau")).toEqual(["Pause"])
     expect(found(["暂停", "恢复"], "停")).toEqual(["暂停"])
     expect(found(["一時停止", "再開"], "停止")).toEqual(["一時停止"])
-  })
-
-  it("carry no code of their own", () => {
-    // @ts-expect-error A torrent action row runs only through the palette.
-    const withCode: PaletteEntry = { ...row("Pause"), run: () => {} }
-    expect(withCode.commandId).toBe("torrent.pause")
   })
 })
