@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -16,6 +17,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/autobrr/go-cache/ttlcache"
@@ -365,6 +367,75 @@ func TestSelectionCountWaitsForExpiredDataAndStopsOnCancellation(t *testing.T) {
 	<-done
 	require.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
 	require.Empty(t, h.cold.requestsFromTest())
+}
+
+func TestSelectionCountStopsWaitingForAStuckSync(t *testing.T) {
+	stub := newMaindataStub(t, nil)
+	pool, err := quiqbt.NewClientPool(nil, nil, time.Minute)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = pool.Close() })
+	testutil.SetUnexportedField(t, pool, "clients", map[int]*quiqbt.Client{1: stub.client})
+	handler := NewTorrentsHandler(quiqbt.NewSyncManager(pool, nil), nil, nil, nil)
+
+	synctest.Test(t, func(t *testing.T) {
+		defer stub.client.SyncOwner().Close()
+		release := stub.hold(t)
+		defer release()
+
+		req := newTorrentFieldRequest(t, 1, map[string]any{"field": "count", "selectAll": true})
+		start := time.Now()
+		rec := httptest.NewRecorder()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			handler.GetTorrentField(rec, req)
+		}()
+		select {
+		case <-done:
+		case <-time.After(time.Minute):
+			t.Fatal("the count still waited for the stuck sync after a minute")
+		}
+		require.Equal(t, 10*time.Second, time.Since(start), "how long the count waited for the stuck sync")
+		require.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
+	})
+}
+
+func TestGetTorrentFieldExcludeHashLimit(t *testing.T) {
+	t.Parallel()
+
+	instanceStore, syncManager, instanceIDs := createTorrentFieldTestHarness(t, map[string][]qbt.Torrent{
+		"alpha": {
+			{Name: "Alpha", Hash: "aaa0000000000000000000000000000000000000"},
+			{Name: "Beta", Hash: "bbb0000000000000000000000000000000000000"},
+		},
+	})
+	handler := NewTorrentsHandler(syncManager, nil, instanceStore, nil)
+
+	tests := []struct {
+		name     string
+		field    string
+		excludes int
+		wantCode int
+		wantBody string
+	}{
+		{name: "a field read takes 512", field: "name", excludes: 512, wantCode: http.StatusOK, wantBody: `{"values":["Alpha"],"total":1}`},
+		{name: "a field read rejects 513", field: "name", excludes: 513, wantCode: http.StatusBadRequest, wantBody: `{"error":"Too many exclude hashes provided (maximum 512)"}`},
+		{name: "a count takes 513", field: "count", excludes: 513, wantCode: http.StatusOK, wantBody: `{"values":[],"total":1}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			excludeHashes := []string{"bbb0000000000000000000000000000000000000"}
+			for i := 1; len(excludeHashes) < tt.excludes; i++ {
+				excludeHashes = append(excludeHashes, fmt.Sprintf("%040x", i))
+			}
+			rec := httptest.NewRecorder()
+			handler.GetTorrentField(rec, newTorrentFieldRequest(t, instanceIDs["alpha"], map[string]any{
+				"field": tt.field, "selectAll": true, "excludeHashes": excludeHashes,
+			}))
+			require.Equal(t, tt.wantCode, rec.Code, rec.Body.String())
+			require.JSONEq(t, tt.wantBody, rec.Body.String())
+		})
+	}
 }
 
 func TestGetTorrentFieldCrossInstanceReadSkipsFreshData(t *testing.T) {
