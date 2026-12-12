@@ -36,7 +36,7 @@ vi.mock("@/lib/api", () => ({
 }))
 
 import { toast } from "sonner"
-import { crossSeedAnalysisQueryOptions } from "@/hooks/useCrossSeedSearch"
+import { crossSeedAnalysisQueryOptions } from "@/lib/cross-seed-utils"
 import { CROSS_SEED_SETTINGS_KEY } from "@/hooks/useCrossSeedSettings"
 import { GazelleSettingsCard } from "./GazelleSettingsCard"
 

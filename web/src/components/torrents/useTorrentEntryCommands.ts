@@ -7,12 +7,14 @@ import type { ListFacts } from "@/contexts/TorrentSelectionContext"
 import { useCommandOwner } from "@/hooks/useCommandOwner"
 import { useCrossSeedFilter } from "@/hooks/useCrossSeedFilter"
 import type { BulkActionAvailability, BulkActionBlockedReason } from "@/lib/bulk-actions"
+import { crossSeedAnalysisQueryOptions } from "@/lib/cross-seed-utils"
+import { queryClient } from "@/lib/query-client"
 import { TORRENT_ACTION_COMMANDS, type TorrentEntryId } from "@/lib/shortcuts/commands"
-import type { CommandHandler } from "@/lib/shortcuts/listener"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import type { Torrent, TorrentFilters } from "@/types"
 import { useCallback, useLayoutEffect, useRef } from "react"
 import { toast } from "sonner"
+import type { TorrentCommand } from "./bulk-actions/useBulkActionCommands"
 import { useTorrentCopyActions } from "./useTorrentCopyActions"
 
 interface TorrentEntryOptions {
@@ -33,12 +35,13 @@ interface TorrentEntryOptions {
   onManualCrossSeed?: (torrent: Torrent) => void
 }
 
-export type TorrentEntries = Record<TorrentEntryId, CommandHandler & { availability: BulkActionAvailability }>
+export type TorrentEntries = Record<TorrentEntryId, TorrentCommand>
 
-function entry(reason: BulkActionBlockedReason | undefined, run: () => void) {
+function entry(reason: BulkActionBlockedReason | undefined, run: () => void, warm?: TorrentCommand["warm"]): TorrentCommand {
   const availability: BulkActionAvailability = reason ? { canRun: false, reason } : { canRun: true }
   return {
     availability,
+    warm,
     canRun: () => availability.canRun,
     run: () => {
       if (availability.canRun) run()
@@ -82,7 +85,14 @@ export function useTorrentEntryCommands({
       }),
       "torrent.search-cross-seeds": entry(
         !instanceTools || !canCrossSeedSearch || !onCrossSeedSearch ? "not-offered" : isCrossSeedSearching ? "pending" : rowReason,
-        () => { if (torrent) onCrossSeedSearch?.(torrent) }
+        () => { if (torrent) onCrossSeedSearch?.(torrent) },
+        {
+          pointer: "enter",
+          run: () => {
+            if (!torrent || torrent.progress < 1) return
+            void queryClient.prefetchQuery(crossSeedAnalysisQueryOptions(instanceId, torrent.hash))
+          },
+        }
       ),
       "torrent.manual-cross-seed": entry(
         !instanceTools || !onManualCrossSeed ? "not-offered" : rowReason ?? (torrent && torrent.progress < 1 ? "incomplete" : undefined),

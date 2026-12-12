@@ -6,7 +6,7 @@
 import { api } from "@/lib/api"
 import type { CrossSeedSearchStatus, FilesystemCapabilities, LocalCrossSeedMatch, Torrent } from "@/types"
 import type { TFunction } from "i18next"
-import { useQuery } from "@tanstack/react-query"
+import { queryOptions, useQuery } from "@tanstack/react-query"
 import { useMemo } from "react"
 
 export const normalizePath = (path: string) => path?.toLowerCase().replace(/[\\/]+/g, "/").replace(/\/$/, "") || ""
@@ -112,6 +112,15 @@ export function hasBreakableLocalMatches(
   matches: readonly Pick<LocalCrossSeedMatch, "matchType">[]
 ): boolean {
   return matches.some(match => getLocalMatchTypeInfo(match.matchType).breaksWhenSourceDeleted)
+}
+
+export function crossSeedAnalysisQueryOptions(instanceId: number, hash: string) {
+  return queryOptions({
+    queryKey: ["cross-seed", "analysis", instanceId, hash] as const,
+    queryFn: () => api.analyzeTorrentForCrossSeedSearch(instanceId, hash),
+    staleTime: 60_000,
+    retry: false,
+  })
 }
 
 export const useLocalCrossSeedMatches = (

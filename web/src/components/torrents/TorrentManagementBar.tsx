@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -33,8 +32,10 @@ import {
   Tag,
   Trash2
 } from "lucide-react"
-import { memo, type ReactNode } from "react"
+import { memo } from "react"
 import { useTranslation } from "react-i18next"
+import { CommandEntry } from "./CommandEntry"
+import { bulkActionCommands } from "./bulk-actions/useBulkActionCommands"
 import { useBulkActions } from "./bulk-actions/bulk-actions-context"
 
 interface TorrentManagementBarProps {
@@ -58,7 +59,8 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
     return null
   }
 
-  const isDisabled = (id: BulkActionId) => !canRun(id, actionTarget).canRun
+  const commands = bulkActionCommands({ getActionTarget: () => actionTarget, pick, warm, canRun })
+  const isDisabled = (id: BulkActionId) => !commands[id].canRun()
   const seqDlStates = selectedTorrents.map(torrent => torrent.seq_dl)
   const allSeqDlEnabled = seqDlStates.length > 0 && seqDlStates.every(state => state === true)
   const seqDlAction: BulkActionId = allSeqDlEnabled ? "torrent.sequential-download-off" : "torrent.sequential-download-on"
@@ -87,42 +89,45 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
       </div>
 
       <div className="flex items-center gap-1">
-        <BarButton label={t("managementBar.resume")} onClick={() => pick("torrent.resume")} disabled={isDisabled("torrent.resume")}>
+        <CommandEntry type="button" commands={commands} id="torrent.resume" label={t("managementBar.resume")}>
           <Play className="h-4 w-4" />
-        </BarButton>
-        <BarButton label={t("managementBar.pause")} onClick={() => pick("torrent.pause")} disabled={isDisabled("torrent.pause")}>
+        </CommandEntry>
+        <CommandEntry type="button" commands={commands} id="torrent.pause" label={t("managementBar.pause")}>
           <Pause className="h-4 w-4" />
-        </BarButton>
-        <BarButton
+        </CommandEntry>
+        <CommandEntry
+          type="button"
+          commands={commands}
+          id="torrent.recheck"
           label={asksFirst ? t("managementBar.forceRecheckDialog") : t("managementBar.forceRecheck")}
-          onClick={() => pick("torrent.recheck")}
-          disabled={isDisabled("torrent.recheck")}
         >
           <CheckCircle className="h-4 w-4" />
-        </BarButton>
-        <BarButton
+        </CommandEntry>
+        <CommandEntry
+          type="button"
+          commands={commands}
+          id="torrent.reannounce"
           label={asksFirst ? t("managementBar.reannounceDialog") : t("managementBar.reannounce")}
-          onClick={() => pick("torrent.reannounce")}
-          disabled={isDisabled("torrent.reannounce")}
         >
           <Radio className="h-4 w-4" />
-        </BarButton>
-        <BarButton
+        </CommandEntry>
+        <CommandEntry
+          type="button"
+          commands={commands}
+          id={seqDlAction}
           label={allSeqDlEnabled ? t("managementBar.sequentialDownload.disable") : t("managementBar.sequentialDownload.enable")}
-          onClick={() => pick(seqDlAction)}
-          disabled={isDisabled(seqDlAction)}
         >
           <Blocks className="h-4 w-4" />
-        </BarButton>
-        <BarButton label={t("managementBar.setTags")} onClick={() => pick("torrent.set-tags")} onIntent={() => warm("setTags")} disabled={isDisabled("torrent.set-tags")}>
+        </CommandEntry>
+        <CommandEntry type="button" commands={commands} id="torrent.set-tags" label={t("managementBar.setTags")}>
           <Tag className="h-4 w-4" />
-        </BarButton>
-        <BarButton label={t("managementBar.setCategory")} onClick={() => pick("torrent.set-category")} disabled={isDisabled("torrent.set-category")}>
+        </CommandEntry>
+        <CommandEntry type="button" commands={commands} id="torrent.set-category" label={t("managementBar.setCategory")}>
           <Folder className="h-4 w-4" />
-        </BarButton>
-        <BarButton label={t("managementBar.setLocation")} onClick={() => pick("torrent.set-location")} disabled={isDisabled("torrent.set-location")}>
+        </CommandEntry>
+        <CommandEntry type="button" commands={commands} id="torrent.set-location" label={t("managementBar.setLocation")}>
           <FolderOpen className="h-4 w-4" />
-        </BarButton>
+        </CommandEntry>
 
         <DropdownMenu>
           <Tooltip>
@@ -136,22 +141,22 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
             <TooltipContent>{t("managementBar.queuePriority")}</TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="center">
-            <DropdownMenuItem onClick={() => pick("torrent.top-priority")} disabled={isDisabled("torrent.top-priority")}>
+            <CommandEntry type="dropdown" commands={commands} id="torrent.top-priority">
               <ChevronsUp className="h-4 w-4 mr-2" />
               {t("managementBar.topPriority")}{countSuffix}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => pick("torrent.increase-priority")} disabled={isDisabled("torrent.increase-priority")}>
+            </CommandEntry>
+            <CommandEntry type="dropdown" commands={commands} id="torrent.increase-priority">
               <ArrowUp className="h-4 w-4 mr-2" />
               {t("managementBar.increasePriority")}{countSuffix}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => pick("torrent.decrease-priority")} disabled={isDisabled("torrent.decrease-priority")}>
+            </CommandEntry>
+            <CommandEntry type="dropdown" commands={commands} id="torrent.decrease-priority">
               <ArrowDown className="h-4 w-4 mr-2" />
               {t("managementBar.decreasePriority")}{countSuffix}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => pick("torrent.bottom-priority")} disabled={isDisabled("torrent.bottom-priority")}>
+            </CommandEntry>
+            <CommandEntry type="dropdown" commands={commands} id="torrent.bottom-priority">
               <ChevronsDown className="h-4 w-4 mr-2" />
               {t("managementBar.bottomPriority")}{countSuffix}
-            </DropdownMenuItem>
+            </CommandEntry>
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -167,64 +172,35 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
             <TooltipContent>{t("managementBar.limits")}</TooltipContent>
           </Tooltip>
           <DropdownMenuContent>
-            <DropdownMenuItem onClick={() => pick("torrent.set-share-limits")} disabled={isDisabled("torrent.set-share-limits")}>
+            <CommandEntry type="dropdown" commands={commands} id="torrent.set-share-limits">
               <Sprout className="mr-2 h-4 w-4" />
               {t("managementBar.setShareLimit")}{countSuffix}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => pick("torrent.set-speed-limits")} disabled={isDisabled("torrent.set-speed-limits")}>
+            </CommandEntry>
+            <CommandEntry type="dropdown" commands={commands} id="torrent.set-speed-limits">
               <Gauge className="mr-2 h-4 w-4" />
               {t("managementBar.setSpeedLimit")}{countSuffix}
-            </DropdownMenuItem>
+            </CommandEntry>
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <BarButton
+        <CommandEntry
+          type="button"
+          commands={commands}
+          id={tmmAction}
           label={tmmMixed ? t("managementBar.tmm.enableMixed") : allTmmEnabled ? t("managementBar.tmm.disable") : t("managementBar.tmm.enable")}
-          onClick={() => pick(tmmAction)}
-          disabled={isDisabled(tmmAction)}
         >
           <Settings2 className="h-4 w-4" />
-        </BarButton>
-        <BarButton
+        </CommandEntry>
+        <CommandEntry
+          type="button"
+          commands={commands}
+          id="torrent.delete"
           label={t("managementBar.delete")}
-          onClick={() => pick("torrent.delete")}
-          onIntent={() => warm("delete")}
-          disabled={isDisabled("torrent.delete")}
-          className="text-destructive hover:text-destructive"
+          destructive
         >
           <Trash2 className="h-4 w-4" />
-        </BarButton>
+        </CommandEntry>
       </div>
     </div>
   )
 })
-
-function BarButton({ label, onClick, onIntent, disabled, className, children }: {
-  label: string
-  onClick: () => void
-  onIntent?: () => void
-  disabled?: boolean
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onClick}
-          onPointerEnter={onIntent}
-          onPointerDown={onIntent}
-          onFocus={onIntent}
-          disabled={disabled}
-          aria-label={label}
-          className={className}
-        >
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  )
-}

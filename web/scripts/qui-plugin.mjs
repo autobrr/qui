@@ -4,6 +4,7 @@ import { effectHookShape } from './effect-hook-shape-rule.mjs'
 import { entryFiles } from './entry-files-rule.mjs'
 import { incognitoScreen } from './incognito-screen-rule.mjs'
 import { layerOrder } from './layer-order-rule.mjs'
+import { noActionHandler } from './no-action-handler-rule.mjs'
 import { noComments } from './no-comments-rule.mjs'
 import { noDirectEffect } from './no-direct-effect-rule.mjs'
 import { noKeyListener } from './no-key-listener-rule.mjs'
@@ -20,6 +21,7 @@ export const quiPlugin = {
     'entry-files': entryFiles,
     'incognito-screen': incognitoScreen,
     'layer-order': layerOrder,
+    'no-action-handler': noActionHandler,
     'no-comments': noComments,
     'no-direct-effect': noDirectEffect,
     'no-key-listener': noKeyListener,
