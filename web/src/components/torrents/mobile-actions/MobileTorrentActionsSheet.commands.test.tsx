@@ -136,13 +136,14 @@ beforeEach(() => {
 describe("MobileTorrentActionsSheet runs each entry through its Command", () => {
   it("hands over a tap that could run, also when the answer changes while the sheet closes", async () => {
     let blocked = false
-    const { dialog, picked } = renderSheet({
+    const { dialog, picked, sheetShownAtPick } = renderSheet({
       canRunBulkAction: (id, target) => blocked ? { canRun: false, reason: "pending" } : canRunWith()(id, target),
     })
 
     fireEvent.click(dialog().getByRole("button", { name: "managementBar.reannounce" }))
     blocked = true
     await picked("torrent.reannounce")
+    expect(sheetShownAtPick).toEqual([false])
   })
 
   it.each([
@@ -162,13 +163,14 @@ describe("MobileTorrentActionsSheet runs each entry through its Command", () => 
     ["transfer", "contextMenu.shareWithSomeone", "torrent.share"],
     ["transfer", "contextMenu.exportTorrent", "torrent.export"],
     ["edit", "contextMenu.setComment", "torrent.set-comment"],
-  ] as const)("in the %s group, %s picks %s", async (group, label, pick) => {
-    const { dialog, picked } = renderSheet()
+  ] as const)("in the %s group, %s closes the sheet before picking %s", async (group, label, pick) => {
+    const { dialog, picked, sheetShownAtPick } = renderSheet()
     const sheet = dialog()
 
     fireEvent.click(sheet.getByRole("button", { name: new RegExp(`(groups\\.|managementBar\\.)${group}`) }))
     fireEvent.click(sheet.getByRole("button", { name: label }))
     await picked(pick)
+    expect(sheetShownAtPick).toEqual([false])
   })
 
   it("runs the Cross-Seed tools on the ticked torrent and picks nothing", async () => {
