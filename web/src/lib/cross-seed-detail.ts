@@ -103,10 +103,13 @@ function translatePart(t: TFunction, part: string): string {
 export function crossSeedSearchDetail(t: TFunction, detail: string, masked: boolean): string {
   if (masked) return detail
   return detail.split(" · ").map(group => {
+    const seeded = /^skipped: already seeded from (\d+) tracker\(s\)$/.exec(group)
+    if (seeded) return t("crossseed:searchDetail.seededOn", { count: Number(seeded[1]) })
+    if (group.startsWith("load torznab indexers: ")) return t("crossseed:searchDetail.indexersFailed")
     const site = /^([^()]+) \((.+)\)$/.exec(group)
-    const reasons = (site?.[2] ?? group).split(", ").map(part => translatePart(t, part)).filter(Boolean)
-    if (!reasons.length) return ""
-    const reason = reasons.join(", ")
+    const reason = (site?.[2] ?? group).split(", ").map(part =>
+      translatePart(t, part) || (site ? t("common:status.unknown") : "")
+    ).filter(Boolean).join(", ")
     return site ? t("crossseed:searchDetail.siteReason", { site: site[1], reason }) : reason
   }).filter(Boolean).join(" · ")
 }

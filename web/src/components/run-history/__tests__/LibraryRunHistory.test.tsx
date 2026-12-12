@@ -153,10 +153,14 @@ describe("Library run dialog", () => {
       const row = { class: "skipped", seq: 1, at: "2026-12-05T00:00:00Z", torrentName: "Quiet Orchard" } as const
       render(<ul>
         <ResultLine kind="library" result={{ ...row, reason: "no_site", detail: "Redacted (source site) · Orpheus (you already seed it there)" }} />
+        <ResultLine kind="library" result={{ ...row, reason: "no_site", detail: "skipped: already seeded from 2 tracker(s) · Redacted (source site)" }} />
+        <ResultLine kind="library" result={{ ...row, reason: "no_site", detail: "load torznab indexers: database unavailable (retry later) · Orpheus (unknown future reason)" }} />
         <ResultLine kind="library" result={{ ...row, reason: "no_match", detail: "Orpheus (filename search returned no results) · Torznab (year mismatch ×3, 2 excluded by content filters)" }} />
         <ResultLine kind="library" result={{ ...row, reason: "no_match", detail: "Redacted (no admissible file evidence: incomplete or inconsistent catalog-file evidence) · Orpheus (invalid or duplicate full file table entry)" }} />
       </ul>)
       expect(screen.getByText("Redacted (Quellseite) · Orpheus (du seedest dort bereits)")).toBeTruthy()
+      expect(screen.getByText("du seedest bereits auf 2 Trackern · Redacted (Quellseite)")).toBeTruthy()
+      expect(screen.getByText("Torznab-Indexer konnten nicht geladen werden · Orpheus (Unbekannt)")).toBeTruthy()
       expect(screen.getByText("Orpheus (Dateinamensuche ohne Treffer) · Torznab (Jahr stimmt nicht überein ×3, 2 durch Inhaltsfilter ausgeschlossen)")).toBeTruthy()
       expect(screen.getByText("Redacted (Torrent-Details fehlen oder widersprechen sich) · Orpheus (ungültige Dateiliste)")).toBeTruthy()
     } finally {

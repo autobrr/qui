@@ -735,6 +735,8 @@
     "trackPair": "音轨无法一一匹配",
     "sourceSite": "来源站点",
     "seeded": "已在该站点做种",
+    "seededOn_other": "已在 {{count}} 个站点做种",
+    "indexersFailed": "无法加载 Torznab 索引器",
     "notSelected": "未选择",
     "noName": "没有可用于搜索的文件名",
     "tooBroad": "发布组过多，无法比较音轨",

@@ -735,6 +735,8 @@
     "trackPair": "音軌無法一一配對",
     "sourceSite": "來源站台",
     "seeded": "已在該站台做種",
+    "seededOn_other": "已在 {{count}} 個站台做種",
+    "indexersFailed": "無法載入 Torznab 索引器",
     "notSelected": "未選取",
     "noName": "沒有可供搜尋的檔名",
     "tooBroad": "發行群組過多，無法比較音軌",

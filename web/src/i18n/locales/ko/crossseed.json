@@ -735,6 +735,8 @@
     "trackPair": "오디오 트랙 일대일 대응 실패",
     "sourceSite": "원본 사이트",
     "seeded": "이미 해당 사이트에서 배포 중",
+    "seededOn_other": "이미 트래커 {{count}}개에서 배포 중",
+    "indexersFailed": "Torznab 인덱서를 불러올 수 없음",
     "notSelected": "선택 안 함",
     "noName": "검색할 수 있는 파일 이름 없음",
     "tooBroad": "릴리스 그룹이 너무 많아 트랙 비교 불가",
