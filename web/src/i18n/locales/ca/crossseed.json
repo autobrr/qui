@@ -774,7 +774,7 @@
     "release": "versió diferent",
     "year": "any diferent",
     "size": "mida diferent",
-    "excluded": "{{total}} exclosos pels filtres de contingut",
+    "excluded": "els filtres de contingut n’han exclòs {{total}}",
     "existing": "{{total}} ja a qBittorrent",
     "mismatch": "diferència en el camp {{field}}",
     "siteReason": "{{site}} ({{reason}})",

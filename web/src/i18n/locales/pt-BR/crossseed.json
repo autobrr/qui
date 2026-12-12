@@ -774,7 +774,7 @@
     "release": "lançamento diferente",
     "year": "ano diferente",
     "size": "tamanho diferente",
-    "excluded": "{{total}} excluídos pelos filtros de conteúdo",
+    "excluded": "os filtros de conteúdo excluíram {{total}}",
     "existing": "{{total}} já no qBittorrent",
     "mismatch": "diferença no campo {{field}}",
     "siteReason": "{{site}} ({{reason}})",
