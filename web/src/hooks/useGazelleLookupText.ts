@@ -7,13 +7,14 @@ import { useTranslation } from "react-i18next"
 
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import type { DateTimePreferences } from "@/hooks/usePersistedDateTimePreferences"
+import { crossSeedSearchDetail } from "@/lib/cross-seed-detail"
 import { formatTimestamp, isSameDay } from "@/lib/dateTimeUtils"
 import { useIncognito } from "@/lib/incognito"
 import { gazelleLookupTextKey } from "@/lib/gazelle-lookup"
 import type { CrossSeedGazelleLookup } from "@/types"
 
 export function useGazelleLookupText() {
-  const { t } = useTranslation("torrents")
+  const { t } = useTranslation(["torrents", "crossseed"])
   const incognito = useIncognito()
   const { formatTimeOnly, preferences } = useDateTimeFormatters()
   return (lookup: CrossSeedGazelleLookup) => {
@@ -21,6 +22,9 @@ export function useGazelleLookupText() {
       site: incognito.on ? incognito.tracker(lookup.name) : lookup.shortName,
       detail: incognito.reason(lookup.detail ?? ""),
       code: lookup.httpStatus,
+    }
+    if (lookup.status === "no_match" && options.detail) {
+      return crossSeedSearchDetail(t, options.detail, incognito.on) || t(gazelleLookupTextKey(lookup))
     }
     if (!lookup.retryAt) {
       return t(gazelleLookupTextKey(lookup), options)

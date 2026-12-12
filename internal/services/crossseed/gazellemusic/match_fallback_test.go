@@ -131,7 +131,11 @@ func TestFindMatchNonAudioDecidesOnFirstNarrowBrowse(t *testing.T) {
 			return http.StatusOK, browseAnswer(999)
 		})
 
-		match, err := FindMatch(t.Context(), client, upload, nil, 500, FindOptions{})
+		var trace FindTrace
+		match, err := FindMatch(t.Context(), client, upload, nil, 500, FindOptions{Trace: &trace})
+		if trace.MissReason != "no matching total size" {
+			t.Fatalf("miss reason = %q", trace.MissReason)
+		}
 		if match != nil || err != nil {
 			t.Fatalf("match=%+v err=%v, want nil, nil", match, err)
 		}

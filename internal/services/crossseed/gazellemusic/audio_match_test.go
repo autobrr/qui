@@ -99,7 +99,11 @@ func TestFindMatchAudioTracksFallback(t *testing.T) {
 			"Album/b.nfo":           0,
 			"Album/c.nfo":           0,
 		}
-		match, err := FindMatch(t.Context(), client, nil, localFiles, 1_000_500, FindOptions{})
+		var trace FindTrace
+		match, err := FindMatch(t.Context(), client, nil, localFiles, 1_000_500, FindOptions{Trace: &trace})
+		if trace.MissReason != "audio track 1:1 correspondence failed" {
+			t.Fatalf("miss reason = %q", trace.MissReason)
+		}
 		if err != nil || match != nil {
 			t.Fatalf("match=%+v err=%v, want nil, nil", match, err)
 		}
@@ -129,7 +133,7 @@ func TestFindMatchAudioTracksFallback(t *testing.T) {
 			}
 		}
 
-		if m, err := findByAudioTracks(t.Context(), nil, localFiles, 0, []TorrentSearchResult{{TorrentID: 1, Size: 1_000_000}}, 0); err != nil || m != nil {
+		if m, err := findByAudioTracks(t.Context(), nil, localFiles, 0, []TorrentSearchResult{{TorrentID: 1, Size: 1_000_000}}, FindOptions{Trace: &FindTrace{}}); err != nil || m != nil {
 			t.Fatalf("zero totalSize: m=%+v err=%v", m, err)
 		}
 		if _, _, _, ok := summarizeLocalAudio(map[string]int64{"01.flac": 0, "02.flac": 1000}); ok {

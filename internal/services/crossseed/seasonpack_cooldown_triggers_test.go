@@ -139,6 +139,20 @@ func (r *cooldownRig) groupListing(t *testing.T, title, guid string, torrent []b
 	}
 }
 
+func TestLibraryScanExplainsPackBlockedAfterDownload(t *testing.T) {
+	t.Parallel()
+	r := newCooldownRig(t)
+	pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+	r.svc.blocklistStore = blocklistWithPack(t, base64.StdEncoding.EncodeToString(pack))
+	r.torznab = newTorznabServer(t, 10)
+	r.svc.jackettService = r.torznab.jackett
+	state := r.seasonGroupSearch(t, []jackett.SearchResult{r.groupListing(t, cooldownPack, "blocked", pack, "")})
+	results := searchResultsOf(state)
+	require.Len(t, results, 1)
+	require.Equal(t, runresult.NoMatch, results[0].Reason)
+	require.Equal(t, "season pack on the blocklist", results[0].Detail)
+}
+
 func TestLibraryScanSeasonGroupSearchSkipsAWaitingPackWithoutUsingATry(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

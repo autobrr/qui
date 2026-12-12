@@ -5,6 +5,7 @@
 
 import { runResultReasonKey, runResultShowsDetail, runResultShowsInstance } from "@/components/cross-seed/run-result"
 import { Skeleton } from "@/components/ui/skeleton"
+import { crossSeedSearchDetail } from "@/lib/cross-seed-detail"
 import { crossSeedRouteText } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
 import { cn } from "@/lib/utils"
@@ -43,7 +44,10 @@ export function ResultLine({ kind, result }: { kind: RunKind; result: CrossSeedR
     ? crossSeedRouteText(t, result.instanceName ?? "", result.crossSeedInstanceName, result.class === "added")
     : ""
   const instance = showInstance && !route ? result.instanceName ?? "" : ""
-  const error = result.detail && runResultShowsDetail(result.class) ? incognito.reason(result.detail) : ""
+  const detail = result.detail && runResultShowsDetail(result.class) ? incognito.reason(result.detail) : ""
+  const isSearchMiss = kind === "library" && (result.reason === "no_site" || result.reason === "no_match")
+  const explanation = isSearchMiss && detail ? crossSeedSearchDetail(t, detail, incognito.on) : ""
+  const error = isSearchMiss ? "" : detail
   const place = route || instance
   const detailed = Boolean(error || place)
 
@@ -68,6 +72,9 @@ export function ResultLine({ kind, result }: { kind: RunKind; result: CrossSeedR
           <span className={cn("min-w-0 flex-1 max-sm:hidden", open ? "[overflow-wrap:anywhere]" : "truncate")}>{matches}</span>
           {place && <span className="max-w-64 shrink-0 truncate max-sm:hidden">{place}</span>}
         </span>
+        {explanation && (
+          <span className={cn("w-full text-xs text-muted-foreground", open ? "[overflow-wrap:anywhere]" : "truncate")}>{explanation}</span>
+        )}
       </button>
       {open && (matches || detailed) && (
         <dl className={cn("mx-2 mb-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-md bg-muted/40 px-3 py-2 text-xs", !detailed && "sm:hidden")}>

@@ -363,7 +363,7 @@ func TestProcessEnsembleSeasonCandidate_NoIndexers(t *testing.T) {
 	results := searchResultsOf(state)
 	require.NotEmpty(t, results)
 	require.Equal(t, runresult.NoSite, results[len(results)-1].Reason)
-	require.Equal(t, "no eligible indexers", results[len(results)-1].Detail)
+	require.Equal(t, "season pack searches require a Torznab indexer", results[len(results)-1].Detail)
 }
 
 func TestProcessEnsembleSeasonCandidate_FailedSearchIsNotTorznabSearch(t *testing.T) {
@@ -461,6 +461,7 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 		wantFailed    int
 		wantSkipped   int
 		wantReason    runresult.Reason
+		wantDetail    string
 	}{
 		{
 			name: "admits only same-title same-season packs",
@@ -522,6 +523,7 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 			},
 			wantSkipped: 1,
 			wantReason:  runresult.NoMatch,
+			wantDetail:  "no pack for this series and season",
 		},
 		{
 			name:          "seasonless group admits any season pack",
@@ -544,6 +546,7 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 			existingHash: "deadbeef00000000000000000000000000000000",
 			wantSkipped:  1,
 			wantReason:   runresult.NoMatch,
+			wantDetail:   "season pack already in qBittorrent",
 		},
 		{
 			name:        "no admissible results records a skip",
@@ -551,6 +554,7 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 			results:     []jackett.SearchResult{{Indexer: "Example", IndexerID: 10, Title: "Some.Movie.2024.1080p.BluRay.x264-GRP", GUID: "movie"}},
 			wantSkipped: 1,
 			wantReason:  runresult.NoMatch,
+			wantDetail:  "no pack for this series and season",
 		},
 	}
 
@@ -585,6 +589,7 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 				results := searchResultsOf(state)
 				require.NotEmpty(t, results)
 				require.Equal(t, tt.wantReason, results[len(results)-1].Reason)
+				require.Equal(t, tt.wantDetail, results[len(results)-1].Detail)
 			}
 		})
 	}

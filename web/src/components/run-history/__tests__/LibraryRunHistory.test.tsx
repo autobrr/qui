@@ -16,12 +16,13 @@ vi.mock("@/lib/incognito/mode", () => {
   return { useIncognitoMode: () => incognitoState.on ? on : off }
 })
 
-import "@/i18n"
+import { changeLanguage } from "@/i18n"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 import { server } from "@/test/msw/server"
 import { planted, plantedValuesIn } from "@/test/planted"
 import type { CrossSeedResultClassCounts, CrossSeedRunResult, CrossSeedRunResultsPage, LibraryRunList, LibraryRunListItem } from "@/types"
 
+import { ResultLine } from "../ResultLine"
 import { LibraryRunHistory } from "../LibraryRunHistory"
 import { libraryRunNowKey } from "../run-now"
 
@@ -146,6 +147,27 @@ describe("a Library run that is starting", () => {
 })
 
 describe("Library run dialog", () => {
+  it("translates site skips, audio misses and rejection counts in saved rows", async () => {
+    await changeLanguage("de")
+    try {
+      const row = { class: "skipped", seq: 1, at: "2026-12-05T00:00:00Z", torrentName: "Quiet Orchard" } as const
+      render(<ul>
+        <ResultLine kind="library" result={{ ...row, reason: "no_site", detail: "Redacted (source site) · Orpheus (you already seed it there)" }} />
+        <ResultLine kind="library" result={{ ...row, reason: "no_site", detail: "skipped: already seeded from 2 tracker(s) · Redacted (source site)" }} />
+        <ResultLine kind="library" result={{ ...row, reason: "no_site", detail: "load torznab indexers: database unavailable (retry later) · Orpheus (unknown future reason)" }} />
+        <ResultLine kind="library" result={{ ...row, reason: "no_match", detail: "Orpheus (filename search returned no results) · Torznab (group/site mismatch ×1, year mismatch ×3, 2 excluded by content filters)" }} />
+        <ResultLine kind="library" result={{ ...row, reason: "no_match", detail: "Redacted (no admissible file evidence: incomplete or inconsistent catalog-file evidence) · Orpheus (invalid or duplicate full file table entry)" }} />
+      </ul>)
+      expect(screen.getByText("Redacted (Quellseite) · Orpheus (du seedest dort bereits)")).toBeTruthy()
+      expect(screen.getByText("du seedest bereits auf 2 Trackern · Redacted (Quellseite)")).toBeTruthy()
+      expect(screen.getByText("Torznab-Indexer konnten nicht geladen werden · Orpheus (Unbekannt)")).toBeTruthy()
+      expect(screen.getByText("Orpheus (Dateinamensuche ohne Treffer) · Torznab (Abweichung bei Gruppe oder Seite ×1, Jahr stimmt nicht überein ×3, 2 durch Inhaltsfilter ausgeschlossen)")).toBeTruthy()
+      expect(screen.getByText("Redacted (Torrent-Details fehlen oder widersprechen sich) · Orpheus (ungültige Dateiliste)")).toBeTruthy()
+    } finally {
+      await changeLanguage("en")
+    }
+  })
+
   it("shows the filters and the RED and OPS lookups of the run in its head, and names the Search candidate of each result", async () => {
     const counts = { ...noCounts, added: 1, skipped: 1 }
     const reasonCounts = { added: { added: 1 }, skipped: { no_match: 1 } }
@@ -155,7 +177,7 @@ describe("Library run dialog", () => {
       gazelleSummary: [{ site: "redacted.sh", name: "RED", asked: 4, matched: 1, failed: 0 }],
     })]))
     serveResults(params => params.get("class") === "skipped"
-      ? page([{ class: "skipped", reason: "no_match", torrentName: "Quiet.Orchard.2024.FLAC-GRP", torrentHash: "b".repeat(40) }], { classCounts: counts, reasonCounts })
+      ? page([{ class: "skipped", reason: "no_match", detail: "Orpheus (filename search returned no results)", torrentName: "Quiet.Orchard.2024.FLAC-GRP", torrentHash: "b".repeat(40) }], { classCounts: counts, reasonCounts })
       : page([{ class: "added", reason: "added", title: "Quiet.Fields.2024.FLAC-OTHER", torrentName: "Quiet.Fields.2024.FLAC-GRP", torrentHash: "a".repeat(40), indexerName: "RED" }], { classCounts: counts, reasonCounts, total: 2 }))
     renderHistory()
     await openSection()
@@ -177,6 +199,9 @@ describe("Library run dialog", () => {
     const noMatch = await within(dialog).findByRole("button", { name: /Quiet\.Orchard\.2024\.FLAC-GRP/ })
     expect(noMatch.textContent).toContain("No match")
     expect(noMatch.textContent).not.toContain("for ")
+    expect(noMatch.textContent).toContain("Orpheus (filename search returned no results)")
+    fireEvent.click(noMatch)
+    expect(within(dialog).queryByText("Error")).toBeNull()
   })
 
   it("shows a canceled run as canceled, not as an error", async () => {

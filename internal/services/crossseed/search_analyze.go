@@ -550,6 +550,7 @@ func (s *Service) askGazelleSite(
 	}
 	clients.markQueried(host)
 	lookup.sent = true
+	findOpts.Trace = &gazellemusic.FindTrace{}
 	match, matchErr := findGazelleMatch(ctx, client, torrentBytes, localMap, searchSourceSize(sourceTorrent), findOpts)
 	if errors.Is(matchErr, gazellemusic.ErrAccessDenied) {
 		log.Warn().
@@ -585,7 +586,7 @@ func (s *Service) askGazelleSite(
 			Str("targetHost", host).
 			Str("hash", sourceTorrent.Hash).
 			Msg("[CROSSSEED-GAZELLE] No match found")
-		lookup.Status = GazelleNoMatch
+		lookup.Status, lookup.Detail = GazelleNoMatch, findOpts.Trace.MissReason
 		return lookup, nil
 	}
 

@@ -52,6 +52,7 @@ func TestLibraryScanRunResultsReadBackThroughTheRunHistory(t *testing.T) {
 	nothingFound := byTorrent[unmatched.Name]
 	require.Equal(t, runresult.ClassSkipped, nothingFound.Class)
 	require.Equal(t, runresult.NoMatch.Code(), nothingFound.Reason)
+	require.Equal(t, "Torznab (no results)", nothingFound.Detail)
 	require.Empty(t, nothingFound.Title, "a Search candidate with nothing found leads with its own name")
 
 	failed := byTorrent[broken.Name]

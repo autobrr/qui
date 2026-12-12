@@ -56,7 +56,7 @@ Prowlarr does not support per-search filter overrides. Add a second entry for th
 
 ## Cross-seed search run statuses
 
-Library scan and completion search rows use **added**, **skipped**, or **failed** as the top-level outcome. Open the row details to see the per-attempt status and message.
+Library scan and completion search rows use **added**, **skipped**, or **failed** as the top-level outcome. In Library Scan, **No site to search** explains why qui skipped each site, and **No match** explains why a search found no usable copy. Select a row to read the full reason.
 
 | Status or message | Outcome | What it usually means | What to check |
 | --- | --- | --- | --- |

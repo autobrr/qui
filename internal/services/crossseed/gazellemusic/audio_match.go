@@ -454,33 +454,51 @@ func findByAudioTracks(
 	localFiles map[string]int64,
 	totalSize int64,
 	results []TorrentSearchResult,
-	maxAutoResumeBytes int64,
+	opts FindOptions,
 ) (*Match, error) {
-	if totalSize <= 0 || len(results) == 0 {
+	if len(results) == 0 {
+		return nil, nil
+	}
+	if totalSize <= 0 {
+		opts.Trace.MissReason = "unknown local size"
 		return nil, nil
 	}
 	localEntries, localAudioExts, localAudioBytes, ok := summarizeLocalAudio(localFiles)
 	if !ok {
+		opts.Trace.MissReason = "local files cannot be compared as audio"
 		return nil, nil
 	}
-	maxSize := partialAudioMaxSize(localAudioBytes, maxAutoResumeBytes)
+	maxSize := partialAudioMaxSize(localAudioBytes, opts.MaxAutoResumeBytes)
 	candidates := selectAudioCandidates(results, localAudioBytes, maxSize, totalSize, len(localEntries), localAudioExts)
 
+	if len(candidates) == 0 {
+		opts.Trace.MissReason = "no result within the audio size and format limits"
+		return nil, nil
+	}
+	var rejected []string
 	for _, cand := range candidates {
 		detail, err := c.GetTorrentDetails(ctx, cand.TorrentID)
 		if errors.Is(err, ErrInvalidFileList) {
+			rejected = append(rejected, "invalid file list")
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		if detail == nil || detail.TorrentID != cand.TorrentID || detail.Size < localAudioBytes || detail.Size > maxSize {
+		if detail == nil || detail.TorrentID != cand.TorrentID {
+			rejected = append(rejected, "missing or inconsistent torrent details")
+			continue
+		}
+		if detail.Size < localAudioBytes || detail.Size > maxSize {
+			rejected = append(rejected, "audio size outside allowed range")
 			continue
 		}
 		if !formatCompatible(detail.Format, localAudioExts) {
+			rejected = append(rejected, "audio format mismatch")
 			continue
 		}
 		if _, err := PairMusicFiles(detail.Files, localEntries); err != nil {
+			rejected = append(rejected, err.Error())
 			continue
 		}
 		return &Match{
@@ -493,6 +511,7 @@ func findByAudioTracks(
 			Kind:       MatchAudio,
 		}, nil
 	}
+	opts.Trace.MissReason = strings.Join(slices.Compact(rejected), ", ")
 	return nil, nil
 }
 
