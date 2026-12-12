@@ -58,9 +58,10 @@ export function workflowSaveFlowReducer<T>(state: WorkflowSaveFlow<T>, event: Wo
       const current = state.step === "loading" ? state.target : "request" in state ? state.request : null
       if (event.request !== current) return state
       if (state.step === "paging") {
-        const result = event.type === "loaded"
-          ? { ...event.result, examples: [...state.result.examples, ...event.result.examples] }
-          : state.result
+        const page = event.type === "loaded" ? event.result : null
+        const result = page && !page.skipped
+          ? { ...page, examples: [...state.result.examples, ...page.examples] }
+          : page ?? state.result
         return { step: "ready", target: state.target, result, switchError: state.switchError }
       }
       if (event.type === "loaded") return { step: "ready", target: event.request, result: event.result }

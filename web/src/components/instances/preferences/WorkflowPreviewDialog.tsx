@@ -236,6 +236,10 @@ function createDynamicColumns(
   ]
 }
 
+function revealSwitchError(message: HTMLParagraphElement | null) {
+  message?.scrollIntoView({ block: "nearest" })
+}
+
 export function WorkflowPreviewDialog({
   onOpenChange,
   title,
@@ -308,17 +312,17 @@ export function WorkflowPreviewDialog({
               </TabsTrigger>
             </TabsList>
           </Tabs>
-          <p className="text-xs text-muted-foreground">
-            {previewView === "needed" ? t("preferences.workflowPreview.neededDescription") : t("preferences.workflowPreview.eligibleDescription")}
-          </p>
           {switchError && (
-            <p role="alert" className="text-sm text-destructive [overflow-wrap:anywhere]">
+            <p ref={revealSwitchError} role="alert" className="text-sm text-destructive [overflow-wrap:anywhere]">
               <span className="font-medium">
                 {previewView === "needed" ? t("preferences.workflowPreview.allEligible") : t("preferences.workflowPreview.neededToReachTarget")}
               </span>
               {" — "}{switchError}
             </p>
           )}
+          <p className="text-xs text-muted-foreground">
+            {previewView === "needed" ? t("preferences.workflowPreview.neededDescription") : t("preferences.workflowPreview.eligibleDescription")}
+          </p>
         </div>
       )}
     </div>

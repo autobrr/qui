@@ -108,6 +108,18 @@ export function testWorkflowConfirmation(confirm: "Save Rule" | "Enable Rule", o
     await dialog.findByText("Eligible-25")
   })
 
+  it("drops the previous rows when the instance skips the rule on Load more", async () => {
+    const dialog = within(await open(freeSpace, async (_, { previewOffset }) => previewOffset
+      ? { totalMatches: 0, examples: [], skipped: { field: "FREE_SPACE", requires: "disk access" } }
+      : { totalMatches: 26, examples: rows("Needed-", 25) }))
+
+    await dialog.findByText("Needed-24")
+    fireEvent.click(dialog.getByRole("button", { name: "Load more" }))
+    await dialog.findByText(/Does not run on this instance/)
+    expect(dialog.queryByRole("table")).toBeNull()
+    expect(dialog.queryByRole("button", { name: "Export CSV" })).toBeNull()
+  })
+
   it("can request another view before the first result and through an error, a skip and zero matches", async () => {
     const first = pendingPage()
     let initial: AbortSignal | undefined
