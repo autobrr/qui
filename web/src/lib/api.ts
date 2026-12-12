@@ -2324,10 +2324,11 @@ class ApiClient {
     })
   }
 
-  async previewGlobalAutomation(instanceId: number, payload: AutomationPreviewInput): Promise<AutomationPreviewResult> {
+  async previewGlobalAutomation(instanceId: number, payload: AutomationPreviewInput, signal?: AbortSignal): Promise<AutomationPreviewResult> {
     return this.request<AutomationPreviewResult>(`/automations/global/preview?instanceId=${instanceId}`, {
       method: "POST",
       body: JSON.stringify(payload),
+      signal,
     })
   }
 
@@ -2397,10 +2398,11 @@ class ApiClient {
     })
   }
 
-  async previewAutomation(instanceId: number, payload: AutomationPreviewInput): Promise<AutomationPreviewResult> {
+  async previewAutomation(instanceId: number, payload: AutomationPreviewInput, signal?: AbortSignal): Promise<AutomationPreviewResult> {
     return this.request<AutomationPreviewResult>(`/instances/${instanceId}/automations/preview`, {
       method: "POST",
       body: JSON.stringify(payload),
+      signal,
     })
   }
 

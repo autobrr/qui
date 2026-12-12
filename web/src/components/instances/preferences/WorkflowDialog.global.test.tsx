@@ -9,12 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
+import { testWorkflowConfirmation } from "@/test/workflow-confirmation"
 import { GLOBAL_SCOPE, instanceScope, type WorkflowScope } from "@/lib/workflow-scope"
-import type { AutomationActivity, AutomationInput, AutomationRule, GlobalCheckResult } from "@/types"
+import type { AutomationActivity, AutomationInput, AutomationPreviewInput, AutomationRule, GlobalCheckResult } from "@/types"
 
 import { WorkflowDialog } from "./WorkflowDialog"
 
-type PreviewPage = (instanceId: number, offset: number) => Promise<unknown>
+type PreviewPage = (instanceId: number, offset: number, payload: AutomationPreviewInput, signal?: AbortSignal) => Promise<unknown>
 
 const mocks = vi.hoisted(() => ({
   instances: {
@@ -57,9 +58,9 @@ vi.mock("@/lib/api", () => ({
   api: {
     listExternalPrograms: () => Promise.resolve([]),
     listNotificationTargets: () => Promise.resolve([]),
-    previewGlobalAutomation: (instanceId: number, payload: { previewOffset?: number }) => {
+    previewGlobalAutomation: (instanceId: number, payload: AutomationPreviewInput, signal?: AbortSignal) => {
       mocks.previews.push(instanceId)
-      return mocks.previewPage(instanceId, payload.previewOffset ?? 0)
+      return mocks.previewPage(instanceId, payload.previewOffset ?? 0, payload, signal)
     },
     dryRunGlobalAutomation: (instanceId: number) => {
       mocks.dryRuns.push(instanceId)
@@ -158,6 +159,13 @@ async function addActionOptions() {
 }
 
 describe("WorkflowDialog for a Global rule", () => {
+  testWorkflowConfirmation("Save Rule", async (conditions, preview) => {
+    mocks.previewPage = (id, _, input, signal) => input.previewLimit === 5 ? Promise.resolve({ totalMatches: 0, examples: [] }) : preview(id, input, signal)
+    renderEditor(GLOBAL_SCOPE, { ...unregisteredDelete, conditions }, 1)
+    openSaveConfirm()
+    return screen.findByRole("alertdialog", {}, { timeout: 3000 })
+  })
+
   it("shows Preview and Dry run of the instance picked under On, and reads its suggestions", async () => {
     const sparePreview = deferred<unknown>()
     mocks.previewPage = instanceId => instanceId === 1 ? Promise.resolve({ totalMatches: 1, examples: [example("Main.Show.S01")] }) : sparePreview.promise

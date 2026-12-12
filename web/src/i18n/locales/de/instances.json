@@ -833,6 +833,7 @@
       "loadMore": "Mehr laden",
       "exportCSV": "CSV exportieren",
       "saveWithoutPreview": "Ohne Vorschau speichern",
+      "enableWithoutPreview": "Ohne Vorschau aktivieren",
       "previewFailed": "Vorschau fehlgeschlagen: {{error}}",
       "skipPreviewHint": "Die Regel wirkt beim nächsten Lauf trotzdem auf jeden passenden Torrent. Du kannst speichern, ohne auf die Vorschau zu warten.",
       "deletes": "Löschen",

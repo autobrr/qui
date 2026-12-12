@@ -833,6 +833,7 @@
       "loadMore": "Carregar mais",
       "exportCSV": "Exportar CSV",
       "saveWithoutPreview": "Salvar sem pré-visualização",
+      "enableWithoutPreview": "Ativar sem pré-visualização",
       "previewFailed": "Falha na pré-visualização: {{error}}",
       "skipPreviewHint": "A regra ainda age em todos os torrents correspondentes na próxima execução. Você pode salvar sem esperar pela pré-visualização.",
       "deletes": "Exclusão",

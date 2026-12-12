@@ -871,6 +871,7 @@
       "loadMore": "Načíst více",
       "exportCSV": "Exportovat CSV",
       "saveWithoutPreview": "Uložit bez náhledu",
+      "enableWithoutPreview": "Aktivovat bez náhledu",
       "previewFailed": "Náhled se nezdařil: {{error}}",
       "skipPreviewHint": "Pravidlo se při dalším spuštění stejně použije na každý odpovídající torrent. Můžete uložit bez čekání na náhled.",
       "deletes": "Smazání",

@@ -801,6 +801,7 @@
       "loadMore": "載入更多",
       "exportCSV": "匯出 CSV",
       "saveWithoutPreview": "跳過預覽並儲存",
+      "enableWithoutPreview": "跳過預覽並啟用",
       "previewFailed": "預覽失敗：{{error}}",
       "skipPreviewHint": "規則在下次執行時仍會作用於每個符合的種子。您可以不等待預覽直接儲存。",
       "deletes": "刪除",

@@ -827,6 +827,7 @@
       "loadMore": "Charger plus",
       "exportCSV": "Exporter CSV",
       "saveWithoutPreview": "Enregistrer sans aperçu",
+      "enableWithoutPreview": "Activer sans aperçu",
       "previewFailed": "Échec de l'aperçu : {{error}}",
       "skipPreviewHint": "La règle agira quand même sur chaque torrent correspondant lors de sa prochaine exécution. Vous pouvez enregistrer sans attendre l'aperçu.",
       "deletes": "Suppression",
