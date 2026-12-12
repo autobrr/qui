@@ -1,4 +1,5 @@
 import argparse
+import html
 import json
 import os
 import re
@@ -7,6 +8,8 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+
+from check_pr_body import sections as pr_sections
 
 STABLE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 RELEASE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)")
@@ -22,6 +25,8 @@ PR_SUBJECT = re.compile(r"\(#(\d+)\)$")
 HIDDEN_TYPE = re.compile(r"^(ci|test|docs|refactor)[:(]")
 BREAKING_SUBJECT = re.compile(r"^\w+(\([^)]*\))?!:")
 DEPS_SUBJECT = re.compile(r"^chore\(deps\)[:(!]")
+NOTE_SECTIONS = {"breaking_changes": ("Breaking changes", 10), "highlights": ("Highlights", 6)}
+PLAIN_TEXT = re.compile(r"""[\w .,'’"!?;:()+/%=&-]+""")
 
 
 def stable_key(tag):
@@ -77,11 +82,54 @@ def check_sections(text):
     return errors
 
 
+def plain_text(value, limit):
+    if not isinstance(value, str) or len(value) > limit or not any(c.isalnum() for c in value):
+        return ""
+    if not PLAIN_TEXT.fullmatch(value) or "://" in value or UNSAFE.search(value):
+        return ""
+    return html.escape(value.strip(), quote=False).replace("_", r"\_")
+
+
+def render_sections(data, sources):
+    if not isinstance(data, dict) or data.keys() != NOTE_SECTIONS.keys():
+        return ""
+    if not isinstance(sources, dict) or sources.keys() != NOTE_SECTIONS.keys():
+        return ""
+    sections = []
+    for key, (heading, limit) in NOTE_SECTIONS.items():
+        items, eligible = data[key], sources[key]
+        if not isinstance(items, list) or len(items) > limit:
+            return ""
+        if not isinstance(eligible, list) or any(type(n) is not int or n < 1 for n in eligible):
+            return ""
+        allowed = set(eligible)
+        cited = set()
+        bullets = []
+        for item in items:
+            if not isinstance(item, dict) or item.keys() != {"title", "description", "source_prs"}:
+                return ""
+            title = plain_text(item["title"], 80)
+            description = plain_text(item["description"], 300)
+            refs = item["source_prs"]
+            if not title or not description or not isinstance(refs, list) or not 1 <= len(refs) <= 20:
+                return ""
+            if any(type(n) is not int or n not in allowed for n in refs) or len(set(refs)) != len(refs):
+                return ""
+            cited.update(refs)
+            bullets.append(f"- **{title.removesuffix('.')}.** {description}")
+        if key == "breaking_changes" and cited != allowed:
+            return ""
+        if bullets:
+            sections.append("\n".join([f"## {heading}", *bullets]))
+    text = "\n\n".join(sections)
+    return "" if check_sections(text) else text + "\n"
+
+
 def compose_body(sections, body):
+    if not sections.strip():
+        return body
     changelog, marker, footer = body.partition("**Full Changelog**")
-    parts = []
-    if sections.strip():
-        parts.append(sections.strip() + "\n")
+    parts = [sections.strip() + "\n"]
     parts.append("<details>\n<summary>All changes</summary>\n\n" + changelog.rstrip("\n") + "\n\n</details>\n")
     return "\n".join(parts) + ("\n" + marker + footer if marker else "")
 
@@ -124,6 +172,14 @@ def pull_request(repo, number):
     return json.loads(run("gh", "pr", "view", number, "-R", repo, "--json", "number,title,labels,body,author"))
 
 
+def describes_breaking_change(body):
+    return any(
+        name.lower() in ("breaking change", "breaking changes")
+        and text.lower().rstrip(".") not in ("", "no breaking change", "no breaking changes", "none", "n/a")
+        for name, text in pr_sections(body).items()
+    )
+
+
 def cmd_sweep(args):
     repo = os.environ["GITHUB_REPOSITORY"]
     subjects = run(
@@ -131,6 +187,8 @@ def cmd_sweep(args):
         "--jq", '.commits[].commit.message | split("\n")[0]',
     ).splitlines()
     out = [f"# Pull requests since {args.previous}"]
+    sources = {"breaking_changes": [], "highlights": []}
+    count = 0
     for subject in subjects:
         match = PR_SUBJECT.search(subject)
         if not match:
@@ -138,29 +196,37 @@ def cmd_sweep(args):
         pr = pull_request(repo, match[1])
         labels = [label["name"] for label in pr["labels"]]
         breaking = "BREAKING CHANGE" in labels or BREAKING_SUBJECT.match(subject)
-        if not breaking and ("no-ui-yet" in labels or HIDDEN_TYPE.match(subject)):
+        hidden = "no-ui-yet" in labels or HIDDEN_TYPE.match(subject)
+        if not breaking and hidden:
             continue
         body = pr.get("body") or ""
         if pr["author"].get("is_bot") and ("dependencies" in labels or DEPS_SUBJECT.match(subject)):
             body = ""
+        if breaking or describes_breaking_change(body):
+            sources["breaking_changes"].append(pr["number"])
+        if not hidden:
+            sources["highlights"].append(pr["number"])
+        count += 1
         out.append(f"\n## PR #{pr['number']}: {pr['title']}\n\nCommit subject: {subject}\nLabels: {', '.join(labels)}\n")
         if body:
             out.append(f"\n{body}\n")
     Path(args.out).write_text("\n".join(out) + "\n")
-    count = sum(1 for line in out if line.startswith("\n## PR #"))
     print(f"{count} pull requests for users since {args.previous}.")
-    write_outputs({"prs": count})
+    write_outputs({"prs": count, "sources": json.dumps(sources)})
 
 
-def fail_on(errors):
-    for error in errors:
-        print(f"::error::{error}")
-    if errors:
-        sys.exit(1)
+def read_sections(path):
+    try:
+        data = json.loads(Path(path).read_text())
+        sources = json.loads(os.environ.get("NIGHTLY_SOURCES", ""))
+    except (OSError, ValueError, RecursionError):
+        return ""
+    return render_sections(data, sources)
 
 
 def cmd_check(args):
-    fail_on(check_sections(Path(args.sections).read_text()))
+    if not read_sections(args.sections):
+        sys.exit("The nightly sections are missing, empty or invalid.")
 
 
 def cmd_publish(args):
@@ -168,9 +234,9 @@ def cmd_publish(args):
     if not release["isDraft"]:
         print(f"{args.tag} is already published.")
         return
-    sections = Path(args.sections).read_text() if args.sections else ""
-    if sections.strip():
-        fail_on(check_sections(sections))
+    sections = read_sections(args.sections) if args.sections else ""
+    if args.sections and not sections:
+        print("::warning::The nightly sections are missing, empty or invalid. Using the GoReleaser changelog.")
     with tempfile.NamedTemporaryFile("w", suffix=".md") as notes:
         notes.write(compose_body(sections, release["body"]))
         notes.flush()
@@ -227,7 +293,7 @@ def main():
     sweep.add_argument("head")
     sweep.add_argument("out")
     sweep.set_defaults(func=cmd_sweep)
-    check = commands.add_parser("check", help="Fail when the sections are not only the two headings and bold bullets.")
+    check = commands.add_parser("check", help="Validate the nightly notes and their source PRs before upload.")
     check.add_argument("sections")
     check.set_defaults(func=cmd_check)
     publish = commands.add_parser("publish", help="Put the sections and the folded changelog in the draft, and publish it.")

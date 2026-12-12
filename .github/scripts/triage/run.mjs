@@ -52,6 +52,19 @@ if (env.GH_TOKEN) {
   delete env.GH_TOKEN;
 }
 
+const nightly = env.AGENT_PROFILE === "release-notes";
+if (nightly) env.MAX_STRUCTURED_OUTPUT_RETRIES = "3";
+const note = {
+  type: "object",
+  additionalProperties: false,
+  required: ["title", "description", "source_prs"],
+  properties: {
+    title: { type: "string", minLength: 1, maxLength: 80 },
+    description: { type: "string", minLength: 1, maxLength: 300 },
+    source_prs: { type: "array", minItems: 1, maxItems: 20, uniqueItems: true, items: { type: "integer", minimum: 1 } },
+  },
+};
+
 // The built-in tools that exist in the run, and the calls that need no
 // permission. Some tools, such as Agent, need no permission, so allowedTools
 // alone does not remove them.
@@ -101,7 +114,19 @@ const profiles = {
   "release-notes": {
     prompt: env.RELEASE_NOTES_PROMPT,
     tools: ["Read"],
-    allowedTools: ["Read"],
+    allowedTools: ["Read", "StructuredOutput"],
+    outputFormat: {
+      type: "json_schema",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["breaking_changes", "highlights"],
+        properties: {
+          breaking_changes: { type: "array", maxItems: 10, items: note },
+          highlights: { type: "array", maxItems: 6, items: note },
+        },
+      },
+    },
   },
 };
 const profile = profiles[env.AGENT_PROFILE ?? "triage"];
@@ -118,6 +143,7 @@ try {
       permissionMode: "dontAsk",
       tools: profile.tools,
       allowedTools: profile.allowedTools,
+      ...(nightly && { outputFormat: profile.outputFormat }),
       // A prompt injection could make Claude post a credential in a comment.
       // Hide the GitHub OIDC token, the Anthropic token that Claude Code
       // caches after the exchange, and the gh token. /proc holds the
@@ -135,7 +161,7 @@ try {
       env,
     },
   })) {
-    if (message.type === "assistant") {
+    if (!nightly && message.type === "assistant") {
       for (const block of message.message.content) {
         if (block.type === "text") console.log(block.text);
         if (block.type === "tool_use") console.log(`> ${block.name} ${JSON.stringify(block.input)}`);
@@ -145,11 +171,11 @@ try {
       result = message;
       // Write the output at once: the SDK can throw after an error result.
       appendFileSync(env.GITHUB_OUTPUT, `subtype=${result.subtype}\n`);
-      if (env.REPORT_FILE) writeFileSync(env.REPORT_FILE, result.result ?? "The agent wrote no report.");
+      if (!nightly && env.REPORT_FILE) writeFileSync(env.REPORT_FILE, result.result ?? "The agent wrote no report.");
     }
   }
 } catch (err) {
-  console.error(err.message);
+  console.error(nightly ? "Nightly notes generation failed." : err.message);
   process.exitCode = 1;
 } finally {
   clearInterval(refresh);
@@ -158,3 +184,7 @@ try {
 if (!result) process.exit(1);
 console.log(`result: ${result.subtype}, ${result.num_turns} turns, $${result.total_cost_usd.toFixed(2)}`);
 if (result.subtype !== "success" || result.is_error) process.exit(1);
+if (nightly) {
+  if (process.exitCode || result.is_error !== false || !result.structured_output) process.exit(1);
+  writeFileSync(env.REPORT_FILE, JSON.stringify(result.structured_output));
+}
