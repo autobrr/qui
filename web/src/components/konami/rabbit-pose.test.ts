@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest"
-import { STRIDE_LENGTH, poseOf, type RabbitPose } from "./rabbit-pose"
+import { poseOf, type RabbitPose } from "./rabbit-pose"
 import { RABBIT_X, jumpRabbitRun, newRabbitRun, stepRabbitRun, type RabbitRun } from "./rabbit-run"
 import { rabbitShape } from "./rabbit-shape"
 
@@ -15,7 +15,7 @@ function running(overrides: Partial<RabbitRun> = {}): RabbitRun {
 }
 
 function strides(count: number): RabbitPose[] {
-  return Array.from({ length: count * STEPS }, (_, step) => poseOf(running({ distance: (step * STRIDE_LENGTH) / STEPS })))
+  return Array.from({ length: count * STEPS }, (_, step) => poseOf(running({ stride: (step % STEPS) / STEPS })))
 }
 
 function standsOn(pose: RabbitPose): "front" | "hind" | "air" {
@@ -25,7 +25,7 @@ function standsOn(pose: RabbitPose): "front" | "hind" | "air" {
 
 describe("poseOf", () => {
   it("keeps a waiting rabbit in the pose of the logo", () => {
-    expect(poseOf(newRabbitRun())).toEqual({ turn: 0, stretch: 1, air: 0, front: 0, hind: 0 })
+    expect(poseOf(newRabbitRun())).toEqual({ turn: 0, stretch: 1, air: 0, front: 0, hind: 0, ear: 0, tail: 0 })
   })
 
   it("points the nose up on the way up and down on the way down", () => {
@@ -74,12 +74,39 @@ describe("poseOf", () => {
   it("repeats the stride without a jolt where one stride ends and the next begins", () => {
     const poses = strides(3)
 
-    for (const part of ["turn", "air", "front", "hind"] as const) {
+    for (const part of ["turn", "air", "front", "hind", "ear", "tail", "stretch"] as const) {
       const range = Math.max(...poses.map((pose) => pose[part])) - Math.min(...poses.map((pose) => pose[part]))
       const steps = poses.slice(1).map((pose, step) => Math.abs(pose[part] - poses[step][part]))
 
       expect(Math.max(...steps)).toBeLessThan(range / 10)
       expect(poses[STEPS + 7][part]).toBeCloseTo(poses[7][part], 6)
+    }
+  })
+
+  it("keeps enough frames to see each bound at top speed", () => {
+    let game = running({ distance: 80_000 })
+    let strides = 0
+    for (let frame = 0; frame < 60; frame += 1) {
+      const next = stepRabbitRun(game, 1000 / 60, () => 0)
+      if (next.stride < game.stride) strides += 1
+      game = next
+    }
+    expect(strides).toBeGreaterThanOrEqual(2)
+    expect(strides).toBeLessThanOrEqual(4)
+  })
+
+  it("takes off from the current pose and lands on the front paws from any point in a stride", () => {
+    for (let step = 0; step < STEPS; step += 1) {
+      const ground = running({ stride: step / STEPS })
+      let game = jumpRabbitRun(ground)
+      const launch = stepRabbitRun(game, 1, () => 0)
+      expect(poseOf(launch).turn).toBeCloseTo(poseOf(ground).turn, 0)
+      for (let frame = 0; frame < 60; frame += 1) {
+        game = stepRabbitRun(game, 16, () => 0)
+        if (game.height === 0) break
+      }
+      expect(game.height).toBe(0)
+      expect(standsOn(poseOf(game))).toBe("front")
     }
   })
 

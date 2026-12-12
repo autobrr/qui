@@ -49,6 +49,16 @@ html[data-theme="phosphor"]:not(:has([data-konami-retro])) body::after {
   --konami-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 1 0 0 0 0 0.6 1.6 0 0 0 -0.72'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
+[data-konami-retro][data-game-open="true"] {
+  will-change: transform;
+  --crt-grille: 0.06;
+  --crt-scan: 0.17;
+
+  [data-crt="static"] {
+    opacity: 0.16;
+  }
+}
+
 [data-crt],
 [data-crt="tube"]::before,
 [data-konami-retro]::after {
@@ -62,51 +72,7 @@ html[data-theme="phosphor"]:not(:has([data-konami-retro])) body::after {
   opacity: 0.42;
 
   @media (prefers-reduced-motion: no-preference) {
-    animation: konami-crt-static 0.72s steps(1) infinite;
-  }
-}
-
-[data-crt="hum"] {
-  top: 100%;
-  bottom: auto;
-  height: 110vh;
-  background-image: linear-gradient(
-    to bottom,
-    transparent 0%,
-    oklch(0 0 0 / 0.07) 8%,
-    oklch(0 0 0 / 0.2) 20%,
-    oklch(0 0 0 / 0.2) 26%,
-    oklch(0 0 0 / 0.07) 38%,
-    transparent 48%,
-    transparent 66%,
-    oklch(0 0 0 / 0.09) 76%,
-    oklch(0 0 0 / 0.09) 80%,
-    transparent 92%
-  );
-
-  @media (prefers-reduced-motion: no-preference) {
-    animation: konami-crt-hum 11s linear infinite;
-  }
-}
-
-[data-crt="tear"] {
-  bottom: auto;
-  height: 4px;
-  background-image: var(--konami-noise);
-  background-size: 900px 4px;
-  opacity: 0;
-
-  @media (prefers-reduced-motion: no-preference) {
-    animation: konami-crt-tear 13s steps(1) infinite;
-  }
-}
-
-[data-crt="veil"] {
-  background-color: oklch(0 0 0);
-  opacity: 0;
-
-  @media (prefers-reduced-motion: no-preference) {
-    animation: konami-crt-flicker 13s linear infinite;
+    animation: konami-crt-static 0.72s steps(1) 2;
   }
 }
 
@@ -168,67 +134,6 @@ html[data-theme="phosphor"]:not(:has([data-konami-retro])) body::before {
   }
   87.5% {
     transform: translate(-26px, -230px);
-  }
-}
-
-@keyframes konami-crt-hum {
-  to {
-    transform: translateY(-210vh);
-  }
-}
-
-@keyframes konami-crt-tear {
-  0%,
-  22.7%,
-  61.7%,
-  88.9% {
-    opacity: 0;
-  }
-  22% {
-    opacity: 0.9;
-    transform: translateY(31vh);
-  }
-  22.35% {
-    opacity: 0.6;
-    transform: translateY(33vh);
-  }
-  61% {
-    opacity: 0.8;
-    transform: translateY(72vh);
-  }
-  61.35% {
-    opacity: 0.5;
-    transform: translateY(70vh);
-  }
-  88.2% {
-    opacity: 0.9;
-    transform: translateY(12vh);
-  }
-  88.55% {
-    opacity: 0.5;
-    transform: translateY(15vh);
-  }
-}
-
-@keyframes konami-crt-flicker {
-  0%,
-  21.6%,
-  23.2%,
-  60.6%,
-  62.2%,
-  87.8%,
-  89.6%,
-  100% {
-    opacity: 0;
-  }
-  22.2% {
-    opacity: 0.16;
-  }
-  61.2% {
-    opacity: 0.1;
-  }
-  88.5% {
-    opacity: 0.2;
   }
 }
 
