@@ -5,15 +5,16 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import type { BulkActionId } from "@/lib/bulk-actions"
+import type { TorrentActionCommandId } from "@/lib/shortcuts/commands"
 import { cn } from "@/lib/utils"
 import { Pin, X } from "lucide-react"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
 import type { FlagStates } from "./MobileActionGroupList"
-import { actionLabel, actionShortLabel, flagBulkAction, flagShortLabel, renderActionIcon } from "./mobile-actions-meta"
+import { actionLabel, actionShortLabel, flagShortLabel, renderActionIcon } from "./mobile-actions-meta"
 import {
   MAX_PINNED_MOBILE_ACTIONS,
+  MOBILE_ACTION_COMMANDS,
   isMobileFlagActionId,
   type MobileActionId,
   type MobileFlagActionId
@@ -34,12 +35,12 @@ interface MobilePinnedActionsTrayProps {
   activeMixedFlag: MobileFlagActionId | null
   settingsSettled: boolean
   isDisabled: (id: MobileActionId) => boolean
-  isBulkDisabled: (id: BulkActionId) => boolean
+  isCommandDisabled: (id: TorrentActionCommandId) => boolean
   onToggleEditPins: () => void
   onTogglePin: (id: MobileActionId) => void
   onRunAction: (id: MobileActionId) => void
   onActionIntent: (id: MobileActionId) => void
-  onRunBulk: (pick: BulkActionId) => void
+  onRunCommand: (id: TorrentActionCommandId) => void
 }
 
 export function MobilePinnedActionsTray({
@@ -51,12 +52,12 @@ export function MobilePinnedActionsTray({
   activeMixedFlag,
   settingsSettled,
   isDisabled,
-  isBulkDisabled,
+  isCommandDisabled,
   onToggleEditPins,
   onTogglePin,
   onRunAction,
   onActionIntent,
-  onRunBulk,
+  onRunCommand,
 }: MobilePinnedActionsTrayProps) {
   const { t } = useTranslation("torrents")
   const idPrefix = useId()
@@ -174,9 +175,9 @@ export function MobilePinnedActionsTray({
               type="button"
               variant="outline"
               size="xs"
-              disabled={isBulkDisabled(flagBulkAction(activeMixedFlag, true))}
+              disabled={isCommandDisabled(MOBILE_ACTION_COMMANDS[activeMixedFlag].on)}
               aria-labelledby={`${mixedPromptId} ${enableAllId}`}
-              onClick={() => onRunBulk(flagBulkAction(activeMixedFlag, true))}
+              onClick={() => onRunCommand(MOBILE_ACTION_COMMANDS[activeMixedFlag].on)}
             >
               {activeMixedFlag === "autoTmm" ? t("mobileCards.actionsSheet.flags.enableAllDialog") : t("mobileCards.actionsSheet.flags.enableAll")}
             </Button>
@@ -185,9 +186,9 @@ export function MobilePinnedActionsTray({
               type="button"
               variant="outline"
               size="xs"
-              disabled={isBulkDisabled(flagBulkAction(activeMixedFlag, false))}
+              disabled={isCommandDisabled(MOBILE_ACTION_COMMANDS[activeMixedFlag].off)}
               aria-labelledby={`${mixedPromptId} ${disableAllId}`}
-              onClick={() => onRunBulk(flagBulkAction(activeMixedFlag, false))}
+              onClick={() => onRunCommand(MOBILE_ACTION_COMMANDS[activeMixedFlag].off)}
             >
               {activeMixedFlag === "autoTmm" ? t("mobileCards.actionsSheet.flags.disableAllDialog") : t("mobileCards.actionsSheet.flags.disableAll")}
             </Button>

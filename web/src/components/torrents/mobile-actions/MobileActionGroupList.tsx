@@ -5,14 +5,15 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import type { BulkActionId } from "@/lib/bulk-actions"
+import type { TorrentActionCommandId } from "@/lib/shortcuts/commands"
 import { cn } from "@/lib/utils"
 import { Pin } from "lucide-react"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
-import { actionLabel, flagBulkAction, renderActionIcon } from "./mobile-actions-meta"
+import { actionLabel, renderActionIcon } from "./mobile-actions-meta"
 import {
   MAX_PINNED_MOBILE_ACTIONS,
+  MOBILE_ACTION_COMMANDS,
   isMobileFlagActionId,
   type MobileActionGroupId,
   type MobileActionId,
@@ -34,11 +35,11 @@ interface MobileActionGroupListProps {
   pinnedActions: readonly MobileActionId[]
   settingsSettled: boolean
   isDisabled: (id: MobileActionId) => boolean
-  isBulkDisabled: (id: BulkActionId) => boolean
+  isCommandDisabled: (id: TorrentActionCommandId) => boolean
   disabledReason?: (id: MobileActionId) => string | undefined
   onRunAction: (id: MobileActionId) => void
   onActionIntent: (id: MobileActionId) => void
-  onRunBulk: (pick: BulkActionId) => void
+  onRunCommand: (id: TorrentActionCommandId) => void
   onTogglePin: (id: MobileActionId) => void
 }
 
@@ -80,11 +81,11 @@ export function MobileActionGroupList({
   pinnedActions,
   settingsSettled,
   isDisabled,
-  isBulkDisabled,
+  isCommandDisabled,
   disabledReason,
   onRunAction,
   onActionIntent,
-  onRunBulk,
+  onRunCommand,
   onTogglePin,
 }: MobileActionGroupListProps) {
   const { t } = useTranslation("torrents")
@@ -120,9 +121,9 @@ export function MobileActionGroupList({
                         type="button"
                         variant="outline"
                         size="xs"
-                        disabled={isBulkDisabled(flagBulkAction(id, true))}
+                        disabled={isCommandDisabled(MOBILE_ACTION_COMMANDS[id].on)}
                         aria-labelledby={`${labelId} ${onId}`}
-                        onClick={() => onRunBulk(flagBulkAction(id, true))}
+                        onClick={() => onRunCommand(MOBILE_ACTION_COMMANDS[id].on)}
                       >
                         {t("mobileCards.actionsSheet.flags.on")}
                       </Button>
@@ -131,9 +132,9 @@ export function MobileActionGroupList({
                         type="button"
                         variant="outline"
                         size="xs"
-                        disabled={isBulkDisabled(flagBulkAction(id, false))}
+                        disabled={isCommandDisabled(MOBILE_ACTION_COMMANDS[id].off)}
                         aria-labelledby={`${labelId} ${offId}`}
-                        onClick={() => onRunBulk(flagBulkAction(id, false))}
+                        onClick={() => onRunCommand(MOBILE_ACTION_COMMANDS[id].off)}
                       >
                         {t("mobileCards.actionsSheet.flags.off")}
                       </Button>

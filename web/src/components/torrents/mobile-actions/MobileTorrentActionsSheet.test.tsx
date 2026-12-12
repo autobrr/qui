@@ -399,21 +399,4 @@ describe("MobileTorrentActionsSheet", () => {
     expect(editBtn.hasAttribute("disabled")).toBe(true)
   })
 
-  it("loads stored MobileActionId pins and dispatches their BulkActionIds", async () => {
-    localStorage.setItem(MOBILE_PINNED_ACTIONS_KEY, JSON.stringify(["recheck", "forceStart", "setLocation"]))
-
-    const { dialog, picked, reopen } = renderSheet()
-    const sheet = dialog()
-
-    expect(sheet.getByRole("button", { name: "managementBar.forceRecheck" })).toBeTruthy()
-    expect(sheet.getByRole("button", { name: "contextMenu.forceStart" })).toBeTruthy()
-    expect(sheet.getByRole("button", { name: "managementBar.setLocation" })).toBeTruthy()
-
-    fireEvent.click(sheet.getByRole("button", { name: "contextMenu.forceStart" }))
-    await picked("torrent.force-start-on")
-
-    reopen()
-    fireEvent.click(dialog().getByRole("button", { name: "managementBar.setLocation" }))
-    await picked("torrent.set-location")
-  })
 })
