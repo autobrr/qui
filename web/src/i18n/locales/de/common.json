@@ -788,6 +788,8 @@
   "konami": {
     "title": "Hasenlauf",
     "hint": "Drücke die Leertaste oder tippe, um zu springen.",
+    "sound": "Soundeffekte",
+    "shield": "Sammle drei Karotten für einen Schild.",
     "score": "Punkte: {{score}}",
     "best": "Bestwert: {{score}}",
     "gameOver": "Spiel vorbei"

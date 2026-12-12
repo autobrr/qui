@@ -211,6 +211,21 @@ describe("KonamiEasterEgg", () => {
     expect(game.result.current.phase).toBe("running")
   })
 
+  it("pauses with the keyboard and resumes from the field without starting over", () => {
+    const game = renderHook(() => useRabbitRun())
+    render(<KonamiEasterEgg />)
+    enterKonamiCode()
+    const field = screen.getByTestId("rabbit-run-field")
+    fireEvent.keyDown(field, { key: "ArrowUp" })
+    const jumping = game.result.current
+
+    fireEvent.keyDown(field, { key: "p" })
+    fireEvent.keyDown(field, { key: "p", repeat: true })
+    expect(game.result.current.phase).toBe("paused")
+    fireEvent.pointerDown(field)
+    expect(game.result.current).toEqual(jumping)
+  })
+
   it("leaves the rabbit standing on a key that does not jump", () => {
     const game = renderHook(() => useRabbitRun())
     render(<KonamiEasterEgg />)

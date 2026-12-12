@@ -788,6 +788,8 @@
   "konami": {
     "title": "Course du lapin",
     "hint": "Appuyez sur Espace ou touchez l'écran pour sauter.",
+    "sound": "Effets sonores",
+    "shield": "Ramassez trois carottes pour obtenir un bouclier.",
     "score": "Score : {{score}}",
     "best": "Record : {{score}}",
     "gameOver": "Partie terminée"

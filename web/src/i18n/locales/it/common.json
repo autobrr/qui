@@ -788,6 +788,8 @@
   "konami": {
     "title": "Corsa del coniglio",
     "hint": "Premi Spazio o tocca per saltare.",
+    "sound": "Effetti sonori",
+    "shield": "Raccogli tre carote per ottenere uno scudo.",
     "score": "Punteggio: {{score}}",
     "best": "Record: {{score}}",
     "gameOver": "Partita finita"

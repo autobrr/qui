@@ -788,6 +788,8 @@
   "konami": {
     "title": "Corrida do coelho",
     "hint": "Pressione Espaço ou toque para pular.",
+    "sound": "Efeitos sonoros",
+    "shield": "Pegue três cenouras para ganhar um escudo.",
     "score": "Pontuação: {{score}}",
     "best": "Recorde: {{score}}",
     "gameOver": "Fim de jogo"
