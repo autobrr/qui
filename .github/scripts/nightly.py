@@ -78,10 +78,10 @@ def check_sections(text):
 
 
 def compose_body(sections, body):
+    if not sections.strip():
+        return body
     changelog, marker, footer = body.partition("**Full Changelog**")
-    parts = []
-    if sections.strip():
-        parts.append(sections.strip() + "\n")
+    parts = [sections.strip() + "\n"]
     parts.append("<details>\n<summary>All changes</summary>\n\n" + changelog.rstrip("\n") + "\n\n</details>\n")
     return "\n".join(parts) + ("\n" + marker + footer if marker else "")
 
@@ -152,15 +152,17 @@ def cmd_sweep(args):
     write_outputs({"prs": count})
 
 
-def fail_on(errors):
-    for error in errors:
-        print(f"::error::{error}")
-    if errors:
-        sys.exit(1)
+def read_sections(path):
+    try:
+        sections = Path(path).read_text()
+    except (OSError, UnicodeError):
+        return ""
+    return "" if check_sections(sections) else sections
 
 
 def cmd_check(args):
-    fail_on(check_sections(Path(args.sections).read_text()))
+    if not read_sections(args.sections):
+        sys.exit("The nightly sections are missing, empty or invalid.")
 
 
 def cmd_publish(args):
@@ -168,9 +170,9 @@ def cmd_publish(args):
     if not release["isDraft"]:
         print(f"{args.tag} is already published.")
         return
-    sections = Path(args.sections).read_text() if args.sections else ""
-    if sections.strip():
-        fail_on(check_sections(sections))
+    sections = read_sections(args.sections) if args.sections else ""
+    if args.sections and not sections:
+        print("::warning::The nightly sections are missing, empty or invalid. Using the GoReleaser changelog.")
     with tempfile.NamedTemporaryFile("w", suffix=".md") as notes:
         notes.write(compose_body(sections, release["body"]))
         notes.flush()

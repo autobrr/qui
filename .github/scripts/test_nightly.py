@@ -1,6 +1,13 @@
+import io
+import json
+import tempfile
 import unittest
+from argparse import Namespace
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
 
-from nightly import check_sections, compose_body, nightly_key, plan, previous_stable, stale_nightlies
+from nightly import check_sections, cmd_publish, compose_body, nightly_key, plan, previous_stable, stale_nightlies
 
 GORELEASER_BODY = """## Changelog
 ### New Features
@@ -120,6 +127,37 @@ class TestComposeBody(unittest.TestCase):
             + "\n</details>\n\n**Full Changelog**"
             + GORELEASER_BODY.split("**Full Changelog**")[1],
         )
+
+
+class TestPublish(unittest.TestCase):
+    def test_only_valid_sections_replace_the_plain_draft(self):
+        cases = [
+            ("valid.md", SECTIONS, compose_body(SECTIONS, GORELEASER_BODY), False),
+            (None, None, GORELEASER_BODY, False),
+            ("missing.md", None, GORELEASER_BODY, True),
+            ("blank.md", "  \n", GORELEASER_BODY, True),
+            ("malformed.md", SECTIONS + "Rejected text", GORELEASER_BODY, True),
+        ]
+        for name, sections, expected, warning in cases:
+            with self.subTest(file=name), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / name if name else None
+                if sections is not None:
+                    path.write_text(sections)
+                published = []
+
+                def gh(*args):
+                    if args[:3] == ("gh", "release", "view"):
+                        return json.dumps({"isDraft": True, "body": GORELEASER_BODY})
+                    self.assertEqual(args[:3], ("gh", "release", "edit"))
+                    self.assertIn("--draft=false", args)
+                    published.append(Path(args[args.index("--notes-file") + 1]).read_text())
+
+                log = io.StringIO()
+                with patch("nightly.run", gh), redirect_stdout(log):
+                    cmd_publish(Namespace(tag="v1.38.0-nightly.20261201", sections=path))
+                self.assertEqual(published, [expected])
+                self.assertEqual("::warning::" in log.getvalue(), warning)
+                self.assertNotIn("Rejected text", log.getvalue())
 
 
 if __name__ == "__main__":

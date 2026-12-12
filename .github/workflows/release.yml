@@ -700,6 +700,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: claude
     timeout-minutes: 20
+    outputs:
+      uploaded: ${{ steps.upload.outcome == 'success' }}
     permissions:
       contents: read
       pull-requests: read
@@ -712,20 +714,25 @@ jobs:
 
       - name: List the pull requests for users
         id: sweep
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           PREVIOUS_TAG: ${{ needs.changes.outputs.previous_tag }}
         run: |
           mkdir -p "$RUNNER_TEMP/nightly"
-          touch "$RUNNER_TEMP/nightly/sections.md"
           python3 -B .github/scripts/nightly.py sweep "$PREVIOUS_TAG" "$GITHUB_SHA" "$RUNNER_TEMP/nightly/prs.md"
 
       - name: Install the Claude Agent SDK
-        if: steps.sweep.outputs.prs != '0'
+        id: install
+        if: steps.sweep.outcome == 'success' && steps.sweep.outputs.prs != '0'
+        continue-on-error: true
         run: npm ci --ignore-scripts --no-audit --no-fund --prefix .github/scripts/triage
 
-      - name: Write the Breaking changes and Highlights
-        if: steps.sweep.outputs.prs != '0'
+      - name: Write and check the Breaking changes and Highlights
+        id: generate
+        if: steps.install.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 12
         env:
           AGENT_PROFILE: release-notes
           REPORT_FILE: ${{ runner.temp }}/nightly/sections.md
@@ -739,24 +746,22 @@ jobs:
 
           This release is a nightly build. Read $NOTES_DIR/prs.md, the pull requests since the previous nightly. Reply with the Markdown of the sections and nothing else. Do not edit any file."
           export RELEASE_NOTES_PROMPT
-          node .github/scripts/triage/run.mjs
-
-      - name: Check the sections
-        run: |
-          sections="$RUNNER_TEMP/nightly/sections.md"
-          if grep -q '[^[:space:]]' "$sections"; then
-            cat "$sections"
-            python3 -B .github/scripts/nightly.py check "$sections"
-          else
-            echo "No change in this nightly is visible to users."
-          fi
+          node .github/scripts/triage/run.mjs >/dev/null 2>&1
+          python3 -B .github/scripts/nightly.py check "$REPORT_FILE"
 
       - name: Upload the sections
+        id: upload
+        if: steps.generate.outcome == 'success'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: nightly-notes
           path: ${{ runner.temp }}/nightly/sections.md
           if-no-files-found: error
+
+      - name: Warn when the nightly notes failed
+        if: steps.sweep.outputs.prs != '0' && steps.upload.outcome != 'success'
+        run: echo "::warning::Could not prepare the nightly notes. Using the GoReleaser changelog."
 
   nightly-publish:
     name: Publish the nightly
@@ -775,6 +780,9 @@ jobs:
           persist-credentials: false
 
       - name: Download the sections
+        id: download
+        if: needs.nightly-notes.outputs.uploaded == 'true'
+        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: nightly-notes
@@ -792,7 +800,15 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           RELEASE_TAG: ${{ needs.changes.outputs.release_tag }}
-        run: python3 -B .github/scripts/nightly.py publish "$RELEASE_TAG" "$RUNNER_TEMP/nightly/sections.md"
+          DOWNLOAD: ${{ steps.download.outcome }}
+        run: |
+          sections=""
+          if [[ $DOWNLOAD == success ]]; then
+            sections="$RUNNER_TEMP/nightly/sections.md"
+          elif [[ $DOWNLOAD == failure ]]; then
+            echo "::warning::Could not download the nightly notes. Using the GoReleaser changelog."
+          fi
+          python3 -B .github/scripts/nightly.py publish "$RELEASE_TAG" "$sections"
 
       - name: Delete the old nightlies
         env:
