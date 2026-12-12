@@ -236,7 +236,7 @@ const CrossSeedDialogComponent = ({
         return { ...base, picked: null, note: lookupText(entry) }
       }
       const picked = isPicked(entry.indexerId)
-      const quiet = entry.reason === "not_selected" || entry.status === "no_match" || entry.status === "failed" || (entry.status === "will_ask" && entry.reason !== "key_rejected")
+      const quiet = entry.reason === "not_selected" || (entry.status === "no_match" && !entry.detail) || entry.status === "failed" || (entry.status === "will_ask" && entry.reason !== "key_rejected")
       const matchCount = matches.get(entry.indexerId) ?? 0
       return {
         ...base,

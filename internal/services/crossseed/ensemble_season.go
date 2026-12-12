@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -181,7 +182,7 @@ func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *sea
 	}
 
 	if state.gazelleOnly() {
-		s.recordEnsembleOutcome(ctx, state, torrent, processedAt, runresult.NoSite, noEligibleIndexersSkipReason)
+		s.recordEnsembleOutcome(ctx, state, torrent, processedAt, runresult.NoSite, "season pack searches require a Torznab indexer")
 		return false, nil
 	}
 
@@ -236,13 +237,15 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 	indexerAdds := make(map[int]int)
 	indexerFails := make(map[int]int)
 	attemptedNames := make(map[string]struct{})
+	skips := make(map[string]struct{})
 
 	for _, res := range resp.Results {
 		if !s.ensemblePackAdmissible(res.Title, key) {
 			continue
 		}
 		normName := canonicalReleaseNameKey(res.Title)
-		if s.ensembleListingSkipped(ctx, state.opts.InstanceID, res, attemptedNames, normName) {
+		if reason := s.ensembleListingSkip(ctx, state.opts.InstanceID, res, attemptedNames, normName); reason != "" {
+			skips[reason] = struct{}{}
 			continue
 		}
 
@@ -254,6 +257,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		match := torrentSearchResultFromJackett(res, "season pack from seeded episodes", 0, searchDecisionProvenance{Class: searchCandidateClassStrict})
 		attemptResult, attemptResp, attemptErr := s.crossSeedSearchAttempt(ctx, state.opts.InstanceID, state.opts.triggerDefaults, torrent, match, processedAt)
 		if attemptResp != nil && attemptResp.seasonPackSkip != "" {
+			skips[ensembleHoldReason(attemptResp.seasonPackHeldForGood, attemptResp.seasonPackSkipReason == runresult.Blocked)] = struct{}{}
 			delete(attemptedNames, normName)
 			admitted--
 			continue
@@ -293,10 +297,20 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		Msg("[CROSSSEED-ENSEMBLE] Season pack search completed")
 
 	if admitted == 0 {
-		s.recordEnsembleOutcome(ctx, state, torrent, processedAt, runresult.NoMatch, "")
+		s.recordEnsembleOutcome(ctx, state, torrent, processedAt, runresult.NoMatch, ensembleMissDetail(resp, skips))
 		return
 	}
 	s.finishSearchCandidate(ctx, state, successCount, failedAttempt)
+}
+
+func ensembleMissDetail(resp *jackett.SearchResponse, skips map[string]struct{}) string {
+	if len(resp.Results) == 0 {
+		return (&SearchDecisionTrace{}).noMatchDetail(resp.Partial)
+	}
+	if len(skips) == 0 {
+		return "no pack for this series and season"
+	}
+	return strings.Join(slices.Sorted(maps.Keys(skips)), " · ")
 }
 
 var releaseNameKeyRe = regexp.MustCompile(`[^\p{L}\p{N}]+`)
@@ -305,24 +319,34 @@ func canonicalReleaseNameKey(name string) string {
 	return releaseNameKeyRe.ReplaceAllString(strings.ToLower(name), "")
 }
 
-func (s *Service) ensembleListingSkipped(ctx context.Context, instanceID int, res jackett.SearchResult, attemptedNames map[string]struct{}, normName string) bool {
+func (s *Service) ensembleListingSkip(ctx context.Context, instanceID int, res jackett.SearchResult, attemptedNames map[string]struct{}, normName string) string {
 	if _, dup := attemptedNames[normName]; dup {
-		return true
+		return "duplicate listing"
 	}
 	if hashes := torrentSearchResultInfoHashes(res.InfoHashV1, res.InfoHashV2); len(hashes) > 0 {
 		if _, exists, hashErr := s.syncManager.HasTorrentByAnyHash(ctx, instanceID, hashes); hashErr == nil && exists {
 			attemptedNames[normName] = struct{}{}
-			return true
+			return "season pack already in qBittorrent"
 		}
 	}
 	if hold, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, res.Title, res.InfoHashV1, res.InfoHashV2, []int{instanceID})); waits {
 		if hold.scope == models.SeasonPackCooldownRelease {
 			attemptedNames[normName] = struct{}{}
 		}
-		return true
+		return ensembleHoldReason(hold.forGood, false)
 	}
 	attemptedNames[normName] = struct{}{}
-	return false
+	return ""
+}
+
+func ensembleHoldReason(forGood, blocked bool) string {
+	if blocked {
+		return "season pack on the blocklist"
+	}
+	if forGood {
+		return "season pack skipped after a failed add"
+	}
+	return "season pack in cooldown"
 }
 
 func (s *Service) ensemblePackAdmissible(title string, key ensembleGroupKey) bool {

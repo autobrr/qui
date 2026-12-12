@@ -155,7 +155,7 @@ describe("Library run dialog", () => {
       gazelleSummary: [{ site: "redacted.sh", name: "RED", asked: 4, matched: 1, failed: 0 }],
     })]))
     serveResults(params => params.get("class") === "skipped"
-      ? page([{ class: "skipped", reason: "no_match", torrentName: "Quiet.Orchard.2024.FLAC-GRP", torrentHash: "b".repeat(40) }], { classCounts: counts, reasonCounts })
+      ? page([{ class: "skipped", reason: "no_match", detail: "Orpheus (filename search returned no results)", torrentName: "Quiet.Orchard.2024.FLAC-GRP", torrentHash: "b".repeat(40) }], { classCounts: counts, reasonCounts })
       : page([{ class: "added", reason: "added", title: "Quiet.Fields.2024.FLAC-OTHER", torrentName: "Quiet.Fields.2024.FLAC-GRP", torrentHash: "a".repeat(40), indexerName: "RED" }], { classCounts: counts, reasonCounts, total: 2 }))
     renderHistory()
     await openSection()
@@ -177,6 +177,9 @@ describe("Library run dialog", () => {
     const noMatch = await within(dialog).findByRole("button", { name: /Quiet\.Orchard\.2024\.FLAC-GRP/ })
     expect(noMatch.textContent).toContain("No match")
     expect(noMatch.textContent).not.toContain("for ")
+    expect(noMatch.textContent).toContain("Orpheus (filename search returned no results)")
+    fireEvent.click(noMatch)
+    expect(within(dialog).queryByText("Error")).toBeNull()
   })
 
   it("shows a canceled run as canceled, not as an error", async () => {

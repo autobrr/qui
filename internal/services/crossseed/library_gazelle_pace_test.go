@@ -109,6 +109,37 @@ func (r *gazellePaceRig) failedResults(t *testing.T, run *models.CrossSeedSearch
 	return page.Results
 }
 
+func TestLibraryScanExplainsSkippedSitesAndEmptySearches(t *testing.T) {
+	for _, tt := range []struct {
+		name           string
+		seeded         bool
+		reason, detail string
+	}{
+		{"seeded on both", true, "no_site", "Redacted (source site) · Orpheus (you already seed it there)"},
+		{"nothing returned", false, "no_match", "Orpheus (filename search returned no results)"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			source := paceTorrents[0]
+			source.Tracker = redTracker
+			torrents := []qbt.Torrent{source}
+			if tt.seeded {
+				duplicate := source
+				duplicate.Hash, duplicate.Tracker = paceTorrents[1].Hash, "https://home.opsfet.ch"
+				torrents = append(torrents, duplicate)
+			}
+			ops := newCooldownSite(answerNoMatch)
+			rig := newGazellePaceRig(t, "crossseed-gazelle-detail", torrents, map[string]*cooldownSite{opsHost: ops, redHost: newCooldownSite(answerNoMatch)})
+			rig.saveSearchSettings(t, models.SitePick{GazelleSites: []string{redHost, opsHost}}, 0)
+			run := rig.finishedRun(t, rig.startManual(t).ID)
+			page, err := rig.f.svc.SearchRunResults(t.Context(), run.ID, runhistory.Query{Class: runresult.ClassSkipped})
+			require.NoError(t, err)
+			require.Len(t, page.Results, 1)
+			require.Equal(t, tt.reason, page.Results[0].Reason)
+			require.Equal(t, tt.detail, page.Results[0].Detail)
+		})
+	}
+}
+
 func TestLibraryScan_GazelleOnlyRunDoesNotSleepBetweenTorrents(t *testing.T) {
 	for _, start := range []struct {
 		name string

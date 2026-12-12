@@ -158,3 +158,19 @@ func TestSearchTorrentMatches_TraceCountsRawCandidates(t *testing.T) {
 	require.Len(t, trace.Indexers, 1)
 	assert.Equal(t, 1, trace.Indexers[0].Candidates, "the indexer contributed one raw candidate")
 }
+
+func TestNoMatchDetailCombinesSiteAndIndexerDecisions(t *testing.T) {
+	resp := TorrentSearchResponse{
+		GazelleLookups: []GazelleLookup{
+			{ShortName: "Orpheus", Status: GazelleNoMatch, Detail: "audio track count mismatch"},
+			{ShortName: "Redacted", Status: GazelleNotAsked, Reason: GazelleReasonSourceSite},
+		},
+		DecisionTrace: &SearchDecisionTrace{
+			TotalResults:        8,
+			RejectionCounts:     map[string]int{"year mismatch": 3, "size mismatch": 2},
+			LateContentFiltered: 2, DuplicateFiltered: 1,
+			Indexers: []SearchIndexerOutcome{{Status: searchIndexerStatusSearched}, {Status: searchIndexerStatusError}},
+		},
+	}
+	require.Equal(t, "Orpheus (audio track count mismatch) · Torznab (size mismatch ×2, year mismatch ×3, 2 excluded by content filters, 1 already in qBittorrent, incomplete search)", resp.noMatchDetail())
+}

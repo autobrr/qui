@@ -1232,7 +1232,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 	if len(scope.torznabIndexerIDs) == 0 && !scope.asksGazelle() {
 		s.recordGazelleLookups(state, scope.gazelle)
 		s.stampSearchHistory(ctx, state, torrent.Hash, processedAt, staleExcludedIndexerIDs, scope.gazelle, scope.gazelleKeyMissing)
-		s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.NoSite, scope.skipReason, processedAt))
+		s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.NoSite, scope.noSiteDetail(), processedAt))
 		s.finishSearchCandidate(ctx, state, 0, false)
 		return false, nil
 	}
@@ -1291,7 +1291,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 
 	if len(searchResp.Results) == 0 {
 		if !gazelleFailed {
-			s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.NoMatch, "", processedAt))
+			s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.NoMatch, searchResp.noMatchDetail(), processedAt))
 		}
 		s.finishSearchCandidate(ctx, state, 0, false)
 		return delayAfterCandidate, nil

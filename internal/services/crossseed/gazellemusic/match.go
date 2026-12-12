@@ -32,6 +32,11 @@ const (
 
 type FindOptions struct {
 	MaxAutoResumeBytes int64
+	Trace              *FindTrace
+}
+
+type FindTrace struct {
+	MissReason string
 }
 
 type Match struct {
@@ -49,6 +54,19 @@ type Match struct {
 var ErrInconsistentIdentity = errors.New("hash lookup returned inconsistent target identity")
 
 func FindMatch(ctx context.Context, c *Client, torrentBytes []byte, localFiles map[string]int64, totalSize int64, opts FindOptions) (*Match, error) {
+	output := opts.Trace
+	opts.Trace = &FindTrace{}
+	match, err := findMatch(ctx, c, torrentBytes, localFiles, totalSize, opts)
+	if output != nil {
+		output.MissReason = ""
+		if match == nil && err == nil {
+			output.MissReason = cmp.Or(opts.Trace.MissReason, "no usable filename to search")
+		}
+	}
+	return match, err
+}
+
+func findMatch(ctx context.Context, c *Client, torrentBytes []byte, localFiles map[string]int64, totalSize int64, opts FindOptions) (*Match, error) {
 	var currentFlagHash, oldFlagHashes []infohash.Hash
 	if hashes, err := c.TargetHashes(torrentBytes); err == nil && len(hashes) > 0 {
 		currentFlagHash, oldFlagHashes = hashes[:1], hashes[1:]
@@ -60,7 +78,7 @@ func FindMatch(ctx context.Context, c *Client, torrentBytes []byte, localFiles m
 	if files, err := torrentFileSizes(torrentBytes); err == nil {
 		searchFiles = files
 	}
-	match, decided, searchErr := findByFilename(ctx, c, searchFiles, totalSize, opts.MaxAutoResumeBytes)
+	match, decided, searchErr := findByFilename(ctx, c, searchFiles, totalSize, opts)
 	if decided {
 		return match, searchErr
 	}
@@ -90,7 +108,7 @@ func findByHash(ctx context.Context, c *Client, hashes []infohash.Hash) (*Match,
 	return nil, nil
 }
 
-func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64, totalSize, maxAutoResumeBytes int64) (match *Match, decided bool, err error) {
+func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64, totalSize int64, opts FindOptions) (match *Match, decided bool, err error) {
 	hasAudio := hasAudioFile(localFiles)
 	reserve := c.browseFollowUpReserve()
 	var browsed bool
@@ -114,7 +132,7 @@ func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64,
 			continue
 		}
 		browsed = true
-		if match, decided, err := matchBrowseResults(ctx, c, fname, hasAudio, localFiles, totalSize, maxAutoResumeBytes, results, lookupErr); decided {
+		if match, decided, err := matchBrowseResults(ctx, c, fname, hasAudio, localFiles, totalSize, results, lookupErr, opts); decided {
 			return match, true, err
 		}
 	}
@@ -145,9 +163,10 @@ func matchBrowseResults(
 	fname string,
 	hasAudio bool,
 	localFiles map[string]int64,
-	totalSize, maxAutoResumeBytes int64,
+	totalSize int64,
 	results []TorrentSearchResult,
 	lookupErr error,
+	opts FindOptions,
 ) (*Match, bool, error) {
 	for _, r := range results {
 		if totalSize > 0 && r.Size == totalSize && r.TorrentID > 0 {
@@ -155,10 +174,16 @@ func matchBrowseResults(
 		}
 	}
 	if distinctGroupCount(results) > maxSearchGroups {
+		opts.Trace.MissReason = "too many release groups to compare tracks"
 		return nil, false, nil
 	}
+	if len(results) == 0 {
+		opts.Trace.MissReason = cmp.Or(opts.Trace.MissReason, "filename search returned no results")
+	} else {
+		opts.Trace.MissReason = "no matching total size"
+	}
 	if IsAudioFile(fname) {
-		audioMatch, audioErr := findByAudioTracks(ctx, c, localFiles, totalSize, results, maxAutoResumeBytes)
+		audioMatch, audioErr := findByAudioTracks(ctx, c, localFiles, totalSize, results, opts)
 		if audioErr != nil {
 			return nil, true, audioErr
 		}

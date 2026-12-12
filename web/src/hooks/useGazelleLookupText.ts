@@ -22,6 +22,9 @@ export function useGazelleLookupText() {
       detail: incognito.reason(lookup.detail ?? ""),
       code: lookup.httpStatus,
     }
+    if (lookup.status === "no_match" && options.detail) {
+      return options.detail
+    }
     if (!lookup.retryAt) {
       return t(gazelleLookupTextKey(lookup), options)
     }
