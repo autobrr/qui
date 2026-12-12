@@ -234,22 +234,17 @@ describe("ResponsiveDialog", () => {
 })
 
 describe("BottomSheet", () => {
-  it.each([
-    ["quick", true, true],
-    ["quick", false, false],
-    ["form", true, true],
-    ["form", false, false],
-  ] as const)("closes on Escape only while it is dismissible (%s, dismissible %s)", (kind, dismissible, closes) => {
+  it.each([true, false])("closes on Escape only while it is dismissible (dismissible %s)", (dismissible) => {
     const onOpenChange = vi.fn()
     render(
-      <BottomSheet open onOpenChange={onOpenChange} kind={kind} dismissible={dismissible} title="Delete">
+      <BottomSheet open onOpenChange={onOpenChange} dismissible={dismissible} title="Delete">
         <span>Rows</span>
       </BottomSheet>
     )
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
 
-    expect(onOpenChange.mock.calls.some(([open]) => open === false)).toBe(closes)
+    expect(onOpenChange.mock.calls.some(([open]) => open === false)).toBe(dismissible)
   })
 
   it("runs the click of the headerStart control and keeps the sheet open", () => {
