@@ -805,6 +805,7 @@
       "season": "řada",
       "episode": "epizoda",
       "group": "skupina",
+      "groupSite": "skupina nebo web",
       "site": "web",
       "checksum": "kontrolní součet",
       "source": "zdroj",

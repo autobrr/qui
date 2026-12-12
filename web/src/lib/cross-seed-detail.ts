@@ -61,6 +61,7 @@ const mismatchFields = new Map([
   ["season mismatch", "crossseed:searchDetail.fields.season"],
   ["episode mismatch", "crossseed:searchDetail.fields.episode"],
   ["group mismatch", "crossseed:searchDetail.fields.group"],
+  ["group/site mismatch", "crossseed:searchDetail.fields.groupSite"],
   ["site mismatch", "crossseed:searchDetail.fields.site"],
   ["checksum mismatch", "crossseed:searchDetail.fields.checksum"],
   ["source mismatch", "crossseed:searchDetail.fields.source"],

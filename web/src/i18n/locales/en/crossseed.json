@@ -787,6 +787,7 @@
       "season": "season",
       "episode": "episode",
       "group": "group",
+      "groupSite": "group or site",
       "site": "site",
       "checksum": "checksum",
       "source": "source",
