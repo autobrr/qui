@@ -95,7 +95,7 @@ func TestSelectSearchFilenamesRanksByQueryAndDeduplicates(t *testing.T) {
 		"Very Long Deluxe Edition Subfolder Name/01 - Short.flac": 100,
 		"D2/02 - Much Longer Distinctive Song Title.flac":         100,
 		"CD1/03 - Repeated Name.flac":                             100,
-		"CD2/03 - repeated name.flac":                             100,
+		"CD2/03_repeated.name.flac":                               100,
 		"cover.jpg":                                               10,
 		"folder.jpg":                                              10,
 		"front.jpg":                                               10,
@@ -135,7 +135,7 @@ func TestFindMatchNonAudioDecidesOnFirstNarrowBrowse(t *testing.T) {
 		if match != nil || err != nil {
 			t.Fatalf("match=%+v err=%v, want nil, nil", match, err)
 		}
-		if want := []string{"torrent " + current, "browse Chapter 01 - Introduction"}; !slices.Equal(requests(), want) {
+		if want := []string{"torrent " + current, "browse Chapter 01 Introduction"}; !slices.Equal(requests(), want) {
 			t.Fatalf("requests = %q, want %q", requests(), want)
 		}
 	})
@@ -152,7 +152,7 @@ func TestFindMatchNonAudioDecidesOnFirstNarrowBrowse(t *testing.T) {
 				return http.StatusOK, `{"status":"success","response":{"group":{"id":3,"name":"Album"},"torrent":{"id":7,"size":123}}}`
 			case action == "torrent":
 				return http.StatusOK, noHashMatch
-			case value == "01 - Common Song":
+			case value == "01 Common Song":
 				return http.StatusOK, moreThanTwentyResults()
 			default:
 				return http.StatusOK, browseAnswer()
@@ -163,7 +163,7 @@ func TestFindMatchNonAudioDecidesOnFirstNarrowBrowse(t *testing.T) {
 		if err != nil || match == nil || match.Kind != MatchHash || match.TargetHash.Upper() != old {
 			t.Fatalf("match=%+v err=%v, want old-flag hash match", match, err)
 		}
-		if want := []string{"torrent " + current, "browse 01 - Common Song", "browse Unique Rip Notes", "torrent " + old}; !slices.Equal(requests(), want) {
+		if want := []string{"torrent " + current, "browse 01 Common Song", "browse Unique Rip Notes", "torrent " + old}; !slices.Equal(requests(), want) {
 			t.Fatalf("requests = %q, want %q", requests(), want)
 		}
 	})
@@ -231,8 +231,8 @@ func TestFindMatchDeadlineBoundedFallback(t *testing.T) {
 			}
 			want := []string{
 				"torrent " + current,
-				"browse 02 - Common Two Track",
-				"browse 03 - Common Three",
+				"browse 02 Common Two Track",
+				"browse 03 Common Three",
 				"torrent " + old,
 			}
 			mu.Lock()

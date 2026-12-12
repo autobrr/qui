@@ -109,7 +109,7 @@ If you disable Gazelle or set no API keys:
 In order:
 
 1. Infohash match with the Gazelle-style `info["source"]` swap logic (see [nemorosa](https://github.com/KyokoMiki/nemorosa)). qui asks with the current source flag (`RED` or `OPS`).
-2. Filename search plus exact total size.
+2. Filename search plus exact total size. qui treats punctuation as spaces and, if a music search returns no results, tries the next filename up to a limit of five searches per site.
 3. For music albums only, when a filename search returns 20 release groups or fewer and no exact total size matches: a per-track audio check. qui narrows the search results to same-format near-size candidates, ranks them by closest total size (then closest file count), and fetches torrent details for at most 2 candidates through the site's Request slot without downloading any `.torrent` file. A candidate matches only when every audio track matches 1:1 by exact byte size on both sides and every difference is a non-audio, non-video, non-archive sidecar (such as cover art, `.log`, `.cue`, `.txt`, `.nfo`, or `.pdf`). Books stay exact-total-size only and stop after the first search that returns 20 release groups or fewer.
 4. Infohash match with the flag the site used before its rename (`PTH` or `APL`), which uploads from before the rename still carry. qui asks it only when the filename search cannot decide: no filename gives a usable search, or no decisive search comes back with 20 release groups or fewer.
 
@@ -199,7 +199,7 @@ When a site refuses a request for its rate limit (HTTP 429, or a response with t
 Gazelle and Torznab also differ in how qui applies time-based search constraints:
 
 - If a Library Scan asks Torznab indexers, it keeps the per-torrent interval floor of 60 seconds used for indexer searches.
-- If a Library Scan picks only OPS/RED sites, it has no interval between torrents. The Request slot of each site sets its pace: about 13 seconds a torrent on Orpheus for an album with no match (one hash lookup and one filename search).
+- If a Library Scan picks only OPS/RED sites, it has no interval between torrents. One hash lookup and one filename search take about 13 seconds on Orpheus.
 - Before a Library Scan searches its next torrent, it waits until no OPS/RED site that the torrent asks is in a Rate-limit cooldown.
 - qui stamps the Gazelle cooldown for a torrent when a Gazelle lookup completes, with or without a match. It also stamps it when Gazelle was enabled for the run but had nothing to look up for that torrent. Causes: the torrent failed the content gate, the local prefilter found the content, the target hash is already present, or a copy of the group seeds on each Gazelle site. A lookup that fails (tracker down, rate limited) does not stamp it, so the torrent stays eligible next run.
 - qui does not stamp the Gazelle cooldown when the API key for the target site is missing. If you add the key later, the next run searches the torrent on that site.
