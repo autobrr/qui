@@ -15,6 +15,16 @@ export function useIncognitoInput(view: IncognitoView, kind: "savePath" | "tags"
     hidden,
     value: hidden ? "" : value,
     placeholder: hidden ? view[kind](value) : undefined,
+    clearOnDelete(input: HTMLInputElement | null, change = onChange) {
+      if (!input) return
+      input.onbeforeinput = hidden ? event => {
+        if (event.isComposing || input.disabled || input.readOnly) return
+        if (event.inputType.startsWith("delete")) {
+          event.preventDefault()
+          change("")
+        }
+      } : null
+    },
     edit(next: string) {
       if (view.on) setTyped(next)
       onChange(next)

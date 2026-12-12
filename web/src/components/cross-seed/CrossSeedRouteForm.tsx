@@ -22,7 +22,7 @@ import { usePathAutocomplete } from "@/hooks/usePathAutocomplete"
 import { api } from "@/lib/api"
 import { useIncognito } from "@/lib/incognito"
 import { useIncognitoInput } from "@/lib/incognito/useIncognitoInput"
-import { lastSeparatorIndex } from "@/lib/paths"
+import { endsWithSeparator, lastSeparatorIndex, pathSeparator } from "@/lib/paths"
 import { cn } from "@/lib/utils"
 import type { CrossSeedRouteRow, CrossSeedRouteStatus, CrossSeedRouteTestRowResult, Instance } from "@/types"
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query"
@@ -370,25 +370,30 @@ function RoutePathInput({ baseDir, crossSeedInstanceId, draft, value, onChange, 
   const suggestsFolders = capabilities?.supportsPathAutocomplete ?? false
   const { suggestions, handleInputChange, handleSelect, handleKeyDown, handleBlur, highlightedIndex, showSuggestions, inputRef, listRef } =
     usePathAutocomplete(path.pick, crossSeedInstanceId)
+  const suggestionLabel = (entry: string) => incognito.savePath(incognito.on && !endsWithSeparator(entry) ? entry + pathSeparator(entry) : entry)
+
+  const change = (next: string) => {
+    const wait = incognito.on && (path.hidden || waitingForSeparator) && lastSeparatorIndex(next) < 0
+    setWaitingForSeparator(wait)
+    path.edit(next)
+    if (suggestsFolders) handleInputChange(wait ? "" : next)
+  }
 
   return (
     <div className="space-y-1">
       <Label htmlFor={id} size="sm" className="text-muted-foreground">{incognito.savePath(baseDir)}</Label>
       <Input
-        ref={inputRef}
+        ref={input => {
+          inputRef.current = input
+          path.clearOnDelete(input, change)
+        }}
         id={id}
         autoComplete="off"
         spellCheck={false}
         value={path.value}
         disabled={disabled}
         placeholder={path.placeholder ?? t("routeForm.samePathPlaceholder")}
-        onChange={(e) => {
-          const next = e.target.value
-          const wait = incognito.on && (path.hidden || waitingForSeparator) && lastSeparatorIndex(next) < 0
-          setWaitingForSeparator(wait)
-          path.edit(next)
-          if (suggestsFolders) handleInputChange(wait ? "" : next)
-        }}
+        onChange={event => change(event.target.value)}
         onKeyDown={waitingForSeparator ? undefined : handleKeyDown}
         onBlur={handleBlur}
       />
@@ -404,7 +409,7 @@ function RoutePathInput({ baseDir, crossSeedInstanceId, draft, value, onChange, 
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleSelect(entry)}
                 >
-                  <TruncatedText className="block text-left" openOnTap={false}>{incognito.savePath(entry)}</TruncatedText>
+                  <TruncatedText className="block text-left" openOnTap={false}>{suggestionLabel(entry)}</TruncatedText>
                 </button>
               ))}
             </div>

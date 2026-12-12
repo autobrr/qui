@@ -97,6 +97,19 @@ describe("TransferDefaultsForm", () => {
     await waitFor(() => expect(saved[0]).toMatchObject(fields))
   })
 
+  it.each(["deleteContent", "deleteWord"])("clears hidden paths and tags on %s", async inputType => {
+    incognito.on = true
+    stored = { ...factory, savePath: "/private-library", tags: ["private-tag"] }
+    renderForm()
+    const path = await screen.findByRole<HTMLInputElement>("textbox", { name: /^Save path/ })
+    const tags = screen.getByRole<HTMLInputElement>("textbox", { name: /tags/i })
+    fireEvent(path, new InputEvent("beforeinput", { inputType: `${inputType}Forward`, bubbles: true }))
+    fireEvent(tags, new InputEvent("beforeinput", { inputType: `${inputType}Backward`, bubbles: true }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(saved[0]).toBeDefined())
+    expect(saved[0]).toMatchObject({ savePath: "", tags: [] })
+  })
+
   it("hides replacements after saving and preserves drafts when switching incognito mode", async () => {
     incognito.on = true
     stored = { ...factory, savePath: "/original", tags: ["first"] }

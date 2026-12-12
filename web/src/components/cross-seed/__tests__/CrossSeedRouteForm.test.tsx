@@ -397,17 +397,18 @@ it("masks saved mappings, warnings, suggestions and Test route results in incogn
   fireEvent.change(first, { target: { value: "/private-second/child" } })
   expect(screen.getByText(/^routeForm.overlap/).textContent).toBe(`routeForm.overlap|${fake.savePath(rows[0].baseDir)}|${fake.savePath(rows[1].baseDir)}`)
   fireEvent.change(first, { target: { value: "/p" } })
-  const suggestion = await screen.findByRole("button", { name: fake.savePath("/private-suggestion") })
+  const suggestion = await screen.findByRole("button", { name: fake.savePath("/private-suggestion/") })
+  const shown = suggestion.textContent
   fireEvent.click(suggestion)
   expect(first.value).toBe("")
-  expect(first.placeholder).toBe(fake.savePath("/private-suggestion/"))
+  expect(first.placeholder).toBe(shown)
   expect(second.placeholder).toBe(fake.savePath(rows[1].mappedPath))
   expect(document.body.innerHTML).not.toContain("private-")
   fireEvent.click(screen.getByRole("button", { name: "routeForm.testRoute" }))
   await waitFor(() => expect(tests[1]).toMatchObject({ rows: [{ mappedPath: "/private-suggestion/" }, { mappedPath: "/private-second" }] }))
 })
 
-it("browses hidden subfolders without looking up root when replacing a pick", async () => {
+it("browses hidden subfolders and only looks up root when the user types its separator", async () => {
   mocks.incognito = true
   const fake = renderHook(() => useIncognito()).result.current
   mocks.instances.instances = [source, crossSeed]
@@ -416,9 +417,10 @@ it("browses hidden subfolders without looking up root when replacing a pick", as
   const saves: unknown[] = []
   const folders: Record<string, string[]> = {
     "/parent/": ["/parent/data"],
-    "/parent/data/": ["/parent/data/tv"],
+    "/parent/data/": ["/parent/data/tv/"],
     "/parent/data/tv/": ["/parent/data/tv/series"],
-    "/": ["/tmp"],
+    "\\\\vault\\": ["\\\\vault\\Share"],
+    "/": ["D:\\"],
     "D:\\": ["D:\\media"],
     "D:\\media\\": ["D:\\media\\shows"],
   }
@@ -440,22 +442,37 @@ it("browses hidden subfolders without looking up root when replacing a pick", as
   const type = (value: string) => fireEvent.change(input, { target: { value } })
   const suggestion = (path: string) => screen.findByRole("button", { name: fake.savePath(path) })
   type("/parent/d")
-  fireEvent.click(await suggestion("/parent/data"))
-  fireEvent.click(await suggestion("/parent/data/tv"))
-  await suggestion("/parent/data/tv/series")
+  fireEvent.click(await suggestion("/parent/data/"))
+  expect(input.placeholder).toBe(fake.savePath("/parent/data/"))
+  fireEvent.click(await suggestion("/parent/data/tv/"))
+  await suggestion("/parent/data/tv/series/")
   expect(input.placeholder).toBe(fake.savePath("/parent/data/tv/"))
+  fireEvent(input, new InputEvent("beforeinput", { inputType: "deleteContentBackward", bubbles: true }))
+  expect(input.placeholder).toBe("routeForm.samePathPlaceholder")
+  expect(screen.queryByRole("button", { name: fake.savePath("/parent/data/tv/series/") })).toBeNull()
+  type("/parent/d")
+  fireEvent.click(await suggestion("/parent/data/"))
+  await suggestion("/parent/data/tv/")
   type("t")
   await waitFor(() => expect(queryClient.isFetching()).toBe(0))
   type("tv")
-  expect(screen.queryByRole("button", { name: fake.savePath("/parent/data/tv/series") })).toBeNull()
+  expect(screen.queryByRole("button", { name: fake.savePath("/parent/data/tv/series/") })).toBeNull()
   type("D:")
   await waitFor(() => expect(queryClient.isFetching()).toBe(0))
-  type("D:\\")
-  fireEvent.click(await suggestion("D:\\media"))
-  await suggestion("D:\\media\\shows")
+  expect(listed).toEqual(["/parent/", "/parent/data/", "/parent/data/tv/"])
+  type("\\\\vault\\")
+  fireEvent.click(await suggestion("\\\\vault\\Share\\"))
+  expect(input.placeholder).toBe(fake.savePath("\\\\vault\\Share\\"))
+  await waitFor(() => expect(listed).toContain("\\\\vault\\Share\\"))
+  type("/")
+  fireEvent.click(await suggestion("D:\\"))
+  expect(input.placeholder).toBe(fake.savePath("D:\\"))
+  fireEvent.click(await suggestion("D:\\media\\"))
+  expect(input.placeholder).toBe(fake.savePath("D:\\media\\"))
+  await suggestion("D:\\media\\shows\\")
   fireEvent.click(screen.getByRole("button", { name: "routeForm.saveRoute" }))
   await waitFor(() => expect(saves[0]).toMatchObject({ rows: [{ mappedPath: "D:\\media\\" }, { mappedPath: "" }] }))
-  expect(listed).toEqual(["/parent/", "/parent/data/", "/parent/data/tv/", "D:\\", "D:\\media\\"])
+  expect(listed).toEqual(["/parent/", "/parent/data/", "/parent/data/tv/", "\\\\vault\\", "\\\\vault\\Share\\", "/", "D:\\", "D:\\media\\"])
 })
 
 describe("CrossSeedRouteForm Test route", () => {

@@ -67,6 +67,7 @@ export function TransferForm({ value, onChange, targets, defaults, asDefaults = 
           </Label>
           <Input
             id={`${id}-save-path`}
+            ref={path.clearOnDelete}
             value={path.value}
             disabled={value.savePathFromSource}
             onChange={event => path.edit(event.target.value)}
@@ -127,6 +128,7 @@ export function TransferForm({ value, onChange, targets, defaults, asDefaults = 
           <Label htmlFor={`${id}-tags`}>{value.tagsFromSource ? t("form.extraTags") : t("form.tags")}</Label>
           <Input
             id={`${id}-tags`}
+            ref={tags.clearOnDelete}
             value={tags.value}
             onChange={event => tags.edit(event.target.value)}
             placeholder={tags.placeholder ?? t("form.tagsPlaceholder")}
