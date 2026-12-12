@@ -450,7 +450,7 @@ describe("CrossSeedDialog search scope", () => {
 
     expect(entryRow("Redacted (API)")?.textContent).toContain("crossSeedDialog.gazelle.failed.keyRejected")
     expect(entryRow("Orpheus (API)")?.getAttribute("data-status")).toBe("no_match")
-    expect(entryRow("Orpheus (API)")?.textContent).toContain("audio track count mismatch")
+    expect(entryRow("Orpheus (API)")?.textContent).toContain("crossseed:searchDetail.trackCount")
     expect(getByText("crossSeedDialog.trace.copyReport")).toBeTruthy()
   })
 

@@ -5,6 +5,7 @@
 
 import { runResultReasonKey, runResultShowsDetail, runResultShowsInstance } from "@/components/cross-seed/run-result"
 import { Skeleton } from "@/components/ui/skeleton"
+import { crossSeedSearchDetail } from "@/lib/cross-seed-detail"
 import { crossSeedRouteText } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
 import { cn } from "@/lib/utils"
@@ -44,8 +45,9 @@ export function ResultLine({ kind, result }: { kind: RunKind; result: CrossSeedR
     : ""
   const instance = showInstance && !route ? result.instanceName ?? "" : ""
   const detail = result.detail && runResultShowsDetail(result.class) ? incognito.reason(result.detail) : ""
-  const explanation = kind === "library" && (result.reason === "no_site" || result.reason === "no_match") ? detail : ""
-  const error = explanation ? "" : detail
+  const isSearchMiss = kind === "library" && (result.reason === "no_site" || result.reason === "no_match")
+  const explanation = isSearchMiss && detail ? crossSeedSearchDetail(t, detail, incognito.on) : ""
+  const error = isSearchMiss ? "" : detail
   const place = route || instance
   const detailed = Boolean(error || place)
 

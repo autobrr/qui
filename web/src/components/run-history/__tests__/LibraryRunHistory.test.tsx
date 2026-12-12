@@ -16,12 +16,13 @@ vi.mock("@/lib/incognito/mode", () => {
   return { useIncognitoMode: () => incognitoState.on ? on : off }
 })
 
-import "@/i18n"
+import { changeLanguage } from "@/i18n"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 import { server } from "@/test/msw/server"
 import { planted, plantedValuesIn } from "@/test/planted"
 import type { CrossSeedResultClassCounts, CrossSeedRunResult, CrossSeedRunResultsPage, LibraryRunList, LibraryRunListItem } from "@/types"
 
+import { ResultLine } from "../ResultLine"
 import { LibraryRunHistory } from "../LibraryRunHistory"
 import { libraryRunNowKey } from "../run-now"
 
@@ -146,6 +147,21 @@ describe("a Library run that is starting", () => {
 })
 
 describe("Library run dialog", () => {
+  it("translates site skips, audio misses and rejection counts in saved rows", async () => {
+    await changeLanguage("de")
+    try {
+      const row = { class: "skipped", seq: 1, at: "2026-12-05T00:00:00Z", torrentName: "Quiet Orchard" } as const
+      render(<ul>
+        <ResultLine kind="library" result={{ ...row, reason: "no_site", detail: "Redacted (source site) · Orpheus (you already seed it there)" }} />
+        <ResultLine kind="library" result={{ ...row, reason: "no_match", detail: "Orpheus (filename search returned no results) · Torznab (year mismatch ×3, 2 excluded by content filters)" }} />
+      </ul>)
+      expect(screen.getByText("Redacted (Quellseite) · Orpheus (du seedest dort bereits)")).toBeTruthy()
+      expect(screen.getByText("Orpheus (Dateinamensuche ohne Treffer) · Torznab (Jahr stimmt nicht überein ×3, 2 durch Inhaltsfilter ausgeschlossen)")).toBeTruthy()
+    } finally {
+      await changeLanguage("en")
+    }
+  })
+
   it("shows the filters and the RED and OPS lookups of the run in its head, and names the Search candidate of each result", async () => {
     const counts = { ...noCounts, added: 1, skipped: 1 }
     const reasonCounts = { added: { added: 1 }, skipped: { no_match: 1 } }
