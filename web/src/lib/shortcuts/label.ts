@@ -5,6 +5,8 @@
 
 // i18n-namespace: common
 
+import type { CommandId } from "./commands"
+import type { EffectiveShortcuts } from "./effective-set"
 import type { KeyPress, Platform } from "./press"
 import { resolvePress } from "./shortcut"
 
@@ -84,4 +86,14 @@ export function formatShortcutLabel(
   if (resolved.meta) parts.push(t("shortcuts.keys.meta"))
   parts.push(keyLabel)
   return parts.join("+")
+}
+
+export function commandKeyHint(
+  shortcuts: EffectiveShortcuts,
+  commandId: CommandId,
+  platform: Platform,
+  t: (key: string) => string
+): string | undefined {
+  const press = shortcuts.byCommand.get(commandId)?.find((shortcut) => shortcut.active)?.press
+  return press && formatShortcutLabel(press, platform, t)
 }

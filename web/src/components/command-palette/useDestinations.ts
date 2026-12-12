@@ -18,11 +18,12 @@ import { useIncognitoMode } from "@/lib/incognito"
 import { isMac } from "@/lib/keyboard"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { navigateWithSearch } from "@/lib/router-search"
+import { commandKeyHint } from "@/lib/shortcuts/label"
 import { openRecentToasts } from "@/lib/toast-center"
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router"
 import { ArrowRightLeft, EyeOff, GitBranch, HardDrive, History, MessageSquareWarning, Plus, Rss, Settings, Zap } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { commandKeyHint, type PaletteEntry, type PaletteGroup } from "./palette"
+import type { PaletteEntry, PaletteGroup } from "./palette"
 import { useThemeEntry } from "./useThemeEntry"
 
 export function useDestinations(close: () => void): PaletteGroup[] {

@@ -4,12 +4,17 @@
  */
 
 import { Button } from "@/components/ui/button"
-import { ContextMenuItem } from "@/components/ui/context-menu"
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { ContextMenuItem, ContextMenuShortcut } from "@/components/ui/context-menu"
+import { DropdownMenuItem, DropdownMenuShortcut } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { useEffectiveShortcuts } from "@/hooks/useEffectiveShortcuts"
+import { COARSE_POINTER_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { isBulkActionOffered } from "@/lib/bulk-actions"
+import { isMac } from "@/lib/keyboard"
 import type { TorrentActionCommandId } from "@/lib/shortcuts/commands"
+import { commandKeyHint } from "@/lib/shortcuts/label"
 import type { ReactNode } from "react"
+import { useTranslation } from "react-i18next"
 import type { TorrentCommand } from "./bulk-actions/useBulkActionCommands"
 
 type CommandEntryProps<Id extends TorrentActionCommandId> = {
@@ -20,9 +25,17 @@ type CommandEntryProps<Id extends TorrentActionCommandId> = {
   hideIfNotOffered?: boolean
 } & ({ type: "button"; label: string } | { type?: "context" | "dropdown" })
 
+function useCommandKeyHint(id: TorrentActionCommandId): string | undefined {
+  const { t } = useTranslation("common")
+  const shortcuts = useEffectiveShortcuts()
+  const coarse = useMediaQuery(COARSE_POINTER_QUERY)
+  return coarse ? undefined : commandKeyHint(shortcuts, id, isMac ? "mac" : "other", t)
+}
+
 export function CommandEntry<Id extends TorrentActionCommandId>(props: CommandEntryProps<Id>) {
   const { commands, id, children, destructive } = props
   const command = commands[id]
+  const keyHint = useCommandKeyHint(id)
   const { availability, warm } = command
   if (props.hideIfNotOffered && !isBulkActionOffered(availability)) return null
 
@@ -48,12 +61,16 @@ export function CommandEntry<Id extends TorrentActionCommandId>(props: CommandEn
             {children}
           </Button>
         </TooltipTrigger>
-        <TooltipContent>{props.label}</TooltipContent>
+        <TooltipContent>
+          {props.label}
+          {keyHint !== undefined && <> <kbd className="ml-1 font-sans opacity-70">{keyHint}</kbd></>}
+        </TooltipContent>
       </Tooltip>
     )
   }
 
   const MenuItem = props.type === "dropdown" ? DropdownMenuItem : ContextMenuItem
+  const MenuShortcut = props.type === "dropdown" ? DropdownMenuShortcut : ContextMenuShortcut
   return (
     <MenuItem
       onClick={run}
@@ -64,6 +81,7 @@ export function CommandEntry<Id extends TorrentActionCommandId>(props: CommandEn
       className={destructive ? "text-destructive" : undefined}
     >
       {children}
+      {keyHint !== undefined && <> <MenuShortcut className="pl-4 tracking-normal">{keyHint}</MenuShortcut></>}
     </MenuItem>
   )
 }

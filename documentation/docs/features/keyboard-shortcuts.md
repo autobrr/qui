@@ -59,6 +59,8 @@ A torrent shortcut acts on the selected torrents. A key opens the same dialog as
 - In **Select all** mode, the key acts on the same torrents as the bar above the list, without the ones you left out.
 - On a phone, a key acts on the selected cards, or on the card that you swiped open.
 
+The right-click menu and the bar above the torrent list show the first key of each action, beside the menu entry or in the tooltip of the button, and follow your changes right away. When touch is the main input of your device, they show no keys.
+
 ## Cross-platform keys
 
 When you record a shortcut with **Cmd** on macOS or **Ctrl** on Windows and Linux, qui stores it as a platform-neutral shortcut. A shortcut recorded as **Cmd+E** on macOS appears and works as **Ctrl+E** on Windows and Linux.
