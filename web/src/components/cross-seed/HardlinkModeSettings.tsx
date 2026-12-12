@@ -5,7 +5,7 @@
 
 import { CrossSeedRouteForm, type RouteDraft } from "@/components/cross-seed/CrossSeedRouteForm"
 import { LinkModeOptions } from "@/components/cross-seed/LinkModeOptions"
-import { countRoutedTorrents, RouteProtectionConfirmDialog } from "@/components/cross-seed/RouteProtectionConfirm"
+import { countRoutedTorrents, RouteFailure, RouteProtectionConfirmDialog } from "@/components/cross-seed/RouteProtectionConfirm"
 import { isInstanceSettingsApplied, type InstanceHardlinkSettings } from "@/components/cross-seed/routeProtection"
 import { useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
@@ -18,6 +18,7 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { useCrossSeedRoutes } from "@/hooks/useCrossSeedRoutes"
 import { useInstances } from "@/hooks/useInstances"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import type { CrossSeedRouteStatus, Instance } from "@/types"
 import { ChevronDown } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
@@ -34,6 +35,7 @@ function baseDirKey(dir: string): string {
 
 export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { instances, updateInstance } = useInstances()
   const { data: routes = [] } = useCrossSeedRoutes()
   const [expandedInstances, setExpandedInstances] = useState<string[]>([])
@@ -130,7 +132,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
           const crossSeedName = instances?.find(i => i.id === route.crossSeedInstanceId)?.name ?? ""
           setPendingSave({ instance, form, crossSeedName, routedTorrents: countRoutedTorrents(removed), expected: route })
         })
-        .catch((error: Error) => toast.error(t("routeConfirm.routeReadFailed", { source: instance.name }), { description: error.message }))
+        .catch((error: Error) => toast.error(t("routeConfirm.routeReadFailed", { source: instance.name }), { description: incognito.reason(error.message) }))
         .finally(() => setChecking(false))
       return
     }
@@ -155,7 +157,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
       },
       onError: (error) => {
         toast.error(t("toast.failedToSaveSettings"), {
-          description: error instanceof Error ? error.message : t("toast.unknownError"),
+          description: error instanceof Error ? <RouteFailure error={error} /> : t("toast.unknownError"),
         })
         settled?.reject(error)
       },

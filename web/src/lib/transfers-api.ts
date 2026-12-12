@@ -96,11 +96,11 @@ export interface TransferRequest {
   sourceInstanceId: number
   hash: string
   targetInstanceId: number
-  savePath: string
+  savePath: SavePath
   savePathFromSource: boolean
   category: string
   categoryFromSource: boolean
-  tags: string[]
+  tags: TorrentTag[]
   tagsFromSource: boolean
   leaveCrossSeeds: boolean
   after: TransferAfter
