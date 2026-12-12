@@ -16,7 +16,7 @@ import { prefetchTorrentContextMenu } from "@/hooks/torrent-table/prefetchContex
 import { isBulkActionOffered, type BulkActionCanRun, type BulkActionPick } from "@/lib/bulk-actions"
 import { hasScheduledDelete, scheduledDeleteCountSuffix } from "@/lib/scheduled-delete"
 import type { ActionTarget } from "@/lib/torrent-selection"
-import { getToggleSelectionState } from "@/lib/torrent-utils"
+import { getToggleSelectionState, selectionRunState } from "@/lib/torrent-utils"
 import type { Torrent } from "@/types"
 import {
   ArrowRightLeft,
@@ -54,18 +54,6 @@ import { CategorySubmenu } from "./CategorySubmenu"
 import { ExternalProgramsSubmenu } from "./ExternalProgramsSubmenu"
 import { QueueSubmenu } from "./QueueSubmenu"
 import type { TorrentEntries } from "./useTorrentEntryCommands"
-
-const STOPPED_STATE = /^(paused|stopped)(DL|UP)$/
-const FAULT_STATE = /^(error|missingFiles)$/
-
-type RunState = "stopped" | "running" | "mixed"
-
-function selectionRunState(torrents: Torrent[], unknown: boolean): RunState {
-  if (unknown || torrents.length === 0 || torrents.some(torrent => FAULT_STATE.test(torrent.state))) return "mixed"
-  const stopped = torrents.filter(torrent => STOPPED_STATE.test(torrent.state)).length
-  if (stopped === torrents.length) return "stopped"
-  return stopped === 0 ? "running" : "mixed"
-}
 
 export interface TorrentContextMenuProps {
   children: React.ReactNode

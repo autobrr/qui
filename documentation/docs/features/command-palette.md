@@ -26,6 +26,7 @@ Type some letters of a name, then press Enter. The palette searches these groups
 | Instances | Each active instance, with its [icon](./instance-settings.md#instance-icons) and its connection state. If you have two or more active instances, the **Unified** list of all instances comes first. |
 | Pages | The pages of the sidebar, and the sections of **Settings**, **Cross-Seed**, **Automations**, **Transfers**, and **RSS**. A section shows its page below its name, for example **Settings › Connections**. |
 | Actions | **Add torrent**, the incognito mode switch, **Theme**, and **Recent messages**. See [Change the theme](#change-the-theme). **Recent messages** lists the last 50 messages that qui showed since the page loaded. |
+| Torrent actions | On a torrent list, each action that can run now on the selected torrents, such as **Pause** or **Delete**, with the number of torrents and its [keyboard shortcut](./keyboard-shortcuts.md) if you set one. To find one, type the start of a word in its name, for example "pau" for **Pause**. |
 | Torrents | The torrents that match the text. See [Find a torrent](#find-a-torrent). |
 
 A row with an arrow on the right has a second list. For a page, the second list holds its sections. For an instance, it holds **Torrents**, which opens the torrent list of that instance, and **Add torrent**. For **Theme**, it holds the modes and the themes.

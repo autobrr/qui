@@ -5,9 +5,9 @@
 
 import { Circle } from "lucide-react"
 import { describe, expect, it } from "vitest"
-import { findEntry, INITIAL_PALETTE_STATE, type PaletteEntry, type PaletteGroup, type PaletteKeyContext, paletteKeyAction, paletteReducer, searchEntries } from "./palette"
+import { type DestinationEntry, findEntry, INITIAL_PALETTE_STATE, type PaletteEntry, type PaletteGroup, type PaletteKeyContext, paletteKeyAction, paletteReducer, searchEntries } from "./palette"
 
-function entry(id: string, label: string, extra: Partial<PaletteEntry> = {}): PaletteEntry {
+function entry(id: string, label: string, extra: Partial<DestinationEntry> = {}): DestinationEntry {
   return { id, label, icon: Circle, run: () => {}, ...extra }
 }
 
@@ -131,5 +131,23 @@ describe("paletteKeyAction", () => {
   it("leaves a key of an input method alone", () => {
     expect(paletteKeyAction(press("Backspace", { isComposing: true }), inSections, false)).toBeNull()
     expect(paletteKeyAction(press("Backspace", { keyCode: 229 }), inSections, false)).toBeNull()
+  })
+})
+
+describe("torrent action rows", () => {
+  const row = (label: string): PaletteEntry => ({ id: `command.${label}`, commandId: "torrent.pause", label, icon: Circle })
+  const found = (labels: string[], query: string) => searchEntries([{ id: "torrent-actions", entries: labels.map(row) }], query).map(entry => entry.label)
+
+  it("match the start of a word, and anywhere in Chinese and Japanese", () => {
+    expect(found(["Pause", "Resume"], "ause")).toEqual([])
+    expect(found(["Pause", "Resume"], "pau")).toEqual(["Pause"])
+    expect(found(["暂停", "恢复"], "停")).toEqual(["暂停"])
+    expect(found(["一時停止", "再開"], "停止")).toEqual(["一時停止"])
+  })
+
+  it("carry no code of their own", () => {
+    // @ts-expect-error A torrent action row runs only through the palette.
+    const withCode: PaletteEntry = { ...row("Pause"), run: () => {} }
+    expect(withCode.commandId).toBe("torrent.pause")
   })
 })

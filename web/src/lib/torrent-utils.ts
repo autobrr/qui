@@ -135,6 +135,16 @@ export function getTotalSize(torrents: Torrent[]): number {
   return torrents.reduce((total, torrent) => total + (torrent.size || 0), 0)
 }
 
+const STOPPED_STATE = /^(paused|stopped)(DL|UP)$/
+const FAULT_STATE = /^(error|missingFiles)$/
+
+export function selectionRunState(torrents: Torrent[], unknown: boolean): "stopped" | "running" | "mixed" {
+  if (unknown || torrents.length === 0 || torrents.some(torrent => FAULT_STATE.test(torrent.state))) return "mixed"
+  const stopped = torrents.filter(torrent => STOPPED_STATE.test(torrent.state)).length
+  if (stopped === torrents.length) return "stopped"
+  return stopped === 0 ? "running" : "mixed"
+}
+
 export function getToggleSelectionState(values: boolean[], stateUnknown: boolean): { allEnabled: boolean; mixed: boolean } {
   return {
     allEnabled: values.length > 0 && values.every(Boolean),

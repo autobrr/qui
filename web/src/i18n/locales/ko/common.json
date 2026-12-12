@@ -303,6 +303,7 @@
     "searchTorrentsFor": "\"{{query}}\" 토렌트 검색",
     "torrentMatches_other": "일치하는 토렌트 {{count}}개",
     "noTorrentMatches": "일치하는 토렌트 없음",
+    "torrentCount_other": "토렌트 {{count}}개",
     "searching": "검색 중...",
     "searchFailed": "토렌트 검색에 실패했습니다",
     "listFiltersApply": "목록 필터 적용됨",

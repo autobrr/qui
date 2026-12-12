@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CommandPalette } from "./CommandPalette"
 import { CommandPaletteContent } from "./CommandPaletteContent"
 import { openCommandPalette } from "./open"
-import type { PaletteEntry, PaletteGroup } from "./palette"
+import type { DestinationEntry, PaletteGroup } from "./palette"
 import type { TorrentResults } from "./useTorrentResults"
 
 const mocks = vi.hoisted(() => ({
@@ -23,9 +23,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("react-i18next", () => ({ useTranslation: () => mocks.translation }))
 vi.mock("./useDestinations", () => ({ useDestinations: () => mocks.destinations }))
+vi.mock("./useTorrentActions", () => ({ useTorrentActions: () => [] }))
 vi.mock("./useTorrentResults", () => ({ useTorrentResults: (query: string) => (query ? mocks.torrentSearch : mocks.noTorrents) }))
 
-function entry(id: string, label: string, extra: Partial<PaletteEntry> = {}): PaletteEntry {
+function entry(id: string, label: string, extra: Partial<DestinationEntry> = {}): DestinationEntry {
   return { id, label, icon: Circle, run: () => {}, ...extra }
 }
 

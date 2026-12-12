@@ -314,6 +314,8 @@
     "torrentMatches_one": "{{count}} torrent corresponde",
     "torrentMatches_other": "{{count}} torrents correspondem",
     "noTorrentMatches": "Nenhum torrent corresponde",
+    "torrentCount_one": "{{count}} torrent",
+    "torrentCount_other": "{{count}} torrents",
     "searching": "Buscando...",
     "searchFailed": "A busca de torrents falhou",
     "listFiltersApply": "Os filtros da lista se aplicam",

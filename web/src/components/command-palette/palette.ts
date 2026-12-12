@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { matchesShortcutSearch, searchWords } from "@/components/settings/shortcutSearch"
 import { hasNoModifier, hasOnlyMod, isMac, latinKeyOf } from "@/lib/keyboard"
-import type { CommandId } from "@/lib/shortcuts/commands"
+import type { CommandId, TorrentActionCommandId } from "@/lib/shortcuts/commands"
 import type { EffectiveShortcuts } from "@/lib/shortcuts/effective-set"
 import { formatShortcutLabel } from "@/lib/shortcuts/label"
 import type { Platform } from "@/lib/shortcuts/press"
@@ -12,7 +13,7 @@ import type { ThemeThumbnailPalette } from "@/lib/theme-thumbnail"
 import { defaultFilter } from "cmdk"
 import type { LucideIcon } from "lucide-react"
 
-export interface PaletteEntry {
+interface PaletteRow {
   id: string
   label: string
   icon: LucideIcon | { instanceId: number; problem?: boolean }
@@ -24,11 +25,24 @@ export interface PaletteEntry {
   ownListOnly?: boolean
   copies?: number
   thumbnail?: ThemeThumbnailPalette
-  sections?: PaletteGroup[]
   disabled?: boolean
+}
+
+export interface DestinationEntry extends PaletteRow {
+  commandId?: never
+  sections?: PaletteGroup[]
   run?: () => void
   preload?: () => void
 }
+
+export interface CommandRow extends PaletteRow {
+  commandId: TorrentActionCommandId
+  sections?: never
+  run?: never
+  preload?: never
+}
+
+export type PaletteEntry = DestinationEntry | CommandRow
 
 export interface PaletteGroup {
   id: string
@@ -58,10 +72,12 @@ function flatten(groups: PaletteGroup[], level = 0): { entry: PaletteEntry; leve
 }
 
 export function searchEntries(groups: PaletteGroup[], query: string): PaletteEntry[] {
+  const words = searchWords(query)
   return flatten(groups)
     .filter(({ entry, level }) => level === 0 || !entry.ownListOnly)
     .map(({ entry, level }) => {
       const labelScore = defaultFilter(entry.label, query)
+      if (entry.commandId) return { entry, level, score: matchesShortcutSearch(words, [entry.label]) ? 1 + Math.max(labelScore, Number.EPSILON) : 0 }
       return { entry, level, score: labelScore > 0 ? 1 + labelScore : defaultFilter(entry.label, query, entry.trail ? [entry.trail] : []) }
     })
     .filter(scored => scored.score > 0)

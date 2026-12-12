@@ -303,6 +303,7 @@
     "searchTorrentsFor": "搜尋種子「{{query}}」",
     "torrentMatches_other": "{{count}} 個種子符合",
     "noTorrentMatches": "沒有符合的種子",
+    "torrentCount_other": "{{count}} 個種子",
     "searching": "正在搜尋...",
     "searchFailed": "種子搜尋失敗",
     "listFiltersApply": "已套用清單篩選器",
