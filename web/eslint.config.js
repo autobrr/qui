@@ -414,6 +414,12 @@ export default withModalGuard(tseslint.config([
     },
   },
   {
+    files: ['src/components/torrents/{TorrentContextMenu,QueueSubmenu,TorrentManagementBar}.tsx'],
+    rules: {
+      'qui/no-action-handler': 'error',
+    },
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**', 'src/test/**', ...Object.keys(effectHooks)],
     rules: {

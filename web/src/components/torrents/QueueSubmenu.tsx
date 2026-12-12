@@ -7,43 +7,35 @@ import { memo } from "react"
 import {
   ContextMenuSub,
   ContextMenuSubTrigger,
-  ContextMenuSubContent,
-  ContextMenuItem
+  ContextMenuSubContent
 } from "@/components/ui/context-menu"
 import {
   DropdownMenuSub,
   DropdownMenuSubTrigger,
-  DropdownMenuSubContent,
-  DropdownMenuItem
+  DropdownMenuSubContent
 } from "@/components/ui/dropdown-menu"
-import { QUEUE_BULK_ACTION_IDS, type BulkActionCanRun, type QueueBulkActionId } from "@/lib/bulk-actions"
-import type { ActionTarget } from "@/lib/torrent-selection"
+import { QUEUE_BULK_ACTION_IDS, type QueueBulkActionId } from "@/lib/bulk-actions"
+import type { TorrentCommand } from "./bulk-actions/useBulkActionCommands"
+import { CommandEntry } from "./CommandEntry"
 import { List, ChevronsUp, ArrowUp, ArrowDown, ChevronsDown } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 interface QueueSubmenuProps {
   type: "context" | "dropdown"
   hashCount: number
-  actionTarget: ActionTarget
-  canRun: BulkActionCanRun
-  onQueueAction: (action: QueueBulkActionId) => void
+  commands: Record<QueueBulkActionId, TorrentCommand>
 }
 
 export const QueueSubmenu = memo(function QueueSubmenu({
   type,
   hashCount,
-  actionTarget,
-  canRun,
-  onQueueAction,
+  commands,
 }: QueueSubmenuProps) {
   const { t } = useTranslation("torrents")
   const SubTrigger = type === "context" ? ContextMenuSubTrigger : DropdownMenuSubTrigger
   const Sub = type === "context" ? ContextMenuSub : DropdownMenuSub
   const SubContent = type === "context" ? ContextMenuSubContent : DropdownMenuSubContent
-  const MenuItem = type === "context" ? ContextMenuItem : DropdownMenuItem
-
-  const isDisabled = (id: QueueBulkActionId) => !canRun(id, actionTarget).canRun
-  const allDisabled = QUEUE_BULK_ACTION_IDS.every(isDisabled)
+  const allDisabled = QUEUE_BULK_ACTION_IDS.every(id => !commands[id].canRun())
 
   return (
     <Sub>
@@ -52,34 +44,22 @@ export const QueueSubmenu = memo(function QueueSubmenu({
         {t("queueSubmenu.queue")}
       </SubTrigger>
       <SubContent>
-        <MenuItem
-          onClick={() => onQueueAction("torrent.top-priority")}
-          disabled={isDisabled("torrent.top-priority")}
-        >
+        <CommandEntry type={type} commands={commands} id="torrent.top-priority">
           <ChevronsUp className="mr-2 h-4 w-4" />
           {hashCount > 1 ? t("queueSubmenu.topPriorityBatch", { count: hashCount }) : t("queueSubmenu.topPriority")}
-        </MenuItem>
-        <MenuItem
-          onClick={() => onQueueAction("torrent.increase-priority")}
-          disabled={isDisabled("torrent.increase-priority")}
-        >
+        </CommandEntry>
+        <CommandEntry type={type} commands={commands} id="torrent.increase-priority">
           <ArrowUp className="mr-2 h-4 w-4" />
           {hashCount > 1 ? t("queueSubmenu.increasePriorityBatch", { count: hashCount }) : t("queueSubmenu.increasePriority")}
-        </MenuItem>
-        <MenuItem
-          onClick={() => onQueueAction("torrent.decrease-priority")}
-          disabled={isDisabled("torrent.decrease-priority")}
-        >
+        </CommandEntry>
+        <CommandEntry type={type} commands={commands} id="torrent.decrease-priority">
           <ArrowDown className="mr-2 h-4 w-4" />
           {hashCount > 1 ? t("queueSubmenu.decreasePriorityBatch", { count: hashCount }) : t("queueSubmenu.decreasePriority")}
-        </MenuItem>
-        <MenuItem
-          onClick={() => onQueueAction("torrent.bottom-priority")}
-          disabled={isDisabled("torrent.bottom-priority")}
-        >
+        </CommandEntry>
+        <CommandEntry type={type} commands={commands} id="torrent.bottom-priority">
           <ChevronsDown className="mr-2 h-4 w-4" />
           {hashCount > 1 ? t("queueSubmenu.bottomPriorityBatch", { count: hashCount }) : t("queueSubmenu.bottomPriority")}
-        </MenuItem>
+        </CommandEntry>
       </SubContent>
     </Sub>
   )

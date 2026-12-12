@@ -942,6 +942,11 @@
       "count": 13
     }
   },
+  "src/components/torrents/CommandEntry.tsx": {
+    "shadcn/no-restyle": {
+      "count": 2
+    }
+  },
   "src/components/torrents/CrossSeedDialog.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -1129,9 +1134,6 @@
   },
   "src/components/torrents/TorrentManagementBar.tsx": {
     "qui/button-icon-size": {
-      "count": 2
-    },
-    "shadcn/no-restyle": {
       "count": 2
     }
   },

@@ -76,6 +76,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | Code asks `themeLook` (`web/src/utils/themeLook.ts`) which look and which colors a theme shows, and a theme that is always light or always dark says so in its file with `@lightOnly: true` or `@darkOnly: true` | ESLint `qui/theme-look`, the one-look tests of `web/scripts/theme-check.test.mjs` |
 | Icons inside `Button` size with `size-*` rather than `h-*`/`w-*`, which `Button` overrides to `size-4` | ESLint `qui/button-icon-size` |
 | Key listeners live only in the shortcut listener module (`web/src/lib/shortcuts/listener.ts`) | ESLint `qui/no-key-listener` |
+| Buttons and menu items in `TorrentContextMenu`, `QueueSubmenu` and `TorrentManagementBar` have no action handlers or prop spreads | ESLint `qui/no-action-handler` |
 | Tests use `stubPhone` or spread `await importOriginal()` instead of partially mocking `@/hooks/useMediaQuery` | ESLint `qui/no-partial-media-query-mock`, `web/src/test/stubPhone.test.ts` |
 | File-specific ESLint overrides inherit the shared import, property, and syntax bans. `withModalGuard` in `web/scripts/modal-guard.mjs` puts the modal exemption after each block, so a later block cannot undo it | `web/scripts/eslint-config.test.mjs` |
 | Each ADR in `docs/adr/` has a number of its own | `TestNoTwoADRsShareANumber` |

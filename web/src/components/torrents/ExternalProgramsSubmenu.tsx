@@ -16,6 +16,7 @@ import { Terminal } from "lucide-react"
 import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { UserDataEntry } from "./UserDataEntry"
 
 interface ExternalProgramsSubmenuProps {
   instanceId: number
@@ -90,13 +91,15 @@ export function ExternalProgramsSubmenu({ instanceId, hashes }: ExternalPrograms
       </ContextMenuSubTrigger>
       <ContextMenuSubContent>
         {programs.map(program => (
-          <ContextMenuItem
+          <UserDataEntry
             key={program.id}
-            onClick={() => handleExecute(program)}
+            kind="external-program"
+            value={program}
+            onPick={handleExecute}
             disabled={executeMutation.isPending && executeMutation.variables?.program.id === program.id}
           >
             {program.name}
-          </ContextMenuItem>
+          </UserDataEntry>
         ))}
       </ContextMenuSubContent>
     </ContextMenuSub>
