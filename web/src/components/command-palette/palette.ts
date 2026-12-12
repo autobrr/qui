@@ -5,10 +5,7 @@
 
 import { matchesShortcutSearch, searchWords } from "@/components/settings/shortcutSearch"
 import { hasNoModifier, hasOnlyMod, isMac, latinKeyOf } from "@/lib/keyboard"
-import type { CommandId, TorrentActionCommandId } from "@/lib/shortcuts/commands"
-import type { EffectiveShortcuts } from "@/lib/shortcuts/effective-set"
-import { formatShortcutLabel } from "@/lib/shortcuts/label"
-import type { Platform } from "@/lib/shortcuts/press"
+import type { TorrentActionCommandId } from "@/lib/shortcuts/commands"
 import type { ThemeThumbnailPalette } from "@/lib/theme-thumbnail"
 import { defaultFilter } from "cmdk"
 import type { LucideIcon } from "lucide-react"
@@ -48,11 +45,6 @@ export interface PaletteGroup {
   id: string
   label?: string
   entries: PaletteEntry[]
-}
-
-export function commandKeyHint(shortcuts: EffectiveShortcuts, commandId: CommandId, platform: Platform, t: (key: string) => string): string | undefined {
-  const press = shortcuts.byCommand.get(commandId)?.find(shortcut => shortcut.active)?.press
-  return press && formatShortcutLabel(press, platform, t)
 }
 
 export function findEntry(groups: PaletteGroup[], id: string | null): PaletteEntry | undefined {

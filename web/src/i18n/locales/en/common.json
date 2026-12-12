@@ -790,6 +790,8 @@
   "konami": {
     "title": "Rabbit Run",
     "hint": "Press Space or tap to jump.",
+    "sound": "Sound effects",
+    "shield": "Collect three carrots for a shield.",
     "score": "Score: {{score}}",
     "best": "Best: {{score}}",
     "gameOver": "Game over"

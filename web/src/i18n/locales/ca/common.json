@@ -790,6 +790,8 @@
   "konami": {
     "title": "Cursa del conill",
     "hint": "Prem Espai o toca per saltar.",
+    "sound": "Efectes de so",
+    "shield": "Recull tres pastanagues per aconseguir un escut.",
     "score": "Puntuació: {{score}}",
     "best": "Rècord: {{score}}",
     "gameOver": "Fi de la partida"

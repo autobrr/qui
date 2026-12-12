@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { TorrentActionCommandId } from "@/lib/shortcuts/commands"
+
 export const MOBILE_PINNED_ACTIONS_KEY = "qui-mobile-pinned-actions"
 export const MAX_PINNED_MOBILE_ACTIONS = 3
 
@@ -34,34 +36,50 @@ export type MobileActionId =
   | "copyFullPath"
   | "copyMagnetLink"
 
-const ALL_MOBILE_ACTION_IDS: readonly MobileActionId[] = [
-  "recheck",
-  "reannounce",
-  "forceStart",
-  "sequentialDownload",
-  "autoTmm",
-  "topPriority",
-  "increasePriority",
-  "decreasePriority",
-  "bottomPriority",
-  "filterCrossSeeds",
-  "searchCrossSeeds",
-  "manualCrossSeed",
-  "setShareLimit",
-  "setSpeedLimits",
-  "setLocation",
-  "transfer",
-  "share",
-  "export",
-  "renameTorrent",
-  "setComment",
-  "copyName",
-  "copyHash",
-  "copyFullPath",
-  "copyMagnetLink",
-]
+export interface MobileSwitchCommands {
+  readonly on: TorrentActionCommandId
+  readonly off: TorrentActionCommandId
+}
 
-const MOBILE_ACTION_ID_SET = new Set<string>(ALL_MOBILE_ACTION_IDS)
+export const MOBILE_ACTION_COMMANDS: {
+  readonly [Id in MobileActionId]: Id extends MobileFlagActionId ? MobileSwitchCommands : TorrentActionCommandId
+} = {
+  recheck: "torrent.recheck",
+  reannounce: "torrent.reannounce",
+  forceStart: { on: "torrent.force-start-on", off: "torrent.force-start-off" },
+  sequentialDownload: { on: "torrent.sequential-download-on", off: "torrent.sequential-download-off" },
+  autoTmm: { on: "torrent.auto-tmm-on", off: "torrent.auto-tmm-off" },
+  topPriority: "torrent.top-priority",
+  increasePriority: "torrent.increase-priority",
+  decreasePriority: "torrent.decrease-priority",
+  bottomPriority: "torrent.bottom-priority",
+  filterCrossSeeds: "torrent.filter-cross-seeds",
+  searchCrossSeeds: "torrent.search-cross-seeds",
+  manualCrossSeed: "torrent.manual-cross-seed",
+  setShareLimit: "torrent.set-share-limits",
+  setSpeedLimits: "torrent.set-speed-limits",
+  setLocation: "torrent.set-location",
+  transfer: "torrent.transfer",
+  share: "torrent.share",
+  export: "torrent.export",
+  renameTorrent: "torrent.rename",
+  setComment: "torrent.set-comment",
+  copyName: "torrent.copy-name",
+  copyHash: "torrent.copy-hash",
+  copyFullPath: "torrent.copy-full-path",
+  copyMagnetLink: "torrent.copy-magnet-link",
+}
+
+export function mobileActionCommand(
+  id: MobileActionId,
+  flagStates: Readonly<Record<MobileFlagActionId, { readonly allEnabled: boolean }>>
+): TorrentActionCommandId {
+  if (!isMobileFlagActionId(id)) return MOBILE_ACTION_COMMANDS[id]
+  const { on, off } = MOBILE_ACTION_COMMANDS[id]
+  return flagStates[id].allEnabled ? off : on
+}
+
+const MOBILE_ACTION_ID_SET = new Set<string>(Object.keys(MOBILE_ACTION_COMMANDS))
 
 export const DEFAULT_PINNED_MOBILE_ACTIONS: readonly MobileActionId[] = ["recheck", "reannounce"]
 

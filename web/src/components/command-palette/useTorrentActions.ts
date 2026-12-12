@@ -9,6 +9,7 @@ import { useEffectiveShortcuts } from "@/hooks/useEffectiveShortcuts"
 import { isMac } from "@/lib/keyboard"
 import { TORRENT_ACTION_COMMANDS, type TorrentActionCommandId } from "@/lib/shortcuts/commands"
 import { getCommandHandler, getCommandHandlersVersion, subscribeCommandHandlers } from "@/lib/shortcuts/listener"
+import { commandKeyHint } from "@/lib/shortcuts/label"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import { getToggleSelectionState, selectionRunState } from "@/lib/torrent-utils"
 import {
@@ -48,7 +49,7 @@ import {
 } from "lucide-react"
 import { useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
-import { commandKeyHint, type CommandRow } from "./palette"
+import type { CommandRow } from "./palette"
 
 const ICONS: { readonly [Id in TorrentActionCommandId]: LucideIcon } = {
   "torrent.resume": Play,

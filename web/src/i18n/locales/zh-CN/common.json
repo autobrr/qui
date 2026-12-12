@@ -768,6 +768,8 @@
   "konami": {
     "title": "兔子快跑",
     "hint": "按空格键或轻触屏幕即可跳跃。",
+    "sound": "音效",
+    "shield": "收集三根胡萝卜即可获得护盾。",
     "score": "得分：{{score}}",
     "best": "最高分：{{score}}",
     "gameOver": "游戏结束"

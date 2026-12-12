@@ -768,6 +768,8 @@
   "konami": {
     "title": "兔子快跑",
     "hint": "按空白鍵或輕觸螢幕即可跳躍。",
+    "sound": "音效",
+    "shield": "收集三根胡蘿蔔即可獲得護盾。",
     "score": "得分：{{score}}",
     "best": "最高分：{{score}}",
     "gameOver": "遊戲結束"

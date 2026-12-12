@@ -818,6 +818,8 @@
   "konami": {
     "title": "Králičí běh",
     "hint": "Pro skok stiskněte mezerník nebo klepněte.",
+    "sound": "Zvukové efekty",
+    "shield": "Nasbírejte tři mrkve a získáte štít.",
     "score": "Skóre: {{score}}",
     "best": "Rekord: {{score}}",
     "gameOver": "Konec hry"
