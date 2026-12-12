@@ -159,6 +159,17 @@ func TestSearchTorrentMatches_TraceCountsRawCandidates(t *testing.T) {
 	assert.Equal(t, 1, trace.Indexers[0].Candidates, "the indexer contributed one raw candidate")
 }
 
+func TestNoSiteDetailOmitsUnselectedSitesFromTorznabSearch(t *testing.T) {
+	scope := searchScope{
+		skipReason: indexersInCooldownSkipReason,
+		gazelle: []GazelleLookup{
+			{ShortName: "Orpheus", Status: GazelleNotAsked, Reason: GazelleReasonNotSelected},
+			{ShortName: "Redacted", Status: GazelleNotAsked, Reason: GazelleReasonSourceSite},
+		},
+	}
+	require.Equal(t, "all eligible indexers within cooldown · Redacted (source site)", scope.noSiteDetail())
+}
+
 func TestNoMatchDetailCombinesSiteAndIndexerDecisions(t *testing.T) {
 	resp := TorrentSearchResponse{
 		GazelleLookups: []GazelleLookup{
