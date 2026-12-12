@@ -5,7 +5,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, renderHook } from "@testing-library/react"
-import type { ReactNode } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 
@@ -75,6 +75,8 @@ import { BulkActionProvider } from "../BulkActionProvider"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useBulkActions } from "../bulk-actions-context"
 import { TorrentSelectionProvider, useTorrentSelectionContext, type TorrentSelectionSummary } from "@/contexts/TorrentSelectionContext"
+import { useTorrentSelectionMembership } from "@/hooks/useTorrentSelectionMembership"
+import { useTorrentTableNotifications } from "@/hooks/torrent-table/useTorrentTableNotifications"
 import { instanceCapabilitiesQuery } from "@/hooks/useInstanceCapabilities"
 import { api } from "@/lib/api"
 import { BULK_ACTION_IDS, type BulkActionId } from "@/lib/bulk-actions"
@@ -82,12 +84,12 @@ import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { resetPendingListRefetchesForTests } from "../bulk-action-requests"
 import { applyTorrentEdits, getTorrentEdits, resetTorrentEditsForTests } from "@/lib/pending-torrent-edits"
 import type { TorrentActionTarget } from "@/lib/torrent-action-targets"
-import { EMPTY_ACTION_TARGET, hasSelection, type ActionTarget, type SelectAllTarget } from "@/lib/torrent-selection"
+import { buildActionTarget, EMPTY_ACTION_TARGET, hasSelection, type ActionTarget, type SelectAllTarget } from "@/lib/torrent-selection"
 import { makeFilters } from "@/test/mockFilters"
 import { LIST_FACTS } from "@/test/mockListFacts"
 import { makeTorrent } from "@/test/mockTorrent"
 import { formatBytes } from "@/lib/utils"
-import type { LocalCrossSeedMatch, Torrent } from "@/types"
+import type { LocalCrossSeedMatch, Torrent, TorrentResponse } from "@/types"
 import { toast } from "sonner"
 
 const mockedApi = vi.mocked(api, true)
@@ -281,6 +283,107 @@ describe("bulk action module - requests", () => {
       await vi.advanceTimersByTimeAsync(10000)
     })
     expect(countListRefetches(refetchSpy)).toBe(2)
+  })
+})
+
+describe("Select all confirmation on a partial page", () => {
+  const rows = [..."abcde"].map(char => makeTorrent({ hash: char.repeat(40) }))
+  const [a, b, c, d, e] = rows
+  const view = { instanceId: INSTANCE_ID, filters: makeFilters(), search: "", sort: "added_on", order: "desc", groupCopies: false } as const
+  const page = { torrents: [a, b], total: 5, hasMore: true }
+  const excluded = [b.hash, c.hash, d.hash, e.hash]
+
+  function renderPage(keep = a, complete = false) {
+    const { result } = renderHook(() => {
+      const [snapshot, setSnapshot] = useState(complete ? { torrents: rows, total: 5, hasMore: false } : page)
+      const { selection, dispatch, publishSummary } = useTorrentSelectionContext()
+      const { reconcileSelection, verifySingle } = useTorrentSelectionMembership(view, false)
+      const listFacts = useMemo(() => ({ ...LIST_FACTS, verifySingle }), [verifySingle])
+      const actionTarget = useMemo(() => buildActionTarget(selection, {
+        ...view, columnFilters: null, isCrossInstance: false,
+      }, { loaded: snapshot.torrents, ticked: [], totalCount: snapshot.total }), [selection, snapshot])
+      useTorrentTableNotifications({
+        ...snapshot, instanceId: INSTANCE_ID, totalCount: 5, onSelectionChange: publishSummary, listFacts, actionTarget,
+        totalSize: 0, excludedSize: 0, isLoading: false, supportsTrackerHealth: false, allowSubcategories: false,
+      })
+      const update = (data = snapshot) => {
+        setSnapshot(data)
+        reconcileSelection(data)
+      }
+      return { ...useBulkActions(), dispatch, actionTarget, update }
+    }, { wrapper: makeHarness().wrapper })
+    act(() => {
+      result.current.dispatch({ type: "selectAll" })
+      result.current.dispatch({ type: "tick", checked: false, keys: rows.filter(row => row !== keep).map(row => row.hash) })
+    })
+    act(() => result.current.update())
+    return result
+  }
+
+  it("asks before Recheck when an off-page replacement leaves the same page and total", async () => {
+    const action = "recheck"
+    mockedApi.getTorrents.mockResolvedValueOnce({ torrents: [c, d, e], total: 3 })
+      .mockResolvedValue({ torrents: [d, e], total: 2 })
+    const result = renderPage()
+    await flush()
+    await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+    act(() => result.current.update())
+    expect(result.current.actionTarget.count).toBe(1)
+    act(() => result.current.pick(`torrent.${action}`))
+    await flush()
+    expect(mockedApi.bulkAction).not.toHaveBeenCalled()
+    expect(result.current.actionTarget.count).toBe(2)
+    expect(alertTitle()).toBe(`${action}Dialog.title/2`)
+    act(() => result.current.update())
+    expect(mockedApi.getTorrents).toHaveBeenCalledTimes(2)
+    clickButton(`${action}Dialog.confirm`)
+    await flush()
+    expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action, selectAll: true, excludeHashes: excluded })]])
+    expect(mockedApi.bulkAction.mock.calls[0][1].requireSingle).toBeFalsy()
+  })
+
+  it("keeps a verified off-page single through an unrelated speed update", async () => {
+    const answer = { torrents: [d, e], total: 2 }
+    let finish!: (response: TorrentResponse) => void
+    mockedApi.getTorrents.mockResolvedValueOnce(answer).mockReturnValueOnce(new Promise(done => { finish = done }))
+    const result = renderPage(c)
+    await flush()
+    act(() => result.current.pick("torrent.reannounce"))
+    act(() => result.current.update({ ...page, torrents: [{ ...a, upspeed: 123 }, b] }))
+    finish(answer)
+    await flush()
+    expect(alertTitle()).toBeNull()
+    expect(mockedApi.bulkAction.mock.calls[0]?.[1]).toMatchObject({
+      action: "reannounce", requireSingle: true, selectAll: true, excludeHashes: [a.hash, b.hash, d.hash, e.hash],
+    })
+  })
+
+  it("uses a complete list without another read", async () => {
+    const result = renderPage(a, true)
+    act(() => result.current.pick("torrent.recheck"))
+    await flush()
+    expect(mockedApi.getTorrents).not.toHaveBeenCalled()
+    expect(mockedApi.bulkAction.mock.calls[0][1]).toMatchObject({ action: "recheck", requireSingle: true, selectAll: true })
+  })
+
+  it.each(["scope", "tick", "error", "stale", "timeout", "replacement"])("does not run after an invalid verification (%s)", async reason => {
+    const answer = { torrents: [c, d, e], total: 3 }
+    mockedApi.getTorrents.mockResolvedValueOnce(answer).mockResolvedValue({ torrents: [b, d, e], total: 3 })
+    const result = renderPage()
+    await flush()
+    let finish!: (response: TorrentResponse) => void
+    if (reason === "error") mockedApi.getTorrents.mockRejectedValueOnce(new Error("offline"))
+    else mockedApi.getTorrents.mockReturnValueOnce(new Promise(done => { finish = done }))
+    act(() => result.current.pick("torrent.recheck"))
+    if (reason === "scope") act(() => result.current.dispatch({ type: "scope", scope: "changed" }))
+    if (reason === "tick") act(() => result.current.dispatch({ type: "tick", keys: [b.hash], checked: true }))
+    if (reason === "timeout") act(() => vi.advanceTimersByTime(10000))
+    if (reason === "replacement") act(() => result.current.update({ ...page, torrents: [a, c] }))
+    if (reason !== "error") finish(reason === "stale" ? { ...answer, cacheMetadata: { isStale: true, source: "cache", age: 10 } } : answer)
+    await flush()
+    expect(mockedApi.bulkAction).not.toHaveBeenCalled()
+    expect(alertTitle()).toBeNull()
+    expect(mockedToast.error).toHaveBeenCalledTimes(reason === "scope" || reason === "tick" ? 0 : 1)
   })
 })
 

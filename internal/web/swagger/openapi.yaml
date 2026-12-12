@@ -2708,6 +2708,9 @@ paths:
                 selectAll:
                   type: boolean
                   description: Apply the action to all torrents matching the provided filters.
+                requireSingle:
+                  type: boolean
+                  description: Reject a selection that resolves to more than one torrent before any action runs.
                 filters:
                   type: object
                   description: Filter criteria used when selectAll is true.
@@ -2838,7 +2841,7 @@ paths:
         '400':
           description: The request is not valid, for example scheduleDelete with neither seedingTimeSeconds nor ratio, or with a value of 0 or less.
         '409':
-          description: A Transfer or a Share holds the torrent. The message says why.
+          description: A Transfer or a Share holds the torrent, or requireSingle is true and more than one torrent matches.
         '503':
           description: qui cannot check whether a Transfer or a Share holds the torrent.
 

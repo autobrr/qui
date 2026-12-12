@@ -1044,6 +1044,7 @@ type BulkActionRequest struct {
 	Comment                  string                     `json:"comment,omitempty"`
 	Category                 string                     `json:"category,omitempty"`
 	Enable                   bool                       `json:"enable,omitempty"`
+	RequireSingle            bool                       `json:"requireSingle,omitzero"`
 	SelectAll                bool                       `json:"selectAll,omitempty"`
 	InstanceIDs              []int                      `json:"instanceIds,omitempty"`
 	Filters                  *qbittorrent.FilterOptions `json:"filters,omitempty"`
@@ -1345,6 +1346,11 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 		targetInstanceIDs = append(targetInstanceIDs, targetInstanceID)
 	}
 	slices.Sort(targetInstanceIDs)
+
+	if req.RequireSingle && (len(targetInstanceIDs) != 1 || len(targetsByInstance[targetInstanceIDs[0]]) != 1) {
+		RespondError(w, http.StatusConflict, "The selection changed. Select one torrent or confirm the bulk action.")
+		return
+	}
 
 	actor, release, ok := h.lockBulkAction(w, r, req, targetInstanceIDs, targetsByInstance)
 	if !ok {

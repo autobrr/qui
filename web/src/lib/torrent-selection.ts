@@ -111,13 +111,13 @@ export function selectionReducer(state: TorrentSelectionState, event: TorrentSel
         ? { ...event.selection, rangeRun: null }
         : state
     case "membership": {
-      if (event.selection !== state) return state
       const { absent } = event
       if (state.isAllSelected) {
+        if (!event.selection.isAllSelected || event.selection.scope !== state.scope || event.selection.excluded !== state.excluded) return state
         if (absent.size === state.absentExclusions.size && [...absent].every(key => state.absentExclusions.has(key))) return state
         return { ...state, absentExclusions: absent }
       }
-      if (!absent.size) return state
+      if (event.selection !== state || !absent.size) return state
       return { ...state, selected: withKeys(state.selected, [...absent], false), rangeRun: null }
     }
     case "scope":

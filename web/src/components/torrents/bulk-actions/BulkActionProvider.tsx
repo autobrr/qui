@@ -65,10 +65,8 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
   const published = useTorrentSelectionSummary()
   const [dialog, dispatch] = useReducer(bulkDialogReducer, CLOSED_DIALOG)
 
+  const checking = useRef<AbortController | null>(null)
   const publishedRef = useRef(published)
-  useLayoutEffect(() => {
-    publishedRef.current = published
-  }, [published])
 
   if (!published?.actionTarget.count && dialog !== CLOSED_DIALOG) {
     dispatch({ type: "close" })
@@ -122,8 +120,13 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
   const { exportTorrents, isExporting } = useTorrentExporter({ instanceId })
   const exportRef = useRef(exportTorrents)
   useLayoutEffect(() => {
+    publishedRef.current = published
     exportRef.current = exportTorrents
-  }, [exportTorrents])
+  }, [published, exportTorrents])
+  useLayoutEffect(() => () => {
+    checking.current?.abort()
+    checking.current = null
+  }, [selection, instanceId, listFacts?.isSwitching])
   const {
     deleteFiles,
     setDeleteFiles,
@@ -175,7 +178,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
       }
       toast.error(getActionErrorMessage(t, request.body.action, failedActionCount(request.body)), {
         description: error.message || t("actionToasts.unexpectedError"),
-        action: tryAgainAction(t, () => mutate(request)),
+        action: request.body.requireSingle ? undefined : tryAgainAction(t, () => mutate(request)),
       })
     },
     onSettled: (_data, _error, { body, editTargets }) => {
@@ -249,6 +252,8 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
   const pick = useCallback((pick: BulkActionPick) => {
     const target = publishedRef.current
     if (!target || target.listFacts.isSwitching) return
+    checking.current?.abort()
+    checking.current = null
     const outcome = resolvePick(pick, target.actionTarget.count)
     if (!outcome) return
     if (outcome.kind === "open") {
@@ -257,10 +262,21 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
       void exportRef.current(target.actionTarget, target.listFacts.sortField, target.listFacts.sortOrder)
     } else if (outcome.kind === "cancelScheduledDelete") {
       cancelScheduledDelete()
+    } else if (target.actionTarget.kind === "selectAll" && (outcome.pick.action === "recheck" || outcome.pick.action === "reannounce")) {
+      const action = outcome.pick.action
+      const controller = new AbortController()
+      checking.current = controller
+      void Promise.resolve(target.listFacts.verifySingle?.(controller)).then(count => {
+        if (checking.current !== controller) return
+        checking.current = null
+        if (!count) toast.error(getActionErrorMessage(t, action, 1))
+        else if (count > 1) dispatch({ type: "open", dialog: { name: action } })
+        else send({ action, requireSingle: true })
+      })
     } else {
       send(outcome.pick)
     }
-  }, [send, cancelScheduledDelete])
+  }, [send, cancelScheduledDelete, t])
 
   const warm = useCallback((action: BulkWarmAction) => {
     const target = publishedRef.current

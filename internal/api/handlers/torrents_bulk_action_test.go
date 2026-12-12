@@ -322,10 +322,17 @@ func TestBulkAction_SelectAllExcludesHybridByV1Hash(t *testing.T) {
 	})})
 
 	handler := NewTorrentsHandler(qbittorrent.NewSyncManager(clientPool, nil), nil, instanceStore, nil)
+	conflict := httptest.NewRecorder()
+	handler.BulkAction(conflict, newTorrentFieldRequest(t, allInstancesID, map[string]any{
+		"action": "recheck", "selectAll": true, "instanceIds": []int{instance.ID}, "requireSingle": true,
+	}))
+	require.Equal(t, http.StatusConflict, conflict.Code, conflict.Body.String())
+
 	req := newTorrentFieldRequest(t, allInstancesID, map[string]any{
 		"action":        "recheck",
 		"selectAll":     true,
 		"instanceIds":   []int{instance.ID},
+		"requireSingle": true,
 		"excludeHashes": []string{"EEE0000000000000000000000000000000000000"},
 	})
 

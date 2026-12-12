@@ -314,7 +314,7 @@ export function useTorrentsList(
   const listQuery = useMemo(() => torrentListQueryOptions(view, currentPage), [view, currentPage])
   const listQueryKey = listQuery.queryKey
 
-  const { reconcileSelection, cancel: cancelMembershipCheck } = useTorrentSelectionMembership(view, useCrossInstanceEndpoint)
+  const { reconcileSelection, verifySingle, cancel: cancelMembershipCheck } = useTorrentSelectionMembership(view, useCrossInstanceEndpoint)
 
   const handleStreamPayload = useCallback(
     (payload: TorrentStreamPayload) => {
@@ -703,6 +703,7 @@ export function useTorrentsList(
 
   return {
     torrents: edited.rows,
+    verifySingle,
     totalCount: Math.max(0, (showsPreviousScope ? previousScope.total : effectiveTotalCount) - edited.removed),
     showsPreviousScope,
     stats,

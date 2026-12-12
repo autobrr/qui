@@ -1369,6 +1369,7 @@ class ApiClient {
       tags?: string
       comment?: string
       enable?: boolean
+      requireSingle?: boolean
       selectAll?: boolean
       filters?: TorrentFilters
       search?: string
