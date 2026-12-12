@@ -114,8 +114,8 @@ The create and edit dialogs in **Settings → API keys** include a **Template** 
 | [dashbrr](https://github.com/autobrr/dashbrr) (0.5.0 or later) | `Instances: read` | Allowed |
 | [Homepage](https://gethomepage.dev/widgets/services/qui/) qui widget | `Torrents: read` | Only with `instance` set |
 | Sonarr, Radarr, Lidarr, Readarr ([Dir Scan webhook](../features/cross-seed/dir-scan.md) only) | `Dir Scan: run` | Not allowed |
-| [qui-extension](https://github.com/s0up4200/qui-extension) | `Instances: read`, `Torrents: write` | Allowed |
-| [qui-extension](https://github.com/s0up4200/qui-extension) with cross-seed (manual match and season-pack assembly) | `Instances: read`, `Torrents: write`, `Cross-seed: write` | Not allowed |
+| [qui-extension](https://github.com/autobrr/qui-extension) | `Instances: read`, `Torrents: write` | Allowed |
+| [qui-extension](https://github.com/autobrr/qui-extension) with cross-seed (manual match and season-pack assembly) | `Instances: read`, `Torrents: write`, `Cross-seed: write` | Not allowed |
 | [Season packs](../features/cross-seed/season-packs.md), run list | `Cross-seed: read` | Not allowed |
 | [External programs](../features/external-programs.md), run a program | `External programs: run` | Allowed |
 
