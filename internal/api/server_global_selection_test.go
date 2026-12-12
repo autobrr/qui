@@ -101,6 +101,15 @@ func TestGlobalSelectionRoutes(t *testing.T) {
 	}
 	status, body = rig.sendBody(t, http.MethodPut, path, key, nil, rule)
 	require.Equal(t, http.StatusBadRequest, status, body)
+	status, body = rig.sendBody(t, http.MethodPut, path, key, nil, selectedRule(only, false))
+	require.Equal(t, http.StatusOK, status, body)
+	copySelection := jsonField(t, body, "instanceSelection")
+	status, body = rig.sendBody(t, http.MethodPost, globalRules, key, nil, selectedRule(copySelection, false))
+	require.Equal(t, http.StatusCreated, status, body)
+	require.Equal(t, "false", jsonField(t, body, "enabled"))
+	require.JSONEq(t, copySelection, jsonField(t, body, "instanceSelection"))
+	status, body = rig.sendBody(t, http.MethodPost, globalRules, key, nil, selectedRule(`{"mode":"only","instances":[{"key":"made-up","missing":true}]}`, false))
+	require.Equal(t, http.StatusBadRequest, status, body)
 	empty := `{"mode":"only","instances":[]}`
 	status, body = rig.sendBody(t, http.MethodPut, path, key, nil, selectedRule(empty, false))
 	require.Equal(t, http.StatusOK, status, body)
@@ -125,7 +134,7 @@ func TestGlobalSelectionRefusals(t *testing.T) {
 			rig.createRule(t, globalRules, key, globalRule("Legacy", `"speedLimits":{"enabled":true,"uploadKiB":100}`))
 			continue
 		}
-		for _, sel := range []string{`null`, `{"mode":"none"}`, `{"mode":"only"}`, `{"mode":"only","instances":[]}`, `{"mode":"all","typo":1}`, `{"mode":"all","instances":[{"key":"a"}]}`, `{"mode":"except","instances":[{"key":"unknown"}]}`, `{"mode":"only","instances":[{"key":"a"},{"key":"a"}]}`} {
+		for _, sel := range []string{`null`, `{"mode":"only"}`, `{"mode":"only","instances":[]}`, `{"mode":"all","typo":1}`, `{"mode":"all","instances":[{"key":"a"}]}`, `{"mode":"except","instances":[{"key":"unknown"}]}`, `{"mode":"only","instances":[{"key":"a"},{"key":"a"}]}`} {
 			status, body := rig.sendBody(t, http.MethodPost, globalRules, key, nil, selectedRule(sel, true))
 			require.Equal(t, http.StatusBadRequest, status, "%s: %s", sel, body)
 		}

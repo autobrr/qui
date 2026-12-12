@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"uuid"
@@ -739,15 +740,18 @@ func (s *InstanceStore) UpdateOrder(ctx context.Context, instanceIDs []int) erro
 		return fmt.Errorf("partial reordering not allowed: expected %d instances, got %d", totalInstances, len(instanceIDs))
 	}
 
-	seen := make(map[int]struct{}, len(instanceIDs))
-	updateQuery := `UPDATE instances SET sort_order = ? WHERE id = ?`
+	positions := make(map[int]int, len(instanceIDs))
 	for order, id := range instanceIDs {
-		if _, exists := seen[id]; exists {
+		if _, exists := positions[id]; exists {
 			return fmt.Errorf("duplicate instance id %d in reorder payload", id)
 		}
-		seen[id] = struct{}{}
+		positions[id] = order
+	}
 
-		result, err := tx.ExecContext(ctx, updateQuery, order, id)
+	ids := slices.Clone(instanceIDs)
+	slices.Sort(ids)
+	for _, id := range ids {
+		result, err := tx.ExecContext(ctx, "UPDATE instances SET sort_order = ? WHERE id = ?", positions[id], id)
 		if err != nil {
 			return err
 		}

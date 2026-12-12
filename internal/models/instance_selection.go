@@ -151,7 +151,7 @@ func rememberDeletedInstance(ctx context.Context, tx dbinterface.TxQuerier, id i
 		FROM automations a
 		JOIN instances i ON i.id = ?
 		JOIN string_pool n ON n.id = i.name_id
-		WHERE a.instance_selection IS NOT NULL AND i.selection_key IS NOT NULL
+		WHERE (a.instance_selection IS NOT NULL OR a.instance_id = i.id) AND i.selection_key IS NOT NULL
 		ORDER BY a.id`
 	if dbinterface.DialectOf(tx) == "postgres" {
 		if _, err := tx.ExecContext(ctx, "SELECT id FROM instances WHERE id = ? FOR NO KEY UPDATE", id); err != nil {

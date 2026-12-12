@@ -78,6 +78,12 @@ func (s *Service) ResolveSelection(ctx context.Context, rule, stored *models.Aut
 	if err != nil {
 		return err
 	}
+	if stored == nil && !rule.Enabled {
+		stored, err = s.sourceOfSelectionCopy(ctx, *selection)
+		if err != nil {
+			return err
+		}
+	}
 	current := instanceNames(instances)
 	previous := make(map[string]string)
 	if stored != nil {
@@ -100,6 +106,25 @@ func (s *Service) ResolveSelection(ctx context.Context, rule, stored *models.Aut
 		return ruleError("Select an instance before enabling the Global rule")
 	}
 	return nil
+}
+
+func (s *Service) sourceOfSelectionCopy(ctx context.Context, selection models.InstanceSelection) (*models.Automation, error) {
+	if !slices.ContainsFunc(selection.Instances, func(ref models.InstanceReference) bool { return ref.Missing }) {
+		return nil, nil
+	}
+	rules, err := s.ruleStore.List(ctx, models.GlobalRuleOwner())
+	if err != nil {
+		return nil, err
+	}
+	for _, source := range rules {
+		original := source.InstanceSelection
+		if original.Mode == selection.Mode && slices.EqualFunc(original.Instances, selection.Instances, func(a, b models.InstanceReference) bool {
+			return a.Key == b.Key && a.Missing == b.Missing
+		}) {
+			return source, nil
+		}
+	}
+	return nil, nil
 }
 
 func instanceNames(instances []*models.Instance) map[string]string {
