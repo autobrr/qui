@@ -110,6 +110,42 @@ func (s InstanceSelection) Value() (driver.Value, error) {
 	return string(data), err
 }
 
+var ErrSelectionChanged = errors.New("instance selection changed")
+
+func (s InstanceSelection) checkSave(ctx context.Context, tx dbinterface.TxQuerier, enabled, writingSelection bool) error {
+	query := "SELECT selection_key FROM instances WHERE selection_key IS NOT NULL ORDER BY id"
+	if writingSelection && dbinterface.DialectOf(tx) == "postgres" {
+		query += " FOR SHARE"
+	}
+	rows, err := tx.QueryContext(ctx, query)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	current := make(map[string]bool)
+	selected := false
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return err
+		}
+		current[key] = true
+		selected = selected || s.Includes(key)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if enabled && !selected {
+		return ErrSelectionChanged
+	}
+	for _, ref := range s.Instances {
+		if current[ref.Key] == ref.Missing {
+			return ErrSelectionChanged
+		}
+	}
+	return nil
+}
+
 func rememberDeletedInstance(ctx context.Context, tx dbinterface.TxQuerier, id int) error {
 	query := `SELECT a.id, a.instance_selection, i.selection_key, n.value
 		FROM automations a
@@ -118,6 +154,9 @@ func rememberDeletedInstance(ctx context.Context, tx dbinterface.TxQuerier, id i
 		WHERE a.instance_selection IS NOT NULL AND i.selection_key IS NOT NULL
 		ORDER BY a.id`
 	if dbinterface.DialectOf(tx) == "postgres" {
+		if _, err := tx.ExecContext(ctx, "SELECT id FROM instances WHERE id = ? FOR NO KEY UPDATE", id); err != nil {
+			return err
+		}
 		query += " FOR UPDATE OF a"
 	}
 	rows, err := tx.QueryContext(ctx, query, id)

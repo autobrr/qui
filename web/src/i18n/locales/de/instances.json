@@ -517,6 +517,7 @@
         "runSummary": "Auf {{ran}} von {{total}} Instanzen gelaufen.",
         "close": "Schließen",
         "runStatus": {
+          "excluded": "Ausgeschlossen",
           "ran": "Gelaufen",
           "busy": "Beschäftigt",
           "failed": "Fehlgeschlagen",

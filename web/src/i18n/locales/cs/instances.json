@@ -522,6 +522,7 @@
         "runSummary": "Proběhl na {{ran}} z {{total}} instancí.",
         "close": "Zavřít",
         "runStatus": {
+          "excluded": "Vynecháno z výběru",
           "ran": "Proběhl",
           "busy": "Zaneprázdněno",
           "failed": "Selhal",

@@ -73,6 +73,9 @@ func TestStoredSelectionSurvivesRestartWithFeatureOff(t *testing.T) {
 	rig.tick(0)
 	require.Equal(t, []string{limitOf(50)}, rig.written(0, "torrents/setUploadLimit", "limit"))
 	rig.svc.cfg.InstanceSelection = true
+	selected, err := rig.svc.rulesOfInstance(t.Context(), &models.Instance{ID: rig.instances[0]})
+	require.NoError(t, err)
+	require.Len(t, selected, 2)
 	rig.run(1)
 	require.Equal(t, []string{limitOf(50)}, rig.written(1, "torrents/setUploadLimit", "limit"))
 	_, err = rig.svc.ApplyRuleNow(t.Context(), rig.instances[1], stored)
@@ -91,6 +94,8 @@ func TestGlobalSelectionPrecedesCompatibilityAndPreview(t *testing.T) {
 	rule.InstanceSelection = models.InstanceSelection{Mode: models.SelectOnly, Instances: []models.InstanceReference{{Key: instances[0].SelectionKey}, {Key: "gone"}}}
 	skips, err := rig.svc.WhereRulesCannotRun(t.Context(), []*models.Automation{rule})
 	require.NoError(t, err)
+	require.Equal(t, instances[0].Name, rule.InstanceSelection.Instances[0].Name)
+	require.True(t, rule.InstanceSelection.Instances[1].Missing)
 	require.Len(t, skips[0], 2)
 	require.False(t, skips[0][0].Excluded)
 	require.NotEmpty(t, skips[0][0].Requires)

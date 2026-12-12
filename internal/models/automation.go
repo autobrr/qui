@@ -10,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -426,8 +428,22 @@ func (s *AutomationStore) Create(ctx context.Context, automation *Automation) (*
 		}
 		sortingConfigJSON = sql.NullString{String: string(data), Valid: true}
 	}
+	insert := s.db.QueryRowContext
+	var tx dbinterface.TxQuerier
+	if automation.InstanceSelection.Restricted() {
+		var err error
+		tx, err = s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = tx.Rollback() }()
+		if err := automation.InstanceSelection.checkSave(ctx, tx, automation.Enabled, true); err != nil {
+			return nil, err
+		}
+		insert = tx.QueryRowContext
+	}
 	var id int
-	err = s.db.QueryRowContext(ctx, `
+	err = insert(ctx, `
 		INSERT INTO automations
 			(instance_id, instance_selection, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config)
 		VALUES
@@ -438,6 +454,11 @@ func (s *AutomationStore) Create(ctx context.Context, automation *Automation) (*
 		return nil, err
 	}
 
+	if tx != nil {
+		if err := tx.Commit(); err != nil {
+			return nil, err
+		}
+	}
 	return s.Get(ctx, automation.Owner, id)
 }
 
@@ -498,6 +519,11 @@ func (s *AutomationStore) Update(ctx context.Context, automation *Automation) (*
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if automation.InstanceSelection.Restricted() {
+		if err := automation.InstanceSelection.checkSave(ctx, tx, automation.Enabled, true); err != nil {
+			return nil, err
+		}
+	}
 	ownerClause, ownerArgs := automation.Owner.where()
 	var savedSelection InstanceSelection
 	err = tx.QueryRowContext(ctx, `
@@ -508,6 +534,11 @@ func (s *AutomationStore) Update(ctx context.Context, automation *Automation) (*
 		append([]any{automation.Name, automation.TrackerPattern, string(conditionsJSON), boolToInt(automation.Enabled), boolToInt(automation.DryRun), boolToInt(automation.Notify), automation.SortOrder, intervalSeconds, freeSpaceSourceJSON, sortingConfigJSON, boolToInt(automation.InstanceSelection.Mode != ""), automation.InstanceSelection, automation.ID}, ownerArgs...)...).Scan(storedSelection{&automation.ID, &savedSelection})
 	if err != nil {
 		return nil, err
+	}
+	if automation.InstanceSelection.Mode == "" && automation.Enabled && savedSelection.Restricted() {
+		if err := savedSelection.checkSave(ctx, tx, true, false); err != nil {
+			return nil, err
+		}
 	}
 	if !automation.KeepsPendingDeletes() {
 		err = removeRulePendingDeletes(ctx, tx, automation.ID)
@@ -544,8 +575,12 @@ func (s *AutomationStore) Reorder(ctx context.Context, owner RuleOwner, orderedI
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	positions := make(map[int]int, len(orderedIDs))
 	for idx, id := range orderedIDs {
-		if _, err := tx.ExecContext(ctx, `UPDATE automations SET sort_order = ? WHERE id = ? AND `+ownerClause, append([]any{idx + 1, id}, ownerArgs...)...); err != nil {
+		positions[id] = idx + 1
+	}
+	for _, id := range slices.Sorted(maps.Keys(positions)) {
+		if _, err := tx.ExecContext(ctx, `UPDATE automations SET sort_order = ? WHERE id = ? AND `+ownerClause, append([]any{positions[id], id}, ownerArgs...)...); err != nil {
 			return err
 		}
 	}

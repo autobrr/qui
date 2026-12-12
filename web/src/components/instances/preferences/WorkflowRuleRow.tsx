@@ -185,11 +185,11 @@ function WillNotRunBadge({ skips }: { skips: GlobalRuleSkip[] }) {
             : t("preferences.workflowsOverview.global.willNotRunOn", { instances })}
         </Badge>
       </TooltipTrigger>
-      <TooltipContent className="max-w-[320px]">
+      <TooltipContent side={skips.every(skip => skip.excluded) ? "bottom" : "top"} className="max-w-[320px]">
         <ul className="space-y-1">
           {skips.map(skip => (
             <li key={`${skip.instanceId}:${skip.field}`}>
-              {t("preferences.workflowsOverview.global.willNotRunReason", { instance: skip.instanceName, reason: getRuleSkipReason(skip, t) })}
+              {t("preferences.workflowsOverview.global.willNotRunReason", { instance: skip.instanceName, reason: skip.excluded ? t("preferences.workflowsOverview.global.runStatus.excluded") : getRuleSkipReason(skip, t) })}
             </li>
           ))}
         </ul>

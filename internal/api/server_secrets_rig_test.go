@@ -241,7 +241,7 @@ func newSecretsRig(t *testing.T, setup ...func(*Dependencies)) *secretsRig {
 	deps.OrphanScanStore = models.NewOrphanScanStore(db)
 	deps.OrphanScanService = orphanscan.NewService(orphanscan.DefaultConfig(), deps.InstanceStore, deps.OrphanScanStore, deps.SyncManager, nil, deps.BackendPool)
 	deps.AutomationActivityStore = models.NewAutomationActivityStore(db)
-	deps.AutomationService = automations.NewService(automations.Config{ApplyTimeout: automations.DefaultConfig().ApplyTimeout}, deps.InstanceStore, deps.AutomationStore, deps.AutomationActivityStore,
+	deps.AutomationService = automations.NewService(automations.Config{ApplyTimeout: automations.DefaultConfig().ApplyTimeout, InstanceSelection: deps.Experimental.Enabled(experimental.GlobalRuleInstances)}, deps.InstanceStore, deps.AutomationStore, deps.AutomationActivityStore,
 		deps.TrackerCustomizationStore, deps.SyncManager, nil, nil, nil, deps.BackendPool)
 
 	basicUser := "basic"

@@ -1661,6 +1661,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
 
     return {
       name: input.name,
+      instanceSelection: rule?.instanceSelection,
       trackerPattern,
       enabled: input.enabled,
       dryRun: input.dryRun,
@@ -1671,7 +1672,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
       freeSpaceSource,
       sortingConfig,
     }
-  }, [])
+  }, [rule?.instanceSelection])
 
   const isDeleteRule = formState.deleteEnabled
   const isCategoryRule = formState.categoryEnabled

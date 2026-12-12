@@ -39,6 +39,7 @@ func parseRule(raw jsontext.Value) (ruleBody, error) {
 	if body == nil {
 		return nil, errRuleNotObject
 	}
+	delete(body, "willNotRunOn")
 	return body, nil
 }
 
@@ -109,11 +110,16 @@ var dryRunAutomationTool = namedTool{
 }
 
 func dryRunAutomation(ctx context.Context, c toolCaller, in dryRunAutomationInput) (dryRunAutomationOutput, error) {
-	if _, err := parseRule(in.Rule); err != nil {
+	body, err := parseRule(in.Rule)
+	if err != nil {
 		return dryRunAutomationOutput{}, err
 	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return dryRunAutomationOutput{}, fmt.Errorf("rule: %w", err)
+	}
 	var run apiDryRun
-	route, req := draftRequest(in.InstanceID, in.Global, routeDryRunAutomation, routeDryRunGlobalAutomation, in.Rule)
+	route, req := draftRequest(in.InstanceID, in.Global, routeDryRunAutomation, routeDryRunGlobalAutomation, raw)
 	if err := c.run(ctx, c.operation(route), req, &run); err != nil {
 		return dryRunAutomationOutput{}, err
 	}
@@ -189,7 +195,6 @@ func storedRule(ctx context.Context, c toolCaller, owner ruleOwner, ruleID int) 
 		if err != nil {
 			return nil, false, err
 		}
-		delete(body, "willNotRunOn")
 		return body, state.Enabled && !state.DryRun, nil
 	}
 	return nil, false, fmt.Errorf("%s has no rule %d; list_automations lists its rules", owner.name, ruleID)

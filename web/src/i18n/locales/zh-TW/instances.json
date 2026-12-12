@@ -516,6 +516,7 @@
         "runSummary": "已在 {{total}} 個執行個體中的 {{ran}} 個上執行。",
         "close": "關閉",
         "runStatus": {
+          "excluded": "已排除",
           "ran": "已執行",
           "busy": "忙碌",
           "failed": "失敗",

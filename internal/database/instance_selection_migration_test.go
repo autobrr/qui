@@ -30,6 +30,14 @@ func TestInstanceSelectionMigrationPostgresIntegration(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, conn.Close()) })
 	checkInstanceSelectionMigration(ctx, t, conn, postgresMigrationsFS, "postgres_migrations/151_add_instance_selection.sql")
+	_, err = conn.ExecContext(ctx, "INSERT INTO instances (id) VALUES (3), (4); INSERT INTO instances (id, selection_key) VALUES (5, 'original')")
+	require.NoError(t, err)
+	var imported int
+	require.NoError(t, conn.QueryRowContext(ctx, "SELECT COUNT(DISTINCT selection_key) FROM instances WHERE selection_key <> ''").Scan(&imported))
+	require.Equal(t, 5, imported)
+	var key string
+	require.NoError(t, conn.QueryRowContext(ctx, "SELECT selection_key FROM instances WHERE id = 5").Scan(&key))
+	require.Equal(t, "original", key)
 }
 
 func checkInstanceSelectionMigration(ctx context.Context, t *testing.T, conn *sql.DB, fsys fs.ReadFileFS, migration string) {

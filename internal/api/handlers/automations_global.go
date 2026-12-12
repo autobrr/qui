@@ -53,6 +53,10 @@ func (h *AutomationHandler) CreateGlobal(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	rule, err := h.store.Create(r.Context(), payload.toModel(models.GlobalRuleOwner(), 0))
+	if errors.Is(err, models.ErrSelectionChanged) {
+		RespondError(w, http.StatusBadRequest, "Instance selection changed. Reload the Global rule and try again.")
+		return
+	}
 	if err != nil {
 		log.Error().Err(err).Msg("failed to create Global automation")
 		RespondError(w, http.StatusInternalServerError, "Failed to create automation")
@@ -82,6 +86,10 @@ func (h *AutomationHandler) UpdateGlobal(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	rule, err := h.store.Update(r.Context(), payload.toModel(models.GlobalRuleOwner(), ruleID))
+	if errors.Is(err, models.ErrSelectionChanged) {
+		RespondError(w, http.StatusBadRequest, "Instance selection changed. Reload the Global rule and try again.")
+		return
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		RespondError(w, http.StatusNotFound, "Automation not found")
 		return

@@ -51,18 +51,19 @@ var getAutomationReferenceTool = namedTool{
 }
 
 type automationRule struct {
-	ID              int            `json:"id"`
-	Name            string         `json:"name"`
-	TrackerPattern  string         `json:"trackerPattern"`
-	Enabled         bool           `json:"enabled"`
-	DryRun          bool           `json:"dryRun" jsonschema:"when true, the rule only records what it would do"`
-	Notify          bool           `json:"notify"`
-	SortOrder       int            `json:"sortOrder"`
-	IntervalSeconds *int           `json:"intervalSeconds,omitempty"`
-	Conditions      jsontext.Value `json:"conditions" jsonschema:"the actions of the rule, each with its condition, as get_automation_reference describes them"`
-	FreeSpaceSource jsontext.Value `json:"freeSpaceSource,omitempty"`
-	SortingConfig   jsontext.Value `json:"sortingConfig,omitempty"`
-	WillNotRunOn    []instanceSkip `json:"willNotRunOn,omitempty" jsonschema:"for a Global rule, each instance where it does not run, and why"`
+	InstanceSelection jsontext.Value `json:"instanceSelection,omitempty"`
+	ID                int            `json:"id"`
+	Name              string         `json:"name"`
+	TrackerPattern    string         `json:"trackerPattern"`
+	Enabled           bool           `json:"enabled"`
+	DryRun            bool           `json:"dryRun" jsonschema:"when true, the rule only records what it would do"`
+	Notify            bool           `json:"notify"`
+	SortOrder         int            `json:"sortOrder"`
+	IntervalSeconds   *int           `json:"intervalSeconds,omitempty"`
+	Conditions        jsontext.Value `json:"conditions" jsonschema:"the actions of the rule, each with its condition, as get_automation_reference describes them"`
+	FreeSpaceSource   jsontext.Value `json:"freeSpaceSource,omitempty"`
+	SortingConfig     jsontext.Value `json:"sortingConfig,omitempty"`
+	WillNotRunOn      []instanceSkip `json:"willNotRunOn,omitempty" jsonschema:"for a Global rule, each instance where it does not run, and why"`
 }
 
 type listAutomationsOutput struct {
