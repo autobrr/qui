@@ -5,17 +5,15 @@
 
 import type { CommandOwner } from "@/lib/shortcuts/commands"
 import { registerCommandOwner, type OwnerHandlers } from "@/lib/shortcuts/listener"
-import { useEffect, useEffectEvent } from "react"
+import { useLayoutEffect } from "react"
 
 export function useCommandOwner<O extends CommandOwner>(
   owner: O,
   handlers: OwnerHandlers<O>,
   active = true
 ): void {
-  const getHandlers = useEffectEvent(() => handlers)
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!active) return
-    return registerCommandOwner(owner, getHandlers)
-  }, [owner, active])
+    return registerCommandOwner(owner, handlers)
+  }, [owner, active, handlers])
 }

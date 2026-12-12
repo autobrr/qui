@@ -4,7 +4,7 @@
  */
 
 import { isMac } from "@/lib/keyboard"
-import type { CommandOwner, OwnerCommandId } from "./commands"
+import type { CommandId, CommandOwner, OwnerCommandId } from "./commands"
 import type { Platform } from "./press"
 import {
   resolveShortcutAction,
@@ -68,6 +68,8 @@ type HandlerGetter = () => CommandHandler | undefined
 
 const registeredOwners = new Map<CommandOwner, () => Readonly<Record<string, CommandHandler>>>()
 const commandHandlers = new Map<string, HandlerGetter>()
+const handlerListeners = new Set<() => void>()
+let handlersVersion = 0
 
 let recording = false
 
@@ -77,6 +79,23 @@ function rebuildCommandHandlers(): void {
     for (const id of Object.keys(getHandlers())) {
       commandHandlers.set(id, () => getHandlers()[id])
     }
+  }
+  handlersVersion += 1
+  for (const listener of handlerListeners) listener()
+}
+
+export function getCommandHandler(commandId: CommandId): CommandHandler | undefined {
+  return commandHandlers.get(commandId)?.()
+}
+
+export function getCommandHandlersVersion(): number {
+  return handlersVersion
+}
+
+export function subscribeCommandHandlers(listener: () => void): () => void {
+  handlerListeners.add(listener)
+  return () => {
+    handlerListeners.delete(listener)
   }
 }
 
@@ -106,6 +125,7 @@ export function setShortcutRecording(active: boolean): void {
 export function resetShortcutListenerForTests(): void {
   registeredOwners.clear()
   commandHandlers.clear()
+  handlerListeners.clear()
   recording = false
   resetEffectiveShortcutsForTests()
 }

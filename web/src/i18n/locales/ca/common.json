@@ -314,6 +314,8 @@
     "torrentMatches_one": "{{count}} torrent coincideix",
     "torrentMatches_other": "{{count}} torrents coincideixen",
     "noTorrentMatches": "Cap torrent coincideix",
+    "torrentCount_one": "{{count}} torrent",
+    "torrentCount_other": "{{count}} torrents",
     "searching": "S'està cercant...",
     "searchFailed": "La cerca de torrents ha fallat",
     "listFiltersApply": "S'apliquen els filtres de la llista",

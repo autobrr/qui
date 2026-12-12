@@ -4,6 +4,7 @@
  */
 
 import { InstanceMarkIcon } from "@/components/instances/marks/InstanceMarkIcon"
+import { useHandoff } from "@/components/kit/use-handoff"
 import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { ThemeThumbnail } from "@/components/themes/ThemeThumbnail"
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command"
@@ -12,6 +13,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { isMac, keyLabels, modShortcut } from "@/lib/keyboard"
+import type { TorrentActionCommandId } from "@/lib/shortcuts/commands"
+import { getCommandHandler } from "@/lib/shortcuts/listener"
 import { passwordManagerAttributes } from "@/lib/password-manager"
 import { Command as CommandPrimitive } from "cmdk"
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Search, X } from "lucide-react"
@@ -20,6 +23,7 @@ import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { findEntry, INITIAL_PALETTE_STATE, type PaletteEntry, type PaletteGroup, paletteKeyAction, paletteReducer, searchEntries } from "./palette"
 import { useDestinations } from "./useDestinations"
+import { useTorrentActions } from "./useTorrentActions"
 import { useTorrentResults } from "./useTorrentResults"
 import { useVisibleHeight } from "./useVisibleHeight"
 
@@ -40,12 +44,22 @@ function Hint({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+const RUNS_AT_ONCE: ReadonlySet<TorrentActionCommandId> = new Set(["torrent.copy-name", "torrent.copy-hash", "torrent.copy-full-path", "torrent.copy-magnet-link"])
+
+function runCommand(commandId: TorrentActionCommandId) {
+  const handler = getCommandHandler(commandId)
+  if (handler?.canRun()) handler.run()
+}
+
 export function CommandPaletteContent({ close, startText = "", openerRef }: { close: () => void; startText?: string; openerRef?: RefObject<HTMLElement | null> }) {
-  const { t } = useTranslation(["common", "torrents"])
+  const { t } = useTranslation(["common", "settings", "torrents"])
   const [state, dispatch] = useReducer(paletteReducer, { ...INITIAL_PALETTE_STATE, query: startText })
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const returnFocus = useReturnFocus(openerRef)
+  const handoff = useHandoff(open => {
+    if (!open) close()
+  })
   const idPrefix = useId()
   const touch = useMediaQuery("(pointer: coarse)")
   const visibleHeight = useVisibleHeight()
@@ -55,7 +69,8 @@ export function CommandPaletteContent({ close, startText = "", openerRef }: { cl
   const destinations = useDestinations(close)
   const parent = findEntry(destinations, state.parentId)
   const torrents = useTorrentResults(parent ? "" : query, close)
-  const scope = parent?.sections ?? destinations
+  const torrentActions = useTorrentActions()
+  const scope = parent?.sections ?? [...destinations, { id: "torrent-actions", label: t("settings:shortcuts.groups.torrentActions"), entries: torrentActions }]
   const searchFirst = touch && !torrents.noMatch ? torrents.entries.slice(0, 1) : []
   const groups: PaletteGroup[] = [
     { id: "torrent-search", entries: searchFirst },
@@ -75,7 +90,18 @@ export function CommandPaletteContent({ close, startText = "", openerRef }: { cl
     listRef.current?.scrollTo({ top: 0 })
     inputRef.current?.focus()
   }
-  const select = (entry: PaletteEntry) => (entry.run ? entry.run() : openSections(entry))
+  const select = (entry: PaletteEntry) => {
+    if (entry.commandId === undefined) {
+      if (entry.run) entry.run()
+      else openSections(entry)
+    } else if (RUNS_AT_ONCE.has(entry.commandId)) {
+      runCommand(entry.commandId)
+      close()
+    } else {
+      const { commandId } = entry
+      handoff.handOff(() => runCommand(commandId))
+    }
+  }
   const back = () => {
     flushSync(() => dispatch({ type: "wentBack" }))
     if (parent) document.getElementById(rowId(parent))?.scrollIntoView({ block: "nearest" })
@@ -154,7 +180,10 @@ export function CommandPaletteContent({ close, startText = "", openerRef }: { cl
         returnFocus.remember()
         if (document.activeElement === inputRef.current) event.preventDefault()
       }}
-      onCloseAutoFocus={returnFocus.restore}
+      onCloseAutoFocus={(event) => {
+        returnFocus.restore(event)
+        handoff.onCloseAutoFocus(event)
+      }}
       style={visibleHeight === null ? undefined : { "--visible-height": `${visibleHeight}px` } as CSSProperties}
       className="top-[calc(var(--visible-height,100vh)*0.12)] flex max-h-[calc(var(--visible-height,100vh)*0.76)] translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl bg-popover p-0 text-popover-foreground shadow-2xl outline-none sm:max-w-2xl"
     >

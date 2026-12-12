@@ -303,6 +303,7 @@
     "searchTorrentsFor": "搜索种子「{{query}}」",
     "torrentMatches_other": "{{count}} 个种子匹配",
     "noTorrentMatches": "没有匹配的种子",
+    "torrentCount_other": "{{count}} 个种子",
     "searching": "正在搜索...",
     "searchFailed": "种子搜索失败",
     "listFiltersApply": "已应用列表筛选器",
