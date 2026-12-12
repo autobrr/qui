@@ -11,7 +11,6 @@ import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTit
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer"
-import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { COARSE_POINTER_QUERY, useIsPhone, useMediaQuery } from "@/hooks/useMediaQuery"
 import {
   compactViewport,
@@ -54,7 +53,7 @@ type PanelShape =
   | { kind: "quick"; closeButton?: boolean; blockBack?: never }
   | { kind: "form"; closeButton?: never; blockBack?: boolean }
 
-export type BottomSheetProps = PanelSlots & PanelBehavior & ({ kind?: "quick"; closeButton?: boolean } | { kind: "form"; closeButton?: never })
+export type BottomSheetProps = PanelSlots & PanelBehavior & { closeButton?: boolean }
 
 export type ResponsiveDialogProps = PanelSlots & PanelBehavior & PanelShape & {
   size?: DesktopDialogSize
@@ -87,7 +86,6 @@ const PHONE_CLOSE = "right-[max(0.5rem,env(safe-area-inset-right))] size-11"
 
 const DRAWER_FRAME: Frame = { gutter: PHONE_GUTTER, end: PHONE_END, header: "pt-4 pb-3", close: cn(PHONE_CLOSE, "top-8"), Title: DrawerTitle, Description: DrawerDescription }
 const SHEET_LAYOUT = { gutter: PHONE_GUTTER, end: PHONE_END, header: "pt-4 pb-3", close: cn(PHONE_CLOSE, "top-2") }
-const SHEET_FRAME: Frame = { ...SHEET_LAYOUT, Title: SheetTitle, Description: SheetDescription }
 const DIALOG_SHEET_FRAME: Frame = { ...SHEET_LAYOUT, Title: DialogTitle, Description: DialogDescription }
 const ALERT_SHEET_FRAME: Frame = { ...SHEET_LAYOUT, Title: AlertDialogTitle, Description: AlertDialogDescription }
 const DIALOG_FRAME: Frame = { gutter: "px-6", end: "pb-4", header: "pt-6 pb-4", close: "top-4 right-4", Title: DialogTitle, Description: DialogDescription }
@@ -194,42 +192,17 @@ function describedBy(description: ReactNode) {
   return description ? {} : { "aria-describedby": undefined }
 }
 
-type PhonePanelProps = PanelSlots & PanelBehavior & {
-  kind: PanelKind
-  closeButton?: boolean
+type PhonePanelProps = BottomSheetProps & {
   role: "dialog" | "alertdialog"
   bodyScroll: BodyScroll
 }
 
-function PhonePanel({ kind, closeButton, role, bodyScroll, open, onOpenChange, trigger, dismissible = true, onOpenAutoFocus, onCloseAutoFocus, ...slots }: PhonePanelProps) {
+function PhonePanel({ closeButton, role, bodyScroll, open, onOpenChange, trigger, dismissible = true, onOpenAutoFocus, onCloseAutoFocus, ...slots }: PhonePanelProps) {
   const viewport = useVisualViewport(open)
   const handleOpenChange = guardClose(dismissible, onOpenChange)
   const aboveKeyboard = keyboardOpen(viewport)
-  const close = closeOf(kind, closeButton, slots.footer, dismissible, () => handleOpenChange(false))
+  const close = closeOf("quick", closeButton, slots.footer, dismissible, () => handleOpenChange(false))
   const glide = viewport.animateResize && VIEWPORT_GLIDE
-
-  if (kind === "form") {
-    const compact = compactViewport(viewport)
-    return (
-      <Sheet open={open} onOpenChange={handleOpenChange}>
-        {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
-        <SheetContent
-          side="bottom"
-          hideClose
-          role={role}
-          data-viewport-reveal=""
-          className={cn("gap-0 rounded-t-xl outline-none", compact && "overflow-y-auto overscroll-contain", glide)}
-          style={formSheetFrame(viewport)}
-          {...describedBy(slots.description)}
-          ref={dropAutoFocus}
-          onOpenAutoFocus={keyboardStaysDown(onOpenAutoFocus)}
-          onCloseAutoFocus={onCloseAutoFocus}
-        >
-          <PanelLayout frame={SHEET_FRAME} slots={slots} scroll={compact ? "panel" : bodyScroll} aboveKeyboard={aboveKeyboard} close={close} />
-        </SheetContent>
-      </Sheet>
-    )
-  }
 
   return (
     <Drawer open={open} onOpenChange={handleOpenChange} dismissible={dismissible} repositionInputs={false}>
@@ -265,8 +238,8 @@ function dialogFrame(kind: PanelKind, viewport: VisualViewportState): CSSPropert
   return { top: `${viewport.top + viewport.height / 2}px`, maxHeight }
 }
 
-export function BottomSheet({ kind = "quick", ...props }: BottomSheetProps) {
-  return <PhonePanel kind={kind} role="dialog" bodyScroll="auto" {...props} />
+export function BottomSheet(props: BottomSheetProps) {
+  return <PhonePanel role="dialog" bodyScroll="auto" {...props} />
 }
 
 export function ResponsiveDialog({ kind, size = "default", role = "dialog", closeButton, blockBack, bodyScroll = "auto", ...props }: ResponsiveDialogProps) {
@@ -275,7 +248,7 @@ export function ResponsiveDialog({ kind, size = "default", role = "dialog", clos
   const asSheet = phone && kind === "form"
   const viewport = useVisualViewport(props.open && (asSheet || (coarse && !phone)))
 
-  if (phone && kind === "quick") return <PhonePanel kind={kind} closeButton={closeButton} role={role} bodyScroll={bodyScroll} {...props} />
+  if (phone && kind === "quick") return <PhonePanel closeButton={closeButton} role={role} bodyScroll={bodyScroll} {...props} />
 
   const { open, onOpenChange, trigger, dismissible = true, onOpenAutoFocus, onCloseAutoFocus, ...slots } = props
   const handleOpenChange = guardClose(dismissible, onOpenChange)
