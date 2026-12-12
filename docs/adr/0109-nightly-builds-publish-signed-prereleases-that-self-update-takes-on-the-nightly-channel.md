@@ -7,7 +7,7 @@ date: 2026-12-01
 
 ADR 0036 assumed two things about each release: Self-update takes only a release that is not a prerelease, and a release stays a draft until the maintainer publishes it. Nightly builds (#4849) break both.
 
-The release workflow builds `develop` each night that it moved, tags the commit as `vX.Y.0-nightly.YYYYMMDD` with the next minor after the latest stable release, and signs it with the key of the newest release, prereleases included. The release starts as a draft that GoReleaser fills. After the build and the images, a job publishes the release. It adds the Breaking changes and Highlights that Claude writes only if they pass the same format check as stable notes. Nobody approves it. The Highlights brief lives in `.github/release-notes/highlights-brief.md`, one file for nightly and stable notes.
+The release workflow builds `develop` each night that it moved, tags the commit as `vX.Y.0-nightly.YYYYMMDD` with the next minor after the latest stable release, and signs it with the key of the newest release, prereleases included. The release starts as a draft that GoReleaser fills. After the build and the images, a job adds any valid Breaking changes and Highlights and publishes the release. Nobody approves it. Nightlies use `.github/release-notes/nightly-brief.md`. Stable releases keep `.github/release-notes/highlights-brief.md`.
 
 Self-update in the web UI takes a prerelease only on the Nightly Update channel. On Stable it refuses one, also when a person asks for that tag. `qui update` in a shell opens no database, so it follows the channel of its build. The update mirror serves each channel on its own (`?channel=nightly`). The channel defaults to the channel of the running build.
 
@@ -17,7 +17,7 @@ The tag of a nightly comes from a GitHub App token, because the ruleset "Release
 
 - A nightly can carry a database migration that the stable release before it lacks. A nightly install on the Stable channel stays on its build until a newer stable release ships, and never downgrades.
 - A published nightly is immutable like any release. A broken nightly gets fixed by the next one.
-- The nightly Highlights are public text that nobody reviews. The format check is the only gate.
+- The nightly Highlights are public text that nobody reviews. The workflow checks the format and source PR numbers. It cannot verify every claim in the text.
 - A stable tag goes on the commit of the latest nightly, so the GoReleaser changelog and the release notes of a stable release compare with the previous stable tag, not with a nightly.
 
 ## Considered options
@@ -25,6 +25,10 @@ The tag of a nightly comes from a GitHub App token, because the ruleset "Release
 - **Unsigned nightlies outside Self-update.** Rejected: nightly users would update by hand, and the point of Nightly is that testers run the next release the way stable users run theirs.
 - **A draft that the maintainer publishes each night.** Rejected: a nightly that waits for a person stops being nightly.
 
-## Amendment 2026-12-12: generated sections are optional
+## Amendment 2026-12-12: the workflow formats optional nightly notes
 
-A format error stopped a nightly even though GoReleaser already had a changelog for it. If generation, transfer or validation fails, the workflow warns and keeps the original changelog and footer. It checks the sections before upload and again before publication. A failed generator can leave a partial file, so only a successful run can supply sections.
+A sentence before the Highlights stopped a nightly even though GoReleaser already had a changelog for it. The workflow now takes only the structured output of a successful Claude Agent SDK run. The SDK gets three attempts to match the schema. Assistant messages, tool calls and the ordinary text result stay out of the notes.
+
+The workflow records eligible PR numbers separately from PR text. Each item must cite eligible PRs for its section, and the Breaking changes must cover every breaking PR. Before upload and again before publication, the script checks the fields and references, escapes the text and renders the Markdown in a fixed order.
+
+If generation, transfer or validation fails, the workflow warns and keeps the original changelog and footer. The release still requires the tests, signed build and Docker images.

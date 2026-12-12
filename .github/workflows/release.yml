@@ -702,6 +702,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       uploaded: ${{ steps.upload.outcome == 'success' }}
+      sources: ${{ steps.sweep.outputs.sources }}
     permissions:
       contents: read
       pull-requests: read
@@ -735,16 +736,17 @@ jobs:
         timeout-minutes: 12
         env:
           AGENT_PROFILE: release-notes
-          REPORT_FILE: ${{ runner.temp }}/nightly/sections.md
+          REPORT_FILE: ${{ runner.temp }}/nightly/sections.json
+          NIGHTLY_SOURCES: ${{ steps.sweep.outputs.sources }}
           ANTHROPIC_FEDERATION_RULE_ID: fdrl_01L8QqdNNYxgrowGMDCkwF2C
           ANTHROPIC_ORGANIZATION_ID: 7e6f6244-271b-4543-8e58-21e1ad204aae
           ANTHROPIC_SERVICE_ACCOUNT_ID: svac_013uKKXN8FTGVnEZVPHQoW69
           ANTHROPIC_WORKSPACE_ID: wrkspc_01TSR9QMRQGxTyymwXyR53KG
           NOTES_DIR: ${{ runner.temp }}/nightly
         run: |
-          RELEASE_NOTES_PROMPT="$(cat .github/release-notes/highlights-brief.md)
+          RELEASE_NOTES_PROMPT="$(cat .github/release-notes/nightly-brief.md)
 
-          This release is a nightly build. Read $NOTES_DIR/prs.md, the pull requests since the previous nightly. Reply with the Markdown of the sections and nothing else. Do not edit any file."
+          Read $NOTES_DIR/prs.md. The eligible source PR numbers for each section are $NIGHTLY_SOURCES."
           export RELEASE_NOTES_PROMPT
           node .github/scripts/triage/run.mjs >/dev/null 2>&1
           python3 -B .github/scripts/nightly.py check "$REPORT_FILE"
@@ -756,7 +758,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: nightly-notes
-          path: ${{ runner.temp }}/nightly/sections.md
+          path: ${{ runner.temp }}/nightly/sections.json
           if-no-files-found: error
 
       - name: Warn when the nightly notes failed
@@ -801,10 +803,11 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           RELEASE_TAG: ${{ needs.changes.outputs.release_tag }}
           DOWNLOAD: ${{ steps.download.outcome }}
+          NIGHTLY_SOURCES: ${{ needs.nightly-notes.outputs.sources }}
         run: |
           sections=""
           if [[ $DOWNLOAD == success ]]; then
-            sections="$RUNNER_TEMP/nightly/sections.md"
+            sections="$RUNNER_TEMP/nightly/sections.json"
           elif [[ $DOWNLOAD == failure ]]; then
             echo "::warning::Could not download the nightly notes. Using the GoReleaser changelog."
           fi
