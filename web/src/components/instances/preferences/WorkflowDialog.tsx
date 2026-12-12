@@ -59,7 +59,6 @@ import { createScopedRule, dryRunScopedRule, invalidateRules, previewScopedRule,
 import { useIncognito } from "@/lib/incognito"
 import { withBasePath } from "@/lib/base-url"
 import { buildCategorySelectOptions, buildTagSelectOptions } from "@/lib/category-utils"
-import { type CsvColumn, downloadBlob, toCsv } from "@/lib/csv-export"
 import { usableFreeSpaceSourceType } from "@/lib/free-space-source"
 import { conditionReadsStateUnregistered, conditionReadsVerdict, DEFAULT_DELETE_WAIT_SECONDS, previewRowCount, RAW_TRACKER_FIELDS } from "@/lib/delete-wait"
 import { isMovePathServerError, isVisiblyRelativeMovePath } from "@/lib/move-path"
@@ -68,7 +67,7 @@ import { previewActionOf } from "@/lib/workflow-preview"
 import { advancedChanges, type AdvancedChange } from "@/lib/workflow-advanced"
 import { customGroupError } from "@/lib/workflow-custom-group"
 import { ACTION_LABEL_KEYS, ACTION_RUN_ORDER, ALLOWANCE_DECIMAL_UNITS, allowanceInputOf, firstActionCondition, freeSpaceSourceOf, getSwitchedOffActions, getTrackerMatchMode, getTrackerTokens, hasMixedActionConditions, type ActionType, type SwitchedOffActions, type TrackerMatchMode } from "@/lib/workflow-utils"
-import { cn, formatBytes, normalizeTrackerDomains } from "@/lib/utils"
+import { cn, normalizeTrackerDomains } from "@/lib/utils"
 import { BYTES_PER_UNIT, unitLabel } from "@/lib/unit-format"
 import type {
   ActionConditions,
@@ -76,7 +75,6 @@ import type {
   AutomationActivity,
   AutomationInput,
   AutomationPreviewResult,
-  AutomationPreviewTorrent,
   GroupDefinition,
   GroupingConfig,
   PreviewView,
@@ -99,7 +97,7 @@ import type {
 } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Folder, Info, Loader2, Plus, X } from "lucide-react"
-import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { createPortal, flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -111,7 +109,7 @@ import { RunGlobalWorkflowNowDialog } from "./GlobalRuleDialogs"
 import { RunWorkflowNowDialog } from "./RunWorkflowNowDialog"
 import { WorkflowAdvancedSection } from "./WorkflowAdvancedSection"
 import { DryRunToggle, WorkflowPreviewDialog } from "./WorkflowPreviewDialog"
-import { EDITING, workflowSaveFlowReducer } from "@/lib/workflow-save-flow"
+import { useWorkflowPreview } from "@/hooks/useWorkflowPreview"
 import { TransferForm } from "@/components/transfers/TransferForm"
 import { emptyTransferForm, transferFormOf, type TransferFormValue } from "@/components/transfers/transfer-form-value"
 import { transferDefaultsQuery } from "@/lib/transfers-api"
@@ -644,10 +642,8 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const loadedForm = useRef<FormState | null>(null)
   const currentForm = useRef(formState)
   const saveCheckRun = useRef(0)
-  const [saveFlow, dispatchSaveFlow] = useReducer(workflowSaveFlowReducer, EDITING)
-  const preview = saveFlow.step === "previewing" ? saveFlow.preview : null
-  const previewResult = preview?.status === "loaded" ? preview.result : null
-  const previewRequestRef = useRef(0)
+  const { preview, open: openPreview, close: closePreview, changeInstance, askDryRun, askingDryRun } = useWorkflowPreview<AutomationInput>("editor")
+  const previewResult = preview.result
   const [livePreviewResult, setLivePreviewResult] = useState<AutomationPreviewResult | null>(null)
   const [isLivePreviewLoading, setIsLivePreviewLoading] = useState(false)
   const [livePreviewError, setLivePreviewError] = useState<string | null>(null)
@@ -657,9 +653,6 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const [latestDryRunError, setLatestDryRunError] = useState<string | null>(null)
   const [latestDryRunStartedAt, setLatestDryRunStartedAt] = useState<string | null>(null)
   const [activityRunDialog, setActivityRunDialog] = useState<AutomationActivity | null>(null)
-  const [previewView, setPreviewView] = useState<PreviewView>("needed")
-  const [isLoadingPreviewView, setIsLoadingPreviewView] = useState(false)
-  const [isExporting, setIsExporting] = useState(false)
   const [uploadSpeedUnit, setUploadSpeedUnit] = useState(1024)
   const [downloadSpeedUnit, setDownloadSpeedUnit] = useState(1024)
   const [regexErrors, setRegexErrors] = useState<RegexValidationError[]>([])
@@ -673,7 +666,6 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const [newGroupAmbiguousPolicy, setNewGroupAmbiguousPolicy] = useState<GroupAmbiguousPolicy | "">("")
   const [newGroupMinOverlap, setNewGroupMinOverlap] = useState("90")
   const [groupAddTried, setGroupAddTried] = useState(false)
-  const previewPageSize = 25
   const livePreviewPageSize = 5
   const livePreviewRequestRef = useRef(0)
   const isHydrating = useRef(true)
@@ -1285,7 +1277,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   useEffect(() => {
     if (!open) {
       saveCheckRun.current += 1
-      dispatchSaveFlow({ type: "closed" })
+      closePreview()
       setLatestDryRunEvents([])
       setLatestDryRunError(null)
       setLatestDryRunStartedAt(null)
@@ -1294,7 +1286,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
       setMovePathDryRunAttempted(false)
       resetCustomGroupDraft()
     }
-  }, [open, resetCustomGroupDraft])
+  }, [closePreview, open, resetCustomGroupDraft])
 
   useEffect(() => {
     if (formState.deleteEnabled && formState.exprDeleteMode === "delete") {
@@ -1738,33 +1730,6 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     [latestDryRunEvents]
   )
 
-  const previewMutation = useMutation({
-    mutationFn: async ({ input, view, onInstance }: { input: FormState; view: PreviewView; requestId: number; onInstance: number }) => {
-      const payload = {
-        ...buildPayload(input),
-        previewLimit: previewPageSize,
-        previewOffset: 0,
-        previewView: view,
-      }
-      return previewScopedRule(scope, onInstance, payload)
-    },
-    onSuccess: (result, { requestId }) => {
-      if (requestId !== previewRequestRef.current) return
-      dispatchSaveFlow({ type: "previewLoaded", result })
-    },
-    onError: (error, { requestId }) => {
-      if (requestId !== previewRequestRef.current) return
-      dispatchSaveFlow({ type: "previewFailed", error: error instanceof Error ? error.message : t("preferences.workflowDialog.toast.previewFailed") })
-    },
-  })
-
-  const startPreview = useCallback((input: FormState) => {
-    setPreviewView("needed")
-    dispatchSaveFlow({ type: "previewStarted" })
-    previewRequestRef.current += 1
-    previewMutation.mutate({ input, view: "needed", requestId: previewRequestRef.current, onInstance: instanceId })
-  }, [instanceId, previewMutation])
-
   const pickInstance = (onInstance: number) => {
     saveCheckRun.current += 1
     setPickedInstanceId(onInstance)
@@ -1773,39 +1738,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
 
   const changePreviewInstance = (onInstance: number) => {
     pickInstance(onInstance)
-    dispatchSaveFlow({ type: "previewStarted" })
-    previewRequestRef.current += 1
-    previewMutation.mutate({ input: formState, view: previewView, requestId: previewRequestRef.current, onInstance })
-  }
-
-  const loadMorePreview = useMutation<AutomationPreviewResult, Error, number>({
-    mutationFn: async () => {
-      if (!previewResult) {
-        throw new Error("Preview data not available")
-      }
-      const payload = {
-        ...buildPayload(formState),
-        previewLimit: previewPageSize,
-        previewOffset: previewResult.examples.length,
-        previewView: previewView,
-      }
-      return previewScopedRule(scope, instanceId, payload)
-    },
-    onSuccess: (result, requestId) => {
-      if (requestId !== previewRequestRef.current) return
-      dispatchSaveFlow({ type: "morePreviewLoaded", result })
-    },
-    onError: (error, requestId) => {
-      if (requestId !== previewRequestRef.current) return
-      toast.error(error instanceof Error ? error.message : t("preferences.workflowDialog.toast.loadMoreFailed"))
-    },
-  })
-
-  const handleLoadMore = () => {
-    if (!previewResult) {
-      return
-    }
-    loadMorePreview.mutate(previewRequestRef.current)
+    changeInstance(onInstance)
   }
 
   const movePathClientError = isVisiblyRelativeMovePath(formState.exprMovePath)? t("preferences.workflowDialog.move.errors.mustBeAbsolute"): null
@@ -2062,82 +1995,6 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     return true
   }, [failField, nonSelfInstances, t])
 
-  const handlePreviewViewChange = async (newView: PreviewView) => {
-    if (!previewResult) return
-    setPreviewView(newView)
-    setIsLoadingPreviewView(true)
-    previewRequestRef.current += 1
-    const requestId = previewRequestRef.current
-    try {
-      const payload = {
-        ...buildPayload(formState),
-        previewLimit: previewPageSize,
-        previewOffset: 0,
-        previewView: newView,
-      }
-      const result = await previewScopedRule(scope, instanceId, payload)
-      if (requestId !== previewRequestRef.current) return
-      dispatchSaveFlow({ type: "previewLoaded", result })
-    } catch (error) {
-      if (requestId !== previewRequestRef.current) return
-      toast.error(error instanceof Error ? error.message : t("preferences.workflowDialog.toast.switchViewFailed"))
-    } finally {
-      setIsLoadingPreviewView(false)
-    }
-  }
-
-  const csvColumns: CsvColumn<AutomationPreviewTorrent>[] = [
-    { header: t("preferences.workflowDialog.csv.name"), accessor: t => t.name },
-    { header: t("preferences.workflowDialog.csv.hash"), accessor: t => t.hash },
-    { header: t("preferences.workflowDialog.csv.tracker"), accessor: t => t.tracker },
-    { header: t("preferences.workflowDialog.csv.size"), accessor: t => formatBytes(t.size) },
-    { header: t("preferences.workflowDialog.csv.ratio"), accessor: item => item.ratio === -1 ? t("preferences.workflowDialog.infinity") : item.ratio.toFixed(2) },
-    { header: t("preferences.workflowDialog.csv.seedingTimeSeconds"), accessor: t => t.seedingTime },
-    { header: t("preferences.workflowDialog.csv.category"), accessor: t => t.category },
-    { header: t("preferences.workflowDialog.csv.tags"), accessor: t => t.tags },
-    { header: t("preferences.workflowDialog.csv.state"), accessor: t => t.state },
-    { header: t("preferences.workflowDialog.csv.addedOn"), accessor: t => t.addedOn },
-    { header: t("preferences.workflowDialog.csv.path"), accessor: t => t.contentPath ?? "" },
-    { header: t("preferences.workflowDialog.csv.score"), accessor: t => (t.score !== null && t.score !== undefined) ? t.score.toFixed(2) : "" },
-    ...(isDeleteRule ? [{ header: t("preferences.workflowDialog.csv.deletes"), accessor: (item: AutomationPreviewTorrent) => item.waitsUntil ? new Date(item.waitsUntil * 1000).toISOString() : t("preferences.workflowDialog.csv.deletesNow") }] : []),
-  ]
-
-  const handleExport = async () => {
-    if (!previewResult) return
-
-    setIsExporting(true)
-    const total = previewRowCount(previewResult)
-    const toastId = toast.loading(t("preferences.workflowsOverview.toast.exportProgress", { done: 0, total }))
-    try {
-      const pageSize = 500
-      const allItems: AutomationPreviewTorrent[] = []
-      let offset = 0
-
-      while (allItems.length < total) {
-        const payload = {
-          ...buildPayload(formState),
-          previewLimit: pageSize,
-          previewOffset: offset,
-          previewView,
-        }
-        const result = await previewScopedRule(scope, instanceId, payload)
-        allItems.push(...result.examples)
-        offset += pageSize
-        toast.loading(t("preferences.workflowsOverview.toast.exportProgress", { done: allItems.length, total }), { id: toastId })
-        if (result.examples.length === 0) break
-      }
-
-      const csv = toCsv(allItems, csvColumns)
-      const ruleName = (formState.name || t("preferences.workflowDialog.automationFallbackName")).replace(/[^a-zA-Z0-9-_]/g, "_")
-      downloadBlob(csv, `${ruleName}_preview.csv`)
-      toast.success(t("preferences.workflowDialog.toast.exportedTorrents", { count: allItems.length }), { id: toastId })
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("preferences.workflowDialog.toast.exportFailed"), { id: toastId })
-    } finally {
-      setIsExporting(false)
-    }
-  }
-
   const createOrUpdate = useMutation({
     mutationFn: async (input: FormState) => {
       const payload = buildPayload(input)
@@ -2157,7 +2014,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     },
     onError: (error) => {
       if (showMovePathServerError(error)) {
-        dispatchSaveFlow({ type: "closed" })
+        closePreview()
         return
       }
       toast.error(error instanceof Error ? error.message : t("preferences.workflowDialog.toast.saveFailed"))
@@ -2167,7 +2024,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const regexCheck = useMutation({
     mutationFn: (payload: AutomationInput) => api.validateAutomationRegex(instanceId, payload),
   })
-  const savePending = regexCheck.isPending || previewMutation.isPending
+  const savePending = regexCheck.isPending || preview.loading
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -2302,11 +2159,11 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     if (!submitState.enabled) {
       createOrUpdate.mutate(submitState)
     } else if (isDeleteRule || isCategoryRule || isTagRule) {
-      startPreview(submitState)
+      openPreview({ scope, instanceId, rule: payload })
     } else if (rule?.enabled) {
       createOrUpdate.mutate(submitState)
     } else {
-      dispatchSaveFlow({ type: "dryRunAsked" })
+      askDryRun()
     }
   }
 
@@ -4591,14 +4448,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
       )}
 
       <WorkflowPreviewDialog
-        open={preview !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            previewRequestRef.current += 1
-            previewMutation.reset()
-            dispatchSaveFlow({ type: "closed" })
-          }
-        }}
+        onOpenChange={next => !next && closePreview()}
         title={
           isDeleteRule? (formState.enabled? t("preferences.workflowDialog.preview.confirmDeleteRule"): t("preferences.workflowDialog.preview.previewDeleteRule")): isCategoryRule? t("preferences.workflowDialog.preview.confirmCategoryChange", {
             category: previewCategory,
@@ -4642,24 +4492,15 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
             </>
           )
         }
-        preview={previewResult}
+        preview={preview}
         condition={formState.actionCondition}
         onConfirm={() => createOrUpdate.mutate(formState)}
-        previewError={preview?.status === "failed" ? preview.error : null}
         dryRun={formState.dryRun}
         onDryRunChange={setDryRun}
-        onLoadMore={handleLoadMore}
-        isLoadingMore={loadMorePreview.isPending}
         confirmLabel={t("preferences.workflowDialog.saveRule")}
         isConfirming={createOrUpdate.isPending}
         destructive={isDeleteRule && formState.enabled}
-        previewView={previewView}
-        onPreviewViewChange={handlePreviewViewChange}
         showPreviewViewToggle={isDeleteRule && deleteUsesFreeSpace}
-        isLoadingPreview={isLoadingPreviewView}
-        onExport={handleExport}
-        isExporting={isExporting}
-        isInitialLoading={preview?.status === "loading"}
         showScore={formState.sortingType === "score"}
         instancePicker={isGlobal ? (
           <GlobalDraftInstancePicker draft={globalDraft} instances={activeInstances} value={instanceId} onChange={changePreviewInstance} />
@@ -4680,9 +4521,9 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
       )}
 
       <ConfirmDialog
-        open={saveFlow.step === "askingDryRun"}
+        open={askingDryRun}
         onOpenChange={(next) => {
-          if (!next) dispatchSaveFlow({ type: "closed" })
+          if (!next) closePreview()
         }}
         reversible
         title={t("preferences.workflowDialog.enableDryRunPrompt.title")}

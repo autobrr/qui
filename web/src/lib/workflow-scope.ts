@@ -72,8 +72,8 @@ export function invalidateRules(queryClient: QueryClient, scope: WorkflowScope) 
   void queryClient.invalidateQueries({ queryKey: ["automation-activity"], predicate: query => isPendingDeletesKey(query.queryKey) })
 }
 
-export function previewScopedRule(scope: WorkflowScope, instanceId: number, payload: AutomationPreviewInput): Promise<AutomationPreviewResult> {
-  return scope.kind === "global" ? api.previewGlobalAutomation(instanceId, payload) : api.previewAutomation(instanceId, payload)
+export function previewScopedRule(scope: WorkflowScope, instanceId: number, payload: AutomationPreviewInput, signal?: AbortSignal): Promise<AutomationPreviewResult> {
+  return scope.kind === "global" ? api.previewGlobalAutomation(instanceId, payload, signal) : api.previewAutomation(instanceId, payload, signal)
 }
 
 export function dryRunScopedRule(scope: WorkflowScope, instanceId: number, payload: AutomationInput): Promise<AutomationDryRunResult> {

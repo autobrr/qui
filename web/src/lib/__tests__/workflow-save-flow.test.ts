@@ -9,7 +9,7 @@ import { EDITING, workflowSaveFlowReducer, type WorkflowSaveFlow, type WorkflowS
 import type { AutomationPreviewResult } from "@/types"
 
 function run(events: WorkflowSaveFlowEvent[], state: WorkflowSaveFlow = EDITING): WorkflowSaveFlow {
-  return events.reduce(workflowSaveFlowReducer, state)
+  return events.reduce<WorkflowSaveFlow>(workflowSaveFlowReducer, state)
 }
 
 function result(names: string[], totalMatches: number): AutomationPreviewResult {
@@ -19,10 +19,12 @@ function result(names: string[], totalMatches: number): AutomationPreviewResult 
 const page1 = result(["a", "b"], 3)
 const page2 = result(["c"], 3)
 
+const request = { scope: { kind: "global" }, instanceId: 1, rule: { name: "Clear space", conditions: { schemaVersion: "1" } }, view: "needed" } as const
+const more = { ...request }
 const askingDryRun = run([{ type: "dryRunAsked" }])
-const loading = run([{ type: "previewStarted" }])
-const loaded = run([{ type: "previewStarted" }, { type: "previewLoaded", result: page1 }])
-const failed = run([{ type: "previewStarted" }, { type: "previewFailed", error: "HTTP 504" }])
+const loading = run([{ type: "open", request }])
+const loaded = run([{ type: "open", request }, { type: "loaded", request, result: page1 }])
+const failed = run([{ type: "open", request }, { type: "failed", request, error: "HTTP 504" }])
 
 describe("workflowSaveFlowReducer", () => {
   it("asks about dry run", () => {
@@ -30,16 +32,16 @@ describe("workflowSaveFlowReducer", () => {
   })
 
   it("shows the preview as loading, then its result", () => {
-    expect(loading).toEqual({ step: "previewing", preview: { status: "loading" } })
-    expect(loaded).toEqual({ step: "previewing", preview: { status: "loaded", result: page1 } })
+    expect(loading).toEqual({ step: "loading", target: request })
+    expect(loaded).toEqual({ step: "ready", target: request, result: page1 })
   })
 
   it("stays in the preview with the error when the preview fails", () => {
-    expect(failed).toEqual({ step: "previewing", preview: { status: "failed", error: "HTTP 504" } })
+    expect(failed).toEqual({ step: "failed", target: request, error: "HTTP 504" })
   })
 
   it("forgets an earlier failure when a new preview starts", () => {
-    expect(workflowSaveFlowReducer(failed, { type: "previewStarted" })).toEqual(loading)
+    expect(workflowSaveFlowReducer(failed, { type: "open", request })).toEqual(loading)
   })
 
   it.each([
@@ -52,19 +54,19 @@ describe("workflowSaveFlowReducer", () => {
   })
 
   it("adds the next page to the examples and takes its total", () => {
-    const next = workflowSaveFlowReducer(loaded, { type: "morePreviewLoaded", result: result(["c"], 4) })
+    const next = run([{ type: "more", request: more }, { type: "loaded", request: more, result: result(["c"], 4) }], loaded)
 
     expect(next).toEqual({
-      step: "previewing",
-      preview: { status: "loaded", result: { totalMatches: 4, examples: [{ name: "a" }, { name: "b" }, { name: "c" }] } },
+      step: "ready", target: request,
+      result: { totalMatches: 4, examples: [{ name: "a" }, { name: "b" }, { name: "c" }] },
     })
   })
 
   it.each<[string, WorkflowSaveFlow, WorkflowSaveFlowEvent]>([
-    ["a preview result after the user closed the preview", EDITING, { type: "previewLoaded", result: page1 }],
-    ["a preview failure after the user closed the preview", EDITING, { type: "previewFailed", error: "HTTP 504" }],
-    ["a next page after the user closed the preview", EDITING, { type: "morePreviewLoaded", result: page2 }],
-    ["a next page while the preview loads", loading, { type: "morePreviewLoaded", result: page2 }],
+    ["a preview result after the user closed the preview", EDITING, { type: "loaded", request, result: page1 }],
+    ["a preview failure after the user closed the preview", EDITING, { type: "failed", request, error: "HTTP 504" }],
+    ["a next page after the user closed the preview", EDITING, { type: "loaded", request: more, result: page2 }],
+    ["a next page while the preview loads", loading, { type: "loaded", request: more, result: page2 }],
   ])("ignores %s", (_name, state, event) => {
     expect(workflowSaveFlowReducer(state, event)).toBe(state)
   })
