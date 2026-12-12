@@ -24,7 +24,7 @@
     },
     {
       "name": "qui-extension",
-      "repo": "s0up4200/qui-extension",
+      "repo": "autobrr/qui-extension",
       "ref": "main",
       "templates": ["quiExtension", "quiExtensionCrossSeed"],
       "files": {
