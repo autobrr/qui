@@ -888,6 +888,7 @@ export function TorrentCardsMobile({
     hasMoreRows,
     reportNearEnd,
     findUnloadedTorrent,
+    verifySingle,
     listKey,
     isCrossInstanceEndpoint,
     visibleRows,
@@ -980,6 +981,7 @@ export function TorrentCardsMobile({
   const selectedFormattedSize = useMemo(() => formatBytes(selectedTotalSize), [selectedTotalSize])
 
   const listFacts = useMemo<ListFacts>(() => ({
+    verifySingle,
     isCrossInstance: Boolean(isCrossInstanceEndpoint),
     isSwitching,
     categories,
@@ -988,7 +990,7 @@ export function TorrentCardsMobile({
     capabilities,
     sortField: backendSortField,
     sortOrder,
-  }), [isCrossInstanceEndpoint, isSwitching, categories, tags, allowSubcategories, capabilities, backendSortField, sortOrder])
+  }), [verifySingle, isCrossInstanceEndpoint, isSwitching, categories, tags, allowSubcategories, capabilities, backendSortField, sortOrder])
 
   useEffect(() => {
     publishSummary({ actionTarget, totalSize, excludedSize, instanceId, instanceIds, listFacts })

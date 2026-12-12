@@ -8,10 +8,11 @@ import { act, cleanup, renderHook } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { TorrentSelectionProvider } from "@/contexts/TorrentSelectionContext"
 import type { StreamState } from "@/contexts/SyncStreamContext"
 import { makeFilters } from "@/test/mockFilters"
 import { makeTorrent } from "@/test/mockTorrent"
-import type { TorrentFilters, TorrentResponse } from "@/types"
+import type { TorrentResponse } from "@/types"
 
 vi.mock("@/lib/api", () => ({
   api: {
@@ -44,7 +45,7 @@ vi.mock("@/contexts/SyncStreamContext", () => ({
 import { api } from "@/lib/api"
 import { useInstances } from "@/hooks/useInstances"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
-import { useTorrentListController } from "@/hooks/useTorrentListController"
+import { useTorrentListController, type UseTorrentListControllerParams } from "@/hooks/useTorrentListController"
 import { STREAM_HIDDEN_PAUSE_DELAY_MS, TORRENT_STREAM_POLL_INTERVAL_MS } from "@/hooks/useTorrentsList"
 
 const mockedApi = vi.mocked(api, true)
@@ -58,7 +59,7 @@ function makeResponse(overrides: Partial<TorrentResponse> = {}): TorrentResponse
 function makeWrapper() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}><TorrentSelectionProvider>{children}</TorrentSelectionProvider></QueryClientProvider>
   )
 }
 
@@ -86,30 +87,22 @@ async function advance(ms: number) {
   })
 }
 
-interface LayoutProps {
-  instanceId?: number
-  filters?: TorrentFilters
-  columnFiltersExpr?: string | null
-  search?: string
-  sort?: string
-  groupCopies?: boolean
-}
+type LayoutProps = Partial<UseTorrentListControllerParams>
 
-function useLayout({ instanceId = 1, filters = FILTERS, columnFiltersExpr, search = "", sort = "added_on", groupCopies }: LayoutProps) {
+function useLayout(props: LayoutProps) {
   const list = useTorrentListController({
-    instanceId,
-    filters,
-    columnFiltersExpr,
-    search,
-    sort,
+    instanceId: 1,
+    filters: FILTERS,
+    search: "",
+    sort: "added_on",
     order: "desc",
-    groupCopies,
+    ...props,
   })
   return { list }
 }
 
 function renderLayout(initialProps: LayoutProps = {}) {
-  return renderHook((props: LayoutProps) => useLayout(props), { initialProps, wrapper: makeWrapper() })
+  return renderHook(useLayout, { initialProps, wrapper: makeWrapper() })
 }
 
 beforeEach(() => {

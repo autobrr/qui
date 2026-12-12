@@ -9,7 +9,9 @@ import { startTransition, Suspense, useEffect } from "react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { TorrentSelectionProvider, useTorrentSelectionContext } from "@/contexts/TorrentSelectionContext"
 import { LIST_FACTS } from "@/test/mockListFacts"
+import { makeFilters } from "@/test/mockFilters"
 import { makeTorrent } from "@/test/mockTorrent"
 import type {
   StreamParams,
@@ -29,6 +31,7 @@ vi.mock("@/lib/api", () => ({
   api: {
     getTorrents: vi.fn(),
     getCrossInstanceTorrents: vi.fn(),
+    getTorrentField: vi.fn(),
   },
 }))
 
@@ -71,11 +74,12 @@ vi.mock("@/contexts/SyncStreamContext", () => ({
 
 import { api } from "@/lib/api"
 import { useInstances } from "@/hooks/useInstances"
+import { torrentListQueryOptions } from "@/hooks/useTorrentsListQuery"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useTorrentTableNotifications } from "@/hooks/torrent-table/useTorrentTableNotifications"
 import { beginTorrentEdit, dropTorrentEdit, resetTorrentEditsForTests } from "@/lib/pending-torrent-edits"
 import { predictRowEdit } from "@/lib/torrent-edit-predictions"
-import { EMPTY_ACTION_TARGET } from "@/lib/torrent-selection"
+import { buildActionTarget, EMPTY_ACTION_TARGET, selectAllButtonEvent, selectAllCheckboxFlags } from "@/lib/torrent-selection"
 import {
   LOADED_WINDOW_POLL_INTERVAL_MS,
   STREAM_HIDDEN_PAUSE_DELAY_MS,
@@ -127,7 +131,7 @@ function makeWrapper(
   })
 ) {
   return ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}><TorrentSelectionProvider>{children}</TorrentSelectionProvider></QueryClientProvider>
   )
 }
 
@@ -180,6 +184,308 @@ afterEach(() => {
   } else {
     Reflect.deleteProperty(document, "hidden")
   }
+})
+
+describe("torrent selection on list updates", () => {
+  const [a, b, c] = ["a", "b", "c"].map(char => makeTorrent({ hash: char.repeat(40) }))
+  const initial = makeResponse({ torrents: [a, b, c], total: 3 })
+  const remaining = makeResponse({ torrents: [a, b], total: 2 })
+
+  function renderSelection(filters?: TorrentFilters) {
+    return renderHook(() => {
+      const list = useTorrentsList(1, { filters })
+      const { selection, dispatch } = useTorrentSelectionContext()
+      const target = buildActionTarget(selection, {
+        instanceId: 1, filters: makeFilters(), search: "", isCrossInstance: false, columnFilters: null,
+      }, { loaded: list.torrents, ticked: list.torrents.filter(row => selection.selected.has(row.hash)), totalCount: list.totalCount })
+      return { selection, dispatch, target }
+    }, { wrapper: makeWrapper() })
+  }
+
+  it("checks a browser-filtered cross-seed selection before and after the first poll", async () => {
+    const filters = makeFilters({ expr: `Hash == "${a.hash}" || Hash == "${b.hash}"` })
+    const view = { instanceId: 1, filters, search: "", sort: "added_on", order: "desc", groupCopies: false } as const
+    const matches = [a, b].map((row, i) => ({ ...row, name: `Example.S01E0${i + 1}`, instanceId: 1, instanceName: "Local" }))
+    const page = makeResponse({ isCrossInstance: true, crossInstanceTorrents: matches, total: 2 })
+    mockedApi.getCrossInstanceTorrents.mockResolvedValue(page)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const query = torrentListQueryOptions(view)
+    const warm = client.prefetchQuery(query)
+    const { result } = renderHook(() => {
+      const list = useTorrentsList(1, view)
+      const { selection, dispatch } = useTorrentSelectionContext()
+      const target = buildActionTarget(selection, {
+        ...view, isCrossInstance: true, columnFilters: { inBrowser: true, expr: "Name contains \"S01E01\"" },
+      }, { loaded: list.torrents.filter(row => row.name.includes("S01E01")), ticked: [], totalCount: list.totalCount })
+      return { dispatch, target, verify: () => target.kind === "selectAll" && list.verifySingle(new AbortController(), target) }
+    }, { wrapper: makeWrapper(client) })
+    await act(async () => { await warm })
+    await flush()
+    act(() => result.current.dispatch({ type: "selectAll" }))
+    expect(result.current.target.count).toBe(1)
+    await act(async () => { expect.soft(await result.current.verify()).toBe(1) })
+    await act(async () => { await client.refetchQueries({ queryKey: query.queryKey }) })
+    await flush()
+    await act(async () => { expect.soft(await result.current.verify()).toBe(1) })
+    expect(mockedApi.getTorrentField).not.toHaveBeenCalled()
+    mockedApi.getCrossInstanceTorrents.mockResolvedValue({ ...page, total: 3, hasMore: true })
+    await act(async () => { await client.refetchQueries({ queryKey: query.queryKey }) })
+    await flush()
+    mockedApi.getTorrentField.mockResolvedValueOnce({ values: [], total: 2 })
+    await act(async () => { expect(await result.current.verify()).toBe(2) })
+    expect(result.current.target.count).toBe(2)
+    mockedApi.getCrossInstanceTorrents.mockResolvedValue({ ...page, total: 4, hasMore: true })
+    await act(async () => { await client.refetchQueries({ queryKey: query.queryKey }) })
+    await flush()
+    expect(result.current.target.count).toBe(2)
+    act(() => result.current.dispatch({ type: "tick", keys: [`1:${c.hash}`], checked: false }))
+    mockedApi.getTorrentField.mockResolvedValueOnce({ values: [], total: 1 })
+    await act(async () => { expect(await result.current.verify()).toBe(1) })
+    expect(result.current.target.count).toBe(1)
+    expect(mockedApi.getTorrentField.mock.calls[1]?.[2]).toMatchObject({
+      filters: { expr: `(Name contains "S01E01") && (${filters.expr})` },
+      excludeTargets: [{ instanceId: 1, hash: c.hash }],
+    })
+    mockedApi.getTorrentField.mockResolvedValueOnce({ values: [], total: 2 })
+    await act(async () => { expect(await result.current.verify()).toBe(2) })
+    mockedApi.getCrossInstanceTorrents.mockResolvedValue(page)
+    await act(async () => { await client.refetchQueries({ queryKey: query.queryKey }) })
+    await flush()
+    expect(result.current.target.count).toBe(1)
+    mockedApi.getCrossInstanceTorrents.mockResolvedValue({ ...page, partialResults: true })
+    await act(async () => { await client.refetchQueries({ queryKey: query.queryKey }) })
+    await flush()
+    expect(await result.current.verify()).toBeUndefined()
+  })
+
+  it("drops a removed tick from the count and request on an order-only delta", async () => {
+    mockedApi.getTorrents.mockResolvedValue(initial)
+    const { result } = renderSelection()
+    await flush()
+    act(() => capturedOnMessage?.({ type: "init", data: initial }))
+    act(() => result.current.dispatch({ type: "tick", keys: [a.hash, b.hash, c.hash], checked: true }))
+    act(() => capturedOnMessage?.({
+      type: "delta", data: makeResponse({ total: 2 }),
+      delta: { baseVersion: { major: 1, minor: 0 }, order: [a.hash, b.hash] },
+    }))
+    expect(result.current.target).toMatchObject({ count: 2, hashes: [a.hash, b.hash], previewTorrents: [a, b] })
+  })
+
+  it("counts only matching Exclusions on a poll but protects an unticked torrent when it returns", async () => {
+    mockedApi.getTorrents.mockResolvedValueOnce(initial).mockResolvedValue(remaining)
+    const { result } = renderSelection()
+    await flush()
+    act(() => {
+      result.current.dispatch({ type: "selectAll" })
+      result.current.dispatch({ type: "tick", keys: [c.hash], checked: false })
+    })
+    await act(async () => { await vi.advanceTimersByTimeAsync(TORRENT_STREAM_POLL_INTERVAL_MS + 50) })
+    await flush()
+    expect(mockedApi.getTorrents).toHaveBeenCalledTimes(2)
+    expect(result.current.target).toMatchObject({ count: 2, selectAll: { excludeHashes: [c.hash] }, previewTorrents: [a, b] })
+    expect(selectAllCheckboxFlags(result.current.selection, [a.hash, b.hash])).toEqual({ checked: true, indeterminate: false })
+    expect(selectAllButtonEvent(result.current.selection, 2)).toEqual({ type: "clear" })
+
+    act(() => capturedOnMessage?.({ type: "init", data: initial }))
+    expect(result.current.target).toMatchObject({ count: 2, previewTorrents: [a, b] })
+    expect(selectAllButtonEvent(result.current.selection, 3)).toEqual({ type: "selectAll" })
+  })
+
+  it.each([false, true])("checks missing keys on a page change without losing off-page picks (Select all %s)", async all => {
+    const page = makeResponse({ torrents: [a], total: 4, hasMore: true })
+    mockedApi.getTorrents.mockResolvedValueOnce({ ...initial, total: 5, hasMore: true })
+      .mockResolvedValue(makeResponse({ torrents: [b], total: 1 }))
+    const { result } = renderSelection()
+    await flush()
+    act(() => {
+      if (all) result.current.dispatch({ type: "selectAll" })
+      result.current.dispatch({ type: "tick", keys: [b.hash, c.hash], checked: !all })
+    })
+    act(() => capturedOnMessage?.({ type: "init", data: page }))
+    await flush()
+    expect(result.current.target).toMatchObject(all
+      ? { count: 3, selectAll: { excludeHashes: [b.hash, c.hash] } }
+      : { count: 1, hashes: [b.hash] })
+    expect(mockedApi.getTorrents.mock.calls[1][1].filters?.hashes).toEqual([b.hash, c.hash])
+    act(() => capturedOnMessage?.({ type: "update", data: page }))
+    await flush()
+    expect(mockedApi.getTorrents).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(["failed", "returned", "changed"])("counts a visible Exclusion while checking the other one (%s)", async outcome => {
+    const d = makeTorrent({ hash: "d".repeat(40) })
+    let finish!: (value: TorrentResponse) => void
+    mockedApi.getTorrents.mockResolvedValueOnce({ ...initial, torrents: [a, b, c, d], total: 4 })
+      .mockReturnValueOnce(new Promise(done => { finish = done }))
+    const { result } = renderSelection()
+    await flush()
+    act(() => {
+      result.current.dispatch({ type: "selectAll" })
+      result.current.dispatch({ type: "tick", keys: [c.hash, d.hash], checked: false })
+    })
+    act(() => capturedOnMessage?.({ type: "init", data: remaining }))
+    expect(result.current.selection.absentExclusions).toEqual(new Set([c.hash, d.hash]))
+    const page = { ...initial, total: 5, hasMore: true }
+    act(() => capturedOnMessage?.({ type: "update", data: page }))
+    expect(result.current.target).toMatchObject({ count: 4, selectAll: { excludeHashes: [c.hash, d.hash] } })
+    expect(selectAllCheckboxFlags(result.current.selection, [a.hash, b.hash, c.hash])).toEqual({ checked: false, indeterminate: true })
+    expect(selectAllButtonEvent(result.current.selection, 5)).toEqual({ type: "selectAll" })
+    if (outcome === "changed") act(() => result.current.dispatch({ type: "selectOnly", key: b.hash }))
+    finish(makeResponse({ torrents: [d], total: 1, partialResults: outcome === "failed" }))
+    await flush()
+    if (outcome === "changed") {
+      expect(result.current.target).toMatchObject({ count: 1, hashes: [b.hash] })
+    } else {
+      expect(result.current.target).toMatchObject({ count: outcome === "failed" ? 4 : 3, selectAll: { excludeHashes: [c.hash, d.hash] } })
+    }
+  })
+
+  it("counts a missing Exclusion after another untick races the lookup", async () => {
+    const page = { ...remaining, total: 5, hasMore: true }
+    let resolve!: (response: TorrentResponse) => void
+    mockedApi.getTorrents.mockResolvedValueOnce(initial)
+      .mockReturnValueOnce(new Promise(done => { resolve = done }))
+      .mockResolvedValue(makeResponse())
+    const { result } = renderSelection()
+    await flush()
+    act(() => {
+      result.current.dispatch({ type: "selectAll" })
+      result.current.dispatch({ type: "tick", keys: [c.hash], checked: false })
+    })
+    act(() => capturedOnMessage?.({ type: "init", data: page }))
+    act(() => result.current.dispatch({ type: "tick", keys: [b.hash], checked: false }))
+    resolve(makeResponse())
+    await flush()
+    act(() => capturedOnMessage?.({ type: "update", data: page }))
+    await flush()
+    expect(result.current.target).toMatchObject({ count: 4, selectAll: { excludeHashes: [c.hash, b.hash] } })
+  })
+
+  it("rechecks an off-page tick when another torrent replaces it at the same total", async () => {
+    const page = { ...remaining, total: 5, hasMore: true }
+    mockedApi.getTorrents.mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce(makeResponse({ torrents: [c], total: 1 }))
+      .mockResolvedValue(makeResponse())
+    const { result } = renderSelection()
+    await flush()
+    act(() => result.current.dispatch({ type: "tick", keys: [a.hash, c.hash], checked: true }))
+    act(() => capturedOnMessage?.({ type: "init", data: page }))
+    await flush()
+    expect(result.current.target.count).toBe(2)
+    act(() => capturedOnMessage?.({ type: "update", data: { ...page, torrents: [b, a] } }))
+    await flush()
+    expect(mockedApi.getTorrents).toHaveBeenCalledTimes(2)
+    const replacement = makeTorrent({ hash: "d".repeat(40) })
+    act(() => capturedOnMessage?.({ type: "update", data: { ...page, torrents: [a, replacement] } }))
+    await flush()
+    expect(result.current.target).toMatchObject({ count: 1, hashes: [a.hash] })
+  })
+
+  it("finishes a lookup on a moving list and limits repeated checks for the same off-page tick", async () => {
+    const page = { ...remaining, total: 5, hasMore: true }
+    let finish!: (response: TorrentResponse) => void
+    const present = makeResponse({ torrents: [c], total: 1 })
+    mockedApi.getTorrents.mockResolvedValueOnce(initial)
+      .mockReturnValueOnce(new Promise(done => { finish = done })).mockResolvedValue(present)
+    const { result } = renderSelection()
+    await flush()
+    act(() => result.current.dispatch({ type: "selectOnly", key: c.hash }))
+    act(() => capturedOnMessage?.({ type: "init", data: page }))
+    act(() => capturedOnMessage?.({ type: "update", data: { ...page, total: 6 } }))
+    expect(mockedApi.getTorrents.mock.calls[1][2]?.aborted).toBe(false)
+    finish(present)
+    await flush()
+    for (const hash of ["d", "e", "f"]) {
+      const torrents = [a, makeTorrent({ hash: hash.repeat(40) })]
+      act(() => capturedOnMessage?.({ type: "update", data: { ...page, torrents } }))
+      await flush()
+    }
+    expect(result.current.target).toMatchObject({ count: 1, hashes: [c.hash] })
+    expect(mockedApi.getTorrents).toHaveBeenCalledTimes(3)
+  })
+
+  it("keeps the tick on lookup failure and retries after a pause on an unchanged page", async () => {
+    const page = { ...remaining, total: 5, hasMore: true }
+    let attempts = 0
+    mockedApi.getTorrents.mockResolvedValueOnce(initial).mockImplementation(async (_, params) => {
+      if (!params.filters?.hashes?.length) return page
+      if (++attempts === 1) throw new Error("offline")
+      return makeResponse()
+    })
+    const { result } = renderSelection()
+    await flush()
+    act(() => result.current.dispatch({ type: "selectOnly", key: c.hash }))
+    await act(async () => { await vi.advanceTimersByTimeAsync(TORRENT_STREAM_POLL_INTERVAL_MS * 3) })
+    await flush()
+    expect(attempts).toBe(1)
+    expect(result.current.target.count).toBe(1)
+    await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+    await flush()
+    expect(result.current.target.count).toBe(0)
+  })
+
+  it("clears the last tick when a hash lookup returns the server's empty list", async () => {
+    mockedApi.getTorrents.mockResolvedValueOnce(initial)
+      .mockResolvedValue(JSON.parse("{\"torrents\":null,\"total\":0,\"hasMore\":false,\"partialResults\":false}"))
+    const { result } = renderSelection()
+    await flush()
+    act(() => result.current.dispatch({ type: "selectOnly", key: c.hash }))
+    act(() => capturedOnMessage?.({ type: "init", data: { ...remaining, total: 4, hasMore: true } }))
+    await flush()
+    expect(result.current.target).toMatchObject({ count: 0, hashes: [] })
+  })
+
+  it("keeps a tick that temporarily leaves a filter and ignores a late answer after switching scope", async () => {
+    const { result } = renderSelection(makeFilters({ status: ["active"] }))
+    await flush()
+    act(() => capturedOnMessage?.({ type: "init", data: initial }))
+    act(() => result.current.dispatch({ type: "selectOnly", key: c.hash }))
+    mockedApi.getTorrents.mockResolvedValueOnce(makeResponse({ torrents: [c], total: 1 }))
+    act(() => capturedOnMessage?.({ type: "update", data: remaining }))
+    await flush()
+    expect(result.current.target).toMatchObject({ count: 1, hashes: [c.hash] })
+    expect(mockedApi.getTorrents.mock.calls[1][1].filters?.status).toEqual([])
+
+    let resolve!: (response: TorrentResponse) => void
+    mockedApi.getTorrents.mockReturnValueOnce(new Promise(done => { resolve = done }))
+    act(() => capturedOnMessage?.({ type: "update", data: makeResponse() }))
+    act(() => result.current.dispatch({ type: "scope", scope: "other" }))
+    expect(result.current.target.count).toBe(0)
+    act(() => result.current.dispatch({ type: "selectOnly", key: c.hash }))
+    resolve(makeResponse())
+    await flush()
+    expect(result.current.target).toMatchObject({ count: 1, hashes: [c.hash] })
+  })
+
+  it("never reports fewer selected torrents than the ticks on partial results", async () => {
+    mockedApi.getTorrents.mockResolvedValue(initial)
+    const { result } = renderSelection()
+    await flush()
+    act(() => {
+      result.current.dispatch({ type: "selectAll" })
+      result.current.dispatch({ type: "tick", keys: [c.hash], checked: false })
+    })
+    act(() => capturedOnMessage?.({ type: "init", data: { ...remaining, partialResults: true } }))
+    expect(result.current.target).toMatchObject({ count: 2, previewTorrents: [a, b] })
+    expect(result.current.selection.excluded.has(c.hash)).toBe(true)
+  })
+
+  it("preserves a tick through a partial Unified result, then drops only the missing copy", async () => {
+    const copies = [1, 2].map(instanceId => ({ ...a, instanceId, instanceName: String(instanceId) }))
+    const snapshot = makeResponse({ total: 1, isCrossInstance: true, crossInstanceTorrents: [copies[0]] })
+    mockedApi.getCrossInstanceTorrents.mockResolvedValue({ ...snapshot, crossInstanceTorrents: copies, total: 2 })
+    const { result } = renderHook(() => {
+      useTorrentsList(0)
+      return useTorrentSelectionContext()
+    }, { wrapper: makeWrapper() })
+    await flush()
+    const keys = copies.map(row => `${row.instanceId}:${row.hash}`)
+    act(() => result.current.dispatch({ type: "tick", keys, checked: true }))
+    act(() => capturedOnMessage?.({ type: "init", data: { ...snapshot, partialResults: true } }))
+    expect([...result.current.selection.selected]).toEqual(keys)
+    act(() => capturedOnMessage?.({ type: "update", data: snapshot }))
+    expect([...result.current.selection.selected]).toEqual([keys[0]])
+  })
 })
 
 describe("useTorrentsList", () => {

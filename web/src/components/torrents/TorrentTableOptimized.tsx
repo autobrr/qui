@@ -305,6 +305,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     hasMoreRows,
     reportNearEnd,
     findUnloadedTorrent,
+    verifySingle,
     listKey,
     streamConnected,
     streamMeta,
@@ -605,6 +606,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   const connectionStatusAriaLabel = hasConnectionStatus ? t("statusBar.connectionAriaLabel", { status: connectionStatusDisplay || formattedConnectionStatus }) : t("statusBar.connectionAriaLabelUnknown")
 
   const listFacts = useMemo<ListFacts>(() => ({
+    verifySingle,
     isCrossInstance: Boolean(isCrossInstanceEndpoint),
     isSwitching,
     categories,
@@ -613,7 +615,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     capabilities,
     sortField: activeSortField,
     sortOrder: activeSortOrder,
-  }), [isCrossInstanceEndpoint, isSwitching, categories, tags, allowSubcategories, capabilities, activeSortField, activeSortOrder])
+  }), [verifySingle, isCrossInstanceEndpoint, isSwitching, categories, tags, allowSubcategories, capabilities, activeSortField, activeSortOrder])
 
   useTorrentTableNotifications({
     onFilteredDataUpdate,

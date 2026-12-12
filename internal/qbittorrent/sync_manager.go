@@ -1332,6 +1332,22 @@ func (sm *SyncManager) checkVersion(ctx context.Context, instanceID int, check f
 	return check(client)
 }
 
+func ensureSelectionSnapshot(ctx context.Context, owner *syncowner.Owner) error {
+	usable := func() bool {
+		return time.Since(owner.LastSuccessfulSyncTime()) <= torrentResponseFreshWindow && !owner.LeftOutTorrents(owner.SnapshotUnchecked())
+	}
+	if usable() {
+		return nil
+	}
+	if err := owner.Sync(ctx); err != nil {
+		return fmt.Errorf("refresh selection: %w", err)
+	}
+	if !usable() {
+		return errors.New("incomplete torrent selection after refresh")
+	}
+	return nil
+}
+
 func listSnapshot(owner *syncowner.Owner, cacheOnly bool) *qbt.SyncSnapshot {
 	if cacheOnly && !owner.LastSyncTime().IsZero() {
 		return owner.SnapshotUnchecked()
@@ -1364,9 +1380,15 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 		return nil, err
 	}
 
+	if view.RequireFresh {
+		if err := ensureSelectionSnapshot(ctx, syncManager); err != nil {
+			return nil, err
+		}
+	}
+
 	countsGen := client.countsGen.Load()
 
-	skipFreshData := view.CacheOnly
+	skipFreshData := view.CacheOnly || view.RequireFresh
 
 	trackerHealthSupported := trackerHealthSupportedByClient(client)
 	var cachedHealth *TrackerHealthSnapshot
@@ -1626,8 +1648,30 @@ func (sm *SyncManager) instanceTorrentViews(client *Client, instanceID int, inst
 	return views
 }
 
+func (sm *SyncManager) verifiedSelectionRows(ctx context.Context, instances []*models.Instance, view TorrentListView) ([]*TorrentResponse, error) {
+	results := make([]*TorrentResponse, len(instances))
+	group, groupCtx := errgroup.WithContext(ctx)
+	group.SetLimit(4)
+	for i, instance := range instances {
+		if groupCtx.Err() != nil {
+			break
+		}
+		group.Go(func() error {
+			instanceView := view
+			instanceView.InstanceID = instance.ID
+			response, err := sm.listInstanceTorrents(groupCtx, &instanceView)
+			if err != nil {
+				return fmt.Errorf("verify selection on instance %d: %w", instance.ID, err)
+			}
+			results[i] = response
+			return nil
+		})
+	}
+	return results, group.Wait()
+}
+
 func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentListView) (*TorrentResponse, error) {
-	skipFreshData := view.CacheOnly
+	skipFreshData := view.CacheOnly || view.RequireFresh
 	limit, offset := view.Limit, view.Offset
 
 	instances, err := sm.clientPool.instanceStore.List(ctx)
@@ -1641,6 +1685,7 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 		Filters:            view.Filters,
 		SidebarCounts:      view.SidebarCounts,
 		CacheOnly:          view.CacheOnly,
+		RequireFresh:       view.RequireFresh,
 		Audience:           view.Audience,
 		WithHelperTorrents: view.WithHelperTorrents,
 	}
@@ -1652,11 +1697,28 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 			selectedInstanceIDs[instanceID] = struct{}{}
 		}
 	}
-	hasScopedInstanceSelection := len(selectedInstanceIDs) > 0
-
+	instances = slices.DeleteFunc(instances, func(instance *models.Instance) bool {
+		if instance == nil || !instance.IsActive {
+			return true
+		}
+		_, selected := selectedInstanceIDs[instance.ID]
+		return len(selectedInstanceIDs) != 0 && !selected
+	})
 	slices.SortFunc(instances, func(a, b *models.Instance) int {
 		return a.ID - b.ID
 	})
+
+	var verified []*TorrentResponse
+	if view.RequireFresh {
+		if len(instances) < len(selectedInstanceIDs) {
+			return &TorrentResponse{PartialResults: true}, nil
+		}
+		verified, err = sm.verifiedSelectionRows(ctx, instances, instanceView)
+		if err != nil {
+			log.Warn().Err(err).Msg("Could not verify the Unified selection")
+			return &TorrentResponse{PartialResults: true}, nil
+		}
+	}
 
 	var allTorrents []CrossInstanceTorrentView
 	var totalCount int
@@ -1675,15 +1737,7 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 	aggregatedTagSet := make(map[string]struct{})
 	webAPIVersions := make(map[int]string)
 
-	for _, instance := range instances {
-		if instance == nil || !instance.IsActive {
-			continue
-		}
-		if hasScopedInstanceSelection {
-			if _, selected := selectedInstanceIDs[instance.ID]; !selected {
-				continue
-			}
-		}
+	for i, instance := range instances {
 		requestInstanceIDs = append(requestInstanceIDs, instance.ID)
 
 		if err := ctx.Err(); err != nil {
@@ -1702,8 +1756,13 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 			}
 		}
 
-		instanceView.InstanceID = instance.ID
-		instanceResponse, err := sm.listInstanceTorrents(ctx, &instanceView)
+		var instanceResponse *TorrentResponse
+		if view.RequireFresh {
+			instanceResponse = verified[i]
+		} else {
+			instanceView.InstanceID = instance.ID
+			instanceResponse, err = sm.listInstanceTorrents(ctx, &instanceView)
+		}
 		if err != nil {
 			if errors.Is(ctx.Err(), context.Canceled) {
 				return nil, ctx.Err()

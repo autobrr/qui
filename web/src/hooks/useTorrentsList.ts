@@ -5,6 +5,7 @@
 
 import { isStreamUsable, streamFallbackPollInterval } from "@/lib/sync-stream-state"
 import { useSyncStream } from "@/contexts/SyncStreamContext"
+import { useTorrentSelectionMembership } from "@/hooks/useTorrentSelectionMembership"
 import { useDelayedVisibility } from "@/hooks/useDelayedVisibility"
 import { refreshChangedCapabilities, useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useInstances } from "@/hooks/useInstances"
@@ -26,7 +27,7 @@ import type {
   TorrentStreamPayload
 } from "@/types"
 import { hashKey, replaceEqualDeep, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 
 export const TORRENT_STREAM_POLL_INTERVAL_MS = 3000
 export const TORRENT_STREAM_POLL_INTERVAL_SECONDS = Math.max(
@@ -313,6 +314,8 @@ export function useTorrentsList(
   const listQuery = useMemo(() => torrentListQueryOptions(view, currentPage), [view, currentPage])
   const listQueryKey = listQuery.queryKey
 
+  const { reconcileSelection, verifySingle, cancel: cancelMembershipCheck } = useTorrentSelectionMembership(view, useCrossInstanceEndpoint)
+
   const handleStreamPayload = useCallback(
     (payload: TorrentStreamPayload) => {
       if (!payload?.data) {
@@ -345,6 +348,7 @@ export function useTorrentsList(
       lastFullSnapshotRef.current = data
       lastStreamSnapshotScopeRef.current = viewScopeKey
 
+      reconcileSelection(data)
       setLastStreamSnapshot(data)
       rememberCountsSnapshot(viewScopeKey, data.counts, committedCountsSnapshotRef.current)
       updateAppInfoCache(data)
@@ -366,7 +370,7 @@ export function useTorrentsList(
         }
       }
     },
-    [currentPage, queryClient, rememberCountsSnapshot, streamQueryKey, updateAppInfoCache, updateMetadataCache, useCrossInstanceEndpoint, viewScopeKey]
+    [currentPage, queryClient, reconcileSelection, rememberCountsSnapshot, streamQueryKey, updateAppInfoCache, updateMetadataCache, useCrossInstanceEndpoint, viewScopeKey]
   )
 
   const streamState = useSyncStream(streamParams, {
@@ -407,7 +411,8 @@ export function useTorrentsList(
     lastStreamSnapshotScopeRef.current = ""
     lastFullSnapshotRef.current = null
     lastAppliedDataRef.current = null
-  }, [instanceId, viewScopeKey])
+    return cancelMembershipCheck
+  }, [instanceId, viewScopeKey, cancelMembershipCheck])
 
   useEffect(() => {
     if (lastKnownTotal <= 0) {
@@ -428,7 +433,7 @@ export function useTorrentsList(
     return lastFullSnapshotRef.current
   }, [viewScopeKey])
 
-  const { data, isLoading, isFetching, isPlaceholderData, isError, refetch } = useQuery<TorrentResponse>({
+  const { data, dataUpdatedAt, isLoading, isFetching, isFetchedAfterMount, isPlaceholderData, isError, refetch } = useQuery<TorrentResponse>({
     queryKey: listQueryKey,
     queryFn: async ({ signal }) => {
       const revisionAtStart = streamRevisionRef.current
@@ -508,6 +513,7 @@ export function useTorrentsList(
     }
   }, [copyGroupsReady, currentPage, pageLoaded, readyFromWindow, refetch, viewScopeKey])
 
+  const reconcilePoll = useEffectEvent(reconcileSelection)
   useEffect(() => {
     if (isPlaceholderData && (lastProcessedPage === -1 || currentPage === 0)) {
       return
@@ -521,13 +527,17 @@ export function useTorrentsList(
       return
     }
 
+    const newerStreamSnapshot = getNewerStreamSnapshot(data)
+    const newerStreamSnapshotExists = newerStreamSnapshot !== null
+    if (!newerStreamSnapshotExists && isFetchedAfterMount && !isFetching && (isCrossSeedFiltering || responseRevisions.has(data)) &&
+      (currentPage === 0 || data.windowPageCount)) {
+      reconcilePoll(data)
+    }
+
     if (data === lastAppliedDataRef.current) {
       return
     }
     lastAppliedDataRef.current = data
-
-    const newerStreamSnapshot = getNewerStreamSnapshot(data)
-    const newerStreamSnapshotExists = newerStreamSnapshot !== null
 
     if (!newerStreamSnapshotExists) {
       updateAppInfoCache(data)
@@ -586,7 +596,7 @@ export function useTorrentsList(
       }
     }
 
-  }, [data, currentPage, lastProcessedPage, isFetching, isPlaceholderData, getNewerStreamSnapshot, queryClient, rememberCountsSnapshot, updateAppInfoCache, updateMetadataCache, viewScopeKey])
+  }, [data, dataUpdatedAt, currentPage, lastProcessedPage, isCrossSeedFiltering, isFetching, isFetchedAfterMount, isPlaceholderData, getNewerStreamSnapshot, queryClient, rememberCountsSnapshot, updateAppInfoCache, updateMetadataCache, viewScopeKey])
 
   const stats = useMemo(() => {
     const source = activeData ?? data
@@ -693,6 +703,7 @@ export function useTorrentsList(
 
   return {
     torrents: edited.rows,
+    verifySingle,
     totalCount: Math.max(0, (showsPreviousScope ? previousScope.total : effectiveTotalCount) - edited.removed),
     showsPreviousScope,
     stats,

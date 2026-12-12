@@ -1206,7 +1206,7 @@ class ApiClient {
 
   async getTorrentField(
     instanceId: number,
-    field: "name" | "hash" | "full_path" | "tags" | "magnet_uri",
+    field: "name" | "hash" | "full_path" | "tags" | "magnet_uri" | "count",
     params: {
       sort?: string
       order?: "asc" | "desc"
@@ -1218,12 +1218,14 @@ class ApiClient {
       excludeHashes?: string[]
       excludeTargets?: Array<{ instanceId: number; hash: string }>
       instanceIds?: number[]
-    }
+    },
+    signal?: AbortSignal
   ): Promise<{ values: string[]; total: number }> {
     return this.request(
       `/instances/${instanceId}/torrents/field`,
       {
         method: "POST",
+        signal,
         body: JSON.stringify({
           field,
           sort: params.sort,
@@ -1369,6 +1371,7 @@ class ApiClient {
       tags?: string
       comment?: string
       enable?: boolean
+      requireSingle?: boolean
       selectAll?: boolean
       filters?: TorrentFilters
       search?: string
