@@ -15,10 +15,12 @@ import { useQuery } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useSelectionSummary } from "./useGlobalInstanceSelection"
 import { GlobalDryRunDialog, RunGlobalWorkflowNowDialog } from "./GlobalRuleDialogs"
 import { SortableRuleList, SortableRulePreview } from "./WorkflowRuleRow"
 
 interface GlobalWorkflowsItemProps {
+  selectionEnabled: boolean
   instances: InstanceResponse[]
   togglingIds: ReadonlySet<number>
   runningIds: ReadonlySet<number>
@@ -30,11 +32,12 @@ interface GlobalWorkflowsItemProps {
   onEditJson: (rule: GlobalAutomation) => void
   onExport: (rule: GlobalAutomation) => void
   onAdd: (startInstanceId: number) => void
-  onEdit: (rule: GlobalAutomation, startInstanceId: number) => void
+  onEdit: (rule: GlobalAutomation, startInstanceId?: number) => void
   onShowResult: (instanceId: number, activity: AutomationActivity) => void
 }
 
 export function GlobalWorkflowsItem({
+  selectionEnabled,
   instances,
   togglingIds,
   runningIds,
@@ -50,6 +53,7 @@ export function GlobalWorkflowsItem({
   onShowResult,
 }: GlobalWorkflowsItemProps) {
   const { t } = useTranslation("instances")
+  const summary = useSelectionSummary()
   const [dryRunRule, setDryRunRule] = useState<{ rule: GlobalAutomation; instanceId: number } | null>(null)
   const [runNowRule, setRunNowRule] = useState<GlobalAutomation | null>(null)
   const rulesQuery = useQuery(globalRulesQueryOptions())
@@ -107,16 +111,15 @@ export function GlobalWorkflowsItem({
                   <SortableRulePreview
                     key={rule.id}
                     rule={rule}
-                    willNotRunOn={rule.willNotRunOn}
+                    coverage={selectionEnabled ? summary(rule.instanceSelection) : undefined}
+                    willNotRunOn={selectionEnabled ? rule.willNotRunOn.filter(skip => !skip.excluded) : rule.willNotRunOn}
                     onToggle={() => onToggle(rule, previewInstanceId)}
-                    onEdit={previewInstanceId === undefined ? undefined : () => onEdit(rule, previewInstanceId)}
+                    onEdit={!selectionEnabled && previewInstanceId === undefined ? undefined : () => onEdit(rule, previewInstanceId)}
                     isToggling={togglingIds.has(rule.id)}
                     isRunning={runningIds.has(rule.id)}
                     toggleDisabled={!rule.enabled && previewInstanceId === undefined}
                     onDelete={() => onDelete(rule)}
-                    onRunDryRun={() => {
-                      if (previewInstanceId !== undefined) setDryRunRule({ rule, instanceId: previewInstanceId })
-                    }}
+                    onRunDryRun={previewInstanceId === undefined ? undefined : () => setDryRunRule({ rule, instanceId: previewInstanceId })}
                     onRunNow={() => setRunNowRule(rule)}
                     onDuplicate={() => onDuplicate(rule)}
                     onEditJson={() => onEditJson(rule)}

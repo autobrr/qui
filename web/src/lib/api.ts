@@ -31,6 +31,7 @@ import type {
   AutomationPreviewResult,
   AutomationRule,
   GlobalAutomation,
+  GlobalInstance,
   GlobalCheckResult,
   GlobalRunResult,
   MoveToGlobalResult,
@@ -2291,6 +2292,10 @@ class ApiClient {
     return this.request<AutomationDryRunResult>(`/instances/${instanceId}/automations/${ruleId}/apply`, {
       method: "POST",
     })
+  }
+
+  async listGlobalInstances(): Promise<GlobalInstance[]> {
+    return this.request("/automations/global/instances")
   }
 
   async listGlobalAutomations(): Promise<GlobalAutomation[]> {

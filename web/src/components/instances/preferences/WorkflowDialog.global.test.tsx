@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { testWorkflowConfirmation } from "@/test/workflow-confirmation"
+import { testGlobalSelection } from "@/test/workflow-selection"
 import { GLOBAL_SCOPE, instanceScope, type WorkflowScope } from "@/lib/workflow-scope"
 import type { AutomationActivity, AutomationInput, AutomationPreviewInput, AutomationRule, GlobalCheckResult } from "@/types"
 
@@ -18,6 +19,9 @@ import { WorkflowDialog } from "./WorkflowDialog"
 type PreviewPage = (instanceId: number, offset: number, payload: AutomationPreviewInput, signal?: AbortSignal) => Promise<unknown>
 
 const mocks = vi.hoisted(() => ({
+  selectionEnabled: false,
+  choiceReads: 0,
+  saves: [] as AutomationInput[],
   instances: {
     instances: [
       { id: 1, name: "main", isActive: true, capabilities: {} },
@@ -39,6 +43,7 @@ const mocks = vi.hoisted(() => ({
   dryRunActivities: {} as Record<number, AutomationActivity[]>,
 }))
 
+vi.mock("@/hooks/useExperimentalFeature", () => ({ useExperimentalFeature: () => mocks.selectionEnabled }))
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
 vi.mock("@/hooks/useInstanceMetadata", () => ({
   useInstanceMetadata: (instanceId: number) => {
@@ -56,6 +61,14 @@ vi.mock("@/hooks/useTrackerCustomizations", async (importOriginal) => ({
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.empty }))
 vi.mock("@/lib/api", () => ({
   api: {
+    listGlobalInstances: () => {
+      mocks.choiceReads++
+      return Promise.resolve(mocks.instances.instances.map(instance => ({ ...instance, instanceId: instance.id, key: String(instance.id) })))
+    },
+    updateGlobalAutomation: (id: number, payload: AutomationInput) => {
+      mocks.saves.push(payload)
+      return Promise.resolve({ id, ...payload })
+    },
     listExternalPrograms: () => Promise.resolve([]),
     listNotificationTargets: () => Promise.resolve([]),
     previewGlobalAutomation: (instanceId: number, payload: AutomationPreviewInput, signal?: AbortSignal) => {
@@ -93,6 +106,10 @@ beforeEach(() => {
 
 afterEach(() => {
   Reflect.deleteProperty(Element.prototype, "scrollIntoView")
+  mocks.instances.instances[0].isActive = true
+  mocks.selectionEnabled = false
+  mocks.choiceReads = 0
+  mocks.saves = []
   mocks.metadataReads = []
   mocks.previews = []
   mocks.dryRuns = []
@@ -166,6 +183,28 @@ describe("WorkflowDialog for a Global rule", () => {
     return screen.findByRole("alertdialog", {}, { timeout: 3000 })
   })
 
+  testGlobalSelection(mocks, (instanceSelection, { enabled = false, active = true } = {}) => {
+    mocks.selectionEnabled = true
+    mocks.instances.instances[0].isActive = active
+    return renderEditor(GLOBAL_SCOPE, { ...pauseRule, enabled, instanceSelection }, 1)
+  })
+
+  it("keeps a removed instance separate from a replacement and discards a pending preview on exclusion", async () => {
+    mocks.selectionEnabled = true
+    const pending = deferred<unknown>()
+    mocks.previewPage = id => id === 1 ? pending.promise : Promise.resolve({ totalMatches: 1, examples: [example("Spare.Show.S01")] })
+    renderEditor(GLOBAL_SCOPE, { ...unregisteredDelete, instanceSelection: { mode: "except", instances: [{ key: "old", name: "main", missing: true }] } }, 1)
+    await waitFor(() => expect(mocks.previews).toEqual([1]), { timeout: 3000 })
+    fireEvent.click(screen.getByRole("checkbox", { name: "main (missing)" }))
+    fireEvent.click(screen.getByRole("checkbox", { name: "main" }))
+    expect(await screen.findByText("Spare.Show.S01", {}, { timeout: 3000 })).toBeTruthy()
+    await act(async () => pending.resolve({ totalMatches: 1, examples: [example("Old.Show.S01")] }))
+    expect(screen.queryByText("Old.Show.S01")).toBeNull()
+    expect(screen.getByRole("combobox", { name: "Preview on" }).textContent).toBe("spare")
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(mocks.saves[0]?.instanceSelection).toEqual({ mode: "except", instances: [{ key: "1", name: "main" }] }))
+  })
+
   it("shows Preview and Dry run of the instance picked under On, and reads its suggestions", async () => {
     const sparePreview = deferred<unknown>()
     mocks.previewPage = instanceId => instanceId === 1 ? Promise.resolve({ totalMatches: 1, examples: [example("Main.Show.S01")] }) : sparePreview.promise
@@ -219,6 +258,8 @@ describe("WorkflowDialog for a Global rule", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create" }))
 
     await waitFor(() => expect(mocks.creates).toHaveLength(1))
+    expect(mocks.choiceReads).toBe(0)
+    expect(screen.queryByRole("combobox", { name: "Instances" })).toBeNull()
     expect(mocks.creates[0]).toMatchObject({ name: "Pause everywhere", enabled: false })
     await waitFor(() => expect(mocks.checks.length).toBeGreaterThan(0))
     expect(screen.queryByRole("list", { name: "Where this workflow won't run" })).toBeNull()

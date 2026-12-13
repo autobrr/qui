@@ -1512,7 +1512,7 @@ paths:
         - Instances
       summary: Move an instance rule to Global
       description: |
-        Makes one instance rule a Global rule in one step. The rule keeps its ID and settings, is turned off, and goes to the end of the Global list. When a Global rule already has its name, compared without case, the rule gets " (imported)", then " (imported 2)", and so on. Its Pending deletes on its old instance are dropped, as when a rule is turned off.
+        Makes one instance rule a Global rule in one step. With the globalRuleInstances experimental feature on, the rule initially selects only its source instance. The rule keeps its ID and settings, is turned off, and goes to the end of the Global list. When a Global rule already has its name, compared without case, the rule gets " (imported)", then " (imported 2)", and so on. Its Pending deletes on its old instance are dropped, as when a rule is turned off.
         qui refuses a rule with Export to instance or Transfer to instance turned on, and names the action. The answer names the rules with the same name on other instances, which stay.
       requestBody:
         required: true

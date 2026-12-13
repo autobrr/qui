@@ -15,11 +15,15 @@ import { useGlobalRuleSkips } from "./useGlobalRuleSkips"
 type DraftPickerProps = Omit<ComponentProps<typeof GlobalRunInstancePicker>, "skips" | "children"> & {
   draft: AutomationInput | null
   showReasons?: boolean
+  selectionEnabled?: boolean
 }
 
-export function GlobalDraftInstancePicker({ draft, showReasons, ...picker }: DraftPickerProps) {
+export function GlobalDraftInstancePicker({ draft, showReasons, selectionEnabled, ...picker }: DraftPickerProps) {
   const { t } = useTranslation("instances")
-  const skips = useGlobalRuleSkips(draft)
+  const checked = useGlobalRuleSkips(draft)
+  const skips = selectionEnabled
+    ? checked.filter(skip => !skip.excluded && picker.instances.some(instance => instance.id === skip.instanceId))
+    : checked
 
   const onlyExclusions = skips.every(skip => skip.excluded)
   const title = t("preferences.workflowDialog.global.willNotRunTitle")

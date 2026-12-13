@@ -214,6 +214,13 @@ export type SortingConfig =
     scoreRules: ScoreRule[]
   }
 
+export interface GlobalInstance {
+  instanceId: number
+  key: string
+  name: string
+  isActive: boolean
+}
+
 export interface InstanceSelection {
   mode: "all" | "only" | "except"
   instances: { key: string; name?: string; missing?: boolean }[]
