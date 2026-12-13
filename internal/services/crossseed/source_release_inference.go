@@ -250,6 +250,11 @@ func (s *Service) inferTVSeriesEpisodeFromFiles(torrentRelease *rls.Release, fil
 			continue
 		}
 		fileRelease := s.matcher().parseFileRelease(file.Name)
+		if fileRelease.Series == 0 && isTVSeasonPack(fileRelease) {
+			if baseRelease := s.matcher().parseFileRelease(path.Base(file.Name)); absoluteEpisode(baseRelease) > 0 {
+				fileRelease = baseRelease
+			}
+		}
 		if ep := absoluteEpisode(fileRelease); ep > 0 && (lowestSeasonlessEpisode == 0 || ep < lowestSeasonlessEpisode) {
 			lowestSeasonlessEpisode = ep
 		}
