@@ -1725,6 +1725,14 @@
       "trackersLoading": "Tracker werden geladen… du kannst eine Domain eingeben",
       "removeItem": "„{{name}}“ entfernen",
       "opensInNewTab": "(öffnet in einem neuen Tab)",
+      "instanceCondition": {
+        "field": "Instanz",
+        "required": "Mindestens eine Instanz wählen",
+        "suggestions": "Vorschläge anzeigen",
+        "missing": "Fehlende Instanz in Bedingungen oder Bewertung — {{names}}",
+        "delete": "Jeder Zweig zum Löschen muss ein Torrent-Feld prüfen.",
+        "tagRemoval": "Auf {{names}} trifft kein Zweig zu, daher kann der volle Sync dort die Tags dieses Workflows entfernen."
+      },
       "global": {
         "addTitle": "Globalen Workflow hinzufügen",
         "editTitle": "Globalen Workflow bearbeiten",
@@ -1738,7 +1746,7 @@
         "exceptNone": "Alle außer ausgewählten (keine)",
         "missing": "{{name}} (fehlt)",
         "preview": "Vorschau auf",
-        "previewHint": "Diese Instanz liefert die Vorschau, den Testlauf und die Vorschläge. Ein Wechsel ändert die Auswahl für den Workflow nicht.",
+        "previewHint": "Instanz für Vorschau und Testlauf",
         "noTarget": "Wähle für die Vorschau oder zum Aktivieren des Workflows eine aktive Instanz aus.",
         "pickerHint": "Der Workflow selbst läuft auf jeder aktiven Instanz, auf der er kann.",
         "willNotRunTitle": "Wo dieser Workflow nicht läuft",

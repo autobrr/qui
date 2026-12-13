@@ -1800,6 +1800,14 @@
       "trackersLoading": "Načítání trackerů… můžete zadat doménu",
       "removeItem": "Odebrat {{name}}",
       "opensInNewTab": "(otevře se na nové kartě)",
+      "instanceCondition": {
+        "field": "Instance",
+        "required": "Vyberte alespoň jednu instanci",
+        "suggestions": "Zobrazit návrhy",
+        "missing": "Chybějící instance v podmínkách nebo bodování — {{names}}",
+        "delete": "Každá větev pro smazání musí kontrolovat pole torrentu.",
+        "tagRemoval": "Na {{names}} nevyhovuje žádná větev, takže úplná synchronizace tam může odebrat štítky této automatizace."
+      },
       "global": {
         "addTitle": "Přidat globální automatizaci",
         "editTitle": "Upravit globální automatizaci",
@@ -1813,7 +1821,7 @@
         "exceptNone": "Všechny kromě vybraných (žádné)",
         "missing": "{{name}} (chybí)",
         "preview": "Náhled na",
-        "previewHint": "Tato instance slouží pro náhled, zkušební spuštění a návrhy. Její změna neovlivní výběr instancí automatizace.",
+        "previewHint": "Instance pro náhled a zkušební spuštění",
         "noTarget": "Pro náhled nebo zapnutí této automatizace vyberte aktivní instanci.",
         "pickerHint": "Samotná automatizace se spouští na každé aktivní instanci, kde může.",
         "willNotRunTitle": "Kde se tento workflow nespustí",

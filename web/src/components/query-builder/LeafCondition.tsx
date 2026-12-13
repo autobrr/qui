@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { InstanceSuggestionInput, InstanceValues } from "./InstanceValues";
+import { suggestionKind, type InstanceScope } from "./instance-conditions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -114,6 +116,7 @@ interface LeafConditionProps {
   onChange: (condition: RuleCondition) => void;
   onRemove: () => void;
   isOnly?: boolean;
+  instanceScope?: InstanceScope;
   categoryOptions?: Array<{ label: string; value: string }>;
   categoriesLoading?: boolean;
   disabledFields?: DisabledField[];
@@ -128,6 +131,7 @@ export function LeafCondition({
   onChange,
   onRemove,
   isOnly,
+  instanceScope,
   categoryOptions,
   categoriesLoading,
   disabledFields,
@@ -196,10 +200,12 @@ export function LeafCondition({
 
     onChange({
       ...condition,
-      field: field as ConditionField,
+      field: field as RuleCondition["field"],
+      instances: field === "INSTANCE" ? [] : undefined,
+      regex: field === "INSTANCE" ? undefined : condition.regex,
       operator: defaultOperator,
       groupId: isGroupingConditionField(field as ConditionField) ? (condition.groupId || DEFAULT_GROUP_ID) : undefined,
-      value: defaultValue,
+      value: field === "INSTANCE" ? undefined : defaultValue,
       minValue: undefined,
       maxValue: undefined,
     });
@@ -222,6 +228,7 @@ export function LeafCondition({
     onChange({ ...condition, groupId });
   };
 
+  const kind = instanceScope && suggestionKind(condition);
   const isCategoryEqualityOperator =
     condition.field === "CATEGORY" &&
     (condition.operator === "EQUAL" || condition.operator === "NOT_EQUAL");
@@ -467,7 +474,7 @@ export function LeafCondition({
         </TooltipContent>
       </Tooltip>
 
-      <FieldCombobox value={condition.field ?? ""} onChange={handleFieldChange} disabledFields={disabledFields} />
+      <FieldCombobox includeInstance={!!instanceScope} value={condition.field ?? ""} onChange={handleFieldChange} disabledFields={disabledFields} />
 
       <div className="order-2 sm:order-none w-full sm:w-auto">
         <Select
@@ -533,7 +540,9 @@ export function LeafCondition({
       )}
 
       <div className="order-4 sm:order-none w-full sm:w-auto flex items-center gap-1">
-        {condition.operator === "BETWEEN" && fieldType === "duration" && betweenDurationDisplay ? (
+        {condition.field === "INSTANCE" ? (
+          <InstanceValues choices={instanceScope?.choices} selected={condition.instances ?? []} onChange={instances => onChange({ ...condition, instances })} />
+        ) : condition.operator === "BETWEEN" && fieldType === "duration" && betweenDurationDisplay ? (
           <div className="flex items-center gap-1">
             <Input
               type="number"
@@ -873,13 +882,23 @@ export function LeafCondition({
           </Select>
         ) : (
           <div className="flex-1 flex items-center gap-1">
-            <Input
-              type={isNumericType(fieldType) ? "number" : "text"}
-              className="h-8 min-w-0 flex-1"
-              value={condition.value ?? ""}
-              onChange={(e) => handleValueChange(e.target.value)}
-              placeholder={getPlaceholder(fieldType, t)}
-            />
+            {instanceScope && kind ? (
+              <InstanceSuggestionInput
+                condition={condition}
+                sources={instanceScope.sources}
+                kind={kind}
+                onChange={handleValueChange}
+                placeholder={isCategoryEqualityOperator && !condition.regex ? t("queryBuilder.uncategorized") : getPlaceholder(fieldType, t)}
+              />
+            ) : (
+              <Input
+                type={isNumericType(fieldType) ? "number" : "text"}
+                className="h-8 min-w-0 flex-1"
+                value={condition.value ?? ""}
+                onChange={(e) => handleValueChange(e.target.value)}
+                placeholder={getPlaceholder(fieldType, t)}
+              />
+            )}
             {fieldType === "string" &&
             condition.operator !== "MATCHES" &&
             condition.operator !== "EXISTS_IN" &&

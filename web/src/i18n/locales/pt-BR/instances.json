@@ -1725,6 +1725,14 @@
       "trackersLoading": "Carregando trackers… você pode digitar um domínio",
       "removeItem": "Remover \"{{name}}\"",
       "opensInNewTab": "(abre em uma nova aba)",
+      "instanceCondition": {
+        "field": "Instância",
+        "required": "Selecione pelo menos uma instância",
+        "suggestions": "Mostrar sugestões",
+        "missing": "Instância ausente nas condições ou na pontuação — {{names}}",
+        "delete": "Cada ramo de exclusão deve verificar um campo do torrent.",
+        "tagRemoval": "Nenhum ramo corresponde em {{names}}, por isso o modo Substituir e equalizar pode remover as tags deste fluxo de trabalho nessas instâncias."
+      },
       "global": {
         "addTitle": "Criar workflow global",
         "editTitle": "Editar workflow global",
@@ -1738,7 +1746,7 @@
         "exceptNone": "Todas exceto as selecionadas (nenhuma)",
         "missing": "{{name}} (ausente)",
         "preview": "Prévia em",
-        "previewHint": "Esta instância fornece a prévia, a simulação e as sugestões. Alterá-la não muda as instâncias selecionadas para o fluxo de trabalho.",
+        "previewHint": "Instância para prévia e simulação",
         "noTarget": "Selecione uma instância ativa para visualizar ou ativar este workflow.",
         "pickerHint": "O workflow em si roda em cada instância ativa onde puder.",
         "willNotRunTitle": "Onde este workflow não será executado",

@@ -1348,6 +1348,14 @@
       "trackersLoading": "S'estan carregant els trackers… pots escriure un domini",
       "removeItem": "Elimina «{{name}}»",
       "opensInNewTab": "(s'obre en una pestanya nova)",
+      "instanceCondition": {
+        "field": "Instància",
+        "required": "Tria almenys una instància",
+        "suggestions": "Mostra els suggeriments",
+        "missing": "Falta una instància a les condicions o la puntuació — {{names}}",
+        "delete": "Cada branca d’eliminació ha de comprovar un camp del torrent.",
+        "tagRemoval": "Cap branca coincideix a {{names}}, de manera que la sincronització completa hi pot eliminar les etiquetes del workflow."
+      },
       "global": {
         "addTitle": "Afegeix un workflow global",
         "editTitle": "Edita el workflow global",
@@ -1361,7 +1369,7 @@
         "exceptNone": "Totes excepte les seleccionades (cap)",
         "missing": "{{name}} (no disponible)",
         "preview": "Previsualitza a",
-        "previewHint": "Aquesta instància proporciona la previsualització, la simulació i els suggeriments. Canviar-la no afecta la selecció del workflow.",
+        "previewHint": "Instància per a la previsualització i la simulació",
         "noTarget": "Selecciona una instància activa per previsualitzar o activar aquest workflow.",
         "pickerHint": "El workflow s'executa a cada instància activa on pot.",
         "willNotRunTitle": "On no s'executarà aquest workflow",

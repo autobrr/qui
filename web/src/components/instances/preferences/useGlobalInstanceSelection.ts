@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { instanceConditions } from "@/components/query-builder/instance-conditions"
+import { getRuleTagActions } from "@/lib/workflow-utils"
 import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
 import { api } from "@/lib/api"
-import type { InstanceResponse, InstanceSelection } from "@/types"
+import type { AutomationInput, InstanceResponse, InstanceSelection } from "@/types"
 import { useQuery } from "@tanstack/react-query"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
@@ -44,5 +46,25 @@ export function useGlobalInstanceSelection(open: boolean, isGlobal: boolean, ins
   }, [instances, selection, choices.data, selectionEnabled])
   const previewInstances = useMemo(() => includedInstances.filter(instance => instance.isActive), [includedInstances])
   const emptySelection = selection && selection.mode !== "all" && !includedInstances.length
-  return { selectionEnabled, choices, previewInstances, emptySelection }
+  const instanceScope = useMemo(() => {
+    if (!selectionEnabled) return undefined
+    const included = new Set(previewInstances.map(instance => instance.id))
+    return { choices: choices.data, sources: choices.data?.filter(choice => included.has(choice.instanceId)) ?? [] }
+  }, [selectionEnabled, previewInstances, choices.data])
+  return { selectionEnabled, choices, previewInstances, emptySelection, instanceScope }
+}
+
+export function useTagRemovalCheck(input?: AutomationInput) {
+  const checkTags = input && getRuleTagActions(input).some(action =>
+    action.enabled && (!action.mode || action.mode === "full") && instanceConditions(action.condition).length > 0)
+  const draft = checkTags ? JSON.stringify(input) : ""
+  const check = useQuery({
+    queryKey: ["automations", "global", "check", draft],
+    queryFn: ({ signal }) => api.checkGlobalAutomation(JSON.parse(draft), signal),
+    enabled: !!draft,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  return draft ? check : undefined
 }

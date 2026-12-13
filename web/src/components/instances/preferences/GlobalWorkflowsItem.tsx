@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { missingReferences, ruleInstanceConditions } from "@/components/query-builder/instance-conditions"
 import { ListPlaceholder } from "@/components/kit/Placeholder"
 import { SectionError } from "@/components/kit/Section"
 import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
@@ -106,13 +107,15 @@ export function GlobalWorkflowsItem({
           <div className="space-y-2" onPointerEnter={warmEditors} onFocus={warmEditors}>
             <SortableRuleList rules={rules} onReorder={onReorder}>
               {(rule, disableDrag) => {
-                const previewInstanceId = firstInstanceWhereItRuns(rule, instances)
+                const missing = selectionEnabled ? missingReferences(ruleInstanceConditions(rule)) : []
+                const previewInstanceId = missing.length ? undefined : firstInstanceWhereItRuns(rule, instances)
                 return (
                   <SortableRulePreview
                     key={rule.id}
                     rule={rule}
                     coverage={selectionEnabled ? summary(rule.instanceSelection) : undefined}
-                    willNotRunOn={selectionEnabled ? rule.willNotRunOn.filter(skip => !skip.excluded) : rule.willNotRunOn}
+                    missing={missing.length ? t("preferences.workflowDialog.instanceCondition.missing", { names: missing.map(ref => ref.name ?? ref.key).join(", ") }) : undefined}
+                    willNotRunOn={selectionEnabled ? rule.willNotRunOn.filter(skip => !skip.excluded && (!missing.length || skip.field !== "INSTANCE")) : rule.willNotRunOn}
                     onToggle={() => onToggle(rule, previewInstanceId)}
                     onEdit={!selectionEnabled && previewInstanceId === undefined ? undefined : () => onEdit(rule, previewInstanceId)}
                     isToggling={togglingIds.has(rule.id)}
@@ -120,7 +123,7 @@ export function GlobalWorkflowsItem({
                     toggleDisabled={!rule.enabled && previewInstanceId === undefined}
                     onDelete={() => onDelete(rule)}
                     onRunDryRun={previewInstanceId === undefined ? undefined : () => setDryRunRule({ rule, instanceId: previewInstanceId })}
-                    onRunNow={() => setRunNowRule(rule)}
+                    onRunNow={missing.length ? undefined : () => setRunNowRule(rule)}
                     onDuplicate={() => onDuplicate(rule)}
                     onEditJson={() => onEditJson(rule)}
                     onExport={() => onExport(rule)}

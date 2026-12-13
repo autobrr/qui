@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { InstanceScope } from "./instance-conditions";
 import { Button } from "@/components/ui/button";
 import type { RuleCondition } from "@/types";
 import type { DragEndEvent } from "@dnd-kit/core";
@@ -34,6 +35,7 @@ interface QueryBuilderProps {
   onChange: (condition: RuleCondition | null) => void;
   className?: string;
   allowEmpty?: boolean;
+  instanceScope?: InstanceScope;
   categoryOptions?: Array<{ label: string; value: string }>;
   categoriesLoading?: boolean;
   disabledFields?: DisabledField[];
@@ -47,6 +49,7 @@ export function QueryBuilder({
   onChange,
   className,
   allowEmpty,
+  instanceScope,
   categoryOptions,
   categoriesLoading,
   disabledFields,
@@ -243,8 +246,9 @@ export function QueryBuilder({
           onChange={handleChange}
           onRemove={allowEmpty ? () => onChange(null) : undefined}
           isRoot
-          categoryOptions={categoryOptions}
-          categoriesLoading={categoriesLoading}
+          instanceScope={instanceScope}
+          categoryOptions={instanceScope ? undefined : categoryOptions}
+          categoriesLoading={!instanceScope && categoriesLoading}
           disabledFields={disabledFields}
           disabledStateValues={disabledStateValues}
           fieldHints={fieldHints}

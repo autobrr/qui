@@ -24,10 +24,11 @@ import { DisabledOption } from "./DisabledOption";
 interface FieldComboboxProps {
   value: string;
   onChange: (value: string) => void;
+  includeInstance?: boolean;
   disabledFields?: DisabledField[];
 }
 
-export function FieldCombobox({ value, onChange, disabledFields }: FieldComboboxProps) {
+export function FieldCombobox({ value, onChange, disabledFields, includeInstance }: FieldComboboxProps) {
   const { t } = useTranslation("automations");
   const [open, setOpen] = useState(false);
 
@@ -63,6 +64,7 @@ export function FieldCombobox({ value, onChange, disabledFields }: FieldCombobox
         value={value}
         onChange={onChange}
         setOpen={setOpen}
+        includeInstance={includeInstance}
         getDisabledReason={getDisabledReason}
       />
     </ResponsiveCommandPopover>
@@ -74,7 +76,9 @@ function FieldComboboxContent({
   onChange,
   setOpen,
   getDisabledReason,
+  includeInstance,
 }: {
+  includeInstance?: boolean;
   value: string;
   onChange: (value: string) => void;
   setOpen: (open: boolean) => void;
@@ -89,10 +93,11 @@ function FieldComboboxContent({
       <ResponsiveCommandList>
         <ResponsiveCommandEmpty>{t("queryBuilder.noFieldFound")}</ResponsiveCommandEmpty>
         {FIELD_GROUPS.map((group) => {
+          const fields = includeInstance && group.label === "Identity" ? ["INSTANCE", ...group.fields] : group.fields;
           const groupLabel = getFieldGroupLabel(group.label, t);
           return (
             <ResponsiveCommandGroup key={group.label} heading={groupLabel}>
-              {group.fields.map((field) => {
+              {fields.map((field) => {
                 const fieldType = getFieldTypeLabel(field, t);
                 const fieldLabel = getFieldLabel(field, t);
                 const disabledReason = getDisabledReason(field);
