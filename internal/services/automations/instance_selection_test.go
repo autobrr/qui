@@ -84,6 +84,7 @@ func TestStoredSelectionSurvivesRestartWithFeatureOff(t *testing.T) {
 	require.NoError(t, err)
 	stored, err := models.NewAutomationStore(rig.db).Get(t.Context(), models.GlobalRuleOwner(), rule.ID)
 	require.NoError(t, err)
+	require.ErrorContains(t, rig.svc.ResolveSelection(t.Context(), stored, nil, true), "selection is off")
 	rig.tick(0)
 	runs, err := rig.svc.ApplyGlobalRuleNow(t.Context(), stored)
 	require.NoError(t, err)

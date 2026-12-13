@@ -147,10 +147,10 @@ func resolveConditionReferences(conditions []*RuleCondition, current map[string]
 	return nil
 }
 
-func missingConditionInstance(conditions []*RuleCondition, names map[string]string) error {
+func missingConditionInstance[V any](conditions []*RuleCondition, keys map[string]V) error {
 	for _, c := range conditions {
 		for _, ref := range c.Instances {
-			if _, ok := names[ref.Key]; !ok {
+			if _, ok := keys[ref.Key]; !ok {
 				return ruleError(fmt.Sprintf("Instance condition refers to a missing instance %q (key %s)", ref.Name, ref.Key))
 			}
 		}
@@ -159,7 +159,7 @@ func missingConditionInstance(conditions []*RuleCondition, names map[string]stri
 }
 
 func (s *Service) skipUnresolvedInstances(ctx context.Context, instanceID int, rules []*models.Automation, force bool) ([]*models.Automation, error) {
-	var names map[string]string
+	var keys map[string]struct{}
 	var skipped []*models.AutomationActivity
 	for i, rule := range rules {
 		if !rule.Enabled {
@@ -173,16 +173,16 @@ func (s *Service) skipUnresolvedInstances(ctx context.Context, instanceID int, r
 			rules[i] = nil
 			continue
 		}
-		if names == nil {
-			instances, err := s.instanceStore.List(ctx)
+		if keys == nil {
+			var err error
+			keys, err = s.instanceStore.SelectionKeys(ctx)
 			if err != nil {
 				return nil, err
 			}
-			names = instanceNames(instances)
 		}
 		err := validateInstanceConditions(rule, conditions)
 		if err == nil {
-			err = missingConditionInstance(conditions, names)
+			err = missingConditionInstance(conditions, keys)
 		}
 		if err != nil {
 			skip := skippedRule{Field: string(models.FieldInstance), Requires: err.Error(), rule: ruleRef{id: rule.ID, name: rule.Name}}
