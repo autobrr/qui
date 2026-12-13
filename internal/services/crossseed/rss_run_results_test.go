@@ -5,11 +5,13 @@ package crossseed
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -472,4 +474,43 @@ func TestRSSRunListWithNoRunsHasNoLastRun(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, list.Runs)
 	require.Nil(t, list.Summary.LastRun)
+}
+
+type rssRunStartsDuringList struct {
+	*database.DB
+	start func()
+}
+
+func (db *rssRunStartsDuringList) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	db.start()
+	return db.DB.QueryRowContext(ctx, query, args...)
+}
+
+func TestRSSRunSummaryWhenANewRunStartsMidPage(t *testing.T) {
+	ctx := t.Context()
+	rig := newRSSRunRig(t, nil, http.StatusOK)
+	first, err := rig.store.CreateRun(ctx, &models.CrossSeedRun{
+		Mode: models.CrossSeedRunModeManual, Status: models.CrossSeedRunStatusFailed, StartedAt: time.Now().Add(-time.Minute),
+	})
+	require.NoError(t, err)
+	var latest *models.CrossSeedRun
+	db := &rssRunStartsDuringList{DB: rig.db, start: sync.OnceFunc(func() {
+		latest, err = rig.store.CreateRun(ctx, &models.CrossSeedRun{Mode: models.CrossSeedRunModeManual, Status: models.CrossSeedRunStatusRunning})
+		require.NoError(t, err)
+	})}
+	rig.service.automationStore, err = models.NewCrossSeedStore(db, make([]byte, 32))
+	require.NoError(t, err)
+
+	page, err := rig.service.ListAutomationRuns(ctx, models.CrossSeedRunFilterAll, 10, 0)
+	require.NoError(t, err)
+	require.NotNil(t, latest)
+	require.Len(t, page.Runs, 1)
+	require.Equal(t, first.ID, page.Runs[0].ID)
+	require.Equal(t, &page.Runs[0], page.Summary.LastRun)
+
+	filtered, err := rig.service.ListAutomationRuns(ctx, models.CrossSeedRunFilterFailed, 10, 0)
+	require.NoError(t, err)
+	require.Len(t, filtered.Runs, 1)
+	require.Equal(t, first.ID, filtered.Runs[0].ID)
+	require.Equal(t, latest.ID, filtered.Summary.LastRun.ID)
 }
