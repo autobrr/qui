@@ -65,7 +65,7 @@ interface RulePreviewProps {
   dragHandle?: ReactNode
   onEdit?: () => void
   onDelete: () => void
-  onRunDryRun: () => void
+  onRunDryRun?: () => void
   onRunNow: () => void
   onDuplicate: () => void
   otherInstances?: InstanceResponse[]
@@ -75,6 +75,7 @@ interface RulePreviewProps {
   onExport: () => void
   pendingDeleteCount?: number
   onShowPendingDeletes?: () => void
+  coverage?: string
   willNotRunOn?: GlobalRuleSkip[]
 }
 
@@ -217,6 +218,7 @@ function RulePreview({
   onExport,
   pendingDeleteCount = 0,
   onShowPendingDeletes,
+  coverage,
   willNotRunOn = [],
 }: RulePreviewProps) {
   const { t } = useTranslation("instances")
@@ -242,7 +244,7 @@ function RulePreview({
   return (
     <div className={cn(
       "rounded-lg border bg-muted/40 p-3 grid grid-cols-[auto_auto_minmax(0,1fr)_auto] @xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2",
-      !rule.enabled && "opacity-60"
+      !rule.enabled && !coverage && "opacity-60"
     )}>
       {dragHandle ?? <div className="h-7 w-7" />}
       <Switch
@@ -255,15 +257,19 @@ function RulePreview({
         aria-label={t("preferences.workflowsOverview.enableWorkflow", { name: rule.name })}
         className="shrink-0"
       />
-      <div className="min-w-0">
-        <TruncatedText className={cn(
-          "text-sm font-medium block cursor-default",
+      <div className={cn("min-w-0", coverage && "@max-sm:col-span-2")}>
+        <TruncatedText wrap={Boolean(coverage)} className={cn(
+          "text-sm font-medium block cursor-default wrap-anywhere",
           !rule.enabled && "text-muted-foreground"
         )}>
           {rule.name}
         </TruncatedText>
+        {coverage && <p className="text-xs text-muted-foreground wrap-anywhere">{coverage}</p>}
       </div>
-      <div className="col-span-full order-last flex flex-wrap items-center gap-1.5 empty:hidden @xl:col-span-1 @xl:order-none @xl:justify-end">
+      <div className={cn(
+        "order-last flex flex-wrap items-center gap-1.5 empty:hidden @xl:col-span-1 @xl:order-none @xl:justify-end",
+        coverage ? "@max-sm:col-start-2 @max-sm:col-end-4 @sm:@max-xl:col-start-3 @sm:@max-xl:col-end-5" : "col-span-full"
+      )}>
         {(isRunning || saving) && (
           <Badge variant="info" size="sm">
             <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -384,7 +390,7 @@ function RulePreview({
           </Badge>
         )}
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className={cn("flex items-center gap-1.5", coverage && "@max-sm:row-start-2 @max-sm:col-start-4")}>
         {onEdit && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -414,7 +420,7 @@ function RulePreview({
             <TooltipContent>{t("preferences.workflowsOverview.moreActions")}</TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onRunDryRun} disabled={isRunning}>
+            <DropdownMenuItem onClick={onRunDryRun} disabled={!onRunDryRun || isRunning}>
               <RefreshCcw className="h-4 w-4 mr-2" />
               {t("preferences.workflowsOverview.runDryRunNow")}
             </DropdownMenuItem>

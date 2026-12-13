@@ -17,6 +17,7 @@ import type { AutomationInput, AutomationPreviewInput, AutomationPreviewResult, 
 import { WorkflowsOverview } from "./WorkflowsOverview"
 
 const mocks = vi.hoisted(() => ({
+  selectionEnabled: false,
   instances: {
     instances: [
       { id: 1, name: "main", isActive: true },
@@ -34,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   dryRunGate: Promise.resolve(),
 }))
 
+vi.mock("@/hooks/useExperimentalFeature", () => ({ useExperimentalFeature: () => mocks.selectionEnabled }))
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, search, children }: { to: string; search?: Record<string, string>; children: ReactNode }) => (
@@ -82,6 +84,7 @@ beforeEach(() => {
 afterEach(() => {
   Reflect.deleteProperty(Element.prototype, "scrollIntoView")
   mocks.instances.instances = mocks.instances.instances.slice(0, 2)
+  mocks.selectionEnabled = false
   mocks.globalRules = []
   mocks.previews = []
   mocks.preview = null
@@ -164,6 +167,32 @@ describe("WorkflowsOverview Global row", () => {
     act(() => seedAndMarkReady({}))
     await openGlobalRow()
     expect(await screen.findByText("Everywhere")).toBeTruthy()
+  })
+
+  it("summarizes exclusions separately and omits excluded targets from enablement and Dry run", async () => {
+    mocks.selectionEnabled = true
+    mocks.globalRules = [{
+      ...deleteRule,
+      instanceSelection: { mode: "except", instances: [{ key: "a", name: "main" }] },
+      willNotRunOn: [{ instanceId: 1, instanceName: "main", excluded: true, field: "", requires: "" }],
+    }]
+    renderOverview()
+    await openGlobalRow()
+    expect(await screen.findByText("All except main")).toBeTruthy()
+    expect(screen.queryByText("Won't run on main")).toBeNull()
+    for (const enable of [false, true]) {
+      if (enable) fireEvent.click(screen.getByRole("switch"))
+      else fireEvent.click(within(await openRuleMenu(deleteRule.name)).getByRole("menuitem", { name: "Run dry-run now" }))
+      const dialog = await screen.findByRole("alertdialog", {}, { timeout: 3000 })
+      const picker = within(dialog).getByRole("combobox", { name: "On:" })
+      expect(picker.textContent).toBe("spare")
+      fireEvent.keyDown(picker, { key: "Enter" })
+      const option = await screen.findByRole("option", { name: "spare" })
+      expect(screen.queryByRole("option", { name: "main" })).toBeNull()
+      fireEvent.keyDown(option, { key: "Enter" })
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }))
+    }
+    expect(mocks.previews).toEqual([2])
   })
 
   it("names the instances where a Global rule will not run", async () => {

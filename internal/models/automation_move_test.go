@@ -36,20 +36,23 @@ func checkMoveToGlobal(t *testing.T, db *database.DB) {
 	second := createDialectTestInstance(t, db, "Second")
 	store := models.NewAutomationStore(db)
 	taken := createExternalProgramAutomation(t, store, first, "Taken", 7)
-	_, err := store.MoveToGlobal(ctx, first, taken.ID, allowMove)
+	_, err := store.MoveToGlobal(ctx, first, taken.ID, false, allowMove)
 	require.NoError(t, err)
 	rule := createExternalProgramAutomation(t, store, first, "TAKEN", 7)
 	other := createExternalProgramAutomation(t, store, second, "taken", 7)
 	createExternalProgramAutomation(t, store, first, "Taken", 7)
 	addPendingDelete(t, db, first, rule.ID)
 
-	moved, err := store.MoveToGlobal(ctx, first, rule.ID, allowMove)
+	moved, err := store.MoveToGlobal(ctx, first, rule.ID, true, allowMove)
 	require.NoError(t, err)
 
 	require.Equal(t, rule.ID, moved.Rule.ID)
 	require.Equal(t, models.GlobalRuleOwner(), moved.Rule.Owner)
 	require.Equal(t, "TAKEN (imported)", moved.Rule.Name)
 	require.False(t, moved.Rule.Enabled)
+	require.Equal(t, models.SelectOnly, moved.Rule.InstanceSelection.Mode)
+	require.Len(t, moved.Rule.InstanceSelection.Instances, 1)
+	require.Equal(t, "First", moved.Rule.InstanceSelection.Instances[0].Name)
 	require.Equal(t, []*models.AutomationReference{{ID: other.ID, Owner: models.InstanceRuleOwner(second), Name: "taken"}}, moved.SameName)
 	require.Zero(t, pendingDeletesOf(t, db, rule.ID), "the Pending deletes of the rule go, as when it is turned off")
 	global, err := store.List(ctx, models.GlobalRuleOwner())
@@ -67,7 +70,7 @@ func TestMoveToGlobalLeavesTheRuleAsItWasWhenItFailsHalfway(t *testing.T) {
 	_, err := db.ExecContext(ctx, `CREATE TRIGGER refuse_pending_delete_removal BEFORE DELETE ON automation_pending_deletes BEGIN SELECT RAISE(ABORT, 'refused'); END`)
 	require.NoError(t, err)
 
-	_, err = store.MoveToGlobal(ctx, instance, rule.ID, allowMove)
+	_, err = store.MoveToGlobal(ctx, instance, rule.ID, true, allowMove)
 	require.ErrorContains(t, err, "refused")
 
 	after, err := store.Get(ctx, models.InstanceRuleOwner(instance), rule.ID)
@@ -89,7 +92,7 @@ func TestMoveToGlobalChecksTheSortingSettings(t *testing.T) {
 	require.NoError(t, err)
 
 	var checked *models.SortingConfig
-	_, err = store.MoveToGlobal(ctx, instance, rule.ID, func(moving *models.Automation) error {
+	_, err = store.MoveToGlobal(ctx, instance, rule.ID, true, func(moving *models.Automation) error {
 		checked = moving.SortingConfig
 		return nil
 	})

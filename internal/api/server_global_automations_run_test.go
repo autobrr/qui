@@ -13,13 +13,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/automations"
 )
 
 type globalRuleLine struct {
-	ID        int    `json:"id"`
-	Name      string `json:"name"`
-	Enabled   bool   `json:"enabled"`
-	SortOrder int    `json:"sortOrder"`
+	ID        int                        `json:"id"`
+	Name      string                     `json:"name"`
+	Enabled   bool                       `json:"enabled"`
+	SortOrder int                        `json:"sortOrder"`
+	Skips     []automations.InstanceSkip `json:"willNotRunOn"`
 }
 
 func (rig *instanceLimitRig) createRule(t *testing.T, path, key, body string) int {
@@ -55,7 +57,7 @@ func TestGlobalRulesReorder(t *testing.T) {
 }
 
 func TestMoveToGlobal(t *testing.T) {
-	rig := newInstanceLimitRig(t)
+	rig := newSelectionRig(t, true)
 	first, second := rig.addInstance(t, "first"), rig.addInstance(t, "second")
 	key := rig.key(t, models.AllPermissions()...)
 	pause := `"pause":{"enabled":true,"condition":{"field":"RATIO","operator":"GREATER_THAN","value":"1"}}`
@@ -69,6 +71,12 @@ func TestMoveToGlobal(t *testing.T) {
 	status, body := rig.sendBody(t, http.MethodPost, globalRules+"/move", key, nil, `{"instanceId":`+strconv.Itoa(first)+`,"ruleId":`+strconv.Itoa(moving)+`}`)
 	require.Equal(t, http.StatusOK, status, body)
 	require.JSONEq(t, `[{"id":`+strconv.Itoa(sameName)+`,"instanceId":`+strconv.Itoa(second)+`,"name":"CLEAN UP"}]`, jsonField(t, body, "sameNameRules"))
+
+	source, err := rig.instances.Get(t.Context(), first)
+	require.NoError(t, err)
+	movedRule := jsonField(t, body, "rule")
+	require.JSONEq(t, `{"mode":"only","instances":[{"key":"`+source.SelectionKey+`","name":"first"}]}`, jsonField(t, movedRule, "instanceSelection"))
+	require.JSONEq(t, `{"enabled":true,"condition":{"field":"RATIO","operator":"GREATER_THAN","value":"1"}}`, jsonField(t, jsonField(t, movedRule, "conditions"), "pause"))
 
 	rules := rig.globalList(t, key)
 	require.Len(t, rules, 3)
@@ -84,6 +92,15 @@ func TestMoveToGlobal(t *testing.T) {
 	status, _ = rig.sendBody(t, http.MethodPost, globalRules+"/move", key, nil, `{"instanceId":`+strconv.Itoa(first)+`,"ruleId":`+strconv.Itoa(moving)+`}`)
 	require.Equal(t, http.StatusNotFound, status, "a Global rule is not an instance rule")
 
+	require.Equal(t, []automations.InstanceSkip{{InstanceID: second, InstanceName: "second", Excluded: true}}, moved.Skips)
+	path := globalRules + "/" + strconv.Itoa(moving)
+	status, body = rig.sendBody(t, http.MethodPut, path, key, nil, `{"instanceSelection":{"mode":"all"},`+globalRule(moved.Name, pause)[1:])
+	require.Equal(t, http.StatusOK, status, body)
+	require.Empty(t, rig.globalList(t, key)[2].Skips)
+	status, body = rig.send(t, http.MethodGet, rulesOf(second), key, nil)
+	require.Equal(t, http.StatusOK, status, body)
+	require.Contains(t, body, `"name":"CLEAN UP"`)
+
 	t.Run("a score by hardlink signature", func(t *testing.T) {
 		body := `{"name":"Scored","trackerPattern":"*","conditions":{"schemaVersion":"1",` + pause + `},` +
 			`"sortingConfig":{"schemaVersion":"1","type":"score","direction":"DESC","scoreRules":[{"type":"conditional","conditional":{"score":1,` +
@@ -93,6 +110,16 @@ func TestMoveToGlobal(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, status, answer)
 		require.JSONEq(t, `{"error":"A Global rule cannot group by hardlink signature yet, because it needs local filesystem access on every instance"}`, answer)
 	})
+}
+
+func TestMoveToGlobalWithoutInstanceSelection(t *testing.T) {
+	rig := newSelectionRig(t, false)
+	first := rig.addInstance(t, "first")
+	key := rig.key(t, models.AllPermissions()...)
+	id := rig.createRule(t, "/api/instances/"+strconv.Itoa(first)+"/automations", key, globalRule("Pause", `"pause":{"enabled":true}`))
+	status, body := rig.sendBody(t, http.MethodPost, globalRules+"/move", key, nil, `{"instanceId":`+strconv.Itoa(first)+`,"ruleId":`+strconv.Itoa(id)+`}`)
+	require.Equal(t, http.StatusOK, status, body)
+	require.Empty(t, jsonField(t, jsonField(t, body, "rule"), "instanceSelection"))
 }
 
 func jsonField(t *testing.T, body, key string) string {

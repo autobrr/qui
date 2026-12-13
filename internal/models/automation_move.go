@@ -23,7 +23,7 @@ type MovedToGlobal struct {
 	SameName []*AutomationReference `json:"sameNameRules"`
 }
 
-func (s *AutomationStore) MoveToGlobal(ctx context.Context, instanceID, id int, check func(*Automation) error) (*MovedToGlobal, error) {
+func (s *AutomationStore) MoveToGlobal(ctx context.Context, instanceID, id int, sourceOnly bool, check func(*Automation) error) (*MovedToGlobal, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -49,6 +49,17 @@ func (s *AutomationStore) MoveToGlobal(ctx context.Context, instanceID, id int, 
 	if err := check(rule); err != nil {
 		return nil, err
 	}
+	if sourceOnly {
+		var source InstanceReference
+		query := "SELECT i.selection_key, n.value FROM instances i JOIN string_pool n ON n.id = i.name_id WHERE i.id = ?"
+		if dbinterface.DialectOf(tx) == "postgres" {
+			query += " FOR SHARE OF i"
+		}
+		if err := tx.QueryRowContext(ctx, query, instanceID).Scan(&source.Key, &source.Name); err != nil {
+			return nil, err
+		}
+		rule.InstanceSelection = InstanceSelection{Mode: SelectOnly, Instances: []InstanceReference{source}}
+	}
 	rules, err := ruleNames(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -66,9 +77,9 @@ func (s *AutomationStore) MoveToGlobal(ctx context.Context, instanceID, id int, 
 
 	res, err := tx.ExecContext(ctx, `
 		UPDATE automations
-		SET instance_id = NULL, enabled = 0, name = ?, sort_order = (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM automations WHERE instance_id IS NULL)
+		SET instance_id = NULL, instance_selection = ?, enabled = 0, name = ?, sort_order = (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM automations WHERE instance_id IS NULL)
 		WHERE id = ? AND instance_id = ? AND name = ? AND conditions = ? AND sorting_config IS NOT DISTINCT FROM ?`,
-		importedName(name, globalNames), id, instanceID, name, conditionsJSON, sortingJSON)
+		rule.InstanceSelection, importedName(name, globalNames), id, instanceID, name, conditionsJSON, sortingJSON)
 	if err != nil {
 		return nil, err
 	}

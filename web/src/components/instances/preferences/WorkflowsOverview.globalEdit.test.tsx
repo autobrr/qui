@@ -16,6 +16,7 @@ import type { Automation, AutomationActivity, AutomationRule, GlobalAutomation, 
 import { WorkflowsOverview } from "./WorkflowsOverview"
 
 const mocks = vi.hoisted(() => ({
+  selectionEnabled: false,
   instances: {
     instances: [
       { id: 1, name: "main", isActive: true },
@@ -33,6 +34,7 @@ const mocks = vi.hoisted(() => ({
   ruleReads: 0,
 }))
 
+vi.mock("@/hooks/useExperimentalFeature", () => ({ useExperimentalFeature: () => mocks.selectionEnabled }))
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
 vi.mock("@/contexts/SyncStreamContext", () => ({ useActivityStream: () => {} }))
 vi.mock("@/hooks/useTrackerCustomizations", () => ({ useTrackerCustomizations: () => mocks.trackerData }))
@@ -66,6 +68,7 @@ beforeEach(() => {
 
 afterEach(() => {
   mocks.instanceRules = []
+  mocks.selectionEnabled = false
   mocks.globalRules = []
   mocks.activity = []
   mocks.pending = { rules: [] }
@@ -127,6 +130,21 @@ describe("WorkflowsOverview Global editing", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit Remove unregistered" }))
 
     expect(await screen.findByRole("dialog", { name: "editor global on 2 for Remove unregistered" })).toBeTruthy()
+  })
+
+  it("opens a workflow for repair when the only selected instance has been deleted", async () => {
+    mocks.selectionEnabled = true
+    mocks.globalRules = [globalRule(7, "Archive", {
+      enabled: false,
+      instanceSelection: { mode: "only", instances: [{ key: "deleted", name: "old", missing: true }] },
+      willNotRunOn: mocks.instances.instances.map(({ id, name }) => ({ instanceId: id, instanceName: name, field: "", requires: "", excluded: true })),
+    })]
+    renderOverview()
+    await openRow(/^Global/)
+    expect(await screen.findByText("Only old (missing)")).toBeTruthy()
+    expect(screen.getByRole("switch").hasAttribute("disabled")).toBe(true)
+    fireEvent.click(screen.getByRole("button", { name: "Edit Archive" }))
+    expect(await screen.findByRole("dialog", { name: "editor global on - for Archive" })).toBeTruthy()
   })
 
   it("moves an instance rule to Global and names the rules with the same name on other instances", async () => {

@@ -170,8 +170,9 @@ describe("getTrackerTokens", () => {
 
 describe("toDuplicateInput", () => {
   it("round-trips through export -> import and produces a unique disabled copy", () => {
-    const original = makeAutomation({ name: "Source", enabled: true, dryRun: true })
+    const original = makeAutomation({ name: "Source", enabled: true, dryRun: true, instanceSelection: { mode: "only", instances: [{ key: "a" }] } })
     const result = toDuplicateInput(original, ["Source"])
+    expect(result.instanceSelection).toEqual(original.instanceSelection)
     expect(result.name).toBe("Source (copy)")
     expect(result.enabled).toBe(false)
     expect(result.dryRun).toBe(true)

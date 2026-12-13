@@ -13,6 +13,10 @@ import (
 
 var ErrInstanceExcluded = errors.New("instance excluded by the Global rule")
 
+func (s *Service) InstanceSelectionEnabled() bool {
+	return s != nil && s.cfg.InstanceSelection
+}
+
 func (s *Service) selects(rule *models.Automation, instance *models.Instance) bool {
 	selection := rule.InstanceSelection
 	return !selection.Restricted() || (s.cfg.InstanceSelection && instance != nil && selection.Includes(instance.SelectionKey))
@@ -68,7 +72,7 @@ func (s *Service) ResolveSelection(ctx context.Context, rule, stored *models.Aut
 	if err := validateSelectionOwner(rule); err != nil {
 		return err
 	}
-	if s == nil || !s.cfg.InstanceSelection {
+	if !s.InstanceSelectionEnabled() {
 		return ruleError("Instance selection is off")
 	}
 	if !selection.Restricted() || !save {
