@@ -172,31 +172,44 @@ describe("Library run dialog", () => {
     expect(mismatch).toMatch(/Content mismatch.*2.*MiB missing/)
   })
 
-  it("refreshes a completed run when the recheck finishes during the first request", async () => {
+  it.each([
+    ["the first request", undefined],
+    ["Show with a settled row", "incomplete"],
+    ["Show with a pending row", "checking"],
+  ] as const)("refreshes a recheck that finishes during %s", async (_, cached) => {
+    const show = cached !== undefined
     const counts = { ...noCounts, added: 1 }
-    const row = run(9, { counts, recheckCounts: { checking: 1 } })
+    const row = run(9, { counts, status: show ? "running" : "success", recheckCounts: { [cached ?? "checking"]: 1 } })
     serveRuns(list([row]))
     let release: (() => void) | undefined
-    serveResults(async () => {
-      const first = resultRequests.length === 1
+    const previous: ResultInput = { class: "added", reason: "added", title: "First copy", recheck: "incomplete" }
+    serveResults(async params => {
+      if (show && (params.get("limit") === "1" || params.get("upTo") === "1")) {
+        return page([{ ...previous, recheck: cached }], { classCounts: counts, newResults: params.get("upTo") === "1" ? 1 : 0 })
+      }
+      const first = !release
       if (first) await new Promise<void>(resolve => { release = resolve })
-      return page([{ class: "added", reason: "added", title: "Lake Road", recheck: first ? "checking" : "seeding" }], { classCounts: counts })
+      const copy: ResultInput = { class: "added", reason: "added", title: "Lake Road", recheck: first ? "checking" : "seeding" }
+      return page(show ? [previous, copy] : [copy], { classCounts: row.counts })
     })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     renderHistory(client)
     await openSection()
-    fireEvent.click(await within(await screen.findByRole("list")).findByRole("button", { name: /1 rechecking/ }))
+    fireEvent.click(await within(await screen.findByRole("list")).findByRole("button", { name: /1 added/ }))
     const dialog = within(await screen.findByRole("dialog"))
+    if (show) fireEvent.click(await dialog.findByRole("button", { name: "Show" }))
     await waitFor(() => expect(release).toBeDefined())
-    row.recheckCounts = { seeding: 1 }
+    row.counts = { ...counts, added: show ? 2 : 1 }
+    row.recheckCounts = show ? { seeding: 1, incomplete: 1 } : { seeding: 1 }
     act(() => {
       invalidateForActivity(client, { kind: "runhistory.results", resourceId: "library:9:recheck", timestamp: "" })
       release?.()
     })
     await dialog.findByText("Seeding")
     expect(dialog.queryByText("Rechecking")).toBeNull()
-    expect(resultRequests).toHaveLength(2)
-    expect(resultRequests[1].params.get("upTo")).toBe("1")
+    const requests = resultRequests.filter(({ params }) => !show || params.get("limit") !== "1")
+    expect(requests).toHaveLength(2)
+    expect(requests[1].params.get("upTo")).toBe(show ? "2" : "1")
   })
 
   it.each([

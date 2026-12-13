@@ -66,7 +66,7 @@ function invalidateActivityKey(client: QueryClient, queryKey: QueryKey) {
   }
   for (const query of client.getQueryCache().findAll({ queryKey, type: "active" })) {
     const request = query.promise
-    if (query.state.data !== undefined || !request || pendingRechecks.has(request)) continue
+    if (query.state.fetchStatus === "idle" || !request || pendingRechecks.has(request)) continue
     pendingRechecks.add(request)
     void request.then(() => refreshRecheckingRows(client, query.queryKey), () => {})
   }
@@ -76,6 +76,7 @@ function invalidateActivityKey(client: QueryClient, queryKey: QueryKey) {
 function refreshRecheckingRows(client: QueryClient, queryKey: QueryKey) {
   const filter = {
     queryKey,
+    fetchStatus: "idle" as const,
     predicate: (query: Query) => client.getQueryData<RunPages>(query.queryKey)
       ?.pages.some(page => page.results.some(row => row.recheck === "checking")) ?? false,
   }
