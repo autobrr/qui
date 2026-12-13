@@ -679,6 +679,20 @@
           "missingConditions": "Chybí nebo je neplatné pole 'conditions'"
         }
       },
+      "instanceImport": {
+        "title": "Přiřadit instance",
+        "map": "Cíl pro {{name}}",
+        "choose": "Vyberte instanci",
+        "skip": "Přeskočit dotčené workflowy",
+        "confirm": "Potvrdit přiřazení",
+        "globalOnly": "Pro workflowy s výběrem nebo podmínkami instancí zvolte Globální.",
+        "mappingFailed": "Na tento pracovní postup se nepodařilo použít přiřazení instancí.",
+        "invalidReference": "Neplatný odkaz na instanci",
+        "selectionOff": "Výběr instancí je vypnutý.",
+        "skipped": "Přeskočeno podle výběru instancí",
+        "unmapped": "Nepotvrzené přiřazení instancí",
+        "edit": "Uložením nových přiřazení tento workflow vypnete."
+      },
       "workflowImport": {
         "title": "Importovat workflowy",
         "description": "Importované workflowy začínají vypnuté.",

@@ -653,13 +653,27 @@
           "missingConditions": "Missing or invalid 'conditions' field"
         }
       },
+      "instanceImport": {
+        "title": "Match instances",
+        "map": "Destination for {{name}}",
+        "choose": "Choose instance",
+        "skip": "Skip affected workflows",
+        "confirm": "Confirm instance matches",
+        "globalOnly": "Choose Global for workflows with instance selections or conditions.",
+        "mappingFailed": "Could not apply instance matches to this workflow.",
+        "invalidReference": "Invalid instance reference",
+        "selectionOff": "Instance selection is off.",
+        "skipped": "Skipped by instance choice",
+        "unmapped": "Unconfirmed instance matches",
+        "edit": "Saving turns this workflow off."
+      },
       "workflowImport": {
         "title": "Import workflows",
         "description": "Imported workflows start turned off.",
         "chooseFiles": "Choose files",
         "noFiles": "No files chosen",
         "pasteLabel": "Paste JSON",
-        "placeholder": "Paste a workflow or a list of workflows",
+        "placeholder": "Paste one or more workflows",
         "pasted": "Pasted JSON",
         "targetLabel": "Import into",
         "targetPlaceholder": "Pick Global or an instance",

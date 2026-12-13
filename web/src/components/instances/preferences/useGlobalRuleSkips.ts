@@ -22,6 +22,7 @@ function isClientValidationError(error: unknown): boolean {
 
 function skipShapeKey(workflow: AutomationInput): string {
   return JSON.stringify({
+    instanceSelection: workflow.instanceSelection,
     conditions: workflow.conditions,
     freeSpaceSource: workflow.freeSpaceSource,
     sortingConfig: workflow.sortingConfig,
@@ -31,6 +32,7 @@ function skipShapeKey(workflow: AutomationInput): string {
 function skipCheckPayload(workflow: AutomationInput): AutomationInput {
   const payload: AutomationInput = {
     name: workflow.name,
+    instanceSelection: workflow.instanceSelection,
     conditions: workflow.conditions,
   }
   if (workflow.freeSpaceSource !== undefined) payload.freeSpaceSource = workflow.freeSpaceSource
@@ -93,7 +95,7 @@ export function useGlobalImportSkips(
             const [key, workflow] = queue[cursor++]
             try {
               const result = await api.checkGlobalAutomation(workflow, signal)
-              results.set(key, result.willNotRunOn)
+              results.set(key, result.willNotRunOn.filter(skip => !skip.excluded))
             } catch (error) {
               if (signal.aborted) return
               if (isClientValidationError(error)) {

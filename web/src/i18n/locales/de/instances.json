@@ -653,6 +653,20 @@
           "missingConditions": "Feld 'conditions' fehlt oder ist ungültig"
         }
       },
+      "instanceImport": {
+        "title": "Instanzen zuordnen",
+        "map": "Ziel für {{name}}",
+        "choose": "Instanz wählen",
+        "skip": "Betroffene Workflows überspringen",
+        "confirm": "Zuordnung bestätigen",
+        "globalOnly": "Wähle Global für Workflows mit Instanzauswahl oder Instanzbedingungen.",
+        "mappingFailed": "Die Instanzzuordnung konnte nicht auf diesen Workflow angewendet werden.",
+        "invalidReference": "Ungültiger Instanzverweis",
+        "selectionOff": "Die Instanzauswahl ist deaktiviert.",
+        "skipped": "Aufgrund der Instanzauswahl übersprungen",
+        "unmapped": "Instanzzuordnung nicht bestätigt",
+        "edit": "Beim Speichern neuer Zuordnungen wird dieser Workflow deaktiviert."
+      },
       "workflowImport": {
         "title": "Workflows importieren",
         "description": "Importierte Workflows sind zunächst ausgeschaltet.",

@@ -92,6 +92,7 @@ export function hasMixedActionConditions(rule: AutomationRule): boolean {
 }
 
 export interface WorkflowExport {
+  instanceSelection?: AutomationRule["instanceSelection"]
   name: string
   trackerPattern: string
   conditions: ActionConditions
@@ -119,6 +120,8 @@ export function toExportFormat(workflow: AutomationRule): WorkflowExport {
     conditions: workflow.conditions,
     sortingConfig: workflow.sortingConfig,
   }
+
+  if (workflow.instanceSelection) exported.instanceSelection = workflow.instanceSelection
 
   if (workflow.freeSpaceSource) {
     exported.freeSpaceSource = workflow.freeSpaceSource
@@ -235,7 +238,6 @@ export function toDuplicateInput(
 ): AutomationInput {
   return {
     ...fromImportFormat({ ...toExportFormat(workflow) }, existingNames),
-    instanceSelection: workflow.instanceSelection,
     name: generateUniqueName(workflow.name, existingNames),
   }
 }
