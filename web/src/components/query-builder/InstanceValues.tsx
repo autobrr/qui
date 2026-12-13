@@ -4,12 +4,15 @@
  */
 
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { MultiSelect } from "@/components/ui/multi-select"
 import {
   ResponsiveCommand, ResponsiveCommandEmpty, ResponsiveCommandGroup, ResponsiveCommandInput,
   ResponsiveCommandItem, ResponsiveCommandList, ResponsiveCommandPopover
 } from "@/components/ui/responsive-command-popover"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
+import { useIncognitoInput } from "@/lib/incognito/useIncognitoInput"
 import type { GlobalInstance, InstanceReference, RuleCondition } from "@/types"
 import { useQueries } from "@tanstack/react-query"
 import { ChevronsUpDown } from "lucide-react"
@@ -45,7 +48,7 @@ export function InstanceValues({ choices, selected, onChange }: InstanceValuesPr
   )
 }
 
-function suggestionKind(condition: RuleCondition) {
+export function suggestionKind(condition: RuleCondition) {
   if (condition.operator === "EXISTS_IN" || condition.operator === "CONTAINS_IN" || condition.field === "CATEGORY") return "category"
   if (condition.field === "TAGS" || condition.field === "CROSS_SEED_TAGS") return "tag"
   if (condition.field === "TRACKER" || condition.field === "TRACKERS") return "tracker"
@@ -53,15 +56,33 @@ function suggestionKind(condition: RuleCondition) {
 
 interface SuggestionsProps {
   condition: RuleCondition
+  kind: NonNullable<ReturnType<typeof suggestionKind>>
   sources: GlobalInstance[]
   onChange: (value: string) => void
 }
 
-export function InstanceSuggestions({ condition, sources, onChange }: SuggestionsProps) {
+export function InstanceSuggestionInput({ condition, sources, kind, onChange, placeholder }: SuggestionsProps & { placeholder: string }) {
+  const view = useIncognito()
+  const input = useIncognitoInput(view, kind, condition.value ?? "", true, onChange)
+  return (
+    <>
+      <Input
+        ref={input.clearOnDelete}
+        className="h-8 min-w-0 flex-1"
+        value={input.value}
+        onChange={event => input.edit(event.target.value)}
+        placeholder={input.placeholder ?? placeholder}
+      />
+      {!condition.regex && condition.operator !== "MATCHES" && (
+        <InstanceSuggestions condition={condition} sources={sources} kind={kind} onChange={input.pick} />
+      )}
+    </>
+  )
+}
+
+function InstanceSuggestions({ condition, sources, kind, onChange }: SuggestionsProps) {
   const { t } = useTranslation("automations")
   const [open, setOpen] = useState(false)
-  const kind = suggestionKind(condition)
-  if (!kind) return null
   const title = t("instances:preferences.workflowDialog.instanceCondition.suggestions")
   function select(value: string) {
     onChange(value)
@@ -78,8 +99,9 @@ export function InstanceSuggestions({ condition, sources, onChange }: Suggestion
   )
 }
 
-function SuggestionList({ condition, sources, kind, onChange }: SuggestionsProps & { kind: NonNullable<ReturnType<typeof suggestionKind>> }) {
+function SuggestionList({ condition, sources, kind, onChange }: SuggestionsProps) {
   const { t, i18n } = useTranslation("automations")
+  const mask = useIncognito()[kind]
   const results = useQueries({
     queries: sources.map(({ instanceId, key }) => ({
       queryKey: ["workflow-suggestions", key, instanceId, kind],
@@ -114,12 +136,15 @@ function SuggestionList({ condition, sources, kind, onChange }: SuggestionsProps
         {failed.length > 0 && <p className="p-2 text-sm text-muted-foreground">{t("common:status.unavailable")} · {list.format(failed.map(source => source.name))}</p>}
         <ResponsiveCommandGroup>
           {uncategorized && <ResponsiveCommandItem onSelect={() => onChange("")}>{t("automations:queryBuilder.uncategorized")}</ResponsiveCommandItem>}
-          {[...byValue].sort(([a], [b]) => a.localeCompare(b)).map(([value, names]) => (
-            <ResponsiveCommandItem key={value} value={value} onSelect={() => onChange(value)} className="flex flex-wrap justify-between gap-2 wrap-anywhere">
-              <span>{value}</span>
-              <span className="text-xs text-muted-foreground">{list.format(names)}</span>
-            </ResponsiveCommandItem>
-          ))}
+          {[...byValue].sort(([a], [b]) => a.localeCompare(b)).map(([value, names]) => {
+            const label = mask(value)
+            return (
+              <ResponsiveCommandItem key={value} value={value} keywords={label === value ? undefined : [label]} onSelect={() => onChange(value)} className="flex flex-wrap justify-between gap-2 wrap-anywhere">
+                <span>{label}</span>
+                <span className="text-xs text-muted-foreground">{list.format(names)}</span>
+              </ResponsiveCommandItem>
+            )
+          })}
         </ResponsiveCommandGroup>
       </ResponsiveCommandList>
     </ResponsiveCommand>

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { InstanceSuggestions, InstanceValues } from "./InstanceValues";
+import { InstanceSuggestionInput, InstanceValues, suggestionKind } from "./InstanceValues";
 import type { InstanceScope } from "./instance-conditions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -228,6 +228,7 @@ export function LeafCondition({
     onChange({ ...condition, groupId });
   };
 
+  const kind = instanceScope && suggestionKind(condition);
   const isCategoryEqualityOperator =
     condition.field === "CATEGORY" &&
     (condition.operator === "EQUAL" || condition.operator === "NOT_EQUAL");
@@ -881,15 +882,22 @@ export function LeafCondition({
           </Select>
         ) : (
           <div className="flex-1 flex items-center gap-1">
-            <Input
-              type={isNumericType(fieldType) ? "number" : "text"}
-              className="h-8 min-w-0 flex-1"
-              value={condition.value ?? ""}
-              onChange={(e) => handleValueChange(e.target.value)}
-              placeholder={instanceScope && isCategoryEqualityOperator && !condition.regex ? t("queryBuilder.uncategorized") : getPlaceholder(fieldType, t)}
-            />
-            {instanceScope && !condition.regex && condition.operator !== "MATCHES" && (
-              <InstanceSuggestions condition={condition} sources={instanceScope.sources} onChange={handleValueChange} />
+            {instanceScope && kind ? (
+              <InstanceSuggestionInput
+                condition={condition}
+                sources={instanceScope.sources}
+                kind={kind}
+                onChange={handleValueChange}
+                placeholder={isCategoryEqualityOperator && !condition.regex ? t("queryBuilder.uncategorized") : getPlaceholder(fieldType, t)}
+              />
+            ) : (
+              <Input
+                type={isNumericType(fieldType) ? "number" : "text"}
+                className="h-8 min-w-0 flex-1"
+                value={condition.value ?? ""}
+                onChange={(e) => handleValueChange(e.target.value)}
+                placeholder={getPlaceholder(fieldType, t)}
+              />
             )}
             {fieldType === "string" &&
             condition.operator !== "MATCHES" &&

@@ -6,6 +6,7 @@
 import { act, fireEvent, screen, waitFor, type RenderResult } from "@testing-library/react"
 import { expect, it } from "vitest"
 
+import { _resetClientSettingsForTests, applyServerSettings } from "@/lib/client-settings"
 import { toDuplicateInput } from "@/lib/workflow-utils"
 import type { AutomationInput, AutomationRule, InstanceSelection, RuleCondition, GlobalCheckResult } from "@/types"
 
@@ -168,6 +169,32 @@ export function testInstanceBuilder(mocks: BuilderRequests, base: AutomationRule
     await act(async () => finish(["late"]))
     expect(screen.queryByRole("option", { name: /late/ })).toBeNull()
     expect(screen.getByDisplayValue("draft")).toBeTruthy()
+  })
+
+  it("masks suggestions and the chosen category in incognito while saving the real value", async () => {
+    applyServerSettings({ "qui-incognito-mode": "true" })
+    try {
+      edit({ ...category, value: "" })
+      await screen.findByLabelText("Show suggestions")
+      suggest(0)
+      const option = await screen.findByRole("option", { name: /main.*spare/ })
+      expect(option.textContent).not.toContain("shared")
+      fireEvent.click(option)
+      expect(screen.queryByDisplayValue("shared")).toBeNull()
+      fireEvent.click(screen.getByRole("button", { name: "Save" }))
+      await waitFor(() => expect(mocks.saves[0]?.conditions.pause?.condition?.conditions?.[0]?.value).toBe("shared"))
+    } finally {
+      _resetClientSettingsForTests()
+    }
+  })
+
+  it("shows a saved NOT and lets the user remove it with the instance feature off", async () => {
+    render({ ...base, conditions: { schemaVersion: "1", pause: { enabled: true, condition: not(and(ratio)) } } })
+    await screen.findByText("Condition is negated")
+    fireEvent.click(screen.getByRole("checkbox", { name: "NOT" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(mocks.saves).toHaveLength(1))
+    expect(mocks.saves[0].conditions.pause?.condition?.negate).toBeFalsy()
   })
 
   it("allows saving once a re-enabled action replaces its missing instance condition", async () => {

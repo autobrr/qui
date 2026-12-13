@@ -190,7 +190,7 @@ export function ConditionGroup({
         depth > 1 && "border-dashed"
       )}
     >
-      <div className={cn("mb-2 flex items-center gap-2", instanceScope && "flex-wrap")}>
+      <div className={cn("mb-2 flex items-center gap-2", (instanceScope || condition.negate) && "flex-wrap")}>
         {!isRoot && (
           <button
             type="button"
@@ -222,10 +222,10 @@ export function ConditionGroup({
           </TooltipContent>
         </Tooltip>
         <span className="text-xs text-muted-foreground">
-          {instanceScope && condition.negate ? t("queryBuilder.conditionNegated") : condition.operator === "AND" ? t("queryBuilder.allConditionsMustMatch") : t("queryBuilder.anyConditionMustMatch")}
+          {condition.negate ? t("queryBuilder.conditionNegated") : condition.operator === "AND" ? t("queryBuilder.allConditionsMustMatch") : t("queryBuilder.anyConditionMustMatch")}
         </span>
 
-        {instanceScope && (
+        {(instanceScope || condition.negate) && (
           <label className="flex items-center gap-1.5 text-xs">
             <Checkbox
               checked={!!condition.negate}
