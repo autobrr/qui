@@ -23,6 +23,7 @@
 {"method":"POST","route":"/automations/global","permission":{"area":"automations","level":"write"},"all_instances":true,"reach":"named tool","tools":["save_automation"]},
 {"method":"POST","route":"/automations/global/check","permission":{"area":"automations","level":"read"},"all_instances":true,"reach":"off limits","reason":"the MCP workflow tools do not check a drafted Global rule, do this in qui"},
 {"method":"POST","route":"/automations/global/dry-run","permission":{"area":"automations","level":"run"},"all_instances":true,"reach":"named tool","tools":["dry_run_automation"]},
+{"method":"GET","route":"/automations/global/instances","permission":{"area":"automations","level":"read"},"all_instances":true,"reach":"general"},
 {"method":"POST","route":"/automations/global/move","permission":{"area":"automations","level":"write"},"all_instances":true,"reach":"off limits","reason":"this turns an instance rule into a Global rule, do this in qui"},
 {"method":"PUT","route":"/automations/global/order","permission":{"area":"automations","level":"write"},"all_instances":true,"reach":"off limits","reason":"the MCP workflow tools do not reorder rules, do this in qui"},
 {"method":"POST","route":"/automations/global/preview","permission":{"area":"automations","level":"read"},"all_instances":true,"reach":"named tool","tools":["preview_automation"]},

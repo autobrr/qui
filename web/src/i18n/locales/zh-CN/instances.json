@@ -516,6 +516,7 @@
         "runSummary": "已在 {{total}} 个实例中的 {{ran}} 个上运行。",
         "close": "关闭",
         "runStatus": {
+          "excluded": "已排除",
           "ran": "已运行",
           "busy": "忙碌",
           "failed": "失败",

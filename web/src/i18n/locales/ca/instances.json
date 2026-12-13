@@ -567,6 +567,7 @@
         "runSummary": "S'ha executat a {{ran}} de {{total}} instàncies.",
         "close": "Tanca",
         "runStatus": {
+          "excluded": "Exclosa",
           "ran": "Executat",
           "busy": "Ocupat",
           "failed": "Ha fallat",

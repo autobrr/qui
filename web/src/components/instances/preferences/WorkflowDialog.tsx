@@ -104,7 +104,7 @@ import { toast } from "sonner"
 import { AutomationActivityRunDialog } from "./AutomationActivityRunDialog"
 import { DeletePreviewCounts } from "./DeletePreviewCounts"
 import { DeleteWaitField } from "./DeleteWaitField"
-import { GlobalDraftInstancePicker, GlobalRuleWillNotRun } from "./GlobalRuleWillNotRun"
+import { GlobalDraftInstancePicker } from "./GlobalRuleWillNotRun"
 import { RunGlobalWorkflowNowDialog } from "./GlobalRuleDialogs"
 import { RunWorkflowNowDialog } from "./RunWorkflowNowDialog"
 import { WorkflowAdvancedSection } from "./WorkflowAdvancedSection"
@@ -1661,6 +1661,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
 
     return {
       name: input.name,
+      instanceSelection: rule?.instanceSelection,
       trackerPattern,
       enabled: input.enabled,
       dryRun: input.dryRun,
@@ -1671,7 +1672,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
       freeSpaceSource,
       sortingConfig,
     }
-  }, [])
+  }, [rule?.instanceSelection])
 
   const isDeleteRule = formState.deleteEnabled
   const isCategoryRule = formState.categoryEnabled
@@ -2261,21 +2262,18 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                 <Label htmlFor="all-trackers" className="text-sm cursor-pointer whitespace-nowrap">{t("preferences.workflowDialog.allTrackers")}</Label>
               </div>
               {isGlobal && (
-                <div className="flex items-center lg:h-[38px]">
-                  <GlobalDraftInstancePicker
-                    draft={globalDraft}
-                    instances={activeInstances}
-                    value={instanceId}
-                    onChange={pickInstance}
-                    label={t("preferences.workflowDialog.global.previewOn")}
-                    disabled={activeInstances.length === 0}
-                    help={t("preferences.workflowDialog.global.pickerHint")}
-                  />
-                </div>
+                <GlobalDraftInstancePicker
+                  showReasons
+                  draft={globalDraft}
+                  instances={activeInstances}
+                  value={instanceId}
+                  onChange={pickInstance}
+                  label={t("preferences.workflowDialog.global.previewOn")}
+                  disabled={activeInstances.length === 0}
+                  help={t("preferences.workflowDialog.global.pickerHint")}
+                />
               )}
             </div>
-
-            {isGlobal && <GlobalRuleWillNotRun draft={globalDraft} />}
 
             {!formState.applyToAllTrackers && (
               <div className="space-y-1.5 rounded-md outline-none" {...fieldErrorProps("trackers")}>

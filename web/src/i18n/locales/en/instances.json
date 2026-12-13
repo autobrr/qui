@@ -517,6 +517,7 @@
         "runSummary": "Ran on {{ran}} of {{total}} instances.",
         "close": "Close",
         "runStatus": {
+          "excluded": "Excluded",
           "ran": "Ran",
           "busy": "Busy",
           "failed": "Failed",

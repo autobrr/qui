@@ -214,7 +214,13 @@ export type SortingConfig =
     scoreRules: ScoreRule[]
   }
 
+export interface InstanceSelection {
+  mode: "all" | "only" | "except"
+  instances: { key: string; name?: string; missing?: boolean }[]
+}
+
 export interface AutomationRule {
+  instanceSelection?: InstanceSelection
   id: number
   name: string
   trackerPattern: string
@@ -235,6 +241,7 @@ export interface Automation extends AutomationRule {
 }
 
 export interface GlobalRuleSkip extends AutomationRuleSkip {
+  excluded?: boolean
   instanceId: number
   instanceName: string
 }
@@ -261,7 +268,7 @@ export interface MoveToGlobalResult {
 export interface GlobalRunLine {
   instanceId: number
   instanceName: string
-  status: "ran" | "busy" | "failed"
+  status: "ran" | "busy" | "failed" | "excluded"
   reason?: string
   activities?: AutomationActivity[]
 }
@@ -271,6 +278,7 @@ export interface GlobalRunResult {
 }
 
 export interface AutomationInput {
+  instanceSelection?: InstanceSelection
   name: string
   trackerPattern?: string
   conditions: ActionConditions

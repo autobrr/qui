@@ -59,12 +59,12 @@ func (r *globalRig) onInstance(instance int, name string, conditions *models.Act
 
 func (r *globalRig) run(instance int) {
 	r.t.Helper()
-	require.NoError(r.t, r.svc.applyForInstance(r.t.Context(), r.instances[instance], true))
+	require.NoError(r.t, r.svc.applyForInstance(r.t.Context(), &models.Instance{ID: r.instances[instance]}, true))
 }
 
 func (r *globalRig) tick(instance int) {
 	r.t.Helper()
-	require.NoError(r.t, r.svc.applyForInstance(r.t.Context(), r.instances[instance], false))
+	require.NoError(r.t, r.svc.applyForInstance(r.t.Context(), &models.Instance{ID: r.instances[instance]}, false))
 }
 
 func (r *globalRig) written(instance int, path, key string) []string {
@@ -376,6 +376,33 @@ func TestOneHashOnTwoInstancesWaitsOncePerInstance(t *testing.T) {
 		require.Equal(t, rule.ID, list.Rules[0].RuleID)
 	}
 	require.Empty(t, rig.written(0, "torrents/delete", "hashes"))
+	rig.svc.cfg.InstanceSelection = true
+	other := rig.global("Other rule", rule.Conditions)
+	rig.run(1)
+	instance, err := rig.svc.instanceStore.Get(t.Context(), rig.instances[1])
+	require.NoError(t, err)
+	rule.InstanceSelection = models.InstanceSelection{Mode: models.SelectExcept, Instances: []models.InstanceReference{{Key: instance.SelectionKey}}}
+	_, err = rig.rules.Update(t.Context(), rule)
+	require.NoError(t, err)
+	rows, err := pending.ListPendingDeletes(t.Context(), instance.ID)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.Equal(t, other.ID, rows[0].RuleID)
+	stale := rows[0]
+	stale.RuleID = rule.ID
+	require.ErrorIs(t, pending.ApplyPendingDeletes(t.Context(), instance.ID, models.PendingDeleteChange{Put: []models.PendingDelete{stale}}), models.ErrPendingDeleteRuleChanged)
+	rows, err = pending.ListPendingDeletes(t.Context(), rig.instances[0])
+	require.NoError(t, err)
+	require.Equal(t, []models.PendingDelete{stale}, rows)
+	rule.InstanceSelection = models.InstanceSelection{Mode: models.SelectAll}
+	_, err = rig.rules.Update(t.Context(), rule)
+	require.NoError(t, err)
+	rig.svc.clock = func() time.Time { return waitTestNow.Add(time.Hour) }
+	rig.run(1)
+	rows, err = pending.ListPendingDeletes(t.Context(), instance.ID)
+	require.NoError(t, err)
+	require.Contains(t, rows, stale)
+	require.Equal(t, waitTestNow.Add(-time.Hour), stale.UnregisteredSince)
 }
 
 func deletedLines(lines []*models.AutomationActivity) []*models.AutomationActivity {

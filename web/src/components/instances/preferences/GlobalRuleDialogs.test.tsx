@@ -47,6 +47,8 @@ afterEach(() => {
   mocks.runResult = { instances: [] }
 })
 
+const selection: GlobalAutomation["instanceSelection"] = { mode: "only", instances: [{ key: "main-key" }] }
+
 const tagRule: GlobalAutomation = {
   id: 4,
   name: "Tag everywhere",
@@ -93,6 +95,13 @@ describe("GlobalDryRunDialog", () => {
     fireEvent.keyDown(screen.getByRole("combobox", { name: "On:" }), { key: "Enter" })
 
     expect((await screen.findAllByRole("option")).map(option => option.textContent)).toEqual(["main (won't run here)", "spare"])
+  })
+
+  it("sends the saved selection even when the dry run targets a different instance", async () => {
+    mocks.dryRun.mockRejectedValue(new Error("excluded"))
+    renderDryRun(vi.fn(), vi.fn(), { ...tagRule, instanceSelection: selection })
+    fireEvent.click(screen.getByRole("button", { name: "Dry run" }))
+    await waitFor(() => expect(mocks.dryRun).toHaveBeenCalledWith(2, expect.objectContaining({ instanceSelection: selection })))
   })
 
   it("says at once that the dry run is running, and turns that message into the result with a way to open it", async () => {
@@ -160,6 +169,19 @@ describe("RunGlobalWorkflowNowDialog", () => {
     await act(async () => finishRun())
 
     expect(await within(dialog).findByRole("list", { name: "Result for each instance" })).toBeTruthy()
+  })
+
+  it("leaves an excluded instance out of delete previews and reports it as excluded", async () => {
+    mocks.runResult = { instances: [{ instanceId: 1, instanceName: "main", status: "ran" }, { instanceId: 2, instanceName: "spare", status: "excluded" }] }
+    const rule = { ...deleteRule, instanceSelection: selection, willNotRunOn: [{ instanceId: 2, instanceName: "spare", excluded: true, field: "", requires: "" }] }
+    withClient(<RunGlobalWorkflowNowDialog rule={rule} onClose={vi.fn()} />)
+    expect(screen.getByRole("alertdialog", { name: "Run \"Remove unregistered\" now?" })).toBeTruthy()
+    await screen.findAllByText("No torrent matches the delete action right now.")
+    expect(screen.getByText("Excluded").closest("li")?.textContent).toBe("spareExcluded")
+    fireEvent.click(screen.getByRole("button", { name: "Run now" }))
+    const result = await screen.findByRole("list", { name: "Result for each instance" })
+    expect(within(result).getAllByRole("listitem").map(line => line.textContent)).toEqual(["mainRan", "spareExcluded"])
+    expect(mocks.previewed).toEqual([1])
   })
 
   it("asks no instance for a preview when the rule deletes nothing", () => {

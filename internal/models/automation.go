@@ -10,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -150,20 +152,21 @@ func (c *SortingConfig) Validate() error {
 }
 
 type Automation struct {
-	ID              int               `json:"id"`
-	Owner           RuleOwner         `json:"instanceId,omitzero"`
-	Name            string            `json:"name"`
-	TrackerPattern  string            `json:"trackerPattern"`
-	Conditions      *ActionConditions `json:"conditions"`
-	FreeSpaceSource *FreeSpaceSource  `json:"freeSpaceSource,omitempty"`
-	SortingConfig   *SortingConfig    `json:"sortingConfig,omitempty"`
-	Enabled         bool              `json:"enabled"`
-	DryRun          bool              `json:"dryRun"`
-	Notify          bool              `json:"notify"`
-	SortOrder       int               `json:"sortOrder"`
-	IntervalSeconds *int              `json:"intervalSeconds,omitempty"`
-	CreatedAt       time.Time         `json:"createdAt"`
-	UpdatedAt       time.Time         `json:"updatedAt"`
+	InstanceSelection InstanceSelection `json:"instanceSelection,omitzero"`
+	ID                int               `json:"id"`
+	Owner             RuleOwner         `json:"instanceId,omitzero"`
+	Name              string            `json:"name"`
+	TrackerPattern    string            `json:"trackerPattern"`
+	Conditions        *ActionConditions `json:"conditions"`
+	FreeSpaceSource   *FreeSpaceSource  `json:"freeSpaceSource,omitempty"`
+	SortingConfig     *SortingConfig    `json:"sortingConfig,omitempty"`
+	Enabled           bool              `json:"enabled"`
+	DryRun            bool              `json:"dryRun"`
+	Notify            bool              `json:"notify"`
+	SortOrder         int               `json:"sortOrder"`
+	IntervalSeconds   *int              `json:"intervalSeconds,omitempty"`
+	CreatedAt         time.Time         `json:"createdAt"`
+	UpdatedAt         time.Time         `json:"updatedAt"`
 }
 
 type AutomationStore struct {
@@ -206,7 +209,7 @@ func normalizeTrackerPattern(pattern string) string {
 func (s *AutomationStore) List(ctx context.Context, owner RuleOwner) ([]*Automation, error) {
 	ownerClause, args := owner.where()
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, instance_id, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config, created_at, updated_at
+		SELECT id, instance_id, instance_selection, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config, created_at, updated_at
 		FROM automations
 		WHERE `+ownerClause+`
 		ORDER BY sort_order ASC, id ASC
@@ -228,6 +231,7 @@ func (s *AutomationStore) List(ctx context.Context, owner RuleOwner) ([]*Automat
 		if err := rows.Scan(
 			&automation.ID,
 			&automation.Owner,
+			storedSelection{&automation.ID, &automation.InstanceSelection},
 			&automation.Name,
 			&automation.TrackerPattern,
 			&conditionsJSON,
@@ -289,7 +293,7 @@ func (s *AutomationStore) List(ctx context.Context, owner RuleOwner) ([]*Automat
 func (s *AutomationStore) Get(ctx context.Context, owner RuleOwner, id int) (*Automation, error) {
 	ownerClause, args := owner.where()
 	row := s.db.QueryRowContext(ctx, `
-		SELECT id, instance_id, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config, created_at, updated_at
+		SELECT id, instance_id, instance_selection, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config, created_at, updated_at
 		FROM automations
 		WHERE id = ? AND `+ownerClause, append([]any{id}, args...)...)
 
@@ -303,6 +307,7 @@ func (s *AutomationStore) Get(ctx context.Context, owner RuleOwner, id int) (*Au
 	if err := row.Scan(
 		&automation.ID,
 		&automation.Owner,
+		storedSelection{&automation.ID, &automation.InstanceSelection},
 		&automation.Name,
 		&automation.TrackerPattern,
 		&conditionsJSON,
@@ -423,18 +428,37 @@ func (s *AutomationStore) Create(ctx context.Context, automation *Automation) (*
 		}
 		sortingConfigJSON = sql.NullString{String: string(data), Valid: true}
 	}
+	insert := s.db.QueryRowContext
+	var tx dbinterface.TxQuerier
+	if automation.InstanceSelection.Restricted() {
+		var err error
+		tx, err = s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = tx.Rollback() }()
+		if err := automation.InstanceSelection.checkSave(ctx, tx, automation.Enabled, true); err != nil {
+			return nil, err
+		}
+		insert = tx.QueryRowContext
+	}
 	var id int
-	err = s.db.QueryRowContext(ctx, `
+	err = insert(ctx, `
 		INSERT INTO automations
-			(instance_id, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config)
+			(instance_id, instance_selection, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config)
 		VALUES
-			(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		RETURNING id
-	`, automation.Owner, automation.Name, automation.TrackerPattern, string(conditionsJSON), boolToInt(automation.Enabled), boolToInt(automation.DryRun), boolToInt(automation.Notify), sortOrder, intervalSeconds, freeSpaceSourceJSON, sortingConfigJSON).Scan(&id)
+	`, automation.Owner, automation.InstanceSelection, automation.Name, automation.TrackerPattern, string(conditionsJSON), boolToInt(automation.Enabled), boolToInt(automation.DryRun), boolToInt(automation.Notify), sortOrder, intervalSeconds, freeSpaceSourceJSON, sortingConfigJSON).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
 
+	if tx != nil {
+		if err := tx.Commit(); err != nil {
+			return nil, err
+		}
+	}
 	return s.Get(ctx, automation.Owner, id)
 }
 
@@ -495,26 +519,34 @@ func (s *AutomationStore) Update(ctx context.Context, automation *Automation) (*
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	ownerClause, ownerArgs := automation.Owner.where()
-	res, err := tx.ExecContext(ctx, `
-		UPDATE automations
-		SET name = ?, tracker_pattern = ?, conditions = ?, enabled = ?, dry_run = ?, notify = ?, sort_order = ?, interval_seconds = ?, free_space_source = ?, sorting_config = ?
-		WHERE id = ? AND `+ownerClause,
-		append([]any{automation.Name, automation.TrackerPattern, string(conditionsJSON), boolToInt(automation.Enabled), boolToInt(automation.DryRun), boolToInt(automation.Notify), automation.SortOrder, intervalSeconds, freeSpaceSourceJSON, sortingConfigJSON, automation.ID}, ownerArgs...)...)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := res.RowsAffected()
-	if err != nil {
-		return nil, err
-	}
-	if rows == 0 {
-		return nil, sql.ErrNoRows
-	}
-	if !automation.KeepsPendingDeletes() {
-		if err := removeRulePendingDeletes(ctx, tx, automation.ID); err != nil {
+	if automation.InstanceSelection.Restricted() {
+		if err := automation.InstanceSelection.checkSave(ctx, tx, automation.Enabled, true); err != nil {
 			return nil, err
 		}
+	}
+	ownerClause, ownerArgs := automation.Owner.where()
+	var savedSelection InstanceSelection
+	err = tx.QueryRowContext(ctx, `
+		UPDATE automations
+		SET name = ?, tracker_pattern = ?, conditions = ?, enabled = ?, dry_run = ?, notify = ?, sort_order = ?, interval_seconds = ?, free_space_source = ?, sorting_config = ?,
+		    instance_selection = CASE WHEN ? = 1 THEN ? ELSE instance_selection END
+		WHERE id = ? AND `+ownerClause+` RETURNING instance_selection`,
+		append([]any{automation.Name, automation.TrackerPattern, string(conditionsJSON), boolToInt(automation.Enabled), boolToInt(automation.DryRun), boolToInt(automation.Notify), automation.SortOrder, intervalSeconds, freeSpaceSourceJSON, sortingConfigJSON, boolToInt(automation.InstanceSelection.Mode != ""), automation.InstanceSelection, automation.ID}, ownerArgs...)...).Scan(storedSelection{&automation.ID, &savedSelection})
+	if err != nil {
+		return nil, err
+	}
+	if automation.InstanceSelection.Mode == "" && automation.Enabled && savedSelection.Restricted() {
+		if err := savedSelection.checkSave(ctx, tx, true, false); err != nil {
+			return nil, err
+		}
+	}
+	if !automation.KeepsPendingDeletes() {
+		err = removeRulePendingDeletes(ctx, tx, automation.ID)
+	} else if savedSelection.Restricted() {
+		err = removeExcludedPendingDeletes(ctx, tx, automation.ID, savedSelection)
+	}
+	if err != nil {
+		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
@@ -543,8 +575,12 @@ func (s *AutomationStore) Reorder(ctx context.Context, owner RuleOwner, orderedI
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	positions := make(map[int]int, len(orderedIDs))
 	for idx, id := range orderedIDs {
-		if _, err := tx.ExecContext(ctx, `UPDATE automations SET sort_order = ? WHERE id = ? AND `+ownerClause, append([]any{idx + 1, id}, ownerArgs...)...); err != nil {
+		positions[id] = idx + 1
+	}
+	for _, id := range slices.Sorted(maps.Keys(positions)) {
+		if _, err := tx.ExecContext(ctx, `UPDATE automations SET sort_order = ? WHERE id = ? AND `+ownerClause, append([]any{positions[id], id}, ownerArgs...)...); err != nil {
 			return err
 		}
 	}

@@ -123,9 +123,9 @@ var previewAutomationTool = namedTool{
 }
 
 func previewAutomation(ctx context.Context, c toolCaller, in previewAutomationInput) (previewAutomationOutput, error) {
-	var body map[string]jsontext.Value
-	if err := json.Unmarshal(in.Rule, &body); err != nil {
-		return previewAutomationOutput{}, fmt.Errorf("rule must be a JSON object, as get_automation_reference describes: %w", err)
+	body, err := parseRule(in.Rule)
+	if err != nil {
+		return previewAutomationOutput{}, err
 	}
 	delete(body, "previewLimit")
 	delete(body, "previewOffset")

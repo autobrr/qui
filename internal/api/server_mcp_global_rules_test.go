@@ -216,3 +216,23 @@ func TestMCPToolsOfferGlobal(t *testing.T) {
 	}
 	require.Contains(t, listedTools(t, session), "willNotRunOn")
 }
+
+func TestMCPGlobalSelectionSurvivesListing(t *testing.T) {
+	rig := newSecretsRig(t)
+	instance, err := rig.deps.InstanceStore.Get(t.Context(), 1)
+	require.NoError(t, err)
+	createGlobalRule(t, rig, `{"enabled":false,"instanceSelection":{"mode":"except","instances":[{"key":"`+instance.SelectionKey+`"}]},`+mcpPreviewRule[1:])
+	session := rig.mcpClient(t, rig.key(t, models.AllPermissions()...))
+	listed := structured[struct {
+		Rules []map[string]any `json:"rules"`
+	}](t, callTool(t, session, "list_automations", `{"global":true}`))
+	require.Len(t, listed.Rules, 1)
+	raw, err := json.Marshal(listed.Rules[0])
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"excluded":true`)
+	for _, tool := range []string{"preview_automation", "dry_run_automation"} {
+		result := callTool(t, session, tool, `{"instance_id":1,"global":true,"rule":`+string(raw)+`}`)
+		require.True(t, result.IsError)
+		require.Contains(t, toolText(result), "excluded")
+	}
+}

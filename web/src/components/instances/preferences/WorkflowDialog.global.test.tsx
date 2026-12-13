@@ -243,14 +243,18 @@ describe("WorkflowDialog for a Global rule", () => {
     mocks.check = { willNotRunOn: [
       { instanceId: 2, instanceName: "spare", field: "IS_UNREGISTERED", requires: "qBittorrent 5.1+" },
       { instanceId: 3, instanceName: "remote", field: "includeHardlinks", requires: "local filesystem access" },
+      { instanceId: 4, instanceName: "archive", excluded: true, field: "", requires: "" },
     ] }
-    renderEditor(GLOBAL_SCOPE, unregisteredDelete, 1)
+    const instanceSelection = { mode: "except" as const, instances: [{ key: "archive-key" }] }
+    renderEditor(GLOBAL_SCOPE, { ...unregisteredDelete, instanceSelection }, 1)
 
     const list = await screen.findByRole("list", { name: "Where this workflow won't run" })
     expect(within(list).getAllByRole("listitem").map(item => item.textContent)).toEqual([
       "spare: \"Unregistered\" needs qBittorrent 5.1+.",
       "remote: \"Include hardlinked copies\" needs local filesystem access.",
+      "archive: Excluded",
     ])
+    expect(mocks.checks.at(-1)?.instanceSelection).toEqual(instanceSelection)
     expect(mocks.checks.at(-1)?.conditions.delete?.enabled).toBe(true)
   })
 

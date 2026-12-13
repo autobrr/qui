@@ -246,6 +246,7 @@ var expectedSchema = map[string][]columnSpec{
 		{Name: "ssh_tier", Type: "TEXT"},
 		{Name: "ssh_hardlink", Type: "BOOLEAN"},
 		{Name: "public_peer_address", Type: "TEXT"},
+		{Name: "selection_key", Type: "TEXT"},
 	},
 	"licenses": {
 		{Name: "id", Type: "INTEGER", PrimaryKey: true},
@@ -319,6 +320,7 @@ var expectedSchema = map[string][]columnSpec{
 		{Name: "created_at", Type: "DATETIME"},
 		{Name: "updated_at", Type: "DATETIME"},
 		{Name: "sorting_config", Type: "TEXT"},
+		{Name: "instance_selection", Type: "TEXT"},
 		{Name: "notify", Type: "INTEGER"},
 	},
 	"automation_activity": {
@@ -339,7 +341,7 @@ var expectedSchema = map[string][]columnSpec{
 }
 
 var expectedIndexes = map[string][]string{
-	"instances":           {"idx_instances_sort_order", "idx_instances_is_active"},
+	"instances":           {"idx_instances_sort_order", "idx_instances_is_active", "idx_instances_selection_key"},
 	"licenses":            {"idx_licenses_status", "idx_licenses_theme", "idx_licenses_key"},
 	"client_api_keys":     {"idx_client_api_keys_instance_id"},
 	"instance_errors":     {"idx_instance_errors_lookup"},

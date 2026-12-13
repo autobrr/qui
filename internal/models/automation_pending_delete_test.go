@@ -5,11 +5,13 @@ package models_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
@@ -169,6 +171,53 @@ func runPendingDeleteWaitPerInstance(t *testing.T, db *database.DB) {
 	}))
 	require.Empty(t, pendingHashes(t, store, first.ID))
 	require.Equal(t, map[int][]string{rule.ID: {hash}}, pendingHashes(t, store, second.ID), "removing the wait on one instance keeps the other")
+
+	rules := models.NewAutomationStore(db)
+	global, err := rules.Create(ctx, &models.Automation{Owner: models.GlobalRuleOwner(), Name: "Global", Enabled: true, TrackerPattern: "*", Conditions: rule.Conditions})
+	require.NoError(t, err)
+	change := models.PendingDeleteChange{Put: []models.PendingDelete{{RuleID: global.ID, Hash: hash, UnregisteredSince: firstSince}}}
+	require.NoError(t, store.ApplyPendingDeletes(ctx, first.ID, change))
+	require.NoError(t, store.ApplyPendingDeletes(ctx, second.ID, change))
+	legacy := *global
+	withPendingWrites := func(id int, edit func() error) {
+		t.Helper()
+		start := make(chan struct{})
+		results := make(chan error, 8)
+		for range cap(results) {
+			go func() {
+				<-start
+				results <- store.ApplyPendingDeletes(ctx, id, change)
+			}()
+		}
+		close(start)
+		err := edit()
+		for range cap(results) {
+			if writeErr := <-results; writeErr != nil && !errors.Is(writeErr, models.ErrPendingDeleteRuleChanged) {
+				t.Errorf("concurrent pending delete: %v", writeErr)
+			}
+		}
+		require.NoError(t, err)
+	}
+	global.InstanceSelection = models.InstanceSelection{Mode: models.SelectOnly, Instances: []models.InstanceReference{{Key: first.SelectionKey}}}
+	var saved *models.Automation
+	withPendingWrites(second.ID, func() error {
+		saved, err = rules.Update(ctx, global)
+		return err
+	})
+	require.Equal(t, global.InstanceSelection, saved.InstanceSelection)
+	require.Equal(t, map[int][]string{global.ID: {hash}}, pendingHashes(t, store, first.ID))
+	require.Equal(t, map[int][]string{rule.ID: {hash}}, pendingHashes(t, store, second.ID))
+	require.ErrorIs(t, store.ApplyPendingDeletes(ctx, second.ID, change), models.ErrPendingDeleteRuleChanged)
+	legacy.Name = "Renamed"
+	saved, err = rules.Update(ctx, &legacy)
+	require.NoError(t, err)
+	require.Equal(t, global.InstanceSelection, saved.InstanceSelection)
+	change.Put = append(change.Put, models.PendingDelete{RuleID: rule.ID, Hash: hash, UnregisteredSince: firstSince})
+	withPendingWrites(first.ID, func() error { return instances.Delete(ctx, first.ID) })
+	require.Empty(t, pendingHashes(t, store, first.ID))
+	saved, err = rules.Get(ctx, models.GlobalRuleOwner(), global.ID)
+	require.NoError(t, err)
+	require.Equal(t, []models.InstanceReference{{Key: first.SelectionKey, Name: "first", Missing: true}}, saved.InstanceSelection.Instances)
 }
 
 func TestPendingDeleteStoreWritesNoLineWhenTheCommitFails(t *testing.T) {
@@ -194,4 +243,163 @@ func TestPendingDeleteStoreWritesNoLineWhenTheCommitFails(t *testing.T) {
 	require.NoError(t, store.ApplyPendingDeletes(ctx, instance.ID, models.PendingDeleteChange{
 		Put: []models.PendingDelete{{RuleID: rule.ID, Hash: "cd", UnregisteredSince: time.Now()}},
 	}), "a failed commit frees the writer")
+}
+
+func TestSelectionWriteFailuresRollBack(t *testing.T) {
+	ctx := t.Context()
+	db := testdb.NewMigratedSQLite(t, "selection-failure")
+	instances, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
+	require.NoError(t, err)
+	first, err := instances.Create(ctx, "first", "http://localhost:8080", "user", "pass", nil, nil, false, nil)
+	require.NoError(t, err)
+	second := createDialectTestInstance(t, db, "second")
+	rules := models.NewAutomationStore(db)
+	local := pendingDeleteRule(t, rules, first.ID, "local")
+	rule, err := rules.Create(ctx, &models.Automation{Owner: models.GlobalRuleOwner(), Name: "Global", Enabled: true, TrackerPattern: "*", Conditions: local.Conditions})
+	require.NoError(t, err)
+	addPendingDelete(t, db, second, rule.ID)
+	_, err = db.ExecContext(ctx, `CREATE TRIGGER refuse_cleanup BEFORE DELETE ON automation_pending_deletes BEGIN SELECT RAISE(ABORT, 'cleanup refused'); END`)
+	require.NoError(t, err)
+	rule.InstanceSelection = models.InstanceSelection{Mode: models.SelectOnly, Instances: []models.InstanceReference{{Key: first.SelectionKey}}}
+	_, err = rules.Update(ctx, rule)
+	require.ErrorContains(t, err, "cleanup refused")
+	original, err := rules.Get(ctx, rule.Owner, rule.ID)
+	require.NoError(t, err)
+	require.False(t, original.InstanceSelection.Restricted())
+	require.Equal(t, 1, pendingDeletesOf(t, db, rule.ID))
+	_, err = db.ExecContext(ctx, "DROP TRIGGER refuse_cleanup")
+	require.NoError(t, err)
+	_, err = rules.Update(ctx, rule)
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `CREATE TRIGGER refuse_marker BEFORE UPDATE OF instance_selection ON automations BEGIN SELECT RAISE(ABORT, 'marker refused'); END`)
+	require.NoError(t, err)
+	require.ErrorContains(t, instances.Delete(ctx, first.ID), "marker refused")
+	_, err = instances.Get(ctx, first.ID)
+	require.NoError(t, err)
+}
+
+func TestReorderAndPendingDeletesLockRulesInTheSameOrderPostgresIntegration(t *testing.T) {
+	ctx := t.Context()
+	db := testdb.NewMigratedPostgres(t, "reorder-pending")
+	id := createDialectTestInstance(t, db, "first")
+	rules := models.NewAutomationStore(db)
+	first := pendingDeleteRule(t, rules, id, "first")
+	second := pendingDeleteRule(t, rules, id, "second")
+	reversed := []int{second.ID, first.ID}
+	store := models.NewPendingDeleteStore(db)
+	change := models.PendingDeleteChange{Put: []models.PendingDelete{
+		{RuleID: first.ID, Hash: "a", UnregisteredSince: time.Now().UTC()},
+		{RuleID: second.ID, Hash: "a", UnregisteredSince: time.Now().UTC()},
+	}}
+	raceReorder(t, func() error { return rules.Reorder(ctx, first.Owner, reversed) }, func() error {
+		return store.ApplyPendingDeletes(ctx, id, change)
+	})
+	got, err := rules.List(ctx, first.Owner)
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	require.Equal(t, []int{second.ID, first.ID}, []int{got[0].ID, got[1].ID})
+	require.Equal(t, map[int][]string{first.ID: {"a"}, second.ID: {"a"}}, pendingHashes(t, store, id))
+}
+
+func raceReorder(t *testing.T, reorder, write func() error) {
+	t.Helper()
+	start := make(chan struct{})
+	results := make(chan error, 8)
+	for i := range cap(results) {
+		go func() {
+			<-start
+			first, second := reorder, write
+			if i%2 == 0 {
+				first, second = write, reorder
+			}
+			results <- errors.Join(first(), second())
+		}()
+	}
+	close(start)
+	for range cap(results) {
+		assert.NoError(t, <-results)
+	}
+}
+
+func TestStaleGlobalRuleEdits(t *testing.T) {
+	checkStaleGlobalRuleEdits(t, testdb.NewMigratedSQLite(t, "stale-selections"))
+}
+
+func TestStaleGlobalRuleEditsPostgresIntegration(t *testing.T) {
+	checkStaleGlobalRuleEdits(t, testdb.NewMigratedPostgres(t, "stale-selections"))
+}
+
+func checkStaleGlobalRuleEdits(t *testing.T, db *database.DB) {
+	t.Helper()
+	ctx := t.Context()
+	instances, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
+	require.NoError(t, err)
+	first, err := instances.Create(ctx, "first", "http://localhost:8080", "user", "pass", nil, nil, false, nil)
+	require.NoError(t, err)
+	rules := models.NewAutomationStore(db)
+	selected := models.InstanceSelection{Mode: models.SelectOnly, Instances: []models.InstanceReference{{Key: first.SelectionKey, Name: first.Name}}}
+	rule, err := rules.Create(ctx, &models.Automation{Owner: models.GlobalRuleOwner(), Name: "Global", TrackerPattern: "*", InstanceSelection: selected, Conditions: &models.ActionConditions{Pause: &models.PauseAction{Enabled: true}}})
+	require.NoError(t, err)
+	reversed := make([]int, 8)
+	reversed[0] = first.ID
+	for i := 1; i < len(reversed); i++ {
+		reversed[i] = createDialectTestInstance(t, db, fmt.Sprintf("other-%d", i))
+	}
+	slices.Reverse(reversed)
+	raceReorder(t, func() error { return instances.UpdateOrder(ctx, reversed) }, func() error {
+		edit := *rule
+		conditions := *rule.Conditions
+		edit.Conditions = &conditions
+		edit.Enabled = true
+		_, err := rules.Update(ctx, &edit)
+		return err
+	})
+	got, err := instances.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, got, len(reversed))
+	for i, instance := range got {
+		require.Equal(t, reversed[i], instance.ID)
+	}
+	saved, err := rules.Get(ctx, rule.Owner, rule.ID)
+	require.NoError(t, err)
+	require.True(t, saved.Enabled)
+	require.Equal(t, selected, saved.InstanceSelection)
+
+	stale := *rule
+	rule.InstanceSelection = models.InstanceSelection{Mode: models.SelectOnly, Instances: []models.InstanceReference{}}
+	_, err = rules.Update(ctx, rule)
+	require.NoError(t, err)
+	enable := stale
+	enable.Enabled = true
+	enable.InstanceSelection = models.InstanceSelection{}
+	checkRejected := func(edit models.Automation) {
+		t.Helper()
+		start := make(chan struct{})
+		results := make(chan error, 8)
+		for range cap(results) {
+			candidate := edit
+			conditions := *edit.Conditions
+			candidate.Conditions = &conditions
+			go func() {
+				<-start
+				_, err := rules.Update(ctx, &candidate)
+				results <- err
+			}()
+		}
+		close(start)
+		for range cap(results) {
+			assert.ErrorIs(t, <-results, models.ErrSelectionChanged)
+		}
+	}
+	checkRejected(enable)
+	saved, err = rules.Get(ctx, rule.Owner, rule.ID)
+	require.NoError(t, err)
+	assert.False(t, saved.Enabled)
+	_, err = rules.Update(ctx, &stale)
+	require.NoError(t, err)
+	require.NoError(t, instances.Delete(ctx, first.ID))
+	checkRejected(stale)
+	saved, err = rules.Get(ctx, rule.Owner, rule.ID)
+	require.NoError(t, err)
+	require.True(t, saved.InstanceSelection.Instances[0].Missing)
 }

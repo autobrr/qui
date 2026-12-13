@@ -516,6 +516,7 @@
         "runSummary": "인스턴스 {{total}}개 중 {{ran}}개에서 실행됨.",
         "close": "닫기",
         "runStatus": {
+          "excluded": "제외됨",
           "ran": "실행됨",
           "busy": "사용 중",
           "failed": "실패",

@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useInstances } from "@/hooks/useInstances"
 import { api } from "@/lib/api"
+import { cn } from "@/lib/utils"
 import { runResultActivity } from "@/lib/workflow-activity"
 import { GLOBAL_SCOPE, instanceScope, invalidateRules } from "@/lib/workflow-scope"
 import { ACTION_LABEL_KEYS, getRuleActions, toDryRunInput, toRuleInput } from "@/lib/workflow-utils"
@@ -37,15 +38,18 @@ interface GlobalRunInstancePickerProps {
   label?: string
   disabled?: boolean
   help?: ReactNode
+  children?: ReactNode
 }
 
-export function GlobalRunInstancePicker({ instances, value, onChange, skips = [], label, disabled, help }: GlobalRunInstancePickerProps) {
+export function GlobalRunInstancePicker({ instances, value, onChange, skips = [], label, disabled, help, children }: GlobalRunInstancePickerProps) {
   const { t } = useTranslation("instances")
   const id = useId()
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-      <Label htmlFor={id}>{label ?? t("preferences.workflowsOverview.global.runOn")}</Label>
-      {help && <FieldHelp>{help}</FieldHelp>}
+    <div className={cn("flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1", children && "lg:max-w-sm")}>
+      <div className={children ? "flex w-full items-center gap-2" : "contents"}>
+        <Label htmlFor={id}>{label ?? t("preferences.workflowsOverview.global.runOn")}</Label>
+        {help && <FieldHelp>{help}</FieldHelp>}
+      </div>
       <Select value={String(value)} onValueChange={next => onChange(Number(next))} disabled={disabled}>
         <SelectTrigger id={id} size="sm" className="min-w-40 max-w-full">
           <SelectValue />
@@ -61,6 +65,7 @@ export function GlobalRunInstancePicker({ instances, value, onChange, skips = []
           ))}
         </SelectContent>
       </Select>
+      {children}
     </div>
   )
 }
@@ -134,7 +139,9 @@ function RunLine({ line, onShowResult }: { line: GlobalRunLine; onShowResult?: (
   const result = outcome === "ran" ? runResultActivity(line.activities) : undefined
   let badge = <Badge variant="success" size="sm">{t(`${s}.runStatus.ran`)}</Badge>
   let detail: string | undefined
-  if (outcome === "busy") {
+  if (outcome === "excluded") {
+    badge = <Badge variant="secondary" size="sm">{t(`${s}.runStatus.excluded`)}</Badge>
+  } else if (outcome === "busy") {
     badge = <Badge variant="warning" size="sm">{t(`${s}.runStatus.busy`)}</Badge>
     detail = t("preferences.runWorkflowNow.toast.inProgress")
   } else if (outcome === "failed") {
@@ -170,7 +177,7 @@ function RunLine({ line, onShowResult }: { line: GlobalRunLine; onShowResult?: (
 }
 
 interface RunGlobalWorkflowNowDialogProps {
-  rule: AutomationRule
+  rule: AutomationRule & { willNotRunOn?: GlobalRuleSkip[] }
   onClose: () => void
   onShowResult?: (instanceId: number, activity: AutomationActivity) => void
 }
@@ -181,6 +188,10 @@ export function RunGlobalWorkflowNowDialog({ rule, onClose, onShowResult }: RunG
   const actions = getRuleActions(rule)
   const { instances } = useInstances()
   const activeInstances = (instances ?? []).filter(instance => instance.isActive)
+  const excluded = new Set(rule.willNotRunOn?.filter(skip => skip.excluded).map(skip => skip.instanceId))
+  const restricted = rule.instanceSelection && rule.instanceSelection.mode !== "all"
+  const title = restricted ? t("preferences.runWorkflowNow.title", { name: rule.name }) : t("preferences.workflowsOverview.global.runNowTitle", { name: rule.name })
+  const description = restricted ? t("preferences.runWorkflowNow.description") : t("preferences.workflowsOverview.global.runNowDescription")
   const destructive = !rule.dryRun && rule.conditions?.delete?.enabled === true
   const returnFocus = useReturnFocus()
   const cancelRef = useRef<HTMLButtonElement>(null)
@@ -198,9 +209,9 @@ export function RunGlobalWorkflowNowDialog({ rule, onClose, onShowResult }: RunG
   })
   const deletePreviews = useQueries({
     queries: activeInstances.map(instance => ({
-      queryKey: ["automation-run-preview", "global", instance.id, rule.id],
-      queryFn: () => api.previewGlobalAutomation(instance.id, { ...toRuleInput(rule), enabled: true, previewLimit: 1 }),
-      enabled: destructive && runNow.isIdle,
+      queryKey: ["automation-run-preview", "global", instance.id, rule.id, rule.instanceSelection],
+      queryFn: () => api.previewGlobalAutomation(instance.id, { ...toRuleInput(rule), instanceSelection: rule.instanceSelection, enabled: true, previewLimit: 1 }),
+      enabled: destructive && runNow.isIdle && !excluded.has(instance.id),
       staleTime: 0,
     })),
   })
@@ -221,11 +232,11 @@ export function RunGlobalWorkflowNowDialog({ rule, onClose, onShowResult }: RunG
       onOpenAutoFocus={focusCancel}
       onCloseAutoFocus={returnFocus.restore}
       title={runNow.isIdle
-        ? t("preferences.workflowsOverview.global.runNowTitle", { name: rule.name })
+        ? title
         : t("preferences.workflowsOverview.global.runResultTitle", { name: rule.name })}
       description={runNow.data
         ? t("preferences.workflowsOverview.global.runSummary", { ran: runNow.data.instances.filter(line => outcomeOf(line) === "ran").length, total: runNow.data.instances.length })
-        : rule.dryRun ? t("preferences.runWorkflowNow.dryRunDescription") : t("preferences.workflowsOverview.global.runNowDescription")}
+        : rule.dryRun ? t("preferences.runWorkflowNow.dryRunDescription") : description}
       error={runNow.isError ? (runNow.error instanceof Error ? runNow.error.message : t("preferences.runWorkflowNow.toast.failed")) : undefined}
       footer={(
         <DialogActions>
@@ -259,6 +270,9 @@ export function RunGlobalWorkflowNowDialog({ rule, onClose, onShowResult }: RunG
           {runNow.isIdle && destructive && activeInstances.length > 0 && (
             <ul aria-live="polite" className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y text-sm">
               {activeInstances.map((instance, index) => {
+                if (excluded.has(instance.id)) {
+                  return <RunLine key={instance.id} line={{ instanceId: instance.id, instanceName: instance.name, status: "excluded" }} />
+                }
                 const preview = deletePreviews[index]
                 return (
                   <li key={instance.id} className="flex flex-col gap-1 px-3 py-2">
@@ -282,7 +296,7 @@ export function RunGlobalWorkflowNowDialog({ rule, onClose, onShowResult }: RunG
                 {t("preferences.runWorkflowNow.toast.running", { name: rule.name })}
               </p>
               <ul aria-busy="true" className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y">
-                {activeInstances.map(instance => (
+                {activeInstances.filter(instance => !excluded.has(instance.id)).map(instance => (
                   <li key={instance.id} className="flex items-center justify-between gap-3 px-3 py-2">
                     <span className="min-w-0 break-words text-sm font-medium">{instance.name}</span>
                     <Skeleton className="h-5 w-12 rounded-full" />

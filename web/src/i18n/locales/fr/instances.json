@@ -511,6 +511,7 @@
         "runSummary": "Exécuté sur {{ran}} instance(s) sur {{total}}.",
         "close": "Fermer",
         "runStatus": {
+          "excluded": "Exclue",
           "ran": "Exécuté",
           "busy": "Occupé",
           "failed": "Échec",

@@ -14,12 +14,16 @@ import (
 	"github.com/autobrr/qui/internal/models"
 )
 
-func (s *Service) rulesOfInstance(ctx context.Context, instanceID int) ([]*models.Automation, error) {
-	rules, err := s.ruleStore.List(ctx, models.InstanceRuleOwner(instanceID))
+func (s *Service) rulesOfInstance(ctx context.Context, instance *models.Instance) ([]*models.Automation, error) {
+	rules, err := s.ruleStore.List(ctx, models.InstanceRuleOwner(instance.ID))
 	if err != nil {
 		return rules, err
 	}
 	global, err := s.ruleStore.List(ctx, models.GlobalRuleOwner())
+	if err != nil {
+		return nil, err
+	}
+	global, err = s.selectedRules(ctx, instance, global)
 	if err != nil {
 		return nil, err
 	}

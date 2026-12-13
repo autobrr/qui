@@ -234,14 +234,14 @@ func newSecretsRig(t *testing.T, setup ...func(*Dependencies)) *secretsRig {
 	deps.Config.Config.DatabasePassword = rig.plant("database password", shownToNobody)
 	deps.Config.Config.DatabaseEngine = "postgres"
 	deps.Config.Config.DatabaseDSN = "host=db.example.invalid user=qui dbname=qui password=" + rig.plant("database DSN password", shownToNobody)
-	deps.Experimental = experimental.New([]string{string(experimental.ProblemReports), string(experimental.SearchStream)})
+	deps.Experimental = experimental.New([]string{string(experimental.ProblemReports), string(experimental.SearchStream), string(experimental.GlobalRuleInstances)})
 	turnMCPOn(t, deps)
 	deps.InstanceCrossSeedCompletionStore = models.NewInstanceCrossSeedCompletionStore(db)
 	deps.SeasonPackRunStore = models.NewSeasonPackRunStore(db)
 	deps.OrphanScanStore = models.NewOrphanScanStore(db)
 	deps.OrphanScanService = orphanscan.NewService(orphanscan.DefaultConfig(), deps.InstanceStore, deps.OrphanScanStore, deps.SyncManager, nil, deps.BackendPool)
 	deps.AutomationActivityStore = models.NewAutomationActivityStore(db)
-	deps.AutomationService = automations.NewService(automations.Config{ApplyTimeout: automations.DefaultConfig().ApplyTimeout}, deps.InstanceStore, deps.AutomationStore, deps.AutomationActivityStore,
+	deps.AutomationService = automations.NewService(automations.Config{ApplyTimeout: automations.DefaultConfig().ApplyTimeout, InstanceSelection: deps.Experimental.Enabled(experimental.GlobalRuleInstances)}, deps.InstanceStore, deps.AutomationStore, deps.AutomationActivityStore,
 		deps.TrackerCustomizationStore, deps.SyncManager, nil, nil, nil, deps.BackendPool)
 
 	basicUser := "basic"

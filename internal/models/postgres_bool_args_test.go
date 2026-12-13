@@ -124,6 +124,7 @@ func TestInstanceCreateUsesIntegerBooleanArgs(t *testing.T) {
 	`)
 	mustExec(t, db, `
 		CREATE TABLE instances (
+			selection_key TEXT,
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			name_id INTEGER NOT NULL,
 			host_id INTEGER NOT NULL,
@@ -158,7 +159,7 @@ func TestInstanceCreateUsesIntegerBooleanArgs(t *testing.T) {
 	hasLocalAccess := true
 	_, err = store.Create(ctx, "main", "http://localhost:8080", "admin", "secret", nil, nil, true, &hasLocalAccess)
 	require.NoError(t, err)
-	require.Len(t, insertArgs, 9)
+	require.Len(t, insertArgs, 10)
 
 	tlsArg, ok := insertArgs[7].(int)
 	require.Truef(t, ok, "expected int arg for tls_skip_verify, got %T", insertArgs[7])
@@ -488,6 +489,7 @@ func TestAutomationReadsIntegerBooleanColumns(t *testing.T) {
 	db := openSQLiteDB(t)
 	mustExec(t, db, `
 		CREATE TABLE automations (
+			instance_selection TEXT,
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			instance_id INTEGER NOT NULL,
 			name TEXT NOT NULL,

@@ -19,6 +19,7 @@ const testInstanceSchema = `
 	);
 
 	CREATE TABLE instances (
+		selection_key TEXT,
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		name_id INTEGER NOT NULL,
 		host_id INTEGER NOT NULL,

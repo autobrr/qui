@@ -209,6 +209,7 @@ export function toRuleInput(rule: AutomationRule): AutomationInput {
 export function toDryRunInput(rule: AutomationRule): AutomationInput {
   return {
     name: rule.name,
+    instanceSelection: rule.instanceSelection,
     trackerPattern: rule.trackerPattern,
     conditions: rule.conditions,
     freeSpaceSource: rule.freeSpaceSource,
@@ -234,6 +235,7 @@ export function toDuplicateInput(
 ): AutomationInput {
   return {
     ...fromImportFormat({ ...toExportFormat(workflow) }, existingNames),
+    instanceSelection: workflow.instanceSelection,
     name: generateUniqueName(workflow.name, existingNames),
   }
 }

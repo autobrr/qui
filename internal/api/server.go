@@ -703,6 +703,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.Route("/automations/global", func(r chi.Router) {
 				r.Use(allInstances)
 				r.With(automations.Read).Get("/", automationsHandler.ListGlobal)
+				r.With(s.experimental.Require(experimental.GlobalRuleInstances), automations.Read).Get("/instances", automationsHandler.GlobalInstances)
 				r.With(automations.Write).Post("/", automationsHandler.CreateGlobal)
 				r.With(automations.Write).Put("/order", automationsHandler.ReorderGlobal)
 				r.With(automations.Run).Post("/dry-run", automationsHandler.DryRunGlobal)
