@@ -12,20 +12,18 @@ import { useTranslation } from "react-i18next"
 import { GlobalRunInstancePicker } from "./GlobalRuleDialogs"
 import { useGlobalRuleSkips } from "./useGlobalRuleSkips"
 
-type DraftPickerProps = Omit<ComponentProps<typeof GlobalRunInstancePicker>, "skips"> & { draft: AutomationInput | null }
-
-export function GlobalDraftInstancePicker({ draft, ...picker }: DraftPickerProps) {
-  return <GlobalRunInstancePicker {...picker} skips={useGlobalRuleSkips(draft)} />
+type DraftPickerProps = Omit<ComponentProps<typeof GlobalRunInstancePicker>, "skips" | "children"> & {
+  draft: AutomationInput | null
+  showReasons?: boolean
 }
 
-export function GlobalRuleWillNotRun({ draft }: { draft: AutomationInput | null }) {
+export function GlobalDraftInstancePicker({ draft, showReasons, ...picker }: DraftPickerProps) {
   const { t } = useTranslation("instances")
   const skips = useGlobalRuleSkips(draft)
 
-  if (!skips.length) return null
-
+  const onlyExclusions = skips.every(skip => skip.excluded)
   const title = t("preferences.workflowDialog.global.willNotRunTitle")
-  const reasons = (
+  const reasons = showReasons && skips.length > 0 && (
     <ul aria-label={title} className="space-y-0.5">
       {skips.map(skip => (
         <li key={`${skip.instanceId}:${skip.field}`}>
@@ -37,15 +35,18 @@ export function GlobalRuleWillNotRun({ draft }: { draft: AutomationInput | null 
     </ul>
   )
 
-  if (skips.every(skip => skip.excluded)) {
-    return <div className="text-sm text-muted-foreground lg:text-right">{reasons}</div>
-  }
-
   return (
-    <Alert variant="warning">
-      <AlertTriangle className="h-4 w-4" />
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>{reasons}</AlertDescription>
-    </Alert>
+    <>
+      <GlobalRunInstancePicker {...picker} skips={skips}>
+        {onlyExclusions && reasons && <div className="min-w-0 text-xs text-muted-foreground wrap-anywhere">{reasons}</div>}
+      </GlobalRunInstancePicker>
+      {!onlyExclusions && reasons && (
+        <Alert variant="warning" className="col-span-full">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>{title}</AlertTitle>
+          <AlertDescription>{reasons}</AlertDescription>
+        </Alert>
+      )}
+    </>
   )
 }

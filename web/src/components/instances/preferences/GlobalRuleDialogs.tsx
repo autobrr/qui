@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useInstances } from "@/hooks/useInstances"
 import { api } from "@/lib/api"
+import { cn } from "@/lib/utils"
 import { runResultActivity } from "@/lib/workflow-activity"
 import { GLOBAL_SCOPE, instanceScope, invalidateRules } from "@/lib/workflow-scope"
 import { ACTION_LABEL_KEYS, getRuleActions, toDryRunInput, toRuleInput } from "@/lib/workflow-utils"
@@ -37,15 +38,18 @@ interface GlobalRunInstancePickerProps {
   label?: string
   disabled?: boolean
   help?: ReactNode
+  children?: ReactNode
 }
 
-export function GlobalRunInstancePicker({ instances, value, onChange, skips = [], label, disabled, help }: GlobalRunInstancePickerProps) {
+export function GlobalRunInstancePicker({ instances, value, onChange, skips = [], label, disabled, help, children }: GlobalRunInstancePickerProps) {
   const { t } = useTranslation("instances")
   const id = useId()
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-      <Label htmlFor={id}>{label ?? t("preferences.workflowsOverview.global.runOn")}</Label>
-      {help && <FieldHelp>{help}</FieldHelp>}
+    <div className={cn("flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1", children && "lg:max-w-sm")}>
+      <div className={children ? "flex w-full items-center gap-2" : "contents"}>
+        <Label htmlFor={id}>{label ?? t("preferences.workflowsOverview.global.runOn")}</Label>
+        {help && <FieldHelp>{help}</FieldHelp>}
+      </div>
       <Select value={String(value)} onValueChange={next => onChange(Number(next))} disabled={disabled}>
         <SelectTrigger id={id} size="sm" className="min-w-40 max-w-full">
           <SelectValue />
@@ -61,6 +65,7 @@ export function GlobalRunInstancePicker({ instances, value, onChange, skips = []
           ))}
         </SelectContent>
       </Select>
+      {children}
     </div>
   )
 }
