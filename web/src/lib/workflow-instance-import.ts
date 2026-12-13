@@ -20,6 +20,7 @@ export function matchId(ref: InstanceReference): string {
 
 export function instanceReferences(rule: AutomationInput) {
   const refs: InstanceReference[] = []
+  const lists: InstanceReference[][] = []
   let globalOnly = rule.instanceSelection !== undefined
   let invalid = false
   const pending: unknown[] = [rule.instanceSelection, rule.conditions, rule.sortingConfig]
@@ -30,16 +31,23 @@ export function instanceReferences(rule: AutomationInput) {
     if ("instances" in node) {
       globalOnly = true
       if (!Array.isArray(node.instances)) invalid = true
-      else for (const ref of node.instances) {
-        if (reference.safeParse(ref).success) refs.push(ref)
-        else invalid = true
+      else {
+        const keys = node.instances.length > 1 ? new Set<string>() : undefined
+        for (const ref of node.instances) {
+          if (!reference.safeParse(ref).success || keys?.has(ref.key)) invalid = true
+          else {
+            keys?.add(ref.key)
+            refs.push(ref)
+          }
+        }
+        if (keys) lists.push(node.instances)
       }
     }
     for (const child of Object.values(node)) {
       if (child && typeof child === "object" && (!("instances" in node) || child !== node.instances)) pending.push(child)
     }
   }
-  return { refs, globalOnly, invalid }
+  return { refs, lists, globalOnly, invalid }
 }
 
 export type InstanceProblem = "globalOnly" | "invalidReference" | "unmapped" | "selectionOff"
@@ -60,9 +68,20 @@ export function mapWorkflowInstances<T extends AutomationInput>(
   if (destinations.includes("skip")) return { problem: "skipped" }
   if (destinations.includes(undefined)) return { problem: "unmapped" }
   const data = structuredClone(rule)
-  for (const [index, ref] of instanceReferences(data).refs.entries()) {
+  const mapped = instanceReferences(data)
+  for (const [index, ref] of mapped.refs.entries()) {
     delete ref.missing
     Object.assign(ref, destinations[index])
+  }
+  for (const list of mapped.lists) {
+    const seen = new Set<string>()
+    let count = 0
+    for (const ref of list) {
+      if (seen.has(ref.key)) continue
+      seen.add(ref.key)
+      list[count++] = ref
+    }
+    list.length = count
   }
   return { data }
 }

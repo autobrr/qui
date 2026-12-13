@@ -138,6 +138,27 @@ describe("Global workflow references", () => {
     }
   })
 
+  it("merges distinct sources within each list when both map to one destination but rejects repeated source keys", () => {
+    const instances = [cinema, archive]
+    const inputs = [
+      { ...rule, instanceSelection: { mode: "except", instances },
+        conditions: { schemaVersion: "1", pause: { enabled: true, condition: { field: "INSTANCE", operator: "NOT_EQUAL", instances } } } },
+      { ...rule, instanceSelection: { mode: "only", instances: [cinema, cinema] } },
+    ]
+    const steps = planWorkflowImport([source("paste", inputs)], {
+      plain: "global", parts: {}, takenNames: new Map(),
+      matches: new Map([[matchId(cinema), library], [matchId(archive), library]]),
+    })
+    expect(steps).toMatchObject([
+      { kind: "create", payload: {
+        instanceSelection: { mode: "except", instances: [library] },
+        conditions: { pause: { condition: { operator: "NOT_EQUAL", instances: [library] } } },
+        sortingConfig: { scoreRules: [{ conditional: { condition: { instances: [library] } } }] },
+      } },
+      { kind: "failed", problem: "invalidReference" },
+    ])
+  })
+
   it("blocks unresolved exclusions and score references independently and keeps empty Only distinct from legacy All", () => {
     const sources = [source("paste", [
       workflow("Except", { instanceSelection: rule.instanceSelection }),
