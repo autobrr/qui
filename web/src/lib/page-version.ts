@@ -62,3 +62,37 @@ export function reloadBehindPage(queryClient: QueryClient, pathChanged: boolean)
   if (sessionStorage.getItem(RELOADED_FOR_KEY) === buildId(server)) return
   void loadServerBuild(server)
 }
+
+export function watchInitialServerBuild(queryClient: QueryClient): () => void {
+  let settled = false
+  let interacted = false
+  const markInteracted = () => {
+    interacted = true
+  }
+  const hasWindow = typeof window !== "undefined"
+  if (hasWindow) {
+    window.addEventListener("pointerdown", markInteracted, { once: true, capture: true })
+    window.addEventListener("input", markInteracted, { once: true, capture: true })
+  }
+  const cleanupListeners = () => {
+    if (!hasWindow) return
+    window.removeEventListener("pointerdown", markInteracted, true)
+    window.removeEventListener("input", markInteracted, true)
+  }
+  const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+    if (settled) return
+    if (event.type !== "updated" || event.action.type !== "success") return
+    const key = event.query.queryKey
+    if (key.length !== 1 || key[0] !== serverBuildQuery.queryKey[0]) return
+    settled = true
+    cleanupListeners()
+    unsubscribe()
+    if (interacted || (typeof navigator !== "undefined" && navigator.userActivation?.hasBeenActive)) return
+    reloadBehindPage(queryClient, true)
+  })
+  return () => {
+    settled = true
+    cleanupListeners()
+    unsubscribe()
+  }
+}

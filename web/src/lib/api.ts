@@ -197,7 +197,8 @@ import type {
   ArrTestResponse
 } from "@/types/arr"
 import { getApiBaseUrl, withBasePath } from "./base-url"
-import { consumeBootPrefetch } from "./boot-prefetch"
+import { clearBootCache } from "./boot-cache"
+import { consumeBootPrefetch, setSignedInHint } from "./boot-prefetch"
 import { recordFailedRequest } from "./failed-requests"
 import { normalizeCrossInstanceTorrents, type RawCrossInstanceTorrent } from "./cross-instance-torrents"
 import type { CustomThemeFile } from "./custom-themes"
@@ -416,7 +417,51 @@ async function deleteCaches(quiScope: string): Promise<void> {
   }
 }
 
-async function attemptSSORecoveryNavigation(options?: { bypassGuard?: boolean; target?: string }): Promise<boolean> {
+const SW_BYPASS_PARAM = "qui-sw-bypass"
+let ssoProbeInFlight: Promise<boolean> | null = null
+
+async function probeSSORedirect(): Promise<boolean> {
+  if (ssoProbeInFlight) return ssoProbeInFlight
+  ssoProbeInFlight = (async () => {
+    try {
+      const response = await fetch(`${API_BASE}/auth/validate`, {
+        method: "GET",
+        credentials: "include",
+        redirect: "manual",
+        headers: {
+          "X-Requested-With": "XMLHttpRequest",
+        },
+      })
+      if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+        return true
+      }
+      return await isLikelySSOHTMLResponse(response)
+    } catch {
+      return false
+    } finally {
+      ssoProbeInFlight = null
+    }
+  })()
+  return ssoProbeInFlight
+}
+
+async function isProxyUnauthorizedResponse(response: Response, url: string): Promise<boolean> {
+  if (response.status !== 401) return false
+  if (response.headers.has("www-authenticate") || response.headers.has("cf-mitigated")) {
+    return true
+  }
+  if (!url.includes("/api/auth/me")) return false
+  const contentType = response.headers.get("content-type") || ""
+  if (!contentType.includes("application/json")) return true
+  try {
+    const body: unknown = await response.clone().json()
+    return !(typeof body === "object" && body !== null && "error" in body && body.error === "Not authenticated")
+  } catch {
+    return true
+  }
+}
+
+function attemptSSORecoveryNavigation(options?: { bypassGuard?: boolean }): boolean {
   if (ssoRecoveryPaused || typeof window === "undefined" || typeof sessionStorage === "undefined") {
     return false
   }
@@ -431,13 +476,11 @@ async function attemptSSORecoveryNavigation(options?: { bypassGuard?: boolean; t
   }
   sessionStorage.setItem(SSO_RECOVERY_GUARD_KEY, "1")
   sessionStorage.setItem(SSO_RECOVERY_TS_KEY, Date.now().toString())
-
-  await clearQuiServiceWorker()
-
   sessionStorage.setItem("qui_sso_recovered", "1")
 
-  const target = options?.target ?? withBasePath("/")
-  window.location.assign(new URL(target, window.location.origin).href)
+  const recoveryUrl = new URL(withBasePath("/"), window.location.origin)
+  recoveryUrl.searchParams.set(SW_BYPASS_PARAM, "1")
+  window.location.assign(recoveryUrl.href)
   return true
 }
 
@@ -547,7 +590,7 @@ async function fetchPastSSO(url: string, options: RequestInit, transport: Transp
       })
   } catch (error) {
     if (!isSetupCheck && isSSOBlockedNetworkError(error) && url.includes("/api/")) {
-      if (await attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {
+      if (await probeSSORedirect() && attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {
         return new Promise<Response>(() => {})
       }
     }
@@ -558,7 +601,7 @@ async function fetchPastSSO(url: string, options: RequestInit, transport: Transp
   }
 
   if (await isLikelySSOHTMLResponse(response)) {
-    if (await attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {
+    if (attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {
       return new Promise<Response>(() => {})
     }
     const message = i18n.t("errors.ssoHtmlResponse", { ns: "common" })
@@ -566,7 +609,14 @@ async function fetchPastSSO(url: string, options: RequestInit, transport: Transp
     throw new Error(message)
   }
 
-  clearSSORecoveryGuard()
+  const proxyUnauthorized = !isSetupCheck && await isProxyUnauthorizedResponse(response, url)
+  if (proxyUnauthorized) {
+    if (attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {
+      return new Promise<Response>(() => {})
+    }
+  } else {
+    clearSSORecoveryGuard()
+  }
   if (!response.ok) {
     const time = new Date().toISOString()
     void extractErrorData(response.clone()).then(({ message }) => recordFailedRequest(url, options.method, response.status, message, time))
@@ -737,6 +787,8 @@ class ApiClient {
       return
     }
 
+    setSignedInHint(false)
+    clearBootCache()
     window.location.href = withBasePath("/login")
     throw new Error("Session expired")
   }

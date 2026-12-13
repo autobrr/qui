@@ -89,6 +89,9 @@ vi.mock("@/pages/NotFound", () => ({
   InShellNotFound: () => <div>Not found</div>,
 }))
 
+import { clearBootCache, saveCachedInstances } from "@/lib/boot-cache"
+import { setSignedInHint } from "@/lib/boot-prefetch"
+import type { InstanceResponse } from "@/types"
 import { Route } from "./_authenticated"
 
 interface LazyPageModule {
@@ -178,6 +181,9 @@ function renderAuthRouter(initialPath: string) {
 }
 
 beforeEach(() => {
+  localStorage.clear()
+  setSignedInHint(false)
+  clearBootCache()
   mocks.setState({
     isAuthenticated: false,
     isLoading: false,
@@ -186,7 +192,10 @@ beforeEach(() => {
   })
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
 
 describe("_authenticated layout", () => {
   it("navigates to lazy /login once when logged out instead of looping", async () => {
@@ -229,5 +238,55 @@ describe("_authenticated layout", () => {
     expect(await screen.findByText("Sign in")).toBeTruthy()
     expect(router.state.location.pathname).toBe("/login")
     expect(navigateSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it("mounts AppLayout optimistically when signed-in hint and boot cache exist, then falls back on failure", async () => {
+    setSignedInHint(true)
+    saveCachedInstances([{
+      id: 1,
+      name: "Main",
+      host: "",
+      username: "",
+      tlsSkipVerify: false,
+      hasLocalFilesystemAccess: false,
+      capabilities: { read: false, identity: false, trustedIdentity: false, write: false, content: false },
+      filesystemMode: "none",
+      useHardlinks: false,
+      hardlinkBaseDir: "",
+      hardlinkDirPreset: "flat",
+      useReflinks: false,
+      fallbackToRegularMode: false,
+      isActive: true,
+      connected: true,
+      hasDecryptionError: false,
+      sortOrder: 0,
+      reannounceSettings: {
+        enabled: false,
+        initialWaitSeconds: 7,
+        reannounceIntervalSeconds: 7,
+        maxAgeSeconds: 600,
+        maxRetries: 50,
+        aggressive: false,
+        monitorAll: false,
+        excludeCategories: false,
+        categories: [],
+        excludeTags: false,
+        tags: [],
+        excludeTrackers: false,
+        trackers: [],
+      },
+    } satisfies InstanceResponse])
+    mocks.setState({ isLoading: true, isAuthenticated: false })
+
+    renderAuthRouter("/dashboard")
+
+    expect(await screen.findByTestId("app-layout")).toBeTruthy()
+    expect(screen.queryByTestId("app-shell-skeleton")).toBeNull()
+
+    await act(async () => {
+      mocks.setState({ isLoading: false, serverUnreachable: true })
+    })
+
+    expect(await screen.findByTestId("server-unreachable")).toBeTruthy()
   })
 })
