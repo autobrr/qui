@@ -6,7 +6,7 @@
 import { MutationObserver, QueryClient } from "@tanstack/react-query"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { isBehind, markArrivalAfterReload, reloadBehindPage, serverBuildQuery } from "@/lib/page-version"
+import { isBehind, markArrivalAfterReload, reloadBehindPage, serverBuildQuery, watchInitialServerBuild } from "@/lib/page-version"
 import type { ApplicationInfo } from "@/types"
 
 const offlineCopy = vi.hoisted(() => ({ clear: vi.fn(async () => {}) }))
@@ -145,5 +145,73 @@ describe("the page after a reload", () => {
     markArrivalAfterReload()
 
     expect(document.documentElement.dataset.pageVersion).toBeUndefined()
+  })
+})
+
+describe("watchInitialServerBuild", () => {
+  it("reloads automatically on first build check when the cached page is behind and untouched", async () => {
+    const queryClient = new QueryClient()
+    const stop = watchInitialServerBuild(queryClient)
+
+    queryClient.setQueryData<Partial<ApplicationInfo>>(serverBuildQuery.queryKey, { version: "1.15.0", commit: "bbbbbbb" })
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    stop()
+  })
+
+  it("does not auto-reload if the user already interacted before the build check settled", async () => {
+    const queryClient = new QueryClient()
+    const stop = watchInitialServerBuild(queryClient)
+
+    window.dispatchEvent(new Event("pointerdown"))
+    queryClient.setQueryData<Partial<ApplicationInfo>>(serverBuildQuery.queryKey, { version: "1.15.0", commit: "bbbbbbb" })
+
+    expect(await reloaded()).toBe(0)
+    stop()
+  })
+
+  it("only auto-reloads on the first build check, not after an initial matching build", async () => {
+    const queryClient = new QueryClient()
+    const stop = watchInitialServerBuild(queryClient)
+
+    queryClient.setQueryData<Partial<ApplicationInfo>>(serverBuildQuery.queryKey, { version: "1.14.2", commit: "aaaaaaa" })
+    queryClient.setQueryData<Partial<ApplicationInfo>>(serverBuildQuery.queryKey, { version: "1.15.0", commit: "bbbbbbb" })
+
+    expect(await reloaded()).toBe(0)
+    stop()
+  })
+
+  it("does not auto-reload on the /add route so incoming file or magnet launches are preserved", async () => {
+    vi.stubGlobal("location", { ...window.location, pathname: "/add", reload })
+    const queryClient = new QueryClient()
+    const stop = watchInitialServerBuild(queryClient)
+
+    queryClient.setQueryData<Partial<ApplicationInfo>>(serverBuildQuery.queryKey, { version: "1.15.0", commit: "bbbbbbb" })
+
+    expect(await reloaded()).toBe(0)
+    stop()
+  })
+
+  it("does not auto-reload when a file launch arrived via launchQueue", async () => {
+    const { consumeLaunchQueueEvent, setupLaunchQueueConsumer } = await import("@/lib/launch-queue")
+    let consumer: ((params: { targetURL?: string; files?: FileSystemFileHandle[] }) => void | Promise<void>) | undefined
+    vi.stubGlobal("launchQueue", {
+      setConsumer: (fn: (params: { targetURL?: string; files?: FileSystemFileHandle[] }) => void | Promise<void>) => {
+        consumer = fn
+      },
+    })
+    setupLaunchQueueConsumer()
+    await consumer?.({
+      files: [{ getFile: async () => new File(["data"], "sample.torrent") } as FileSystemFileHandle],
+    })
+    expect(consumeLaunchQueueEvent()).not.toBeNull()
+
+    const queryClient = new QueryClient()
+    const stop = watchInitialServerBuild(queryClient)
+
+    queryClient.setQueryData<Partial<ApplicationInfo>>(serverBuildQuery.queryKey, { version: "1.15.0", commit: "bbbbbbb" })
+
+    expect(await reloaded()).toBe(0)
+    stop()
   })
 })

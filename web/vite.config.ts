@@ -15,7 +15,7 @@ import { defineConfig } from "vite"
 import { nodePolyfills } from "vite-plugin-node-polyfills"
 import { VitePWA } from "vite-plugin-pwa"
 import { releaseDays } from "./src/lib/release-days"
-import { isStartPageRequest, startPageFromServer } from "./src/lib/start-page"
+import { isStartPageRequest, startPageFromCache } from "./src/lib/start-page"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const nodeMajor = Number(process.versions.node.split(".")[0] ?? 0)
@@ -116,7 +116,7 @@ export default defineConfig(({ mode }) => {
         runtimeCaching: [
           {
             urlPattern: isStartPageRequest,
-            handler: startPageFromServer,
+            handler: startPageFromCache,
           },
           {
             urlPattern: /\/assets\/[^/]+-[A-Za-z0-9_-]{6,}\.(?:js|css)$/,
