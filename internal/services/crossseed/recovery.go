@@ -67,11 +67,12 @@ func assessLinkedFiles(files qbt.TorrentFiles, pieces []qbt.PieceState, linked m
 	shared, rangesKnown := unlinkedBoundaries(files, len(pieces), linked)
 	for _, file := range files {
 		_, hardlink := linked[file.Name]
-		if check.estimate == nil && (!hardlink || file.Progress >= 1) {
+		incompleteLink := hardlink && file.Progress < 1
+		if check.estimate == nil && !incompleteLink {
 			continue
 		}
 		state := assessFilePieces(file.PieceRange, pieces, shared, check.estimate != nil)
-		if hardlink && file.Progress < 1 && state.blocked && check.blockedLinkedFile == "" {
+		if incompleteLink && state.blocked && check.blockedLinkedFile == "" {
 			check.blockedLinkedFile = file.Name
 			check.blockedLinkedBytes = int64((1 - float64(file.Progress)) * float64(file.Size))
 			check.confirmedMismatch = rangesKnown && file.Size > 0 && state.confirmed

@@ -4,6 +4,7 @@
 package crossseed
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -142,11 +143,20 @@ func TestRecoveryCountsWholeFilesOnceAndKeepsTheFirstBlocker(t *testing.T) {
 	require.Equal(t, runhistory.ContentMismatch, status)
 	require.Equal(t, check.estimate, estimate)
 	require.Equal(t, 1, sync.fileReads)
+	stopped.AmountLeft = 80
+	_, estimate = settler.recheckStatus(t.Context(), req, *stopped)
+	require.Equal(t, check.estimate, estimate, "the download can fill both copies and the missing cover")
 	for _, left := range []int64{0, 81} {
 		stopped.AmountLeft = left
 		_, estimate = settler.recheckStatus(t.Context(), req, *stopped)
 		require.Nil(t, estimate)
 	}
+
+	files[0].Progress = 1
+	check = assessLinkedFiles(files, pieces, linked, recoveryLayout(files))
+	require.Nil(t, check.estimate, "file progress disagrees with the missing pieces")
+	require.Equal(t, "B.flac", check.blockedLinkedFile, "the next incomplete link still blocks resume")
+	require.Equal(t, int64(16), check.blockedLinkedBytes)
 }
 
 func TestRecoveryNeedsConsistentRecheckEvidence(t *testing.T) {
@@ -182,4 +192,11 @@ func TestRecoveryNeedsConsistentRecheckEvidence(t *testing.T) {
 			require.Nil(t, assessLinkedFiles(changed, pieces, linked, layout).estimate)
 		})
 	}
+
+	files[1].Size = 0
+	require.False(t, layout.matches(files, len(pieces)))
+	files[1].Size = math.MaxInt64 - track.Size
+	require.True(t, layout.matches(files, len(pieces)))
+	files[1].Size++
+	require.False(t, layout.matches(files, len(pieces)))
 }
