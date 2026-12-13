@@ -87,7 +87,16 @@ export function useInstances() {
   const createMutation = useMutation({
     mutationFn: (data: InstanceFormData) => api.createInstance(data),
     onSuccess: (newInstance) => {
-      queryClient.setQueryData<InstanceResponse[]>(instancesKey, (old) => [...(old ?? []).filter(i => i.id !== newInstance.id), newInstance])
+      const bootOption = preserveBootTimestamp()
+      const hadExistingRows = (queryClient.getQueryData<InstanceResponse[]>(instancesKey)?.length ?? 0) > 0
+      queryClient.setQueryData<InstanceResponse[]>(
+        instancesKey,
+        (old) => [...(old ?? []).filter(i => i.id !== newInstance.id), newInstance],
+        hadExistingRows ? bootOption : undefined
+      )
+      if (hadExistingRows && bootOption) {
+        void queryClient.invalidateQueries({ queryKey: instancesKey })
+      }
       checkConnection(newInstance, "always")
     },
   })
@@ -98,20 +107,23 @@ export function useInstances() {
       data: Partial<InstanceFormData>
     }) => api.updateInstance(id, data),
     onSuccess: (updatedInstance) => {
+      const bootOption = preserveBootTimestamp()
+      const hadOtherRows = queryClient.getQueryData<InstanceResponse[]>(instancesKey)?.some(i => i.id !== updatedInstance.id) ?? false
       queryClient.setQueryData<InstanceResponse[]>(instancesKey, (old) => {
         if (!old) return [updatedInstance]
         return old.map(i => i.id === updatedInstance.id ? { ...updatedInstance, connected: i.connected } : i)
-      })
+      }, hadOtherRows ? bootOption : undefined)
       checkConnection(updatedInstance, "failure")
     },
   })
 
-  const statusMutation = useMutation<InstanceResponse, Error, { id: number; isActive: boolean }, { previousInstances?: InstanceResponse[] }>({
+  const statusMutation = useMutation<InstanceResponse, Error, { id: number; isActive: boolean }, { previousInstances?: InstanceResponse[]; wasBootSnapshot: boolean }>({
     mutationKey: instanceStatusKey,
     mutationFn: ({ id, isActive }) => api.updateInstanceStatus(id, isActive),
     onMutate: async ({ id, isActive }) => {
       await queryClient.cancelQueries({ queryKey: instancesKey })
       const previousInstances = queryClient.getQueryData<InstanceResponse[]>(instancesKey)
+      const wasBootSnapshot = queryClient.getQueryState(instancesKey)?.dataUpdatedAt === 0
 
       if (previousInstances) {
         queryClient.setQueryData<InstanceResponse[]>(instancesKey, previousInstances.map(instance =>
@@ -121,14 +133,16 @@ export function useInstances() {
             connected: false,
             connectionStatus: isActive ? "" : "disabled",
           }: instance
-        ), preserveBootTimestamp())
+        ), wasBootSnapshot ? { updatedAt: 0 } : undefined)
       }
 
-      return { previousInstances }
+      return { previousInstances, wasBootSnapshot }
     },
     onError: (_error, _variables, context) => {
       if (context?.previousInstances) {
-        queryClient.setQueryData(instancesKey, context.previousInstances, preserveBootTimestamp())
+        const currentUpdatedAt = queryClient.getQueryState(instancesKey)?.dataUpdatedAt
+        if (context.wasBootSnapshot && currentUpdatedAt !== undefined && currentUpdatedAt !== 0) return
+        queryClient.setQueryData(instancesKey, context.previousInstances, context.wasBootSnapshot ? { updatedAt: 0 } : undefined)
       }
     },
     onSuccess: (updatedInstance) => {
@@ -168,12 +182,13 @@ export function useInstances() {
     },
   })
 
-  const reorderMutation = useMutation<InstanceResponse[], Error, number[], { previousInstances?: InstanceResponse[] }>({
+  const reorderMutation = useMutation<InstanceResponse[], Error, number[], { previousInstances?: InstanceResponse[]; wasBootSnapshot: boolean }>({
     mutationFn: (instanceIds: number[]) => api.reorderInstances(instanceIds),
     onMutate: async (instanceIds) => {
       await queryClient.cancelQueries({ queryKey: instancesKey })
 
       const previousInstances = queryClient.getQueryData<InstanceResponse[]>(instancesKey)
+      const wasBootSnapshot = queryClient.getQueryState(instancesKey)?.dataUpdatedAt === 0
       if (previousInstances) {
         const instanceMap = new Map(previousInstances.map(instance => [instance.id, instance]))
         const reorderedInstances = instanceIds
@@ -185,15 +200,17 @@ export function useInstances() {
           .filter((instance): instance is InstanceResponse => instance !== null)
 
         if (reorderedInstances.length === previousInstances.length) {
-          queryClient.setQueryData<InstanceResponse[]>(instancesKey, reorderedInstances, preserveBootTimestamp())
+          queryClient.setQueryData<InstanceResponse[]>(instancesKey, reorderedInstances, wasBootSnapshot ? { updatedAt: 0 } : undefined)
         }
       }
 
-      return { previousInstances }
+      return { previousInstances, wasBootSnapshot }
     },
     onError: (_error, _instanceIds, context) => {
       if (context?.previousInstances) {
-        queryClient.setQueryData(instancesKey, context.previousInstances, preserveBootTimestamp())
+        const currentUpdatedAt = queryClient.getQueryState(instancesKey)?.dataUpdatedAt
+        if (context.wasBootSnapshot && currentUpdatedAt !== undefined && currentUpdatedAt !== 0) return
+        queryClient.setQueryData(instancesKey, context.previousInstances, context.wasBootSnapshot ? { updatedAt: 0 } : undefined)
       }
     },
     onSuccess: (data) => {
