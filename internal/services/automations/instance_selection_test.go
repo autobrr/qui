@@ -4,6 +4,7 @@
 package automations
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -40,6 +41,9 @@ func TestGlobalSelectionBeforeFullTagAndShareLimit(t *testing.T) {
 			rule, err = rig.rules.Update(t.Context(), rule)
 			require.NoError(t, err)
 			if manual {
+				_, risks, err := svc.CheckGlobalRule(t.Context(), rule)
+				require.NoError(t, err)
+				require.Equal(t, []TagRemovalRisk{{InstanceID: ids[1], InstanceName: instances[1].Name}}, risks)
 				runs, err := svc.ApplyGlobalRuleNow(t.Context(), rule)
 				require.NoError(t, err)
 				require.Len(t, runs, 3)
@@ -152,6 +156,10 @@ func TestGlobalInstanceConditionalScoreOrder(t *testing.T) {
 	rule.SortingConfig = &models.SortingConfig{SchemaVersion: "1", Type: models.SortingTypeScore, Direction: models.SortDirectionDESC, ScoreRules: []models.ScoreRule{score(OperatorEqual, "first"), score(OperatorNotEqual, "second")}}
 	rule, err = rig.rules.Update(t.Context(), rule)
 	require.NoError(t, err)
+	changed := score(OperatorEqual, "first")
+	require.True(t, scoreRulesEqual(rule.SortingConfig.ScoreRules[:1], []models.ScoreRule{changed}))
+	changed.Conditional.Condition.Conditions[0].Instances[0].Key = instances[1].SelectionKey
+	require.False(t, scoreRulesEqual(rule.SortingConfig.ScoreRules[:1], []models.ScoreRule{changed}))
 	for i, hash := range []string{sharedHash, parityHash} {
 		preview, err := svc.PreviewDeleteRule(t.Context(), ids[i], rule, 10, 0, "needed")
 		require.NoError(t, err)
@@ -197,6 +205,16 @@ func TestGlobalInstanceConditionBlocksWholeRule(t *testing.T) {
 			rig.tick(0)
 			require.Equal(t, []string{limitOf(100)}, rig.written(0, "torrents/setUploadLimit", "limit"))
 			require.NoError(t, rig.svc.instanceStore.Delete(t.Context(), other.ID))
+			skips, _, err := rig.svc.CheckGlobalRule(t.Context(), rule)
+			require.NoError(t, err)
+			require.Len(t, skips, 1)
+			require.Contains(t, skips[0].Requires, other.SelectionKey)
+			duplicate := *rule
+			duplicate.ID, duplicate.Enabled = 0, false
+			duplicate.InstanceSelection.Mode = models.SelectAll
+			require.NoError(t, rig.svc.ResolveSelection(t.Context(), &duplicate, nil, true))
+			_, err = rig.svc.ApplyRuleDryRun(t.Context(), instances[0].ID, &draft)
+			require.ErrorContains(t, err, other.SelectionKey)
 			rig.onInstance(0, "Local", uploadLimit(50))
 			rig.svc.applyAll(t.Context())
 			require.Equal(t, []string{limitOf(100), limitOf(50)}, rig.written(0, "torrents/setUploadLimit", "limit"))
@@ -210,4 +228,29 @@ func TestGlobalInstanceConditionBlocksWholeRule(t *testing.T) {
 			require.Contains(t, runs[0].Reason, other.SelectionKey)
 		})
 	}
+}
+
+func TestGlobalDeletePreviewRequiresSelectedInstanceAndTorrentCheck(t *testing.T) {
+	rig := newGlobalRig(t)
+	rig.svc.cfg.InstanceSelection = true
+	instances, err := rig.svc.instanceStore.List(t.Context())
+	require.NoError(t, err)
+	ref := models.InstanceReference{Key: instances[0].SelectionKey}
+	condition := &RuleCondition{Field: models.FieldInstance, Operator: OperatorEqual, Instances: []models.InstanceReference{ref}}
+	for range maxConditionDepth {
+		condition = &RuleCondition{Operator: OperatorAnd, Conditions: []*RuleCondition{condition}}
+	}
+	rule := &models.Automation{Owner: models.GlobalRuleOwner(), Conditions: deleteWhen(DeleteModeKeepFiles, condition)}
+	preview := func(ctx context.Context, id int) error {
+		t.Helper()
+		_, err := rig.svc.PreviewDeleteRule(ctx, id, rule, 10, 0, "needed")
+		return err
+	}
+	require.ErrorContains(t, preview(t.Context(), instances[0].ID), "torrent field")
+	condition.Conditions = append(condition.Conditions, tagsContain("match"))
+	rule.InstanceSelection = models.InstanceSelection{Mode: models.SelectOnly, Instances: []models.InstanceReference{ref}}
+	require.ErrorIs(t, preview(t.Context(), instances[1].ID), ErrInstanceExcluded)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	require.ErrorIs(t, preview(ctx, instances[0].ID), context.Canceled)
 }

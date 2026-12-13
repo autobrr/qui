@@ -102,17 +102,17 @@ func (s *Service) ResolveSelection(ctx context.Context, rule, stored *models.Aut
 		return err
 	}
 	current := instanceNames(instances)
+	if stored == nil && !rule.Enabled {
+		stored, err = s.sourceOfRuleCopy(ctx, *selection, conditions)
+		if err != nil {
+			return err
+		}
+	}
 	if err := resolveConditionReferences(conditions, current, stored, rule.Enabled); err != nil {
 		return err
 	}
 	if !selection.Restricted() {
 		return nil
-	}
-	if stored == nil && !rule.Enabled {
-		stored, err = s.sourceOfSelectionCopy(ctx, *selection)
-		if err != nil {
-			return err
-		}
 	}
 	previous := make(map[string]string)
 	if stored != nil {
@@ -137,8 +137,12 @@ func (s *Service) ResolveSelection(ctx context.Context, rule, stored *models.Aut
 	return nil
 }
 
-func (s *Service) sourceOfSelectionCopy(ctx context.Context, selection models.InstanceSelection) (*models.Automation, error) {
-	if !slices.ContainsFunc(selection.Instances, func(ref models.InstanceReference) bool { return ref.Missing }) {
+func (s *Service) sourceOfRuleCopy(ctx context.Context, selection models.InstanceSelection, conditions []*RuleCondition) (*models.Automation, error) {
+	missing := func(ref models.InstanceReference) bool { return ref.Missing }
+	missingCondition := slices.ContainsFunc(conditions, func(c *RuleCondition) bool {
+		return slices.ContainsFunc(c.Instances, missing)
+	})
+	if !missingCondition && !slices.ContainsFunc(selection.Instances, missing) {
 		return nil, nil
 	}
 	rules, err := s.ruleStore.List(ctx, models.GlobalRuleOwner())
@@ -147,8 +151,15 @@ func (s *Service) sourceOfSelectionCopy(ctx context.Context, selection models.In
 	}
 	for _, source := range rules {
 		original := source.InstanceSelection
-		if original.Mode == selection.Mode && slices.EqualFunc(original.Instances, selection.Instances, func(a, b models.InstanceReference) bool {
-			return a.Key == b.Key && a.Missing == b.Missing
+		if original.Restricted() || selection.Restricted() {
+			if original.Mode != selection.Mode || !slices.EqualFunc(original.Instances, selection.Instances, func(a, b models.InstanceReference) bool {
+				return a.Key == b.Key && a.Missing == b.Missing
+			}) {
+				continue
+			}
+		}
+		if !missingCondition || slices.EqualFunc(instanceConditions(source), conditions, func(a, b *RuleCondition) bool {
+			return slices.EqualFunc(a.Instances, b.Instances, func(x, y models.InstanceReference) bool { return x.Key == y.Key })
 		}) {
 			return source, nil
 		}
