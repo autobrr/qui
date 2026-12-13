@@ -5,10 +5,12 @@ package proxy
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -321,8 +323,8 @@ func (h *Handler) handleSyncMainData(w http.ResponseWriter, r *http.Request) {
 	h.proxy.ServeHTTP(crw, r)
 
 	if crw.statusCode == http.StatusOK && len(crw.body) > 0 {
-		var mainData qbt.MainData
-		if err := json.Unmarshal(crw.body, &mainData); err != nil {
+		var mainData mainDataHint
+		if err := crw.readMainDataHint(&mainData); err != nil {
 			log.Error().
 				Err(err).
 				Int("instanceId", instanceID).
@@ -330,13 +332,13 @@ func (h *Handler) handleSyncMainData(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		isFullUpdate := mainData.FullUpdate || (mainData.Rid == 0 && len(mainData.Torrents) > 0)
+		isFullUpdate := mainData.FullUpdate || (mainData.RID == 0 && len(mainData.Torrents) > 0)
 
 		if isFullUpdate {
 			h.syncManager.HintMainDataRefresh(instanceID, "proxy_sync_maindata")
 			log.Trace().
 				Int("instanceId", instanceID).
-				Int64("rid", mainData.Rid).
+				Int64("rid", mainData.RID).
 				Int("torrentCount", len(mainData.Torrents)).
 				Bool("hasServerState", mainData.ServerState != (qbt.ServerState{})).
 				Int("categoryCount", len(mainData.Categories)).
@@ -345,20 +347,44 @@ func (h *Handler) handleSyncMainData(w http.ResponseWriter, r *http.Request) {
 		} else {
 			log.Trace().
 				Int("instanceId", instanceID).
-				Int64("rid", mainData.Rid).
+				Int64("rid", mainData.RID).
 				Msg("Skipping incremental sync/maindata update")
 		}
 	}
 }
 
+type mainDataHint struct {
+	RID         int64               `json:"rid"`
+	FullUpdate  bool                `json:"full_update"`
+	Torrents    map[string]struct{} `json:"torrents"`
+	ServerState qbt.ServerState     `json:"server_state"`
+	Categories  map[string]struct{} `json:"categories"`
+	Tags        []string            `json:"tags"`
+}
+
+func (crw *capturingResponseWriter) readMainDataHint(hint *mainDataHint) error {
+	var body io.Reader = bytes.NewReader(crw.body)
+	if strings.EqualFold(crw.contentEncoding, "gzip") {
+		reader, err := gzip.NewReader(body)
+		if err != nil {
+			return err
+		}
+		defer reader.Close()
+		body = reader
+	}
+	return jsonv2.UnmarshalRead(body, hint, json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false))
+}
+
 type capturingResponseWriter struct {
 	http.ResponseWriter
-	body       []byte
-	statusCode int
+	body            []byte
+	statusCode      int
+	contentEncoding string
 }
 
 func (crw *capturingResponseWriter) WriteHeader(statusCode int) {
 	crw.statusCode = statusCode
+	crw.contentEncoding = crw.Header().Get("Content-Encoding")
 	crw.ResponseWriter.WriteHeader(statusCode)
 }
 
