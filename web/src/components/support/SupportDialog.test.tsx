@@ -37,6 +37,7 @@ vi.mock("react-i18next", () => ({
   Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
 }))
 
+import { openSupport, setSupportOpen } from "@/components/support/open"
 import { SupportDialog } from "@/components/support/SupportDialog"
 import { DODO_CUSTOMER_PORTAL_URL, DODO_LIFETIME_PLANS, DODO_SUPPORTER_PLANS } from "@/lib/dodo-constants"
 import { stubPhone } from "@/test/stubPhone"
@@ -51,6 +52,7 @@ afterEach(() => {
   licenses.data = []
   activation.isPending = false
   reminder.due = false
+  setSupportOpen(false)
 })
 
 describe("SupportDialog", () => {
@@ -175,16 +177,19 @@ describe("SupportDialog", () => {
   })
 
   it("answers a due reminder on open, and keeps the day count for that open", () => {
-    reminder.due = true
-    reminder.days = 412
-    const { rerender } = render(<SupportDialog open onOpenChange={() => {}} />)
+    openSupport(412)
+    render(<SupportDialog open onOpenChange={() => {}} />)
 
     expect(answerReminder).toHaveBeenCalledTimes(1)
-
-    reminder.due = false
-    rerender(<SupportDialog open onOpenChange={() => {}} />)
-
     expect(screen.getByText("support.reminder.serverDays 412")).not.toBeNull()
+  })
+
+  it("leaves the reminder alone on an open while it is not due", () => {
+    openSupport(null)
+    render(<SupportDialog open onOpenChange={() => {}} />)
+
+    expect(answerReminder).not.toHaveBeenCalled()
+    expect(screen.queryByText(/support\.reminder\.serverDays/)).toBeNull()
   })
 
   it.each([
