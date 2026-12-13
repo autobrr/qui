@@ -5,6 +5,7 @@ package runhistory
 
 import (
 	"context"
+	"encoding/json/v2"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -28,19 +29,27 @@ const (
 	RecheckUnavailable RecheckStatus = "unavailable"
 )
 
+type RecoveryEstimate struct {
+	KeptFiles    int   `json:"keptFiles"`
+	KeptBytes    int64 `json:"keptBytes"`
+	CopyFiles    int   `json:"copyFiles"`
+	CopyBytes    int64 `json:"copyBytes"`
+	PendingBytes int64 `json:"pendingBytes"`
+	SharedPiece  bool  `json:"sharedPiece,omitzero"`
+}
+
 type Recheck struct {
 	mu       sync.Mutex
 	recorder *Recorder
 	seq      int64
-	status   RecheckStatus
-	missing  int64
+	result   runresultstore.RecheckResult
 }
 
 func (c *Recheck) attach(r *Recorder, row *runresultstore.Row) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.status != "" {
-		row.Recheck, row.MissingBytes = string(c.status), c.missing
+	if c.result.Recheck != "" {
+		row.RecheckResult = c.result
 		return
 	}
 	row.Recheck = string(Rechecking)
@@ -48,37 +57,46 @@ func (c *Recheck) attach(r *Recorder, row *runresultstore.Row) {
 }
 
 func (c *Recheck) Finish(ctx context.Context, status RecheckStatus, missing int64) {
+	c.FinishWithEstimate(ctx, status, missing, nil)
+}
+
+func (c *Recheck) FinishWithEstimate(ctx context.Context, status RecheckStatus, missing int64, estimate *RecoveryEstimate) {
 	if c == nil {
 		return
 	}
 	c.mu.Lock()
-	if c.status != "" {
+	if c.result.Recheck != "" {
 		c.mu.Unlock()
 		return
 	}
-	missing = max(0, missing)
-	c.status, c.missing = status, missing
+	result := runresultstore.RecheckResult{Recheck: string(status), MissingBytes: max(0, missing)}
+	if estimate != nil {
+		if data, err := json.Marshal(estimate); err == nil {
+			result.RecoveryEstimate = string(data)
+		}
+	}
+	c.result = result
 	r, seq := c.recorder, c.seq
 	c.recorder = nil
 	c.mu.Unlock()
 
 	if r != nil {
-		r.finishRecheck(ctx, seq, status, missing)
+		r.finishRecheck(ctx, seq, result)
 	}
 }
 
-func (r *Recorder) finishRecheck(ctx context.Context, seq int64, status RecheckStatus, missing int64) {
+func (r *Recorder) finishRecheck(ctx context.Context, seq int64, result runresultstore.RecheckResult) {
 	r.mu.Lock()
 	if len(r.pending) > 0 && seq >= r.pending[0].Seq {
 		row := &r.pending[seq-r.pending[0].Seq]
-		row.Recheck, row.MissingBytes = string(status), missing
+		row.RecheckResult = result
 		if !r.failing {
 			r.mu.Unlock()
 			return
 		}
 	}
 	r.mu.Unlock()
-	r.rechecks.save(ctx, seq, status, missing, 0)
+	r.rechecks.save(ctx, seq, result, 0)
 }
 
 type recheckWriter struct {
@@ -89,7 +107,7 @@ type recheckWriter struct {
 	warn    sync.Once
 }
 
-func (w *recheckWriter) save(ctx context.Context, seq int64, status RecheckStatus, missing int64, attempt int) {
+func (w *recheckWriter) save(ctx context.Context, seq int64, result runresultstore.RecheckResult, attempt int) {
 	parent := ctx
 	if attempt <= len(lastSaveRetryWaits) {
 		parent = context.WithoutCancel(ctx)
@@ -98,7 +116,7 @@ func (w *recheckWriter) save(ctx context.Context, seq int64, status RecheckStatu
 	}
 	saveCtx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
-	if err := w.history.store.FinishRecheck(saveCtx, w.kind.store(), w.runID, seq, string(status), missing); err != nil {
+	if err := w.history.store.FinishRecheck(saveCtx, w.kind.store(), w.runID, seq, result); err != nil {
 		wait := time.Minute
 		switch {
 		case attempt < len(lastSaveRetryWaits):
@@ -112,7 +130,7 @@ func (w *recheckWriter) save(ctx context.Context, seq int64, status RecheckStatu
 			})
 		}
 		time.AfterFunc(wait, func() {
-			w.save(ctx, seq, status, missing, attempt+1)
+			w.save(ctx, seq, result, attempt+1)
 		})
 		return
 	}

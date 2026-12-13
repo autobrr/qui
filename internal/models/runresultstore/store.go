@@ -53,8 +53,13 @@ type Row struct {
 	CrossSeedInstanceName string
 	Detail                string
 	CreatedAt             time.Time
-	Recheck               string
-	MissingBytes          int64
+	RecheckResult
+}
+
+type RecheckResult struct {
+	Recheck          string
+	MissingBytes     int64
+	RecoveryEstimate string
 }
 
 type ReasonCount struct {
@@ -92,7 +97,7 @@ func New(db dbinterface.Querier) *Store {
 
 const appendChunk = 200
 
-const rowColumns = 17
+const rowColumns = 18
 
 func (s *Store) Append(ctx context.Context, kind Kind, runID int64, rows []Row) error {
 	if len(rows) == 0 {
@@ -115,7 +120,7 @@ func (s *Store) Append(ctx context.Context, kind Kind, runID int64, rows []Row) 
 			INSERT INTO run_results (
 				run_kind, run_id, seq, result_class, reason, release_title, indexer_name,
 				torrent_hash, torrent_name, instance_id, instance_name,
-				crossseed_instance_id, crossseed_instance_name, detail, created_at, recheck, missing_bytes
+				crossseed_instance_id, crossseed_instance_name, detail, created_at, recheck, missing_bytes, recovery_estimate
 			) VALUES %s
 			ON CONFLICT (run_kind, run_id, seq) DO NOTHING
 			RETURNING reason, result_class`, rowColumns, len(chunk))
@@ -123,7 +128,7 @@ func (s *Store) Append(ctx context.Context, kind Kind, runID int64, rows []Row) 
 		for _, row := range chunk {
 			args = append(args, string(kind), runID, row.Seq, row.Class, row.Reason, row.ReleaseTitle, row.IndexerName,
 				row.TorrentHash, row.TorrentName, nullInt(row.InstanceID), row.InstanceName,
-				nullInt(row.CrossSeedInstanceID), row.CrossSeedInstanceName, row.Detail, row.CreatedAt.UTC(), row.Recheck, row.MissingBytes)
+				nullInt(row.CrossSeedInstanceID), row.CrossSeedInstanceName, row.Detail, row.CreatedAt.UTC(), row.Recheck, row.MissingBytes, row.RecoveryEstimate)
 		}
 		inserted, err := tx.QueryContext(ctx, query, args...)
 		if err != nil {
@@ -235,10 +240,11 @@ func (s *Store) counts(ctx context.Context, kind Kind, runIDs []int64, withReche
 	return out, nil
 }
 
-func (s *Store) FinishRecheck(ctx context.Context, kind Kind, runID, seq int64, status string, missing int64) error {
+func (s *Store) FinishRecheck(ctx context.Context, kind Kind, runID, seq int64, result RecheckResult) error {
 	_, err := s.db.ExecContext(ctx, `
-		UPDATE run_results SET recheck = ?, missing_bytes = ?
-		WHERE run_kind = ? AND run_id = ? AND seq = ? AND recheck = 'checking'`, status, missing, string(kind), runID, seq)
+		UPDATE run_results SET recheck = ?, missing_bytes = ?, recovery_estimate = ?
+		WHERE run_kind = ? AND run_id = ? AND seq = ? AND recheck = 'checking'`,
+		result.Recheck, result.MissingBytes, result.RecoveryEstimate, string(kind), runID, seq)
 	return err
 }
 
@@ -298,7 +304,7 @@ func (s *Store) Page(ctx context.Context, kind Kind, runID int64, filter Filter,
 	args = append(args, limit, offset)
 	query := `
 		SELECT seq, result_class, reason, release_title, indexer_name, torrent_hash, torrent_name,
-		       instance_id, instance_name, crossseed_instance_id, crossseed_instance_name, detail, created_at, recheck, missing_bytes
+		       instance_id, instance_name, crossseed_instance_id, crossseed_instance_name, detail, created_at, recheck, missing_bytes, recovery_estimate
 		FROM run_results
 		WHERE ` + where + `
 		ORDER BY ` + orderRank + `, seq
@@ -314,7 +320,7 @@ func (s *Store) Page(ctx context.Context, kind Kind, runID int64, filter Filter,
 		out = append(out, Row{})
 		row := &out[len(out)-1]
 		if err := rows.Scan(&row.Seq, &row.Class, &row.Reason, &row.ReleaseTitle, &row.IndexerName, &row.TorrentHash, &row.TorrentName,
-			&instanceID, &row.InstanceName, &crossSeedInstanceID, &row.CrossSeedInstanceName, &row.Detail, &row.CreatedAt, &row.Recheck, &row.MissingBytes); err != nil {
+			&instanceID, &row.InstanceName, &crossSeedInstanceID, &row.CrossSeedInstanceName, &row.Detail, &row.CreatedAt, &row.Recheck, &row.MissingBytes, &row.RecoveryEstimate); err != nil {
 			return nil, fmt.Errorf("scan run result: %w", err)
 		}
 		row.InstanceID = int(instanceID.Int64)

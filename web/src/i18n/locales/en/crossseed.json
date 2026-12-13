@@ -825,6 +825,16 @@
       "unavailable": "Recheck result unavailable",
       "missing": "{{size}} missing"
     },
+    "recovery": {
+      "heading": "Recovery estimate at recheck",
+      "space": "About {{size}} extra space",
+      "kept": "Files that can stay linked ({{count}})",
+      "copy": "Files to copy ({{count}})",
+      "pending": "Missing files",
+      "download": "Estimated download",
+      "shared": "A missing file shares a piece with a hardlinked file.",
+      "warning": "Keep this torrent paused. Resuming can overwrite the original files."
+    },
     "reasons": {
       "added": "Added",
       "addedHardlink": "Added with hardlinks",

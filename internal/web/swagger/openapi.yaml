@@ -14551,6 +14551,32 @@ components:
           type: integer
           format: int64
           description: Bytes qBittorrent reported missing for the whole copy at the end of the check. Omitted for zero or unknown.
+        recovery:
+          type: object
+          description: Read-only estimate at the end of a stopped local hardlink recheck. Extra disk space is copyBytes plus pendingBytes. The estimated download is missingBytes. Omitted without a complete file and piece map.
+          required: [keptFiles, keptBytes, copyFiles, copyBytes, pendingBytes]
+          properties:
+            keptFiles:
+              type: integer
+              description: Hardlinked files with all pieces verified.
+            keptBytes:
+              type: integer
+              format: int64
+              description: Bytes that can stay hardlinked.
+            copyFiles:
+              type: integer
+              description: Hardlinked files touched by a missing piece, including pieces shared with unlinked files.
+            copyBytes:
+              type: integer
+              format: int64
+              description: Full size of those files counted once each.
+            pendingBytes:
+              type: integer
+              format: int64
+              description: Full size of incomplete files that were not hardlinked.
+            sharedPiece:
+              type: boolean
+              description: A missing piece touches both a hardlink and an unlinked file. Omitted when false.
         at:
           type: string
           format: date-time

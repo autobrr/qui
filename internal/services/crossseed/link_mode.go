@@ -473,6 +473,9 @@ func (s *Service) processLinkMode(
 	facts.PoolMember = pooledCompletion
 	if mode.linkedPathsForResume {
 		facts.LinkedPaths = linkedTreePaths(candidateTorrentFilesToLink)
+		if ctx.Value(recheckReportingKey{}) != nil {
+			facts.recovery = facts.localHardlinks(tree, instance, candidate.route, sourceFiles)
+		}
 	}
 	var pooledMember *models.CrossSeedPartialPoolMember
 	var poolRegistrationErr error

@@ -158,7 +158,9 @@ describe("Library run dialog", () => {
     serveResults(() => page([
       { ...copy, title: "First copy", recheck: "seeding" },
       { ...copy, title: "Second copy", recheck: "checking" },
-      { ...copy, title: "Third copy", recheck: "incomplete", missingBytes: 4096 },
+      { ...copy, title: "Third copy", recheck: "incomplete", missingBytes: 4096, recovery: {
+        keptFiles: 10, keptBytes: 128 * 1024 * 1024, copyFiles: 1, copyBytes: 24 * 1024, pendingBytes: 1024, sharedPiece: true,
+      } },
       { ...copy, title: "Fourth copy", recheck: "mismatch", missingBytes: 2097152 },
     ], { classCounts: counts, reasonCounts }))
 
@@ -166,7 +168,11 @@ describe("Library run dialog", () => {
     const result = (name: string) => within(dialog).findByRole("button", { name: new RegExp(name) })
     expect((await result("First copy")).textContent).toContain("Seeding")
     expect((await result("Second copy")).textContent).toContain("Rechecking")
-    expect((await result("Third copy")).textContent).toMatch(/Incomplete.*4.*KiB missing/)
+    const shared = await result("Third copy")
+    expect(shared.textContent).toMatch(/Incomplete.*4.*KiB missing.*About 25.*KiB extra space/)
+    fireEvent.click(shared)
+    expect(within(dialog).getByText("Missing files").nextElementSibling?.textContent).toMatch(/1.*KiB/)
+    expect(within(dialog).getByText(/shares a piece.*Keep this torrent paused/)).toBeTruthy()
     const mismatch = (await result("Fourth copy")).textContent
     expect(mismatch).toContain("Added with hardlinks")
     expect(mismatch).toMatch(/Content mismatch.*2.*MiB missing/)

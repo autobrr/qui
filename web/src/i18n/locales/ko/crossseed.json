@@ -817,6 +817,16 @@
       "unavailable": "검사 결과 없음",
       "missing": "{{size}} 부족"
     },
+    "recovery": {
+      "heading": "재검사 시점의 복구 예상치",
+      "space": "추가 공간 약 {{size}}",
+      "kept": "하드링크를 유지할 수 있는 파일({{count}}개)",
+      "copy": "복사할 파일({{count}}개)",
+      "pending": "누락된 파일",
+      "download": "예상 다운로드 크기",
+      "shared": "누락된 파일과 하드링크된 파일이 조각을 공유합니다.",
+      "warning": "이 토렌트를 일시 중지 상태로 두세요. 재개하면 원본 파일을 덮어쓸 수 있습니다."
+    },
     "reasons": {
       "added": "추가됨",
       "addedHardlink": "하드링크로 추가됨",

@@ -817,6 +817,16 @@
       "unavailable": "無法取得檢查結果",
       "missing": "缺少 {{size}}"
     },
+    "recovery": {
+      "heading": "重新檢查時的復原估算",
+      "space": "約需 {{size}} 額外空間",
+      "kept": "可保留硬連結的檔案（{{count}}）",
+      "copy": "需複製的檔案（{{count}}）",
+      "pending": "缺少的檔案",
+      "download": "預估下載量",
+      "shared": "缺少的檔案與硬連結檔案共用一個區塊。",
+      "warning": "請讓此種子保持暫停。繼續下載可能會覆寫原始檔案。"
+    },
     "reasons": {
       "added": "已新增",
       "addedHardlink": "已透過硬連結新增",
