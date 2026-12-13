@@ -75,10 +75,19 @@ func (r *Recorder) finishRecheck(ctx context.Context, seq int64, status RecheckS
 		return
 	}
 	r.mu.Unlock()
+	r.saveRecheck(context.WithoutCancel(ctx), seq, status, missing, lastSaveRetryWaits)
+}
 
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+func (r *Recorder) saveRecheck(ctx context.Context, seq int64, status RecheckStatus, missing int64, waits []time.Duration) {
+	saveCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if err := r.history.store.FinishRecheck(ctx, r.runID, seq, string(status), missing); err != nil {
+	if err := r.history.store.FinishRecheck(saveCtx, r.runID, seq, string(status), missing); err != nil {
+		if len(waits) > 0 {
+			time.AfterFunc(waits[0], func() {
+				r.saveRecheck(ctx, seq, status, missing, waits[1:])
+			})
+			return
+		}
 		log.Warn().Err(err).Int64("runID", r.runID).Int64("seq", seq).Msg("Failed to save the Library Scan recheck result")
 		return
 	}

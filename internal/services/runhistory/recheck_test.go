@@ -116,3 +116,36 @@ func TestLibraryRechecksRefreshTheClosedRun(t *testing.T) {
 		t.Fatal("missing activity event for a completed recheck")
 	}
 }
+
+func TestLibraryRecheckRetriesFailedSaveAfterClose(t *testing.T) {
+	rig := newSQLiteRig(t)
+	rig.instance(1)
+	id := rig.libraryRun(1, time.Now())
+	hub := activity.NewHub()
+	recorder := runhistory.New(rig.db, hub).Record(runhistory.Library, id)
+	check := new(runhistory.Recheck)
+	recorder.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: check})
+	recorder.Close(t.Context())
+	events, unsubscribe := hub.Subscribe()
+	defer unsubscribe()
+
+	_, err := rig.db.ExecContext(t.Context(), `CREATE TRIGGER fail_recheck BEFORE UPDATE OF recheck ON run_results
+		BEGIN SELECT RAISE(ABORT, 'writer unavailable'); END`)
+	require.NoError(t, err)
+	check.Finish(t.Context(), runhistory.ContentMismatch, 8192)
+	_, err = rig.db.ExecContext(t.Context(), `DROP TRIGGER fail_recheck`)
+	require.NoError(t, err)
+	check.Finish(t.Context(), runhistory.Seeding, 0)
+
+	select {
+	case event := <-events:
+		require.Equal(t, fmt.Sprintf("library:%d:recheck", id), event.ResourceID)
+	case <-time.After(10 * time.Second):
+		t.Fatal("missing refresh after the writer recovered")
+	}
+	page, err := rig.history.Results(t.Context(), runhistory.Library, id, true, runhistory.Query{})
+	require.NoError(t, err)
+	require.Len(t, page.Results, 1)
+	require.Equal(t, runhistory.ContentMismatch, page.Results[0].Recheck)
+	require.Equal(t, int64(8192), page.Results[0].MissingBytes)
+}
