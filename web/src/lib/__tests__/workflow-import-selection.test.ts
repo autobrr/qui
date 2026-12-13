@@ -161,7 +161,7 @@ describe("Global workflow references", () => {
 
   it("keeps a valid sibling when a deeply nested workflow cannot be copied for mapping", () => {
     const leaf = JSON.stringify({ field: "INSTANCE", operator: "EQUAL", instances: [cinema] })
-    const nested = '{"operator":"AND","conditions":['.repeat(10000) + leaf + "]}".repeat(10000)
+    const nested = "{\"operator\":\"AND\",\"conditions\":[".repeat(10000) + leaf + "]}".repeat(10000)
     const text = `[{"name":"Deep","conditions":{"schemaVersion":"1","pause":{"enabled":true,"condition":${nested}}}},${JSON.stringify(workflow("Sibling"))}]`
     const steps = planWorkflowImport([{ id: "list", label: "list", text }], {
       plain: "global", parts: {}, takenNames: new Map(), matches: new Map([[matchId(cinema), library]]),
