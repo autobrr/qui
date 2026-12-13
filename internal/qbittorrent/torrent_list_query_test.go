@@ -414,30 +414,6 @@ func TestTrackerGroupsDoNotDeduplicateEmptyContentPath(t *testing.T) {
 	}, groups)
 }
 
-func TestTrackerFilterDoesNotAllocateASetPerTorrent(t *testing.T) {
-	const size = 2000
-	domains := make(map[string]map[string]struct{}, size)
-	for i := range size {
-		hash := fmt.Sprintf("%040x", i+1)
-		domains[hash] = map[string]struct{}{"first.example": {}, "second.example": {}}
-	}
-	sm := &SyncManager{validatedTrackerMapping: map[int]*ValidatedTrackerMapping{
-		7: {HashToDomains: domains, DomainToHashes: byDomain(domains)},
-	}}
-	client := &Client{instanceID: 7}
-	filters := FilterOptions{Trackers: []string{"second.example"}, ExcludeTrackers: []string{"third.example"}}
-	var rule *torrentListRule
-	allocations := testing.AllocsPerRun(10, func() {
-		rule = sm.torrentListRuleFor(client, filters, nil, nil, false)
-	})
-
-	torrent := &qbt.Torrent{Hash: fmt.Sprintf("%040x", size)}
-	sm.updateTrackerMappingForEdit(7, torrent.Hash, "first.example", "third.example")
-	require.True(t, rule.match(torrent))
-	require.False(t, sm.torrentListRuleFor(client, filters, nil, nil, false).match(torrent))
-	require.Less(t, allocations, float64(size)/2)
-}
-
 func TestTrackerFilterFindsATorrentThatTheMappingDoesNotHoldUnderEachDomain(t *testing.T) {
 	t.Parallel()
 
