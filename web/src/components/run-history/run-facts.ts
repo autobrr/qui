@@ -8,6 +8,7 @@ import type { CrossSeedGazelleSiteSummary, CrossSeedResultClass, CrossSeedResult
 export type RunTrigger = "scheduled" | "manual"
 
 export interface LibraryRunDetails {
+  recheckCounts?: LibraryRunListItem["recheckCounts"]
   filters: CrossSeedSearchFilters
   gazelleSummary: CrossSeedGazelleSiteSummary[]
   searchLimit?: number
@@ -58,6 +59,7 @@ export function libraryRunFacts(run: LibraryRunListItem): RunFacts {
     error: run.status === "canceled" ? undefined : run.errorMessage || undefined,
     resultsKept: run.resultsKept,
     library: {
+      recheckCounts: run.recheckCounts,
       filters: run.filters,
       gazelleSummary: run.gazelleSummary ?? [],
       searchLimit: run.searchLimit,
@@ -68,7 +70,7 @@ export function libraryRunFacts(run: LibraryRunListItem): RunFacts {
 
 export const WOULD_ADD = "would_add"
 
-export type OutcomePart = { kind: "added" | "wouldAdd" | "failed" | "stranded"; count: number }
+export type OutcomePart = { kind: "added" | "wouldAdd" | "failed" | "stranded" | "seeding" | "incomplete" | "checking" | "unavailable"; count: number }
 
 export type RunOutcome =
   | { kind: "quiet" }
@@ -82,8 +84,13 @@ export function wouldAddCount(reasonCounts: CrossSeedResultReasonCounts): number
 }
 
 function outcomeParts(facts: RunFacts): OutcomePart[] {
+  const checks = facts.library?.recheckCounts
   const parts: OutcomePart[] = [
     { kind: "added", count: facts.counts.added },
+    { kind: "seeding", count: checks?.seeding ?? 0 },
+    { kind: "incomplete", count: (checks?.incomplete ?? 0) + (checks?.over_budget ?? 0) + (checks?.mismatch ?? 0) },
+    { kind: "checking", count: checks?.checking ?? 0 },
+    { kind: "unavailable", count: checks?.unavailable ?? 0 },
     { kind: "wouldAdd", count: facts.dryRun ? wouldAddCount(facts.reasonCounts) : 0 },
     { kind: "failed", count: facts.counts.failed },
     { kind: "stranded", count: facts.counts.stranded },

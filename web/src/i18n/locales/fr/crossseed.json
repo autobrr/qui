@@ -814,6 +814,17 @@
       "exists": "Déjà présents",
       "skipped": "Ignorés"
     },
+    "recheck": {
+      "checking": "Vérification en cours",
+      "seeding": "En partage",
+      "resumed": "Repris",
+      "incomplete": "Incomplet",
+      "overBudget": "Incomplet · Limite de téléchargement dépassée",
+      "mismatch": "Contenu différent",
+      "autoResumeDisabled": "Reprise automatique désactivée",
+      "unavailable": "Résultat de la vérification indisponible",
+      "missing": "Il manque {{size}}"
+    },
     "reasons": {
       "added": "Ajouté",
       "addedHardlink": "Ajouté avec des liens physiques",
@@ -931,6 +942,14 @@
       "canceled": "Annulé",
       "added_one": "{{count, number}} ajouté",
       "added_other": "{{count, number}} ajoutés",
+      "seeding_one": "{{count, number}} en partage",
+      "seeding_other": "{{count, number}} en partage",
+      "incomplete_one": "{{count, number}} incomplet",
+      "incomplete_other": "{{count, number}} incomplets",
+      "checking_one": "{{count, number}} en vérification",
+      "checking_other": "{{count, number}} en vérification",
+      "unavailable_one": "{{count, number}} sans résultat de vérification",
+      "unavailable_other": "{{count, number}} sans résultat de vérification",
       "wouldAdd_one": "{{count, number}} serait ajouté",
       "wouldAdd_other": "{{count, number}} seraient ajoutés",
       "failedCount_one": "{{count, number}} échoué",

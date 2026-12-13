@@ -21,6 +21,7 @@ const (
 )
 
 type triggerDefaults struct {
+	recordRechecks               bool
 	addTags                      []string
 	skipAutoResume               bool
 	sourceFilter                 sourceFilter
@@ -56,6 +57,7 @@ func defaultsFor(t trigger, settings *models.CrossSeedAutomationSettings) trigge
 			settings.WebhookSourceExcludeCategories, settings.WebhookSourceExcludeTags,
 		}
 	case triggerSeededSearch:
+		d.recordRechecks = true
 		d.addTags = settings.SeededSearchTags
 		d.skipAutoResume = settings.SkipAutoResumeSeededSearch
 		d.waitsOutSeasonPackCooldown = true

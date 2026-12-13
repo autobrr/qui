@@ -328,8 +328,9 @@ func cloneSearchRun(run *models.CrossSeedSearchRun) *models.CrossSeedSearchRun {
 
 type LibraryRun struct {
 	*models.CrossSeedSearchRun
-	Counts       runhistory.ClassCounts  `json:"counts"`
-	ReasonCounts runhistory.ReasonCounts `json:"reasonCounts"`
+	RecheckCounts map[string]int          `json:"recheckCounts,omitempty"`
+	Counts        runhistory.ClassCounts  `json:"counts"`
+	ReasonCounts  runhistory.ReasonCounts `json:"reasonCounts"`
 }
 
 type LibraryRunSummary struct {
@@ -360,14 +361,20 @@ func (s *Service) ListSearchRuns(ctx context.Context, instanceID int, filter mod
 	if list.Summary.Added7Days, list.Summary.Failed7Days, err = s.automationStore.SearchRunTotalsSince(ctx, instanceID, time.Now().Add(-runhistory.KeepFor)); err != nil {
 		return nil, fmt.Errorf("sum library runs: %w", err)
 	}
-	latest, err := s.automationStore.ListSearchRuns(ctx, instanceID, models.CrossSeedRunFilterAll, 1, 0)
-	if err != nil {
-		return nil, fmt.Errorf("load latest library run: %w", err)
+	latest := runs
+	if offset > 0 || filter != models.CrossSeedRunFilterAll {
+		latest, err = s.automationStore.ListSearchRuns(ctx, instanceID, models.CrossSeedRunFilterAll, 1, 0)
+		if err != nil {
+			return nil, fmt.Errorf("load latest library run: %w", err)
+		}
 	}
 
-	ids := make([]int64, 0, len(runs)+len(latest))
-	for _, run := range slices.Concat(runs, latest) {
+	ids := make([]int64, 0, len(runs)+1)
+	for _, run := range runs {
 		ids = append(ids, run.ID)
+	}
+	if len(latest) > 0 && !slices.Contains(ids, latest[0].ID) {
+		ids = append(ids, latest[0].ID)
 	}
 	counts, err := s.runHistory.RunCounts(ctx, runhistory.Library, ids)
 	if err != nil {
@@ -377,7 +384,7 @@ func (s *Service) ListSearchRuns(ctx context.Context, instanceID int, filter mod
 		if !run.ResultsKept {
 			return LibraryRun{CrossSeedSearchRun: run, Counts: runhistory.ClassCounts{Added: run.CrossSeedsAdded, Failed: run.TorrentsFailed, Skipped: run.TorrentsSkipped}, ReasonCounts: runhistory.ReasonCounts{}}
 		}
-		return LibraryRun{CrossSeedSearchRun: run, Counts: counts[run.ID].Classes, ReasonCounts: counts[run.ID].Reasons}
+		return LibraryRun{CrossSeedSearchRun: run, Counts: counts[run.ID].Classes, ReasonCounts: counts[run.ID].Reasons, RecheckCounts: counts[run.ID].Rechecks}
 	}
 	for _, run := range runs {
 		list.Runs = append(list.Runs, withCounts(run))
@@ -1310,7 +1317,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 	state.run.CrossSeedsAdded += counts.added
 	s.searchMu.Unlock()
 	for _, entry := range entries {
-		s.appendSearchResult(ctx, state, entry.result)
+		s.appendSearchAttempt(ctx, state, entry.result, entry.recheck)
 	}
 	failed := err != nil || counts.firstErr != nil
 	s.finishSearchCandidate(ctx, state, counts.added, failed)
@@ -1608,7 +1615,12 @@ func extractFailureMessage(results []InstanceCrossSeedResult, indexer string) st
 }
 
 func (s *Service) appendSearchResult(ctx context.Context, state *searchRunState, result models.CrossSeedSearchResult) {
+	s.appendSearchAttempt(ctx, state, result, nil)
+}
+
+func (s *Service) appendSearchAttempt(ctx context.Context, state *searchRunState, result models.CrossSeedSearchResult, recheck *runhistory.Recheck) {
 	state.history.Add(context.WithoutCancel(ctx), runhistory.Result{
+		Recheck:               recheck,
 		Reason:                runresult.Parse(result.Reason),
 		ReleaseTitle:          result.ReleaseTitle,
 		IndexerName:           result.IndexerName,

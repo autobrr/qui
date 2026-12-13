@@ -58,6 +58,7 @@ func liveID(kind Kind, runID int64) string {
 }
 
 type Result struct {
+	Recheck               *Recheck
 	Reason                runresult.Reason
 	ReleaseTitle          string
 	IndexerName           string
@@ -72,6 +73,7 @@ type Result struct {
 }
 
 type Recorder struct {
+	history  *History
 	kind     Kind
 	runID    int64
 	save     func(context.Context, []runresultstore.Row) error
@@ -84,6 +86,7 @@ type Recorder struct {
 	pending      []runresultstore.Row
 	saved        ClassCounts
 	timer        *time.Timer
+	recheckTimer *time.Timer
 	flushCtx     context.Context
 	failing      bool
 	factsFailing bool
@@ -93,8 +96,9 @@ type Recorder struct {
 
 func (h *History) Record(kind Kind, runID int64) *Recorder {
 	return &Recorder{
-		kind:  kind,
-		runID: runID,
+		history: h,
+		kind:    kind,
+		runID:   runID,
 		save: func(ctx context.Context, rows []runresultstore.Row) error {
 			return h.store.Append(ctx, kind.store(), runID, rows)
 		},
@@ -132,7 +136,7 @@ func (r *Recorder) Add(ctx context.Context, results ...Result) {
 	now := time.Now()
 	for _, result := range results {
 		r.seq++
-		r.pending = append(r.pending, runresultstore.Row{
+		row := runresultstore.Row{
 			Seq:                   r.seq,
 			Class:                 string(result.Reason.Class()),
 			Reason:                result.Reason.Code(),
@@ -146,7 +150,11 @@ func (r *Recorder) Add(ctx context.Context, results ...Result) {
 			CrossSeedInstanceName: storable(result.CrossSeedInstanceName),
 			Detail:                storable(redact.StripURLs(result.Detail)),
 			CreatedAt:             cmp.Or(result.At, now),
-		})
+		}
+		if result.Recheck != nil && r.kind == Library && result.Reason.Class() == runresult.ClassAdded {
+			result.Recheck.attach(r, &row)
+		}
+		r.pending = append(r.pending, row)
 	}
 	r.flushCtx = context.WithoutCancel(ctx)
 	if len(r.pending) >= batchSize && !r.failing {
@@ -328,8 +336,9 @@ func (c ClassCounts) total() int {
 type ReasonCounts map[runresult.Class]map[string]int
 
 type RunCounts struct {
-	Classes ClassCounts
-	Reasons ReasonCounts
+	Rechecks map[string]int
+	Classes  ClassCounts
+	Reasons  ReasonCounts
 }
 
 func (c *RunCounts) add(counts []runresultstore.ReasonCount) {
@@ -353,8 +362,9 @@ func (h *History) RunCounts(ctx context.Context, kind Kind, runIDs []int64) (map
 	}
 	out := make(map[int64]RunCounts, len(runIDs))
 	for _, runID := range runIDs {
-		var run RunCounts
-		run.add(counts[runID])
+		count := counts[runID]
+		run := RunCounts{Rechecks: count.Rechecks}
+		run.add(count.Reasons)
 		out[runID] = run
 	}
 	return out, nil
@@ -398,6 +408,8 @@ type Line struct {
 	CrossSeedInstanceID   int             `json:"crossSeedInstanceId,omitzero"`
 	CrossSeedInstanceName string          `json:"crossSeedInstanceName,omitempty"`
 	Detail                string          `json:"detail,omitempty"`
+	Recheck               RecheckStatus   `json:"recheck,omitempty"`
+	MissingBytes          int64           `json:"missingBytes,omitzero"`
 	At                    time.Time       `json:"at"`
 }
 
@@ -429,12 +441,12 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	}
 	page.UpTo = upTo
 
-	counts, err := h.store.Counts(ctx, kind.store(), []int64{runID})
+	counts, err := h.store.ReasonCounts(ctx, kind.store(), runID)
 	if err != nil {
 		return nil, err
 	}
 	run := RunCounts{Reasons: page.ReasonCounts}
-	run.add(counts[runID])
+	run.add(counts)
 	page.ClassCounts = run.Classes
 
 	if run.Classes.Skipped > 0 {
@@ -470,8 +482,9 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	if err != nil {
 		return nil, err
 	}
-	for _, row := range rows {
-		page.Results = append(page.Results, lineOf(row))
+	page.Results = make([]Line, len(rows))
+	for i := range rows {
+		page.Results[i] = lineOf(&rows[i])
 	}
 	if page.Total, err = h.store.Count(ctx, kind.store(), runID, filter); err != nil {
 		return nil, err
@@ -488,7 +501,7 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	return page, nil
 }
 
-func lineOf(row runresultstore.Row) Line {
+func lineOf(row *runresultstore.Row) Line {
 	line := Line{
 		Seq:                   row.Seq,
 		Class:                 storedClass(row.Class),
@@ -503,6 +516,8 @@ func lineOf(row runresultstore.Row) Line {
 		CrossSeedInstanceName: row.CrossSeedInstanceName,
 		Detail:                row.Detail,
 		At:                    row.CreatedAt,
+		Recheck:               RecheckStatus(row.Recheck),
+		MissingBytes:          row.MissingBytes,
 	}
 	if reason := runresult.Parse(row.Reason); reason.Code() == runresult.Unknown {
 		line.Reason = runresult.Unknown

@@ -528,6 +528,12 @@ func (s *Service) ReconcileInterruptedRuns(ctx context.Context) {
 	now := time.Now().UTC()
 	const msg = "run interrupted (qui restarted or crashed)"
 
+	if s.runHistory != nil {
+		if err := s.runHistory.InterruptRechecks(ctx); err != nil {
+			log.Error().Err(err).Msg("Failed to reconcile interrupted Library Scan rechecks")
+		}
+	}
+
 	searchCount, err := s.automationStore.MarkInterruptedSearchRuns(ctx, now, msg)
 	if err != nil {
 		log.Error().Err(err).Msg("failed to reconcile interrupted search runs")

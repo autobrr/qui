@@ -255,7 +255,8 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		}
 
 		match := torrentSearchResultFromJackett(res, "season pack from seeded episodes", 0, searchDecisionProvenance{Class: searchCandidateClassStrict})
-		attemptResult, attemptResp, attemptErr := s.crossSeedSearchAttempt(ctx, state.opts.InstanceID, state.opts.triggerDefaults, torrent, match, processedAt)
+		var attempt libraryAttempt
+		attemptResult, attemptResp, attemptErr := s.crossSeedSearchAttempt(attempt.track(ctx), state.opts.InstanceID, state.opts.triggerDefaults, torrent, match, processedAt)
 		if attemptResp != nil && attemptResp.seasonPackSkip != "" {
 			skips[ensembleHoldReason(attemptResp.seasonPackHeldForGood, attemptResp.seasonPackSkipReason == runresult.Blocked)] = struct{}{}
 			delete(attemptedNames, normName)
@@ -275,7 +276,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 				indexerFails[match.IndexerID]++
 			case models.CrossSeedSearchResultStatusSkipped:
 			}
-			s.appendSearchResult(ctx, state, *attemptResult)
+			s.appendSearchAttempt(ctx, state, *attemptResult, attempt.recheck)
 		}
 		if attemptErr != nil {
 			failedAttempt = true

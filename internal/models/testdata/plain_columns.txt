@@ -579,7 +579,9 @@ run_results.detail
 run_results.indexer_name
 run_results.instance_id
 run_results.instance_name
+run_results.missing_bytes
 run_results.reason
+run_results.recheck
 run_results.release_title
 run_results.result_class
 run_results.run_id

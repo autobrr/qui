@@ -14543,6 +14543,14 @@ components:
         detail:
           type: string
           description: The detail of the result, such as the error of a failed result. A URL in it keeps only its host.
+        recheck:
+          type: string
+          enum: [checking, seeding, resumed, incomplete, over_budget, mismatch, auto_resume_disabled, unavailable]
+          description: Outcome of the post-add check for a Library Scan copy. Seeding means qBittorrent confirmed a complete, active seed. A mismatch means a missing piece inside a hardlinked file did not overlap an unlinked file. Omitted when qui did not track a recheck.
+        missingBytes:
+          type: integer
+          format: int64
+          description: Bytes qBittorrent reported missing for the whole copy at the end of the check. Omitted for zero or unknown.
         at:
           type: string
           format: date-time
@@ -14654,6 +14662,11 @@ components:
           properties:
             counts:
               $ref: '#/components/schemas/CrossSeedResultClassCounts'
+            recheckCounts:
+              type: object
+              additionalProperties:
+                type: integer
+              description: Number of added copies by recheck outcome. These copies still count as added.
             reasonCounts:
               allOf:
                 - $ref: '#/components/schemas/CrossSeedResultReasonCounts'

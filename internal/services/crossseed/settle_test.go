@@ -17,6 +17,8 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -1101,14 +1103,30 @@ func TestPollInstanceTwoHashesOfOneTorrent(t *testing.T) {
 	const v1 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	const v2 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	torrent := qbt.Torrent{Hash: v1, InfohashV1: v1, InfohashV2: v2, State: qbt.TorrentStatePausedDl, Progress: 0.5, AmountLeft: 100}
-	settler := NewSettler(&lookupFake{listed: []qbt.Torrent{torrent}}, nil)
+	sync := &lookupFake{listed: []qbt.Torrent{torrent}}
+	settler := NewSettler(sync, nil)
+	r := newLibraryRunListRig(t)
+	id := r.finishedRun(t, time.Now(), 2)
+	history := r.svc.libraryRunHistory(id)
 	pending := make(map[string]*pendingResume)
 	for _, hash := range []string{v1, v2} {
-		pending[recheckResumeKey(1, mustParseHash(t, hash))] = &pendingResume{instanceID: 1, hash: mustParseHash(t, hash), budgetBytes: new(int64), sawChecking: true}
+		check := new(runhistory.Recheck)
+		history.Add(t.Context(), runhistory.Result{Reason: runresult.Added, Recheck: check})
+		pending[recheckResumeKey(1, mustParseHash(t, hash))] = &pendingResume{
+			instanceID: 1, hash: mustParseHash(t, hash), sawChecking: true, recheck: check,
+			gate: GateBudget, budgetBytes: new(int64),
+		}
 	}
 
 	settler.pollInstance(t.Context(), pending, 1, []infohash.Hash{mustParseHash(t, v2), mustParseHash(t, v1)})
+	history.Close(t.Context())
 	require.Empty(t, pending)
+	require.Zero(t, sync.fileReads, "neither copy has linked files")
+	page, err := r.svc.SearchRunResults(t.Context(), id, runhistory.Query{})
+	require.NoError(t, err)
+	require.Len(t, page.Results, 2)
+	require.Equal(t, runhistory.RecheckUnavailable, page.Results[0].Recheck, "the second hash displaced the first request")
+	require.Equal(t, runhistory.OverBudget, page.Results[1].Recheck, "the remaining request owns the result")
 }
 
 func TestPollInstanceKeepsEntryWhenFullLookupFails(t *testing.T) {

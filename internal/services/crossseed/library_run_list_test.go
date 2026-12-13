@@ -96,11 +96,13 @@ func TestLibraryRunListPagesTheRunsOfAnInstanceAndSumsTheLastSevenDays(t *testin
 	require.True(t, first.HasOlder)
 	require.NotNil(t, first.Summary.LastRun)
 	require.Equal(t, newest, first.Summary.LastRun.ID)
+	require.Same(t, first.Runs[0].CrossSeedSearchRun, first.Summary.LastRun.CrossSeedSearchRun, "the header and first row use the same snapshot")
 	require.Equal(t, 2, first.Summary.Added7Days, "the run from 9 days ago is outside the 7 days")
 
 	last, err := r.svc.ListSearchRuns(t.Context(), r.instanceID, models.CrossSeedRunFilterAll, 2, 2)
 	require.NoError(t, err)
 	require.Len(t, last.Runs, 2)
+	require.Equal(t, newest, last.Summary.LastRun.ID, "the header stays on the newest run when paging back")
 	require.False(t, last.HasOlder, "the second page holds the oldest run")
 
 	failed, err := r.svc.ListSearchRuns(t.Context(), r.instanceID, models.CrossSeedRunFilterFailed, 10, 0)

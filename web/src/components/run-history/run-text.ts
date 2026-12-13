@@ -16,6 +16,10 @@ const TRIGGER_KEY: Record<RunTrigger, string> = {
 const PART_KEY: Record<OutcomePart["kind"], string> = {
   added: "runHistory.outcome.added",
   wouldAdd: "runHistory.outcome.wouldAdd",
+  seeding: "runHistory.outcome.seeding",
+  incomplete: "runHistory.outcome.incomplete",
+  checking: "runHistory.outcome.checking",
+  unavailable: "runHistory.outcome.unavailable",
   failed: "runHistory.outcome.failedCount",
   stranded: "runHistory.outcome.stranded",
 }

@@ -806,6 +806,17 @@
       "exists": "이미 있음",
       "skipped": "건너뜀"
     },
+    "recheck": {
+      "checking": "다시 검사 중",
+      "seeding": "배포 중",
+      "resumed": "재개됨",
+      "incomplete": "미완료",
+      "overBudget": "미완료 · 다운로드 한도 초과",
+      "mismatch": "내용 불일치",
+      "autoResumeDisabled": "자동 재개 꺼짐",
+      "unavailable": "검사 결과 없음",
+      "missing": "{{size}} 부족"
+    },
     "reasons": {
       "added": "추가됨",
       "addedHardlink": "하드링크로 추가됨",
@@ -921,6 +932,10 @@
       "running": "실행 중",
       "canceled": "취소됨",
       "added_other": "{{count, number}}개 추가됨",
+      "seeding_other": "{{count, number}}개 배포 중",
+      "incomplete_other": "{{count, number}}개 미완료",
+      "checking_other": "{{count, number}}개 다시 검사 중",
+      "unavailable_other": "{{count, number}}개 검사 결과 없음",
       "wouldAdd_other": "{{count, number}}개 추가 예정",
       "failedCount_other": "{{count, number}}개 실패",
       "stranded_other": "{{count, number}}개 중단됨"
