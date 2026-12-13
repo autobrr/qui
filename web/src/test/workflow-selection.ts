@@ -6,7 +6,6 @@
 import { act, fireEvent, screen, waitFor, type RenderResult } from "@testing-library/react"
 import { expect, it } from "vitest"
 
-import { _resetClientSettingsForTests, applyServerSettings } from "@/lib/client-settings"
 import { toDuplicateInput } from "@/lib/workflow-utils"
 import type { AutomationInput, AutomationRule, InstanceSelection, RuleCondition, GlobalCheckResult } from "@/types"
 
@@ -172,7 +171,7 @@ export function testInstanceBuilder(mocks: BuilderRequests, base: AutomationRule
   })
 
   it("masks suggestions and the chosen category in incognito while saving the real value", async () => {
-    applyServerSettings({ "qui-incognito-mode": "true" })
+    localStorage.setItem("qui-incognito-mode", "true")
     try {
       edit({ ...category, value: "" })
       await screen.findByLabelText("Show suggestions")
@@ -184,7 +183,7 @@ export function testInstanceBuilder(mocks: BuilderRequests, base: AutomationRule
       fireEvent.click(screen.getByRole("button", { name: "Save" }))
       await waitFor(() => expect(mocks.saves[0]?.conditions.pause?.condition?.conditions?.[0]?.value).toBe("shared"))
     } finally {
-      _resetClientSettingsForTests()
+      localStorage.removeItem("qui-incognito-mode")
     }
   })
 
