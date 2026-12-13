@@ -12,6 +12,7 @@ import { useReannounceOutcomeFilter, type ReannounceOutcomeFilterState } from "@
 import { SettingsSummary } from "@/components/instances/preferences/SettingsSummary"
 import { prefetchReannounceScope, reannounceToggleKey, useToggleReannounce } from "@/components/instances/preferences/use-reannounce-settings"
 import { ListPlaceholder } from "@/components/kit/Placeholder"
+import { SectionError } from "@/components/kit/Section"
 import { usePendingIds } from "@/components/kit/use-pending-ids"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -79,7 +80,7 @@ export function ReannounceOverview({
   onConfigureInstance,
 }: ReannounceOverviewProps) {
   const { t } = useTranslation("instances")
-  const { instances, isLoading, isBootSnapshot } = useInstances()
+  const { instances, isLoading, isBootSnapshot, error, refetch } = useInstances()
   const toggleMutation = useToggleReannounce()
   const toggling = usePendingIds(reannounceToggleKey)
   const queryClient = useQueryClient()
@@ -177,7 +178,11 @@ export function ReannounceOverview({
           <OverviewCardHeading title={t("preferences.reannounceOverview.title")} description={<Trans ns="instances" i18nKey="preferences.reannounceOverview.description" components={{ strong: <strong /> }} />} />
         </CardHeader>
         <CardContent>
-          <ListPlaceholder />
+          {isBootSnapshot && error ? (
+            <SectionError queries={[{ isLoading: false, isLoadingError: true, error, refetch }]} />
+          ) : (
+            <ListPlaceholder />
+          )}
         </CardContent>
       </Card>
     )

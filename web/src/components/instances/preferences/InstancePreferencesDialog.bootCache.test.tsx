@@ -176,4 +176,48 @@ describe("Editable instance forms with trimmed boot-cache snapshot", () => {
       expect(screen.getByDisplayValue("/data/cross-seed")).toBeTruthy()
     })
   })
+
+  it("shows an error alert with Retry instead of staying stuck loading when /api/instances fails", async () => {
+    let shouldFail = true
+
+    server.use(
+      http.get("*/api/instances", () => {
+        if (shouldFail) {
+          return HttpResponse.json({ error: "database busy" }, { status: 500 })
+        }
+        return HttpResponse.json([fullInstance])
+      }),
+      http.get("*/api/cross-seed/routes", () => HttpResponse.json([])),
+      http.get("*/api/instances/1/trackers", () => HttpResponse.json({})),
+      http.get("*/api/instances/1/categories", () => HttpResponse.json({})),
+      http.get("*/api/instances/1/tags", () => HttpResponse.json([])),
+      http.get("*/api/instances/1/reannounce/activity", () => HttpResponse.json([])),
+      http.get("*/api/tracker-customizations", () => HttpResponse.json([])),
+      http.get("*/api/tracker-icons", () => HttpResponse.json({}))
+    )
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <HardlinkModeSettings />
+          <ReannounceOverview />
+          <TrackerReannounceForm instanceId={1} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    const alerts = await screen.findAllByRole("alert")
+    expect(alerts).toHaveLength(3)
+    const retryButtons = screen.getAllByRole("button", { name: /try again/i })
+    expect(retryButtons).toHaveLength(3)
+
+    shouldFail = false
+    await userEvent.click(retryButtons[0])
+
+    await waitFor(() => {
+      expect(screen.queryAllByRole("alert")).toHaveLength(0)
+      expect(screen.getAllByRole("switch").some((el) => el.getAttribute("aria-checked") === "true")).toBe(true)
+    })
+  })
 })

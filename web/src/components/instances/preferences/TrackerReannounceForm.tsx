@@ -9,6 +9,7 @@ import { ReannounceOutcomeFilter } from "@/components/instances/preferences/Rean
 import { useReannounceOutcomeFilter } from "@/components/instances/preferences/use-reannounce-outcome-filter"
 import { reannounceCategoriesQueryOptions, reannounceTagsQueryOptions, useSaveReannounceSettings } from "@/components/instances/preferences/use-reannounce-settings"
 import { FormPlaceholder } from "@/components/kit/Placeholder"
+import { SectionError } from "@/components/kit/Section"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -61,7 +62,7 @@ interface PersistSettingsCallbacks {
 
 export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess, variant = "card", formId }: TrackerReannounceFormProps) {
   const { t } = useTranslation("instances")
-  const { instances, isBootSnapshot } = useInstances()
+  const { instances, isBootSnapshot, error, refetch } = useInstances()
   const saveMutation = useSaveReannounceSettings()
   const { formatISOTimestamp } = useDateTimeFormatters()
 
@@ -308,7 +309,9 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
   })
 
   if (isBootSnapshot) {
-    return <FormPlaceholder fields={4} />
+    return error
+      ? <SectionError queries={[{ isLoading: false, isLoadingError: true, error, refetch }]} />
+      : <FormPlaceholder fields={4} />
   }
 
   if (!instance) {

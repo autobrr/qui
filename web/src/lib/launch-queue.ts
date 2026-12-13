@@ -17,13 +17,24 @@ type LaunchQueueListener = (event: LaunchQueueEvent) => void
 
 let isLaunchQueueInitialized = false
 let pendingEvent: LaunchQueueEvent | null = null
+let launchInFlight = 0
+let hasReceivedLaunch = false
 const listeners = new Set<LaunchQueueListener>()
 
 function emitLaunchQueueEvent(event: LaunchQueueEvent): void {
+  hasReceivedLaunch = true
   pendingEvent = event
   for (const listener of listeners) {
     listener(event)
   }
+}
+
+export function hasPendingLaunch(): boolean {
+  return launchInFlight > 0 || pendingEvent !== null || hasReceivedLaunch
+}
+
+export function hasUnconsumedLaunch(): boolean {
+  return launchInFlight > 0 || pendingEvent !== null
 }
 
 export function consumeLaunchQueueEvent(): LaunchQueueEvent | null {
@@ -55,23 +66,29 @@ export function setupLaunchQueueConsumer(): void {
 
     if (!launchParams.files?.length) return
 
-    const files: File[] = []
-    for (const handle of launchParams.files) {
-      try {
-        const file = await handle.getFile()
-        if (file.name.toLowerCase().endsWith(".torrent")) {
-          files.push(file)
+    hasReceivedLaunch = true
+    launchInFlight += 1
+    try {
+      const files: File[] = []
+      for (const handle of launchParams.files) {
+        try {
+          const file = await handle.getFile()
+          if (file.name.toLowerCase().endsWith(".torrent")) {
+            files.push(file)
+          }
+        } catch (error) {
+          console.error("Failed to get file from handle:", error)
         }
-      } catch (error) {
-        console.error("Failed to get file from handle:", error)
       }
-    }
 
-    if (files.length > 0) {
-      emitLaunchQueueEvent({ kind: "payload", payload: { type: "file", files } })
-      return
-    }
+      if (files.length > 0) {
+        emitLaunchQueueEvent({ kind: "payload", payload: { type: "file", files } })
+        return
+      }
 
-    emitLaunchQueueEvent({ kind: "invalid-files" })
+      emitLaunchQueueEvent({ kind: "invalid-files" })
+    } finally {
+      launchInFlight -= 1
+    }
   })
 }

@@ -180,4 +180,38 @@ describe("watchInitialServerBuild", () => {
     expect(await reloaded()).toBe(0)
     stop()
   })
+
+  it("does not auto-reload on the /add route so incoming file or magnet launches are preserved", async () => {
+    vi.stubGlobal("location", { ...window.location, pathname: "/add", reload })
+    const queryClient = new QueryClient()
+    const stop = watchInitialServerBuild(queryClient)
+
+    queryClient.setQueryData<Partial<ApplicationInfo>>(serverBuildQuery.queryKey, { version: "1.15.0", commit: "bbbbbbb" })
+
+    expect(await reloaded()).toBe(0)
+    stop()
+  })
+
+  it("does not auto-reload when a file launch arrived via launchQueue", async () => {
+    const { consumeLaunchQueueEvent, setupLaunchQueueConsumer } = await import("@/lib/launch-queue")
+    let consumer: ((params: { targetURL?: string; files?: FileSystemFileHandle[] }) => void | Promise<void>) | undefined
+    vi.stubGlobal("launchQueue", {
+      setConsumer: (fn: (params: { targetURL?: string; files?: FileSystemFileHandle[] }) => void | Promise<void>) => {
+        consumer = fn
+      },
+    })
+    setupLaunchQueueConsumer()
+    await consumer?.({
+      files: [{ getFile: async () => new File(["data"], "sample.torrent") } as FileSystemFileHandle],
+    })
+    expect(consumeLaunchQueueEvent()).not.toBeNull()
+
+    const queryClient = new QueryClient()
+    const stop = watchInitialServerBuild(queryClient)
+
+    queryClient.setQueryData<Partial<ApplicationInfo>>(serverBuildQuery.queryKey, { version: "1.15.0", commit: "bbbbbbb" })
+
+    expect(await reloaded()).toBe(0)
+    stop()
+  })
 })
