@@ -58,6 +58,18 @@ func TestGlobalSelectionBeforeFullTagAndShareLimit(t *testing.T) {
 			require.Empty(t, rig.written(1, "torrents/setShareLimits", "seedingTimeLimit"))
 			require.Empty(t, stubs[2].recordedWrites())
 			require.Empty(t, rig.activity(2))
+			tag := rule.Conditions.Tags[0]
+			tag.Mode = models.TagModeAdd
+			_, risks, err := svc.CheckGlobalRule(t.Context(), rule)
+			require.NoError(t, err)
+			require.Empty(t, risks)
+			tag.Mode = models.TagModeFull
+			for range maxConditionDepth {
+				tag.Condition = &RuleCondition{Operator: OperatorAnd, Conditions: []*RuleCondition{tag.Condition}}
+			}
+			_, risks, err = svc.CheckGlobalRule(t.Context(), rule)
+			require.NoError(t, err)
+			require.Len(t, risks, 2)
 		})
 	}
 }
@@ -212,8 +224,12 @@ func TestGlobalInstanceConditionBlocksWholeRule(t *testing.T) {
 			require.Len(t, skips, 1)
 			require.Contains(t, skips[0].Requires, other.SelectionKey)
 			duplicate := *rule
-			duplicate.ID, duplicate.Enabled = 0, false
+			duplicate.ID = 0
+			duplicate.InstanceSelection.Mode = ""
+			require.ErrorContains(t, rig.svc.ResolveSelection(t.Context(), &duplicate, nil, true), other.SelectionKey)
 			duplicate.InstanceSelection.Mode = models.SelectAll
+			require.ErrorContains(t, rig.svc.ResolveSelection(t.Context(), &duplicate, nil, true), other.SelectionKey)
+			duplicate.Enabled = false
 			require.NoError(t, rig.svc.ResolveSelection(t.Context(), &duplicate, nil, true))
 			_, err = rig.svc.ApplyRuleDryRun(t.Context(), instances[0].ID, &draft)
 			require.ErrorContains(t, err, other.SelectionKey)
