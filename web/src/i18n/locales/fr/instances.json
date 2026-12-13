@@ -654,6 +654,7 @@
         "skip": "Ignorer les workflows concernés",
         "confirm": "Confirmer les associations",
         "globalOnly": "Choisissez Global pour les workflows avec une sélection ou des conditions d’instance.",
+        "mappingFailed": "Impossible d’appliquer les correspondances d’instances à ce flux de travail.",
         "invalidReference": "Référence d’instance invalide",
         "selectionOff": "La sélection des instances est désactivée.",
         "skipped": "Ignoré selon le choix des instances",

@@ -50,7 +50,7 @@ export function instanceReferences(rule: AutomationInput) {
   return { refs, lists, globalOnly, invalid }
 }
 
-export type InstanceProblem = "globalOnly" | "invalidReference" | "unmapped" | "selectionOff"
+export type InstanceProblem = "globalOnly" | "invalidReference" | "mappingFailed" | "unmapped" | "selectionOff"
 
 export function mapWorkflowInstances<T extends AutomationInput>(
   rule: T,
@@ -67,7 +67,12 @@ export function mapWorkflowInstances<T extends AutomationInput>(
   const destinations = refs.map(ref => matches.get(matchId(ref)))
   if (destinations.includes("skip")) return { problem: "skipped" }
   if (destinations.includes(undefined)) return { problem: "unmapped" }
-  const data = structuredClone(rule)
+  let data: T
+  try {
+    data = structuredClone(rule)
+  } catch {
+    return { problem: "mappingFailed" }
+  }
   const mapped = instanceReferences(data)
   for (const [index, ref] of mapped.refs.entries()) {
     delete ref.missing

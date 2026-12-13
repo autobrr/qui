@@ -12,6 +12,7 @@ const PROBLEM_KEYS: Record<ImportProblem, string> = {
   selectionOff: "preferences.workflowsOverview.instanceImport.selectionOff",
   globalOnly: "preferences.workflowsOverview.instanceImport.globalOnly",
   invalidReference: "preferences.workflowsOverview.instanceImport.invalidReference",
+  mappingFailed: "preferences.workflowsOverview.instanceImport.mappingFailed",
   unmapped: "preferences.workflowsOverview.instanceImport.unmapped",
   unreadable: "preferences.workflowsOverview.workflowImport.problems.unreadable",
   invalidJson: "preferences.workflowsOverview.workflowImport.problems.invalidJson",

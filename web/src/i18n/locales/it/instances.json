@@ -660,6 +660,7 @@
         "skip": "Salta i workflow interessati",
         "confirm": "Conferma gli abbinamenti",
         "globalOnly": "Scegli Globale per i workflow con selezioni o condizioni sulle istanze.",
+        "mappingFailed": "Impossibile applicare le corrispondenze delle istanze a questo flusso di lavoro.",
         "invalidReference": "Riferimento a istanza non valido",
         "selectionOff": "La selezione delle istanze è disattivata.",
         "skipped": "Ignorato in base alla scelta delle istanze",

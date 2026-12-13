@@ -710,6 +710,7 @@
         "skip": "Omet els fluxos de treball afectats",
         "confirm": "Confirma les associacions",
         "globalOnly": "Tria Global per als fluxos de treball amb selecció o condicions d’instància.",
+        "mappingFailed": "No s’han pogut aplicar les correspondències d’instàncies a aquest flux de treball.",
         "invalidReference": "Referència d’instància no vàlida",
         "selectionOff": "La selecció d’instàncies està desactivada.",
         "skipped": "Omès per la selecció d’instàncies",

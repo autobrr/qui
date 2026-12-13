@@ -660,6 +660,7 @@
         "skip": "Betroffene Workflows überspringen",
         "confirm": "Zuordnung bestätigen",
         "globalOnly": "Wähle Global für Workflows mit Instanzauswahl oder Instanzbedingungen.",
+        "mappingFailed": "Die Instanzzuordnung konnte nicht auf diesen Workflow angewendet werden.",
         "invalidReference": "Ungültiger Instanzverweis",
         "selectionOff": "Die Instanzauswahl ist deaktiviert.",
         "skipped": "Aufgrund der Instanzauswahl übersprungen",

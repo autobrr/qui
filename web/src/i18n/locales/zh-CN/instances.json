@@ -638,6 +638,7 @@
         "skip": "跳过相关工作流",
         "confirm": "确认实例匹配",
         "globalOnly": "有实例选择或实例条件的工作流请选择全局。",
+        "mappingFailed": "无法将实例匹配结果应用于此工作流。",
         "invalidReference": "实例引用无效",
         "selectionOff": "实例选择已关闭。",
         "skipped": "已根据实例选择跳过",

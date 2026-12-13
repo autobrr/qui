@@ -660,6 +660,7 @@
         "skip": "Skip affected workflows",
         "confirm": "Confirm instance matches",
         "globalOnly": "Choose Global for workflows with instance selections or conditions.",
+        "mappingFailed": "Could not apply instance matches to this workflow.",
         "invalidReference": "Invalid instance reference",
         "selectionOff": "Instance selection is off.",
         "skipped": "Skipped by instance choice",

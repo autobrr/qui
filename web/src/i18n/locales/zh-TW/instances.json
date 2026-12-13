@@ -638,6 +638,7 @@
         "skip": "略過相關工作流程",
         "confirm": "確認實例對應",
         "globalOnly": "含有實例選擇或條件的工作流程請選擇全域。",
+        "mappingFailed": "無法將執行個體配對結果套用至此工作流程。",
         "invalidReference": "無效的實例參照",
         "selectionOff": "執行個體選擇已關閉。",
         "skipped": "已依執行個體選擇略過",

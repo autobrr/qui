@@ -660,6 +660,7 @@
         "skip": "Pular workflows afetados",
         "confirm": "Confirmar associações",
         "globalOnly": "Escolha Global para workflows com seleção ou condições de instância.",
+        "mappingFailed": "Não foi possível aplicar o mapeamento de instâncias a este fluxo de trabalho.",
         "invalidReference": "Referência de instância inválida",
         "selectionOff": "A seleção de instâncias está desativada.",
         "skipped": "Ignorado pela seleção de instâncias",
