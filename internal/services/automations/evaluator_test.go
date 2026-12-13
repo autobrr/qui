@@ -2612,6 +2612,17 @@ func TestEvaluateCondition_FreeSpaceWithProjectedFreedBytes(t *testing.T) {
 	}
 }
 
+func TestTagConditionScansTagsWithoutAllocating(t *testing.T) {
+	cond := &RuleCondition{Field: FieldTags, Operator: OperatorEqual, Value: "keep"}
+	var matched bool
+	allocs := testing.AllocsPerRun(100, func() {
+		matched = compareTags("cross-seed, , racing,  KEEP , archived", cond)
+	})
+	if !matched || allocs != 0 {
+		t.Fatalf("expected a match without allocations, got match %t and %.0f allocations", matched, allocs)
+	}
+}
+
 func TestEvaluateCondition_Tags(t *testing.T) {
 	tests := []struct {
 		name     string
