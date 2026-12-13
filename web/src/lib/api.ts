@@ -317,31 +317,46 @@ function isSSOHTMLResponse(response: Response): boolean {
   return status < 500
 }
 
-async function isLikelySSOHTMLResponse(response: Response): Promise<boolean> {
+async function isLikelySSOHTMLResponse(response: Response, options?: { consumeBody?: boolean }): Promise<boolean> {
   if (isSSOHTMLResponse(response)) {
+    if (options?.consumeBody) {
+      void response.body?.cancel().catch(() => undefined)
+    }
     return true
   }
 
   if (response.status >= 500) {
+    if (options?.consumeBody) {
+      void response.body?.cancel().catch(() => undefined)
+    }
     return false
   }
 
   const contentType = response.headers.get("content-type") || ""
   if (contentType && !contentType.includes("text/html")) {
+    if (options?.consumeBody) {
+      void response.body?.cancel().catch(() => undefined)
+    }
     return false
   }
 
   if (response.headers.get("content-disposition")) {
+    if (options?.consumeBody) {
+      void response.body?.cancel().catch(() => undefined)
+    }
     return false
   }
 
   const contentLength = Number(response.headers.get("content-length") || "0")
   if (contentLength > 1_000_000) {
+    if (options?.consumeBody) {
+      void response.body?.cancel().catch(() => undefined)
+    }
     return false
   }
 
   try {
-    const body = response.clone().body
+    const body = options?.consumeBody ? response.body : response.clone().body
     if (!body) {
       return false
     }
@@ -367,7 +382,11 @@ async function isLikelySSOHTMLResponse(response: Response): Promise<boolean> {
         }
       }
     } finally {
-      await reader.cancel().catch(() => undefined)
+      if (options?.consumeBody) {
+        await reader.cancel().catch(() => undefined)
+      } else {
+        void reader.cancel().catch(() => undefined)
+      }
       reader.releaseLock()
     }
     snippet += decoder.decode()
@@ -418,27 +437,44 @@ async function deleteCaches(quiScope: string): Promise<void> {
 }
 
 const SW_BYPASS_PARAM = "qui-sw-bypass"
+const SSO_PROBE_TIMEOUT_MS = 3_000
 let ssoProbeInFlight: Promise<boolean> | null = null
 
 async function probeSSORedirect(): Promise<boolean> {
   if (ssoProbeInFlight) return ssoProbeInFlight
   ssoProbeInFlight = (async () => {
-    try {
-      const response = await fetch(`${API_BASE}/auth/validate`, {
-        method: "GET",
-        credentials: "include",
-        redirect: "manual",
-        headers: {
-          "X-Requested-With": "XMLHttpRequest",
-        },
-      })
-      if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
-        return true
+    const controller = new AbortController()
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    const timeoutPromise = new Promise<false>((resolve) => {
+      timeoutId = setTimeout(() => {
+        controller.abort()
+        resolve(false)
+      }, SSO_PROBE_TIMEOUT_MS)
+    })
+    const probePromise = (async () => {
+      try {
+        const response = await fetch(`${API_BASE}/auth/validate`, {
+          method: "GET",
+          credentials: "include",
+          redirect: "manual",
+          signal: controller.signal,
+          headers: {
+            "X-Requested-With": "XMLHttpRequest",
+          },
+        })
+        if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+          void response.body?.cancel().catch(() => undefined)
+          return true
+        }
+        return await isLikelySSOHTMLResponse(response, { consumeBody: true })
+      } catch {
+        return false
       }
-      return await isLikelySSOHTMLResponse(response)
-    } catch {
-      return false
+    })()
+    try {
+      return await Promise.race([probePromise, timeoutPromise])
     } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId)
       ssoProbeInFlight = null
     }
   })()
@@ -461,7 +497,7 @@ async function isProxyUnauthorizedResponse(response: Response, url: string): Pro
   }
 }
 
-function attemptSSORecoveryNavigation(options?: { bypassGuard?: boolean }): boolean {
+function canAttemptSSORecoveryNavigation(options?: { bypassGuard?: boolean }): boolean {
   if (ssoRecoveryPaused || typeof window === "undefined" || typeof sessionStorage === "undefined") {
     return false
   }
@@ -472,6 +508,13 @@ function attemptSSORecoveryNavigation(options?: { bypassGuard?: boolean }): bool
     return false
   }
   if (!options?.bypassGuard && sessionStorage.getItem(SSO_RECOVERY_GUARD_KEY)) {
+    return false
+  }
+  return true
+}
+
+function attemptSSORecoveryNavigation(options?: { bypassGuard?: boolean }): boolean {
+  if (!canAttemptSSORecoveryNavigation(options)) {
     return false
   }
   sessionStorage.setItem(SSO_RECOVERY_GUARD_KEY, "1")
@@ -589,7 +632,12 @@ async function fetchPastSSO(url: string, options: RequestInit, transport: Transp
         credentials: "include",
       })
   } catch (error) {
-    if (!isSetupCheck && isSSOBlockedNetworkError(error) && url.includes("/api/")) {
+    if (
+      !isSetupCheck &&
+      isSSOBlockedNetworkError(error) &&
+      url.includes("/api/") &&
+      canAttemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })
+    ) {
       if (await probeSSORedirect() && attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {
         return new Promise<Response>(() => {})
       }

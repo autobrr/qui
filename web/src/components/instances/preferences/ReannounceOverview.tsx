@@ -79,7 +79,7 @@ export function ReannounceOverview({
   onConfigureInstance,
 }: ReannounceOverviewProps) {
   const { t } = useTranslation("instances")
-  const { instances, isLoading } = useInstances()
+  const { instances, isLoading, isBootSnapshot } = useInstances()
   const toggleMutation = useToggleReannounce()
   const toggling = usePendingIds(reannounceToggleKey)
   const queryClient = useQueryClient()
@@ -112,8 +112,8 @@ export function ReannounceOverview({
   const [pendingEnableInstance, setPendingEnableInstance] = useState<Instance | null>(null)
 
   const activeInstances = useMemo(
-    () => (instances ?? []).filter((inst) => inst.isActive),
-    [instances]
+    () => (isBootSnapshot ? [] : (instances ?? []).filter((inst) => inst.isActive)),
+    [instances, isBootSnapshot]
   )
 
   useActivityStream()
@@ -170,7 +170,7 @@ export function ReannounceOverview({
     return parts
   }
 
-  if (isLoading) {
+  if (isLoading || isBootSnapshot) {
     return (
       <Card>
         <CardHeader>

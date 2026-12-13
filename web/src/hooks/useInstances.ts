@@ -47,11 +47,18 @@ export function useInstances() {
   const queryClient = useQueryClient()
   const t = (key: string) => i18n.t(key, { ns: "instances" })
 
-  const { data: instances, isLoading, isFetching, error, refetch } = useQuery({ ...instancesQuery, refetchInterval: 2 * 60 * 1000 })
+  const { data: instances, dataUpdatedAt, isLoading, isFetching, error, refetch } = useQuery({ ...instancesQuery, refetchInterval: 2 * 60 * 1000 })
+  const isBootSnapshot = Boolean(instances && dataUpdatedAt === 0)
+  const preserveBootTimestamp = () =>
+    queryClient.getQueryState(instancesKey)?.dataUpdatedAt === 0 ? { updatedAt: 0 } : undefined
 
   const writeConnected = async (id: number, connected: boolean) => {
     await queryClient.cancelQueries({ queryKey: instancesKey, exact: true })
-    queryClient.setQueryData<InstanceResponse[]>(instancesKey, (old) => old && markInstanceConnected(old, id, connected))
+    queryClient.setQueryData<InstanceResponse[]>(
+      instancesKey,
+      (old) => old && markInstanceConnected(old, id, connected),
+      preserveBootTimestamp()
+    )
   }
 
   const testMutation = useMutation<{ connected: boolean; message: string }, Error, ConnectionTest>({
@@ -114,21 +121,21 @@ export function useInstances() {
             connected: false,
             connectionStatus: isActive ? "" : "disabled",
           }: instance
-        ))
+        ), preserveBootTimestamp())
       }
 
       return { previousInstances }
     },
     onError: (_error, _variables, context) => {
       if (context?.previousInstances) {
-        queryClient.setQueryData(instancesKey, context.previousInstances)
+        queryClient.setQueryData(instancesKey, context.previousInstances, preserveBootTimestamp())
       }
     },
     onSuccess: (updatedInstance) => {
       queryClient.setQueryData<InstanceResponse[]>(instancesKey, (cached) => {
         if (!cached) return [updatedInstance]
         return cached.map(instance => instance.id === updatedInstance.id ? updatedInstance : instance)
-      })
+      }, preserveBootTimestamp())
       checkConnection(updatedInstance, "failure")
     },
     onSettled: () => {
@@ -178,7 +185,7 @@ export function useInstances() {
           .filter((instance): instance is InstanceResponse => instance !== null)
 
         if (reorderedInstances.length === previousInstances.length) {
-          queryClient.setQueryData<InstanceResponse[]>(instancesKey, reorderedInstances)
+          queryClient.setQueryData<InstanceResponse[]>(instancesKey, reorderedInstances, preserveBootTimestamp())
         }
       }
 
@@ -186,7 +193,7 @@ export function useInstances() {
     },
     onError: (_error, _instanceIds, context) => {
       if (context?.previousInstances) {
-        queryClient.setQueryData(instancesKey, context.previousInstances)
+        queryClient.setQueryData(instancesKey, context.previousInstances, preserveBootTimestamp())
       }
     },
     onSuccess: (data) => {
@@ -201,6 +208,7 @@ export function useInstances() {
 
   return {
     instances,
+    isBootSnapshot,
     isLoading,
     isFetching,
     error,

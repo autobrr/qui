@@ -72,11 +72,24 @@ interface InstancePreferencesDialogProps {
 interface PreferenceTabsProps {
   instanceId: number
   instance?: Instance
+  isBootSnapshot?: boolean
+  instanceError?: Error | null
+  isFetchingInstance?: boolean
+  onRetryInstance?: () => void
   defaultTab?: string
   onEnable: (then: () => void) => void
 }
 
-function PreferenceTabs({ instanceId, instance, defaultTab, onEnable }: PreferenceTabsProps) {
+function PreferenceTabs({
+  instanceId,
+  instance,
+  isBootSnapshot,
+  instanceError,
+  isFetchingInstance,
+  onRetryInstance,
+  defaultTab,
+  onEnable,
+}: PreferenceTabsProps) {
   const { t } = useTranslation("instances")
   const view = usePreferenceView(instanceId)
   const [openedAt] = useState(Date.now)
@@ -112,6 +125,20 @@ function PreferenceTabs({ instanceId, instance, defaultTab, onEnable }: Preferen
     <TabsContent value={tab} className="mt-6 flex min-h-0 flex-1 flex-col">
       {failed ? <div className="py-8">{failure}</div> : <FormPlaceholder fields={6} className="md:pr-4" />}
     </TabsContent>
+  )
+
+  const instanceFallback = instanceError ? (
+    <div className="py-8">
+      <span className="flex shrink-0 items-center gap-2 px-2 text-xs text-muted-foreground sm:text-sm" role="alert">
+        {formatErrorMessage(instanceError.message)}
+        <Button variant="ghost" size="sm" pending={isFetchingInstance} onClick={onRetryInstance}>
+          <RefreshCw />
+          {t("preferences.dialog.retry")}
+        </Button>
+      </span>
+    </div>
+  ) : (
+    <FormPlaceholder fields={6} className="md:pr-4" />
   )
 
   return (
@@ -167,7 +194,9 @@ function PreferenceTabs({ instanceId, instance, defaultTab, onEnable }: Preferen
           <p className="text-sm text-muted-foreground">{t("preferences.dialog.sections.instanceConfig.description")}</p>
         </div>
         <div className="flex min-h-0 flex-1 flex-col">
-          {instance ? (
+          {isBootSnapshot ? (
+            instanceFallback
+          ) : instance ? (
             <InstanceSettingsPanel key={instance.id} instance={instance} />
           ) : (
             <p className="text-sm text-muted-foreground py-8 text-center">
@@ -183,7 +212,9 @@ function PreferenceTabs({ instanceId, instance, defaultTab, onEnable }: Preferen
           <p className="text-sm text-muted-foreground">{t("preferences.dialog.sections.ssh.description")}</p>
         </div>
         <div className="flex min-h-0 flex-1 flex-col">
-          {instance ? (
+          {isBootSnapshot ? (
+            instanceFallback
+          ) : instance ? (
             <InstanceSSHPanel key={instance.id} instance={instance} />
           ) : (
             <p className="text-sm text-muted-foreground py-8 text-center">
@@ -217,7 +248,7 @@ export function InstancePreferencesDialog({
   defaultTab,
 }: InstancePreferencesDialogProps) {
   const { t } = useTranslation("instances")
-  const { instances, setInstanceStatus, isDeleting, isUpdatingStatus, updatingStatusId } = useInstances()
+  const { instances, isBootSnapshot, error, isFetching, refetch, setInstanceStatus, isDeleting, isUpdatingStatus, updatingStatusId } = useInstances()
   const checking = useInstancesChecking()
   const listed = instances?.find(i => i.id === instanceId)
   const currentInstance = listed ?? instance
@@ -297,7 +328,17 @@ export function InstancePreferencesDialog({
           </span>
         )}
       >
-        <PreferenceTabs key={instanceId} instanceId={instanceId} instance={currentInstance} defaultTab={defaultTab} onEnable={(then) => setActive(true, then)} />
+        <PreferenceTabs
+          key={instanceId}
+          instanceId={instanceId}
+          instance={currentInstance}
+          isBootSnapshot={isBootSnapshot}
+          instanceError={error}
+          isFetchingInstance={isFetching}
+          onRetryInstance={() => void refetch()}
+          defaultTab={defaultTab}
+          onEnable={(then) => setActive(true, then)}
+        />
       </ResponsiveDialog>
 
       {currentInstance && removal.session > 0 && (

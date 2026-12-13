@@ -8,6 +8,7 @@ import { LinkModeOptions } from "@/components/cross-seed/LinkModeOptions"
 import { countRoutedTorrents, RouteFailure, RouteProtectionConfirmDialog } from "@/components/cross-seed/RouteProtectionConfirm"
 import { isInstanceSettingsApplied, type InstanceHardlinkSettings } from "@/components/cross-seed/routeProtection"
 import { useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
+import { ListPlaceholder } from "@/components/kit/Placeholder"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -36,7 +37,7 @@ function baseDirKey(dir: string): string {
 export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }) {
   const { t } = useTranslation("crossseed")
   const incognito = useIncognito()
-  const { instances, updateInstance } = useInstances()
+  const { instances, isBootSnapshot, updateInstance } = useInstances()
   const { data: routes = [] } = useCrossSeedRoutes()
   const [expandedInstances, setExpandedInstances] = useState<string[]>([])
   const [dirtyMap, setDirtyMap] = useState<Record<number, boolean>>({})
@@ -48,12 +49,13 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
   const [checking, setChecking] = useState(false)
   const [pendingSave, setPendingSave] = useState<{ instance: Instance; form: InstanceHardlinkSettings; crossSeedName: string; routedTorrents: number | null; expected: CrossSeedRouteStatus } | null>(null)
 
+  const readyInstances = isBootSnapshot ? undefined : instances
   const activeInstances = useMemo(
-    () => (instances ?? []).filter((inst) => inst.isActive),
-    [instances]
+    () => (readyInstances ?? []).filter((inst) => inst.isActive),
+    [readyInstances]
   )
 
-  if (isOpen === undefined && instances !== undefined) {
+  if (isOpen === undefined && readyInstances !== undefined) {
     setIsOpen(activeInstances.length <= 3)
   }
 
@@ -163,6 +165,22 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
       },
       onSettled: () => setSavingId((current) => current === instance.id ? null : current),
     })
+  }
+
+  if (isBootSnapshot) {
+    return (
+      <Collapsible key="loading" className="rounded-lg border border-border/70 bg-muted/40">
+        <CollapsibleTrigger className="flex w-full items-center justify-between p-4 font-medium [&[data-state=open]>svg]:rotate-180">
+          <span>{t("rules.hardlinkReflink")}</span>
+          <ChevronDown className="h-4 w-4 transition-transform duration-200" />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="border-t border-border/70 p-4 pt-4">
+            <ListPlaceholder />
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    )
   }
 
   if (!activeInstances.length) {
