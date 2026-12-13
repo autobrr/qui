@@ -16,7 +16,7 @@ import { WhatsNewMenuItem, WhatsNewTabBadge } from "@/components/layout/WhatsNew
 import { useWarmProblemReport } from "@/components/problem-reports/facts"
 import { ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportMenuItem"
 import { openSupport } from "@/components/support/open"
-import { useSupportShortcutHidden } from "@/components/support/reminder"
+import { useSupportReminder } from "@/components/support/reminder"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -91,7 +91,7 @@ export function MobileFooterNav() {
   const isSelectionMode = hasSelection(useTorrentSelectionContext().selection)
   const [showThemeDialog, setShowThemeDialog] = useState(false)
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
-  const supportShortcutHidden = useSupportShortcutHidden()
+  const supportReminder = useSupportReminder()
   const { isSupporter } = useHasPremiumAccess()
   const appVersion = getVersionLabel()
 
@@ -248,8 +248,8 @@ export function MobileFooterNav() {
 
             <DropdownMenuSeparator />
             <DropdownMenuLabel className={groupLabelClassName}>{t("mobileNav.groupApp")}</DropdownMenuLabel>
-            {!supportShortcutHidden && (
-              <DropdownMenuItem onClick={openSupport}>
+            {!supportReminder.shortcutHidden && (
+              <DropdownMenuItem onClick={() => openSupport(supportReminder.due ? supportReminder.days : null)}>
                 <Heart className="h-4 w-4 fill-current text-red-500" />
                 {isSupporter ? t("support.supporter.title") : t("support.title")}
               </DropdownMenuItem>

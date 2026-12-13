@@ -9,10 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { _resetClientSettingsForTests, readRaw } from "@/lib/client-settings"
 import { setSupportOpen, useSupportOpen } from "./open"
-import { SHORTCUT_HIDDEN_KEY } from "./reminder"
+import { REMINDER_DUE_KEY, SHORTCUT_HIDDEN_KEY } from "./reminder"
 import { SupportSettings } from "./SupportSettings"
 
-const reminder = vi.hoisted(() => ({ settled: true, isSupporter: false, shortcutHidden: false, reminderOff: false }))
+const reminder = vi.hoisted(() => ({ due: false, days: 0, settled: true, isSupporter: false, shortcutHidden: false, reminderOff: false }))
 
 vi.mock("./reminder", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./reminder")>()),
@@ -37,7 +37,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   setSupportOpen(false)
-  Object.assign(reminder, { settled: true, isSupporter: false, shortcutHidden: false, reminderOff: false })
+  Object.assign(reminder, { due: false, days: 0, settled: true, isSupporter: false, shortcutHidden: false, reminderOff: false })
 })
 
 describe("SupportSettings", () => {
@@ -58,6 +58,17 @@ describe("SupportSettings", () => {
 
     fireEvent.click(screen.getByText("application.support.open"))
     expect(screen.getByText("dialog open")).not.toBeNull()
+  })
+
+  it("answers a due reminder when it opens the dialog", () => {
+    reminder.due = true
+    reminder.days = 40
+    renderSection()
+
+    fireEvent.click(screen.getByText("application.support.open"))
+
+    expect(screen.getByText("dialog open")).not.toBeNull()
+    expect(Number(readRaw(REMINDER_DUE_KEY))).toBeGreaterThan(Date.now())
   })
 
   it("shows the reminder off for a supporter", () => {

@@ -27,9 +27,10 @@ import { themeLicenseCheckoutUrl } from "@/lib/license-checkout"
 import { RELEASE_MAP_DAYS } from "@/lib/release-days"
 import { cn } from "@/lib/utils"
 import { ArrowUpRight, Check, Heart } from "lucide-react"
-import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react"
+import { useId, useRef, useState, type FormEvent, type RefObject } from "react"
 import { Trans, useTranslation } from "react-i18next"
-import { answerReminder, hideShortcut, turnOffReminder, useSupportReminder } from "./reminder"
+import { useSupportReminderDays } from "./open"
+import { hideShortcut, turnOffReminder, useSupportReminder } from "./reminder"
 
 type SupportDialogProps = {
   open: boolean
@@ -160,17 +161,15 @@ type SupportState = {
 }
 
 function useSupportState(open: boolean): SupportState {
-  const reminder = useSupportReminder()
+  const reminderDays = useSupportReminderDays()
   const [planId, setPlanId] = useState<string>(DODO_SUPPORTER_PLANS[0].id)
   const [addingKey, setAddingKey] = useState(false)
-  const [reminderDays, setReminderDays] = useState<number | null>(() => (open && reminder.due ? reminder.days : null))
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
       setPlanId(DODO_SUPPORTER_PLANS[0].id)
       setAddingKey(false)
-      setReminderDays(reminder.due ? reminder.days : null)
     }
   }
   return { planId, setPlanId, addingKey, setAddingKey, reminderDays }
@@ -272,10 +271,6 @@ function SupportBody({
   const reminder = useSupportReminder()
   const { planId, setPlanId, addingKey, setAddingKey, reminderDays } = state
   const { licenses, licensed, selectedId, yearlyPlan, lifetimePlan } = useSupporterPlan(planId)
-
-  useEffect(() => {
-    if (reminder.due) answerReminder()
-  }, [reminder.due])
 
   const supporterKey = licenses?.find((license) => license.productName === SUPPORTER_PRODUCT_NAME)
   const removeKey = supporterKey && (
