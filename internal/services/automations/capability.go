@@ -101,27 +101,58 @@ func (s *Service) knownSupports(ctx context.Context, instanceID int) func(qbitto
 	return client.Supports
 }
 
+type TagRemovalRisk struct {
+	InstanceID   int    `json:"instanceId"`
+	InstanceName string `json:"instanceName"`
+}
+
 func (s *Service) WhereRulesCannotRun(ctx context.Context, rules []*models.Automation) ([][]InstanceSkip, error) {
-	instances, err := s.instanceStore.List(ctx)
+	return s.checkRules(ctx, rules, nil)
+}
+
+func (s *Service) CheckGlobalRule(ctx context.Context, rule *models.Automation) ([]InstanceSkip, []TagRemovalRisk, error) {
+	var risks []TagRemovalRisk
+	skips, err := s.checkRules(ctx, []*models.Automation{rule}, &risks)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	return skips[0], risks, nil
+}
+
+func (s *Service) resolveRuleInstances(rules []*models.Automation, instances []*models.Instance) map[int]string {
+	blocked := make(map[int]string)
 	var names map[string]string
-	for _, rule := range rules {
-		if !rule.InstanceSelection.Restricted() || !s.cfg.InstanceSelection {
+	for i, rule := range rules {
+		conditions := instanceConditions(rule)
+		if !rule.InstanceSelection.Restricted() && len(conditions) == 0 {
+			continue
+		}
+		if !s.cfg.InstanceSelection {
+			if len(conditions) > 0 {
+				blocked[i] = "Instance conditions are off"
+			}
 			continue
 		}
 		if names == nil {
 			names = instanceNames(instances)
 		}
-		for i, ref := range rule.InstanceSelection.Instances {
-			name, ok := names[ref.Key]
-			if ok {
-				rule.InstanceSelection.Instances[i].Name = name
-			}
-			rule.InstanceSelection.Instances[i].Missing = !ok
+		refreshReferences(rule.InstanceSelection.Instances, names)
+		for _, c := range conditions {
+			refreshReferences(c.Instances, names)
+		}
+		if err := missingConditionInstance(conditions, names); err != nil {
+			blocked[i] = err.Error()
 		}
 	}
+	return blocked
+}
+
+func (s *Service) checkRules(ctx context.Context, rules []*models.Automation, risks *[]TagRemovalRisk) ([][]InstanceSkip, error) {
+	instances, err := s.instanceStore.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	blocked := s.resolveRuleInstances(rules, instances)
 	skips := make([][]InstanceSkip, len(rules))
 	for _, instance := range instances {
 		if !instance.IsActive {
@@ -133,11 +164,17 @@ func (s *Service) WhereRulesCannotRun(ctx context.Context, rules []*models.Autom
 				skips[i] = append(skips[i], InstanceSkip{InstanceID: instance.ID, InstanceName: instance.Name, Excluded: true})
 				continue
 			}
+			if reason := blocked[i]; reason != "" {
+				skips[i] = append(skips[i], InstanceSkip{InstanceID: instance.ID, InstanceName: instance.Name, Field: string(models.FieldInstance), Requires: reason})
+				continue
+			}
 			if supports == nil {
 				supports = s.knownSupports(ctx, instance.ID)
 			}
 			if skip, ok := ruleSkipOn(rule, instance, supports); ok {
 				skips[i] = append(skips[i], InstanceSkip{InstanceID: instance.ID, InstanceName: instance.Name, RuleSkip: skip})
+			} else if risks != nil && fullTagCannotMatch(rule, instance.SelectionKey) {
+				*risks = append(*risks, TagRemovalRisk{InstanceID: instance.ID, InstanceName: instance.Name})
 			}
 		}
 	}

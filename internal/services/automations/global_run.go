@@ -35,23 +35,37 @@ func (s *Service) ApplyGlobalRuleNow(ctx context.Context, rule *models.Automatio
 	if err != nil {
 		return nil, err
 	}
+	conditions := instanceConditions(rule)
+	var blocked error
+	if len(conditions) != 0 {
+		if !s.cfg.InstanceSelection {
+			blocked = ErrInstanceExcluded
+		} else if blocked = validateInstanceConditions(rule, conditions); blocked == nil {
+			blocked = missingConditionInstance(conditions, instanceNames(instances))
+		}
+	}
 	runs := make([]InstanceRun, 0, len(instances))
 	for _, instance := range instances {
 		if instance.IsActive {
-			runs = append(runs, s.runGlobalRuleOn(ctx, instance, rule))
+			runs = append(runs, s.runGlobalRuleOn(ctx, instance, rule, blocked))
 		}
 	}
 	return runs, nil
 }
 
-func (s *Service) runGlobalRuleOn(ctx context.Context, instance *models.Instance, rule *models.Automation) InstanceRun {
+func (s *Service) runGlobalRuleOn(ctx context.Context, instance *models.Instance, rule *models.Automation, blocked error) InstanceRun {
 	run := InstanceRun{InstanceID: instance.ID, InstanceName: instance.Name, Status: InstanceRan}
-	if !s.selects(rule, instance) {
+	if !s.selects(rule, instance) || errors.Is(blocked, ErrInstanceExcluded) {
 		run.Status = InstanceExcluded
 		return run
 	}
+	if blocked != nil {
+		run.Status = InstanceFailed
+		run.Reason = blocked.Error()
+		return run
+	}
 	var err error
-	run.Activities, err = s.ApplyRuleNow(ctx, instance.ID, rule)
+	run.Activities, err = s.applySelectedRule(ctx, instance.ID, rule)
 	switch {
 	case errors.Is(err, ErrRunInProgress):
 		run.Status = InstanceBusy

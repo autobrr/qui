@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -131,7 +132,16 @@ func TestGlobalSelectionRefusals(t *testing.T) {
 			require.Equal(t, http.StatusNotFound, status)
 			status, body := rig.sendBody(t, http.MethodPost, globalRules, key, nil, selectedRule(`{"mode":"except","instances":[]}`, false))
 			require.Equal(t, http.StatusBadRequest, status, body)
-			rig.createRule(t, globalRules, key, globalRule("Legacy", `"speedLimits":{"enabled":true,"uploadKiB":100}`))
+			legacy := globalRule("Legacy", `"speedLimits":{"enabled":true,"uploadKiB":100}`)
+			rig.createRule(t, globalRules, key, legacy)
+			first, err := rig.instances.Get(t.Context(), id)
+			require.NoError(t, err)
+			is := `{"field":"INSTANCE","operator":"EQUAL","instances":[{"key":"` + first.SelectionKey + `"}]}`
+			for _, rule := range []string{withConditionalScore(legacy, is), globalRule("Pause", `"pause":{"enabled":true,"condition":`+is+`}`)} {
+				status, body = rig.sendBody(t, http.MethodPost, globalRules, key, nil, rule)
+				require.Equal(t, http.StatusBadRequest, status, body)
+				require.Contains(t, body, "off")
+			}
 			continue
 		}
 		for _, sel := range []string{`null`, `{"mode":"only"}`, `{"mode":"only","instances":[]}`, `{"mode":"all","typo":1}`, `{"mode":"all","instances":[{"key":"a"}]}`, `{"mode":"except","instances":[{"key":"unknown"}]}`, `{"mode":"only","instances":[{"key":"a"},{"key":"a"}]}`} {
@@ -179,4 +189,125 @@ func TestNewInstanceJoinsAllAndAllExcept(t *testing.T) {
 	require.Equal(t, []automations.InstanceSkip{{InstanceID: second, InstanceName: "Second", Excluded: true}, {InstanceID: third, InstanceName: "Third", Excluded: true}}, rules[0].Skips)
 	require.Equal(t, []automations.InstanceSkip{{InstanceID: first, InstanceName: "First", Excluded: true}}, rules[1].Skips)
 	require.Empty(t, rules[2].Skips)
+}
+
+func withConditionalScore(rule, condition string) string {
+	return rule[:len(rule)-1] + `,"sortingConfig":{"schemaVersion":"1","type":"score","direction":"DESC","scoreRules":[{"type":"conditional","conditional":{"score":5,"condition":` + condition + `}}]}}`
+}
+
+func TestGlobalInstanceConditions(t *testing.T) {
+	rig := newSelectionRig(t, true)
+	key := rig.key(t, models.AllPermissions()...)
+	id := rig.addInstance(t, "First")
+	second := rig.addInstance(t, "Second")
+	first, err := rig.instances.Get(t.Context(), id)
+	require.NoError(t, err)
+	is := `{"field":"INSTANCE","operator":"EQUAL","instances":[{"key":"` + first.SelectionKey + `"}]}`
+	isNot := strings.Replace(is, "EQUAL", "NOT_EQUAL", 1)
+	ratio := `{"field":"RATIO","operator":"GREATER_THAN","value":"2"}`
+	tag := func(condition string) string {
+		return globalRule("Tag", `"tag":{"enabled":true,"tags":["seen"],"mode":"full","condition":`+condition+`}`)
+	}
+	rule := withConditionalScore(tag(`{"operator":"OR","negate":true,"conditions":[`+isNot+`,`+ratio+`]}`), isNot)
+	ruleID := rig.createRule(t, globalRules, key, rule)
+	check := func(rule string) string {
+		t.Helper()
+		status, body := rig.sendBody(t, http.MethodPost, globalRules+"/check", key, nil, rule)
+		require.Equal(t, http.StatusOK, status, body)
+		return body
+	}
+	require.JSONEq(t, `{"willNotRunOn":[],"tagRemovalRiskOn":[{"instanceId":`+strconv.Itoa(second)+`,"instanceName":"Second"}]}`, check(rule))
+	require.JSONEq(t, `{"willNotRunOn":[]}`, check(tag(`{"operator":"OR","conditions":[`+is+`,`+ratio+`]}`)))
+	require.JSONEq(t, `{"willNotRunOn":[]}`, check(strings.Replace(rule, `"full"`, `"add"`, 1)))
+	_, err = rig.instances.Update(t.Context(), id, "Cinema", "http://127.0.0.1:1", "admin", "", nil, nil, nil)
+	require.NoError(t, err)
+	_, err = rig.instances.SetActiveState(t.Context(), id, false)
+	require.NoError(t, err)
+	read := func() string {
+		t.Helper()
+		status, body := rig.send(t, http.MethodGet, globalRules, key, nil)
+		require.Equal(t, http.StatusOK, status, body)
+		return body
+	}
+	var rules []models.Automation
+	require.NoError(t, json.Unmarshal([]byte(read()), &rules))
+	require.Len(t, rules, 1)
+	want := []models.InstanceReference{{Key: first.SelectionKey, Name: "Cinema"}}
+	tree := rules[0].Conditions.TagActions()[0].Condition
+	require.True(t, tree.Negate)
+	require.Equal(t, want, tree.Conditions[0].Instances)
+	score := rules[0].SortingConfig.ScoreRules[0].Conditional
+	require.Equal(t, models.OperatorNotEqual, score.Condition.Operator)
+	require.Equal(t, want, score.Condition.Instances)
+	require.NotContains(t, check(rule), "missing")
+	require.NoError(t, rig.instances.Delete(t.Context(), id))
+	replacement := rig.addInstance(t, "Cinema")
+	_, err = rig.authDB.ExecContext(t.Context(), "UPDATE instances SET id = ? WHERE id = ?", id, replacement)
+	require.NoError(t, err)
+	body := read()
+	require.Contains(t, body, `"missing":true`)
+	require.Contains(t, body, first.SelectionKey)
+	require.Contains(t, check(rule), first.SelectionKey)
+	path := globalRules + "/" + strconv.Itoa(ruleID)
+	disabled := `{"enabled":false,` + rule[1:]
+	status, body := rig.sendBody(t, http.MethodPut, path, key, nil, strings.ReplaceAll(disabled, first.SelectionKey, "invented"))
+	require.Equal(t, http.StatusBadRequest, status, body)
+	status, body = rig.sendBody(t, http.MethodPut, path, key, nil, disabled)
+	require.Equal(t, http.StatusOK, status, body)
+	require.Contains(t, body, `"name":"First"`)
+	status, body = rig.sendBody(t, http.MethodPost, path+"/apply", key, nil, "")
+	require.Equal(t, http.StatusServiceUnavailable, status, body)
+	require.Contains(t, body, first.SelectionKey)
+	for _, route := range []string{"/preview", "/dry-run"} {
+		status, body = rig.sendBody(t, http.MethodPost, globalRules+route+"?instanceId="+strconv.Itoa(second), key, nil, withConditionalScore(tag(ratio), isNot))
+		require.Equal(t, http.StatusBadRequest, status, body)
+		require.Contains(t, body, first.SelectionKey)
+	}
+}
+
+func TestGlobalInstanceConditionValidation(t *testing.T) {
+	rig := newSelectionRig(t, true)
+	key := rig.key(t, models.AllPermissions()...)
+	id := rig.addInstance(t, "First")
+	first, err := rig.instances.Get(t.Context(), id)
+	require.NoError(t, err)
+	is := `{"field":"INSTANCE","operator":"EQUAL","instances":[{"key":"` + first.SelectionKey + `"}]}`
+	ratio := `{"field":"RATIO","operator":"GREATER_THAN","value":"2"}`
+	del := func(condition string) string {
+		return globalRule("Delete", `"delete":{"enabled":true,"mode":"delete","condition":`+condition+`}`)
+	}
+	for _, test := range []struct {
+		condition string
+		allowed   bool
+	}{
+		{is, false},
+		{`{"operator":"OR","conditions":[` + is + `,` + ratio + `]}`, false},
+		{`{"operator":"AND","conditions":[` + is + `,` + ratio + `]}`, true},
+		{`{"operator":"AND","negate":true,"conditions":[` + is + `,` + ratio + `]}`, false},
+		{`{"operator":"OR","negate":true,"conditions":[` + is + `,` + ratio + `]}`, true},
+		{`{"operator":"OR","conditions":[` + ratio + `,{"operator":"AND","negate":true,"conditions":[` + is + `,` + ratio + `]}]}`, false},
+	} {
+		status, body := rig.sendBody(t, http.MethodPost, globalRules, key, nil, withConditionalScore(del(test.condition), ratio))
+		if test.allowed {
+			require.Equal(t, http.StatusCreated, status, body)
+		} else {
+			require.Equal(t, http.StatusBadRequest, status, body)
+			require.Contains(t, body, "torrent")
+		}
+	}
+	for _, condition := range []string{
+		`{"field":"INSTANCE","operator":"EQUAL","instances":[]}`,
+		strings.Replace(is, "EQUAL", "CONTAINS", 1),
+		strings.Replace(is, `"key"`, `"typo"`, 1),
+		strings.Replace(is, "INSTANCE", "CATEGORY", 1),
+		strings.Replace(is, first.SelectionKey, "missing", 1),
+	} {
+		status, body := rig.sendBody(t, http.MethodPost, globalRules, key, nil, withConditionalScore(del(ratio), condition))
+		require.Equal(t, http.StatusBadRequest, status, body)
+	}
+	for _, rule := range []string{withConditionalScore(del(ratio), is), globalRule("Pause", `"pause":{"enabled":true,"condition":`+is+`}`)} {
+		status, body := rig.sendBody(t, http.MethodPost, "/api/instances/"+strconv.Itoa(id)+"/automations", key, nil, rule)
+		require.Equal(t, http.StatusBadRequest, status, body)
+		require.Contains(t, body, "Global")
+	}
 }

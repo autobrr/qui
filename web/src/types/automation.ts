@@ -23,7 +23,8 @@ import type { FailureReason, SavePath, TorrentCategory, TorrentHash, TorrentName
 
 export interface RuleCondition {
   clientId?: string
-  field?: ConditionField
+  field?: ConditionField | "INSTANCE"
+  instances?: InstanceReference[]
   operator: ConditionOperator
   groupId?: string
   value?: string
@@ -214,9 +215,15 @@ export type SortingConfig =
     scoreRules: ScoreRule[]
   }
 
+export interface InstanceReference {
+  key: string
+  name?: string
+  missing?: boolean
+}
+
 export interface InstanceSelection {
   mode: "all" | "only" | "except"
-  instances: { key: string; name?: string; missing?: boolean }[]
+  instances: InstanceReference[]
 }
 
 export interface AutomationRule {
@@ -251,6 +258,7 @@ export interface GlobalAutomation extends AutomationRule {
 }
 
 export interface GlobalCheckResult {
+  tagRemovalRiskOn?: { instanceId: number; instanceName: string }[]
   willNotRunOn: GlobalRuleSkip[]
 }
 

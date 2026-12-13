@@ -254,7 +254,8 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Instance rule**: An Automation rule that belongs to one instance. _Avoid_: local rule.
 - **Rule file**: A JSON file that Export writes, with the Automation rules of Global and of the instances that the user ticked, one part per row. Import also reads one rule or a list of rules. _Avoid_: workflow backup, backup (a backup holds torrents).
 - **Dry run**: A rule mode that evaluates conditions and logs matches to Recent Activity without changing any torrents. _Avoid_: preview (a preview runs on demand without logging), test run.
-- **Condition**: A test of one torrent field against a value with an operator. Conditions combine with AND and OR into the condition tree of a rule. _Avoid_: Filter, criterion.
+- **Condition**: A test of a torrent field or of the instance evaluating the torrent. Conditions combine with AND and OR into the condition tree of a rule. _Avoid_: filter, criterion.
+- **Instance condition**: A Condition that tests whether the instance evaluating a Global rule is one of a set of instances. It can be negated. _Avoid_: preview instance, Instance selection.
 - **Sort value**: What a workflow sorts or scores torrents by for one field, a number or text. It can differ from what a Condition compares. ADDED_ON sorts by date added, while a Condition compares age. _Avoid_: sort key.
 - **Score sort**: A rule sort mode that ranks torrents by a weighted sum of field multipliers and conditional bonuses so higher- or lower-priority torrents are processed first. _Avoid_: weighted sort, priority score.
 - **Action**: What a rule does to each torrent that its conditions match, for example tag, delete, pause or move. A rule has one or more actions. Delete runs alone. _Avoid_: Effect, step.

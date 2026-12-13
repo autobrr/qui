@@ -24,7 +24,9 @@ import (
 
 func TestAutomationCheckAcceptsEveryRuleBuilderCondition(t *testing.T) {
 	var leaves []map[string]any
-	for field, spec := range automations.ConditionFields {
+	fields := automations.RuleBuilderFields()
+	require.NotContains(t, fields, models.FieldInstance)
+	for field, spec := range fields {
 		for _, operator := range spec.Operators {
 			leafValues := spec.Values
 			switch {

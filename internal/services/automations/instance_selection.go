@@ -19,6 +19,25 @@ func (s *Service) selects(rule *models.Automation, instance *models.Instance) bo
 }
 
 func (s *Service) requireSelected(ctx context.Context, instanceID int, rule *models.Automation) error {
+	conditions := instanceConditions(rule)
+	if len(conditions) != 0 {
+		if !s.cfg.InstanceSelection {
+			return ErrInstanceExcluded
+		}
+		if err := validateInstanceConditions(rule, conditions); err != nil {
+			return err
+		}
+		instances, err := s.instanceStore.List(ctx)
+		if err != nil {
+			return err
+		}
+		for _, instance := range instances {
+			if instance.ID == instanceID && s.selects(rule, instance) {
+				return missingConditionInstance(conditions, instanceNames(instances))
+			}
+		}
+		return ErrInstanceExcluded
+	}
 	if !rule.InstanceSelection.Restricted() {
 		return nil
 	}
@@ -62,7 +81,8 @@ func (s *Service) ResolveSelection(ctx context.Context, rule, stored *models.Aut
 		*selection = stored.InstanceSelection
 		selection.Instances = slices.Clone(selection.Instances)
 	}
-	if selection.Mode == "" {
+	conditions := instanceConditions(rule)
+	if selection.Mode == "" && len(conditions) == 0 {
 		return nil
 	}
 	if err := validateSelectionOwner(rule); err != nil {
@@ -71,12 +91,22 @@ func (s *Service) ResolveSelection(ctx context.Context, rule, stored *models.Aut
 	if s == nil || !s.cfg.InstanceSelection {
 		return ruleError("Instance selection is off")
 	}
-	if !selection.Restricted() || !save {
+	if !save {
+		return validateInstanceConditions(rule, conditions)
+	}
+	if !selection.Restricted() && len(conditions) == 0 {
 		return nil
 	}
 	instances, err := s.instanceStore.List(ctx)
 	if err != nil {
 		return err
+	}
+	current := instanceNames(instances)
+	if err := resolveConditionReferences(conditions, current, stored, rule.Enabled); err != nil {
+		return err
+	}
+	if !selection.Restricted() {
+		return nil
 	}
 	if stored == nil && !rule.Enabled {
 		stored, err = s.sourceOfSelectionCopy(ctx, *selection)
@@ -84,7 +114,6 @@ func (s *Service) ResolveSelection(ctx context.Context, rule, stored *models.Aut
 			return err
 		}
 	}
-	current := instanceNames(instances)
 	previous := make(map[string]string)
 	if stored != nil {
 		for _, ref := range stored.InstanceSelection.Instances {
