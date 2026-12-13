@@ -170,6 +170,19 @@ export function testInstanceBuilder(mocks: BuilderRequests, base: AutomationRule
     expect(screen.getByDisplayValue("draft")).toBeTruthy()
   })
 
+  it("allows saving once a re-enabled action replaces its missing instance condition", async () => {
+    const resume = { enabled: false, condition: { ...main, instances: [{ key: "gone", name: "Archive" }] } }
+    edit(ratio, { enabled: true, conditions: { schemaVersion: "1", pause: { enabled: true, condition: ratio }, resume } })
+    await screen.findByText(/Missing instance.*Archive/)
+    const save = screen.getByRole("button", { name: "Save" })
+    expect(save.hasAttribute("disabled")).toBe(true)
+    fireEvent.keyDown(screen.getByText("Add action"), { key: "ArrowDown" })
+    fireEvent.keyDown(await screen.findByRole("option", { name: "Resume" }), { key: "Enter" })
+    expect(save.hasAttribute("disabled")).toBe(false)
+    fireEvent.click(save)
+    await waitFor(() => expect(mocks.saves[0]?.conditions.resume).toMatchObject({ enabled: true, condition: ratio }))
+  })
+
   it("blocks execution for a missing reference even in a score", async () => {
     edit(ratio, { sortingConfig: score({ ...main, instances: [{ key: "gone", name: "Archive" }] }) })
     await screen.findByText(/Missing instance.*Archive/)

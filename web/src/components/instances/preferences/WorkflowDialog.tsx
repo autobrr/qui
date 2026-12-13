@@ -11,7 +11,7 @@ import { DisabledOption } from "@/components/query-builder/DisabledOption"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { FieldCombobox } from "@/components/query-builder/FieldCombobox"
 import { Badge } from "@/components/ui/badge"
-import { canDeleteWithoutTorrent, instanceConditions, missingReferences, ruleInstanceConditions } from "@/components/query-builder/instance-conditions"
+import { canDeleteWithoutTorrent, missingReferences, ruleInstanceConditions } from "@/components/query-builder/instance-conditions"
 import { QueryBuilder, type GroupOption } from "@/components/query-builder"
 import {
   CONDITION_FIELDS,
@@ -1831,18 +1831,16 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     latestDryRunStartedAt !== null
 
   const tagCheck = useTagRemovalCheck(selectionEnabled ? previewTarget?.rule : undefined)
-  const instanceNodes = useMemo(() => {
-    if (!selectionEnabled) return []
-    const { tags = [], ...actions } = formState.switchedOffActions
-    const nodes = instanceConditions(formState.actionCondition)
-    for (const action of [...Object.values(actions), ...tags]) nodes.push(...instanceConditions(action?.condition))
-    if (formState.sortingType === "score") {
-      for (const score of formState.scoreRules) {
-        if (score.type === "conditional") nodes.push(...instanceConditions(score.conditional?.condition))
-      }
+  const draftPayload = useMemo(() => {
+    if (!open || !isGlobal) return null
+    try {
+      return buildPayload(formState)
+    } catch {
+      return null
     }
-    return nodes
-  }, [selectionEnabled, formState.actionCondition, formState.switchedOffActions, formState.sortingType, formState.scoreRules])
+  }, [buildPayload, formState, isGlobal, open])
+
+  const instanceNodes = useMemo(() => selectionEnabled && draftPayload ? ruleInstanceConditions(draftPayload) : [], [selectionEnabled, draftPayload])
   const missing = missingReferences(instanceNodes, choices.data)
   const unresolved = missing.length > 0 || (instanceNodes.length > 0 && !choices.data)
   const emptyCondition = instanceNodes.some(node => !node.instances?.length)
@@ -1855,15 +1853,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
         : !hasValidFreeSpaceSourceForLivePreview(formState) ? "freeSpace"
           : null
 
-  const globalDraft = useMemo(() => {
-    if (!open || !isGlobal || blocked) return null
-    try {
-      return buildPayload(formState)
-    } catch {
-      return null
-    }
-  }, [blocked, buildPayload, formState, isGlobal, open])
-
+  const globalDraft = blocked ? null : draftPayload
   const livePreviewPayloadKey = useMemo(() => {
     if (!open || noTarget || livePreviewBlocker) return ""
 
