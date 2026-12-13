@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/activity"
 )
 
 func TestGlobalSelectionBeforeFullTagAndShareLimit(t *testing.T) {
@@ -156,10 +157,11 @@ func TestGlobalInstanceConditionalScoreOrder(t *testing.T) {
 	rule.SortingConfig = &models.SortingConfig{SchemaVersion: "1", Type: models.SortingTypeScore, Direction: models.SortDirectionDESC, ScoreRules: []models.ScoreRule{score(OperatorEqual, "first"), score(OperatorNotEqual, "second")}}
 	rule, err = rig.rules.Update(t.Context(), rule)
 	require.NoError(t, err)
-	changed := score(OperatorEqual, "first")
-	require.True(t, scoreRulesEqual(rule.SortingConfig.ScoreRules[:1], []models.ScoreRule{changed}))
-	changed.Conditional.Condition.Conditions[0].Instances[0].Key = instances[1].SelectionKey
-	require.False(t, scoreRulesEqual(rule.SortingConfig.ScoreRules[:1], []models.ScoreRule{changed}))
+	original := rule.SortingConfig.ScoreRules[0].Conditional.Condition
+	changed := score(OperatorEqual, "first").Conditional.Condition
+	require.True(t, conditionEqual(original, changed))
+	changed.Conditions[0].Instances[0].Key = instances[1].SelectionKey
+	require.False(t, conditionEqual(original, changed))
 	for i, hash := range []string{sharedHash, parityHash} {
 		preview, err := svc.PreviewDeleteRule(t.Context(), ids[i], rule, 10, 0, "needed")
 		require.NoError(t, err)
@@ -253,4 +255,29 @@ func TestGlobalDeletePreviewRequiresSelectedInstanceAndTorrentCheck(t *testing.T
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	require.ErrorIs(t, preview(ctx, instances[0].ID), context.Canceled)
+}
+
+type onRuleActivity func(activity.Event)
+
+func (f onRuleActivity) Publish(event activity.Event) { f(event) }
+
+func TestGlobalRuleAddedDuringPassSeesNewInstance(t *testing.T) {
+	rig := newGlobalRig(t)
+	rig.svc.cfg.InstanceSelection = true
+	rig.onInstance(0, "First", uploadLimit(100))
+	rig.svc.SetActivityPublisher(onRuleActivity(func(event activity.Event) {
+		if event.InstanceID != rig.instances[0] {
+			return
+		}
+		third, err := rig.svc.instanceStore.Create(t.Context(), "Third", rig.stubs[0].url, "", "", nil, nil, false, nil)
+		require.NoError(t, err)
+		actions := uploadLimit(200)
+		actions.SpeedLimits.Condition = &RuleCondition{
+			Field: models.FieldInstance, Operator: OperatorNotEqual,
+			Instances: []models.InstanceReference{{Key: third.SelectionKey}},
+		}
+		rig.global("Except third", actions)
+	}))
+	rig.svc.applyAll(t.Context())
+	require.Equal(t, []string{limitOf(200)}, rig.written(1, "torrents/setUploadLimit", "limit"))
 }

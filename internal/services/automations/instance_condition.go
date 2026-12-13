@@ -158,7 +158,8 @@ func missingConditionInstance(conditions []*RuleCondition, names map[string]stri
 	return nil
 }
 
-func (s *Service) skipUnresolvedInstances(ctx context.Context, instanceID int, rules []*models.Automation, force bool, names map[string]string) ([]*models.Automation, error) {
+func (s *Service) skipUnresolvedInstances(ctx context.Context, instanceID int, rules []*models.Automation, force bool) ([]*models.Automation, error) {
+	var names map[string]string
 	var skipped []*models.AutomationActivity
 	for i, rule := range rules {
 		if !rule.Enabled {

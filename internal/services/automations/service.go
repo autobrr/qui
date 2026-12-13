@@ -777,15 +777,11 @@ func (s *Service) applyAll(ctx context.Context) {
 		return
 	}
 
-	var names map[string]string
-	if s.cfg.InstanceSelection {
-		names = instanceNames(instances)
-	}
 	for _, instance := range instances {
 		if !instance.IsActive {
 			continue
 		}
-		if err := s.applyInstanceRules(ctx, instance, false, names); errors.Is(err, ErrRunInProgress) {
+		if err := s.applyForInstance(ctx, instance, false); errors.Is(err, ErrRunInProgress) {
 			log.Debug().Int("instanceID", instance.ID).Msg("automations: run in progress, skipping instance until the next check")
 		} else if err != nil {
 			log.Error().Err(err).Int("instanceID", instance.ID).Msg("automations: apply failed")
@@ -1561,10 +1557,6 @@ func (s *Service) blockedDeleteCandidates(
 }
 
 func (s *Service) applyForInstance(ctx context.Context, instance *models.Instance, force bool) error {
-	return s.applyInstanceRules(ctx, instance, force, nil)
-}
-
-func (s *Service) applyInstanceRules(ctx context.Context, instance *models.Instance, force bool, names map[string]string) error {
 	instanceID := instance.ID
 	if !s.tryLockRun(instanceID) {
 		return ErrRunInProgress
@@ -1577,7 +1569,7 @@ func (s *Service) applyInstanceRules(ctx context.Context, instance *models.Insta
 	}
 	rules, err := s.rulesOfInstance(ctx, instance)
 	if err == nil {
-		rules, err = s.skipUnresolvedInstances(ctx, instanceID, rules, force, names)
+		rules, err = s.skipUnresolvedInstances(ctx, instanceID, rules, force)
 	}
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to load rules")
