@@ -500,7 +500,6 @@
         "willNotRunOnMore": "Ne s'exécutera pas sur {{instances}} +{{more}}",
         "willNotRunReason": "{{instance}} : {{reason}}",
         "runOn": "Sur :",
-        "enableEverywhere": "Confirmer active cette règle sur chaque instance.",
         "dryRunTitle": "Simuler « {{name}} » ?",
         "dryRunDescription": "qui exécute le workflow une fois sur l'instance choisie et note seulement ce qu'il ferait. Aucun torrent ne change.",
         "dryRunConfirm": "Simuler",
@@ -529,7 +528,6 @@
         "pendingLine": "{{name}} : {{waiting}}",
         "move": {
           "title": "Déplacer « {{name}} » vers Global ?",
-          "description": "Il quitte {{instance}} et s'exécute sur chaque instance. Il démarre désactivé.",
           "confirm": "Déplacer vers Global",
           "failed": "Le workflow n'a pas pu être déplacé.",
           "doneTitle": "« {{name}} » est maintenant un workflow global",
@@ -656,7 +654,6 @@
         "globalOnly": "Choisissez Global pour les workflows avec une sélection ou des conditions d’instance.",
         "mappingFailed": "Impossible d’appliquer les correspondances d’instances à ce flux de travail.",
         "invalidReference": "Référence d’instance invalide",
-        "selectionOff": "La sélection des instances est désactivée.",
         "skipped": "Ignoré selon le choix des instances",
         "unmapped": "Associations non confirmées",
         "edit": "Enregistrer de nouvelles associations désactive ce workflow."
@@ -1756,10 +1753,8 @@
         "preview": "Aperçu sur",
         "previewHint": "Instance pour l’aperçu et la simulation",
         "noTarget": "Sélectionnez une instance active pour prévisualiser ou activer ce workflow.",
-        "pickerHint": "Le workflow lui-même s'exécute sur chaque instance active où il le peut.",
         "willNotRunTitle": "Où ce workflow ne s'exécutera pas",
-        "willNotRunLine": "{{instance}} : « {{field}} » nécessite {{requires}}.",
-        "previewOn": "Instance pour l'aperçu, le test à blanc et les suggestions :"
+        "willNotRunLine": "{{instance}} : « {{field}} » nécessite {{requires}}."
       }
     },
     "orphanScan": {

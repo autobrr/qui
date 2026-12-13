@@ -506,7 +506,6 @@
         "willNotRunOnMore": "Não será executado em {{instances}} +{{more}}",
         "willNotRunReason": "{{instance}}: {{reason}}",
         "runOn": "Em:",
-        "enableEverywhere": "Ao confirmar, esta regra é ativada em todas as instâncias.",
         "dryRunTitle": "Simular \"{{name}}\"?",
         "dryRunDescription": "O qui executa o workflow uma vez na instância escolhida e só registra o que faria. Nenhum torrent muda.",
         "dryRunConfirm": "Simular",
@@ -535,7 +534,6 @@
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "Mover \"{{name}}\" para Global?",
-          "description": "Ele sai de {{instance}} e roda em todas as instâncias. Começa desativado.",
           "confirm": "Mover para Global",
           "failed": "Não foi possível mover o workflow.",
           "doneTitle": "\"{{name}}\" agora é um workflow global",
@@ -662,7 +660,6 @@
         "globalOnly": "Escolha Global para workflows com seleção ou condições de instância.",
         "mappingFailed": "Não foi possível aplicar o mapeamento de instâncias a este fluxo de trabalho.",
         "invalidReference": "Referência de instância inválida",
-        "selectionOff": "A seleção de instâncias está desativada.",
         "skipped": "Ignorado pela seleção de instâncias",
         "unmapped": "Associações não confirmadas",
         "edit": "Salvar novas associações desativa este workflow."
@@ -1762,10 +1759,8 @@
         "preview": "Prévia em",
         "previewHint": "Instância para prévia e simulação",
         "noTarget": "Selecione uma instância ativa para visualizar ou ativar este workflow.",
-        "pickerHint": "O workflow em si roda em cada instância ativa onde puder.",
         "willNotRunTitle": "Onde este workflow não será executado",
-        "willNotRunLine": "{{instance}}: \"{{field}}\" precisa de {{requires}}.",
-        "previewOn": "Instância para prévia, simulação e sugestões:"
+        "willNotRunLine": "{{instance}}: \"{{field}}\" precisa de {{requires}}."
       }
     },
     "sections": {

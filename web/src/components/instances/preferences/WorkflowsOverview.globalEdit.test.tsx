@@ -16,7 +16,6 @@ import type { Automation, AutomationActivity, AutomationRule, GlobalAutomation, 
 import { WorkflowsOverview } from "./WorkflowsOverview"
 
 const mocks = vi.hoisted(() => ({
-  selectionEnabled: false,
   risk: false,
   instances: {
     instances: [
@@ -35,7 +34,6 @@ const mocks = vi.hoisted(() => ({
   ruleReads: 0,
 }))
 
-vi.mock("@/hooks/useExperimentalFeature", () => ({ useExperimentalFeature: () => mocks.selectionEnabled }))
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
 vi.mock("@/contexts/SyncStreamContext", () => ({ useActivityStream: () => {} }))
 vi.mock("@/hooks/useTrackerCustomizations", () => ({ useTrackerCustomizations: () => mocks.trackerData }))
@@ -74,7 +72,6 @@ beforeEach(() => {
 
 afterEach(() => {
   mocks.instanceRules = []
-  mocks.selectionEnabled = false
   mocks.risk = false
   mocks.globalRules = []
   mocks.activity = []
@@ -140,7 +137,6 @@ describe("WorkflowsOverview Global editing", () => {
   })
 
   it("opens a workflow for repair when the only selected instance has been deleted", async () => {
-    mocks.selectionEnabled = true
     mocks.globalRules = [globalRule(7, "Archive", {
       enabled: false,
       instanceSelection: { mode: "only", instances: [{ key: "deleted", name: "old", missing: true }] },
@@ -155,7 +151,6 @@ describe("WorkflowsOverview Global editing", () => {
   })
 
   it.each([true, false])("uses the full sync check for enablement with an empty preview (risk %s)", async risk => {
-    mocks.selectionEnabled = true
     mocks.risk = risk
     const main = { key: "a", name: "main" }
     const both = [main, { key: "b", name: "spare" }]
@@ -175,7 +170,6 @@ describe("WorkflowsOverview Global editing", () => {
   })
 
   it("blocks enabling and manual runs for a missing conditional score reference but allows repair", async () => {
-    mocks.selectionEnabled = true
     mocks.globalRules = [globalRule(7, "Archive", {
       enabled: false,
       sortingConfig: { schemaVersion: "1", type: "score", direction: "DESC", scoreRules: [
@@ -202,7 +196,7 @@ describe("WorkflowsOverview Global editing", () => {
     const menu = await openRuleMenu("Pause all")
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Move to Global…" }))
     const dialog = await screen.findByRole("alertdialog", { name: "Move \"Pause all\" to Global?" })
-    expect(within(dialog).getByText(/leaves main/)).toBeTruthy()
+    expect(within(dialog).getByText(/starts turned off with only main selected/)).toBeTruthy()
     fireEvent.click(within(dialog).getByRole("button", { name: "Move to Global" }))
 
     const done = await screen.findByRole("alertdialog", { name: "\"Pause all (imported)\" is now a Global workflow" })

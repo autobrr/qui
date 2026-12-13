@@ -19,9 +19,7 @@ import { WorkflowDialog } from "./WorkflowDialog"
 type PreviewPage = (instanceId: number, offset: number, payload: AutomationPreviewInput, signal?: AbortSignal) => Promise<unknown>
 
 const mocks = vi.hoisted(() => ({
-  selectionEnabled: false,
   tags: (id: number) => Promise.resolve([String(id)]),
-  choiceReads: 0,
   saves: [] as AutomationInput[],
   instances: {
     instances: [
@@ -44,7 +42,6 @@ const mocks = vi.hoisted(() => ({
   dryRunActivities: {} as Record<number, AutomationActivity[]>,
 }))
 
-vi.mock("@/hooks/useExperimentalFeature", () => ({ useExperimentalFeature: () => mocks.selectionEnabled }))
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
 vi.mock("@/hooks/useInstanceMetadata", () => ({
   useInstanceMetadata: (instanceId: number) => {
@@ -66,7 +63,6 @@ vi.mock("@/lib/api", () => ({
     getTags: (id: number) => mocks.tags(id),
     getActiveTrackers: (id: number) => Promise.resolve({ [id + ".test"]: "" }),
     listGlobalInstances: () => {
-      mocks.choiceReads++
       return Promise.resolve(mocks.instances.instances.map(instance => ({ ...instance, instanceId: instance.id, key: String(instance.id) })))
     },
     updateGlobalAutomation: (id: number, payload: AutomationInput) => {
@@ -110,10 +106,9 @@ beforeEach(() => {
 
 afterEach(() => {
   Reflect.deleteProperty(Element.prototype, "scrollIntoView")
+  mocks.instances.instances.length = 2
   for (const instance of mocks.instances.instances) instance.isActive = true
-  mocks.selectionEnabled = false
   mocks.tags = id => Promise.resolve([String(id)])
-  mocks.choiceReads = 0
   mocks.saves = []
   mocks.metadataReads = []
   mocks.previews = []
@@ -154,7 +149,7 @@ function renderEditor(scope: WorkflowScope, rule: AutomationRule | null, startIn
 }
 
 async function pickOn(name: string) {
-  fireEvent.keyDown(screen.getByRole("combobox", { name: "Instance for preview, dry run and suggestions:" }), { key: "Enter" })
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Preview on" }), { key: "Enter" })
   fireEvent.keyDown(await screen.findByRole("option", { name }), { key: "Enter" })
 }
 
@@ -184,13 +179,11 @@ describe("WorkflowDialog for a Global rule", () => {
   testInstanceBuilder(mocks, pauseRule, rule => renderEditor(GLOBAL_SCOPE, rule, 1))
 
   testGlobalSelection(mocks, (instanceSelection, { enabled = false, active = true } = {}) => {
-    mocks.selectionEnabled = true
     mocks.instances.instances[0].isActive = active
     return renderEditor(GLOBAL_SCOPE, { ...pauseRule, enabled, instanceSelection }, 1)
   })
 
   it("keeps a removed instance separate from a replacement and discards a pending preview on exclusion", async () => {
-    mocks.selectionEnabled = true
     const pending = deferred<unknown>()
     mocks.previewPage = id => id === 1 ? pending.promise : Promise.resolve({ totalMatches: 1, examples: [example("Spare.Show.S01")] })
     renderEditor(GLOBAL_SCOPE, { ...unregisteredDelete, instanceSelection: { mode: "except", instances: [{ key: "old", name: "main", missing: true }] } }, 1)
@@ -227,7 +220,6 @@ describe("WorkflowDialog for a Global rule", () => {
   })
 
   it("switches the Save preview manually and dismisses it on automatic fallback", async () => {
-    mocks.selectionEnabled = true
     const editor = renderEditor(GLOBAL_SCOPE, unregisteredDelete, 1)
     await waitFor(() => expect(mocks.previews).toEqual([1]))
 
@@ -253,7 +245,7 @@ describe("WorkflowDialog for a Global rule", () => {
     renderEditor(GLOBAL_SCOPE, null, 2)
 
     expect(screen.getByRole("heading", { name: "Add Global Workflow" })).toBeTruthy()
-    expect(within(screen.getByRole("combobox", { name: "Instance for preview, dry run and suggestions:" })).getByText("spare")).toBeTruthy()
+    expect(within(screen.getByRole("combobox", { name: "Preview on" })).getByText("spare")).toBeTruthy()
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pause everywhere" } })
     fireEvent.keyDown(screen.getByText("Select an action..."), { key: "ArrowDown" })
     fireEvent.click(await screen.findByRole("option", { name: "Pause" }))
@@ -263,8 +255,7 @@ describe("WorkflowDialog for a Global rule", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create" }))
 
     await waitFor(() => expect(mocks.creates).toHaveLength(1))
-    expect(mocks.choiceReads).toBe(0)
-    expect(screen.queryByRole("combobox", { name: "Instances" })).toBeNull()
+    expect(screen.getByRole("combobox", { name: "Instances" }).textContent).toBe("All instances")
     expect(mocks.creates[0]).toMatchObject({ name: "Pause everywhere", enabled: false })
     await waitFor(() => expect(mocks.checks.length).toBeGreaterThan(0))
     expect(screen.queryByRole("list", { name: "Where this workflow won't run" })).toBeNull()
@@ -282,10 +273,11 @@ describe("WorkflowDialog for a Global rule", () => {
     const instanceOptions = await addActionOptions()
     expect(instanceOptions).toContain("Export to instance")
     expect(instanceOptions).toContain("Transfer to instance")
-    expect(screen.queryByRole("combobox", { name: "Instance for preview, dry run and suggestions:" })).toBeNull()
+    expect(screen.queryByRole("combobox", { name: "Preview on" })).toBeNull()
   })
 
   it("names the instances where the drafted rule will not run, and why", async () => {
+    mocks.instances.instances.push({ id: 3, name: "remote", isActive: true, capabilities: {} })
     mocks.check = { willNotRunOn: [
       { instanceId: 2, instanceName: "spare", field: "IS_UNREGISTERED", requires: "qBittorrent 5.1+" },
       { instanceId: 3, instanceName: "remote", field: "includeHardlinks", requires: "local filesystem access" },
@@ -298,7 +290,6 @@ describe("WorkflowDialog for a Global rule", () => {
     expect(within(list).getAllByRole("listitem").map(item => item.textContent)).toEqual([
       "spare: \"Unregistered\" needs qBittorrent 5.1+.",
       "remote: \"Include hardlinked copies\" needs local filesystem access.",
-      "archive: Excluded",
     ])
     expect(mocks.checks.at(-1)?.instanceSelection).toEqual(instanceSelection)
     expect(mocks.checks.at(-1)?.conditions.delete?.enabled).toBe(true)

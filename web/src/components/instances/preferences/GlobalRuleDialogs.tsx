@@ -38,15 +38,14 @@ interface GlobalRunInstancePickerProps {
   label?: string
   disabled?: boolean
   help?: ReactNode
-  children?: ReactNode
 }
 
-export function GlobalRunInstancePicker({ instances, value, onChange, skips = [], label, disabled, help, children }: GlobalRunInstancePickerProps) {
+export function GlobalRunInstancePicker({ instances, value, onChange, skips = [], label, disabled, help }: GlobalRunInstancePickerProps) {
   const { t } = useTranslation("instances")
   const id = useId()
   return (
-    <div className={cn("flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1", children && "lg:max-w-sm", help && "max-lg:col-span-full")}>
-      <div className={children ? "flex w-full items-center gap-2" : "contents"}>
+    <div className={cn("flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1", help && "max-lg:col-span-full")}>
+      <div className="contents">
         <Label htmlFor={id}>{label ?? t("preferences.workflowsOverview.global.runOn")}</Label>
         {help && <FieldHelp>{help}</FieldHelp>}
       </div>
@@ -65,7 +64,6 @@ export function GlobalRunInstancePicker({ instances, value, onChange, skips = []
           ))}
         </SelectContent>
       </Select>
-      {children}
     </div>
   )
 }
@@ -317,14 +315,13 @@ export function RunGlobalWorkflowNowDialog({ rule, onClose, onShowResult }: RunG
 }
 
 interface MoveToGlobalDialogProps {
-  selectionEnabled?: boolean
   rule: AutomationRule
   instanceId: number
   instances: InstanceResponse[]
   onClose: () => void
 }
 
-export function MoveToGlobalDialog({ selectionEnabled, rule, instanceId, instances, onClose }: MoveToGlobalDialogProps) {
+export function MoveToGlobalDialog({ rule, instanceId, instances, onClose }: MoveToGlobalDialogProps) {
   const { t } = useTranslation("instances")
   const queryClient = useQueryClient()
   const s = "preferences.workflowsOverview.global.move"
@@ -357,7 +354,7 @@ export function MoveToGlobalDialog({ selectionEnabled, rule, instanceId, instanc
       onOpenAutoFocus={focusCancel}
       onCloseAutoFocus={returnFocus.restore}
       title={moved ? t(`${s}.doneTitle`, { name: moved.rule.name }) : t(`${s}.title`, { name: rule.name })}
-      description={moved ? t(`${s}.turnedOff`) : t(selectionEnabled ? `${s}.sourceOnly` : `${s}.description`, { instance: instanceName(instanceId) })}
+      description={moved ? t(`${s}.turnedOff`) : t(`${s}.sourceOnly`, { instance: instanceName(instanceId) })}
       error={move.isError ? (move.error instanceof Error ? move.error.message : t(`${s}.failed`)) : undefined}
       footer={(
         <DialogActions>

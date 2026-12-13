@@ -506,7 +506,6 @@
         "willNotRunOnMore": "Won't run on {{instances}} +{{more}}",
         "willNotRunReason": "{{instance}}: {{reason}}",
         "runOn": "On:",
-        "enableEverywhere": "Confirming turns this rule on for every instance.",
         "dryRunTitle": "Dry run \"{{name}}\"?",
         "dryRunDescription": "qui runs the workflow one time on the instance you pick and only records what it would do. No torrent changes.",
         "dryRunConfirm": "Dry run",
@@ -535,7 +534,6 @@
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "Move \"{{name}}\" to Global?",
-          "description": "It leaves {{instance}} and runs on every instance. It starts turned off.",
           "confirm": "Move to Global",
           "failed": "The workflow could not move.",
           "doneTitle": "\"{{name}}\" is now a Global workflow",
@@ -662,7 +660,6 @@
         "globalOnly": "Choose Global for workflows with instance selections or conditions.",
         "mappingFailed": "Could not apply instance matches to this workflow.",
         "invalidReference": "Invalid instance reference",
-        "selectionOff": "Instance selection is off.",
         "skipped": "Skipped by instance choice",
         "unmapped": "Unconfirmed instance matches",
         "edit": "Saving turns this workflow off."
@@ -1762,10 +1759,8 @@
         "preview": "Preview on",
         "previewHint": "Instance for preview and dry run",
         "noTarget": "Select an active instance to preview or enable this workflow.",
-        "pickerHint": "The workflow itself runs on every active instance where it can.",
         "willNotRunTitle": "Where this workflow won't run",
-        "willNotRunLine": "{{instance}}: \"{{field}}\" needs {{requires}}.",
-        "previewOn": "Instance for preview, dry run and suggestions:"
+        "willNotRunLine": "{{instance}}: \"{{field}}\" needs {{requires}}."
       }
     },
     "sections": {

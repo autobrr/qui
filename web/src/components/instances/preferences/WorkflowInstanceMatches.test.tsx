@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -14,7 +14,6 @@ import type { AutomationInput, InstanceResponse } from "@/types"
 import { WorkflowImportDialog } from "./WorkflowImportDialog"
 
 const mocks = vi.hoisted(() => ({
-  on: true,
   listGlobalInstances: vi.fn(),
   checks: [] as AutomationInput[],
   creates: [] as { scope: string | number; payload: AutomationInput }[],
@@ -26,8 +25,6 @@ vi.mock("@/components/ui/json-editor", () => ({
   ),
   preloadJsonEditor: () => Promise.resolve(),
 }))
-
-vi.mock("@/hooks/useExperimentalFeature", () => ({ useExperimentalFeature: () => mocks.on }))
 
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/api")>(),
@@ -71,18 +68,12 @@ function renderDialog(instances: InstanceResponse[] = twoInstances) {
   )
 }
 
-async function pickTarget(dialog: HTMLElement, optionName: string) {
-  fireEvent.keyDown(within(dialog).getByRole("combobox", { name: "Import into" }), { key: "Enter" })
-  fireEvent.keyDown(await screen.findByRole("option", { name: optionName }), { key: "Enter" })
-}
-
 beforeEach(() => {
   Element.prototype.scrollIntoView = () => {}
 })
 
 afterEach(() => {
   Reflect.deleteProperty(Element.prototype, "scrollIntoView")
-  mocks.on = true
   mocks.listGlobalInstances.mockReset()
   mocks.checks = []
   mocks.creates = []
@@ -181,18 +172,5 @@ describe("import instance matches", () => {
     await screen.findByText("Skipped by instance choice")
     expect(screen.getByText("Restricted")).toBeTruthy()
     expect(mocks.creates).toMatchObject([{ scope: "global", payload: { name: simpleRule.name } }])
-  })
-
-  it("shows no mapping or check with the feature off and refuses restricted imports", async () => {
-    mocks.on = false
-    renderDialog()
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: JSON.stringify(restricted) } })
-    await pickTarget(screen.getByRole("dialog"), "Global")
-    expect(screen.queryByText("Match instances")).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "Import 1 workflow into Global" }))
-    await screen.findByText("Instance selection is off.")
-    expect(mocks.listGlobalInstances).not.toHaveBeenCalled()
-    expect(mocks.checks).toEqual([])
-    expect(mocks.creates).toEqual([])
   })
 })

@@ -556,7 +556,6 @@
         "willNotRunOnMore": "No s'executarà a {{instances}} +{{more}}",
         "willNotRunReason": "{{instance}}: {{reason}}",
         "runOn": "A:",
-        "enableEverywhere": "Si confirmes, aquesta regla s'activa a cada instància.",
         "dryRunTitle": "Simular \"{{name}}\"?",
         "dryRunDescription": "qui executa el workflow una vegada a la instància triada i només anota què faria. Cap torrent no canvia.",
         "dryRunConfirm": "Simula",
@@ -585,7 +584,6 @@
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "Vols moure \"{{name}}\" a Global?",
-          "description": "Surt de {{instance}} i s'executa a totes les instàncies. Comença desactivat.",
           "confirm": "Mou a Global",
           "failed": "No s'ha pogut moure el workflow.",
           "doneTitle": "\"{{name}}\" ara és un workflow global",
@@ -712,7 +710,6 @@
         "globalOnly": "Tria Global per als fluxos de treball amb selecció o condicions d’instància.",
         "mappingFailed": "No s’han pogut aplicar les correspondències d’instàncies a aquest flux de treball.",
         "invalidReference": "Referència d’instància no vàlida",
-        "selectionOff": "La selecció d’instàncies està desactivada.",
         "skipped": "Omès per la selecció d’instàncies",
         "unmapped": "Associacions sense confirmar",
         "edit": "Desar noves associacions desactiva aquest flux de treball."
@@ -1385,10 +1382,8 @@
         "preview": "Previsualitza a",
         "previewHint": "Instància per a la previsualització i la simulació",
         "noTarget": "Selecciona una instància activa per previsualitzar o activar aquest workflow.",
-        "pickerHint": "El workflow s'executa a cada instància activa on pot.",
         "willNotRunTitle": "On no s'executarà aquest workflow",
-        "willNotRunLine": "{{instance}}: «{{field}}» necessita {{requires}}.",
-        "previewOn": "Instància per a la previsualització, la prova en sec i els suggeriments:"
+        "willNotRunLine": "{{instance}}: «{{field}}» necessita {{requires}}."
       }
     },
     "reannounceOverview": {

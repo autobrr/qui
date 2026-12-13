@@ -23,7 +23,7 @@ type MovedToGlobal struct {
 	SameName []*AutomationReference `json:"sameNameRules"`
 }
 
-func (s *AutomationStore) MoveToGlobal(ctx context.Context, instanceID, id int, sourceOnly bool, check func(*Automation) error) (*MovedToGlobal, error) {
+func (s *AutomationStore) MoveToGlobal(ctx context.Context, instanceID, id int, check func(*Automation) error) (*MovedToGlobal, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -49,17 +49,16 @@ func (s *AutomationStore) MoveToGlobal(ctx context.Context, instanceID, id int, 
 	if err := check(rule); err != nil {
 		return nil, err
 	}
-	if sourceOnly {
-		var source InstanceReference
-		query := "SELECT i.selection_key, n.value FROM instances i JOIN string_pool n ON n.id = i.name_id WHERE i.id = ?"
-		if dbinterface.DialectOf(tx) == "postgres" {
-			query += " FOR SHARE OF i"
-		}
-		if err := tx.QueryRowContext(ctx, query, instanceID).Scan(&source.Key, &source.Name); err != nil {
-			return nil, err
-		}
-		rule.InstanceSelection = InstanceSelection{Mode: SelectOnly, Instances: []InstanceReference{source}}
+	var source InstanceReference
+	query := "SELECT i.selection_key, n.value FROM instances i JOIN string_pool n ON n.id = i.name_id WHERE i.id = ?"
+	if dbinterface.DialectOf(tx) == "postgres" {
+		query += " FOR SHARE OF i"
 	}
+	if err := tx.QueryRowContext(ctx, query, instanceID).Scan(&source.Key, &source.Name); err != nil {
+		return nil, err
+	}
+	rule.InstanceSelection = InstanceSelection{Mode: SelectOnly, Instances: []InstanceReference{source}}
+
 	rules, err := ruleNames(ctx, tx)
 	if err != nil {
 		return nil, err

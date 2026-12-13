@@ -75,14 +75,12 @@ const score = (condition: RuleCondition): AutomationRule["sortingConfig"] => ({
 })
 
 interface BuilderRequests extends Requests {
-  selectionEnabled: boolean
   tags: (id: number) => Promise<string[]>
   check: GlobalCheckResult
 }
 
 export function testInstanceBuilder(mocks: BuilderRequests, base: AutomationRule, render: (rule: AutomationRule) => RenderResult) {
   function edit(condition: RuleCondition, extra?: Partial<AutomationRule>) {
-    mocks.selectionEnabled = true
     return render({ ...base, conditions: { schemaVersion: "1", pause: { enabled: true, condition } }, ...extra })
   }
   function suggest(index: number) {

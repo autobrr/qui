@@ -9,7 +9,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { Automation } from "@/types"
 
 const mocks = vi.hoisted(() => ({
-  on: true,
   translation: { t: (key: string) => key, i18n: { t: (key: string) => key } },
   updateAutomation: vi.fn(),
   updateGlobalAutomation: vi.fn(),
@@ -22,7 +21,6 @@ vi.mock("react-i18next", async (importOriginal) => ({
   useTranslation: () => mocks.translation,
 }))
 vi.mock("sonner", () => ({ toast: { success: mocks.toastSuccess } }))
-vi.mock("@/hooks/useExperimentalFeature", () => ({ useExperimentalFeature: () => mocks.on }))
 vi.mock("@/lib/api", () => ({ api: mocks }))
 vi.mock("@/components/ui/json-editor", () => ({
   JsonEditor: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
@@ -35,7 +33,6 @@ import { GLOBAL_SCOPE, instanceScope } from "@/lib/workflow-scope"
 
 afterEach(() => {
   cleanup()
-  mocks.on = true
   vi.clearAllMocks()
 })
 
@@ -153,26 +150,4 @@ it("keeps local Global references when editing and requires confirmation for a r
     instanceSelection: saved.instanceSelection,
     sortingConfig: { scoreRules: [{ conditional: { condition: { instances: [{ key: "2", name: "Library" }] } } }] },
   }))
-})
-
-it("cannot strip saved Instance conditions from a running Global workflow while the feature is off", () => {
-  mocks.on = false
-  const saved = {
-    ...rule,
-    conditions: {
-      schemaVersion: "1" as const,
-      pause: { enabled: true, condition: { field: "INSTANCE" as const, operator: "EQUAL" as const, instances: [{ key: "1", name: "Cinema" }] } },
-    },
-  }
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <WorkflowJsonEditDialog scope={GLOBAL_SCOPE} rule={saved} onOpenChange={vi.fn()} />
-    </QueryClientProvider>
-  )
-  const unrestricted = { name: "Queue", conditions: { schemaVersion: "1", pause: { enabled: true } } }
-  fireEvent.change(screen.getByRole("textbox"), { target: { value: JSON.stringify(unrestricted) } })
-  fireEvent.click(screen.getByText("preferences.workflowsOverview.editJsonDialog.save"))
-  expect(screen.getByText("preferences.workflowsOverview.instanceImport.selectionOff")).toBeTruthy()
-  expect(mocks.updateGlobalAutomation).not.toHaveBeenCalled()
-  expect(mocks.listGlobalInstances).not.toHaveBeenCalled()
 })

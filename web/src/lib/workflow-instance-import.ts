@@ -23,7 +23,7 @@ export function instanceReferences(rule: AutomationInput) {
   const lists: InstanceReference[][] = []
   let globalOnly = rule.instanceSelection !== undefined
   let invalid = false
-  const pending: unknown[] = [rule.instanceSelection, rule.conditions, rule.sortingConfig]
+  const pending: unknown[] = [rule.sortingConfig, rule.conditions, rule.instanceSelection]
   while (pending.length) {
     const node = pending.pop()
     if (!node || typeof node !== "object") continue
@@ -50,7 +50,7 @@ export function instanceReferences(rule: AutomationInput) {
   return { refs, lists, globalOnly, invalid }
 }
 
-export type InstanceProblem = "globalOnly" | "invalidReference" | "mappingFailed" | "unmapped" | "selectionOff"
+export type InstanceProblem = "globalOnly" | "invalidReference" | "mappingFailed" | "unmapped"
 
 export function mapWorkflowInstances<T extends AutomationInput>(
   rule: T,
@@ -62,9 +62,8 @@ export function mapWorkflowInstances<T extends AutomationInput>(
   if (!globalOnly) return { data: rule }
   if (!global) return { problem: "globalOnly" }
   if (invalid) return { problem: "invalidReference" }
-  if (!matches) return { problem: "selectionOff" }
   if (!refs.length) return { data: rule }
-  const destinations = refs.map(ref => matches.get(matchId(ref)))
+  const destinations = refs.map(ref => matches?.get(matchId(ref)))
   if (destinations.includes("skip")) return { problem: "skipped" }
   if (destinations.includes(undefined)) return { problem: "unmapped" }
   let data: T

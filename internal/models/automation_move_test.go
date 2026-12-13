@@ -36,14 +36,14 @@ func checkMoveToGlobal(t *testing.T, db *database.DB) {
 	second := createDialectTestInstance(t, db, "Second")
 	store := models.NewAutomationStore(db)
 	taken := createExternalProgramAutomation(t, store, first, "Taken", 7)
-	_, err := store.MoveToGlobal(ctx, first, taken.ID, false, allowMove)
+	_, err := store.MoveToGlobal(ctx, first, taken.ID, allowMove)
 	require.NoError(t, err)
 	rule := createExternalProgramAutomation(t, store, first, "TAKEN", 7)
 	other := createExternalProgramAutomation(t, store, second, "taken", 7)
 	createExternalProgramAutomation(t, store, first, "Taken", 7)
 	addPendingDelete(t, db, first, rule.ID)
 
-	moved, err := store.MoveToGlobal(ctx, first, rule.ID, true, allowMove)
+	moved, err := store.MoveToGlobal(ctx, first, rule.ID, allowMove)
 	require.NoError(t, err)
 
 	require.Equal(t, rule.ID, moved.Rule.ID)
@@ -70,7 +70,7 @@ func TestMoveToGlobalLeavesTheRuleAsItWasWhenItFailsHalfway(t *testing.T) {
 	_, err := db.ExecContext(ctx, `CREATE TRIGGER refuse_pending_delete_removal BEFORE DELETE ON automation_pending_deletes BEGIN SELECT RAISE(ABORT, 'refused'); END`)
 	require.NoError(t, err)
 
-	_, err = store.MoveToGlobal(ctx, instance, rule.ID, true, allowMove)
+	_, err = store.MoveToGlobal(ctx, instance, rule.ID, allowMove)
 	require.ErrorContains(t, err, "refused")
 
 	after, err := store.Get(ctx, models.InstanceRuleOwner(instance), rule.ID)
@@ -92,7 +92,7 @@ func TestMoveToGlobalChecksTheSortingSettings(t *testing.T) {
 	require.NoError(t, err)
 
 	var checked *models.SortingConfig
-	_, err = store.MoveToGlobal(ctx, instance, rule.ID, true, func(moving *models.Automation) error {
+	_, err = store.MoveToGlobal(ctx, instance, rule.ID, func(moving *models.Automation) error {
 		checked = moving.SortingConfig
 		return nil
 	})

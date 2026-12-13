@@ -505,7 +505,6 @@
         "willNotRunOnMore": "不會在 {{instances}} +{{more}} 上執行",
         "willNotRunReason": "{{instance}}：{{reason}}",
         "runOn": "在：",
-        "enableEverywhere": "確認後，此規則會在每個執行個體上開啟。",
         "dryRunTitle": "試執行「{{name}}」？",
         "dryRunDescription": "qui 會在你選擇的執行個體上執行一次工作流程，只記錄它會做什麼。不會變更任何種子。",
         "dryRunConfirm": "試執行",
@@ -534,7 +533,6 @@
         "pendingLine": "{{name}}：{{waiting}}",
         "move": {
           "title": "將「{{name}}」移至全域？",
-          "description": "它會離開 {{instance}}，並在每個實例上執行。它以關閉狀態開始。",
           "confirm": "移至全域",
           "failed": "無法移動工作流程。",
           "doneTitle": "「{{name}}」現在是全域工作流程",
@@ -640,7 +638,6 @@
         "globalOnly": "含有實例選擇或條件的工作流程請選擇全域。",
         "mappingFailed": "無法將執行個體配對結果套用至此工作流程。",
         "invalidReference": "無效的實例參照",
-        "selectionOff": "執行個體選擇已關閉。",
         "skipped": "已依執行個體選擇略過",
         "unmapped": "尚未確認實例對應",
         "edit": "儲存新的對應將停用此工作流程。"
@@ -1716,10 +1713,8 @@
         "preview": "預覽實例",
         "previewHint": "用於預覽與試執行的實例",
         "noTarget": "請選取一個作用中的實例來預覽或啟用此工作流程。",
-        "pickerHint": "工作流本身會在每個可執行的使用中實例上執行。",
         "willNotRunTitle": "此工作流程不會執行的位置",
-        "willNotRunLine": "{{instance}}：「{{field}}」需要 {{requires}}。",
-        "previewOn": "用於預覽、試執行和建議的實例："
+        "willNotRunLine": "{{instance}}：「{{field}}」需要 {{requires}}。"
       }
     },
     "sections": {

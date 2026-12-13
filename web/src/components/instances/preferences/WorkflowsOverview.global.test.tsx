@@ -17,7 +17,6 @@ import type { AutomationInput, AutomationPreviewInput, AutomationPreviewResult, 
 import { WorkflowsOverview } from "./WorkflowsOverview"
 
 const mocks = vi.hoisted(() => ({
-  selectionEnabled: false,
   instances: {
     instances: [
       { id: 1, name: "main", isActive: true },
@@ -35,7 +34,6 @@ const mocks = vi.hoisted(() => ({
   dryRunGate: Promise.resolve(),
 }))
 
-vi.mock("@/hooks/useExperimentalFeature", () => ({ useExperimentalFeature: () => mocks.selectionEnabled }))
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, search, children }: { to: string; search?: Record<string, string>; children: ReactNode }) => (
@@ -84,7 +82,6 @@ beforeEach(() => {
 afterEach(() => {
   Reflect.deleteProperty(Element.prototype, "scrollIntoView")
   mocks.instances.instances = mocks.instances.instances.slice(0, 2)
-  mocks.selectionEnabled = false
   mocks.globalRules = []
   mocks.previews = []
   mocks.preview = null
@@ -170,7 +167,6 @@ describe("WorkflowsOverview Global row", () => {
   })
 
   it("summarizes exclusions separately and omits excluded targets from enablement and Dry run", async () => {
-    mocks.selectionEnabled = true
     mocks.globalRules = [{
       ...deleteRule,
       instanceSelection: { mode: "except", instances: [{ key: "a", name: "main" }] },

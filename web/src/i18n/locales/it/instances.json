@@ -506,7 +506,6 @@
         "willNotRunOnMore": "Non verrà eseguito su {{instances}} +{{more}}",
         "willNotRunReason": "{{instance}}: {{reason}}",
         "runOn": "Su:",
-        "enableEverywhere": "Confermando, la regola si attiva su ogni istanza.",
         "dryRunTitle": "Simulare \"{{name}}\"?",
         "dryRunDescription": "qui esegue il workflow una volta sull'istanza scelta e registra solo cosa farebbe. Nessun torrent cambia.",
         "dryRunConfirm": "Simula",
@@ -535,7 +534,6 @@
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "Spostare \"{{name}}\" in Globale?",
-          "description": "Lascia {{instance}} e viene eseguito su ogni istanza. Parte disattivato.",
           "confirm": "Sposta in Globale",
           "failed": "Impossibile spostare il workflow.",
           "doneTitle": "\"{{name}}\" ora è un workflow globale",
@@ -662,7 +660,6 @@
         "globalOnly": "Scegli Globale per i workflow con selezioni o condizioni sulle istanze.",
         "mappingFailed": "Impossibile applicare le corrispondenze delle istanze a questo flusso di lavoro.",
         "invalidReference": "Riferimento a istanza non valido",
-        "selectionOff": "La selezione delle istanze è disattivata.",
         "skipped": "Ignorato in base alla scelta delle istanze",
         "unmapped": "Abbinamenti non confermati",
         "edit": "Salvare nuovi abbinamenti disattiva questo workflow."
@@ -1762,10 +1759,8 @@
         "preview": "Anteprima su",
         "previewHint": "Istanza per anteprima e simulazione",
         "noTarget": "Seleziona un’istanza attiva per visualizzare l’anteprima o attivare il workflow.",
-        "pickerHint": "Il workflow in sé viene eseguito su ogni istanza attiva dove può.",
         "willNotRunTitle": "Dove questo workflow non verrà eseguito",
-        "willNotRunLine": "{{instance}}: \"{{field}}\" richiede {{requires}}.",
-        "previewOn": "Istanza per anteprima, prova a vuoto e suggerimenti:"
+        "willNotRunLine": "{{instance}}: \"{{field}}\" richiede {{requires}}."
       }
     },
     "sections": {

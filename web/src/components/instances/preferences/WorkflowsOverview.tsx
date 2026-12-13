@@ -33,7 +33,6 @@ import { useClientSetting, useClientSettingsSettled } from "@/lib/client-setting
 import { useIncognito } from "@/lib/incognito"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { previewRowCount } from "@/lib/delete-wait"
-import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
 import { useWorkflowPreview } from "@/hooks/useWorkflowPreview"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
 import { formatSpeedWithUnit } from "@/lib/speedUnits"
@@ -310,7 +309,6 @@ function parseExpanded(raw: string): string[] | null {
 const EXPANDED_SETTING = { defaultValue: null, parse: parseExpanded }
 
 export function WorkflowsOverview() {
-  const selectionEnabled = useExperimentalFeature("globalRuleInstances")
   const summary = useSelectionSummary()
   const { t } = useTranslation("instances")
   const { instances } = useInstances()
@@ -549,11 +547,11 @@ export function WorkflowsOverview() {
     return conditionUsesField(rule.conditions?.delete?.condition, "FREE_SPACE")
   }
 
-  const tagCheck = useTagRemovalCheck(selectionEnabled && enableConfirm?.scope.kind === "global"
+  const tagCheck = useTagRemovalCheck(enableConfirm?.scope.kind === "global"
     ? { ...toRuleInput(enableConfirm.rule), instanceSelection: enableConfirm.rule.instanceSelection, enabled: true }
     : undefined)
   const enableNote = enableConfirm?.scope.kind === "global"
-    ? selectionEnabled ? summary(enableConfirm.rule.instanceSelection) : t("preferences.workflowsOverview.global.enableEverywhere")
+    ? summary(enableConfirm.rule.instanceSelection)
     : t("preferences.workflowsOverview.enableRuleImmediately")
 
   const confirmEnableRule = () => {
@@ -662,7 +660,7 @@ export function WorkflowsOverview() {
     )
   }
 
-  if (instances.length === 0 && (!selectionEnabled || !globalRulesQuery.data?.length)) {
+  if (instances.length === 0 && !globalRulesQuery.data?.length) {
     return (
       <Card>
         <CardHeader>
@@ -720,7 +718,6 @@ export function WorkflowsOverview() {
           className="border-t"
         >
           <GlobalWorkflowsItem
-            selectionEnabled={selectionEnabled}
             instances={activeInstances}
             togglingIds={togglingIds}
             runningIds={runningIds}
@@ -1378,7 +1375,6 @@ export function WorkflowsOverview() {
 
       {moveToGlobal && (
         <MoveToGlobalDialog
-          selectionEnabled={selectionEnabled}
           rule={moveToGlobal.rule}
           instanceId={moveToGlobal.instanceId}
           instances={instances}

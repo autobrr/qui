@@ -64,7 +64,7 @@ function selectTab(dialog: ReturnType<typeof within>, name: string) {
 
 export function testWorkflowConfirmation(confirm: "Save Rule" | "Enable Rule", open: Open) {
   const pendingLabel = confirm === "Enable Rule" ? "Enable without preview" : "Save without preview"
-  const hint = confirm === "Enable Rule" ? /turns this rule on for every instance/ : /save without waiting for the preview/
+  const hint = confirm === "Enable Rule" ? /^All instances$/ : /save without waiting for the preview/
 
   it("keeps the displayed preview for paging and CSV after either switch fails", async () => {
     const download = captureDownload()

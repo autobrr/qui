@@ -35,6 +35,7 @@ The query builder supports complex nested conditions with AND/OR groups. Drag co
 
 | Field | Description |
 | --- | --- |
+| Instance | Active instance evaluating the workflow (Global workflows only, see [Global rules](#global-rules)) |
 | Name | Torrent display name (supports cross-category operators) |
 | Hash | Info hash |
 | Infohash v1 | BitTorrent v1 info hash |
@@ -270,6 +271,8 @@ A **between** range includes both ends. The one exception is a range that wraps 
 
 **State:** is, is not
 
+**Instance** supports **is** and **is not** in Global workflows.
+
 **Cross-Category (Name field only):**
 
 - `EXISTS_IN`: exact name match in the target category
@@ -412,6 +415,8 @@ Score-based priority ranks torrents by combined factors. You define **Score Rule
 Available score rule types:
 - **Field Multiplier**: Extracts a numeric value from the torrent (such as `Size` or `Time Active`), multiplies it by a configured multiplier, and adds the result to the score.
 - **Conditional**: Evaluates a standard query condition (see [Query builder](#query-builder)). If the condition is true, qui adds a static value to the score.
+
+In a Global workflow, a **Conditional** score rule can also test **Instance** to give torrents different priority scores on different instances.
 
 qui processes torrents by their final score. The **Live impact preview** shows the computed scores.
 
@@ -1385,11 +1390,37 @@ qui groups torrents by action value and sends them to qBittorrent in batches of 
 
 ## Global rules
 
-A Global workflow belongs to no instance. It runs on every active instance, including instances you add later, together with each instance's own workflows. One edit reaches every instance.
+Open **Global** at the top of the Workflows card. Each workflow shows which instances it covers. Select **Add Global workflow** to create one.
 
-The Workflows card has a **Global** row at the top, above the instance rows. It shows how many Global workflows are turned on. Click it to open the list, and click **Add Global workflow** to add one.
+Choose where the workflow runs under **Instances**. qui skips inactive instances and checks compatibility on each included instance.
 
-A Global workflow has one value for each path and setting on every instance. There are no per-instance overrides, and you cannot pick which instances it covers. Instances that are turned off in qui are skipped.
+| Selection | Where the workflow runs | When you add an instance |
+| --- | --- | --- |
+| **All instances** | Every instance. This is the default for new workflows and existing workflows without a selection. | It joins automatically. |
+| **Only selected** | Only the instances you select. An empty list covers none. | Select it to include it. |
+| **All except selected** | Every instance except those you select. | It joins automatically. |
+
+All included instances share the tracker pattern, schedule and actions. Use separate workflows if the actions or schedules differ.
+
+### Match different categories by instance
+
+Use **Instance** in a condition group to test where qui is evaluating a torrent. Choose **is** or **is not** and select one or more instances. You can also use **Instance** in a conditional score to give the same torrent different priorities on different instances.
+
+For example, set **Seedout** to **Only selected** and select A, B and C. Set **Run every** to **2 hours**. Require **Tags contains** `noHL` and an **OR** group with these three branches. Within each branch, combine **Instance** and **Category** with **AND**.
+
+| Instance | Category equals any of |
+| --- | --- |
+| A | `movies`, `movies4k` or `cross-seed-link` |
+| B | `films` or `films4k` |
+| C | `cinema` |
+
+Suggestions come from the instances that can match the group. In the B branch, qui suggests categories from B even when you preview A. Shared suggestions list their sources.
+
+Add the `Seedout` tag in **Full sync** mode and set a 28-day seeding time limit (40,320 minutes). Both actions use the same conditions.
+
+- A matching torrent gets the tag and the limit.
+- A torrent in `movies` on B fails the category test. Within the tracker pattern, Full sync removes `Seedout` if present. The torrent keeps its previous limit.
+- D is outside the selection. qui skips D before testing any torrents, so both tags and limits stay untouched.
 
 The menu of a Global workflow has **Run dry-run now**, **Run now**, **Duplicate**, **Edit as JSON**, **Copy as JSON**, and **Delete**. It has no **Copy to...** and no **Move to Global**.
 
@@ -1402,45 +1433,53 @@ An instance workflow beats a Global workflow for every action:
 - A delete by any workflow still wins over every other action, Global or not.
 - Global workflows keep their own order among themselves, and instance workflows keep theirs.
 
-A Global workflow runs on its own interval on each instance, and a run includes only the workflows that are due. When only the Global workflow is due in a run, its value applies until the instance workflow is due again.
+A Global workflow runs on its own interval on each included instance, and a run includes only the workflows that are due. When only the Global workflow is due in a run, its value applies until the instance workflow is due again.
 
 ### Limits and instance compatibility
 
 A Global workflow cannot use **Export to Instance** or **Transfer to Instance**, because both name one instance. The editor does not offer them, and qui refuses to save a Global workflow with either one turned on.
 
-A Global workflow still saves when a condition or action needs something an instance lacks: a newer qBittorrent, local filesystem access, a delete with hardlinked files included (`includeHardlinks`), or a free space source that reads a path or an allowance. The editor and a warning badge on the row ("Won't run on" and the instances) name those instances and why. On each of those instances, the run skips the workflow and writes a skip line with the reason in that instance's Recent Activity.
+When a Global workflow uses **Instance**, every path that can trigger **Delete** must also test a torrent field. This includes nested and negated groups. For example, `Instance is A AND Ratio > 2` qualifies, but `Instance is A OR Ratio > 2` lets every torrent on A through. Free space, system fields and score conditions cannot supply the required torrent check.
+
+A Global workflow can still save when an included instance lacks a required feature. Examples include a newer qBittorrent version, local filesystem access, hardlinked deletes (`includeHardlinks`) or a path or allowance free space source. The editor and the **Won't run on** badge list incompatible instances and explain why. qui skips the workflow there and records the reason in Recent Activity.
+
+Renaming an instance keeps its references. If you delete it, a new instance with the same name gets a different key.
+
+- A missing selection entry stays visible under its last name. Remove or replace it in **Instances**. Other included instances keep running the workflow.
+- A missing **Instance** condition blocks the whole workflow, even in a negated group or a conditional score. You can still edit or disable it. Remove or replace the missing reference before you run it again.
 
 ### Preview, dry run, and Run now
 
-- Preview and dry run in the editor run on one instance that you pick in the **On:** picker.
-- Turning a Global workflow on shows the usual confirmation with a preview on the instance in the **On:** picker.
-- **Run dry-run now** in the menu also asks for the instance.
-- **Run now** runs the workflow once on every active instance, also when it is turned off, and then lists each instance as **Ran**, **Busy** (a run was already going on that instance), **Failed** with the reason, or **Skipped**.
+- **Preview on** and **Run dry-run now** offer only included active instances. Changing the preview leaves the selection and conditions intact. If none are available, you can still edit the workflow.
+- When you enable a workflow, qui previews it on one included instance. A warning names included instances where no branch can match and Full sync can remove tags. An empty preview alone does not trigger this warning.
+- **Run now** runs the workflow once on each included active instance, even when the workflow is turned off. Results show **Ran**, **Busy**, **Failed**, **Skipped** or **Excluded**.
 
 ### Activity and notifications
 
 A Global workflow has no Recent Activity of its own. What it did shows in the Recent Activity of the instance where it acted, with `(Global)` after its name. Notifications from a Global workflow also name the instance where it acted, and add `(Global)` to the workflow name.
 
-Pending deletes of a Global delete workflow show on each instance under "Global workflows waiting to delete torrents here:". The unregistered wait is kept per instance, so the same torrent on two instances waits separately on each.
+Pending deletes appear on each instance. Excluding an instance clears only this workflow's pending deletes there. qui keeps the **Unregistered** wait for each torrent separately on each instance.
 
 ### Move an instance workflow to Global
 
-**Move to Global** in the menu of an instance workflow turns it into a Global workflow. It keeps its settings, starts turned off, and goes to the end of the Global list.
+**Move to Global** keeps the workflow's settings and puts it last in the Global list. It starts turned off with **Only selected** set to its source instance.
 
 - If Global already has a workflow with that name (case does not matter), the moved workflow gets `(imported)`, then `(imported 2)`, and so on.
 - Its pending deletes on its old instance are dropped, as when you turn a workflow off.
-- Workflows with the same name on other instances stay; after the move, qui lists them so you can delete the copies the Global workflow replaces.
+- Workflows with the same name on other instances stay. After the move, qui lists them so you can delete the copies that the Global workflow replaces.
 
-Turn the moved workflow on in the **Global** row when you are ready.
+Open the moved workflow in the **Global** row to include more instances. Turn it on when you are ready.
 
 ## Rules as JSON
 
 A rule can move as JSON. The workflow menu has two JSON entries, and **Import** and **Export** sit in the header of the Workflows card:
 
 - **Copy as JSON** copies the rule to the clipboard.
-- **Edit as JSON** opens the rule's JSON in an editor. Save updates the rule in place. The rule keeps its enabled state and its position in the list.
+- **Edit as JSON** updates the rule in place. It keeps its position and enabled state unless you add new instance references. In that case, confirm the matches and save the workflow turned off.
 
-The JSON carries the name, the tracker fields, the conditions, the sorting config, the free space source, the interval, dry-run, and notify. It does not carry the id, the instance id, the enabled state, or the sort order. The export omits `intervalSeconds` at the default 15 minutes, `dryRun` when off, and `notify` when on; when you remove one of these keys, the rule goes back to that default.
+The JSON carries the name, tracker fields, conditions, sorting config, free space source, interval, dry-run and notify. It omits the rule ID, instance ID, enabled state and sort order. Export omits `intervalSeconds` at the default 15 minutes, `dryRun` when off and `notify` when on. Removing one of these keys restores its default.
+
+For Global workflows, exports include restricted `instanceSelection` settings and any **Instance** conditions. References carry the instance key and name. To cover all instances explicitly, set `instanceSelection` to `{"mode":"all"}`.
 
 The editor highlights the JSON and underlines syntax errors as you type. Save runs the same checks as Import. When qui rejects the JSON, the editor stays open with your text.
 
@@ -1474,7 +1513,7 @@ You can pass workflows as files, pasted JSON, or both in one import:
 
 Each file or paste can be one workflow, a list of workflows, or a Rule file (an object with `quiWorkflows`). Anything else is one failed line. A list item that is not a workflow fails on its own line, and the other items still import.
 
-Plain workflows and lists go to one target that you pick under **Import into**: Global or an instance. **Import into** appears once you add a valid workflow. With one instance, it starts on that instance; otherwise you pick a target before you can import. When workflows target Global, the dialog also lists any active instances where they will not run.
+Plain workflows and lists go to one target that you pick under **Import into**, either Global or an instance. **Import into** appears once you add a valid workflow. With one instance, it starts on that instance. Otherwise you pick a target before you can import. When workflows target Global, the dialog also lists any included active instances where they will not run.
 
 A Rule file shows one row per part under **Where each part goes**:
 
@@ -1483,6 +1522,12 @@ A Rule file shows one row per part under **Where each part goes**:
 - The `global` part starts on Global.
 - You can send any part to any target, for example the part of your old "main" to your new "seedbox".
 - **Skip** is offered only for parts of a Rule file.
+
+Choose **Global** for workflows with an instance selection or an **Instance** condition, including conditions in scores. If you choose an individual instance, these workflows fail and other valid workflows can still import.
+
+For files and pasted JSON, **Match instances** shows the local destination for each referenced instance. qui suggests unique name matches without regard to case. Choose a destination for missing or ambiguous names, or select **Skip affected workflows**. If several references in a list point to one destination, qui keeps it once.
+
+Select **Confirm instance matches** even when you accept all suggestions. Changing a match clears the confirmation. Imported workflows start turned off. Older files without instance references need no confirmation and keep their original coverage.
 
 Before saving, Import changes each workflow as follows:
 
@@ -1511,7 +1556,7 @@ The file is a Rule file (one JSON object):
 - `instances` holds one part per ticked instance, with its `name` and its `workflows`.
 - Workflows keep their order within each part.
 
-Each workflow inside is the same JSON that **Copy as JSON** copies for one workflow. The file holds no workflow or instance IDs of its own. Instance and program IDs inside actions stay as they are; Import turns those actions off. **Copy as JSON** in the menu of one workflow still copies that one workflow as plain JSON.
+Each workflow inside is the same JSON that **Copy as JSON** copies for one workflow. The file holds no workflow or instance IDs of its own. For Global workflows, any restricted `instanceSelection` and any **Instance** conditions keep each referenced instance's key and name so Import can suggest local matches. Instance and program IDs inside actions stay as they are, and Import turns those actions off. Older files without `instanceSelection` or **Instance** conditions keep working unchanged. **Copy as JSON** in the menu of one workflow still copies that one workflow as plain JSON.
 
 ```json
 {

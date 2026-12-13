@@ -506,7 +506,6 @@
         "willNotRunOnMore": "Läuft nicht auf {{instances}} +{{more}}",
         "willNotRunReason": "{{instance}}: {{reason}}",
         "runOn": "Auf:",
-        "enableEverywhere": "Mit der Bestätigung wird diese Regel auf jeder Instanz eingeschaltet.",
         "dryRunTitle": "Testlauf für \"{{name}}\"?",
         "dryRunDescription": "qui führt den Workflow einmal auf der gewählten Instanz aus und hält nur fest, was er tun würde. Kein Torrent wird geändert.",
         "dryRunConfirm": "Testlauf",
@@ -535,7 +534,6 @@
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "„{{name}}“ nach Global verschieben?",
-          "description": "Er verlässt {{instance}} und läuft auf jeder Instanz. Er startet ausgeschaltet.",
           "confirm": "Nach Global verschieben",
           "failed": "Der Workflow konnte nicht verschoben werden.",
           "doneTitle": "„{{name}}“ ist jetzt ein globaler Workflow",
@@ -662,7 +660,6 @@
         "globalOnly": "Wähle Global für Workflows mit Instanzauswahl oder Instanzbedingungen.",
         "mappingFailed": "Die Instanzzuordnung konnte nicht auf diesen Workflow angewendet werden.",
         "invalidReference": "Ungültiger Instanzverweis",
-        "selectionOff": "Die Instanzauswahl ist deaktiviert.",
         "skipped": "Aufgrund der Instanzauswahl übersprungen",
         "unmapped": "Instanzzuordnung nicht bestätigt",
         "edit": "Beim Speichern neuer Zuordnungen wird dieser Workflow deaktiviert."
@@ -1762,10 +1759,8 @@
         "preview": "Vorschau auf",
         "previewHint": "Instanz für Vorschau und Testlauf",
         "noTarget": "Wähle für die Vorschau oder zum Aktivieren des Workflows eine aktive Instanz aus.",
-        "pickerHint": "Der Workflow selbst läuft auf jeder aktiven Instanz, auf der er kann.",
         "willNotRunTitle": "Wo dieser Workflow nicht läuft",
-        "willNotRunLine": "{{instance}}: „{{field}}“ braucht {{requires}}.",
-        "previewOn": "Instanz für Vorschau, Testlauf und Vorschläge:"
+        "willNotRunLine": "{{instance}}: „{{field}}“ braucht {{requires}}."
       }
     },
     "sections": {

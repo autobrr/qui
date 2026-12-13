@@ -246,7 +246,7 @@ function RulePreview({
   return (
     <div className={cn(
       "rounded-lg border bg-muted/40 p-3 grid grid-cols-[auto_auto_minmax(0,1fr)_auto] @xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2",
-      !rule.enabled && !coverage && "opacity-60"
+      !rule.enabled && "opacity-60"
     )}>
       {dragHandle ?? <div className="h-7 w-7" />}
       <Switch
@@ -262,11 +262,11 @@ function RulePreview({
       <div className={cn("min-w-0", coverage && "@max-sm:col-span-2")}>
         <TruncatedText wrap={Boolean(coverage)} className={cn(
           "text-sm font-medium block cursor-default wrap-anywhere",
-          !rule.enabled && "text-muted-foreground"
+          !rule.enabled && !coverage && "text-muted-foreground"
         )}>
           {rule.name}
         </TruncatedText>
-        {coverage && <p className="text-xs text-muted-foreground wrap-anywhere">{coverage}</p>}
+        {coverage && <p className={cn("text-xs wrap-anywhere", rule.enabled && "text-muted-foreground")}>{coverage}</p>}
         {missing && <p className="text-xs text-destructive wrap-anywhere">{missing}</p>}
       </div>
       <div className={cn(

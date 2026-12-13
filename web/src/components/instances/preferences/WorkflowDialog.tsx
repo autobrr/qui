@@ -633,7 +633,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const isGlobal = scope.kind === "global"
   const { instances, isLoading: instancesLoading, error: instancesError, refetch: refetchInstances } = useInstances()
   const [formState, setFormState] = useState<FormState>({ ...emptyFormState, instanceSelection: rule?.instanceSelection })
-  const { selectionEnabled, choices, previewInstances, emptySelection, instanceScope } = useGlobalInstanceSelection(open, isGlobal, instances, formState.instanceSelection)
+  const { choices, previewInstances, emptySelection, instanceScope } = useGlobalInstanceSelection(open, isGlobal, instances, formState.instanceSelection)
   const [pickedInstanceId, setPickedInstanceId] = useState<number | null>(null)
   const preferred = pickedInstanceId ?? startInstanceId
   const instanceId = scope.kind === "instance" ? scope.instanceId
@@ -1830,7 +1830,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     latestDryRunError !== null ||
     latestDryRunStartedAt !== null
 
-  const tagCheck = useTagRemovalCheck(selectionEnabled ? previewTarget?.rule : undefined)
+  const tagCheck = useTagRemovalCheck(isGlobal ? previewTarget?.rule : undefined)
   const draftPayload = useMemo(() => {
     if (!open || !isGlobal) return null
     try {
@@ -1840,13 +1840,13 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     }
   }, [buildPayload, formState, isGlobal, open])
 
-  const instanceNodes = useMemo(() => selectionEnabled && draftPayload ? ruleInstanceConditions(draftPayload) : [], [selectionEnabled, draftPayload])
+  const instanceNodes = useMemo(() => isGlobal && draftPayload ? ruleInstanceConditions(draftPayload) : [], [isGlobal, draftPayload])
   const missing = missingReferences(instanceNodes, choices.data)
   const unresolved = missing.length > 0 || (instanceNodes.length > 0 && !choices.data)
   const emptyCondition = instanceNodes.some(node => !node.instances?.length)
   const unsafeDelete = instanceNodes.length > 0 && formState.deleteEnabled && formState.actionCondition && canDeleteWithoutTorrent(formState.actionCondition)
   const blocked = unresolved || emptyCondition || !!unsafeDelete
-  const savedMissing = selectionEnabled && rule && missingReferences(ruleInstanceConditions(rule), choices.data).length > 0
+  const savedMissing = isGlobal && rule && missingReferences(ruleInstanceConditions(rule), choices.data).length > 0
   const livePreviewBlocker = blocked || (formState.deleteEnabled && !formState.actionCondition) ? "condition"
     : formState.categoryEnabled && formState.exprCategory === undefined ? "category"
       : !formState.applyToAllTrackers && normalizeTrackerDomains(formState.trackerDomains).length === 0 ? "tracker"
@@ -2038,10 +2038,10 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     onSuccess: (saved) => {
       toast.success(t("preferences.workflowDialog.toast.workflowSaved", { action: rule ? "updated" : "created" }))
       onOpenChange(false)
-      if (!selectionEnabled) {
+      if (!isGlobal) {
         queryClient.setQueryData<AutomationRule[]>(rulesQueryKey(scope), rules => rules && (rules.some(row => row.id === saved.id)
           ? rules.map(row => row.id === saved.id ? { ...row, ...saved } : row)
-          : isGlobal ? rules : [...rules, saved]))
+          : [...rules, saved]))
       }
       invalidateRules(queryClient, scope)
       onSuccess?.()
@@ -2213,14 +2213,13 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const globalPicker = (
     <GlobalDraftInstancePicker
       showReasons
-      selectionEnabled={selectionEnabled}
       draft={globalDraft}
       instances={previewInstances}
       value={instanceId}
       onChange={pickInstance}
-      label={selectionEnabled ? t("preferences.workflowDialog.global.preview") : t("preferences.workflowDialog.global.previewOn")}
+      label={t("preferences.workflowDialog.global.preview")}
       disabled={noTarget}
-      help={t(selectionEnabled ? "preferences.workflowDialog.global.previewHint" : "preferences.workflowDialog.global.pickerHint")}
+      help={t("preferences.workflowDialog.global.previewHint")}
     />
   )
 
@@ -2277,8 +2276,8 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
         <div ref={dropdownContainerRef} className="fixed inset-0 pointer-events-none overflow-visible" style={{ zIndex: 100 }} />
         <form id={formId} onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-3 sm:pr-1">
-            <div className={cn("grid gap-3 sm:items-end sm:grid-cols-[1fr_auto_auto]", isGlobal && "lg:grid-cols-[1fr_auto_auto_auto]", selectionEnabled && "max-sm:grid-cols-2")}>
-              <div className={cn("space-y-1.5", selectionEnabled && "max-sm:col-span-full")}>
+            <div className={cn("grid gap-3 sm:items-end sm:grid-cols-[1fr_auto_auto]", isGlobal && "lg:grid-cols-[1fr_auto_auto_auto]", isGlobal && "max-sm:grid-cols-2")}>
+              <div className={cn("space-y-1.5", isGlobal && "max-sm:col-span-full")}>
                 <Label htmlFor="rule-name">{t("preferences.workflowDialog.nameLabel")}</Label>
                 <Input
                   value={formState.name}
@@ -2314,7 +2313,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
               {isGlobal && globalPicker}
             </div>
 
-            {selectionEnabled && (
+            {isGlobal && (
               <div className="space-y-3 rounded-md border p-3">
                 {choices.isError ? <SectionError queries={[choices]} /> : choices.data ? (
                   <GlobalInstanceSelection
@@ -4570,7 +4569,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
         showPreviewViewToggle={isDeleteRule && deleteUsesFreeSpace}
         showScore={formState.sortingType === "score"}
         instancePicker={isGlobal ? (
-          <GlobalDraftInstancePicker selectionEnabled={selectionEnabled} draft={globalDraft} instances={previewInstances} value={instanceId} onChange={changePreviewInstance} />
+          <GlobalDraftInstancePicker draft={globalDraft} instances={previewInstances} value={instanceId} onChange={changePreviewInstance} />
         ) : undefined}
       />
 

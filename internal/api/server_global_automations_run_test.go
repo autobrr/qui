@@ -57,7 +57,7 @@ func TestGlobalRulesReorder(t *testing.T) {
 }
 
 func TestMoveToGlobal(t *testing.T) {
-	rig := newSelectionRig(t, true)
+	rig := newSelectionRig(t)
 	first, second := rig.addInstance(t, "first"), rig.addInstance(t, "second")
 	key := rig.key(t, models.AllPermissions()...)
 	pause := `"pause":{"enabled":true,"condition":{"field":"RATIO","operator":"GREATER_THAN","value":"1"}}`
@@ -110,16 +110,6 @@ func TestMoveToGlobal(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, status, answer)
 		require.JSONEq(t, `{"error":"A Global rule cannot group by hardlink signature yet, because it needs local filesystem access on every instance"}`, answer)
 	})
-}
-
-func TestMoveToGlobalWithoutInstanceSelection(t *testing.T) {
-	rig := newSelectionRig(t, false)
-	first := rig.addInstance(t, "first")
-	key := rig.key(t, models.AllPermissions()...)
-	id := rig.createRule(t, "/api/instances/"+strconv.Itoa(first)+"/automations", key, globalRule("Pause", `"pause":{"enabled":true}`))
-	status, body := rig.sendBody(t, http.MethodPost, globalRules+"/move", key, nil, `{"instanceId":`+strconv.Itoa(first)+`,"ruleId":`+strconv.Itoa(id)+`}`)
-	require.Equal(t, http.StatusOK, status, body)
-	require.Empty(t, jsonField(t, jsonField(t, body, "rule"), "instanceSelection"))
 }
 
 func jsonField(t *testing.T, body, key string) string {

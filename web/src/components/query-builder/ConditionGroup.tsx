@@ -221,13 +221,14 @@ export function ConditionGroup({
             {condition.operator === "AND" ? t("queryBuilder.switchToOr") : t("queryBuilder.switchToAnd")}
           </TooltipContent>
         </Tooltip>
-        <span className="text-xs text-muted-foreground">
+        <span className={cn("text-xs text-muted-foreground", (instanceScope || condition.negate) && "min-w-0 max-sm:flex-1 wrap-anywhere")}>
           {condition.negate ? t("queryBuilder.conditionNegated") : condition.operator === "AND" ? t("queryBuilder.allConditionsMustMatch") : t("queryBuilder.anyConditionMustMatch")}
         </span>
 
         {(instanceScope || condition.negate) && (
           <label className="flex items-center gap-1.5 text-xs">
             <Checkbox
+              className="border-muted-foreground"
               checked={!!condition.negate}
               onCheckedChange={negate => onChange({ ...condition, negate: negate === true })}
             />

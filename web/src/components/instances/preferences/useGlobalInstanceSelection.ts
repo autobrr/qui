@@ -5,7 +5,6 @@
 
 import { instanceConditions } from "@/components/query-builder/instance-conditions"
 import { getRuleTagActions } from "@/lib/workflow-utils"
-import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
 import { api } from "@/lib/api"
 import type { AutomationInput, InstanceResponse, InstanceSelection } from "@/types"
 import { useQuery } from "@tanstack/react-query"
@@ -30,28 +29,27 @@ export function useSelectionSummary() {
 }
 
 export function useGlobalInstanceSelection(open: boolean, isGlobal: boolean, instances: InstanceResponse[] | undefined, selection?: InstanceSelection) {
-  const selectionEnabled = useExperimentalFeature("globalRuleInstances") && isGlobal
   const choices = useQuery({
     queryKey: ["automations", "global", "instances", instances?.map(({ id, name, isActive }) => [id, name, isActive])],
     queryFn: () => api.listGlobalInstances(),
-    enabled: open && selectionEnabled,
+    enabled: open && isGlobal,
     staleTime: 30000,
   })
   const includedInstances = useMemo(() => {
     const all = instances ?? []
-    if (!selectionEnabled || !selection || selection.mode === "all") return all
+    if (!isGlobal || !selection || selection.mode === "all") return all
     const keys = new Set(selection.instances.map(ref => ref.key))
     const included = new Set(choices.data?.filter(choice => keys.has(choice.key) === (selection.mode === "only")).map(choice => choice.instanceId))
     return all.filter(instance => included.has(instance.id))
-  }, [instances, selection, choices.data, selectionEnabled])
+  }, [instances, selection, choices.data, isGlobal])
   const previewInstances = useMemo(() => includedInstances.filter(instance => instance.isActive), [includedInstances])
   const emptySelection = selection && selection.mode !== "all" && !includedInstances.length
   const instanceScope = useMemo(() => {
-    if (!selectionEnabled) return undefined
+    if (!isGlobal) return undefined
     const included = new Set(previewInstances.map(instance => instance.id))
     return { choices: choices.data, sources: choices.data?.filter(choice => included.has(choice.instanceId)) ?? [] }
-  }, [selectionEnabled, previewInstances, choices.data])
-  return { selectionEnabled, choices, previewInstances, emptySelection, instanceScope }
+  }, [isGlobal, previewInstances, choices.data])
+  return { choices, previewInstances, emptySelection, instanceScope }
 }
 
 export function useTagRemovalCheck(input?: AutomationInput) {

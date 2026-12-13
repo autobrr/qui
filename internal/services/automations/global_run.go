@@ -38,9 +38,7 @@ func (s *Service) ApplyGlobalRuleNow(ctx context.Context, rule *models.Automatio
 	conditions := instanceConditions(rule)
 	var blocked error
 	if len(conditions) != 0 {
-		if !s.cfg.InstanceSelection {
-			blocked = ErrInstanceExcluded
-		} else if blocked = validateInstanceConditions(rule, conditions); blocked == nil {
+		if blocked = validateInstanceConditions(rule, conditions); blocked == nil {
 			blocked = missingConditionInstance(conditions, instanceNames(instances))
 		}
 	}
@@ -55,7 +53,7 @@ func (s *Service) ApplyGlobalRuleNow(ctx context.Context, rule *models.Automatio
 
 func (s *Service) runGlobalRuleOn(ctx context.Context, instance *models.Instance, rule *models.Automation, blocked error) InstanceRun {
 	run := InstanceRun{InstanceID: instance.ID, InstanceName: instance.Name, Status: InstanceRan}
-	if !s.selects(rule, instance) || errors.Is(blocked, ErrInstanceExcluded) {
+	if !selects(rule, instance) {
 		run.Status = InstanceExcluded
 		return run
 	}

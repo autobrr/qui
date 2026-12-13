@@ -48,11 +48,11 @@ func (h *AutomationHandler) SetCrossSeedRoutes(routes *crossseedroute.Service) {
 }
 
 type AutomationPayload struct {
-	InstanceSelection models.InstanceSelection `json:"instanceSelection,omitzero" doc:"-"`
+	InstanceSelection models.InstanceSelection `json:"instanceSelection,omitzero" doc:"Global rules only. New rules include all instances by default. Omit this key on update to keep the current selection."`
 	Name              string                   `json:"name" doc:"Rule name. Required."`
 	TrackerPattern    string                   `json:"trackerPattern" doc:"Tracker domains that the rule applies to, separated by commas. '*' matches all trackers. 'tracker.example.com' matches one domain, '*.example.com' its subdomains, and '.example.com' the domain and its subdomains. A leading '!' excludes a domain."`
 	TrackerDomains    []string                 `json:"trackerDomains" doc:"-"`
-	Enabled           *bool                    `json:"enabled" doc:"Whether the rule runs. Import always sets it to 'false'. Edit as JSON keeps the current value."`
+	Enabled           *bool                    `json:"enabled" doc:"Whether the rule runs. Import always sets it to 'false'. Edit as JSON keeps the current value unless you add new instance references."`
 	DryRun            *bool                    `json:"dryRun" doc:"When 'true', the rule logs what it would do and changes nothing. Default 'false'."`
 	Notify            *bool                    `json:"notify" doc:"When 'true', qui sends a notification when the rule acts. Default 'true'."`
 	SortOrder         *int                     `json:"sortOrder" doc:"Position of the rule in the list. Import puts the rule at the end. Edit as JSON keeps the current value."`

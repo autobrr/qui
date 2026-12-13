@@ -9,7 +9,6 @@ import { AlertTriangle, CheckCircle2, MinusCircle, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 const PROBLEM_KEYS: Record<ImportProblem, string> = {
-  selectionOff: "preferences.workflowsOverview.instanceImport.selectionOff",
   globalOnly: "preferences.workflowsOverview.instanceImport.globalOnly",
   invalidReference: "preferences.workflowsOverview.instanceImport.invalidReference",
   mappingFailed: "preferences.workflowsOverview.instanceImport.mappingFailed",

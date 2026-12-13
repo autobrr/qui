@@ -7,7 +7,7 @@ import { DialogActions } from "@/components/kit/DialogActions"
 import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
 import { JsonEditor } from "@/components/ui/json-editor"
-import { instanceReferences, mapWorkflowInstances } from "@/lib/workflow-instance-import"
+import { mapWorkflowInstances } from "@/lib/workflow-instance-import"
 import { invalidateRules, updateScopedRule, type WorkflowScope } from "@/lib/workflow-scope"
 import { parseImportJSON, toEditInput, toExportFormat, toExportJSON } from "@/lib/workflow-utils"
 import type { AutomationRule } from "@/types"
@@ -55,10 +55,6 @@ export function WorkflowJsonEditDialog({ scope, rule, onOpenChange }: WorkflowJs
     const mapped = mapWorkflowInstances(result.data, scope.kind === "global", mapping.matches)
     if (mapped.problem) {
       setError(t(`preferences.workflowsOverview.instanceImport.${mapped.problem}`))
-      return
-    }
-    if (!mapping.matches && instanceReferences(rule).globalOnly) {
-      setError(t("preferences.workflowsOverview.instanceImport.selectionOff"))
       return
     }
     const input = toEditInput(rule, mapped.data)

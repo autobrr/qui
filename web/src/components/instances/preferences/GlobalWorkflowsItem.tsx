@@ -21,7 +21,6 @@ import { GlobalDryRunDialog, RunGlobalWorkflowNowDialog } from "./GlobalRuleDial
 import { SortableRuleList, SortableRulePreview } from "./WorkflowRuleRow"
 
 interface GlobalWorkflowsItemProps {
-  selectionEnabled: boolean
   instances: InstanceResponse[]
   togglingIds: ReadonlySet<number>
   runningIds: ReadonlySet<number>
@@ -38,7 +37,6 @@ interface GlobalWorkflowsItemProps {
 }
 
 export function GlobalWorkflowsItem({
-  selectionEnabled,
   instances,
   togglingIds,
   runningIds,
@@ -107,17 +105,17 @@ export function GlobalWorkflowsItem({
           <div className="space-y-2" onPointerEnter={warmEditors} onFocus={warmEditors}>
             <SortableRuleList rules={rules} onReorder={onReorder}>
               {(rule, disableDrag) => {
-                const missing = selectionEnabled ? missingReferences(ruleInstanceConditions(rule)) : []
+                const missing = missingReferences(ruleInstanceConditions(rule))
                 const previewInstanceId = missing.length ? undefined : firstInstanceWhereItRuns(rule, instances)
                 return (
                   <SortableRulePreview
                     key={rule.id}
                     rule={rule}
-                    coverage={selectionEnabled ? summary(rule.instanceSelection) : undefined}
+                    coverage={summary(rule.instanceSelection)}
                     missing={missing.length ? t("preferences.workflowDialog.instanceCondition.missing", { names: missing.map(ref => ref.name ?? ref.key).join(", ") }) : undefined}
-                    willNotRunOn={selectionEnabled ? rule.willNotRunOn.filter(skip => !skip.excluded && (!missing.length || skip.field !== "INSTANCE")) : rule.willNotRunOn}
+                    willNotRunOn={rule.willNotRunOn.filter(skip => !skip.excluded && (!missing.length || skip.field !== "INSTANCE"))}
                     onToggle={() => onToggle(rule, previewInstanceId)}
-                    onEdit={!selectionEnabled && previewInstanceId === undefined ? undefined : () => onEdit(rule, previewInstanceId)}
+                    onEdit={() => onEdit(rule, previewInstanceId)}
                     isToggling={togglingIds.has(rule.id)}
                     isRunning={runningIds.has(rule.id)}
                     toggleDisabled={!rule.enabled && previewInstanceId === undefined}

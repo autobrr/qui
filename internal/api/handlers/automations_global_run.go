@@ -139,7 +139,7 @@ func (h *AutomationHandler) MoveToGlobal(w http.ResponseWriter, r *http.Request)
 		RespondError(w, http.StatusBadRequest, "Send the instanceId and the ruleId of the rule to move")
 		return
 	}
-	moved, err := h.store.MoveToGlobal(r.Context(), payload.InstanceID, payload.RuleID, h.service.InstanceSelectionEnabled(), automations.GlobalRuleError)
+	moved, err := h.store.MoveToGlobal(r.Context(), payload.InstanceID, payload.RuleID, automations.GlobalRuleError)
 	var refusal *automations.RuleError
 	switch {
 	case errors.Is(err, sql.ErrNoRows):

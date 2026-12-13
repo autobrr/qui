@@ -505,7 +505,6 @@
         "willNotRunOnMore": "不会在 {{instances}} +{{more}} 上运行",
         "willNotRunReason": "{{instance}}：{{reason}}",
         "runOn": "在：",
-        "enableEverywhere": "确认后，此规则会在每个实例上开启。",
         "dryRunTitle": "试运行“{{name}}”？",
         "dryRunDescription": "qui 会在你选择的实例上运行一次工作流，只记录它会做什么。不会更改任何种子。",
         "dryRunConfirm": "试运行",
@@ -534,7 +533,6 @@
         "pendingLine": "{{name}}：{{waiting}}",
         "move": {
           "title": "将“{{name}}”移至全局？",
-          "description": "它会离开 {{instance}}，并在每个实例上运行。它以关闭状态开始。",
           "confirm": "移至全局",
           "failed": "无法移动工作流。",
           "doneTitle": "“{{name}}”现在是全局工作流",
@@ -640,7 +638,6 @@
         "globalOnly": "有实例选择或实例条件的工作流请选择全局。",
         "mappingFailed": "无法将实例匹配结果应用于此工作流。",
         "invalidReference": "实例引用无效",
-        "selectionOff": "实例选择已关闭。",
         "skipped": "已根据实例选择跳过",
         "unmapped": "实例匹配未确认",
         "edit": "保存新的实例匹配将关闭此工作流。"
@@ -1716,10 +1713,8 @@
         "preview": "预览实例",
         "previewHint": "用于预览和试运行的实例",
         "noTarget": "请选择一个活跃实例以预览或启用此工作流。",
-        "pickerHint": "工作流本身会在每个可运行的活动实例上运行。",
         "willNotRunTitle": "此工作流不会运行的位置",
-        "willNotRunLine": "{{instance}}：“{{field}}”需要 {{requires}}。",
-        "previewOn": "用于预览、试运行和建议的实例："
+        "willNotRunLine": "{{instance}}：“{{field}}”需要 {{requires}}。"
       }
     },
     "sections": {

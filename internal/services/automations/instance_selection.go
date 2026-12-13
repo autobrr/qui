@@ -13,21 +13,14 @@ import (
 
 var ErrInstanceExcluded = errors.New("instance excluded by the Global rule")
 
-func (s *Service) InstanceSelectionEnabled() bool {
-	return s != nil && s.cfg.InstanceSelection
-}
-
-func (s *Service) selects(rule *models.Automation, instance *models.Instance) bool {
+func selects(rule *models.Automation, instance *models.Instance) bool {
 	selection := rule.InstanceSelection
-	return !selection.Restricted() || (s.cfg.InstanceSelection && instance != nil && selection.Includes(instance.SelectionKey))
+	return !selection.Restricted() || instance != nil && selection.Includes(instance.SelectionKey)
 }
 
 func (s *Service) requireSelected(ctx context.Context, instanceID int, rule *models.Automation) error {
 	conditions := instanceConditions(rule)
 	if len(conditions) != 0 {
-		if !s.cfg.InstanceSelection {
-			return ErrInstanceExcluded
-		}
 		if err := validateInstanceConditions(rule, conditions); err != nil {
 			return err
 		}
@@ -36,7 +29,7 @@ func (s *Service) requireSelected(ctx context.Context, instanceID int, rule *mod
 			return err
 		}
 		for _, instance := range instances {
-			if instance.ID == instanceID && s.selects(rule, instance) {
+			if instance.ID == instanceID && selects(rule, instance) {
 				return missingConditionInstance(conditions, instanceNames(instances))
 			}
 		}
@@ -45,14 +38,11 @@ func (s *Service) requireSelected(ctx context.Context, instanceID int, rule *mod
 	if !rule.InstanceSelection.Restricted() {
 		return nil
 	}
-	if !s.cfg.InstanceSelection {
-		return ErrInstanceExcluded
-	}
 	instance, err := s.instanceStore.Get(ctx, instanceID)
 	if err != nil {
 		return err
 	}
-	if !s.selects(rule, instance) {
+	if !selects(rule, instance) {
 		return ErrInstanceExcluded
 	}
 	return nil
@@ -62,14 +52,14 @@ func (s *Service) selectedRules(ctx context.Context, instance *models.Instance, 
 	if !slices.ContainsFunc(rules, func(rule *models.Automation) bool { return rule.InstanceSelection.Restricted() }) {
 		return rules, nil
 	}
-	if s.cfg.InstanceSelection && instance.SelectionKey == "" {
+	if instance.SelectionKey == "" {
 		var err error
 		instance, err = s.instanceStore.Get(ctx, instance.ID)
 		if err != nil {
 			return nil, err
 		}
 	}
-	return slices.DeleteFunc(rules, func(rule *models.Automation) bool { return !s.selects(rule, instance) }), nil
+	return slices.DeleteFunc(rules, func(rule *models.Automation) bool { return !selects(rule, instance) }), nil
 }
 
 func validateSelectionOwner(rule *models.Automation) error {
@@ -91,9 +81,6 @@ func (s *Service) ResolveSelection(ctx context.Context, rule, stored *models.Aut
 	}
 	if err := validateSelectionOwner(rule); err != nil {
 		return err
-	}
-	if !s.InstanceSelectionEnabled() {
-		return ruleError("Instance selection is off")
 	}
 	if !save {
 		return validateInstanceConditions(rule, conditions)

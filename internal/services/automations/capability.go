@@ -119,18 +119,12 @@ func (s *Service) CheckGlobalRule(ctx context.Context, rule *models.Automation) 
 	return skips[0], risks, nil
 }
 
-func (s *Service) resolveRuleInstances(rules []*models.Automation, instances []*models.Instance) map[int]string {
+func resolveRuleInstances(rules []*models.Automation, instances []*models.Instance) map[int]string {
 	blocked := make(map[int]string)
 	var names map[string]string
 	for i, rule := range rules {
 		conditions := instanceConditions(rule)
 		if !rule.InstanceSelection.Restricted() && len(conditions) == 0 {
-			continue
-		}
-		if !s.cfg.InstanceSelection {
-			if len(conditions) > 0 {
-				blocked[i] = "Instance conditions are off"
-			}
 			continue
 		}
 		if names == nil {
@@ -152,7 +146,7 @@ func (s *Service) checkRules(ctx context.Context, rules []*models.Automation, ri
 	if err != nil {
 		return nil, err
 	}
-	blocked := s.resolveRuleInstances(rules, instances)
+	blocked := resolveRuleInstances(rules, instances)
 	skips := make([][]InstanceSkip, len(rules))
 	for _, instance := range instances {
 		if !instance.IsActive {
@@ -160,7 +154,7 @@ func (s *Service) checkRules(ctx context.Context, rules []*models.Automation, ri
 		}
 		var supports func(qbittorrent.Capability) bool
 		for i, rule := range rules {
-			if !s.selects(rule, instance) {
+			if !selects(rule, instance) {
 				skips[i] = append(skips[i], InstanceSkip{InstanceID: instance.ID, InstanceName: instance.Name, Excluded: true})
 				continue
 			}

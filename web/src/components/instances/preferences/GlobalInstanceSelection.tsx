@@ -45,7 +45,7 @@ export function GlobalInstanceSelection({ choices, selection, onChange }: Select
         <div className="grid w-full grid-cols-2 gap-x-4 gap-y-3 sm:flex sm:w-auto sm:flex-wrap">
           {choices.map(({ key, name, isActive }) => (
             <Label key={key} className="min-w-0 cursor-pointer">
-              <Checkbox checked={selected.has(key)} onCheckedChange={checked => checked
+              <Checkbox className="border-muted-foreground" checked={selected.has(key)} onCheckedChange={checked => checked
                 ? onChange({ mode, instances: [...refs, { key, name }] })
                 : remove(key)} />
               <span className="wrap-anywhere">{name}</span>
