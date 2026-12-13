@@ -171,7 +171,7 @@ describe("Editable instance forms with trimmed boot-cache snapshot", () => {
       expect(switches.some((el) => el.getAttribute("aria-checked") === "true")).toBe(true)
     })
 
-    await userEvent.click(screen.getByRole("button", { name: /seedbox.*hardlink/i }))
+    await userEvent.click(await screen.findByRole("button", { name: /seedbox.*hardlink/i }))
     await waitFor(() => {
       expect(screen.getByDisplayValue("/data/cross-seed")).toBeTruthy()
     })
@@ -207,10 +207,11 @@ describe("Editable instance forms with trimmed boot-cache snapshot", () => {
       </QueryClientProvider>
     )
 
-    const alerts = await screen.findAllByRole("alert")
-    expect(alerts).toHaveLength(3)
+    await waitFor(() => {
+      expect(screen.getAllByRole("alert")).toHaveLength(3)
+      expect(screen.getAllByRole("button", { name: /try again/i })).toHaveLength(3)
+    })
     const retryButtons = screen.getAllByRole("button", { name: /try again/i })
-    expect(retryButtons).toHaveLength(3)
 
     shouldFail = false
     await userEvent.click(retryButtons[0])
