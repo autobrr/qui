@@ -545,6 +545,7 @@ func (s *Service) addSeasonPack(
 	s.recordApplyRun(ctx, torrentName, "applied", message, inst.ID, receiverID, matched, prep.totalEpisodes, coverage, linkMode)
 
 	return &seasonPackApplyResult{
+		recheck:         added.Settled.recheck,
 		applied:         true,
 		message:         message,
 		instanceID:      inst.ID,

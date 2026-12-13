@@ -215,22 +215,6 @@ const (
 	CrossSeedRunModeManual CrossSeedRunMode = "manual"
 )
 
-type CrossSeedRunResult struct {
-	InstanceID            int     `json:"instanceId"`
-	InstanceName          string  `json:"instanceName"`
-	IndexerName           string  `json:"indexerName,omitempty"`
-	Title                 string  `json:"title,omitempty"`
-	Success               bool    `json:"success"`
-	Status                string  `json:"status"`
-	Class                 string  `json:"class,omitempty"`
-	Reason                string  `json:"reason,omitempty"`
-	Message               string  `json:"message,omitempty"`
-	MatchedTorrentHash    *string `json:"matchedTorrentHash,omitempty"`
-	MatchedTorrentName    *string `json:"matchedTorrentName,omitempty"`
-	CrossSeedInstanceID   int     `json:"crossSeedInstanceId,omitzero"`
-	CrossSeedInstanceName string  `json:"crossSeedInstanceName,omitempty"`
-}
-
 type CrossSeedRun struct {
 	ID                int64              `json:"id"`
 	TriggeredBy       string             `json:"triggeredBy"`

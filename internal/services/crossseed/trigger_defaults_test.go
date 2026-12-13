@@ -64,13 +64,13 @@ func TestDefaultsFor(t *testing.T) {
 			skipAutoResume: true,
 			sourceFilter:   sourceFilter{[]string{"hook-in"}, []string{"hook-tag"}, []string{"hook-out"}, []string{"hook-no"}},
 		})},
-		{triggerSeededSearch, settings, shared(triggerDefaults{recordRechecks: true, addTags: []string{"seeded"}, waitsOutSeasonPackCooldown: true})},
+		{triggerSeededSearch, settings, shared(triggerDefaults{addTags: []string{"seeded"}, waitsOutSeasonPackCooldown: true})},
 		{triggerCompletion, settings, shared(triggerDefaults{addTags: []string{"completion"}, waitsOutSeasonPackCooldown: true})},
 		{triggerInteractiveApply, settings, shared(triggerDefaults{})},
 
 		{triggerRSS, sharedOff, triggerDefaults{skipAutoResume: true, waitsOutSeasonPackCooldown: true}},
 		{triggerWebhook, sharedOff, triggerDefaults{}},
-		{triggerSeededSearch, sharedOff, triggerDefaults{recordRechecks: true, skipAutoResume: true, waitsOutSeasonPackCooldown: true}},
+		{triggerSeededSearch, sharedOff, triggerDefaults{skipAutoResume: true, waitsOutSeasonPackCooldown: true}},
 		{triggerCompletion, sharedOff, triggerDefaults{waitsOutSeasonPackCooldown: true}},
 		{triggerInteractiveApply, sharedOff, triggerDefaults{skipAutoResume: true}},
 	}

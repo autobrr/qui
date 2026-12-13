@@ -6,6 +6,7 @@ package runhistory
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rs/zerolog/log"
@@ -77,32 +78,50 @@ func (r *Recorder) finishRecheck(ctx context.Context, seq int64, status RecheckS
 		}
 	}
 	r.mu.Unlock()
-	r.saveRecheck(context.WithoutCancel(ctx), seq, status, missing, lastSaveRetryWaits)
+	r.rechecks.save(ctx, seq, status, missing, 0)
 }
 
-func (r *Recorder) saveRecheck(ctx context.Context, seq int64, status RecheckStatus, missing int64, waits []time.Duration) {
-	saveCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if err := r.history.store.FinishRecheck(saveCtx, r.runID, seq, string(status), missing); err != nil {
-		if len(waits) > 0 {
-			time.AfterFunc(waits[0], func() {
-				r.saveRecheck(ctx, seq, status, missing, waits[1:])
-			})
-			return
-		}
-		log.Warn().Err(err).Int64("runID", r.runID).Int64("seq", seq).Msg("Failed to save the Library Scan recheck result")
+type recheckWriter struct {
+	history *History
+	kind    Kind
+	runID   int64
+	refresh atomic.Bool
+	warn    sync.Once
+}
+
+func (w *recheckWriter) save(ctx context.Context, seq int64, status RecheckStatus, missing int64, attempt int) {
+	parent := ctx
+	if attempt <= len(lastSaveRetryWaits) {
+		parent = context.WithoutCancel(ctx)
+	} else if ctx.Err() != nil {
 		return
 	}
-	r.mu.Lock()
-	if r.recheckTimer == nil {
-		r.recheckTimer = time.AfterFunc(flushEvery, func() {
-			r.mu.Lock()
-			r.recheckTimer = nil
-			r.mu.Unlock()
-			r.history.publisher.Publish(activity.Event{Kind: activity.KindRunResults, ResourceID: liveID(r.kind, r.runID) + ":recheck"})
+	saveCtx, cancel := context.WithTimeout(parent, 5*time.Second)
+	defer cancel()
+	if err := w.history.store.FinishRecheck(saveCtx, w.kind.store(), w.runID, seq, string(status), missing); err != nil {
+		wait := time.Minute
+		switch {
+		case attempt < len(lastSaveRetryWaits):
+			wait = lastSaveRetryWaits[attempt]
+		case ctx.Err() != nil:
+			return
+		default:
+			w.warn.Do(func() {
+				log.Warn().Err(err).Str("kind", string(w.kind)).Int64("runID", w.runID).
+					Msg("Failed to save cross-seed recheck results, will retry once a minute")
+			})
+		}
+		time.AfterFunc(wait, func() {
+			w.save(ctx, seq, status, missing, attempt+1)
+		})
+		return
+	}
+	if !w.refresh.Swap(true) {
+		time.AfterFunc(flushEvery, func() {
+			w.refresh.Store(false)
+			w.history.publisher.Publish(activity.Event{Kind: activity.KindRunResults, ResourceID: liveID(w.kind, w.runID) + ":recheck"})
 		})
 	}
-	r.mu.Unlock()
 }
 
 func (h *History) InterruptRechecks(ctx context.Context) error {

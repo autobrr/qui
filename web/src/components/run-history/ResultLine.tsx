@@ -9,7 +9,7 @@ import { crossSeedSearchDetail } from "@/lib/cross-seed-detail"
 import { crossSeedRouteText } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
 import { cn, formatBytes } from "@/lib/utils"
-import type { CrossSeedResultClass, CrossSeedRunResult, LibraryRecheck } from "@/types"
+import type { CrossSeedResultClass, CrossSeedRunResult, CrossSeedRecheck } from "@/types"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -28,7 +28,7 @@ const REASON_TONE: Record<CrossSeedResultClass, string> = {
   skipped: "text-muted-foreground",
 }
 
-const RECHECK: Record<LibraryRecheck, { key: string; tone: string }> = {
+const RECHECK: Record<CrossSeedRecheck, { key: string; tone: string }> = {
   checking: { key: "runResult.recheck.checking", tone: "text-info" },
   seeding: { key: "runResult.recheck.seeding", tone: "text-success" },
   resumed: { key: "runResult.recheck.resumed", tone: "text-info" },
@@ -50,7 +50,7 @@ export function ResultLine({ kind, result }: { kind: RunKind; result: CrossSeedR
   const matches = release && local && release !== local ? t(LOCAL_TEXT[kind].line, { name: local }) : ""
   const indexer = result.indexerName ? incognito.tracker(result.indexerName) : ""
   const reason = t(runResultReasonKey(result))
-  const recheck = kind === "library" && result.recheck ? RECHECK[result.recheck] ?? RECHECK.unavailable : undefined
+  const recheck = result.recheck ? RECHECK[result.recheck] ?? RECHECK.unavailable : undefined
   const reasonTone = recheck ? "text-muted-foreground" : REASON_TONE[result.class]
   const showInstance = runResultShowsInstance(result.class)
   const route = showInstance && result.crossSeedInstanceName
@@ -77,13 +77,13 @@ export function ResultLine({ kind, result }: { kind: RunKind; result: CrossSeedR
           {indexer && <span className="max-w-40 shrink-0 truncate text-xs text-muted-foreground max-sm:hidden">{indexer}</span>}
           <span className={cn("shrink-0 text-xs max-sm:hidden", reasonTone)}>{reason}</span>
         </span>
-        <span className="flex w-full min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
+        <span className={cn("flex w-full min-w-0 items-baseline gap-2 text-xs text-muted-foreground", recheck && place && "max-sm:flex-col max-sm:items-stretch max-sm:gap-0.5")}>
           <span className={cn("min-w-0 flex-1 sm:hidden", open ? "[overflow-wrap:anywhere]" : "truncate")}>
             {indexer && <>{indexer}<span aria-hidden="true"> · </span></>}
             <span className={reasonTone}>{reason}</span>
           </span>
           <span className={cn("min-w-0 flex-1 max-sm:hidden", open ? "[overflow-wrap:anywhere]" : "truncate")}>{matches}</span>
-          {place && <span className="max-w-64 shrink-0 truncate max-sm:hidden">{place}</span>}
+          {place && <span className={cn("max-w-64 shrink-0 truncate", recheck ? "max-sm:max-w-full" : "max-sm:hidden")}>{place}</span>}
         </span>
         {recheck && (
           <span className={cn("text-xs font-medium tabular-nums", recheck.tone)}>

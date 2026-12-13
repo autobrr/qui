@@ -8,24 +8,23 @@ import type { ActivityEvent, ActivityEventKind, CrossSeedRunResultsPage } from "
 
 const RSS_RUN_LIST: QueryKey = ["cross-seed", "runs", "list"]
 const RSS_RUN_LIVE: QueryKey = ["cross-seed", "runs", "live"]
+const RSS_RUN_RESULTS: QueryKey = ["cross-seed", "runs", "results"]
 const LIBRARY_RUN_LIST: QueryKey = ["cross-seed", "search-runs", "list"]
 const LIBRARY_RUN_LIVE: QueryKey = ["cross-seed", "search-runs", "live"]
 const LIBRARY_RUN_RESULTS: QueryKey = ["cross-seed", "search-runs", "results"]
 
-const RUN_HISTORY_LIVE: Record<string, QueryKey> = {
-  rss: RSS_RUN_LIVE,
-  library: LIBRARY_RUN_LIVE,
+const RUN_HISTORY: Record<string, { list: QueryKey; live: QueryKey; results: QueryKey }> = {
+  rss: { list: RSS_RUN_LIST, live: RSS_RUN_LIVE, results: RSS_RUN_RESULTS },
+  library: { list: LIBRARY_RUN_LIST, live: LIBRARY_RUN_LIVE, results: LIBRARY_RUN_RESULTS },
 }
 
 function runHistoryKeys(resourceId: string | undefined): QueryKey[] {
   const [kind, id, change] = resourceId?.split(":") ?? []
   const runId = Number(id)
-  const live = kind && Object.hasOwn(RUN_HISTORY_LIVE, kind) ? RUN_HISTORY_LIVE[kind] : undefined
-  if (live && id && Number.isSafeInteger(runId)) {
-    if (kind === "library" && change === "recheck") {
-      return [LIBRARY_RUN_LIST, [...LIBRARY_RUN_RESULTS, runId]]
-    }
-    return [[...live, runId]]
+  const keys = kind && Object.hasOwn(RUN_HISTORY, kind) ? RUN_HISTORY[kind] : undefined
+  if (keys && id && Number.isSafeInteger(runId)) {
+    if (change === "recheck") return [keys.list, [...keys.results, runId]]
+    return [[...keys.live, runId]]
   }
   return [RSS_RUN_LIST, RSS_RUN_LIVE, LIBRARY_RUN_LIST, LIBRARY_RUN_LIVE]
 }
@@ -102,6 +101,7 @@ export const ACTIVITY_FEATURE_PREFIXES: QueryKey[] = [
   ["cross-seed", "status"],
   RSS_RUN_LIST,
   RSS_RUN_LIVE,
+  RSS_RUN_RESULTS,
   ["cross-seed", "search-status"],
   LIBRARY_RUN_LIST,
   LIBRARY_RUN_LIVE,

@@ -157,7 +157,7 @@ func TestRSS_DivertsASeasonPackOnlyWithAUsableEpisode(t *testing.T) {
 			if !tc.wantDiverted {
 				require.Empty(t, torznab.downloads(), "a pack that cannot divert is not downloaded")
 				require.NotEmpty(t, run.Results)
-				require.Equal(t, "no_match", run.Results[len(run.Results)-1].Status)
+				require.Equal(t, "no_match", run.Results[len(run.Results)-1].Reason.String())
 			}
 		})
 	}

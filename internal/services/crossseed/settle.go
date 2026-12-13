@@ -96,6 +96,7 @@ type AddedTorrent struct {
 }
 
 type SettleOutcome struct {
+	recheck       *runhistory.Recheck
 	Skipped       bool
 	QueueFull     bool
 	RecheckFailed bool
@@ -131,7 +132,9 @@ func (s *Settler) Settle(ctx context.Context, added AddedTorrent) SettleOutcome 
 			Msg("Failed to trigger recheck after add")
 	}
 
-	report := startLibraryRecheck(ctx)
+	if ctx.Value(recheckReportingKey{}) != nil {
+		out.recheck = new(runhistory.Recheck)
+	}
 	req := added.pendingResume(out.RecheckFailed)
 	if added.SkipAutoResume && added.Gate != GateMonitor {
 		if !out.RecheckFailed {
@@ -140,7 +143,7 @@ func (s *Settler) Settle(ctx context.Context, added AddedTorrent) SettleOutcome 
 				Stringer("hash", req.hash).
 				Stringer("gate", req.gate).
 				Msg("Skipping auto-resume per user settings (recheck triggered)")
-			report.Finish(ctx, runhistory.AutoResumeDisabled, 0)
+			out.recheck.Finish(ctx, runhistory.AutoResumeDisabled, 0)
 			return out
 		}
 		req = &pendingResume{
@@ -152,10 +155,10 @@ func (s *Settler) Settle(ctx context.Context, added AddedTorrent) SettleOutcome 
 			recheckPending: true,
 		}
 	}
-	req.recheck = report
+	req.recheck = out.recheck
 	out.QueueFull = !s.enqueue(req)
 	if out.QueueFull {
-		report.Finish(ctx, runhistory.RecheckUnavailable, 0)
+		out.recheck.Finish(ctx, runhistory.RecheckUnavailable, 0)
 	}
 	return out
 }

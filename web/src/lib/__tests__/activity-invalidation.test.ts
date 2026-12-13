@@ -62,9 +62,13 @@ describe("activityQueryKeys", () => {
     expect(activityQueryKeys(ev({ kind: "theme.custom" }))).toEqual([["custom-themes"]])
   })
 
-  it("refreshes shown results only for a Library Scan recheck", () => {
+  it("refreshes only the matching history and run when a recheck finishes", () => {
     expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "rss:42" }))).toEqual([["cross-seed", "runs", "live", 42]])
     expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "library:7" }))).toEqual([["cross-seed", "search-runs", "live", 7]])
+    expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "rss:7:recheck" }))).toEqual([
+      ["cross-seed", "runs", "list"],
+      ["cross-seed", "runs", "results", 7],
+    ])
     expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "library:7:recheck" }))).toEqual([
       ["cross-seed", "search-runs", "list"],
       ["cross-seed", "search-runs", "results", 7],

@@ -179,7 +179,7 @@ func nullInt(value int) sql.NullInt64 {
 }
 
 func (s *Store) Counts(ctx context.Context, kind Kind, runIDs []int64) (map[int64]RunCounts, error) {
-	return s.counts(ctx, kind, runIDs, kind == KindLibrary)
+	return s.counts(ctx, kind, runIDs, true)
 }
 
 func (s *Store) ReasonCounts(ctx context.Context, kind Kind, runID int64) ([]ReasonCount, error) {
@@ -235,17 +235,17 @@ func (s *Store) counts(ctx context.Context, kind Kind, runIDs []int64, withReche
 	return out, nil
 }
 
-func (s *Store) FinishRecheck(ctx context.Context, runID, seq int64, status string, missing int64) error {
+func (s *Store) FinishRecheck(ctx context.Context, kind Kind, runID, seq int64, status string, missing int64) error {
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE run_results SET recheck = ?, missing_bytes = ?
-		WHERE run_kind = 'library' AND run_id = ? AND seq = ? AND recheck = 'checking'`, status, missing, runID, seq)
+		WHERE run_kind = ? AND run_id = ? AND seq = ? AND recheck = 'checking'`, status, missing, string(kind), runID, seq)
 	return err
 }
 
 func (s *Store) InterruptRechecks(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE run_results SET recheck = 'unavailable'
-		WHERE run_kind = 'library' AND recheck = 'checking'`)
+		WHERE recheck = 'checking' AND recheck <> ''`)
 	return err
 }
 

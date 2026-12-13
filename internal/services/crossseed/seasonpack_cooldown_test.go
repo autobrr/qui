@@ -143,7 +143,7 @@ func (r *cooldownRig) rss(t *testing.T, title string, torrent []byte, listingHas
 	require.NoError(t, err)
 	out := rssOutcome{status: status, skipped: run.CandidatesSkipped}
 	if len(run.Results) > 0 {
-		out.reason = run.Results[len(run.Results)-1].Reason
+		out.reason = run.Results[len(run.Results)-1].Reason.Code()
 	}
 	return out
 }

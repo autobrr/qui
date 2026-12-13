@@ -255,29 +255,26 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		}
 
 		match := torrentSearchResultFromJackett(res, "season pack from seeded episodes", 0, searchDecisionProvenance{Class: searchCandidateClassStrict})
-		var attempt libraryAttempt
-		attemptResult, attemptResp, attemptErr := s.crossSeedSearchAttempt(attempt.track(ctx), state.opts.InstanceID, state.opts.triggerDefaults, torrent, match, processedAt)
-		if attemptResp != nil && attemptResp.seasonPackSkip != "" {
-			skips[ensembleHoldReason(attemptResp.seasonPackHeldForGood, attemptResp.seasonPackSkipReason == runresult.Blocked)] = struct{}{}
+		attemptResult, attemptErr := s.executeCrossSeedSearchAttempt(ctx, state.opts.InstanceID, state.opts.triggerDefaults, torrent, match, processedAt)
+		if attemptResult.seasonPackHold != "" {
+			skips[attemptResult.seasonPackHold] = struct{}{}
 			delete(attemptedNames, normName)
 			admitted--
 			continue
 		}
-		if attemptResult != nil {
-			switch attemptResult.Status {
-			case models.CrossSeedSearchResultStatusAdded:
-				s.searchMu.Lock()
-				state.run.CrossSeedsAdded++
-				s.searchMu.Unlock()
-				successCount++
-				indexerAdds[match.IndexerID]++
-			case models.CrossSeedSearchResultStatusFailed:
-				failedAttempt = true
-				indexerFails[match.IndexerID]++
-			case models.CrossSeedSearchResultStatusSkipped:
-			}
-			s.appendSearchAttempt(ctx, state, *attemptResult, attempt.recheck)
+		switch attemptResult.Status {
+		case models.CrossSeedSearchResultStatusAdded:
+			s.searchMu.Lock()
+			state.run.CrossSeedsAdded++
+			s.searchMu.Unlock()
+			successCount++
+			indexerAdds[match.IndexerID]++
+		case models.CrossSeedSearchResultStatusFailed:
+			failedAttempt = true
+			indexerFails[match.IndexerID]++
+		case models.CrossSeedSearchResultStatusSkipped:
 		}
+		s.appendSearchAttempt(ctx, state, attemptResult.CrossSeedSearchResult, attemptResult.recheck)
 		if attemptErr != nil {
 			failedAttempt = true
 			indexerFails[match.IndexerID]++

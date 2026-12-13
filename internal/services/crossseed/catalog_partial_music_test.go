@@ -424,7 +424,7 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 		SearchDecision:    match.SearchDecision,
 		SkipRecheck:       cfg.skipRecheck,
 	}
-	resp, applyErr := svc.CrossSeed(t.Context(), crossReq)
+	resp, applyErr := svc.CrossSeed(withRecheckReporting(t.Context()), crossReq)
 	return partialMusicReplayResult{
 		resp:     resp,
 		applyErr: applyErr,

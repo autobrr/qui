@@ -530,7 +530,7 @@ func (s *Service) ReconcileInterruptedRuns(ctx context.Context) {
 
 	if s.runHistory != nil {
 		if err := s.runHistory.InterruptRechecks(ctx); err != nil {
-			log.Error().Err(err).Msg("Failed to reconcile interrupted Library Scan rechecks")
+			log.Error().Err(err).Msg("Failed to reconcile interrupted cross-seed rechecks")
 		}
 	}
 

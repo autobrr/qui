@@ -20,14 +20,15 @@ import (
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/runhistory"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
-func TestLibraryRechecksSQLite(t *testing.T) {
-	checkLibraryRechecks(t, newSQLiteRig(t))
+func TestRunRechecksSQLite(t *testing.T) {
+	checkRunRechecks(t, newSQLiteRig(t))
 }
 
-func TestLibraryRechecksPostgresIntegration(t *testing.T) {
-	checkLibraryRechecks(t, newPostgresRig(t))
+func TestRunRechecksPostgresIntegration(t *testing.T) {
+	checkRunRechecks(t, newPostgresRig(t))
 }
 
 type appendBetweenReads struct {
@@ -78,16 +79,24 @@ func checkLibraryCountsSnapshot(t *testing.T, rig *historyRig) {
 	for _, added := range []int{1, 1 + writers} {
 		counts, err := history.RunCounts(t.Context(), runhistory.Library, []int64{id})
 		require.NoError(t, err)
-		require.Equal(t, added, counts[id].Classes.Added)
-		require.Equal(t, 1, counts[id].Rechecks["seeding"])
-		require.Equal(t, added-1, counts[id].Rechecks["checking"])
+		require.Equal(t, added, counts[id].Counts.Added)
+		require.Equal(t, 1, counts[id].RecheckCounts["seeding"])
+		require.Equal(t, added-1, counts[id].RecheckCounts["checking"])
 	}
 }
 
-func checkLibraryRechecks(t *testing.T, rig *historyRig) {
+func checkRunRechecks(t *testing.T, rig *historyRig) {
 	t.Helper()
 	rig.instance(1)
 	id := rig.libraryRun(1, time.Now())
+	rssID := rig.rssRun(time.Now())
+	require.Equal(t, id, rssID)
+	rssCopy, interrupted := new(runhistory.Recheck), new(runhistory.Recheck)
+	rig.record(runhistory.RSS, rssID,
+		runhistory.Result{Reason: runresult.Added, Recheck: interrupted},
+		runhistory.Result{Reason: runresult.Exists, Recheck: new(runhistory.Recheck)},
+		runhistory.Result{Reason: runresult.Added, Recheck: rssCopy},
+	)
 	recorder := rig.history.Record(runhistory.Library, id)
 	first, second, third, lost := new(runhistory.Recheck), new(runhistory.Recheck), new(runhistory.Recheck), new(runhistory.Recheck)
 	copyOfSource := func(check *runhistory.Recheck) runhistory.Result {
@@ -97,6 +106,7 @@ func checkLibraryRechecks(t *testing.T, rig *historyRig) {
 	first.Finish(t.Context(), runhistory.Seeding, 0)
 	second.Finish(t.Context(), runhistory.OverBudget, 32768)
 	recorder.Close(t.Context())
+	rssCopy.Finish(t.Context(), runhistory.ContentMismatch, 16384)
 
 	before, err := rig.history.Results(t.Context(), runhistory.Library, id, true, runhistory.Query{})
 	require.NoError(t, err)
@@ -110,6 +120,9 @@ func checkLibraryRechecks(t *testing.T, rig *historyRig) {
 	third.Finish(t.Context(), runhistory.ContentMismatch, 4096)
 	third.Finish(t.Context(), runhistory.Seeding, 0)
 	require.NoError(t, rig.history.InterruptRechecks(t.Context()))
+	rssCounts, err := rig.history.RunCounts(t.Context(), runhistory.RSS, []int64{rssID})
+	require.NoError(t, err)
+	require.Equal(t, map[string]int{"mismatch": 1, "unavailable": 1}, rssCounts[rssID].RecheckCounts)
 	lost.Finish(t.Context(), runhistory.Seeding, 0)
 	after, err := rig.history.Results(t.Context(), runhistory.Library, id, true, runhistory.Query{UpTo: before.UpTo, Class: runresult.ClassAdded})
 	require.NoError(t, err)
@@ -122,7 +135,7 @@ func checkLibraryRechecks(t *testing.T, rig *historyRig) {
 	require.Equal(t, runhistory.RecheckUnavailable, after.Results[3].Recheck)
 	counts, err := rig.history.RunCounts(t.Context(), runhistory.Library, []int64{id})
 	require.NoError(t, err)
-	require.Equal(t, map[string]int{"seeding": 1, "over_budget": 1, "mismatch": 1, "unavailable": 1}, counts[id].Rechecks)
+	require.Equal(t, map[string]int{"seeding": 1, "over_budget": 1, "mismatch": 1, "unavailable": 1}, counts[id].RecheckCounts)
 
 	id = rig.libraryRun(1, time.Now())
 	recorder = rig.history.Record(runhistory.Library, id)
@@ -229,12 +242,70 @@ func TestLibraryRecheckRetriesFailedSaveAfterClose(t *testing.T) {
 
 type failedRecheckWrites struct {
 	dbinterface.Querier
+	mu       sync.Mutex
 	attempts int
+	canceled bool
+	recovers time.Time
+	saved    [][]any
 }
 
-func (db *failedRecheckWrites) ExecContext(context.Context, string, ...any) (sql.Result, error) {
+func (db *failedRecheckWrites) ExecContext(ctx context.Context, _ string, args ...any) (sql.Result, error) {
+	db.mu.Lock()
+	defer db.mu.Unlock()
 	db.attempts++
+	if err := ctx.Err(); err != nil {
+		db.canceled = true
+		return nil, err
+	}
+	if !db.recovers.IsZero() && !time.Now().Before(db.recovers) {
+		db.saved = append(db.saved, args)
+		return nil, nil
+	}
 	return nil, sql.ErrConnDone
+}
+
+func TestRSSRecheckSurvivesAnExtendedWriterOutage(t *testing.T) {
+	rig := newSQLiteRig(t)
+	small := checkRSSWriterOutage(t, rig, 1)
+	large := checkRSSWriterOutage(t, rig, 100)
+	require.NotEmpty(t, small, "report the outage")
+	logbudget.AssertFlat(t, small, large)
+}
+
+func checkRSSWriterOutage(t *testing.T, rig *historyRig, copies int) logbudget.Lines {
+	t.Helper()
+	id := rig.rssRun(time.Now())
+	db := &failedRecheckWrites{Querier: rig.db}
+	hub := activity.NewHub()
+	recorder := runhistory.New(db, hub).Record(runhistory.RSS, id)
+	checks := make([]runhistory.Recheck, copies)
+	want := make([][]any, copies)
+	for i := range checks {
+		recorder.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: &checks[i]})
+		want[i] = []any{"mismatch", int64(8192 + i), "rss", id, int64(i + 1)}
+	}
+	recorder.Close(t.Context())
+	events, unsubscribe := hub.Subscribe()
+	defer unsubscribe()
+
+	db.Querier = nil
+	lines := logbudget.Count(t, func() {
+		synctest.Test(t, func(t *testing.T) {
+			db.recovers = time.Now().Add(2 * time.Minute)
+			for i := range checks {
+				checks[i].Finish(t.Context(), runhistory.ContentMismatch, int64(8192+i))
+			}
+			time.Sleep(2 * time.Minute)
+			synctest.Wait()
+			require.Empty(t, events, "do not announce a result before it is saved")
+			time.Sleep(2 * time.Minute)
+		})
+	})
+	require.ElementsMatch(t, want, db.saved)
+	require.Equal(t, 6*copies, db.attempts, "four initial attempts and two slow retries per copy")
+	require.Len(t, events, 1)
+	require.Equal(t, fmt.Sprintf("rss:%d:recheck", id), (<-events).ResourceID)
+	return lines
 }
 
 func TestLibraryRecheckStopsRetryingWhenTheWriterStaysDown(t *testing.T) {
@@ -252,10 +323,13 @@ func TestLibraryRecheckStopsRetryingWhenTheWriterStaysDown(t *testing.T) {
 
 	db.Querier = nil
 	synctest.Test(t, func(t *testing.T) {
-		check.Finish(t.Context(), runhistory.Seeding, 0)
-		time.Sleep(time.Minute)
+		ctx, stop := context.WithCancel(t.Context())
+		stop()
+		check.Finish(ctx, runhistory.Seeding, 0)
+		time.Sleep(3 * time.Minute)
 		synctest.Wait()
-		require.Equal(t, 4, db.attempts, "the first write and three retries")
+		require.False(t, db.canceled, "the first write and three short retries survive cancellation")
+		require.Equal(t, 4, db.attempts, "stop retrying when the worker shuts down")
 	})
 	require.Empty(t, events, "an unsaved recheck must not announce a completion")
 }

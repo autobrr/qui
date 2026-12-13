@@ -46,8 +46,8 @@ func TestApplyEnsembleSearchResults_AddAfterFailureCountsAsAdded(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	service, state, _ := newEnsembleSearchState(t, nil, true)
-	torznab := newTorznabServer(t, 10)
-	service.jackettService = torznab.jackett
+	indexers, jobID, baseURL := searchWithHistory(t, []int{10, 11})
+	service.jackettService = indexers
 	applies := 0
 	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 		applies++
@@ -60,14 +60,15 @@ func TestApplyEnsembleSearchResults_AddAfterFailureCountsAsAdded(t *testing.T) {
 	key := ensembleGroupKey{normalizedTitle: service.stringNormalizer.Normalize("Show Title"), season: 1}
 	group := &qbt.Torrent{Hash: ensembleSeasonPseudoHash(key), Name: "Show Title S01", Progress: 1.0}
 	results := []jackett.SearchResult{
-		{Indexer: "Example", IndexerID: 10, Title: "Show.Title.S01.1080p.WEB.H264-A", GUID: "a", DownloadURL: torznab.url("a")},
-		{Indexer: "Example", IndexerID: 10, Title: "Show.Title.S01.720p.WEB.H264-B", GUID: "b", DownloadURL: torznab.url("b")},
+		{Indexer: "Example", IndexerID: 10, Title: "Show.Title.S01.1080p.WEB.H264-A", GUID: "a", DownloadURL: baseURL + "/a.torrent"},
+		{Indexer: "Other", IndexerID: 11, Title: "Show.Title.S01.720p.WEB.H264-B", GUID: "b", DownloadURL: baseURL + "/b.torrent"},
 	}
 	state.run.Processed++
-	service.applyEnsembleSearchResults(ctx, state, group, key, "query", &jackett.SearchResponse{Results: results}, time.Now().UTC())
+	service.applyEnsembleSearchResults(ctx, state, group, key, "query", &jackett.SearchResponse{JobID: jobID, Results: results}, time.Now().UTC())
 
 	run := state.run
 	require.Equal(t, 2, applies)
+	require.Equal(t, map[int]string{10: "failed", 11: "added"}, historyBadges(t, indexers, jobID))
 	require.Equal(t, 1, run.CrossSeedsAdded)
 	require.Equal(t, 1, run.TorrentsWithCrossSeeds)
 	require.Equal(t, 0, run.TorrentsFailed)
