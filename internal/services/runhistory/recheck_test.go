@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -224,4 +225,37 @@ func TestLibraryRecheckRetriesFailedSaveAfterClose(t *testing.T) {
 	require.Len(t, page.Results, 1)
 	require.Equal(t, runhistory.ContentMismatch, page.Results[0].Recheck)
 	require.Equal(t, int64(8192), page.Results[0].MissingBytes)
+}
+
+type failedRecheckWrites struct {
+	dbinterface.Querier
+	attempts int
+}
+
+func (db *failedRecheckWrites) ExecContext(context.Context, string, ...any) (sql.Result, error) {
+	db.attempts++
+	return nil, sql.ErrConnDone
+}
+
+func TestLibraryRecheckStopsRetryingWhenTheWriterStaysDown(t *testing.T) {
+	rig := newSQLiteRig(t)
+	rig.instance(1)
+	id := rig.libraryRun(1, time.Now())
+	db := &failedRecheckWrites{Querier: rig.db}
+	hub := activity.NewHub()
+	recorder := runhistory.New(db, hub).Record(runhistory.Library, id)
+	check := new(runhistory.Recheck)
+	recorder.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: check})
+	recorder.Close(t.Context())
+	events, unsubscribe := hub.Subscribe()
+	defer unsubscribe()
+
+	db.Querier = nil
+	synctest.Test(t, func(t *testing.T) {
+		check.Finish(t.Context(), runhistory.Seeding, 0)
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		require.Equal(t, 4, db.attempts, "the first write and three retries")
+	})
+	require.Empty(t, events, "an unsaved recheck must not announce a completion")
 }

@@ -66,7 +66,7 @@ func TestLibraryRecheckAtZeroProgressRequiresAnObservedCheck(t *testing.T) {
 	const track = "Daybreak/01 - Tide.flac"
 	stopped := torrentAt(qbt.TorrentStateStoppedDl, 0, 16384)
 	sync := &settleFake{
-		polls:  polls(stopped, torrentAt(qbt.TorrentStateCheckingDl, 0, 16384), stopped, stopped),
+		polls:  polls(stopped, torrentAt(qbt.TorrentStateCheckingDl, 0, 16384), torrentAt(qbt.TorrentStateStoppedDl, 0, 0), stopped, stopped),
 		files:  map[string]qbt.TorrentFiles{hash1: {{Name: track, Size: 16384, PieceRange: []int{0, 0}}}},
 		pieces: map[string][]qbt.PieceState{hash1: {qbt.PieceStateNotDownloadYet}},
 	}
@@ -74,7 +74,7 @@ func TestLibraryRecheckAtZeroProgressRequiresAnObservedCheck(t *testing.T) {
 	var attempt libraryAttempt
 	hashes := []infohash.Hash{mustParseHash(t, hash1)}
 	settler.Settle(attempt.track(t.Context()), AddedTorrent{
-		InstanceID: r.instanceID, Hashes: hashes, Gate: GateBudget, LinkedPaths: map[string]struct{}{track: {}},
+		InstanceID: r.instanceID, Hashes: hashes, Gate: GateThreshold, Threshold: .95, LinkedPaths: map[string]struct{}{track: {}},
 	})
 	history := r.svc.libraryRunHistory(id)
 	history.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: attempt.recheck})
@@ -82,7 +82,7 @@ func TestLibraryRecheckAtZeroProgressRequiresAnObservedCheck(t *testing.T) {
 	require.Len(t, settler.queue, 1)
 	req := <-settler.queue
 	pending := map[string]*pendingResume{recheckResumeKey(req.instanceID, req.hash): req}
-	for i, want := range []runhistory.RecheckStatus{runhistory.Rechecking, runhistory.Rechecking, runhistory.ContentMismatch, runhistory.ContentMismatch} {
+	for i, want := range []runhistory.RecheckStatus{runhistory.Rechecking, runhistory.Rechecking, runhistory.Rechecking, runhistory.ContentMismatch, runhistory.ContentMismatch} {
 		settler.pollInstance(t.Context(), pending, req.instanceID, hashes)
 		page, err := r.svc.SearchRunResults(t.Context(), id, runhistory.Query{})
 		require.NoError(t, err)
@@ -162,30 +162,38 @@ func TestLibraryRecheckExplainsStoppedCopiesWithoutResuming(t *testing.T) {
 		missing = qbt.PieceStateNotDownloadYet
 		track   = "Daybreak/01 - Tide.flac"
 	)
+	files := func(size int64, artwork int) qbt.TorrentFiles {
+		return qbt.TorrentFiles{
+			{Name: track, Size: size, Progress: .8, PieceRange: []int{0, 2}},
+			{Name: "Daybreak/cover.jpg", Size: 8192, PieceRange: []int{artwork, artwork}},
+		}
+	}
+	album := files(40960, 2)
 	for _, tt := range []struct {
 		name    string
 		gate    SettleGate
+		files   qbt.TorrentFiles
 		pieces  []qbt.PieceState
 		budget  int64
+		left    int64
 		readErr error
 		want    runhistory.RecheckStatus
 	}{
-		{"missing track start even with zero budget", GateBudget, []qbt.PieceState{missing, have, missing}, 0, nil, runhistory.ContentMismatch},
-		{"shared artwork boundary only", GateBudget, []qbt.PieceState{have, have, missing}, 0, nil, runhistory.OverBudget},
-		{"full verification required", GateComplete, []qbt.PieceState{have, have, missing}, 0, nil, runhistory.Incomplete},
-		{"missing piece map", GateComplete, nil, 0, errors.New("unavailable"), runhistory.Incomplete},
-		{"truncated piece map", GateComplete, []qbt.PieceState{missing}, 0, nil, runhistory.Incomplete},
-		{"already blocked by linked file", GateBudget, []qbt.PieceState{missing, have, missing}, 65536, nil, runhistory.ContentMismatch},
+		{"missing track start even with zero budget", GateBudget, album, []qbt.PieceState{missing, have, missing}, 0, 16384, nil, runhistory.ContentMismatch},
+		{"shared artwork in the first piece only", GateBudget, files(40960, 0), []qbt.PieceState{missing, have, have}, 0, 16384, nil, runhistory.OverBudget},
+		{"full verification required", GateComplete, album, []qbt.PieceState{have, have, missing}, 0, 16384, nil, runhistory.Incomplete},
+		{"missing piece map", GateComplete, album, nil, 0, 16384, errors.New("unavailable"), runhistory.Incomplete},
+		{"truncated piece map exactly at budget", GateBudget, album, []qbt.PieceState{missing, have}, 16384, 16384, nil, runhistory.Incomplete},
+		{"already blocked by linked file", GateBudget, album, []qbt.PieceState{missing, have, missing}, 65536, 16384, nil, runhistory.ContentMismatch},
+		{"linked track with no size reported", GateComplete, files(0, 2), []qbt.PieceState{missing, have, missing}, 0, 16384, nil, runhistory.Incomplete},
+		{"no missing bytes", GateVerify, album, []qbt.PieceState{missing, have, missing}, 0, 0, nil, runhistory.Incomplete},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newLibraryRunListRig(t)
 			id := r.finishedRun(t, time.Now(), 1)
 			sync := &settleFake{
-				polls: polls(torrentAt(qbt.TorrentStateCheckingDl, .5, 32768), torrentAt(qbt.TorrentStateStoppedDl, .75, 16384)),
-				files: map[string]qbt.TorrentFiles{hash1: {
-					{Name: track, Size: 40960, Progress: .8, PieceRange: []int{0, 2}},
-					{Name: "Daybreak/cover.jpg", Size: 8192, PieceRange: []int{2, 2}},
-				}},
+				polls:     polls(torrentAt(qbt.TorrentStateCheckingDl, .5, 32768), torrentAt(qbt.TorrentStateStoppedDl, .75, tt.left)),
+				files:     map[string]qbt.TorrentFiles{hash1: tt.files},
 				pieces:    map[string][]qbt.PieceState{hash1: tt.pieces},
 				piecesErr: tt.readErr,
 			}
@@ -206,12 +214,16 @@ func TestLibraryRecheckExplainsStoppedCopiesWithoutResuming(t *testing.T) {
 			}
 			require.Empty(t, pending)
 			require.Equal(t, []string{"recheck:" + hash1}, sync.actions)
-			require.Equal(t, 1, sync.fileReads)
+			if tt.left == 0 {
+				require.Zero(t, sync.fileReads)
+			} else {
+				require.Equal(t, 1, sync.fileReads)
+			}
 			page, err := r.svc.SearchRunResults(t.Context(), id, runhistory.Query{})
 			require.NoError(t, err)
 			require.Len(t, page.Results, 1)
 			require.Equal(t, tt.want, page.Results[0].Recheck)
-			require.Equal(t, int64(16384), page.Results[0].MissingBytes)
+			require.Equal(t, tt.left, page.Results[0].MissingBytes)
 			require.Empty(t, page.Results[0].Detail)
 		})
 	}
