@@ -97,7 +97,7 @@ import type {
 } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Folder, Info, Loader2, Plus, X } from "lucide-react"
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal, flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -648,7 +648,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const loadedForm = useRef<FormState | null>(null)
   const currentForm = useRef(formState)
   const saveCheckRun = useRef(0)
-  const { preview, open: openPreview, close: closePreview, changeInstance, askDryRun, askingDryRun } = useWorkflowPreview<AutomationInput>("editor")
+  const { preview, target: previewTarget, open: openPreview, close: closePreview, changeInstance, askDryRun, askingDryRun } = useWorkflowPreview<AutomationInput>("editor")
   const previewResult = preview.result
   const [livePreviewResult, setLivePreviewResult] = useState<AutomationPreviewResult | null>(null)
   const [isLivePreviewLoading, setIsLivePreviewLoading] = useState(false)
@@ -1281,10 +1281,10 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     setNewGroupMinOverlap("90")
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!open || (previewTarget && previewTarget.instanceId !== instanceId)) closePreview()
     if (!open) {
       saveCheckRun.current += 1
-      closePreview()
       setLatestDryRunEvents([])
       setLatestDryRunError(null)
       setLatestDryRunStartedAt(null)
@@ -1293,7 +1293,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
       setMovePathDryRunAttempted(false)
       resetCustomGroupDraft()
     }
-  }, [closePreview, open, resetCustomGroupDraft])
+  }, [closePreview, instanceId, open, previewTarget, resetCustomGroupDraft])
 
   useEffect(() => {
     if (formState.deleteEnabled && formState.exprDeleteMode === "delete") {

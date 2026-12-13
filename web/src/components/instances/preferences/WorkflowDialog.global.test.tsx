@@ -106,7 +106,7 @@ beforeEach(() => {
 
 afterEach(() => {
   Reflect.deleteProperty(Element.prototype, "scrollIntoView")
-  mocks.instances.instances[0].isActive = true
+  for (const instance of mocks.instances.instances) instance.isActive = true
   mocks.selectionEnabled = false
   mocks.choiceReads = 0
   mocks.saves = []
@@ -136,13 +136,16 @@ const unregisteredDelete: AutomationRule = {
 const pauseRule: AutomationRule = { ...unregisteredDelete, name: "Pause all", conditions: { schemaVersion: "1", pause: { enabled: true } } }
 
 function renderEditor(scope: WorkflowScope, rule: AutomationRule | null, startInstanceId?: number) {
-  return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const editor = () => (
+    <QueryClientProvider client={client}>
       <TooltipProvider>
         <WorkflowDialog open onOpenChange={() => {}} scope={scope} startInstanceId={startInstanceId} rule={rule} />
       </TooltipProvider>
     </QueryClientProvider>
   )
+  const view = render(editor())
+  return { ...view, refresh: () => view.rerender(editor()) }
 }
 
 async function pickOn(name: string) {
@@ -226,12 +229,12 @@ describe("WorkflowDialog for a Global rule", () => {
     expect(await screen.findByText("Summary entries: 1. Planned operations: 5.")).toBeTruthy()
   })
 
-  it("lets the confirm of Save pick the instance that it previews", async () => {
-    renderEditor(GLOBAL_SCOPE, unregisteredDelete, 1)
+  it("switches the Save preview manually and dismisses it on automatic fallback", async () => {
+    mocks.selectionEnabled = true
+    const editor = renderEditor(GLOBAL_SCOPE, unregisteredDelete, 1)
     await waitFor(() => expect(mocks.previews).toEqual([1]))
 
-    fireEvent.click(screen.getByRole("switch", { name: "Enabled" }))
-    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    openSaveConfirm()
     const confirm = await screen.findByRole("alertdialog", {}, { timeout: 3000 })
     expect(mocks.regexChecks).toEqual([1])
     expect(within(confirm).getByRole("combobox", { name: "On:" }).textContent).toBe("main")
@@ -241,7 +244,12 @@ describe("WorkflowDialog for a Global rule", () => {
     fireEvent.keyDown(await screen.findByRole("option", { name: "spare" }), { key: "Enter" })
 
     await waitFor(() => expect(mocks.previews).toEqual([1, 1, 2, 2]))
-    expect(within(await screen.findByRole("alertdialog", {}, { timeout: 3000 })).getByRole("combobox", { name: "On:" }).textContent).toBe("spare")
+    expect(within(confirm).getByRole("combobox", { name: "On:" }).textContent).toBe("spare")
+
+    mocks.instances.instances = mocks.instances.instances.map(i => ({ ...i, isActive: i.id === 1 }))
+    editor.refresh()
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+    expect(screen.getByRole("combobox", { name: "Preview on" }).textContent).toBe("main")
   })
 
   it("saves a new rule through the Global route", async () => {
