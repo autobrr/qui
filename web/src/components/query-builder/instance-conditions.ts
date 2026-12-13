@@ -61,3 +61,9 @@ export function ruleInstanceConditions(rule: AutomationInput) {
   }
   return nodes
 }
+
+export function suggestionKind(condition: RuleCondition) {
+  if (condition.operator === "EXISTS_IN" || condition.operator === "CONTAINS_IN" || condition.field === "CATEGORY") return "category"
+  if (condition.field === "TAGS" || condition.field === "CROSS_SEED_TAGS") return "tag"
+  if (condition.field === "TRACKER" || condition.field === "TRACKERS") return "tracker"
+}

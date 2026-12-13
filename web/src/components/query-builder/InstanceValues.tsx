@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { suggestionKind } from "./instance-conditions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { MultiSelect } from "@/components/ui/multi-select"
@@ -46,12 +47,6 @@ export function InstanceValues({ choices, selected, onChange }: InstanceValuesPr
       onChange={keys => onChange(keys.map(key => ({ key, name: choices?.find(choice => choice.key === key)?.name ?? selected.find(ref => ref.key === key)?.name })))}
     />
   )
-}
-
-export function suggestionKind(condition: RuleCondition) {
-  if (condition.operator === "EXISTS_IN" || condition.operator === "CONTAINS_IN" || condition.field === "CATEGORY") return "category"
-  if (condition.field === "TAGS" || condition.field === "CROSS_SEED_TAGS") return "tag"
-  if (condition.field === "TRACKER" || condition.field === "TRACKERS") return "tracker"
 }
 
 interface SuggestionsProps {

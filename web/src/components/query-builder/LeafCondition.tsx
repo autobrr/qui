@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { InstanceSuggestionInput, InstanceValues, suggestionKind } from "./InstanceValues";
-import type { InstanceScope } from "./instance-conditions";
+import { InstanceSuggestionInput, InstanceValues } from "./InstanceValues";
+import { suggestionKind, type InstanceScope } from "./instance-conditions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
