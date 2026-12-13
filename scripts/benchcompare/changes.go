@@ -23,10 +23,11 @@ import (
 )
 
 type unit struct {
-	pkg   string
-	file  string
-	name  string
-	parts []span
+	pkg    string
+	file   string
+	name   string
+	symbol string
+	parts  []span
 	span
 }
 
@@ -35,19 +36,79 @@ type changes struct {
 	otherGo bool
 	module  string
 	deps    map[string]map[string]bool
+	reach   reachability
 }
 
 func (c changes) empty() bool { return len(c.units) == 0 && !c.otherGo }
 
-func (c changes) reachedBy(dir string) []string {
+func (c changes) funcDeps(dir string) []string {
 	var pkgs []string
 	for _, u := range c.units {
-		if c.deps[dir][u.pkg] {
+		if u.file != "" && c.deps[dir][u.pkg] {
 			pkgs = append(pkgs, u.pkg)
 		}
 	}
 	slices.Sort(pkgs)
 	return slices.Compact(pkgs)
+}
+
+func (c changes) needsStatic(benches []bench) []bench {
+	symbolPkgs := map[string]bool{}
+	widePkgs := map[string]bool{}
+	for _, u := range c.units {
+		if u.file != "" {
+			continue
+		}
+		if u.symbol != "" {
+			symbolPkgs[u.pkg] = true
+		} else {
+			widePkgs[u.pkg] = true
+		}
+	}
+	if len(symbolPkgs) == 0 {
+		return nil
+	}
+	var out []bench
+	for _, one := range benches {
+		hasWide := false
+		for pkg := range widePkgs {
+			if c.deps[one.dir][pkg] {
+				hasWide = true
+				break
+			}
+		}
+		if hasWide {
+			continue
+		}
+		for pkg := range symbolPkgs {
+			if c.deps[one.dir][pkg] {
+				out = append(out, one)
+				break
+			}
+		}
+	}
+	return out
+}
+
+func (c changes) changedSymbols(benches []bench) []symbolKey {
+	depPkgs := map[string]bool{}
+	for _, one := range benches {
+		for pkg := range c.deps[one.dir] {
+			depPkgs[pkg] = true
+		}
+	}
+	seen := map[symbolKey]bool{}
+	var out []symbolKey
+	for _, u := range c.units {
+		if u.file == "" && u.symbol != "" && depPkgs[u.pkg] {
+			key := symbolKey{pkg: u.pkg, name: u.symbol}
+			if !seen[key] {
+				seen[key] = true
+				out = append(out, key)
+			}
+		}
+	}
+	return out
 }
 
 func (c changes) folder(pkg string) string {
@@ -138,14 +199,21 @@ func treeDecls(ctx context.Context, t commitTree, dir string) (decls, error) {
 func differing(pkg string, before, after decls) []unit {
 	var units []unit
 	var names []string
+	seenTypes := map[string]bool{}
 	for _, key := range sortedKeys(after) {
 		for _, d := range after[key] {
 			if slices.ContainsFunc(before[key], func(old decl) bool { return old.text == d.text }) {
 				continue
 			}
-			if d.isFunc {
+			switch {
+			case d.isFunc:
 				units = append(units, unit{pkg: pkg, name: d.name, file: d.file, span: span{d.from, d.to}})
-			} else {
+			case d.isType:
+				if !seenTypes[d.name] {
+					seenTypes[d.name] = true
+					units = append(units, unit{pkg: pkg, name: d.name, symbol: d.name})
+				}
+			default:
 				names = append(names, d.name)
 			}
 		}

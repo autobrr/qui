@@ -67,6 +67,19 @@ func selectBenchmarks(ctx context.Context, b *builder, baseCommit, headCommit st
 	return s, nil
 }
 
+func (c changes) affected(benches []bench) []bench {
+	var out []bench
+	for _, one := range benches {
+		for _, u := range c.units {
+			if c.deps[one.dir][u.pkg] {
+				out = append(out, one)
+				break
+			}
+		}
+	}
+	return out
+}
+
 func (s *selection) comparable(benches []bench) []bench {
 	return slices.DeleteFunc(slices.Clone(benches), func(one bench) bool { return s.changed[one] != "" })
 }
@@ -86,33 +99,59 @@ func changedWorkloads(was, now snapshot) map[bench]string {
 }
 
 func (s *selection) probeAll(ctx context.Context, b *builder, commit string, code changes) {
+	if !s.otherGo {
+		if staticBenches := code.needsStatic(s.now.benches); len(staticBenches) > 0 {
+			if root, err := b.root(ctx, commit); err == nil {
+				code.reach = analyzeReach(ctx, root, code.module, staticBenches, code.changedSymbols(staticBenches))
+			}
+			if ctx.Err() != nil {
+				s.stopped = true
+				s.touched = s.comparable(code.affected(s.now.benches))
+				return
+			}
+		}
+	}
 	var candidates []bench
 	for _, one := range s.now.benches {
-		if len(code.reachedBy(one.dir)) > 0 {
+		if len(code.funcDeps(one.dir)) > 0 {
 			candidates = append(candidates, one)
 		}
 	}
 	probes := make([]probe, 0, len(candidates))
 	for i, one := range candidates {
 		fmt.Fprintf(b.progress, "[%d/%d] %s, checking which changed code it runs\n", i+1, len(candidates), one)
-		p := b.probe(ctx, commit, one, code.reachedBy(one.dir))
+		p := b.probe(ctx, commit, one, code.funcDeps(one.dir))
 		if ctx.Err() != nil {
 			s.stopped = true
-			s.touched = s.comparable(candidates)
+			s.touched = s.comparable(code.affected(s.now.benches))
 			return
 		}
 		probes = append(probes, p)
 	}
 	slices.SortStableFunc(probes, func(a, b probe) int { return cmp.Compare(a.took, b.took) })
+	s.collectTouched(probes, code)
+	s.uncovered = code.uncovered(probes, s.now.benches)
+}
+
+func (s *selection) collectTouched(probes []probe, code changes) {
+	added := map[bench]bool{}
 	for _, p := range probes {
 		if s.changed[p.bench] == "" && (p.blind || slices.ContainsFunc(code.units, func(u unit) bool { return code.touchedBy(p, u) })) {
 			s.touched = append(s.touched, p.bench)
+			added[p.bench] = true
 		}
 	}
-	s.uncovered = code.uncovered(probes)
+	for _, one := range s.now.benches {
+		if added[one] || s.changed[one] != "" {
+			continue
+		}
+		if code.touchedNonFunc(one) {
+			s.touched = append(s.touched, one)
+		}
+	}
 }
 
-func (c changes) uncovered(probes []probe) []string {
+func (c changes) uncovered(probes []probe, benches []bench) []string {
 	all := map[block]bool{}
 	for _, p := range probes {
 		for b, runs := range p.blocks {
@@ -121,7 +160,7 @@ func (c changes) uncovered(probes []probe) []string {
 	}
 	gaps := map[string][]string{}
 	for _, u := range c.units {
-		if u.file == "" && c.coveredBy(probes, u) {
+		if u.file == "" && c.coveredNonFunc(benches, u) {
 			continue
 		}
 		if gap := u.gap(all); gap != "" {
@@ -197,13 +236,29 @@ func grown(fewer, more counts) map[block]bool {
 
 func (c changes) touchedBy(p probe, u unit) bool {
 	if u.file == "" {
-		return c.deps[p.bench.dir][u.pkg]
+		return c.touchedNonFuncUnit(p.bench, u)
 	}
 	return p.touches(u)
 }
 
-func (c changes) coveredBy(probes []probe, u unit) bool {
-	return slices.ContainsFunc(probes, func(p probe) bool { return c.touchedBy(p, u) })
+func (c changes) touchedNonFunc(one bench) bool {
+	return slices.ContainsFunc(c.units, func(u unit) bool {
+		return u.file == "" && c.touchedNonFuncUnit(one, u)
+	})
+}
+
+func (c changes) touchedNonFuncUnit(one bench, u unit) bool {
+	if !c.deps[one.dir][u.pkg] {
+		return false
+	}
+	if u.symbol == "" {
+		return true
+	}
+	return c.reach.touches(one, symbolKey{pkg: u.pkg, name: u.symbol})
+}
+
+func (c changes) coveredNonFunc(benches []bench, u unit) bool {
+	return slices.ContainsFunc(benches, func(one bench) bool { return c.touchedNonFuncUnit(one, u) })
 }
 
 func (p probe) touches(u unit) bool {
