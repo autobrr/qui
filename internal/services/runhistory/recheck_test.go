@@ -93,8 +93,8 @@ func checkLibraryRechecks(t *testing.T, rig *historyRig) {
 	copyOfSource := func(check *runhistory.Recheck) runhistory.Result {
 		return runhistory.Result{Reason: runresult.AddedHardlink, TorrentHash: "abcdef0123456789abcdef0123456789abcdef01", Recheck: check}
 	}
-	first.Finish(t.Context(), runhistory.Seeding, 0)
 	recorder.Add(t.Context(), copyOfSource(first), copyOfSource(second), copyOfSource(third), copyOfSource(lost), copyOfSource(nil))
+	first.Finish(t.Context(), runhistory.Seeding, 0)
 	second.Finish(t.Context(), runhistory.OverBudget, 32768)
 	recorder.Close(t.Context())
 
