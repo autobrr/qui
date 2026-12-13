@@ -505,7 +505,6 @@
         "willNotRunOnMore": "不會在 {{instances}} +{{more}} 上執行",
         "willNotRunReason": "{{instance}}：{{reason}}",
         "runOn": "在：",
-        "enableEverywhere": "確認後，此規則會在每個執行個體上開啟。",
         "dryRunTitle": "試執行「{{name}}」？",
         "dryRunDescription": "qui 會在你選擇的執行個體上執行一次工作流程，只記錄它會做什麼。不會變更任何種子。",
         "dryRunConfirm": "試執行",
@@ -534,10 +533,10 @@
         "pendingLine": "{{name}}：{{waiting}}",
         "move": {
           "title": "將「{{name}}」移至全域？",
-          "description": "它會離開 {{instance}}，並在每個實例上執行。它以關閉狀態開始。",
           "confirm": "移至全域",
           "failed": "無法移動工作流程。",
           "doneTitle": "「{{name}}」現在是全域工作流程",
+          "sourceOnly": "工作流程將移至全域，初始狀態為停用，僅選取 {{instance}}。",
           "turnedOff": "它已關閉。準備好後，在「全域」列中開啟它。",
           "sameName": "其他實例上同名的工作流程：",
           "sameNameLine": "{{instance}} 上的 {{name}}"
@@ -629,6 +628,19 @@
           "missingName": "缺少或無效的 'name' 欄位",
           "missingConditions": "缺少或無效的 'conditions' 欄位"
         }
+      },
+      "instanceImport": {
+        "title": "對應實例",
+        "map": "{{name}} 的目標實例",
+        "choose": "選擇實例",
+        "skip": "略過相關工作流程",
+        "confirm": "確認實例對應",
+        "globalOnly": "含有實例選擇或條件的工作流程請選擇全域。",
+        "mappingFailed": "無法將執行個體配對結果套用至此工作流程。",
+        "invalidReference": "無效的實例參照",
+        "skipped": "已依執行個體選擇略過",
+        "unmapped": "尚未確認實例對應",
+        "edit": "儲存新的對應將停用此工作流程。"
       },
       "workflowImport": {
         "title": "匯入工作流程",
@@ -1678,13 +1690,31 @@
       "trackersLoading": "正在載入 Tracker…可直接輸入網域",
       "removeItem": "移除「{{name}}」",
       "opensInNewTab": "（在新分頁中開啟）",
+      "instanceCondition": {
+        "field": "實例",
+        "required": "請至少選擇一個執行個體",
+        "suggestions": "顯示建議",
+        "missing": "條件或評分中缺少實例 — {{names}}",
+        "delete": "刪除操作的每個分支都必須檢查種子欄位。",
+        "tagRemoval": "{{names}} 上沒有符合的分支，完全同步可能會移除這些實例上此工作流程管理的標籤。"
+      },
       "global": {
         "addTitle": "新增全域工作流程",
         "editTitle": "編輯全域工作流程",
-        "pickerHint": "工作流本身會在每個可執行的使用中實例上執行。",
+        "instances": "實例",
+        "all": "所有實例",
+        "only": "僅選取的項目",
+        "except": "除了選取項目以外的全部",
+        "onlyNames": "僅 {{names}}",
+        "exceptNames": "除了 {{names}} 以外的全部",
+        "none": "僅選取的項目（未選取）",
+        "exceptNone": "除了選取項目以外的全部（未選取）",
+        "missing": "{{name}}（遺失）",
+        "preview": "預覽實例",
+        "previewHint": "用於預覽與試執行的實例",
+        "noTarget": "請選取一個作用中的實例來預覽或啟用此工作流程。",
         "willNotRunTitle": "此工作流程不會執行的位置",
-        "willNotRunLine": "{{instance}}：「{{field}}」需要 {{requires}}。",
-        "previewOn": "用於預覽、試執行和建議的實例："
+        "willNotRunLine": "{{instance}}：「{{field}}」需要 {{requires}}。"
       }
     },
     "sections": {

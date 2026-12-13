@@ -166,6 +166,31 @@ describe("WorkflowsOverview Global row", () => {
     expect(await screen.findByText("Everywhere")).toBeTruthy()
   })
 
+  it("summarizes exclusions separately and omits excluded targets from enablement and Dry run", async () => {
+    mocks.globalRules = [{
+      ...deleteRule,
+      instanceSelection: { mode: "except", instances: [{ key: "a", name: "main" }] },
+      willNotRunOn: [{ instanceId: 1, instanceName: "main", excluded: true, field: "", requires: "" }],
+    }]
+    renderOverview()
+    await openGlobalRow()
+    expect(await screen.findByText("All except main")).toBeTruthy()
+    expect(screen.queryByText("Won't run on main")).toBeNull()
+    for (const enable of [false, true]) {
+      if (enable) fireEvent.click(screen.getByRole("switch"))
+      else fireEvent.click(within(await openRuleMenu(deleteRule.name)).getByRole("menuitem", { name: "Run dry-run now" }))
+      const dialog = await screen.findByRole("alertdialog", {}, { timeout: 3000 })
+      const picker = within(dialog).getByRole("combobox", { name: "On:" })
+      expect(picker.textContent).toBe("spare")
+      fireEvent.keyDown(picker, { key: "Enter" })
+      const option = await screen.findByRole("option", { name: "spare" })
+      expect(screen.queryByRole("option", { name: "main" })).toBeNull()
+      fireEvent.keyDown(option, { key: "Enter" })
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }))
+    }
+    expect(mocks.previews).toEqual([2])
+  })
+
   it("names the instances where a Global rule will not run", async () => {
     mocks.globalRules = [deleteRule]
     renderOverview()

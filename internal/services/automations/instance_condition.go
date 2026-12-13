@@ -169,10 +169,6 @@ func (s *Service) skipUnresolvedInstances(ctx context.Context, instanceID int, r
 		if len(conditions) == 0 {
 			continue
 		}
-		if !s.cfg.InstanceSelection {
-			rules[i] = nil
-			continue
-		}
 		if keys == nil {
 			var err error
 			keys, err = s.instanceStore.SelectionKeys(ctx)

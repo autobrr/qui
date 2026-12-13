@@ -500,7 +500,6 @@
         "willNotRunOnMore": "Ne s'exécutera pas sur {{instances}} +{{more}}",
         "willNotRunReason": "{{instance}} : {{reason}}",
         "runOn": "Sur :",
-        "enableEverywhere": "Confirmer active cette règle sur chaque instance.",
         "dryRunTitle": "Simuler « {{name}} » ?",
         "dryRunDescription": "qui exécute le workflow une fois sur l'instance choisie et note seulement ce qu'il ferait. Aucun torrent ne change.",
         "dryRunConfirm": "Simuler",
@@ -529,10 +528,10 @@
         "pendingLine": "{{name}} : {{waiting}}",
         "move": {
           "title": "Déplacer « {{name}} » vers Global ?",
-          "description": "Il quitte {{instance}} et s'exécute sur chaque instance. Il démarre désactivé.",
           "confirm": "Déplacer vers Global",
           "failed": "Le workflow n'a pas pu être déplacé.",
           "doneTitle": "« {{name}} » est maintenant un workflow global",
+          "sourceOnly": "Le workflow est déplacé vers Global et reste désactivé. Seule l’instance {{instance}} est sélectionnée.",
           "turnedOff": "Il est désactivé. Activez-le dans la ligne Global quand vous êtes prêt.",
           "sameName": "Workflows du même nom sur d'autres instances :",
           "sameNameLine": "{{name}} sur {{instance}}"
@@ -645,6 +644,19 @@
           "missingName": "Champ 'name' manquant ou invalide",
           "missingConditions": "Champ 'conditions' manquant ou invalide"
         }
+      },
+      "instanceImport": {
+        "title": "Associer les instances",
+        "map": "Destination de {{name}}",
+        "choose": "Choisir une instance",
+        "skip": "Ignorer les workflows concernés",
+        "confirm": "Confirmer les associations",
+        "globalOnly": "Choisissez Global pour les workflows avec une sélection ou des conditions d’instance.",
+        "mappingFailed": "Impossible d’appliquer les correspondances d’instances à ce flux de travail.",
+        "invalidReference": "Référence d’instance invalide",
+        "skipped": "Ignoré selon le choix des instances",
+        "unmapped": "Associations non confirmées",
+        "edit": "Enregistrer de nouvelles associations désactive ce workflow."
       },
       "workflowImport": {
         "title": "Importer des workflows",
@@ -1718,13 +1730,31 @@
       "trackersLoading": "Chargement des trackers… vous pouvez saisir un domaine",
       "removeItem": "Retirer « {{name}} »",
       "opensInNewTab": "(s'ouvre dans un nouvel onglet)",
+      "instanceCondition": {
+        "field": "Instance",
+        "required": "Choisissez au moins une instance",
+        "suggestions": "Afficher les suggestions",
+        "missing": "Instance manquante dans les conditions ou la notation — {{names}}",
+        "delete": "Chaque branche de suppression doit vérifier un champ du torrent.",
+        "tagRemoval": "Aucune branche ne correspond sur {{names}}, la synchronisation complète peut donc y retirer les étiquettes de ce workflow."
+      },
       "global": {
         "addTitle": "Ajouter un workflow global",
         "editTitle": "Modifier le workflow global",
-        "pickerHint": "Le workflow lui-même s'exécute sur chaque instance active où il le peut.",
+        "instances": "Instances",
+        "all": "Toutes les instances",
+        "only": "Sélection uniquement",
+        "except": "Toutes sauf la sélection",
+        "onlyNames": "Uniquement {{names}}",
+        "exceptNames": "Toutes sauf {{names}}",
+        "none": "Sélection uniquement (aucune)",
+        "exceptNone": "Toutes sauf la sélection (aucune)",
+        "missing": "{{name}} (manquante)",
+        "preview": "Aperçu sur",
+        "previewHint": "Instance pour l’aperçu et la simulation",
+        "noTarget": "Sélectionnez une instance active pour prévisualiser ou activer ce workflow.",
         "willNotRunTitle": "Où ce workflow ne s'exécutera pas",
-        "willNotRunLine": "{{instance}} : « {{field}} » nécessite {{requires}}.",
-        "previewOn": "Instance pour l'aperçu, le test à blanc et les suggestions :"
+        "willNotRunLine": "{{instance}} : « {{field}} » nécessite {{requires}}."
       }
     },
     "orphanScan": {

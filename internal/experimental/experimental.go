@@ -13,15 +13,13 @@ import (
 type Feature string
 
 var known = []Feature{
-	GlobalRuleInstances, // goes away in #5308
-	ProblemReports,      // goes away when the maintainer decides, with no ticket
-	SearchStream,        // goes away in #5040
+	ProblemReports, // goes away when the maintainer decides, with no ticket
+	SearchStream,   // goes away in #5040
 }
 
 const (
-	GlobalRuleInstances Feature = "globalRuleInstances"
-	ProblemReports      Feature = "problemReports"
-	SearchStream        Feature = "searchStream"
+	ProblemReports Feature = "problemReports"
+	SearchStream   Feature = "searchStream"
 )
 
 type Features struct {

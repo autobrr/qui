@@ -9,6 +9,10 @@ import { AlertTriangle, CheckCircle2, MinusCircle, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 const PROBLEM_KEYS: Record<ImportProblem, string> = {
+  globalOnly: "preferences.workflowsOverview.instanceImport.globalOnly",
+  invalidReference: "preferences.workflowsOverview.instanceImport.invalidReference",
+  mappingFailed: "preferences.workflowsOverview.instanceImport.mappingFailed",
+  unmapped: "preferences.workflowsOverview.instanceImport.unmapped",
   unreadable: "preferences.workflowsOverview.workflowImport.problems.unreadable",
   invalidJson: "preferences.workflowsOverview.workflowImport.problems.invalidJson",
   wrongShape: "preferences.workflowsOverview.workflowImport.problems.wrongShape",
@@ -34,11 +38,13 @@ export function WorkflowImportResult({ lines, importedInto, targetName }: Workfl
   const failed = lines.filter(line => line.status === "failed").length
   const skipped = lines.length - imported - failed
   const skipName = (reason: SkipReason) => {
+    if (reason.kind === "workflow") return reason.name
     if (reason.kind === "unknownKey") return reason.key
     return reason.part.kind === "global" ? t("preferences.workflowsOverview.workflowImport.global") : reason.part.name
   }
 
   const skipText = (reason: SkipReason) => {
+    if (reason.kind === "workflow") return t("preferences.workflowsOverview.instanceImport.skipped")
     if (reason.kind === "part") return t("preferences.workflowsOverview.workflowImport.skipped.part", { count: reason.count })
     return t("preferences.workflowsOverview.workflowImport.skipped.unknownKey")
   }

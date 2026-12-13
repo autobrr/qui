@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { mapWorkflowInstances, type InstanceMatches, type InstanceProblem } from "@/lib/workflow-instance-import"
 import { isRuleFile, readRuleFile, type RuleFileEntry, type RulePart } from "@/lib/workflow-rule-file"
 import type { ActionConditions, AutomationInput } from "@/types"
 import { z } from "zod"
@@ -21,6 +22,7 @@ export type PartTarget = ImportTarget | "skip"
 export interface ImportTargets {
   plain: ImportTarget | null
   parts: Readonly<Record<string, PartTarget>>
+  matches?: InstanceMatches
   takenNames: ReadonlyMap<ImportTarget, readonly string[]>
 }
 
@@ -52,9 +54,9 @@ export interface ImportSelectionSummary {
   globalWorkflows: ImportPayload[]
 }
 
-export type ImportProblem = "unreadable" | "invalidJson" | "wrongShape" | "emptyList" | "notObject" | "missingName" | "missingConditions" | "newerVersion" | "notPart" | "globalNotList"
+export type ImportProblem = InstanceProblem | "unreadable" | "invalidJson" | "wrongShape" | "emptyList" | "notObject" | "missingName" | "missingConditions" | "newerVersion" | "notPart" | "globalNotList"
 
-export type SkipReason = { kind: "unknownKey"; key: string } | { kind: "part"; part: RulePart; count: number }
+export type SkipReason = { kind: "workflow"; name: string } | { kind: "unknownKey"; key: string } | { kind: "part"; part: RulePart; count: number }
 
 export type TurnedOffAction = "exportToInstance" | "transferToInstance" | "externalProgram"
 
@@ -256,13 +258,16 @@ function planFailedItems(source: string, items: unknown[], listed: boolean): Imp
   return steps
 }
 
-function planItems(source: string, items: unknown[], listed: boolean, target: ImportTarget, taken: Set<string>): ImportStep[] {
+function planItems(source: string, items: unknown[], listed: boolean, target: ImportTarget, taken: Set<string>, matches?: InstanceMatches): ImportStep[] {
   return items.map((value, index): ImportStep => {
     const item = listed ? index + 1 : null
     const workflow = readWorkflow(value)
     if (!workflow.ok) return { kind: "failed", source, name: workflow.name, item, problem: workflow.problem }
 
-    const { payload, notes } = prepareWorkflow(workflow.workflow)
+    const mapped = mapWorkflowInstances(workflow.workflow, target === "global", matches)
+    if (mapped.problem === "skipped") return { kind: "skipped", source, reason: { kind: "workflow", name: workflow.workflow.name } }
+    if (mapped.problem) return { kind: "failed", source, name: workflow.workflow.name, item, problem: mapped.problem }
+    const { payload, notes } = prepareWorkflow(mapped.data)
     payload.name = importedName(workflow.workflow.name, taken)
     taken.add(payload.name.toLowerCase())
 
@@ -287,7 +292,7 @@ export function planWorkflowImport(sources: ImportSource[], targets: ImportTarge
     if (read.kind === "failed") {
       steps.push({ kind: "failed", source: source.label, name: null, item: null, problem: read.problem, detail: read.detail })
     } else if (read.kind === "workflows") {
-      if (targets.plain !== null) steps.push(...planItems(source.label, read.items, read.listed, targets.plain, takenOn(targets.plain)))
+      if (targets.plain !== null) steps.push(...planItems(source.label, read.items, read.listed, targets.plain, takenOn(targets.plain), targets.matches))
       else steps.push(...planFailedItems(source.label, read.items, read.listed))
     } else {
       for (const entry of read.entries) {
@@ -308,7 +313,7 @@ export function planWorkflowImport(sources: ImportSource[], targets: ImportTarge
           steps.push({ kind: "skipped", source: source.label, reason: { kind: "part", part: entry.part, count: entry.items.length } })
           continue
         }
-        steps.push(...planItems(source.label, entry.items, true, target, takenOn(target)))
+        steps.push(...planItems(source.label, entry.items, true, target, takenOn(target), targets.matches))
       }
     }
   }

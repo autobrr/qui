@@ -34,7 +34,6 @@ import (
 )
 
 type Config struct {
-	InstanceSelection     bool
 	ScanInterval          time.Duration
 	SkipWithin            time.Duration
 	MaxBatchHashes        int

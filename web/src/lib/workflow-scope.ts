@@ -21,7 +21,7 @@ export function instanceScope(instanceId: number): WorkflowScope {
 
 export function firstInstanceWhereItRuns(rule: GlobalAutomation, instances: readonly Pick<InstanceResponse, "id">[]): number | undefined {
   const runs = instances.find(instance => !rule.willNotRunOn.some(skip => skip.instanceId === instance.id))
-  return (runs ?? instances[0])?.id
+  return (runs ?? instances.find(instance => !rule.willNotRunOn.some(skip => skip.excluded && skip.instanceId === instance.id)))?.id
 }
 
 export function globalEditorInstanceIds(rules: readonly GlobalAutomation[], instances: readonly Pick<InstanceResponse, "id">[]): number[] {

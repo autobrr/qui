@@ -46,6 +46,7 @@ import {
   toDuplicateInput,
   inCardOrder,
   toDryRunInput,
+  toRuleInput,
   toExportFormat,
   toExportJSON
 } from "@/lib/workflow-utils"
@@ -60,6 +61,7 @@ import { toast } from "sonner"
 import { AutomationActivityRunDialog } from "./AutomationActivityRunDialog"
 import { DeletePreviewCounts } from "./DeletePreviewCounts"
 import { GlobalRunInstancePicker, MoveToGlobalDialog } from "./GlobalRuleDialogs"
+import { useSelectionSummary, useTagRemovalCheck } from "./useGlobalInstanceSelection"
 import { GlobalWorkflowsItem } from "./GlobalWorkflowsItem"
 import { PendingDeletesDialog } from "./PendingDeletesDialog"
 import { UnregisteredDeleteFacts } from "./UnregisteredDeleteFacts"
@@ -307,6 +309,7 @@ function parseExpanded(raw: string): string[] | null {
 const EXPANDED_SETTING = { defaultValue: null, parse: parseExpanded }
 
 export function WorkflowsOverview() {
+  const summary = useSelectionSummary()
   const { t } = useTranslation("instances")
   const { instances } = useInstances()
   const instanceName = useInstanceName()
@@ -544,8 +547,11 @@ export function WorkflowsOverview() {
     return conditionUsesField(rule.conditions?.delete?.condition, "FREE_SPACE")
   }
 
+  const tagCheck = useTagRemovalCheck(enableConfirm?.scope.kind === "global"
+    ? { ...toRuleInput(enableConfirm.rule), instanceSelection: enableConfirm.rule.instanceSelection, enabled: true }
+    : undefined)
   const enableNote = enableConfirm?.scope.kind === "global"
-    ? t("preferences.workflowsOverview.global.enableEverywhere")
+    ? summary(enableConfirm.rule.instanceSelection)
     : t("preferences.workflowsOverview.enableRuleImmediately")
 
   const confirmEnableRule = () => {
@@ -654,7 +660,7 @@ export function WorkflowsOverview() {
     )
   }
 
-  if (instances.length === 0) {
+  if (instances.length === 0 && !globalRulesQuery.data?.length) {
     return (
       <Card>
         <CardHeader>
@@ -1473,6 +1479,7 @@ export function WorkflowsOverview() {
           )
         }
         preview={preview}
+        tagCheck={tagCheck}
         condition={enableConfirm ? previewCondition(enableConfirm.rule) : null}
         onConfirm={confirmEnableRule}
         confirmLabel={t("preferences.workflowsOverview.enableRule")}

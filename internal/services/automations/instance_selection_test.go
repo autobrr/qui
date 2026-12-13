@@ -24,7 +24,6 @@ func TestGlobalSelectionBeforeFullTagAndShareLimit(t *testing.T) {
 				stubs = append(stubs, stub)
 			}
 			svc, db, ids := newStubService(t, sharedFilesMatcher{}, stubs...)
-			svc.cfg.InstanceSelection = true
 			rig := &globalRig{t: t, svc: svc, db: db, rules: models.NewAutomationStore(db), instances: ids, stubs: stubs}
 			instances, err := svc.instanceStore.List(t.Context())
 			require.NoError(t, err)
@@ -74,7 +73,7 @@ func TestGlobalSelectionBeforeFullTagAndShareLimit(t *testing.T) {
 	}
 }
 
-func TestStoredSelectionSurvivesRestartWithFeatureOff(t *testing.T) {
+func TestStoredSelectionAndLegacyRuleCoverage(t *testing.T) {
 	rig := newGlobalRig(t)
 	instances, err := rig.svc.instanceStore.List(t.Context())
 	require.NoError(t, err)
@@ -84,19 +83,8 @@ func TestStoredSelectionSurvivesRestartWithFeatureOff(t *testing.T) {
 	require.NoError(t, err)
 	stored, err := models.NewAutomationStore(rig.db).Get(t.Context(), models.GlobalRuleOwner(), rule.ID)
 	require.NoError(t, err)
-	require.ErrorContains(t, rig.svc.ResolveSelection(t.Context(), stored, nil, true), "selection is off")
-	rig.tick(0)
-	runs, err := rig.svc.ApplyGlobalRuleNow(t.Context(), stored)
-	require.NoError(t, err)
-	require.Len(t, runs, 2)
-	for i, run := range runs {
-		require.Equal(t, InstanceExcluded, run.Status)
-		require.Empty(t, rig.stubs[i].recordedWrites())
-	}
+	require.NoError(t, rig.svc.ResolveSelection(t.Context(), stored, nil, true))
 	rig.global("Legacy", uploadLimit(50))
-	rig.tick(0)
-	require.Equal(t, []string{limitOf(50)}, rig.written(0, "torrents/setUploadLimit", "limit"))
-	rig.svc.cfg.InstanceSelection = true
 	selected, err := rig.svc.rulesOfInstance(t.Context(), &models.Instance{ID: rig.instances[0]})
 	require.NoError(t, err)
 	require.Len(t, selected, 2)
@@ -106,12 +94,11 @@ func TestStoredSelectionSurvivesRestartWithFeatureOff(t *testing.T) {
 	require.ErrorIs(t, err, ErrInstanceExcluded)
 	_, err = rig.svc.ApplyRuleNow(t.Context(), rig.instances[0], stored)
 	require.NoError(t, err)
-	require.Equal(t, []string{limitOf(50), limitOf(100)}, rig.written(0, "torrents/setUploadLimit", "limit"))
+	require.Equal(t, []string{limitOf(100)}, rig.written(0, "torrents/setUploadLimit", "limit"))
 }
 
 func TestGlobalSelectionPrecedesCompatibilityAndPreview(t *testing.T) {
 	rig := newGlobalRig(t)
-	rig.svc.cfg.InstanceSelection = true
 	instances, err := rig.svc.instanceStore.List(t.Context())
 	require.NoError(t, err)
 	rule := rig.global("Remove", deleteWhen(DeleteModeKeepFiles, &models.RuleCondition{Field: FieldHardlinkScope, Operator: OperatorEqual, Value: "none"}))
@@ -138,7 +125,6 @@ func TestGlobalSelectionPrecedesCompatibilityAndPreview(t *testing.T) {
 
 func TestUnreadableSelectionDoesNotStopOtherRules(t *testing.T) {
 	rig := newGlobalRig(t)
-	rig.svc.cfg.InstanceSelection = true
 	rig.onInstance(0, "Local", uploadLimit(200))
 	broken := rig.global("Broken", uploadLimit(100))
 	_, err := rig.db.ExecContext(t.Context(), `UPDATE automations SET instance_selection = ? WHERE id = ?`, `{"mode":"unknown"}`, broken.ID)
@@ -154,7 +140,6 @@ func TestGlobalInstanceConditionalScoreOrder(t *testing.T) {
 	a, _ := newWriteStub(t, torrents)
 	b, _ := newWriteStub(t, torrents)
 	svc, db, ids := newStubService(t, sharedFilesMatcher{}, a, b)
-	svc.cfg.InstanceSelection = true
 	instances, err := svc.instanceStore.List(t.Context())
 	require.NoError(t, err)
 	rig := &globalRig{t: t, svc: svc, db: db, rules: models.NewAutomationStore(db), instances: ids, stubs: []*stubQbt{a, b}}
@@ -201,12 +186,6 @@ func TestGlobalInstanceConditionBlocksWholeRule(t *testing.T) {
 			}
 			rule, err = rig.rules.Update(t.Context(), rule)
 			require.NoError(t, err)
-			rig.tick(0)
-			runs, err := rig.svc.ApplyGlobalRuleNow(t.Context(), rule)
-			require.NoError(t, err)
-			require.Equal(t, InstanceExcluded, runs[0].Status)
-			require.Empty(t, rig.stubs[0].recordedWrites())
-			rig.svc.cfg.InstanceSelection = true
 			_, err = rig.svc.instanceStore.SetActiveState(t.Context(), other.ID, false)
 			require.NoError(t, err)
 			draft := *rule
@@ -240,7 +219,7 @@ func TestGlobalInstanceConditionBlocksWholeRule(t *testing.T) {
 			require.True(t, slices.ContainsFunc(rig.activity(0), func(line *models.AutomationActivity) bool {
 				return line.Action == models.ActivityActionRuleSkipped && strings.Contains(string(line.Details), other.SelectionKey)
 			}))
-			runs, err = rig.svc.ApplyGlobalRuleNow(t.Context(), rule)
+			runs, err := rig.svc.ApplyGlobalRuleNow(t.Context(), rule)
 			require.NoError(t, err)
 			require.Equal(t, InstanceFailed, runs[0].Status)
 			require.Contains(t, runs[0].Reason, other.Name)
@@ -251,7 +230,6 @@ func TestGlobalInstanceConditionBlocksWholeRule(t *testing.T) {
 
 func TestGlobalDeletePreviewRequiresSelectedInstanceAndTorrentCheck(t *testing.T) {
 	rig := newGlobalRig(t)
-	rig.svc.cfg.InstanceSelection = true
 	instances, err := rig.svc.instanceStore.List(t.Context())
 	require.NoError(t, err)
 	ref := models.InstanceReference{Key: instances[0].SelectionKey}
@@ -280,7 +258,6 @@ func (f onRuleActivity) Publish(event activity.Event) { f(event) }
 
 func TestGlobalRuleAddedDuringPassSeesNewInstance(t *testing.T) {
 	rig := newGlobalRig(t)
-	rig.svc.cfg.InstanceSelection = true
 	rig.onInstance(0, "First", uploadLimit(100))
 	rig.svc.SetActivityPublisher(onRuleActivity(func(event activity.Event) {
 		if event.InstanceID != rig.instances[0] {

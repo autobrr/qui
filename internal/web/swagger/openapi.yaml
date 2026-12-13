@@ -1116,8 +1116,6 @@ paths:
                       type: boolean
         '403':
           description: Missing permission or a key with an Instance limit
-        '404':
-          description: Instance selection is off
         '500':
           description: Failed to list instances
 
@@ -1523,7 +1521,7 @@ paths:
         - Instances
       summary: Move an instance rule to Global
       description: |
-        Makes one instance rule a Global rule in one step. The rule keeps its ID and settings, is turned off, and goes to the end of the Global list. When a Global rule already has its name, compared without case, the rule gets " (imported)", then " (imported 2)", and so on. Its Pending deletes on its old instance are dropped, as when a rule is turned off.
+        Makes one instance rule a Global rule in one step. The rule initially selects only its source instance. The rule keeps its ID and settings, is turned off, and goes to the end of the Global list. When a Global rule already has its name, compared without case, the rule gets " (imported)", then " (imported 2)", and so on. Its Pending deletes on its old instance are dropped, as when a rule is turned off.
         qui refuses a rule with Export to instance or Transfer to instance turned on, and names the action. The answer names the rules with the same name on other instances, which stay.
       requestBody:
         required: true
@@ -11347,7 +11345,7 @@ components:
 
     GlobalAutomationRulePayload:
       description: |
-        With the experimental globalRuleInstances feature, a Global rule may use an Instance condition
+        A Global rule may use an Instance condition
         in an action or a conditional score. For example, `{"field":"INSTANCE","operator":"EQUAL","instances":[{"key":"a"},{"key":"b"}]}`
         matches on either listed instance. Use the stable keys returned by GET /api/automations/global/instances.
         NOT_EQUAL matches outside the list. Both operators require one or more distinct keys and take no
@@ -11368,7 +11366,7 @@ components:
       additionalProperties: false
       required: [mode]
       description: |
-        Available only when instance selection is on. New rules default to all instances.
+        New rules default to all instances.
         Both `only` and `except` require an array of distinct instance keys.
         Only `all` and `except` include new instances automatically.
         Save an empty `only` list with `enabled: false`. It selects no instances.

@@ -829,11 +829,11 @@ const (
 )
 
 type RuleCondition struct {
-	Instances  []InstanceReference `json:"instances,omitempty" doc:"-"`
+	Instances  []InstanceReference `json:"instances,omitempty" doc:"Global rules only. For field 'INSTANCE', use 'EQUAL' or 'NOT_EQUAL' and one or more distinct references instead of 'value'. A missing reference blocks the rule, including in a conditional score."`
 	Field      ConditionField      `json:"field,omitempty" doc:"The condition field to test. Leave it out on an 'AND' or 'OR' group."`
 	Operator   ConditionOperator   `json:"operator" doc:"An operator that the field allows, or 'AND' or 'OR' for a group."`
 	GroupID    string              `json:"groupId,omitempty" doc:"For 'GROUP_SIZE' and 'IS_GROUPED': the group to use. A built-in group ID or the id of a group in 'conditions.grouping'. Default: 'conditions.grouping.defaultGroupId'."`
-	Value      string              `json:"value,omitempty" doc:"The value to compare, always as a JSON string, also for numbers and yes/no values. Not used with 'BETWEEN'."`
+	Value      string              `json:"value,omitempty" doc:"The value to compare, always as a JSON string, also for numbers and yes/no values. Not used with 'BETWEEN' or 'INSTANCE'."`
 	MinValue   *float64            `json:"minValue,omitempty" doc:"For 'BETWEEN': the lower end of the range, as a JSON number."`
 	MaxValue   *float64            `json:"maxValue,omitempty" doc:"For 'BETWEEN': the upper end of the range, as a JSON number. On 'SYSTEM_HOUR', 'SYSTEM_MINUTE', 'SYSTEM_DAY_OF_WEEK' and 'SYSTEM_MONTH', a 'minValue' above 'maxValue' wraps past the end of the field."`
 	Regex      bool                `json:"regex,omitempty" doc:"When 'true', 'value' is a regular expression. Applies to string fields. 'MATCHES' always uses a regular expression."`

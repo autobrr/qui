@@ -25,14 +25,14 @@ const (
 )
 
 type InstanceReference struct {
-	Key     string `json:"key"`
-	Name    string `json:"name,omitempty"`
-	Missing bool   `json:"missing,omitzero"`
+	Key     string `json:"key" doc:"Stable instance key from 'GET /api/automations/global/instances'. Required."`
+	Name    string `json:"name,omitempty" doc:"Instance name for display and import suggestions."`
+	Missing bool   `json:"missing,omitzero" doc:"True when the referenced instance no longer exists."`
 }
 
 type InstanceSelection struct {
-	Mode      InstanceSelectionMode `json:"mode"`
-	Instances []InstanceReference   `json:"instances"`
+	Mode      InstanceSelectionMode `json:"mode" doc:"'all' includes new instances. 'only' includes just the listed instances. 'except' excludes the listed instances and includes new ones."`
+	Instances []InstanceReference   `json:"instances" doc:"Required for 'only' and 'except'. Use each key once. An empty 'only' list selects nothing."`
 }
 
 func (s InstanceSelection) Restricted() bool { return s.Mode != "" && s.Mode != SelectAll }

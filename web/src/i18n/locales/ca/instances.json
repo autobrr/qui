@@ -556,7 +556,6 @@
         "willNotRunOnMore": "No s'executarà a {{instances}} +{{more}}",
         "willNotRunReason": "{{instance}}: {{reason}}",
         "runOn": "A:",
-        "enableEverywhere": "Si confirmes, aquesta regla s'activa a cada instància.",
         "dryRunTitle": "Simular \"{{name}}\"?",
         "dryRunDescription": "qui executa el workflow una vegada a la instància triada i només anota què faria. Cap torrent no canvia.",
         "dryRunConfirm": "Simula",
@@ -585,10 +584,10 @@
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "Vols moure \"{{name}}\" a Global?",
-          "description": "Surt de {{instance}} i s'executa a totes les instàncies. Comença desactivat.",
           "confirm": "Mou a Global",
           "failed": "No s'ha pogut moure el workflow.",
           "doneTitle": "\"{{name}}\" ara és un workflow global",
+          "sourceOnly": "El workflow es mou a Global, desactivat i només amb {{instance}} seleccionada.",
           "turnedOff": "Està desactivat. Activa'l a la fila Global quan estiguis a punt.",
           "sameName": "Workflows amb el mateix nom en altres instàncies:",
           "sameNameLine": "{{name}} a {{instance}}"
@@ -701,6 +700,19 @@
           "missingName": "Falta el camp 'name' o no és vàlid",
           "missingConditions": "Falta el camp 'conditions' o no és vàlid"
         }
+      },
+      "instanceImport": {
+        "title": "Associa les instàncies",
+        "map": "Destinació de {{name}}",
+        "choose": "Tria una instància",
+        "skip": "Omet els fluxos de treball afectats",
+        "confirm": "Confirma les associacions",
+        "globalOnly": "Tria Global per als fluxos de treball amb selecció o condicions d’instància.",
+        "mappingFailed": "No s’han pogut aplicar les correspondències d’instàncies a aquest flux de treball.",
+        "invalidReference": "Referència d’instància no vàlida",
+        "skipped": "Omès per la selecció d’instàncies",
+        "unmapped": "Associacions sense confirmar",
+        "edit": "Desar noves associacions desactiva aquest flux de treball."
       },
       "workflowImport": {
         "title": "Importa fluxos de treball",
@@ -1347,13 +1359,31 @@
       "trackersLoading": "S'estan carregant els trackers… pots escriure un domini",
       "removeItem": "Elimina «{{name}}»",
       "opensInNewTab": "(s'obre en una pestanya nova)",
+      "instanceCondition": {
+        "field": "Instància",
+        "required": "Tria almenys una instància",
+        "suggestions": "Mostra els suggeriments",
+        "missing": "Falta una instància a les condicions o la puntuació — {{names}}",
+        "delete": "Cada branca d’eliminació ha de comprovar un camp del torrent.",
+        "tagRemoval": "Cap branca coincideix a {{names}}, de manera que la sincronització completa hi pot eliminar les etiquetes del workflow."
+      },
       "global": {
         "addTitle": "Afegeix un workflow global",
         "editTitle": "Edita el workflow global",
-        "pickerHint": "El workflow s'executa a cada instància activa on pot.",
+        "instances": "Instàncies",
+        "all": "Totes les instàncies",
+        "only": "Només les seleccionades",
+        "except": "Totes excepte les seleccionades",
+        "onlyNames": "Només {{names}}",
+        "exceptNames": "Totes excepte {{names}}",
+        "none": "Només les seleccionades (cap)",
+        "exceptNone": "Totes excepte les seleccionades (cap)",
+        "missing": "{{name}} (no disponible)",
+        "preview": "Previsualitza a",
+        "previewHint": "Instància per a la previsualització i la simulació",
+        "noTarget": "Selecciona una instància activa per previsualitzar o activar aquest workflow.",
         "willNotRunTitle": "On no s'executarà aquest workflow",
-        "willNotRunLine": "{{instance}}: «{{field}}» necessita {{requires}}.",
-        "previewOn": "Instància per a la previsualització, la prova en sec i els suggeriments:"
+        "willNotRunLine": "{{instance}}: «{{field}}» necessita {{requires}}."
       }
     },
     "reannounceOverview": {

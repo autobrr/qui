@@ -506,7 +506,6 @@
         "willNotRunOnMore": "Não será executado em {{instances}} +{{more}}",
         "willNotRunReason": "{{instance}}: {{reason}}",
         "runOn": "Em:",
-        "enableEverywhere": "Ao confirmar, esta regra é ativada em todas as instâncias.",
         "dryRunTitle": "Simular \"{{name}}\"?",
         "dryRunDescription": "O qui executa o workflow uma vez na instância escolhida e só registra o que faria. Nenhum torrent muda.",
         "dryRunConfirm": "Simular",
@@ -535,10 +534,10 @@
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "Mover \"{{name}}\" para Global?",
-          "description": "Ele sai de {{instance}} e roda em todas as instâncias. Começa desativado.",
           "confirm": "Mover para Global",
           "failed": "Não foi possível mover o workflow.",
           "doneTitle": "\"{{name}}\" agora é um workflow global",
+          "sourceOnly": "O workflow passa para Global desativado, com apenas {{instance}} selecionada.",
           "turnedOff": "Ele está desativado. Ative-o na linha Global quando estiver pronto.",
           "sameName": "Workflows com o mesmo nome em outras instâncias:",
           "sameNameLine": "{{name}} em {{instance}}"
@@ -651,6 +650,19 @@
           "missingName": "Campo 'name' ausente ou inválido",
           "missingConditions": "Campo 'conditions' ausente ou inválido"
         }
+      },
+      "instanceImport": {
+        "title": "Associar instâncias",
+        "map": "Destino de {{name}}",
+        "choose": "Escolher instância",
+        "skip": "Pular workflows afetados",
+        "confirm": "Confirmar associações",
+        "globalOnly": "Escolha Global para workflows com seleção ou condições de instância.",
+        "mappingFailed": "Não foi possível aplicar o mapeamento de instâncias a este fluxo de trabalho.",
+        "invalidReference": "Referência de instância inválida",
+        "skipped": "Ignorado pela seleção de instâncias",
+        "unmapped": "Associações não confirmadas",
+        "edit": "Salvar novas associações desativa este workflow."
       },
       "workflowImport": {
         "title": "Importar workflows",
@@ -1724,13 +1736,31 @@
       "trackersLoading": "Carregando trackers… você pode digitar um domínio",
       "removeItem": "Remover \"{{name}}\"",
       "opensInNewTab": "(abre em uma nova aba)",
+      "instanceCondition": {
+        "field": "Instância",
+        "required": "Selecione pelo menos uma instância",
+        "suggestions": "Mostrar sugestões",
+        "missing": "Instância ausente nas condições ou na pontuação — {{names}}",
+        "delete": "Cada ramo de exclusão deve verificar um campo do torrent.",
+        "tagRemoval": "Nenhum ramo corresponde em {{names}}, por isso o modo Substituir e equalizar pode remover as tags deste fluxo de trabalho nessas instâncias."
+      },
       "global": {
         "addTitle": "Criar workflow global",
         "editTitle": "Editar workflow global",
-        "pickerHint": "O workflow em si roda em cada instância ativa onde puder.",
+        "instances": "Instâncias",
+        "all": "Todas as instâncias",
+        "only": "Apenas as selecionadas",
+        "except": "Todas exceto as selecionadas",
+        "onlyNames": "Apenas {{names}}",
+        "exceptNames": "Todas exceto {{names}}",
+        "none": "Apenas as selecionadas (nenhuma)",
+        "exceptNone": "Todas exceto as selecionadas (nenhuma)",
+        "missing": "{{name}} (ausente)",
+        "preview": "Prévia em",
+        "previewHint": "Instância para prévia e simulação",
+        "noTarget": "Selecione uma instância ativa para visualizar ou ativar este workflow.",
         "willNotRunTitle": "Onde este workflow não será executado",
-        "willNotRunLine": "{{instance}}: \"{{field}}\" precisa de {{requires}}.",
-        "previewOn": "Instância para prévia, simulação e sugestões:"
+        "willNotRunLine": "{{instance}}: \"{{field}}\" precisa de {{requires}}."
       }
     },
     "sections": {

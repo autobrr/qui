@@ -376,7 +376,6 @@ func TestOneHashOnTwoInstancesWaitsOncePerInstance(t *testing.T) {
 		require.Equal(t, rule.ID, list.Rules[0].RuleID)
 	}
 	require.Empty(t, rig.written(0, "torrents/delete", "hashes"))
-	rig.svc.cfg.InstanceSelection = true
 	other := rig.global("Other rule", rule.Conditions)
 	rig.run(1)
 	instance, err := rig.svc.instanceStore.Get(t.Context(), rig.instances[1])

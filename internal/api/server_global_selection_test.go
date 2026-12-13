@@ -17,17 +17,11 @@ import (
 	"github.com/autobrr/qui/internal/services/automations"
 )
 
-func newSelectionRig(t *testing.T, on bool) *instanceLimitRig {
+func newSelectionRig(t *testing.T) *instanceLimitRig {
 	t.Helper()
 	rig := newPermissionRig(t, func(deps *Dependencies) {
-		if on {
-			deps.Experimental = experimental.New([]string{"globalRuleInstances"})
-		} else {
-			deps.Experimental = experimental.New(nil)
-		}
-		cfg := automations.DefaultConfig()
-		cfg.InstanceSelection = deps.Experimental.Enabled(experimental.GlobalRuleInstances)
-		deps.AutomationService = automations.NewService(cfg, deps.InstanceStore, deps.AutomationStore, deps.AutomationActivityStore, nil, deps.SyncManager, nil, nil, nil, nil)
+		deps.Experimental = experimental.New(nil)
+		deps.AutomationService = automations.NewService(automations.DefaultConfig(), deps.InstanceStore, deps.AutomationStore, deps.AutomationActivityStore, nil, deps.SyncManager, nil, nil, nil, nil)
 	})
 	return &instanceLimitRig{permissionRig: rig, instances: rig.deps.InstanceStore}
 }
@@ -37,7 +31,7 @@ func selectedRule(selection string, enabled bool) string {
 }
 
 func TestGlobalSelectionRoutes(t *testing.T) {
-	rig := newSelectionRig(t, true)
+	rig := newSelectionRig(t)
 	key := rig.key(t, models.AllPermissions()...)
 	first, second := rig.addInstance(t, "First"), rig.addInstance(t, "Second")
 	status, body := rig.send(t, http.MethodGet, globalRules+"/instances", key, nil)
@@ -123,38 +117,19 @@ func TestGlobalSelectionRoutes(t *testing.T) {
 }
 
 func TestGlobalSelectionRefusals(t *testing.T) {
-	for _, on := range []bool{false, true} {
-		rig := newSelectionRig(t, on)
-		key := rig.key(t, models.AllPermissions()...)
-		id := rig.addInstance(t, "First")
-		if !on {
-			status, _ := rig.send(t, http.MethodGet, globalRules+"/instances", key, nil)
-			require.Equal(t, http.StatusNotFound, status)
-			status, body := rig.sendBody(t, http.MethodPost, globalRules, key, nil, selectedRule(`{"mode":"except","instances":[]}`, false))
-			require.Equal(t, http.StatusBadRequest, status, body)
-			legacy := globalRule("Legacy", `"speedLimits":{"enabled":true,"uploadKiB":100}`)
-			rig.createRule(t, globalRules, key, legacy)
-			first, err := rig.instances.Get(t.Context(), id)
-			require.NoError(t, err)
-			is := `{"field":"INSTANCE","operator":"EQUAL","instances":[{"key":"` + first.SelectionKey + `"}]}`
-			for _, rule := range []string{withConditionalScore(legacy, is), globalRule("Pause", `"pause":{"enabled":true,"condition":`+is+`}`)} {
-				status, body = rig.sendBody(t, http.MethodPost, globalRules, key, nil, rule)
-				require.Equal(t, http.StatusBadRequest, status, body)
-				require.Contains(t, body, "off")
-			}
-			continue
-		}
-		for _, sel := range []string{`null`, `{"mode":"only"}`, `{"mode":"only","instances":[]}`, `{"mode":"all","typo":1}`, `{"mode":"all","instances":[{"key":"a"}]}`, `{"mode":"except","instances":[{"key":"unknown"}]}`, `{"mode":"only","instances":[{"key":"a"},{"key":"a"}]}`} {
-			status, body := rig.sendBody(t, http.MethodPost, globalRules, key, nil, selectedRule(sel, true))
-			require.Equal(t, http.StatusBadRequest, status, "%s: %s", sel, body)
-		}
-		status, body := rig.sendBody(t, http.MethodPost, "/api/instances/"+strconv.Itoa(id)+"/automations", key, nil, selectedRule(`{"mode":"all"}`, true))
-		require.Equal(t, http.StatusBadRequest, status, body)
+	rig := newSelectionRig(t)
+	key := rig.key(t, models.AllPermissions()...)
+	id := rig.addInstance(t, "First")
+	for _, sel := range []string{`null`, `{"mode":"only"}`, `{"mode":"only","instances":[]}`, `{"mode":"all","typo":1}`, `{"mode":"all","instances":[{"key":"a"}]}`, `{"mode":"except","instances":[{"key":"unknown"}]}`, `{"mode":"only","instances":[{"key":"a"},{"key":"a"}]}`} {
+		status, body := rig.sendBody(t, http.MethodPost, globalRules, key, nil, selectedRule(sel, true))
+		require.Equal(t, http.StatusBadRequest, status, "%s: %s", sel, body)
 	}
+	status, body := rig.sendBody(t, http.MethodPost, "/api/instances/"+strconv.Itoa(id)+"/automations", key, nil, selectedRule(`{"mode":"all"}`, true))
+	require.Equal(t, http.StatusBadRequest, status, body)
 }
 
 func TestGlobalRuleCanBeDisabledAfterReturningToAll(t *testing.T) {
-	rig := newSelectionRig(t, false)
+	rig := newSelectionRig(t)
 	key := rig.key(t, models.AllPermissions()...)
 	id := rig.createRule(t, globalRules, key, globalRule("Legacy", `"speedLimits":{"enabled":true,"uploadKiB":50}`))
 	store := rig.deps.AutomationStore
@@ -169,7 +144,7 @@ func TestGlobalRuleCanBeDisabledAfterReturningToAll(t *testing.T) {
 }
 
 func TestNewInstanceJoinsAllAndAllExcept(t *testing.T) {
-	rig := newSelectionRig(t, true)
+	rig := newSelectionRig(t)
 	key := rig.key(t, models.AllPermissions()...)
 	first, second := rig.addInstance(t, "First"), rig.addInstance(t, "Second")
 	instance, err := rig.instances.Get(t.Context(), first)
@@ -196,7 +171,7 @@ func withConditionalScore(rule, condition string) string {
 }
 
 func TestGlobalInstanceConditions(t *testing.T) {
-	rig := newSelectionRig(t, true)
+	rig := newSelectionRig(t)
 	key := rig.key(t, models.AllPermissions()...)
 	id := rig.addInstance(t, "First")
 	second := rig.addInstance(t, "Second")
@@ -278,7 +253,7 @@ func TestGlobalInstanceConditions(t *testing.T) {
 }
 
 func TestGlobalInstanceConditionValidation(t *testing.T) {
-	rig := newSelectionRig(t, true)
+	rig := newSelectionRig(t)
 	key := rig.key(t, models.AllPermissions()...)
 	id := rig.addInstance(t, "First")
 	first, err := rig.instances.Get(t.Context(), id)
@@ -322,4 +297,41 @@ func TestGlobalInstanceConditionValidation(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, status, body)
 		require.Contains(t, body, "Global")
 	}
+}
+
+func TestGlobalImportUsesDestinationKeys(t *testing.T) {
+	source, dest := newSelectionRig(t), newSelectionRig(t)
+	from := source.addInstance(t, "Cinema")
+	other := dest.addInstance(t, "Library")
+	to := dest.addInstance(t, "Cinema")
+	require.Equal(t, from, other)
+	old, err := source.instances.Get(t.Context(), from)
+	require.NoError(t, err)
+	local, err := dest.instances.Get(t.Context(), to)
+	require.NoError(t, err)
+	key := dest.key(t, models.AllPermissions()...)
+	ref := `{"key":"` + old.SelectionKey + `","name":"Cinema"}`
+	condition := `{"field":"INSTANCE","operator":"EQUAL","instances":[` + ref + `]}`
+	file := withConditionalScore(selectedRule(`{"mode":"only","instances":[`+ref+`]}`, false), condition)
+	status, body := dest.sendBody(t, http.MethodPost, globalRules, key, nil, file)
+	require.Equal(t, http.StatusBadRequest, status, body)
+	require.Contains(t, body, old.SelectionKey)
+
+	mapped := strings.ReplaceAll(file, old.SelectionKey, local.SelectionKey)
+	dest.createRule(t, globalRules, key, mapped)
+	status, body = dest.send(t, http.MethodGet, globalRules, key, nil)
+	require.Equal(t, http.StatusOK, status, body)
+	var rules []struct {
+		models.Automation
+		Skips []automations.InstanceSkip `json:"willNotRunOn"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(body), &rules))
+	require.Len(t, rules, 1)
+	saved := rules[0]
+	require.False(t, saved.Enabled)
+	require.Equal(t, models.SelectOnly, saved.InstanceSelection.Mode)
+	want := []models.InstanceReference{{Key: local.SelectionKey, Name: "Cinema"}}
+	require.Equal(t, want, saved.InstanceSelection.Instances)
+	require.Equal(t, want, saved.SortingConfig.ScoreRules[0].Conditional.Condition.Instances)
+	require.Equal(t, []automations.InstanceSkip{{InstanceID: other, InstanceName: "Library", Excluded: true}}, saved.Skips)
 }
