@@ -146,21 +146,7 @@ func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID i
 
 	isDiscLayout, discMarker := isDiscLayoutTorrent(sourceFiles)
 
-	var allIndexers []int
-	var torznabErr error
-	indexersResponse, err := s.jackettService.GetIndexers(ctx)
-	if err != nil {
-		log.Warn().Err(err).Msg("Failed to get indexers during async analysis")
-		torznabErr = err
-	} else {
-		for _, indexer := range indexersResponse.Indexers {
-			if indexer.Configured {
-				if id, err := strconv.Atoi(indexer.ID); err == nil {
-					allIndexers = append(allIndexers, id)
-				}
-			}
-		}
-	}
+	allIndexers, torznabErr := s.configuredIndexerIDs(ctx)
 
 	torrentInfo := &TorrentInfo{
 		InstanceID:       instanceID,
@@ -224,6 +210,31 @@ func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID i
 		Bool("enableContentFiltering", enableContentFiltering).
 		Msg("[CROSSSEED-ASYNC] Starting async torrent analysis")
 
+	s.filterAnalysisIndexers(ctx, instanceID, hash, allIndexers, contentInfo, indexerInfo, enableContentFiltering, result)
+
+	return result, nil
+}
+
+func (s *Service) configuredIndexerIDs(ctx context.Context) ([]int, error) {
+	indexersResponse, err := s.jackettService.GetIndexers(ctx)
+	if err != nil {
+		log.Warn().Err(err).Msg("Failed to get indexers during async analysis")
+		return nil, err
+	}
+	var allIndexers []int
+	for _, indexer := range indexersResponse.Indexers {
+		if indexer.Configured {
+			if id, err := strconv.Atoi(indexer.ID); err == nil {
+				allIndexers = append(allIndexers, id)
+			}
+		}
+	}
+	return allIndexers, nil
+}
+
+func (s *Service) filterAnalysisIndexers(ctx context.Context, instanceID int, hash string, allIndexers []int, contentInfo ContentTypeInfo, indexerInfo map[int]jackett.EnabledIndexerInfo, enableContentFiltering bool, result *AsyncTorrentAnalysis) {
+	torrentInfo := result.TorrentInfo
+	filteringState := result.FilteringState
 	if len(allIndexers) > 0 {
 		capabilityIndexers, err := s.jackettService.FilterIndexersForCapabilities(ctx, allIndexers, contentInfo.RequiredCaps, contentInfo.Categories)
 		if err != nil {
@@ -273,8 +284,6 @@ func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID i
 		filteringState.ContentCompleted = true
 		filteringState.Unlock()
 	}
-
-	return result, nil
 }
 
 func (s *Service) performAsyncContentFiltering(ctx context.Context, instanceID int, hash string, indexerIDs []int, indexerInfo map[int]jackett.EnabledIndexerInfo, state *AsyncIndexerFilteringState) {
