@@ -95,18 +95,19 @@ func byDomain(mapping map[string]map[string]struct{}) map[string]map[string]stru
 func TestSidebarCountsEqualRows(t *testing.T) {
 	t.Parallel()
 
-	torrents, mapping, sources, health := sidebarLibrary()
+	torrents, domains, sources, health := sidebarLibrary()
+	mapping := &ValidatedTrackerMapping{HashToDomains: domains, DomainToHashes: byDomain(domains)}
 	for _, useSubcategories := range []bool{false, true} {
 		t.Run(fmt.Sprintf("subcategories %t", useSubcategories), func(t *testing.T) {
 			counts := countTorrents(torrentCountsInput{
 				torrents:         torrentRefs(torrents),
 				useSubcategories: useSubcategories,
 				health:           health,
-				domainToHashes:   byDomain(mapping),
+				domainToHashes:   mapping.DomainToHashes,
 				trackers:         sources,
 			}).counts
 			rowSources := sources
-			rowSources.mapping = mapping
+			rowSources.mapping = mapping.filterDomains()
 			rows := func(filters FilterOptions) int {
 				rule := newTorrentListRule(filters, health, useSubcategories, rowSources)
 				n := 0
@@ -411,6 +412,30 @@ func TestTrackerGroupsDoNotDeduplicateEmptyContentPath(t *testing.T) {
 	require.Equal(t, map[trackergroup.Group]TrackerTransferStats{
 		{Kind: trackergroup.Domain, Name: "a.example.invalid"}: {Count: 2, Uploaded: 110, TotalSize: 330},
 	}, groups)
+}
+
+func TestTrackerFilterDoesNotAllocateASetPerTorrent(t *testing.T) {
+	const size = 2000
+	domains := make(map[string]map[string]struct{}, size)
+	for i := range size {
+		hash := fmt.Sprintf("%040x", i+1)
+		domains[hash] = map[string]struct{}{"first.example": {}, "second.example": {}}
+	}
+	sm := &SyncManager{validatedTrackerMapping: map[int]*ValidatedTrackerMapping{
+		7: {HashToDomains: domains, DomainToHashes: byDomain(domains)},
+	}}
+	client := &Client{instanceID: 7}
+	filters := FilterOptions{Trackers: []string{"second.example"}, ExcludeTrackers: []string{"third.example"}}
+	var rule *torrentListRule
+	allocations := testing.AllocsPerRun(10, func() {
+		rule = sm.torrentListRuleFor(client, filters, nil, nil, false)
+	})
+
+	torrent := &qbt.Torrent{Hash: fmt.Sprintf("%040x", size)}
+	sm.updateTrackerMappingForEdit(7, torrent.Hash, "first.example", "third.example")
+	require.True(t, rule.match(torrent))
+	require.False(t, sm.torrentListRuleFor(client, filters, nil, nil, false).match(torrent))
+	require.Less(t, allocations, float64(size)/2)
 }
 
 func TestTrackerFilterFindsATorrentThatTheMappingDoesNotHoldUnderEachDomain(t *testing.T) {

@@ -194,7 +194,7 @@ func TestStoreTrackerMappingKeepsGenerationWhenUnchanged(t *testing.T) {
 	torrents := []qbt.Torrent{{Hash: "current-hash"}}
 
 	require.True(t, sm.storeTrackerMapping(7, sm.trackerMappingFromMainData(torrentRefs(torrents), mainData)))
-	require.Equal(t, map[string]map[string]struct{}{"current.example": {"current-hash": {}}}, sm.getValidatedTrackerMapping(7).DomainToHashes)
+	require.Equal(t, map[string]map[string]struct{}{"current.example": {"current-hash": {}}}, sm.getAuthoritativeDomainToHashes(7))
 
 	gen := sm.trackerMappingGen.Load()
 	require.False(t, sm.storeTrackerMapping(7, sm.trackerMappingFromMainData(torrentRefs(torrents), mainData)))
@@ -237,11 +237,10 @@ func TestTrackerMappingFromMainDataDropsStaleDomainsFromCountsAndFilters(t *test
 
 	sm.storeTrackerMapping(7, sm.trackerMappingFromMainData(torrentRefs(torrents), mainData))
 
-	mapping := sm.getValidatedTrackerMapping(7)
-	require.NotNil(t, mapping)
-	require.Contains(t, mapping.DomainToHashes, "current.example")
-	require.NotContains(t, mapping.DomainToHashes, "stale.example")
-	require.NotContains(t, mapping.HashToDomains, "old-hash")
+	byDomain := sm.getAuthoritativeDomainToHashes(7)
+	require.Contains(t, byDomain, "current.example")
+	require.NotContains(t, byDomain, "stale.example")
+	require.NotContains(t, sm.trackerDomainsForFilter(7), "old-hash")
 
 	counts := sm.calculateCountsFromTorrentsWithTrackers(context.Background(), client, torrentRefs(torrents), mainData, false, false)
 	require.Equal(t, 1, counts.Trackers["current.example"])
