@@ -28,36 +28,43 @@ func (s *Settler) reportRecheck(ctx context.Context, req *pendingResume, torrent
 	if req.recheck == nil {
 		return
 	}
-	req.recheck.Finish(ctx, s.recheckStatus(ctx, req, torrent), torrent.AmountLeft)
+	status, estimate := s.recheckStatus(ctx, req, torrent)
+	req.recheck.FinishWithEstimate(ctx, status, torrent.AmountLeft, estimate)
 	req.recheck = nil
+	req.recovery = nil
 }
 
-func (s *Settler) recheckStatus(ctx context.Context, req *pendingResume, torrent qbt.Torrent) runhistory.RecheckStatus {
+func (s *Settler) recheckStatus(ctx context.Context, req *pendingResume, torrent qbt.Torrent) (runhistory.RecheckStatus, *runhistory.RecoveryEstimate) {
 	complete := torrent.Progress >= 1 && torrent.AmountLeft <= 0
 	if req.resumeConfirmedPolls >= recheckResumeStablePolls {
 		if complete && (torrent.State == qbt.TorrentStateUploading || torrent.State == qbt.TorrentStateStalledUp || torrent.State == qbt.TorrentStateForcedUp) {
-			return runhistory.Seeding
+			return runhistory.Seeding, nil
 		}
-		return runhistory.Resumed
+		return runhistory.Resumed, nil
 	}
 	if req.monitorOnly && complete {
-		return runhistory.AutoResumeDisabled
+		return runhistory.AutoResumeDisabled, nil
 	}
 	if complete || !isPausedOrStopped(torrent.State) {
-		return runhistory.RecheckUnavailable
+		return runhistory.RecheckUnavailable, nil
 	}
-	if req.confirmedMismatch {
-		return runhistory.ContentMismatch
-	}
+	check := req.linkedFileCheck
 	if len(req.linkedPaths) > 0 && req.blockedLinkedFile == "" && torrent.AmountLeft > 0 && ctx.Err() == nil {
 		ctx, cancel := context.WithTimeout(ctx, recheckPollInterval)
 		defer cancel()
-		if check := s.checkLinkedFiles(ctx, req.instanceID, req); check != nil && check.confirmedMismatch {
-			return runhistory.ContentMismatch
+		if fresh := s.checkLinkedFiles(ctx, req.instanceID, req); fresh != nil {
+			check = *fresh
 		}
 	}
-	if req.gate == GateBudget && req.budgetBytes != nil && torrent.AmountLeft > *req.budgetBytes && !req.forgivenessGranted {
-		return runhistory.OverBudget
+	estimate := check.estimate
+	if estimate != nil && (torrent.AmountLeft <= 0 || torrent.AmountLeft > estimate.CopyBytes+estimate.PendingBytes) {
+		estimate = nil
 	}
-	return runhistory.Incomplete
+	if check.confirmedMismatch {
+		return runhistory.ContentMismatch, estimate
+	}
+	if req.gate == GateBudget && req.budgetBytes != nil && torrent.AmountLeft > *req.budgetBytes && !req.forgivenessGranted {
+		return runhistory.OverBudget, estimate
+	}
+	return runhistory.Incomplete, estimate
 }

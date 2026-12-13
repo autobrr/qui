@@ -825,6 +825,16 @@
       "unavailable": "Esito della verifica non disponibile",
       "missing": "Mancano {{size}}"
     },
+    "recovery": {
+      "heading": "Stima del recupero al momento della verifica",
+      "space": "Circa {{size}} di spazio in più",
+      "kept": "File che possono restare collegati ({{count}})",
+      "copy": "File da copiare ({{count}})",
+      "pending": "File mancanti",
+      "download": "Download stimato",
+      "shared": "Un file mancante condivide un pezzo con un file collegato tramite hardlink.",
+      "warning": "Lascia questo torrent in pausa. La ripresa può sovrascrivere i file originali."
+    },
     "reasons": {
       "added": "Aggiunto",
       "addedHardlink": "Aggiunto con hardlink",

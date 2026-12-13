@@ -825,6 +825,16 @@
       "unavailable": "Résultat de la vérification indisponible",
       "missing": "Il manque {{size}}"
     },
+    "recovery": {
+      "heading": "Estimation de la récupération lors de la vérification",
+      "space": "Environ {{size}} d’espace supplémentaire",
+      "kept": "Fichiers pouvant rester liés ({{count}})",
+      "copy": "Fichiers à copier ({{count}})",
+      "pending": "Fichiers manquants",
+      "download": "Téléchargement estimé",
+      "shared": "Un fichier manquant partage un morceau avec un fichier lié par un lien physique.",
+      "warning": "Laissez ce torrent en pause. La reprise peut écraser les fichiers d’origine."
+    },
     "reasons": {
       "added": "Ajouté",
       "addedHardlink": "Ajouté avec des liens physiques",

@@ -252,6 +252,14 @@ export type CrossSeedRecheck = "checking" | "seeding" | "resumed" | "incomplete"
 export interface CrossSeedRunResult {
   recheck?: CrossSeedRecheck
   missingBytes?: number
+  recovery?: {
+    keptFiles: number
+    keptBytes: number
+    copyFiles: number
+    copyBytes: number
+    pendingBytes: number
+    sharedPiece?: boolean
+  }
   seq: number
   class: CrossSeedResultClass
   reason: string

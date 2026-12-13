@@ -83,6 +83,7 @@ func (g SettleGate) String() string {
 }
 
 type AddedTorrent struct {
+	recovery            recoveryLayout
 	InstanceID          int
 	Hashes              []infohash.Hash
 	LinkedPaths         map[string]struct{}
@@ -171,6 +172,7 @@ func (added AddedTorrent) pendingResume(recheckFailed bool) *pendingResume {
 		recheckPending:       recheckFailed,
 		verificationRequired: added.Verify,
 		linkedPaths:          added.LinkedPaths,
+		recovery:             added.recovery,
 		blockedRun:           added.SeasonPackRun,
 	}
 	switch added.Gate {
@@ -219,6 +221,7 @@ func (s *Settler) enqueue(req *pendingResume) bool {
 
 type pendingResume struct {
 	recheck                       *runhistory.Recheck
+	recovery                      recoveryLayout
 	instanceID                    int
 	hash                          infohash.Hash
 	gate                          SettleGate
@@ -281,12 +284,6 @@ func (s *Settler) pendingResumeSatisfied(ctx context.Context, instanceID int, re
 	return req.blockedLinkedFile == ""
 }
 
-type linkedFileCheck struct {
-	blockedLinkedFile  string
-	blockedLinkedBytes int64
-	confirmedMismatch  bool
-}
-
 func (s *Settler) checkLinkedFiles(ctx context.Context, instanceID int, req *pendingResume) *linkedFileCheck {
 	ctx, cancel := context.WithTimeout(ctx, recheckAPITimeout)
 	defer cancel()
@@ -305,50 +302,7 @@ func (s *Settler) checkLinkedFiles(ctx context.Context, instanceID int, req *pen
 		return nil
 	}
 
-	return mismatchedLinkedFile(files, pieces, req.linkedPaths)
-}
-
-func mismatchedLinkedFile(files qbt.TorrentFiles, pieces []qbt.PieceState, linked map[string]struct{}) *linkedFileCheck {
-	shared := make([]bool, len(pieces))
-	rangesKnown := true
-	for _, file := range files {
-		if _, ok := linked[file.Name]; ok || file.Size <= 0 {
-			continue
-		}
-		if !validPieceRange(file.PieceRange, len(pieces)) {
-			rangesKnown = false
-		}
-		if len(file.PieceRange) < 2 {
-			continue
-		}
-		for _, p := range file.PieceRange[:2] {
-			if p >= 0 && p < len(shared) {
-				shared[p] = true
-			}
-		}
-	}
-	for _, file := range files {
-		if _, ok := linked[file.Name]; !ok || file.Progress >= 1 {
-			continue
-		}
-		missing := int64((1 - float64(file.Progress)) * float64(file.Size))
-		if !validPieceRange(file.PieceRange, len(pieces)) {
-			return &linkedFileCheck{blockedLinkedFile: file.Name, blockedLinkedBytes: missing}
-		}
-		for p := file.PieceRange[0]; p <= file.PieceRange[1]; p++ {
-			if pieces[p] != qbt.PieceStateAlreadyDownloaded && !shared[p] {
-				return &linkedFileCheck{
-					blockedLinkedFile: file.Name, blockedLinkedBytes: missing,
-					confirmedMismatch: rangesKnown && file.Size > 0 && pieces[p] == qbt.PieceStateNotDownloadYet,
-				}
-			}
-		}
-	}
-	return &linkedFileCheck{}
-}
-
-func validPieceRange(bounds []int, pieces int) bool {
-	return len(bounds) >= 2 && bounds[0] >= 0 && bounds[0] <= bounds[1] && bounds[1] < pieces
+	return assessLinkedFiles(files, pieces, req.linkedPaths, req.recovery)
 }
 
 func (s *Settler) thresholdOrBudgetSatisfied(ctx context.Context, instanceID int, req *pendingResume, torrent qbt.Torrent) bool {

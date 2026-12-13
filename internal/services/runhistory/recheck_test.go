@@ -92,10 +92,12 @@ func checkRunRechecks(t *testing.T, rig *historyRig) {
 	rssID := rig.rssRun(time.Now())
 	require.Equal(t, id, rssID)
 	rssCopy, interrupted := new(runhistory.Recheck), new(runhistory.Recheck)
+	rssEstimate := &runhistory.RecoveryEstimate{CopyFiles: 1, CopyBytes: 5 << 30}
+	libraryEstimate := &runhistory.RecoveryEstimate{KeptFiles: 2, KeptBytes: 7 << 30, CopyFiles: 1, CopyBytes: 32768, PendingBytes: 1024}
 	rig.record(runhistory.RSS, rssID,
 		runhistory.Result{Reason: runresult.Added, Recheck: interrupted},
 		runhistory.Result{Reason: runresult.Exists, Recheck: new(runhistory.Recheck)},
-		runhistory.Result{Reason: runresult.Added, Recheck: rssCopy},
+		runhistory.Result{Reason: runresult.AddedHardlink, Recheck: rssCopy},
 	)
 	recorder := rig.history.Record(runhistory.Library, id)
 	first, second, third, lost := new(runhistory.Recheck), new(runhistory.Recheck), new(runhistory.Recheck), new(runhistory.Recheck)
@@ -104,9 +106,12 @@ func checkRunRechecks(t *testing.T, rig *historyRig) {
 	}
 	recorder.Add(t.Context(), copyOfSource(first), copyOfSource(second), copyOfSource(third), copyOfSource(lost), copyOfSource(nil))
 	first.Finish(t.Context(), runhistory.Seeding, 0)
-	second.Finish(t.Context(), runhistory.OverBudget, 32768)
+	second.FinishWithEstimate(t.Context(), runhistory.OverBudget, 32768, libraryEstimate)
 	recorder.Close(t.Context())
-	rssCopy.Finish(t.Context(), runhistory.ContentMismatch, 16384)
+	rssCopy.FinishWithEstimate(t.Context(), runhistory.ContentMismatch, 16384, rssEstimate)
+	rss, err := rig.history.Results(t.Context(), runhistory.RSS, rssID, true, runhistory.Query{})
+	require.NoError(t, err)
+	require.Equal(t, rssEstimate, rss.Results[1].Recovery)
 
 	before, err := rig.history.Results(t.Context(), runhistory.Library, id, true, runhistory.Query{})
 	require.NoError(t, err)
@@ -114,6 +119,8 @@ func checkRunRechecks(t *testing.T, rig *historyRig) {
 	require.Equal(t, runhistory.Seeding, before.Results[0].Recheck)
 	require.Equal(t, runhistory.OverBudget, before.Results[1].Recheck)
 	require.Equal(t, int64(32768), before.Results[1].MissingBytes)
+	require.Equal(t, libraryEstimate, before.Results[1].Recovery)
+	require.Nil(t, before.Results[0].Recovery)
 	require.Equal(t, runhistory.Rechecking, before.Results[2].Recheck)
 	require.Empty(t, before.Results[4].Recheck)
 
@@ -142,7 +149,7 @@ func checkRunRechecks(t *testing.T, rig *historyRig) {
 	check := new(runhistory.Recheck)
 	recorder.AddWithLostReply(t.Context(), copyOfSource(check))
 	committed, err := rig.history.Results(t.Context(), runhistory.Library, id, true, runhistory.Query{})
-	check.Finish(t.Context(), runhistory.ContentMismatch, 8192)
+	check.FinishWithEstimate(t.Context(), runhistory.ContentMismatch, 8192, libraryEstimate)
 	recorder.Close(t.Context())
 	require.NoError(t, err)
 	require.Len(t, committed.Results, 1)
@@ -153,6 +160,7 @@ func checkRunRechecks(t *testing.T, rig *historyRig) {
 	require.Equal(t, 1, retried.ClassCounts.Added)
 	require.Equal(t, runhistory.ContentMismatch, retried.Results[0].Recheck)
 	require.Equal(t, int64(8192), retried.Results[0].MissingBytes)
+	require.Equal(t, libraryEstimate, retried.Results[0].Recovery)
 }
 
 func TestConcurrentLibraryRechecksKeepTheRightResult(t *testing.T) {
@@ -282,7 +290,7 @@ func checkRSSWriterOutage(t *testing.T, rig *historyRig, copies int) logbudget.L
 	want := make([][]any, copies)
 	for i := range checks {
 		recorder.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: &checks[i]})
-		want[i] = []any{"mismatch", int64(8192 + i), "rss", id, int64(i + 1)}
+		want[i] = []any{"mismatch", int64(8192 + i), "", "rss", id, int64(i + 1)}
 	}
 	recorder.Close(t.Context())
 	events, unsubscribe := hub.Subscribe()

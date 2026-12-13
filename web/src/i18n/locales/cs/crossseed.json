@@ -843,6 +843,16 @@
       "unavailable": "Výsledek kontroly není k dispozici",
       "missing": "Chybí {{size}}"
     },
+    "recovery": {
+      "heading": "Odhad obnovy při opětovné kontrole",
+      "space": "Přibližně {{size}} místa navíc",
+      "kept": "Soubory, které mohou zůstat propojené ({{count}})",
+      "copy": "Soubory ke zkopírování ({{count}})",
+      "pending": "Chybějící soubory",
+      "download": "Odhad stahování",
+      "shared": "Chybějící soubor sdílí část se souborem propojeným pevným odkazem.",
+      "warning": "Ponechte tento torrent pozastavený. Při obnovení se mohou přepsat původní soubory."
+    },
     "reasons": {
       "added": "Přidáno",
       "addedHardlink": "Přidáno s pevnými odkazy",

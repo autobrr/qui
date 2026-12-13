@@ -6,6 +6,7 @@ package runhistory
 import (
 	"cmp"
 	"context"
+	"encoding/json/v2"
 	"slices"
 	"strconv"
 	"strings"
@@ -395,21 +396,22 @@ type Query struct {
 }
 
 type Line struct {
-	Seq                   int64           `json:"seq"`
-	Class                 runresult.Class `json:"class"`
-	Reason                string          `json:"reason"`
-	Title                 string          `json:"title,omitempty"`
-	IndexerName           string          `json:"indexerName,omitempty"`
-	TorrentHash           string          `json:"torrentHash,omitempty"`
-	TorrentName           string          `json:"torrentName,omitempty"`
-	InstanceID            int             `json:"instanceId,omitzero"`
-	InstanceName          string          `json:"instanceName,omitempty"`
-	CrossSeedInstanceID   int             `json:"crossSeedInstanceId,omitzero"`
-	CrossSeedInstanceName string          `json:"crossSeedInstanceName,omitempty"`
-	Detail                string          `json:"detail,omitempty"`
-	Recheck               RecheckStatus   `json:"recheck,omitempty"`
-	MissingBytes          int64           `json:"missingBytes,omitzero"`
-	At                    time.Time       `json:"at"`
+	Seq                   int64             `json:"seq"`
+	Class                 runresult.Class   `json:"class"`
+	Reason                string            `json:"reason"`
+	Title                 string            `json:"title,omitempty"`
+	IndexerName           string            `json:"indexerName,omitempty"`
+	TorrentHash           string            `json:"torrentHash,omitempty"`
+	TorrentName           string            `json:"torrentName,omitempty"`
+	InstanceID            int               `json:"instanceId,omitzero"`
+	InstanceName          string            `json:"instanceName,omitempty"`
+	CrossSeedInstanceID   int               `json:"crossSeedInstanceId,omitzero"`
+	CrossSeedInstanceName string            `json:"crossSeedInstanceName,omitempty"`
+	Detail                string            `json:"detail,omitempty"`
+	Recheck               RecheckStatus     `json:"recheck,omitempty"`
+	MissingBytes          int64             `json:"missingBytes,omitzero"`
+	Recovery              *RecoveryEstimate `json:"recovery,omitempty"`
+	At                    time.Time         `json:"at"`
 }
 
 type Page struct {
@@ -517,6 +519,12 @@ func lineOf(row *runresultstore.Row) Line {
 		At:                    row.CreatedAt,
 		Recheck:               RecheckStatus(row.Recheck),
 		MissingBytes:          row.MissingBytes,
+	}
+	if row.RecoveryEstimate != "" {
+		var estimate RecoveryEstimate
+		if err := json.Unmarshal([]byte(row.RecoveryEstimate), &estimate); err == nil {
+			line.Recovery = &estimate
+		}
 	}
 	if reason := runresult.Parse(row.Reason); reason.Code() == runresult.Unknown {
 		line.Reason = runresult.Unknown

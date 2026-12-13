@@ -817,6 +817,16 @@
       "unavailable": "无法获取校验结果",
       "missing": "缺少 {{size}}"
     },
+    "recovery": {
+      "heading": "重新校验时的恢复估算",
+      "space": "约需 {{size}} 额外空间",
+      "kept": "可保留硬链接的文件（{{count}}）",
+      "copy": "需复制的文件（{{count}}）",
+      "pending": "缺失的文件",
+      "download": "预计下载量",
+      "shared": "缺失的文件与硬链接文件共用一个分片。",
+      "warning": "请保持此种子暂停。继续下载可能会覆盖原始文件。"
+    },
     "reasons": {
       "added": "已添加",
       "addedHardlink": "已通过硬链接添加",

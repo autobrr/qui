@@ -104,11 +104,21 @@ it("updates individual RSS copies after the run closes, including a recheck miss
 
   second.recheck = "mismatch"
   second.missingBytes = 4096
+  second.recovery = { keptFiles: 10, keptBytes: 128 * 1024 * 1024, copyFiles: 2, copyBytes: 65536, pendingBytes: 0 }
   row.recheckCounts = { checking: 1, mismatch: 1 }
   act(() => invalidateForActivity(client, { kind: "runhistory.results", resourceId: "rss:7:recheck", timestamp: "" }))
   expect(await dialog.findByText("1 incomplete")).toBeTruthy()
   expect((await dialog.findByText(/Content mismatch/)).textContent).toMatch(/4.*KiB missing/)
   expect(dialog.getAllByText("Rechecking")).toHaveLength(1)
+  fireEvent.click(dialog.getByRole("button", { name: /West.*About 64.*KiB extra space/ }))
+  expect(dialog.getByText("Files to copy (2)").nextElementSibling?.textContent).toMatch(/64.*KiB/)
+  expect(dialog.getByText("Files that can stay linked (10)").nextElementSibling?.textContent).toMatch(/128.*MiB/)
+  expect(dialog.getByText("Estimated download").nextElementSibling?.textContent).toMatch(/4.*KiB/)
+  expect(dialog.getByText(/^Keep this torrent paused/)).toBeTruthy()
+  expect(dialog.queryByText("Missing files")).toBeNull()
+  fireEvent.click(dialog.getByRole("button", { name: /West.*About 64.*KiB extra space/ }))
+  fireEvent.click(dialog.getByRole("button", { name: /Harbor/ }))
+  expect(dialog.queryByText("Estimated download")).toBeNull()
 
   first.recheck = "seeding"
   row.recheckCounts = { seeding: 1, mismatch: 1 }
