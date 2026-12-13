@@ -13,6 +13,8 @@ import (
 const (
 	modelsCode = `package models
 
+import "unsafe"
+
 type Automation struct {
 	ID int
 }
@@ -50,6 +52,8 @@ type (
 type Removable struct {
 	R int
 }
+
+func autoSizeLink() uintptr { return unsafe.Sizeof(Automation{}) }
 `
 	modelsPlan9 = `//go:build plan9
 
@@ -79,6 +83,29 @@ import "fmt"
 func Box[T any](v T) any { return v }
 
 func Format[T any](v T) string { return fmt.Sprint(v) }
+`
+	extModDepCode = `package dep
+
+import (
+	"unsafe"
+
+	"example.test/app/models"
+)
+
+func Helper() uintptr { return unsafe.Sizeof(models.Automation{}) }
+`
+	bridgeCode = `package bridge
+
+import (
+	_ "unsafe"
+
+	_ "example.test/app/models"
+)
+
+//go:linkname autoSize example.test/app/models.autoSizeLink
+func autoSize() uintptr
+
+func Value() uintptr { return autoSize() }
 `
 	appPkgCode = `package app
 
@@ -385,13 +412,41 @@ func BenchmarkUsesInitPkg(b *testing.B) {
 	}
 }
 `
+	bridgeBenchCode = `package bridgebench
+
+import (
+	"testing"
+
+	"example.test/app/bridge"
 )
 
-func setupTypeAwareRepo(t *testing.T) (testRepo, string) {
+func BenchmarkUsesBridge(b *testing.B) {
+	for b.Loop() {
+		_ = bridge.Value()
+	}
+}
+`
+	extDepBenchCode = `package extdepbench
+
+import (
+	"testing"
+
+	"example.test/extmod/dep"
+)
+
+func BenchmarkUsesExtDep(b *testing.B) {
+	for b.Loop() {
+		_ = dep.Helper()
+	}
+}
+`
+)
+
+func setupTypeAwareRepo(t *testing.T, extra func(r testRepo)) (testRepo, string) {
 	t.Helper()
 	r := newTestRepo(t)
 	r.write("go.mod", "module example.test/app\n\ngo 1.26\n\nrequire example.test/extmod v0.0.0\n\nreplace example.test/extmod => ./extmod\n")
-	r.write("extmod/go.mod", "module example.test/extmod\n\ngo 1.26\n")
+	r.write("extmod/go.mod", "module example.test/extmod\n\ngo 1.26\n\nrequire example.test/app v0.0.0\n\nreplace example.test/app => ..\n")
 	r.write("extmod/extmod.go", extModCode)
 	r.write("models/models.go", modelsCode)
 	r.write("models/plan9.go", modelsPlan9)
@@ -401,6 +456,9 @@ func setupTypeAwareRepo(t *testing.T) (testRepo, string) {
 	r.write("ext/ext_test.go", extBenchCode)
 	r.write("initbench/init_test.go", initBenchCode)
 	r.write(configPath, "{"+defaultLimits+"}")
+	if extra != nil {
+		extra(r)
+	}
 	return r, r.commit("start")
 }
 
@@ -442,38 +500,51 @@ func TestTypeAwareSelection(t *testing.T) {
 			r.write("models/models.go", strings.Replace(modelsCode, before, after, 1))
 		}
 	}
+	autoUsers := []string{
+		"app.BenchmarkUseDirect",
+		"app.BenchmarkUseEmbedded",
+		"app.BenchmarkUseInterface",
+		"app.BenchmarkUseGeneric",
+		"app.BenchmarkUseAlias",
+		"app.BenchmarkUseSizeof",
+		"app.BenchmarkUseConstSizeof",
+		"app.BenchmarkUseArrayLenSizeof",
+		"app.BenchmarkUseHolderBoxed",
+		"app.BenchmarkUseReflectTypeFor",
+		"app.BenchmarkUseSortCallback",
+		"app.BenchmarkUseFmtCallback",
+		"app.BenchmarkUseNamedSlice",
+		"app.BenchmarkUseNamedMap",
+		"app.BenchmarkUseNamedChan",
+		"app.BenchmarkUseNamedPtr",
+		"app.BenchmarkUseDerived",
+		"app.BenchmarkUseExtGenericBox",
+		"app.BenchmarkUseExtGenericFormat",
+		"ext.BenchmarkExtAutomation",
+		"initbench.BenchmarkUsesInitPkg",
+	}
 	tests := []struct {
 		name      string
+		setup     func(r testRepo)
 		change    func(r testRepo)
 		touched   []string
 		uncovered []string
 	}{
 		{
-			name:   "shared struct change selects direct, layout, interface, generic, alias, sizeof, boxed, reflect, callback, init, and external-test users only",
-			change: replaceModels("ID int\n}", "ID int\n\tExtra string\n}"),
-			touched: []string{
-				"app.BenchmarkUseDirect",
-				"app.BenchmarkUseEmbedded",
-				"app.BenchmarkUseInterface",
-				"app.BenchmarkUseGeneric",
-				"app.BenchmarkUseAlias",
-				"app.BenchmarkUseSizeof",
-				"app.BenchmarkUseConstSizeof",
-				"app.BenchmarkUseArrayLenSizeof",
-				"app.BenchmarkUseHolderBoxed",
-				"app.BenchmarkUseReflectTypeFor",
-				"app.BenchmarkUseSortCallback",
-				"app.BenchmarkUseFmtCallback",
-				"app.BenchmarkUseNamedSlice",
-				"app.BenchmarkUseNamedMap",
-				"app.BenchmarkUseNamedChan",
-				"app.BenchmarkUseNamedPtr",
-				"app.BenchmarkUseDerived",
-				"app.BenchmarkUseExtGenericBox",
-				"app.BenchmarkUseExtGenericFormat",
-				"ext.BenchmarkExtAutomation",
-				"initbench.BenchmarkUsesInitPkg",
+			name:    "shared struct change selects direct, layout, interface, generic, alias, sizeof, boxed, reflect, callback, init, and external-test users only",
+			change:  replaceModels("ID int\n}", "ID int\n\tExtra string\n}"),
+			touched: autoUsers,
+		},
+		{
+			name: "benchmarks depending on linkname bridges or external helpers importing module code fall back conservatively without widening unrelated benchmarks",
+			setup: func(r testRepo) {
+				r.write("bridge/bridge.go", bridgeCode)
+				r.write("bridgebench/bridge_test.go", bridgeBenchCode)
+				r.write("extmod/dep/dep.go", extModDepCode)
+				r.write("extdepbench/extdep_test.go", extDepBenchCode)
 			},
+			change:  replaceModels("ID int\n}", "ID int\n\tExtra string\n}"),
+			touched: append(append([]string{}, autoUsers...), "bridgebench.BenchmarkUsesBridge", "extdepbench.BenchmarkUsesExtDep"),
 		},
 		{
 			name:    "changing a named map key type selects benchmarks allocating the named map",
@@ -516,7 +587,7 @@ func TestTypeAwareSelection(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			r, before := setupTypeAwareRepo(t)
+			r, before := setupTypeAwareRepo(t, tt.setup)
 			tt.change(r)
 
 			got := selected(t, r, before)

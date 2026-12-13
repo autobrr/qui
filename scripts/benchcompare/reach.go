@@ -58,6 +58,7 @@ type reachAnalyzer struct {
 	byTypes    map[*types.Package]*packages.Package
 	byPath     map[string][]*packages.Package
 	hasErrors  map[*packages.Package]bool
+	uncertain  map[*packages.Package]bool
 	forTest    map[string][]*packages.Package
 	constDecls map[*types.Const]constDecl
 	typeLens   map[*types.TypeName][]arrayLenExpr
@@ -119,6 +120,7 @@ func newReachAnalyzer(module string, benchDirs map[string]bool, loaded []*packag
 		byTypes:    map[*types.Package]*packages.Package{},
 		byPath:     map[string][]*packages.Package{},
 		hasErrors:  map[*packages.Package]bool{},
+		uncertain:  map[*packages.Package]bool{},
 		forTest:    map[string][]*packages.Package{},
 		constDecls: map[*types.Const]constDecl{},
 		typeLens:   map[*types.TypeName][]arrayLenExpr{},
@@ -135,23 +137,9 @@ func newReachAnalyzer(module string, benchDirs map[string]bool, loaded []*packag
 		roots = append(roots, p)
 	}
 	var good []*packages.Package
+	usesModule := map[*packages.Package]bool{}
 	packages.Visit(roots, nil, func(p *packages.Package) {
-		bad := len(p.Errors) > 0 || len(p.TypeErrors) > 0
-		for _, imp := range p.Imports {
-			if a.hasErrors[imp] {
-				bad = true
-			}
-		}
-		a.hasErrors[p] = bad
-		if p.Types != nil {
-			a.byTypes[p.Types] = p
-		}
-		a.byPath[p.PkgPath] = append(a.byPath[p.PkgPath], p)
-		if p.ForTest != "" {
-			dir := pkgFolder(module, p.ForTest)
-			a.forTest[dir] = append(a.forTest[dir], p)
-		}
-		if !bad && p.Types != nil && (p.ForTest != "" || inModule(module, p.PkgPath)) {
+		if a.visitPackage(p, usesModule) {
 			good = append(good, p)
 		}
 	})
@@ -165,6 +153,33 @@ func newReachAnalyzer(module string, benchDirs map[string]bool, loaded []*packag
 	prog.Build()
 	a.prog = prog
 	return a
+}
+
+func (a *reachAnalyzer) visitPackage(p *packages.Package, usesModule map[*packages.Package]bool) bool {
+	bad := len(p.Errors) > 0 || len(p.TypeErrors) > 0
+	inMod := p.ForTest != "" || inModule(a.module, p.PkgPath)
+	modDep := inMod
+	uncertain := inMod && hasLinkname(p)
+	for _, imp := range p.Imports {
+		bad = bad || a.hasErrors[imp]
+		modDep = modDep || usesModule[imp]
+		uncertain = uncertain || a.uncertain[imp]
+	}
+	if !inMod && modDep {
+		uncertain = true
+	}
+	usesModule[p] = modDep
+	a.hasErrors[p] = bad
+	a.uncertain[p] = uncertain
+	if p.Types != nil {
+		a.byTypes[p.Types] = p
+	}
+	a.byPath[p.PkgPath] = append(a.byPath[p.PkgPath], p)
+	if p.ForTest != "" {
+		dir := pkgFolder(a.module, p.ForTest)
+		a.forTest[dir] = append(a.forTest[dir], p)
+	}
+	return !bad && p.Types != nil && inMod
 }
 
 func inModule(module, pkgPath string) bool {
@@ -248,7 +263,7 @@ func (a *reachAnalyzer) symbolAnalyzable(sym symbolKey) bool {
 		return false
 	}
 	for _, p := range pkgs {
-		if a.hasErrors[p] || p.Types == nil || hasLinkname(p) {
+		if a.hasErrors[p] || p.Types == nil {
 			return false
 		}
 		obj := p.Types.Scope().Lookup(sym.name)
@@ -280,7 +295,7 @@ func (a *reachAnalyzer) initialRoots(one bench) ([]*ssa.Function, bool) {
 	var benchFn *ssa.Function
 	var roots []*ssa.Function
 	for _, p := range testPkgs {
-		if a.hasErrors[p] || p.Types == nil {
+		if a.hasErrors[p] || a.uncertain[p] || p.Types == nil {
 			return nil, false
 		}
 		ssaPkg := a.prog.Package(p.Types)
