@@ -40,7 +40,7 @@ func (s *TrackerCustomizationStore) List(ctx context.Context) ([]*TrackerCustomi
 	}
 	defer rows.Close()
 
-	var customizations []*TrackerCustomization
+	customizations := make([]*TrackerCustomization, 0)
 	for rows.Next() {
 		var c TrackerCustomization
 		var domainsStr string

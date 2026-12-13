@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest"
 import "@/i18n"
 import { server } from "@/test/msw/server"
 import type { TrackerCustomization, TrackerCustomizationInput } from "@/types"
-import { buildTrackerCustomizationMaps, trackerGroupKey, useTrackerCustomizations, useUpdateTrackerCustomization } from "./useTrackerCustomizations"
+import { buildTrackerCustomizationMaps, trackerGroupKey, useCreateTrackerCustomization, useTrackerCustomizations, useUpdateTrackerCustomization } from "./useTrackerCustomizations"
 
 function customization(id: number, displayName: string, domains: string[]): TrackerCustomization {
   return { id, displayName, domains, createdAt: "", updatedAt: "" }
@@ -52,6 +52,28 @@ describe("trackerGroupKey", () => {
   it("groups uncustomized domains case-insensitively", () => {
     const keys = groupKeys(["Plain.example", "plain.example"], [])
     expect(new Set(keys).size).toBe(1)
+  })
+})
+
+describe("useCreateTrackerCustomization", () => {
+  it("saves the first customization when the server answers null for the list", async () => {
+    let stored: TrackerCustomization[] | null = null
+    server.use(
+      http.get("*/api/tracker-customizations", () => HttpResponse.json(stored)),
+      http.post<never, TrackerCustomizationInput>("*/api/tracker-customizations", async ({ request }) => {
+        const data = await request.json()
+        stored = [customization(1, data.displayName, data.domains)]
+        return HttpResponse.json(stored[0], { status: 201 })
+      })
+    )
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
+    const { result } = renderHook(() => ({ list: useTrackerCustomizations(), create: useCreateTrackerCustomization() }), { wrapper })
+    await waitFor(() => expect(result.current.list.isSuccess).toBe(true))
+
+    act(() => result.current.create.mutate({ displayName: "Bravo", domains: ["b.example.invalid"] }))
+
+    await waitFor(() => expect(result.current.list.data).toEqual([customization(1, "Bravo", ["b.example.invalid"])]))
   })
 })
 
