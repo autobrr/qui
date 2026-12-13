@@ -6,6 +6,7 @@
 import type { suggestionKind } from "./instance-conditions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { MultiSelect } from "@/components/ui/multi-select"
 import {
   ResponsiveCommand, ResponsiveCommandEmpty, ResponsiveCommandGroup, ResponsiveCommandInput,
@@ -99,7 +100,7 @@ function SuggestionList({ condition, sources, kind, onChange }: SuggestionsProps
   const mask = useIncognito()[kind]
   const results = useQueries({
     queries: sources.map(({ instanceId, key }) => ({
-      queryKey: ["workflow-suggestions", key, instanceId, kind],
+      queryKey: ["workflow-suggestions", instanceId, key, kind],
       queryFn: async () => {
         if (kind === "tag") return await api.getTags(instanceId) ?? []
         if (kind === "tracker") return Object.keys(await api.getActiveTrackers(instanceId) ?? {})
@@ -126,7 +127,7 @@ function SuggestionList({ condition, sources, kind, onChange }: SuggestionsProps
       <ResponsiveCommandInput placeholder={t("common:placeholders.search")} />
       <ResponsiveCommandList>
         {results.some(result => result.isPending) ? (
-          <p className="p-2 text-sm text-muted-foreground">{t("common:mobileNav.loading")}</p>
+          <LoadingNote className="block p-2 text-sm text-muted-foreground">{t("common:mobileNav.loading")}</LoadingNote>
         ) : <ResponsiveCommandEmpty>{t("common:feedback.noResultsFound")}</ResponsiveCommandEmpty>}
         {failed.length > 0 && <p className="p-2 text-sm text-muted-foreground">{t("common:status.unavailable")} · {list.format(failed.map(source => source.name))}</p>}
         <ResponsiveCommandGroup>

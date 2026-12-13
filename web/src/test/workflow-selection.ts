@@ -6,6 +6,8 @@
 import { act, fireEvent, screen, waitFor, type RenderResult } from "@testing-library/react"
 import { expect, it } from "vitest"
 
+import type { QueryClient } from "@tanstack/react-query"
+import { invalidateForActivity } from "@/lib/activity-invalidation"
 import { toDuplicateInput } from "@/lib/workflow-utils"
 import type { AutomationInput, AutomationRule, InstanceSelection, RuleCondition, GlobalCheckResult } from "@/types"
 
@@ -79,7 +81,7 @@ interface BuilderRequests extends Requests {
   check: GlobalCheckResult
 }
 
-export function testInstanceBuilder(mocks: BuilderRequests, base: AutomationRule, render: (rule: AutomationRule) => RenderResult) {
+export function testInstanceBuilder(mocks: BuilderRequests, base: AutomationRule, render: (rule: AutomationRule) => RenderResult & { client: QueryClient }) {
   function edit(condition: RuleCondition, extra?: Partial<AutomationRule>) {
     return render({ ...base, conditions: { schemaVersion: "1", pause: { enabled: true, condition } }, ...extra })
   }
@@ -166,6 +168,18 @@ export function testInstanceBuilder(mocks: BuilderRequests, base: AutomationRule
     await act(async () => finish(["late"]))
     expect(screen.queryByRole("option", { name: /late/ })).toBeNull()
     expect(screen.getByDisplayValue("draft")).toBeTruthy()
+  })
+
+  it("refreshes open tag suggestions only for the instance reporting activity", async () => {
+    const { client } = edit({ field: "TAGS", operator: "CONTAINS", value: "draft" })
+    await screen.findByLabelText("Show suggestions")
+    suggest(0)
+    await screen.findByRole("option", { name: /1.*main/ })
+    await screen.findByRole("option", { name: /2.*spare/ })
+    mocks.tags = id => Promise.resolve(["fresh-" + id])
+    act(() => invalidateForActivity(client, { kind: "automation.activity", instanceId: 2, timestamp: "2026-01-01T00:00:00Z" }))
+    await screen.findByRole("option", { name: /fresh-2.*spare/ })
+    expect(screen.getByRole("option", { name: /1.*main/ }).textContent).not.toContain("fresh")
   })
 
   it("masks suggestions and the chosen category in incognito while saving the real value", async () => {

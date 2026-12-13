@@ -145,7 +145,7 @@ function renderEditor(scope: WorkflowScope, rule: AutomationRule | null, startIn
     </QueryClientProvider>
   )
   const view = render(editor())
-  return { ...view, refresh: () => view.rerender(editor()) }
+  return { ...view, client, refresh: () => view.rerender(editor()) }
 }
 
 async function pickOn(name: string) {
@@ -202,7 +202,7 @@ describe("WorkflowDialog for a Global rule", () => {
     const sparePreview = deferred<unknown>()
     mocks.previewPage = instanceId => instanceId === 1 ? Promise.resolve({ totalMatches: 1, examples: [example("Main.Show.S01")] }) : sparePreview.promise
     mocks.dryRunActivities = { 1: [dryRunLine(2)], 2: [dryRunLine(5)] }
-    renderEditor(GLOBAL_SCOPE, unregisteredDelete, 1)
+    const editor = renderEditor(GLOBAL_SCOPE, unregisteredDelete, 1)
 
     expect(await screen.findByText("Main.Show.S01", {}, { timeout: 3000 })).toBeTruthy()
     expect(mocks.metadataReads.filter(id => id !== 0).at(-1)).toBe(1)
@@ -217,6 +217,11 @@ describe("WorkflowDialog for a Global rule", () => {
     expect(await screen.findByText("Spare.Show.S01", {}, { timeout: 3000 })).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Dry-run now" }))
     expect(await screen.findByText("Summary entries: 1. Planned operations: 5.")).toBeTruthy()
+
+    mocks.instances.instances = mocks.instances.instances.map(i => ({ ...i, isActive: i.id === 1 }))
+    editor.refresh()
+    expect(screen.getByRole("combobox", { name: "Preview on" }).textContent).toBe("main")
+    expect(screen.queryByText("Spare.Show.S01")).toBeNull()
   })
 
   it("switches the Save preview manually and dismisses it on automatic fallback", async () => {

@@ -651,9 +651,11 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const saveCheckRun = useRef(0)
   const { preview, target: previewTarget, open: openPreview, close: closePreview, changeInstance, askDryRun, askingDryRun } = useWorkflowPreview<AutomationInput>("editor")
   const previewResult = preview.result
-  const [livePreviewResult, setLivePreviewResult] = useState<AutomationPreviewResult | null>(null)
+  const [livePreview, setLivePreview] = useState<{ instanceId: number; result: AutomationPreviewResult } | { instanceId: number; error: string } | null>(null)
+  const currentPreview = livePreview?.instanceId === instanceId ? livePreview : null
+  const livePreviewResult = currentPreview && "result" in currentPreview ? currentPreview.result : null
+  const livePreviewError = currentPreview && "error" in currentPreview ? currentPreview.error : null
   const [isLivePreviewLoading, setIsLivePreviewLoading] = useState(false)
-  const [livePreviewError, setLivePreviewError] = useState<string | null>(null)
   const [showRunNowDialog, setShowRunNowDialog] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [latestDryRunEvents, setLatestDryRunEvents] = useState<AutomationActivity[]>([])
@@ -1744,8 +1746,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const resetPreview = () => {
     saveCheckRun.current += 1
     livePreviewRequestRef.current += 1
-    setLivePreviewResult(null)
-    setLivePreviewError(null)
+    setLivePreview(null)
     setIsLivePreviewLoading(false)
   }
 
@@ -1883,8 +1884,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   useEffect(() => {
     if (!livePreviewPayloadKey) {
       livePreviewRequestRef.current += 1
-      setLivePreviewResult(null)
-      setLivePreviewError(null)
+      setLivePreview(null)
       setIsLivePreviewLoading(false)
       return
     }
@@ -1895,15 +1895,14 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     const controller = new AbortController()
     const timeout = setTimeout(async () => {
       setIsLivePreviewLoading(true)
-      setLivePreviewError(null)
+      setLivePreview(previous => previous && "error" in previous ? null : previous)
       try {
         const result = await previewScopedRule(scope, instanceId, JSON.parse(livePreviewPayloadKey), controller.signal)
         if (livePreviewRequestRef.current !== requestID) return
-        setLivePreviewResult(result)
+        setLivePreview({ instanceId, result })
       } catch (error) {
         if (livePreviewRequestRef.current !== requestID) return
-        setLivePreviewResult(null)
-        setLivePreviewError(error instanceof Error ? error.message : t("preferences.workflowDialog.toast.loadLivePreviewFailed"))
+        setLivePreview({ instanceId, error: error instanceof Error ? error.message : t("preferences.workflowDialog.toast.loadLivePreviewFailed") })
       } finally {
         if (livePreviewRequestRef.current === requestID) {
           setIsLivePreviewLoading(false)
