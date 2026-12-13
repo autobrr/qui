@@ -86,6 +86,7 @@ type recheckWriter struct {
 	kind    Kind
 	runID   int64
 	refresh atomic.Bool
+	warn    sync.Once
 }
 
 func (w *recheckWriter) save(ctx context.Context, seq int64, status RecheckStatus, missing int64, attempt int) {
@@ -99,10 +100,16 @@ func (w *recheckWriter) save(ctx context.Context, seq int64, status RecheckStatu
 	defer cancel()
 	if err := w.history.store.FinishRecheck(saveCtx, w.kind.store(), w.runID, seq, string(status), missing); err != nil {
 		wait := time.Minute
-		if attempt < len(lastSaveRetryWaits) {
+		switch {
+		case attempt < len(lastSaveRetryWaits):
 			wait = lastSaveRetryWaits[attempt]
-		} else if attempt == len(lastSaveRetryWaits) {
-			log.Warn().Err(err).Str("kind", string(w.kind)).Int64("runID", w.runID).Int64("seq", seq).Msg("Failed to save the cross-seed recheck result, will retry once a minute")
+		case ctx.Err() != nil:
+			return
+		default:
+			w.warn.Do(func() {
+				log.Warn().Err(err).Str("kind", string(w.kind)).Int64("runID", w.runID).
+					Msg("Failed to save cross-seed recheck results, will retry once a minute")
+			})
 		}
 		time.AfterFunc(wait, func() {
 			w.save(ctx, seq, status, missing, attempt+1)
