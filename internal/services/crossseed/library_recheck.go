@@ -42,6 +42,7 @@ func (s *Settler) reportRecheck(ctx context.Context, req *pendingResume, torrent
 		return
 	}
 	req.recheck.Finish(ctx, s.recheckStatus(ctx, req, torrent), torrent.AmountLeft)
+	req.recheck = nil
 }
 
 func (s *Settler) recheckStatus(ctx context.Context, req *pendingResume, torrent qbt.Torrent) runhistory.RecheckStatus {
@@ -62,6 +63,8 @@ func (s *Settler) recheckStatus(ctx context.Context, req *pendingResume, torrent
 		return runhistory.ContentMismatch
 	}
 	if len(req.linkedPaths) > 0 && req.blockedLinkedFile == "" && torrent.AmountLeft > 0 && ctx.Err() == nil {
+		ctx, cancel := context.WithTimeout(ctx, recheckPollInterval)
+		defer cancel()
 		if check := s.checkLinkedFiles(ctx, req.instanceID, req); check != nil && check.confirmedMismatch {
 			return runhistory.ContentMismatch
 		}

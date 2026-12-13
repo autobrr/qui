@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -17,6 +18,84 @@ import (
 	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/pkg/infohash"
 )
+
+type slowResume struct{ lookupFake }
+
+func (s *slowResume) BulkAction(ctx context.Context, instanceID int, hashes []string, action string) error {
+	if err := s.lookupFake.BulkAction(ctx, instanceID, hashes, action); err != nil {
+		return err
+	}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestLibraryRecheckAfterSlowResumeInSamePoll(t *testing.T) {
+	check := new(runhistory.Recheck)
+	synctest.Test(t, func(t *testing.T) {
+		const track = "Daybreak/01 - Tide.flac"
+		sync := &slowResume{}
+		sync.listed = []qbt.Torrent{
+			*scripted(v1hash, qbt.TorrentStateStoppedUp, 1, 0),
+			*torrentAt(qbt.TorrentStateStoppedDl, .5, 16384),
+		}
+		sync.files = map[string]qbt.TorrentFiles{hash1: {{Name: track, Size: 32768, Progress: .5, PieceRange: []int{0, 1}}}}
+		sync.pieces = map[string][]qbt.PieceState{hash1: {qbt.PieceStateNotDownloadYet, qbt.PieceStateAlreadyDownloaded}}
+		hashes := []infohash.Hash{mustParseHash(t, v1hash), mustParseHash(t, hash1)}
+		pending := map[string]*pendingResume{
+			recheckResumeKey(1, hashes[0]): {instanceID: 1, hash: hashes[0], budgetBytes: new(int64), sawChecking: true},
+			recheckResumeKey(1, hashes[1]): {instanceID: 1, hash: hashes[1], budgetBytes: new(int64), sawChecking: true, recheck: check, linkedPaths: map[string]struct{}{track: {}}},
+		}
+		NewSettler(sync, nil).pollInstance(t.Context(), pending, 1, hashes)
+		require.Equal(t, []string{"resume:" + v1hash}, sync.actions)
+	})
+
+	r := newLibraryRunListRig(t)
+	id := r.finishedRun(t, time.Now(), 1)
+	history := r.svc.libraryRunHistory(id)
+	history.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: check})
+	history.Close(t.Context())
+	page, err := r.svc.SearchRunResults(t.Context(), id, runhistory.Query{})
+	require.NoError(t, err)
+	require.Len(t, page.Results, 1)
+	require.Equal(t, runhistory.ContentMismatch, page.Results[0].Recheck)
+}
+
+func TestLibraryRecheckAtZeroProgressRequiresAnObservedCheck(t *testing.T) {
+	r := newLibraryRunListRig(t)
+	id := r.finishedRun(t, time.Now(), 1)
+	const track = "Daybreak/01 - Tide.flac"
+	stopped := torrentAt(qbt.TorrentStateStoppedDl, 0, 16384)
+	sync := &settleFake{
+		polls:  polls(stopped, torrentAt(qbt.TorrentStateCheckingDl, 0, 16384), stopped, stopped),
+		files:  map[string]qbt.TorrentFiles{hash1: {{Name: track, Size: 16384, PieceRange: []int{0, 0}}}},
+		pieces: map[string][]qbt.PieceState{hash1: {qbt.PieceStateNotDownloadYet}},
+	}
+	settler := NewSettler(sync, nil)
+	var attempt libraryAttempt
+	hashes := []infohash.Hash{mustParseHash(t, hash1)}
+	settler.Settle(attempt.track(t.Context()), AddedTorrent{
+		InstanceID: r.instanceID, Hashes: hashes, Gate: GateBudget, LinkedPaths: map[string]struct{}{track: {}},
+	})
+	history := r.svc.libraryRunHistory(id)
+	history.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: attempt.recheck})
+	history.Close(t.Context())
+	require.Len(t, settler.queue, 1)
+	req := <-settler.queue
+	pending := map[string]*pendingResume{recheckResumeKey(req.instanceID, req.hash): req}
+	for i, want := range []runhistory.RecheckStatus{runhistory.Rechecking, runhistory.Rechecking, runhistory.ContentMismatch, runhistory.ContentMismatch} {
+		settler.pollInstance(t.Context(), pending, req.instanceID, hashes)
+		page, err := r.svc.SearchRunResults(t.Context(), id, runhistory.Query{})
+		require.NoError(t, err)
+		require.Len(t, page.Results, 1)
+		require.Equal(t, want, page.Results[0].Recheck, "poll %d", i+1)
+		if want == runhistory.ContentMismatch {
+			require.Equal(t, int64(16384), page.Results[0].MissingBytes)
+		}
+	}
+	require.Len(t, pending, 1)
+	require.Equal(t, []string{"recheck:" + hash1}, sync.actions)
+	require.Equal(t, 1, sync.fileReads)
+}
 
 func TestLibraryScanReportsRecheckAfterRunCloses(t *testing.T) {
 	r := newFloorRig(t)

@@ -466,6 +466,10 @@ func (s *Settler) processPendingRecheckResume(ctx context.Context, instanceID in
 		return true
 	}
 
+	if req.sawChecking && progress == 0 && torrent.AmountLeft > 0 && isPausedOrStopped(state) && !req.forgivenessEvalFailed {
+		s.reportRecheck(ctx, req, torrent)
+	}
+
 	if !isChecking && progress > 0 && !satisfied() {
 		if req.forgivenessEvalFailed {
 			return true
@@ -789,8 +793,6 @@ func (s *Settler) pollInstance(ctx context.Context, pending map[string]*pendingR
 		return
 	}
 
-	reportCtx, cancel := context.WithTimeout(ctx, recheckPollInterval)
-	defer cancel()
 	for _, hash := range hashes {
 		key := recheckResumeKey(instanceID, hash)
 		req := pending[key]
@@ -815,7 +817,7 @@ func (s *Settler) pollInstance(ctx context.Context, pending map[string]*pendingR
 		canonicalHash, canonicalKey := rekeyPendingRecheckResume(ctx, pending, instanceID, hash, req, torrent)
 
 		if !s.processPendingRecheckResume(ctx, instanceID, canonicalHash, req, torrent) {
-			s.reportRecheck(reportCtx, req, torrent)
+			s.reportRecheck(ctx, req, torrent)
 			delete(pending, key)
 			delete(pending, canonicalKey)
 		}
