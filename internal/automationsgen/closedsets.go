@@ -122,8 +122,8 @@ func closedSets(root string) ([]closedSet, error) {
 	for i, o := range operatorDocs {
 		operators[i] = string(o.op)
 	}
-	fields := make([]string, 0, len(automations.ConditionFields))
-	for _, field := range slices.Sorted(maps.Keys(automations.ConditionFields)) {
+	fields := make([]string, 0, len(publishedFields))
+	for _, field := range slices.Sorted(maps.Keys(publishedFields)) {
 		fields = append(fields, string(field))
 	}
 	sets := []closedSet{

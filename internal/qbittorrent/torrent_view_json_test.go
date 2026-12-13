@@ -146,4 +146,10 @@ func TestTorrentListLeavesOutPopularityAndPrivateThatTheInstanceDoesNotSend(t *t
 	for _, row := range resp.CrossInstanceTorrents {
 		check(t, versions[row.InstanceID], rowJSON(t, row))
 	}
+
+	for _, offset := range []int{0, 2} {
+		page, err := sm.ListTorrents(t.Context(), TorrentListView{Unified: true, Offset: offset, Limit: 2})
+		require.NoError(t, err)
+		require.Equal(t, resp.CrossInstanceTorrents[offset:offset+2], page.CrossInstanceTorrents)
+	}
 }

@@ -4,7 +4,7 @@
  */
 
 import type { TFunction } from "i18next";
-import { CONDITION_FIELD_VALUES, type AutomationRuleSkip, type ConditionField, type ConditionOperator } from "@/types";
+import { CONDITION_FIELD_VALUES, type AutomationRuleSkip, type ConditionField, type ConditionOperator, type RuleCondition } from "@/types";
 import { CONDITION_FIELDS } from "./fields.generated";
 
 export { CONDITION_FIELDS };
@@ -26,7 +26,7 @@ export const SORT_FIELDS: ReadonlySet<ConditionField> = new Set((Object.keys(CON
 
 export const SCORE_FIELDS: ReadonlySet<ConditionField> = new Set([...SORT_FIELDS].filter((field) => sortKind(field) === "number"));
 
-export const WRAPPING_BETWEEN_FIELDS: ReadonlySet<ConditionField> = new Set(CONDITION_FIELD_VALUES.filter((field) => "wrapsBetween" in CONDITION_FIELDS[field]));
+export const WRAPPING_BETWEEN_FIELDS: ReadonlySet<NonNullable<RuleCondition["field"]>> = new Set(CONDITION_FIELD_VALUES.filter((field) => "wrapsBetween" in CONDITION_FIELDS[field]));
 
 export type FieldType = "string" | "state" | "trackerStatus" | "bytes" | "duration" | "float" | "percentage" | "speed" | "integer" | "boolean" | "hardlinkScope" | "seasonPackStatus";
 

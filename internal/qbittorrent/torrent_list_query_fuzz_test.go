@@ -53,7 +53,7 @@ func FuzzTrackersAreTheSameWithOrWithoutTheMapping(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data []byte) {
 		torrents, mainData := fuzzTrackerLibrary(data)
 		mapping := (&SyncManager{}).trackerMappingFromMainData(torrents, mainData)
-		trackersOf := func(domainToHashes, hashToDomains map[string]map[string]struct{}) [][]string {
+		trackersOf := func(domainToHashes map[string]map[string]struct{}, hashToDomains map[string][]string) [][]string {
 			domains := make([][]string, len(torrents))
 			resolveTrackers(torrentCountsInput{
 				torrents:       torrents,
@@ -70,7 +70,7 @@ func FuzzTrackersAreTheSameWithOrWithoutTheMapping(f *testing.F) {
 			return domains
 		}
 		without := trackersOf(nil, nil)
-		with := trackersOf(mapping.DomainToHashes, mapping.HashToDomains)
+		with := trackersOf(mapping.DomainToHashes, mapping.filterDomains())
 		for i, t0 := range torrents {
 			if !slices.Equal(with[i], without[i]) {
 				t.Fatalf("torrent %d (tracker %q, list %v) has Trackers %v with the mapping and %v without", i, t0.Tracker, mainData.Trackers, with[i], without[i])
@@ -133,17 +133,18 @@ func FuzzSidebarCountsEqualRows(f *testing.F) {
 	f.Add([]byte{7, 30, 0x88, 9, 19, 0x11, 4, 43, 3})
 	f.Add([]byte("a library for the sidebar counts"))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		torrents, mapping, sources, health := fuzzSidebarLibrary(data)
+		torrents, domains, sources, health := fuzzSidebarLibrary(data)
+		mapping := &ValidatedTrackerMapping{HashToDomains: domains, DomainToHashes: byDomain(domains)}
 		for _, useSubcategories := range []bool{false, true} {
 			counts := countTorrents(torrentCountsInput{
 				torrents:         torrentRefs(torrents),
 				useSubcategories: useSubcategories,
 				health:           health,
-				domainToHashes:   byDomain(mapping),
+				domainToHashes:   mapping.DomainToHashes,
 				trackers:         sources,
 			}).counts
 			rowSources := sources
-			rowSources.mapping = mapping
+			rowSources.mapping = mapping.filterDomains()
 			rows := func(filters FilterOptions) int {
 				rule := newTorrentListRule(filters, health, useSubcategories, rowSources)
 				n := 0

@@ -23,6 +23,25 @@ func (s *Service) selects(rule *models.Automation, instance *models.Instance) bo
 }
 
 func (s *Service) requireSelected(ctx context.Context, instanceID int, rule *models.Automation) error {
+	conditions := instanceConditions(rule)
+	if len(conditions) != 0 {
+		if !s.cfg.InstanceSelection {
+			return ErrInstanceExcluded
+		}
+		if err := validateInstanceConditions(rule, conditions); err != nil {
+			return err
+		}
+		instances, err := s.instanceStore.List(ctx)
+		if err != nil {
+			return err
+		}
+		for _, instance := range instances {
+			if instance.ID == instanceID && s.selects(rule, instance) {
+				return missingConditionInstance(conditions, instanceNames(instances))
+			}
+		}
+		return ErrInstanceExcluded
+	}
 	if !rule.InstanceSelection.Restricted() {
 		return nil
 	}
@@ -66,7 +85,8 @@ func (s *Service) ResolveSelection(ctx context.Context, rule, stored *models.Aut
 		*selection = stored.InstanceSelection
 		selection.Instances = slices.Clone(selection.Instances)
 	}
-	if selection.Mode == "" {
+	conditions := instanceConditions(rule)
+	if selection.Mode == "" && len(conditions) == 0 {
 		return nil
 	}
 	if err := validateSelectionOwner(rule); err != nil {
@@ -75,20 +95,29 @@ func (s *Service) ResolveSelection(ctx context.Context, rule, stored *models.Aut
 	if !s.InstanceSelectionEnabled() {
 		return ruleError("Instance selection is off")
 	}
-	if !selection.Restricted() || !save {
+	if !save {
+		return validateInstanceConditions(rule, conditions)
+	}
+	if !selection.Restricted() && len(conditions) == 0 {
 		return nil
 	}
 	instances, err := s.instanceStore.List(ctx)
 	if err != nil {
 		return err
 	}
+	current := instanceNames(instances)
 	if stored == nil && !rule.Enabled {
-		stored, err = s.sourceOfSelectionCopy(ctx, *selection)
+		stored, err = s.sourceOfRuleCopy(ctx, *selection, conditions)
 		if err != nil {
 			return err
 		}
 	}
-	current := instanceNames(instances)
+	if err := resolveConditionReferences(conditions, current, stored, rule.Enabled); err != nil {
+		return err
+	}
+	if !selection.Restricted() {
+		return nil
+	}
 	previous := make(map[string]string)
 	if stored != nil {
 		for _, ref := range stored.InstanceSelection.Instances {
@@ -112,8 +141,12 @@ func (s *Service) ResolveSelection(ctx context.Context, rule, stored *models.Aut
 	return nil
 }
 
-func (s *Service) sourceOfSelectionCopy(ctx context.Context, selection models.InstanceSelection) (*models.Automation, error) {
-	if !slices.ContainsFunc(selection.Instances, func(ref models.InstanceReference) bool { return ref.Missing }) {
+func (s *Service) sourceOfRuleCopy(ctx context.Context, selection models.InstanceSelection, conditions []*RuleCondition) (*models.Automation, error) {
+	missing := func(ref models.InstanceReference) bool { return ref.Missing }
+	missingCondition := slices.ContainsFunc(conditions, func(c *RuleCondition) bool {
+		return slices.ContainsFunc(c.Instances, missing)
+	})
+	if !missingCondition && !slices.ContainsFunc(selection.Instances, missing) {
 		return nil, nil
 	}
 	rules, err := s.ruleStore.List(ctx, models.GlobalRuleOwner())
@@ -122,8 +155,15 @@ func (s *Service) sourceOfSelectionCopy(ctx context.Context, selection models.In
 	}
 	for _, source := range rules {
 		original := source.InstanceSelection
-		if original.Mode == selection.Mode && slices.EqualFunc(original.Instances, selection.Instances, func(a, b models.InstanceReference) bool {
-			return a.Key == b.Key && a.Missing == b.Missing
+		if original.Restricted() || selection.Restricted() {
+			if original.Mode != selection.Mode || !slices.EqualFunc(original.Instances, selection.Instances, func(a, b models.InstanceReference) bool {
+				return a.Key == b.Key && a.Missing == b.Missing
+			}) {
+				continue
+			}
+		}
+		if !missingCondition || slices.EqualFunc(instanceConditions(source), conditions, func(a, b *RuleCondition) bool {
+			return slices.EqualFunc(a.Instances, b.Instances, func(x, y models.InstanceReference) bool { return x.Key == y.Key })
 		}) {
 			return source, nil
 		}

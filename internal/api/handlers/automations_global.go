@@ -166,9 +166,6 @@ func (h *AutomationHandler) GlobalInstances(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *AutomationHandler) checkSelection(r *http.Request, payload *AutomationPayload, owner models.RuleOwner, stored *models.Automation, save bool) (int, string) {
-	if payload.InstanceSelection.Mode == "" && (stored == nil || stored.InstanceSelection.Mode == "") {
-		return 0, ""
-	}
 	rule := payload.toModel(owner, 0)
 	if err := h.service.ResolveSelection(r.Context(), rule, stored, save); err != nil {
 		if refusal, ok := errors.AsType[*automations.RuleError](err); ok {

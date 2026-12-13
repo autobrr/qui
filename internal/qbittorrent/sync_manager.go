@@ -762,38 +762,32 @@ func (sm *SyncManager) clearTrackerHealthAndRefetch(ctx context.Context, instanc
 	sm.forgetTrackerHealth(ctx, instanceID, hashes, true)
 }
 
-func (sm *SyncManager) getValidatedTrackerMapping(instanceID int) *ValidatedTrackerMapping {
+func (sm *SyncManager) trackerDomainsForFilter(instanceID int) map[string][]string {
 	sm.validatedTrackerMu.RLock()
 	defer sm.validatedTrackerMu.RUnlock()
 
-	original := sm.validatedTrackerMapping[instanceID]
-	if original == nil {
+	return sm.validatedTrackerMapping[instanceID].filterDomains()
+}
+
+func (m *ValidatedTrackerMapping) filterDomains() map[string][]string {
+	if m == nil {
 		return nil
 	}
 
-	mappingCopy := &ValidatedTrackerMapping{
-		HashToDomains:  make(map[string]map[string]struct{}, len(original.HashToDomains)),
-		DomainToHashes: make(map[string]map[string]struct{}, len(original.DomainToHashes)),
-		UpdatedAt:      original.UpdatedAt,
+	n := 0
+	for _, hashes := range m.DomainToHashes {
+		n += len(hashes)
 	}
-
-	for hash, domains := range original.HashToDomains {
-		domainsCopy := make(map[string]struct{}, len(domains))
-		for domain := range domains {
-			domainsCopy[domain] = struct{}{}
+	domains := make([]string, 0, n)
+	byHash := make(map[string][]string, len(m.HashToDomains))
+	for hash, set := range m.HashToDomains {
+		start := len(domains)
+		for domain := range set {
+			domains = append(domains, domain)
 		}
-		mappingCopy.HashToDomains[hash] = domainsCopy
+		byHash[hash] = slices.Clip(domains[start:])
 	}
-
-	for domain, hashes := range original.DomainToHashes {
-		hashesCopy := make(map[string]struct{}, len(hashes))
-		for hash := range hashes {
-			hashesCopy[hash] = struct{}{}
-		}
-		mappingCopy.DomainToHashes[domain] = hashesCopy
-	}
-
-	return mappingCopy
+	return byHash
 }
 
 func (sm *SyncManager) getAuthoritativeDomainToHashes(instanceID int) map[string]map[string]struct{} {
@@ -1720,7 +1714,7 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 		}
 	}
 
-	var allTorrents []CrossInstanceTorrentView
+	rowsByInstance := make([][]TorrentView, len(instances))
 	var totalCount int
 	var partialResults bool
 	var aggregatedStats *TorrentStats
@@ -1776,14 +1770,7 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 			continue
 		}
 
-		for _, torrentView := range instanceResponse.Torrents {
-			crossInstanceTorrent := CrossInstanceTorrentView{
-				TorrentView:  &torrentView,
-				InstanceID:   instance.ID,
-				InstanceName: instance.Name,
-			}
-			allTorrents = append(allTorrents, crossInstanceTorrent)
-		}
+		rowsByInstance[i] = instanceResponse.Torrents
 
 		aggregatedStats = mergeTorrentStats(aggregatedStats, instanceResponse.Stats)
 		aggregatedCounts = mergeTorrentCounts(aggregatedCounts, instanceResponse.Counts)
@@ -1800,6 +1787,16 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 		return nil, ctx.Err()
 	}
 
+	allTorrents := make([]CrossInstanceTorrentView, 0, totalCount)
+	for i, rows := range rowsByInstance {
+		for j := range rows {
+			allTorrents = append(allTorrents, CrossInstanceTorrentView{
+				TorrentView:  &rows[j],
+				InstanceID:   instances[i].ID,
+				InstanceName: instances[i].Name,
+			})
+		}
+	}
 	sm.sortCrossInstanceTorrents(allTorrents, view.Sort, view.Order == "desc")
 
 	start := min(max(offset, 0), len(allTorrents))
@@ -1826,6 +1823,9 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 			paginatedTorrents, hasMore = collapseCrossInstanceTorrents(allTorrents, groups, offset, limit)
 		}
 	}
+	if len(paginatedTorrents) < totalCount {
+		paginatedTorrents = cloneUnifiedPage(paginatedTorrents)
+	}
 
 	var categories map[string]qbt.Category
 	if len(aggregatedCategories) > 0 {
@@ -1850,6 +1850,30 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 	}
 
 	return response, nil
+}
+
+func cloneUnifiedPage(rows []CrossInstanceTorrentView) []CrossInstanceTorrentView {
+	page := slices.Clone(rows)
+	views := make([]TorrentView, len(page))
+	values := make([]rowValues, len(page))
+	for i := range page {
+		view := &views[i]
+		*view = *page[i].TorrentView
+		page[i].TorrentView = view
+		if view.Reannounce != nil {
+			values[i].reannounce = *view.Reannounce
+			view.Reannounce = &values[i].reannounce
+		}
+		if view.Popularity != nil {
+			values[i].popularity = *view.Popularity
+			view.Popularity = &values[i].popularity
+		}
+		if view.Private != nil {
+			values[i].private = *view.Private
+			view.Private = &values[i].private
+		}
+	}
+	return page
 }
 
 func mergeTorrentStats(base *TorrentStats, next *TorrentStats) *TorrentStats {
@@ -3092,9 +3116,7 @@ func (sm *SyncManager) torrentListRuleFor(client *Client, filters FilterOptions,
 	if hasTrackerFilter(filters) {
 		trackers = sm.trackerSources(client, mainData)
 		if client != nil {
-			if mapping := sm.getValidatedTrackerMapping(client.instanceID); mapping != nil {
-				trackers.mapping = mapping.HashToDomains
-			}
+			trackers.mapping = sm.trackerDomainsForFilter(client.instanceID)
 		}
 	}
 	rule := newTorrentListRule(filters, health, useSubcategories, trackers)

@@ -29,6 +29,8 @@ var searchFastPathSamples = []string{
 	"Ünïcödé Ñämé",
 	"Amélie",
 	"Amelie",
+	"é",
+	"ex",
 	"tab\tand\nnewline",
 	"...leading.separators",
 	"trailing.separators...",
@@ -59,6 +61,20 @@ func TestRankFuzzyMatchesLibrary(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestFuzzyMissNormalizesOnce(t *testing.T) {
+	const query, name = "zzz", "île du nord"
+	var rank int
+	single := testing.AllocsPerRun(50, func() {
+		rank = fuzzy.RankMatchNormalizedFold(query, name)
+	})
+	require.Negative(t, rank)
+	allocs := testing.AllocsPerRun(50, func() {
+		rank = rankFuzzy(query, name, true)
+	})
+	require.Negative(t, rank)
+	require.LessOrEqual(t, allocs, single+1)
 }
 
 func TestListRulesExprFilter(t *testing.T) {

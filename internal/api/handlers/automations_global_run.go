@@ -22,7 +22,8 @@ type GlobalRunResult struct {
 }
 
 type GlobalCheckResult struct {
-	WillNotRunOn []automations.InstanceSkip `json:"willNotRunOn"`
+	TagRemovalRiskOn []automations.TagRemovalRisk `json:"tagRemovalRiskOn,omitempty"`
+	WillNotRunOn     []automations.InstanceSkip   `json:"willNotRunOn"`
 }
 
 type MoveToGlobalRequest struct {
@@ -119,13 +120,13 @@ func (h *AutomationHandler) CheckGlobal(w http.ResponseWriter, r *http.Request) 
 		RespondError(w, http.StatusServiceUnavailable, "Automations service not available")
 		return
 	}
-	skips, err := h.service.WhereRulesCannotRun(r.Context(), []*models.Automation{payload.toModel(models.GlobalRuleOwner(), 0)})
+	skips, risks, err := h.service.CheckGlobalRule(r.Context(), payload.toModel(models.GlobalRuleOwner(), 0))
 	if err != nil {
 		log.Error().Err(err).Msg("automations: failed to check where a Global rule runs")
 		RespondError(w, http.StatusInternalServerError, "Failed to check automation")
 		return
 	}
-	answer := GlobalCheckResult{WillNotRunOn: skips[0]}
+	answer := GlobalCheckResult{WillNotRunOn: skips, TagRemovalRiskOn: risks}
 	if answer.WillNotRunOn == nil {
 		answer.WillNotRunOn = []automations.InstanceSkip{}
 	}

@@ -369,16 +369,19 @@ func sortByIndex[T any](torrents []T, compare func(aIdx, bIdx int) int) {
 
 	slices.SortFunc(indices, compare)
 
-	targets := make([]int, len(indices))
-	for newPos, oldPos := range indices {
-		targets[oldPos] = newPos
-	}
-
-	for i := range targets {
-		for targets[i] != i {
-			j := targets[i]
-			torrents[i], torrents[j] = torrents[j], torrents[i]
-			targets[i], targets[j] = targets[j], targets[i]
+	for start := range indices {
+		if indices[start] == start {
+			continue
 		}
+		first := torrents[start]
+		dst := start
+		for indices[dst] != start {
+			src := indices[dst]
+			torrents[dst] = torrents[src]
+			indices[dst] = dst
+			dst = src
+		}
+		torrents[dst] = first
+		indices[dst] = dst
 	}
 }

@@ -1481,6 +1481,17 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/GlobalRuleSkip'
+                  tagRemovalRiskOn:
+                    type: array
+                    description: Selected active instances where the rule can run but a full tag action has no applicable branch. Omitted when none are at risk. Independent of the torrent preview.
+                    items:
+                      type: object
+                      required: [instanceId, instanceName]
+                      properties:
+                        instanceId:
+                          type: integer
+                        instanceName:
+                          type: string
         '400':
           description: The body is not a rule
           content:
@@ -11296,7 +11307,7 @@ components:
         conditions:
           type: object
           additionalProperties: true
-          description: The actions of the rule, each with its condition.
+          description: The actions of the rule, each with its condition. Only Global rules allow an Instance condition.
         freeSpaceSource:
           type: object
           additionalProperties: true
@@ -11304,7 +11315,7 @@ components:
         sortingConfig:
           type: object
           additionalProperties: true
-          description: The order in which the rule processes torrents.
+          description: The order in which the rule processes torrents. Only Global rules allow an Instance condition in a conditional score.
 
     AutomationRule:
       allOf:
@@ -11335,6 +11346,16 @@ components:
               format: date-time
 
     GlobalAutomationRulePayload:
+      description: |
+        With the experimental globalRuleInstances feature, a Global rule may use an Instance condition
+        in an action or a conditional score. For example, `{"field":"INSTANCE","operator":"EQUAL","instances":[{"key":"a"},{"key":"b"}]}`
+        matches on either listed instance. Use the stable keys returned by GET /api/automations/global/instances.
+        NOT_EQUAL matches outside the list. Both operators require one or more distinct keys and take no
+        separate value. AND, OR and negate work as for other conditions. A missing key anywhere in the
+        rule blocks the entire rule, including an unused branch or score. Inactive instances still exist.
+        Instance selection decides where the rule runs before it tests conditions. A full tag action may
+        remove tags on a selected instance that fails its condition. Every successful Delete branch must
+        check a torrent field. A score condition cannot qualify a Delete.
       allOf:
         - $ref: '#/components/schemas/AutomationRulePayload'
         - type: object

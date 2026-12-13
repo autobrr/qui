@@ -4,6 +4,7 @@
 package automations
 
 import (
+	"iter"
 	"regexp"
 	"slices"
 	"strconv"
@@ -31,6 +32,7 @@ type CategoryEntry struct {
 }
 
 type EvalContext struct {
+	instanceKey    string
 	torrentsByHash map[string]*qbt.Torrent
 	hardlinkIndex  *HardlinkIndex
 	crossSeeds     *crossSeedGroups
@@ -263,6 +265,9 @@ func evaluateCondition(cond *RuleCondition, torrent qbt.Torrent, ctx *EvalContex
 			result = false
 		}
 	} else {
+		if cond.Field == models.FieldInstance && (ctx == nil || ctx.instanceKey == "") {
+			return false, false
+		}
 		if !conditionDataKnown(cond.Field, torrent.Hash, ctx) || fieldHasNoValue(cond.Field, &torrent) {
 			return false, false
 		}
@@ -288,6 +293,8 @@ func (ctx *EvalContext) setFilesystemAccess(instance *models.Instance) {
 
 func evaluateLeaf(cond *RuleCondition, torrent qbt.Torrent, ctx *EvalContext) bool {
 	switch cond.Field {
+	case models.FieldInstance:
+		return instanceMatches(cond, ctx.instanceKey)
 	case FieldName:
 		if cond.Operator == OperatorExistsIn {
 			return existsInCategory(torrent.Hash, torrent.Name, cond.Value, ctx)
@@ -882,8 +889,8 @@ func compareTags(tagsRaw string, cond *RuleCondition) bool {
 	}
 }
 
-func anyTagMatches(tags []string, condValue string, match func(string, string) bool) bool {
-	for _, tag := range tags {
+func anyTagMatches(tags iter.Seq[string], condValue string, match func(string, string) bool) bool {
+	for tag := range tags {
 		if match(tag, condValue) {
 			return true
 		}
@@ -1054,18 +1061,14 @@ func compareRlsYearIfSet(year int64, cond *RuleCondition) bool {
 	return compareInt64(year, cond)
 }
 
-func splitTags(raw string) []string {
-	if strings.TrimSpace(raw) == "" {
-		return nil
-	}
-	parts := strings.Split(raw, ",")
-	result := make([]string, 0, len(parts))
-	for _, part := range parts {
-		if trimmed := strings.TrimSpace(part); trimmed != "" {
-			result = append(result, trimmed)
+func splitTags(raw string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for tag := range strings.SplitSeq(raw, ",") {
+			if tag = strings.TrimSpace(tag); tag != "" && !yield(tag) {
+				return
+			}
 		}
 	}
-	return result
 }
 
 func (ctx *EvalContext) trackersOf(hash string) []qbt.TorrentTracker {

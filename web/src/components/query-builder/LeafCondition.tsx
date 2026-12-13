@@ -87,7 +87,7 @@ const DECIMALS_BY_SPEED_UNIT: Record<number, number> = {
 
 const DEFAULT_GROUP_ID = "cross_seed_content_save_path";
 
-function isGroupingConditionField(field: ConditionField | undefined): boolean {
+function isGroupingConditionField(field: RuleCondition["field"]): boolean {
   return field === "GROUP_SIZE" || field === "IS_GROUPED";
 }
 

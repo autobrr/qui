@@ -304,10 +304,9 @@ func TestFlagsPassMapsDomainsFromMainData(t *testing.T) {
 	rig := newFlagsRig(t)
 	rig.pass(t)
 
-	mapping := rig.sm.getValidatedTrackerMapping(1)
-	require.NotNil(t, mapping)
-	require.Equal(t, map[string]struct{}{"ok.example.invalid": {}, "second.example.invalid": {}}, mapping.HashToDomains[flagsHashHealthy])
-	require.Equal(t, map[string]struct{}{"down.example.invalid": {}}, mapping.HashToDomains[flagsHashDown])
+	domains := rig.sm.trackerDomainsForFilter(1)
+	require.ElementsMatch(t, []string{"ok.example.invalid", "second.example.invalid"}, domains[flagsHashHealthy])
+	require.Equal(t, []string{"down.example.invalid"}, domains[flagsHashDown])
 }
 
 func TestTrackerURLsReadsMainData(t *testing.T) {

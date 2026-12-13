@@ -36,6 +36,9 @@ func windowsLocalPathSource(instance *models.Instance) bool {
 }
 
 func ValidateRule(rule *models.Automation, instance *models.Instance) error {
+	if err := validateInstanceConditions(rule, instanceConditions(rule)); err != nil {
+		return err
+	}
 	if err := validateSelectionOwner(rule); err != nil {
 		return err
 	}

@@ -346,7 +346,7 @@ func (h *AutomationHandler) DryRunNow(w http.ResponseWriter, r *http.Request) {
 }
 
 func respondIfExcluded(w http.ResponseWriter, err error) bool {
-	if !errors.Is(err, automations.ErrInstanceExcluded) {
+	if _, refusal := errors.AsType[*automations.RuleError](err); !refusal && !errors.Is(err, automations.ErrInstanceExcluded) {
 		return false
 	}
 	RespondError(w, http.StatusBadRequest, err.Error())

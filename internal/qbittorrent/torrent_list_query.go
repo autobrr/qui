@@ -98,7 +98,7 @@ func lookupStatus(value string) (def statusDef, ok bool) {
 }
 
 type trackerSources struct {
-	mapping       map[string]map[string]struct{}
+	mapping       map[string][]string
 	exclusions    map[string]map[string]struct{}
 	mainData      *qbt.MainData
 	extractDomain func(string) string
@@ -147,7 +147,7 @@ func (src trackerSources) excluded(domain, hash string) bool {
 }
 
 func (src trackerSources) mapped(hash string) bool {
-	for domain := range src.mapping[hash] {
+	for _, domain := range src.mapping[hash] {
 		if !src.excluded(domain, hash) {
 			return true
 		}
@@ -182,7 +182,7 @@ func (r *trackerResolver) fallback(t *qbt.Torrent, visit func(domain, url string
 
 func (r *trackerResolver) inAny(t *qbt.Torrent, set map[string]struct{}) bool {
 	placed, hit := false, false
-	for domain := range r.mapping[t.Hash] {
+	for _, domain := range r.mapping[t.Hash] {
 		if r.excluded(domain, t.Hash) {
 			continue
 		}

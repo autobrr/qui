@@ -299,8 +299,8 @@ func rankFuzzy(source, target string, sourceIsFolded bool) int {
 	if sourceIsFolded && isASCIIFolded(target) {
 		return fuzzy.RankMatch(source, target)
 	}
-	if rank := fuzzy.RankMatchNormalizedFold(source, target); rank >= 0 {
-		return rank
+	if len(source) <= len(target) {
+		return fuzzy.RankMatchNormalizedFold(source, target)
 	}
 	if fuzzy.MatchNormalizedFold(source, target) {
 		return 0

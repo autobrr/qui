@@ -190,3 +190,20 @@ func rememberDeletedInstance(ctx context.Context, tx dbinterface.TxQuerier, id i
 	}
 	return nil
 }
+
+func (s *InstanceStore) SelectionKeys(ctx context.Context) (map[string]struct{}, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT selection_key FROM instances WHERE selection_key IS NOT NULL")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	keys := make(map[string]struct{})
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		keys[key] = struct{}{}
+	}
+	return keys, rows.Err()
+}

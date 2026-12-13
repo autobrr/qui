@@ -97,7 +97,7 @@ func TestRefreshTrackerHealthCountsKeepsSnapshotWhenFetchFails(t *testing.T) {
 	rig.failInfo.Store(true)
 	rig.sm.refreshTrackerHealthCounts(t.Context(), 1)
 	require.True(t, rig.unhealthy(), "a failed pass keeps the last snapshot")
-	require.NotEmpty(t, rig.sm.getValidatedTrackerMapping(1).DomainToHashes, "a failed pass keeps the last mapping")
+	require.NotEmpty(t, rig.sm.getAuthoritativeDomainToHashes(1), "a failed pass keeps the last mapping")
 }
 
 func TestKickTrackerHealthRefreshRunsSettledRateLimitedPass(t *testing.T) {
