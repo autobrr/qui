@@ -16,10 +16,12 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type sourceApplyEntry struct {
+	recheck   *runhistory.Recheck
 	result    models.CrossSeedSearchResult
 	indexerID int
 	err       error
@@ -28,8 +30,13 @@ type sourceApplyEntry struct {
 func (s *Service) applySourceSearchResults(ctx context.Context, instanceID int, torrent *qbt.Torrent, resp *TorrentSearchResponse, defaults triggerDefaults, processedAt time.Time) ([]sourceApplyEntry, error) {
 	entries := make([]sourceApplyEntry, 0, len(resp.Results))
 	attempt := func(match TorrentSearchResult) models.CrossSeedSearchResultStatus {
-		result, err := s.executeCrossSeedSearchAttempt(ctx, instanceID, defaults, torrent, match, processedAt)
-		entries = append(entries, sourceApplyEntry{result: *result, indexerID: match.IndexerID, err: err})
+		var attempt libraryAttempt
+		attemptCtx := ctx
+		if defaults.recordRechecks {
+			attemptCtx = attempt.track(ctx)
+		}
+		result, err := s.executeCrossSeedSearchAttempt(attemptCtx, instanceID, defaults, torrent, match, processedAt)
+		entries = append(entries, sourceApplyEntry{result: *result, indexerID: match.IndexerID, err: err, recheck: attempt.recheck})
 		return result.Status
 	}
 

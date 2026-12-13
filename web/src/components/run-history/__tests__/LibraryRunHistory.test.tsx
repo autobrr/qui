@@ -5,7 +5,7 @@
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -17,6 +17,7 @@ vi.mock("@/lib/incognito/mode", () => {
 })
 
 import { changeLanguage } from "@/i18n"
+import { invalidateAllActivity, invalidateForActivity } from "@/lib/activity-invalidation"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 import { server } from "@/test/msw/server"
 import { planted, plantedValuesIn } from "@/test/planted"
@@ -89,6 +90,7 @@ async function openSection() {
 const rows = () => screen.getAllByRole("listitem").map(item => item.textContent?.replace(/^\d{2}:\d{2}/, "TIME"))
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
   localStorage.clear()
   _resetClientSettingsForTests()
   seedAndMarkReady({})
@@ -147,6 +149,72 @@ describe("a Library run that is starting", () => {
 })
 
 describe("Library run dialog", () => {
+  it("keeps the add method and shows what happened to each copy after recheck", async () => {
+    const counts = { ...noCounts, added: 4 }
+    const reasonCounts = { added: { added_hardlink: 4 } }
+    const recheckCounts = { seeding: 1, checking: 1, incomplete: 1, mismatch: 1 }
+    serveRuns(list([run(9, { counts, reasonCounts, recheckCounts, crossSeedsAdded: 4 })]))
+    const copy = { class: "added", reason: "added_hardlink", torrentName: "Winter River" } as const
+    serveResults(() => page([
+      { ...copy, title: "First copy", recheck: "seeding" },
+      { ...copy, title: "Second copy", recheck: "checking" },
+      { ...copy, title: "Third copy", recheck: "incomplete", missingBytes: 4096 },
+      { ...copy, title: "Fourth copy", recheck: "mismatch", missingBytes: 2097152 },
+    ], { classCounts: counts, reasonCounts }))
+
+    const dialog = await openRun(/4 added.*1 seeding.*2 incomplete.*1 rechecking/)
+    const result = (name: string) => within(dialog).findByRole("button", { name: new RegExp(name) })
+    expect((await result("First copy")).textContent).toContain("Seeding")
+    expect((await result("Second copy")).textContent).toContain("Rechecking")
+    expect((await result("Third copy")).textContent).toMatch(/Incomplete.*4.*KiB missing/)
+    const mismatch = (await result("Fourth copy")).textContent
+    expect(mismatch).toContain("Added with hardlinks")
+    expect(mismatch).toMatch(/Content mismatch.*2.*MiB missing/)
+  })
+
+  it.each([
+    ["running", "recheck"],
+    ["success", "recheck"],
+    ["running", "reconnect"],
+  ] as const)("refreshes a %s run on %s without moving the reader past newly added rows", async (status, event) => {
+    const counts = { ...noCounts, added: 1 }
+    const reasonCounts = { added: { added: 1 } }
+    const row = run(9, { status, counts, reasonCounts, recheckCounts: { checking: 1 } })
+    serveRuns(list([row]))
+    let settled = false
+    serveResults(params => {
+      const added: ResultInput = { class: "added", reason: "added", title: "Lake Road", recheck: settled ? "seeding" : "checking" }
+      const newer: ResultInput = { class: "failed", reason: "search_failed", title: "New arrival" }
+      const latest = settled && status === "running" && !params.has("upTo")
+      return page(latest ? [newer, added] : [added], {
+        classCounts: counts, reasonCounts, upTo: latest ? 2 : 1,
+        newResults: settled && status === "running" && !latest ? 1 : 0,
+      })
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    renderHistory(client)
+    await openSection()
+    fireEvent.click(await within(await screen.findByRole("list")).findByRole("button", { name: /1 rechecking/ }))
+    const dialog = within(await screen.findByRole("dialog"))
+    await dialog.findByText("Rechecking")
+    settled = true
+    row.recheckCounts = { seeding: 1 }
+    act(() => {
+      if (event === "reconnect") invalidateAllActivity(client)
+      else {
+        invalidateForActivity(client, { kind: "runhistory.results", resourceId: "library:9", timestamp: "" })
+        invalidateForActivity(client, { kind: "runhistory.results", resourceId: "library:9:recheck", timestamp: "" })
+      }
+    })
+    await dialog.findByText("Seeding")
+    expect(await dialog.findByText("1 seeding")).toBeTruthy()
+    expect(dialog.queryByText("New arrival")).toBeNull()
+    if (status === "running") {
+      fireEvent.click(await dialog.findByRole("button", { name: "Show" }))
+      await dialog.findByText("New arrival")
+    }
+  })
+
   it("translates site skips, audio misses and rejection counts in saved rows", async () => {
     await changeLanguage("de")
     try {

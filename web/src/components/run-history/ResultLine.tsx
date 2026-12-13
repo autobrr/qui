@@ -8,8 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { crossSeedSearchDetail } from "@/lib/cross-seed-detail"
 import { crossSeedRouteText } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
-import { cn } from "@/lib/utils"
-import type { CrossSeedResultClass, CrossSeedRunResult } from "@/types"
+import { cn, formatBytes } from "@/lib/utils"
+import type { CrossSeedResultClass, CrossSeedRunResult, LibraryRecheck } from "@/types"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -28,6 +28,17 @@ const REASON_TONE: Record<CrossSeedResultClass, string> = {
   skipped: "text-muted-foreground",
 }
 
+const RECHECK: Record<LibraryRecheck, { key: string; tone: string }> = {
+  checking: { key: "runResult.recheck.checking", tone: "text-info" },
+  seeding: { key: "runResult.recheck.seeding", tone: "text-success" },
+  resumed: { key: "runResult.recheck.resumed", tone: "text-info" },
+  incomplete: { key: "runResult.recheck.incomplete", tone: "text-warning" },
+  over_budget: { key: "runResult.recheck.overBudget", tone: "text-warning" },
+  mismatch: { key: "runResult.recheck.mismatch", tone: "text-warning" },
+  auto_resume_disabled: { key: "runResult.recheck.autoResumeDisabled", tone: "text-muted-foreground" },
+  unavailable: { key: "runResult.recheck.unavailable", tone: "text-muted-foreground" },
+}
+
 export function ResultLine({ kind, result }: { kind: RunKind; result: CrossSeedRunResult }) {
   const { t } = useTranslation("crossseed")
   const incognito = useIncognito()
@@ -39,6 +50,8 @@ export function ResultLine({ kind, result }: { kind: RunKind; result: CrossSeedR
   const matches = release && local && release !== local ? t(LOCAL_TEXT[kind].line, { name: local }) : ""
   const indexer = result.indexerName ? incognito.tracker(result.indexerName) : ""
   const reason = t(runResultReasonKey(result))
+  const recheck = kind === "library" && result.recheck ? RECHECK[result.recheck] ?? RECHECK.unavailable : undefined
+  const reasonTone = recheck ? "text-muted-foreground" : REASON_TONE[result.class]
   const showInstance = runResultShowsInstance(result.class)
   const route = showInstance && result.crossSeedInstanceName
     ? crossSeedRouteText(t, result.instanceName ?? "", result.crossSeedInstanceName, result.class === "added")
@@ -62,16 +75,24 @@ export function ResultLine({ kind, result }: { kind: RunKind; result: CrossSeedR
         <span className="flex w-full min-w-0 items-baseline gap-2">
           <span className={cn("min-w-0 flex-1 font-medium text-foreground", open ? "[overflow-wrap:anywhere]" : "truncate")}>{lead}</span>
           {indexer && <span className="max-w-40 shrink-0 truncate text-xs text-muted-foreground max-sm:hidden">{indexer}</span>}
-          <span className={cn("shrink-0 text-xs max-sm:hidden", REASON_TONE[result.class])}>{reason}</span>
+          <span className={cn("shrink-0 text-xs max-sm:hidden", reasonTone)}>{reason}</span>
         </span>
         <span className="flex w-full min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
           <span className={cn("min-w-0 flex-1 sm:hidden", open ? "[overflow-wrap:anywhere]" : "truncate")}>
             {indexer && <>{indexer}<span aria-hidden="true"> · </span></>}
-            <span className={REASON_TONE[result.class]}>{reason}</span>
+            <span className={reasonTone}>{reason}</span>
           </span>
           <span className={cn("min-w-0 flex-1 max-sm:hidden", open ? "[overflow-wrap:anywhere]" : "truncate")}>{matches}</span>
           {place && <span className="max-w-64 shrink-0 truncate max-sm:hidden">{place}</span>}
         </span>
+        {recheck && (
+          <span className={cn("text-xs font-medium tabular-nums", recheck.tone)}>
+            {t(recheck.key)}
+            {result.missingBytes !== undefined && result.missingBytes > 0 && (
+              <> · {t("runResult.recheck.missing", { size: formatBytes(result.missingBytes) })}</>
+            )}
+          </span>
+        )}
         {explanation && (
           <span className={cn("w-full text-xs text-muted-foreground", open ? "[overflow-wrap:anywhere]" : "truncate")}>{explanation}</span>
         )}

@@ -13,6 +13,10 @@ import { useRunText } from "./run-text"
 const PART_TONE: Record<OutcomePart["kind"], string> = {
   added: "text-foreground",
   wouldAdd: "text-foreground",
+  seeding: "text-success",
+  incomplete: "text-warning",
+  checking: "text-info",
+  unavailable: "text-muted-foreground",
   failed: "text-destructive",
   stranded: "text-warning",
 }
@@ -28,7 +32,7 @@ export function RunOutcome({ facts, className }: { facts: RunFacts; className?: 
   const parts = (list: OutcomePart[]) => list.map((part, index) => (
     <Fragment key={part.kind}>
       {index > 0 && <Separator />}
-      <span className={PART_TONE[part.kind]}>{text.part(part)}</span>
+      <span className={cn(PART_TONE[part.kind], facts.library?.recheckCounts && "inline-block")}>{text.part(part)}</span>
     </Fragment>
   ))
 

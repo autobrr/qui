@@ -24,6 +24,7 @@ export function RunRow({ facts, onOpen, onPreload }: RunRowProps) {
   const text = useRunText()
   const { formatClockTime } = useDateTimeFormatters()
   const searched = facts.total !== undefined
+  const rechecks = facts.library?.recheckCounts
   const preloadOn = (kinds: readonly string[]) => (event: PointerEvent) => {
     if (kinds.includes(event.pointerType)) onPreload?.()
   }
@@ -39,10 +40,11 @@ export function RunRow({ facts, onOpen, onPreload }: RunRowProps) {
         onPointerDown={preloadOn(["touch", "pen"])}
         className={cn(
           "grid h-16 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-3 rounded-md px-2 text-left text-sm transition-colors enabled:hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @xl:h-11 @xl:grid-rows-1",
-          searched ? "@xl:grid-cols-[6.5rem_6rem_minmax(0,1fr)_11rem]" : "@xl:grid-cols-[6.5rem_6rem_4.5rem_minmax(0,1fr)_8rem]"
+          searched ? "@xl:grid-cols-[6.5rem_6rem_minmax(0,1fr)_11rem]" : "@xl:grid-cols-[6.5rem_6rem_4.5rem_minmax(0,1fr)_8rem]",
+          rechecks && "h-auto min-h-16 py-2 @max-xl:flex @max-xl:flex-wrap @max-xl:justify-between @xl:h-auto @xl:min-h-11"
         )}
       >
-        <span className="col-span-2 flex min-w-0 items-center gap-2 self-end @xl:contents">
+        <span className={cn("flex min-w-0 items-center gap-2 @xl:contents", !rechecks && "col-span-2 self-end")}>
           <span className="shrink-0 truncate tabular-nums text-foreground">{formatClockTime(new Date(facts.startedAt))}</span>
           <span className="min-w-0 truncate text-muted-foreground">{text.trigger(facts)}</span>
           {!searched && (
@@ -51,8 +53,8 @@ export function RunRow({ facts, onOpen, onPreload }: RunRowProps) {
             </span>
           )}
         </span>
-        <RunOutcome facts={facts} className="min-w-0 truncate self-start @xl:self-auto" />
-        <span className="truncate self-start text-right tabular-nums text-muted-foreground @xl:self-auto">
+        <RunOutcome facts={facts} className={cn("min-w-0", rechecks ? "[overflow-wrap:anywhere] @max-xl:order-last @max-xl:w-full" : "truncate self-start @xl:self-auto")} />
+        <span className={cn("truncate text-right tabular-nums text-muted-foreground", !rechecks && "self-start @xl:self-auto")}>
           {text.checked(facts)}
         </span>
       </button>

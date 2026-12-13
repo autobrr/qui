@@ -111,7 +111,7 @@ function sameFilter(a: readonly unknown[], b: readonly unknown[]): boolean {
 }
 
 function resultsKey({ source, runId, live, view }: Pick<RunResultsRequest, "source" | "runId" | "live" | "view">) {
-  return [...source.runsKey, runId, "results", live ? "live" : "done", ...viewKey(view)] as const
+  return [...source.runsKey, "results", runId, live ? "live" : "done", ...viewKey(view)] as const
 }
 
 export function runResultsQuery(request: RunResultsRequest) {

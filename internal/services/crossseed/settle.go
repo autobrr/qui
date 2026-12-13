@@ -13,6 +13,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
@@ -130,6 +131,7 @@ func (s *Settler) Settle(ctx context.Context, added AddedTorrent) SettleOutcome 
 			Msg("Failed to trigger recheck after add")
 	}
 
+	report := startLibraryRecheck(ctx)
 	req := added.pendingResume(out.RecheckFailed)
 	if added.SkipAutoResume && added.Gate != GateMonitor {
 		if !out.RecheckFailed {
@@ -138,6 +140,7 @@ func (s *Settler) Settle(ctx context.Context, added AddedTorrent) SettleOutcome 
 				Stringer("hash", req.hash).
 				Stringer("gate", req.gate).
 				Msg("Skipping auto-resume per user settings (recheck triggered)")
+			report.Finish(ctx, runhistory.AutoResumeDisabled, 0)
 			return out
 		}
 		req = &pendingResume{
@@ -149,7 +152,11 @@ func (s *Settler) Settle(ctx context.Context, added AddedTorrent) SettleOutcome 
 			recheckPending: true,
 		}
 	}
+	req.recheck = report
 	out.QueueFull = !s.enqueue(req)
+	if out.QueueFull {
+		report.Finish(ctx, runhistory.RecheckUnavailable, 0)
+	}
 	return out
 }
 
@@ -208,6 +215,7 @@ func (s *Settler) enqueue(req *pendingResume) bool {
 }
 
 type pendingResume struct {
+	recheck                       *runhistory.Recheck
 	instanceID                    int
 	hash                          infohash.Hash
 	gate                          SettleGate
@@ -230,9 +238,8 @@ type pendingResume struct {
 	readyPolls                    int
 	resumeConfirmedPolls          int
 	linkedPaths                   map[string]struct{}
-	blockedLinkedFile             string
-	blockedLinkedBytes            int64
-	blockedRun                    *models.SeasonPackRun
+	linkedFileCheck
+	blockedRun *models.SeasonPackRun
 }
 
 func (req *pendingResume) leftPausedMsg(fallback string) string {
@@ -255,17 +262,29 @@ func pendingResumeBudgetForLog(req *pendingResume) int64 {
 
 func (s *Settler) pendingResumeSatisfied(ctx context.Context, instanceID int, req *pendingResume, torrent qbt.Torrent) bool {
 	req.forgivenessEvalFailed = false
-	req.blockedLinkedFile, req.blockedLinkedBytes = "", 0
+	req.linkedFileCheck = linkedFileCheck{}
 	if !s.thresholdOrBudgetSatisfied(ctx, instanceID, req, torrent) {
 		return false
 	}
 	if req.linkedPaths == nil || torrent.AmountLeft <= 0 {
 		return true
 	}
-	return s.hardlinkResumeAllowed(ctx, instanceID, req)
+	check := s.checkLinkedFiles(ctx, instanceID, req)
+	if check == nil {
+		req.forgivenessEvalFailed = true
+		return false
+	}
+	req.linkedFileCheck = *check
+	return req.blockedLinkedFile == ""
 }
 
-func (s *Settler) hardlinkResumeAllowed(ctx context.Context, instanceID int, req *pendingResume) bool {
+type linkedFileCheck struct {
+	blockedLinkedFile  string
+	blockedLinkedBytes int64
+	confirmedMismatch  bool
+}
+
+func (s *Settler) checkLinkedFiles(ctx context.Context, instanceID int, req *pendingResume) *linkedFileCheck {
 	ctx, cancel := context.WithTimeout(ctx, recheckAPITimeout)
 	defer cancel()
 
@@ -273,35 +292,34 @@ func (s *Settler) hardlinkResumeAllowed(ctx context.Context, instanceID int, req
 	files := filesByHash[req.hash.String()]
 	if err != nil || len(files) == 0 {
 		log.Debug().Err(err).Int("instanceID", instanceID).Stringer("hash", req.hash).
-			Msg("Linked-file check could not read the file list, will retry")
-		req.forgivenessEvalFailed = true
-		return false
+			Msg("Linked-file check could not read the file list")
+		return nil
 	}
 	pieces, err := s.sync.GetTorrentPieceStates(ctx, instanceID, req.hash.String())
 	if err != nil || len(pieces) == 0 {
 		log.Debug().Err(err).Int("instanceID", instanceID).Stringer("hash", req.hash).
-			Msg("Linked-file check could not read the piece states, will retry")
-		req.forgivenessEvalFailed = true
-		return false
+			Msg("Linked-file check could not read the piece states")
+		return nil
 	}
 
-	name, missing := mismatchedLinkedFile(files, pieces, req.linkedPaths)
-	if name == "" {
-		return true
-	}
-	req.blockedLinkedFile = name
-	req.blockedLinkedBytes = missing
-	return false
+	return mismatchedLinkedFile(files, pieces, req.linkedPaths)
 }
 
-func mismatchedLinkedFile(files qbt.TorrentFiles, pieces []qbt.PieceState, linked map[string]struct{}) (string, int64) {
+func mismatchedLinkedFile(files qbt.TorrentFiles, pieces []qbt.PieceState, linked map[string]struct{}) *linkedFileCheck {
 	shared := make([]bool, len(pieces))
+	rangesKnown := true
 	for _, file := range files {
-		if _, ok := linked[file.Name]; ok || file.Size <= 0 || len(file.PieceRange) < 2 {
+		if _, ok := linked[file.Name]; ok || file.Size <= 0 {
+			continue
+		}
+		if !validPieceRange(file.PieceRange, len(pieces)) {
+			rangesKnown = false
+		}
+		if len(file.PieceRange) < 2 {
 			continue
 		}
 		for _, p := range file.PieceRange[:2] {
-			if p < len(shared) {
+			if p >= 0 && p < len(shared) {
 				shared[p] = true
 			}
 		}
@@ -311,16 +329,23 @@ func mismatchedLinkedFile(files qbt.TorrentFiles, pieces []qbt.PieceState, linke
 			continue
 		}
 		missing := int64((1 - float64(file.Progress)) * float64(file.Size))
-		if len(file.PieceRange) < 2 || file.PieceRange[1] >= len(pieces) {
-			return file.Name, missing
+		if !validPieceRange(file.PieceRange, len(pieces)) {
+			return &linkedFileCheck{blockedLinkedFile: file.Name, blockedLinkedBytes: missing}
 		}
 		for p := file.PieceRange[0]; p <= file.PieceRange[1]; p++ {
 			if pieces[p] != qbt.PieceStateAlreadyDownloaded && !shared[p] {
-				return file.Name, missing
+				return &linkedFileCheck{
+					blockedLinkedFile: file.Name, blockedLinkedBytes: missing,
+					confirmedMismatch: rangesKnown && file.Size > 0 && pieces[p] == qbt.PieceStateNotDownloadYet,
+				}
 			}
 		}
 	}
-	return "", 0
+	return &linkedFileCheck{}
+}
+
+func validPieceRange(bounds []int, pieces int) bool {
+	return len(bounds) >= 2 && bounds[0] >= 0 && bounds[0] <= bounds[1] && bounds[1] < pieces
 }
 
 func (s *Settler) thresholdOrBudgetSatisfied(ctx context.Context, instanceID int, req *pendingResume, torrent qbt.Torrent) bool {
@@ -716,10 +741,10 @@ func (s *Settler) run(ctx context.Context) {
 	for {
 		select {
 		case req := <-s.queue:
-			pending[recheckResumeKey(req.instanceID, req.hash)] = req
+			replacePending(ctx, pending, recheckResumeKey(req.instanceID, req.hash), req)
 
 		case <-ticker.C:
-			for instanceID, hashes := range expirePending(pending) {
+			for instanceID, hashes := range expirePending(ctx, pending) {
 				s.pollInstance(ctx, pending, instanceID, hashes)
 			}
 
@@ -732,7 +757,7 @@ func (s *Settler) run(ctx context.Context) {
 	}
 }
 
-func expirePending(pending map[string]*pendingResume) map[int][]infohash.Hash {
+func expirePending(ctx context.Context, pending map[string]*pendingResume) map[int][]infohash.Hash {
 	byInstance := make(map[int][]infohash.Hash)
 	for key, req := range pending {
 		if time.Since(req.addedAt) > settleTimeout {
@@ -749,6 +774,7 @@ func expirePending(pending map[string]*pendingResume) map[int][]infohash.Hash {
 				Stringer("gate", req.gate).
 				Dur("elapsed", time.Since(req.addedAt)).
 				Msg(message)
+			req.recheck.Finish(ctx, runhistory.RecheckUnavailable, 0)
 			delete(pending, key)
 			continue
 		}
@@ -763,6 +789,8 @@ func (s *Settler) pollInstance(ctx context.Context, pending map[string]*pendingR
 		return
 	}
 
+	reportCtx, cancel := context.WithTimeout(ctx, recheckPollInterval)
+	defer cancel()
 	for _, hash := range hashes {
 		key := recheckResumeKey(instanceID, hash)
 		req := pending[key]
@@ -778,14 +806,16 @@ func (s *Settler) pollInstance(ctx context.Context, pending map[string]*pendingR
 				Int("instanceID", instanceID).
 				Stringer("hash", hash).
 				Msg("Torrent not found during recheck resume, removing from queue")
+			req.recheck.Finish(ctx, runhistory.RecheckUnavailable, 0)
 			delete(pending, key)
 			continue
 		}
 
 		torrent := *ref
-		canonicalHash, canonicalKey := rekeyPendingRecheckResume(pending, instanceID, hash, req, torrent)
+		canonicalHash, canonicalKey := rekeyPendingRecheckResume(ctx, pending, instanceID, hash, req, torrent)
 
 		if !s.processPendingRecheckResume(ctx, instanceID, canonicalHash, req, torrent) {
+			s.reportRecheck(reportCtx, req, torrent)
 			delete(pending, key)
 			delete(pending, canonicalKey)
 		}
@@ -824,6 +854,7 @@ func (s *Settler) torrentLookup(ctx context.Context, instanceID int, hashes []in
 }
 
 func rekeyPendingRecheckResume(
+	ctx context.Context,
 	pending map[string]*pendingResume,
 	instanceID int,
 	queuedHash infohash.Hash,
@@ -838,7 +869,7 @@ func rekeyPendingRecheckResume(
 	key := recheckResumeKey(instanceID, queuedHash)
 	if canonicalKey != key {
 		delete(pending, key)
-		pending[canonicalKey] = req
+		replacePending(ctx, pending, canonicalKey, req)
 	}
 	req.hash = canonicalHash
 	return canonicalHash, canonicalKey

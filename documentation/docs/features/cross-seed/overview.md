@@ -86,6 +86,8 @@ qui keeps each Library Scan run for 7 days, and always keeps the 10 newest runs 
 
 A running run updates its row and open dialog while it goes, and new results in the dialog wait behind a bar such as "12 new results · Show".
 
+**Added** counts torrents that qBittorrent accepted, even if the recheck later shows missing data. **Content mismatch** means that a piece failed the recheck inside a linked file and did not overlap an unlinked file.
+
 The run dialog shows a Skipped result with the reason "Torrent not ready" and records no cooldown if qBittorrent moves or checks a torrent at its turn. The same applies to a torrent that is not complete, and to a torrent with an error or missing files when error recovery is off.
 
 #### Library Scan schedule

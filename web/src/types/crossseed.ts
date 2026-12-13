@@ -247,7 +247,11 @@ export interface CrossSeedBlocklistEntry {
   createdAt: string
 }
 
+export type LibraryRecheck = "checking" | "seeding" | "resumed" | "incomplete" | "over_budget" | "mismatch" | "auto_resume_disabled" | "unavailable"
+
 export interface CrossSeedRunResult {
+  recheck?: LibraryRecheck
+  missingBytes?: number
   seq: number
   class: CrossSeedResultClass
   reason: string
@@ -543,6 +547,7 @@ export interface CrossSeedSearchRun {
 }
 
 export interface LibraryRunListItem extends CrossSeedSearchRun {
+  recheckCounts?: Partial<Record<LibraryRecheck, number>>
   counts: CrossSeedResultClassCounts
   reasonCounts: CrossSeedResultReasonCounts
 }

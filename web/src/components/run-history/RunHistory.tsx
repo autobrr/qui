@@ -80,7 +80,7 @@ export function RunHistory({ source, title, dialogTitle, pendingRun }: RunHistor
     if (lastRun) {
       return (
         <>
-          <span className="block truncate tabular-nums sm:inline">{t("runHistory.lastRun", { time: formatClockTime(new Date(lastRun.startedAt)), outcome: text.outcome(lastRun) })}</span>
+          <span className="block tabular-nums sm:inline">{t("runHistory.lastRun", { time: formatClockTime(new Date(lastRun.startedAt)), outcome: text.outcome(lastRun) })}</span>
           <span aria-hidden="true" className="hidden sm:inline"> · </span>
           <span className="block truncate tabular-nums sm:inline">{t("runHistory.addedInWeek", { count: first?.summary.added7Days ?? 0 })}</span>
         </>

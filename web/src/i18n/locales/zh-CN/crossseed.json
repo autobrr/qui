@@ -806,6 +806,17 @@
       "exists": "已存在",
       "skipped": "已跳过"
     },
+    "recheck": {
+      "checking": "正在重新校验",
+      "seeding": "做种中",
+      "resumed": "已恢复",
+      "incomplete": "未完成",
+      "overBudget": "未完成 · 超出下载上限",
+      "mismatch": "内容不匹配",
+      "autoResumeDisabled": "已关闭自动恢复",
+      "unavailable": "无法获取校验结果",
+      "missing": "缺少 {{size}}"
+    },
     "reasons": {
       "added": "已添加",
       "addedHardlink": "已通过硬链接添加",
@@ -921,6 +932,10 @@
       "running": "运行中",
       "canceled": "已取消",
       "added_other": "已添加 {{count, number}} 个",
+      "seeding_other": "{{count, number}} 个做种中",
+      "incomplete_other": "{{count, number}} 个未完成",
+      "checking_other": "{{count, number}} 个正在重新校验",
+      "unavailable_other": "{{count, number}} 个无校验结果",
       "wouldAdd_other": "将添加 {{count, number}} 个",
       "failedCount_other": "{{count, number}} 个失败",
       "stranded_other": "{{count, number}} 个滞留"

@@ -53,6 +53,8 @@ type Row struct {
 	CrossSeedInstanceName string
 	Detail                string
 	CreatedAt             time.Time
+	Recheck               string
+	MissingBytes          int64
 }
 
 type ReasonCount struct {
@@ -85,7 +87,7 @@ func New(db dbinterface.Querier) *Store {
 
 const appendChunk = 200
 
-const rowColumns = 15
+const rowColumns = 17
 
 func (s *Store) Append(ctx context.Context, kind Kind, runID int64, rows []Row) error {
 	if len(rows) == 0 {
@@ -108,7 +110,7 @@ func (s *Store) Append(ctx context.Context, kind Kind, runID int64, rows []Row) 
 			INSERT INTO run_results (
 				run_kind, run_id, seq, result_class, reason, release_title, indexer_name,
 				torrent_hash, torrent_name, instance_id, instance_name,
-				crossseed_instance_id, crossseed_instance_name, detail, created_at
+				crossseed_instance_id, crossseed_instance_name, detail, created_at, recheck, missing_bytes
 			) VALUES %s
 			ON CONFLICT (run_kind, run_id, seq) DO NOTHING
 			RETURNING reason, result_class`, rowColumns, len(chunk))
@@ -116,7 +118,7 @@ func (s *Store) Append(ctx context.Context, kind Kind, runID int64, rows []Row) 
 		for _, row := range chunk {
 			args = append(args, string(kind), runID, row.Seq, row.Class, row.Reason, row.ReleaseTitle, row.IndexerName,
 				row.TorrentHash, row.TorrentName, nullInt(row.InstanceID), row.InstanceName,
-				nullInt(row.CrossSeedInstanceID), row.CrossSeedInstanceName, row.Detail, row.CreatedAt.UTC())
+				nullInt(row.CrossSeedInstanceID), row.CrossSeedInstanceName, row.Detail, row.CreatedAt.UTC(), row.Recheck, row.MissingBytes)
 		}
 		inserted, err := tx.QueryContext(ctx, query, args...)
 		if err != nil {
@@ -205,6 +207,52 @@ func (s *Store) Counts(ctx context.Context, kind Kind, runIDs []int64) (map[int6
 	return out, nil
 }
 
+func (s *Store) FinishRecheck(ctx context.Context, runID, seq int64, status string, missing int64) error {
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE run_results SET recheck = ?, missing_bytes = ?
+		WHERE run_kind = 'library' AND run_id = ? AND seq = ? AND recheck = 'checking'`, status, missing, runID, seq)
+	return err
+}
+
+func (s *Store) InterruptRechecks(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE run_results SET recheck = 'unavailable'
+		WHERE run_kind = 'library' AND recheck = 'checking'`)
+	return err
+}
+
+func (s *Store) RecheckCounts(ctx context.Context, runIDs []int64) (map[int64]map[string]int, error) {
+	if len(runIDs) == 0 {
+		return nil, nil
+	}
+	args := make([]any, len(runIDs))
+	for i, id := range runIDs {
+		args[i] = id
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT run_id, recheck, COUNT(*) FROM run_results
+		WHERE run_kind = 'library' AND recheck <> '' AND run_id IN (`+placeholders(len(args))+`)
+		GROUP BY run_id, recheck`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("read recheck counts: %w", err)
+	}
+	defer rows.Close()
+	out := make(map[int64]map[string]int)
+	for rows.Next() {
+		var runID int64
+		var status string
+		var count int
+		if err := rows.Scan(&runID, &status, &count); err != nil {
+			return nil, fmt.Errorf("scan recheck count: %w", err)
+		}
+		if out[runID] == nil {
+			out[runID] = make(map[string]int)
+		}
+		out[runID][status] = count
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) MaxSeq(ctx context.Context, kind Kind, runID int64) (int64, error) {
 	var seq sql.NullInt64
 	err := s.db.QueryRowContext(ctx, `SELECT MAX(seq) FROM run_results WHERE run_kind = ? AND run_id = ?`, string(kind), runID).Scan(&seq)
@@ -254,7 +302,7 @@ func (s *Store) Page(ctx context.Context, kind Kind, runID int64, filter Filter,
 	args = append(args, limit, offset)
 	query := `
 		SELECT seq, result_class, reason, release_title, indexer_name, torrent_hash, torrent_name,
-		       instance_id, instance_name, crossseed_instance_id, crossseed_instance_name, detail, created_at
+		       instance_id, instance_name, crossseed_instance_id, crossseed_instance_name, detail, created_at, recheck, missing_bytes
 		FROM run_results
 		WHERE ` + where + `
 		ORDER BY ` + orderRank + `, seq
@@ -265,16 +313,16 @@ func (s *Store) Page(ctx context.Context, kind Kind, runID int64, filter Filter,
 	}
 	defer rows.Close()
 	out := make([]Row, 0, limit)
+	var instanceID, crossSeedInstanceID sql.NullInt64
 	for rows.Next() {
-		var row Row
-		var instanceID, crossSeedInstanceID sql.NullInt64
+		out = append(out, Row{})
+		row := &out[len(out)-1]
 		if err := rows.Scan(&row.Seq, &row.Class, &row.Reason, &row.ReleaseTitle, &row.IndexerName, &row.TorrentHash, &row.TorrentName,
-			&instanceID, &row.InstanceName, &crossSeedInstanceID, &row.CrossSeedInstanceName, &row.Detail, &row.CreatedAt); err != nil {
+			&instanceID, &row.InstanceName, &crossSeedInstanceID, &row.CrossSeedInstanceName, &row.Detail, &row.CreatedAt, &row.Recheck, &row.MissingBytes); err != nil {
 			return nil, fmt.Errorf("scan run result: %w", err)
 		}
 		row.InstanceID = int(instanceID.Int64)
 		row.CrossSeedInstanceID = int(crossSeedInstanceID.Int64)
-		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate run results: %w", err)

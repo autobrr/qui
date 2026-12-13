@@ -3,13 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { QueryClient, QueryKey } from "@tanstack/react-query"
-import type { ActivityEvent, ActivityEventKind } from "@/types"
+import type { InfiniteData, Query, QueryClient, QueryKey } from "@tanstack/react-query"
+import type { ActivityEvent, ActivityEventKind, CrossSeedRunResultsPage } from "@/types"
 
 const RSS_RUN_LIST: QueryKey = ["cross-seed", "runs", "list"]
 const RSS_RUN_LIVE: QueryKey = ["cross-seed", "runs", "live"]
 const LIBRARY_RUN_LIST: QueryKey = ["cross-seed", "search-runs", "list"]
 const LIBRARY_RUN_LIVE: QueryKey = ["cross-seed", "search-runs", "live"]
+const LIBRARY_RUN_RESULTS: QueryKey = ["cross-seed", "search-runs", "results"]
 
 const RUN_HISTORY_LIVE: Record<string, QueryKey> = {
   rss: RSS_RUN_LIVE,
@@ -17,10 +18,15 @@ const RUN_HISTORY_LIVE: Record<string, QueryKey> = {
 }
 
 function runHistoryKeys(resourceId: string | undefined): QueryKey[] {
-  const [kind, id] = resourceId?.split(":") ?? []
+  const [kind, id, change] = resourceId?.split(":") ?? []
   const runId = Number(id)
   const live = kind && Object.hasOwn(RUN_HISTORY_LIVE, kind) ? RUN_HISTORY_LIVE[kind] : undefined
-  if (live && id && Number.isSafeInteger(runId)) return [[...live, runId]]
+  if (live && id && Number.isSafeInteger(runId)) {
+    if (kind === "library" && change === "recheck") {
+      return [LIBRARY_RUN_LIST, [...LIBRARY_RUN_RESULTS, runId]]
+    }
+    return [[...live, runId]]
+  }
   return [RSS_RUN_LIST, RSS_RUN_LIVE, LIBRARY_RUN_LIST, LIBRARY_RUN_LIVE]
 }
 
@@ -50,9 +56,29 @@ export function activityQueryKeys(event: ActivityEvent): QueryKey[] {
   return Object.hasOwn(ACTIVITY_REFRESH, event.kind) ? ACTIVITY_REFRESH[event.kind](event) : []
 }
 
+type RunPages = InfiniteData<CrossSeedRunResultsPage, { upTo?: number }>
+
+function invalidateActivityKey(client: QueryClient, queryKey: QueryKey) {
+  if (queryKey[2] !== "results") {
+    void client.invalidateQueries({ queryKey })
+    return
+  }
+  const filter = {
+    queryKey,
+    predicate: (query: Query) => client.getQueryData<RunPages>(query.queryKey)
+      ?.pages.some(page => page.results.some(row => row.recheck === "checking")) ?? false,
+  }
+  client.setQueriesData<RunPages>({ ...filter, type: "active" }, data => {
+    const upTo = data?.pages[0]?.upTo
+    if (!data || !upTo || data.pageParams[0]?.upTo === upTo) return undefined
+    return { ...data, pageParams: [{ ...data.pageParams[0], upTo }, ...data.pageParams.slice(1)] }
+  })
+  void client.invalidateQueries(filter)
+}
+
 export function invalidateForActivity(queryClient: QueryClient, event: ActivityEvent): void {
   for (const queryKey of activityQueryKeys(event)) {
-    queryClient.invalidateQueries({ queryKey })
+    invalidateActivityKey(queryClient, queryKey)
   }
 }
 
@@ -67,6 +93,7 @@ export const ACTIVITY_FEATURE_PREFIXES: QueryKey[] = [
   ["cross-seed", "search-status"],
   LIBRARY_RUN_LIST,
   LIBRARY_RUN_LIVE,
+  LIBRARY_RUN_RESULTS,
   ["instance-reannounce-activity"],
   ["automation-activity"],
   ["workflow-suggestions"],
@@ -81,6 +108,6 @@ export const ACTIVITY_FEATURE_PREFIXES: QueryKey[] = [
 
 export function invalidateAllActivity(queryClient: QueryClient): void {
   for (const queryKey of ACTIVITY_FEATURE_PREFIXES) {
-    queryClient.invalidateQueries({ queryKey })
+    invalidateActivityKey(queryClient, queryKey)
   }
 }

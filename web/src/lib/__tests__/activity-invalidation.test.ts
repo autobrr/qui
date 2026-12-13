@@ -62,9 +62,13 @@ describe("activityQueryKeys", () => {
     expect(activityQueryKeys(ev({ kind: "theme.custom" }))).toEqual([["custom-themes"]])
   })
 
-  it("loads again only the live queries of the one run that a run history event names, and never its shown results", () => {
+  it("refreshes shown results only for a Library Scan recheck", () => {
     expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "rss:42" }))).toEqual([["cross-seed", "runs", "live", 42]])
     expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "library:7" }))).toEqual([["cross-seed", "search-runs", "live", 7]])
+    expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "library:7:recheck" }))).toEqual([
+      ["cross-seed", "search-runs", "list"],
+      ["cross-seed", "search-runs", "results", 7],
+    ])
     expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "rss:x" }))).toEqual([
       ["cross-seed", "runs", "list"],
       ["cross-seed", "runs", "live"],
@@ -105,7 +109,7 @@ describe("invalidateForActivity", () => {
 describe("invalidateAllActivity", () => {
   it("invalidates every activity feature prefix exactly once", () => {
     const invalidateQueries = vi.fn()
-    const queryClient = { invalidateQueries } as unknown as QueryClient
+    const queryClient = { invalidateQueries, setQueriesData: vi.fn() } as unknown as QueryClient
 
     invalidateAllActivity(queryClient)
 
