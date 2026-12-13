@@ -323,3 +323,40 @@ func TestGlobalInstanceConditionValidation(t *testing.T) {
 		require.Contains(t, body, "Global")
 	}
 }
+
+func TestGlobalImportUsesDestinationKeys(t *testing.T) {
+	source, dest := newSelectionRig(t, true), newSelectionRig(t, true)
+	from := source.addInstance(t, "Cinema")
+	other := dest.addInstance(t, "Library")
+	to := dest.addInstance(t, "Cinema")
+	require.Equal(t, from, other)
+	old, err := source.instances.Get(t.Context(), from)
+	require.NoError(t, err)
+	local, err := dest.instances.Get(t.Context(), to)
+	require.NoError(t, err)
+	key := dest.key(t, models.AllPermissions()...)
+	ref := `{"key":"` + old.SelectionKey + `","name":"Cinema"}`
+	condition := `{"field":"INSTANCE","operator":"EQUAL","instances":[` + ref + `]}`
+	file := withConditionalScore(selectedRule(`{"mode":"only","instances":[`+ref+`]}`, false), condition)
+	status, body := dest.sendBody(t, http.MethodPost, globalRules, key, nil, file)
+	require.Equal(t, http.StatusBadRequest, status, body)
+	require.Contains(t, body, old.SelectionKey)
+
+	mapped := strings.ReplaceAll(file, old.SelectionKey, local.SelectionKey)
+	dest.createRule(t, globalRules, key, mapped)
+	status, body = dest.send(t, http.MethodGet, globalRules, key, nil)
+	require.Equal(t, http.StatusOK, status, body)
+	var rules []struct {
+		models.Automation
+		Skips []automations.InstanceSkip `json:"willNotRunOn"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(body), &rules))
+	require.Len(t, rules, 1)
+	saved := rules[0]
+	require.False(t, saved.Enabled)
+	require.Equal(t, models.SelectOnly, saved.InstanceSelection.Mode)
+	want := []models.InstanceReference{{Key: local.SelectionKey, Name: "Cinema"}}
+	require.Equal(t, want, saved.InstanceSelection.Instances)
+	require.Equal(t, want, saved.SortingConfig.ScoreRules[0].Conditional.Condition.Instances)
+	require.Equal(t, []automations.InstanceSkip{{InstanceID: other, InstanceName: "Library", Excluded: true}}, saved.Skips)
+}

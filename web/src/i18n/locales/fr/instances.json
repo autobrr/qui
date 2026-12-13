@@ -647,6 +647,19 @@
           "missingConditions": "Champ 'conditions' manquant ou invalide"
         }
       },
+      "instanceImport": {
+        "title": "Associer les instances",
+        "map": "Destination de {{name}}",
+        "choose": "Choisir une instance",
+        "skip": "Ignorer les workflows concernés",
+        "confirm": "Confirmer les associations",
+        "globalOnly": "Choisissez Global pour les workflows avec une sélection ou des conditions d’instance.",
+        "invalidReference": "Référence d’instance invalide",
+        "selectionOff": "La sélection des instances est désactivée.",
+        "skipped": "Ignoré selon le choix des instances",
+        "unmapped": "Associations non confirmées",
+        "edit": "Enregistrer de nouvelles associations désactive ce workflow."
+      },
       "workflowImport": {
         "title": "Importer des workflows",
         "description": "Les workflows importés démarrent désactivés.",

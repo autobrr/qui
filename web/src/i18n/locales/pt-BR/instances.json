@@ -653,6 +653,19 @@
           "missingConditions": "Campo 'conditions' ausente ou inválido"
         }
       },
+      "instanceImport": {
+        "title": "Associar instâncias",
+        "map": "Destino de {{name}}",
+        "choose": "Escolher instância",
+        "skip": "Pular workflows afetados",
+        "confirm": "Confirmar associações",
+        "globalOnly": "Escolha Global para workflows com seleção ou condições de instância.",
+        "invalidReference": "Referência de instância inválida",
+        "selectionOff": "A seleção de instâncias está desativada.",
+        "skipped": "Ignorado pela seleção de instâncias",
+        "unmapped": "Associações não confirmadas",
+        "edit": "Salvar novas associações desativa este workflow."
+      },
       "workflowImport": {
         "title": "Importar workflows",
         "description": "Workflows importados começam desativados.",

@@ -703,6 +703,19 @@
           "missingConditions": "Falta el camp 'conditions' o no és vàlid"
         }
       },
+      "instanceImport": {
+        "title": "Associa les instàncies",
+        "map": "Destinació de {{name}}",
+        "choose": "Tria una instància",
+        "skip": "Omet els fluxos de treball afectats",
+        "confirm": "Confirma les associacions",
+        "globalOnly": "Tria Global per als fluxos de treball amb selecció o condicions d’instància.",
+        "invalidReference": "Referència d’instància no vàlida",
+        "selectionOff": "La selecció d’instàncies està desactivada.",
+        "skipped": "Omès per la selecció d’instàncies",
+        "unmapped": "Associacions sense confirmar",
+        "edit": "Desar noves associacions desactiva aquest flux de treball."
+      },
       "workflowImport": {
         "title": "Importa fluxos de treball",
         "description": "Els fluxos de treball importats comencen desactivats.",

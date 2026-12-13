@@ -631,6 +631,19 @@
           "missingConditions": "缺少或无效的 'conditions' 字段"
         }
       },
+      "instanceImport": {
+        "title": "匹配实例",
+        "map": "{{name}} 的目标实例",
+        "choose": "选择实例",
+        "skip": "跳过相关工作流",
+        "confirm": "确认实例匹配",
+        "globalOnly": "有实例选择或实例条件的工作流请选择全局。",
+        "invalidReference": "实例引用无效",
+        "selectionOff": "实例选择已关闭。",
+        "skipped": "已根据实例选择跳过",
+        "unmapped": "实例匹配未确认",
+        "edit": "保存新的实例匹配将关闭此工作流。"
+      },
       "workflowImport": {
         "title": "导入工作流",
         "description": "导入的工作流默认处于关闭状态。",

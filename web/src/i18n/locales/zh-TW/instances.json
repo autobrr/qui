@@ -631,6 +631,19 @@
           "missingConditions": "缺少或無效的 'conditions' 欄位"
         }
       },
+      "instanceImport": {
+        "title": "對應實例",
+        "map": "{{name}} 的目標實例",
+        "choose": "選擇實例",
+        "skip": "略過相關工作流程",
+        "confirm": "確認實例對應",
+        "globalOnly": "含有實例選擇或條件的工作流程請選擇全域。",
+        "invalidReference": "無效的實例參照",
+        "selectionOff": "執行個體選擇已關閉。",
+        "skipped": "已依執行個體選擇略過",
+        "unmapped": "尚未確認實例對應",
+        "edit": "儲存新的對應將停用此工作流程。"
+      },
       "workflowImport": {
         "title": "匯入工作流程",
         "description": "匯入的工作流程預設為關閉。",

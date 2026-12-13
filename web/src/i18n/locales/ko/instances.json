@@ -631,6 +631,19 @@
           "missingConditions": "'conditions' 필드가 없거나 잘못되었습니다"
         }
       },
+      "instanceImport": {
+        "title": "인스턴스 연결",
+        "map": "{{name}}의 대상",
+        "choose": "인스턴스 선택",
+        "skip": "관련 워크플로 건너뛰기",
+        "confirm": "인스턴스 연결 확인",
+        "globalOnly": "인스턴스 선택이나 조건이 있는 워크플로에는 전역을 선택하세요.",
+        "invalidReference": "잘못된 인스턴스 참조",
+        "selectionOff": "인스턴스 선택이 꺼져 있습니다.",
+        "skipped": "인스턴스 선택에 따라 건너뜀",
+        "unmapped": "확인되지 않은 인스턴스 연결",
+        "edit": "새 연결을 저장하면 이 워크플로가 꺼집니다."
+      },
       "workflowImport": {
         "title": "워크플로 가져오기",
         "description": "가져온 워크플로는 꺼진 상태로 시작합니다.",
