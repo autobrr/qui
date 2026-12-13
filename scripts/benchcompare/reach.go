@@ -61,6 +61,7 @@ type reachAnalyzer struct {
 	forTest    map[string][]*packages.Package
 	constDecls map[*types.Const]constDecl
 	typeLens   map[*types.TypeName][]arrayLenExpr
+	typeSource map[*types.TypeName]types.Type
 }
 
 func analyzeReach(ctx context.Context, rootDir, module string, benches []bench, symbols []symbolKey) reachability {
@@ -121,6 +122,7 @@ func newReachAnalyzer(module string, benchDirs map[string]bool, loaded []*packag
 		forTest:    map[string][]*packages.Package{},
 		constDecls: map[*types.Const]constDecl{},
 		typeLens:   map[*types.TypeName][]arrayLenExpr{},
+		typeSource: map[*types.TypeName]types.Type{},
 	}
 	var roots []*packages.Package
 	for _, p := range loaded {
@@ -214,6 +216,12 @@ func (a *reachAnalyzer) indexTypeDecl(p *packages.Package, gd *ast.GenDecl) {
 		if !ok {
 			continue
 		}
+		if !ts.Assign.IsValid() {
+			switch rhs := p.TypesInfo.TypeOf(ts.Type).(type) {
+			case *types.Named, *types.Alias:
+				a.typeSource[tn] = rhs
+			}
+		}
 		ast.Inspect(ts.Type, func(n ast.Node) bool {
 			if at, ok := n.(*ast.ArrayType); ok && at.Len != nil {
 				a.typeLens[tn] = append(a.typeLens[tn], arrayLenExpr{pkg: p, expr: at.Len})
@@ -303,7 +311,31 @@ func (a *reachAnalyzer) analyzeBench(one bench) benchReach {
 	if !ok {
 		return benchReach{}
 	}
-	res := rta.Analyze(roots, false)
+	rootSet := make(map[*ssa.Function]bool, len(roots))
+	for _, fn := range roots {
+		rootSet[fn] = true
+	}
+	seenExt := map[*ssa.Function]bool{}
+	seenTypes := map[types.Type]bool{}
+	var res *rta.Result
+	for {
+		res = rta.Analyze(roots, false)
+		added := false
+		for fn := range res.Reachable {
+			if len(fn.Blocks) != 0 || len(fn.TypeArgs()) == 0 || seenExt[fn] {
+				continue
+			}
+			seenExt[fn] = true
+			for _, ta := range fn.TypeArgs() {
+				if a.addExportedMethods(ta, seenTypes, rootSet, &roots) {
+					added = true
+				}
+			}
+		}
+		if !added {
+			break
+		}
+	}
 	collector := newSymbolCollector(a)
 	for fn := range res.Reachable {
 		collector.visitFunc(fn)
@@ -312,6 +344,36 @@ func (a *reachAnalyzer) analyzeBench(one bench) benchReach {
 		collector.walkDeep(t)
 	}
 	return benchReach{certain: true, used: collector.used}
+}
+
+func (a *reachAnalyzer) addExportedMethods(t types.Type, seen map[types.Type]bool, rootSet map[*ssa.Function]bool, roots *[]*ssa.Function) bool {
+	added := false
+	c := newSymbolCollector(a)
+	c.walkDeep(t)
+	for cur := range c.seenDeep {
+		if seen[cur] || types.IsInterface(cur) {
+			continue
+		}
+		seen[cur] = true
+		for _, mset := range []*types.MethodSet{a.prog.MethodSets.MethodSet(cur), a.prog.MethodSets.MethodSet(types.NewPointer(cur))} {
+			for sel := range mset.Methods() {
+				obj := sel.Obj()
+				if !obj.Exported() {
+					continue
+				}
+				if sig, ok := obj.Type().(*types.Signature); ok && sig.TypeParams() != nil {
+					continue
+				}
+				fn := a.prog.MethodValue(sel)
+				if fn != nil && len(fn.Blocks) > 0 && !rootSet[fn] {
+					rootSet[fn] = true
+					*roots = append(*roots, fn)
+					added = true
+				}
+			}
+		}
+	}
+	return added
 }
 
 type symbolCollector struct {
@@ -460,6 +522,9 @@ func (c *symbolCollector) walkLayout(t types.Type) {
 		c.walkLayout(types.Unalias(t))
 	case *types.Named:
 		c.recordTypeName(t.Obj())
+		if src := c.a.typeSource[t.Obj()]; src != nil {
+			c.walkLayout(src)
+		}
 		c.walkLayout(t.Underlying())
 	case *types.Array:
 		c.walkLayout(t.Elem())
@@ -484,7 +549,10 @@ func (c *symbolCollector) walkShallow(t types.Type) {
 		for ta := range t.TypeArgs().Types() {
 			c.walkShallow(ta)
 		}
-		c.walkLayout(t.Underlying())
+		if src := c.a.typeSource[t.Obj()]; src != nil {
+			c.walkShallow(src)
+		}
+		c.walkShallow(t.Underlying())
 	case *types.Pointer:
 		c.walkShallow(t.Elem())
 	case *types.Slice:
@@ -535,6 +603,9 @@ func (c *symbolCollector) walkDeep(t types.Type) {
 		c.recordTypeName(t.Obj())
 		for ta := range t.TypeArgs().Types() {
 			c.walkDeep(ta)
+		}
+		if src := c.a.typeSource[t.Obj()]; src != nil {
+			c.walkDeep(src)
 		}
 		c.walkDeep(t.Underlying())
 	case *types.Pointer:

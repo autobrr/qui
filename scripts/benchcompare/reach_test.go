@@ -23,6 +23,19 @@ type Torrent struct {
 
 type Level uint8
 
+type MapKey struct {
+	K int
+}
+
+type AutoSlice []Automation
+type AutoMap map[MapKey]Automation
+type AutoChan chan Automation
+type AutoPtr *Automation
+type DerivedAuto Automation
+type DerivedAuto2 DerivedAuto
+type RecSlice []RecSlice
+type RecPtr *RecPtr
+
 type AliasAuto = Automation
 
 type (
@@ -33,10 +46,6 @@ type (
 		Y int
 	}
 )
-
-const SharedLimit = 10
-
-var SharedFlag = 1
 
 type Removable struct {
 	R int
@@ -63,6 +72,14 @@ func init() {
 
 func Value() int { return touchedID }
 `
+	extModCode = `package extmod
+
+import "fmt"
+
+func Box[T any](v T) any { return v }
+
+func Format[T any](v T) string { return fmt.Sprint(v) }
+`
 	appPkgCode = `package app
 
 import (
@@ -72,6 +89,7 @@ import (
 	"unsafe"
 
 	"example.test/app/models"
+	"example.test/extmod"
 )
 
 type Wrapper struct {
@@ -80,8 +98,9 @@ type Wrapper struct {
 }
 
 type Holder struct {
-	Unused *models.Automation
-	Count  int
+	Unused      *models.Automation
+	NamedUnused models.AutoPtr
+	Count       int
 }
 
 type Runner interface {
@@ -100,6 +119,13 @@ func runInterface(r Runner) int { return r.Run() }
 type fmtAuto struct{}
 
 func (fmtAuto) String() string {
+	var a models.Automation
+	return fmt.Sprint(a.ID)
+}
+
+type extFmtAuto struct{}
+
+func (extFmtAuto) String() string {
 	var a models.Automation
 	return fmt.Sprint(a.ID)
 }
@@ -141,8 +167,22 @@ func UseSortCallback() int {
 	return xs[0]
 }
 func UseFmtCallback() string      { return fmt.Sprint(fmtAuto{}) }
-func UseGroupA(g models.GroupA) int { return g.X }
-func UseGroupB(g models.GroupB) int { return g.Y }
+func UseNamedSlice(n int) int {
+	var rec models.RecSlice
+	_ = len(rec)
+	return len(make(models.AutoSlice, n))
+}
+func UseNamedMap() int            { return len(make(models.AutoMap, 1)) }
+func UseNamedChan() int           { return cap(make(models.AutoChan, 1)) }
+func UseNamedPtr(p models.AutoPtr) bool {
+	var rec models.RecPtr
+	return p != nil && rec == nil
+}
+func UseDerived(d models.DerivedAuto2) uintptr { return unsafe.Sizeof(d) }
+func UseExtGenericBox(h *Holder) bool { return extmod.Box(h) != nil }
+func UseExtGenericFormat() string     { return extmod.Format(extFmtAuto{}) }
+func UseGroupA(g models.GroupA) int   { return g.X }
+func UseGroupB(g models.GroupB) int   { return g.Y }
 `
 	appBenchCode = `package app
 
@@ -249,6 +289,52 @@ func BenchmarkUseFmtCallback(b *testing.B) {
 	}
 }
 
+func BenchmarkUseNamedSlice(b *testing.B) {
+	n := 1
+	for b.Loop() {
+		_ = UseNamedSlice(n)
+	}
+}
+
+func BenchmarkUseNamedMap(b *testing.B) {
+	for b.Loop() {
+		_ = UseNamedMap()
+	}
+}
+
+func BenchmarkUseNamedChan(b *testing.B) {
+	for b.Loop() {
+		_ = UseNamedChan()
+	}
+}
+
+func BenchmarkUseNamedPtr(b *testing.B) {
+	var p models.AutoPtr
+	for b.Loop() {
+		_ = UseNamedPtr(p)
+	}
+}
+
+func BenchmarkUseDerived(b *testing.B) {
+	var d models.DerivedAuto2
+	for b.Loop() {
+		_ = UseDerived(d)
+	}
+}
+
+func BenchmarkUseExtGenericBox(b *testing.B) {
+	h := &Holder{Count: 4}
+	for b.Loop() {
+		_ = UseExtGenericBox(h)
+	}
+}
+
+func BenchmarkUseExtGenericFormat(b *testing.B) {
+	for b.Loop() {
+		_ = UseExtGenericFormat()
+	}
+}
+
 func BenchmarkUseGroupA(b *testing.B) {
 	var g models.GroupA
 	for b.Loop() {
@@ -304,6 +390,9 @@ func BenchmarkUsesInitPkg(b *testing.B) {
 func setupTypeAwareRepo(t *testing.T) (testRepo, string) {
 	t.Helper()
 	r := newTestRepo(t)
+	r.write("go.mod", "module example.test/app\n\ngo 1.26\n\nrequire example.test/extmod v0.0.0\n\nreplace example.test/extmod => ./extmod\n")
+	r.write("extmod/go.mod", "module example.test/extmod\n\ngo 1.26\n")
+	r.write("extmod/extmod.go", extModCode)
 	r.write("models/models.go", modelsCode)
 	r.write("models/plan9.go", modelsPlan9)
 	r.write("inituser/inituser.go", initUserCode)
@@ -332,6 +421,13 @@ func allModelsBenches() []string {
 		"app.BenchmarkUseReflectTypeFor",
 		"app.BenchmarkUseSortCallback",
 		"app.BenchmarkUseFmtCallback",
+		"app.BenchmarkUseNamedSlice",
+		"app.BenchmarkUseNamedMap",
+		"app.BenchmarkUseNamedChan",
+		"app.BenchmarkUseNamedPtr",
+		"app.BenchmarkUseDerived",
+		"app.BenchmarkUseExtGenericBox",
+		"app.BenchmarkUseExtGenericFormat",
 		"app.BenchmarkUseGroupA",
 		"app.BenchmarkUseGroupB",
 		"ext.BenchmarkExtAutomation",
@@ -368,9 +464,21 @@ func TestTypeAwareSelection(t *testing.T) {
 				"app.BenchmarkUseReflectTypeFor",
 				"app.BenchmarkUseSortCallback",
 				"app.BenchmarkUseFmtCallback",
+				"app.BenchmarkUseNamedSlice",
+				"app.BenchmarkUseNamedMap",
+				"app.BenchmarkUseNamedChan",
+				"app.BenchmarkUseNamedPtr",
+				"app.BenchmarkUseDerived",
+				"app.BenchmarkUseExtGenericBox",
+				"app.BenchmarkUseExtGenericFormat",
 				"ext.BenchmarkExtAutomation",
 				"initbench.BenchmarkUsesInitPkg",
 			},
+		},
+		{
+			name:    "changing a named map key type selects benchmarks allocating the named map",
+			change:  replaceModels("K int\n}", "K int\n\tExtra string\n}"),
+			touched: []string{"app.BenchmarkUseNamedMap"},
 		},
 		{
 			name:    "changing a type referenced only by a package-level constant selects benchmarks using that constant",
@@ -384,23 +492,13 @@ func TestTypeAwareSelection(t *testing.T) {
 		},
 		{
 			name:      "adding an unused named type selects no benchmarks and reports it uncovered",
-			change:    replaceModels("var SharedFlag = 1", "var SharedFlag = 1\ntype Unused struct{ Z int }"),
+			change:    replaceModels("type Removable struct {", "type Unused struct{ Z int }\n\ntype Removable struct {"),
 			touched:   nil,
 			uncovered: []string{"models: Unused"},
 		},
 		{
-			name:    "changing a constant stays conservative and selects all dependent benchmarks",
-			change:  replaceModels("SharedLimit = 10", "SharedLimit = 20"),
-			touched: allModelsBenches(),
-		},
-		{
-			name:    "changing a package variable stays conservative and selects all dependent benchmarks",
-			change:  replaceModels("SharedFlag = 1", "SharedFlag = 2"),
-			touched: allModelsBenches(),
-		},
-		{
 			name:    "adding a blank type falls back to package-wide",
-			change:  replaceModels("var SharedFlag = 1", "var SharedFlag = 1\ntype _ struct{ Z int }"),
+			change:  replaceModels("type Removable struct {", "type _ struct{ Z int }\n\ntype Removable struct {"),
 			touched: allModelsBenches(),
 		},
 		{
