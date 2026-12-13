@@ -11,23 +11,10 @@ import (
 	"github.com/autobrr/qui/internal/services/runhistory"
 )
 
-type libraryAttemptKey struct{}
+type recheckReportingKey struct{}
 
-type libraryAttempt struct {
-	recheck *runhistory.Recheck
-}
-
-func (a *libraryAttempt) track(ctx context.Context) context.Context {
-	return context.WithValue(ctx, libraryAttemptKey{}, a)
-}
-
-func startLibraryRecheck(ctx context.Context) *runhistory.Recheck {
-	attempt, ok := ctx.Value(libraryAttemptKey{}).(*libraryAttempt)
-	if !ok {
-		return nil
-	}
-	attempt.recheck = new(runhistory.Recheck)
-	return attempt.recheck
+func withRecheckReporting(ctx context.Context) context.Context {
+	return context.WithValue(ctx, recheckReportingKey{}, true)
 }
 
 func replacePending(ctx context.Context, pending map[string]*pendingResume, key string, req *pendingResume) {

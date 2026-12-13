@@ -83,14 +83,14 @@ func (r *Recorder) finishRecheck(ctx context.Context, seq int64, status RecheckS
 func (r *Recorder) saveRecheck(ctx context.Context, seq int64, status RecheckStatus, missing int64, waits []time.Duration) {
 	saveCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if err := r.history.store.FinishRecheck(saveCtx, r.runID, seq, string(status), missing); err != nil {
+	if err := r.history.store.FinishRecheck(saveCtx, r.kind.store(), r.runID, seq, string(status), missing); err != nil {
 		if len(waits) > 0 {
 			time.AfterFunc(waits[0], func() {
 				r.saveRecheck(ctx, seq, status, missing, waits[1:])
 			})
 			return
 		}
-		log.Warn().Err(err).Int64("runID", r.runID).Int64("seq", seq).Msg("Failed to save the Library Scan recheck result")
+		log.Warn().Err(err).Str("kind", string(r.kind)).Int64("runID", r.runID).Int64("seq", seq).Msg("Failed to save the cross-seed recheck result")
 		return
 	}
 	r.mu.Lock()

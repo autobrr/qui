@@ -151,7 +151,7 @@ func (r *Recorder) Add(ctx context.Context, results ...Result) {
 			Detail:                storable(redact.StripURLs(result.Detail)),
 			CreatedAt:             cmp.Or(result.At, now),
 		}
-		if result.Recheck != nil && r.kind == Library && result.Reason.Class() == runresult.ClassAdded {
+		if result.Recheck != nil && result.Reason.Class() == runresult.ClassAdded {
 			result.Recheck.attach(r, &row)
 		}
 		r.pending = append(r.pending, row)
@@ -336,22 +336,22 @@ func (c ClassCounts) total() int {
 type ReasonCounts map[runresult.Class]map[string]int
 
 type RunCounts struct {
-	Rechecks map[string]int
-	Classes  ClassCounts
-	Reasons  ReasonCounts
+	RecheckCounts map[string]int `json:"recheckCounts,omitempty"`
+	Counts        ClassCounts    `json:"counts"`
+	ReasonCounts  ReasonCounts   `json:"reasonCounts"`
 }
 
 func (c *RunCounts) add(counts []runresultstore.ReasonCount) {
-	if c.Reasons == nil {
-		c.Reasons = ReasonCounts{}
+	if c.ReasonCounts == nil {
+		c.ReasonCounts = ReasonCounts{}
 	}
 	for _, reason := range counts {
 		class := storedClass(reason.Class)
-		c.Classes.add(class, reason.Count)
-		if c.Reasons[class] == nil {
-			c.Reasons[class] = map[string]int{}
+		c.Counts.add(class, reason.Count)
+		if c.ReasonCounts[class] == nil {
+			c.ReasonCounts[class] = map[string]int{}
 		}
-		c.Reasons[class][reason.Reason] += reason.Count
+		c.ReasonCounts[class][reason.Reason] += reason.Count
 	}
 }
 
@@ -363,7 +363,7 @@ func (h *History) RunCounts(ctx context.Context, kind Kind, runIDs []int64) (map
 	out := make(map[int64]RunCounts, len(runIDs))
 	for _, runID := range runIDs {
 		count := counts[runID]
-		run := RunCounts{Rechecks: count.Rechecks}
+		run := RunCounts{RecheckCounts: count.Rechecks}
 		run.add(count.Reasons)
 		out[runID] = run
 	}
@@ -445,11 +445,11 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	if err != nil {
 		return nil, err
 	}
-	run := RunCounts{Reasons: page.ReasonCounts}
+	run := RunCounts{ReasonCounts: page.ReasonCounts}
 	run.add(counts)
-	page.ClassCounts = run.Classes
+	page.ClassCounts = run.Counts
 
-	if run.Classes.Skipped > 0 {
+	if run.Counts.Skipped > 0 {
 		kept, err := h.store.HasClass(ctx, kind.store(), runID, string(runresult.ClassSkipped))
 		if err != nil {
 			return nil, err
@@ -464,7 +464,7 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 		}
 		var searched RunCounts
 		searched.add(matching)
-		page.ClassCounts, page.ReasonCounts = searched.Classes, searched.Reasons
+		page.ClassCounts, page.ReasonCounts = searched.Counts, searched.ReasonCounts
 	}
 
 	if upTo == 0 {
@@ -495,9 +495,9 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	if err != nil {
 		return nil, err
 	}
-	fresh := RunCounts{Reasons: page.NewReasonCounts}
+	fresh := RunCounts{ReasonCounts: page.NewReasonCounts}
 	fresh.add(later)
-	page.NewResults = fresh.Classes.total()
+	page.NewResults = fresh.Counts.total()
 	return page, nil
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/services/runhistory"
 )
 
 const (
@@ -53,6 +54,7 @@ type CrossSeedResponse struct {
 }
 
 type InstanceCrossSeedResult struct {
+	recheck               *runhistory.Recheck
 	InstanceID            int              `json:"instance_id"`
 	InstanceName          string           `json:"instance_name"`
 	Success               bool             `json:"success"`

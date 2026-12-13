@@ -71,13 +71,12 @@ func TestLibraryRecheckAtZeroProgressRequiresAnObservedCheck(t *testing.T) {
 		pieces: map[string][]qbt.PieceState{hash1: {qbt.PieceStateNotDownloadYet}},
 	}
 	settler := NewSettler(sync, nil)
-	var attempt libraryAttempt
 	hashes := []infohash.Hash{mustParseHash(t, hash1)}
-	settler.Settle(attempt.track(t.Context()), AddedTorrent{
+	outcome := settler.Settle(withRecheckReporting(t.Context()), AddedTorrent{
 		InstanceID: r.instanceID, Hashes: hashes, Gate: GateThreshold, Threshold: .95, LinkedPaths: map[string]struct{}{track: {}},
 	})
 	history := r.svc.libraryRunHistory(id)
-	history.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: attempt.recheck})
+	history.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: outcome.recheck})
 	history.Close(t.Context())
 	require.Len(t, settler.queue, 1)
 	req := <-settler.queue
@@ -107,10 +106,13 @@ func TestLibraryScanReportsRecheckAfterRunCloses(t *testing.T) {
 	)}
 	settler := NewSettler(sync, nil)
 	adder := NewAdder(&adderFake{}, nil, settler, nil, func(context.Context) int64 { return 0 }, func(context.Context, int, []string) {})
-	check := linkCheck(t, r.instanceID, hash1)
+	check := linkCheck(t, 9, hash1)
 	r.svc.injection = newInjectionStandIn(func(ctx context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
 		added := adder.Add(ctx, AddRequest{Check: check, Facts: AddFacts{LinkTree: true, SizeOnlyAlbum: true}})
-		return &CrossSeedResponse{Success: added.Outcome == AddSettling, Results: []InstanceCrossSeedResult{{Success: true, Status: runresult.AddedHardlink}}}, nil
+		return &CrossSeedResponse{Success: added.Outcome == AddSettling, Results: []InstanceCrossSeedResult{
+			{InstanceID: 42, Status: runresult.NoMatch},
+			{InstanceID: r.instanceID, CrossSeedInstanceID: 9, Success: true, Status: runresult.AddedHardlink, recheck: added.Settled.recheck},
+		}}, nil
 	})
 	run, err := r.svc.StartSearchRun(t.Context(), SearchRunOptions{InstanceID: r.instanceID})
 	require.NoError(t, err)
@@ -134,6 +136,8 @@ func TestLibraryScanReportsRecheckAfterRunCloses(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, page.Results, 1)
 		require.Equal(t, runresult.AddedHardlink.Code(), page.Results[0].Reason)
+		require.Equal(t, r.instanceID, page.Results[0].InstanceID)
+		require.Equal(t, 9, page.Results[0].CrossSeedInstanceID)
 		require.Equal(t, status, page.Results[0].Recheck)
 		require.Equal(t, r.sourceHash, page.Results[0].TorrentHash)
 		list, err := r.svc.ListSearchRuns(t.Context(), r.instanceID, models.CrossSeedRunFilterAdded, 10, 0)
@@ -198,13 +202,12 @@ func TestLibraryRecheckExplainsStoppedCopiesWithoutResuming(t *testing.T) {
 				piecesErr: tt.readErr,
 			}
 			settler := NewSettler(sync, nil)
-			var attempt libraryAttempt
 			hashes := []infohash.Hash{mustParseHash(t, hash1)}
-			settler.Settle(attempt.track(t.Context()), AddedTorrent{
+			outcome := settler.Settle(withRecheckReporting(t.Context()), AddedTorrent{
 				InstanceID: r.instanceID, Hashes: hashes, Gate: tt.gate, Budget: tt.budget, LinkedPaths: map[string]struct{}{track: {}},
 			})
 			history := r.svc.libraryRunHistory(id)
-			history.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: attempt.recheck})
+			history.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: outcome.recheck})
 			history.Close(t.Context())
 			require.Len(t, settler.queue, 1)
 			req := <-settler.queue
@@ -257,8 +260,7 @@ func TestLibraryRecheckNeverCountsAnUnconfirmedSeed(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			id := r.finishedRun(t, time.Now(), 1)
 			settler := NewSettler(&settleFake{polls: tc.polls}, nil)
-			var attempt libraryAttempt
-			settler.Settle(attempt.track(t.Context()), AddedTorrent{
+			outcome := settler.Settle(withRecheckReporting(t.Context()), AddedTorrent{
 				InstanceID: r.instanceID, Hashes: hashes, Gate: GateBudget, Budget: 8192, SkipAutoResume: tc.disabled,
 			})
 			if tc.disabled {
@@ -273,7 +275,7 @@ func TestLibraryRecheckNeverCountsAnUnconfirmedSeed(t *testing.T) {
 				require.Empty(t, pending)
 			}
 			history := r.svc.libraryRunHistory(id)
-			history.Add(t.Context(), runhistory.Result{Reason: runresult.Added, Recheck: attempt.recheck})
+			history.Add(t.Context(), runhistory.Result{Reason: runresult.Added, Recheck: outcome.recheck})
 			history.Close(t.Context())
 			page, err := r.svc.SearchRunResults(t.Context(), id, runhistory.Query{})
 			require.NoError(t, err)

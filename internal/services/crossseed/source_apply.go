@@ -30,13 +30,8 @@ type sourceApplyEntry struct {
 func (s *Service) applySourceSearchResults(ctx context.Context, instanceID int, torrent *qbt.Torrent, resp *TorrentSearchResponse, defaults triggerDefaults, processedAt time.Time) ([]sourceApplyEntry, error) {
 	entries := make([]sourceApplyEntry, 0, len(resp.Results))
 	attempt := func(match TorrentSearchResult) models.CrossSeedSearchResultStatus {
-		var attempt libraryAttempt
-		attemptCtx := ctx
-		if defaults.recordRechecks {
-			attemptCtx = attempt.track(ctx)
-		}
-		result, err := s.executeCrossSeedSearchAttempt(attemptCtx, instanceID, defaults, torrent, match, processedAt)
-		entries = append(entries, sourceApplyEntry{result: *result, indexerID: match.IndexerID, err: err, recheck: attempt.recheck})
+		result, err := s.executeCrossSeedSearchAttempt(ctx, instanceID, defaults, torrent, match, processedAt)
+		entries = append(entries, sourceApplyEntry{result: result.CrossSeedSearchResult, indexerID: match.IndexerID, err: err, recheck: result.recheck})
 		return result.Status
 	}
 

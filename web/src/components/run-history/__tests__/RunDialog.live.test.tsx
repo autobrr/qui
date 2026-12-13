@@ -10,7 +10,7 @@ import { HttpResponse, http } from "msw"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
-import { invalidateForActivity } from "@/lib/activity-invalidation"
+import { invalidateAllActivity, invalidateForActivity } from "@/lib/activity-invalidation"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 import { server } from "@/test/msw/server"
 import type { CrossSeedResultClassCounts, CrossSeedResultReasonCounts, CrossSeedRunList, CrossSeedRunListItem, CrossSeedRunResult, CrossSeedRunResultsPage } from "@/types"
@@ -85,6 +85,38 @@ beforeEach(() => {
   resultRequests.length = 0
   runRequests.length = 0
   runList = list([run(1)])
+})
+
+it("updates individual RSS copies after the run closes, including a recheck missed while offline", async () => {
+  const counts = { ...noCounts, added: 3 }
+  const reasonCounts = { added: { added_hardlink: 2, added: 1 } }
+  const row = run(7, { counts, reasonCounts, recheckCounts: { checking: 2 } })
+  runList = list([row])
+  const first: ResultInput = { class: "added", reason: "added_hardlink", title: "Lantern", instanceName: "East", recheck: "checking" }
+  const second: ResultInput = { ...first, instanceName: "West" }
+  serveRuns()
+  serveResults(() => page([first, second, { class: "added", reason: "added", title: "Harbor" }], { classCounts: counts, reasonCounts }))
+  const client = renderHistory(Infinity)
+  fireEvent.click(await screen.findByRole("button", { name: /Recent RSS runs/ }))
+  fireEvent.click(await within(await screen.findByRole("list")).findByRole("button", { name: /3 added/ }))
+  const dialog = within(await screen.findByRole("dialog"))
+  expect(await dialog.findAllByText("Rechecking")).toHaveLength(2)
+
+  second.recheck = "mismatch"
+  second.missingBytes = 4096
+  row.recheckCounts = { checking: 1, mismatch: 1 }
+  act(() => invalidateForActivity(client, { kind: "runhistory.results", resourceId: "rss:7:recheck", timestamp: "" }))
+  expect(await dialog.findByText("1 incomplete")).toBeTruthy()
+  expect((await dialog.findByText(/Content mismatch/)).textContent).toMatch(/4.*KiB missing/)
+  expect(dialog.getAllByText("Rechecking")).toHaveLength(1)
+
+  first.recheck = "seeding"
+  row.recheckCounts = { seeding: 1, mismatch: 1 }
+  act(() => invalidateAllActivity(client))
+  expect(await dialog.findByText("1 seeding")).toBeTruthy()
+  expect(await dialog.findByText("Seeding")).toBeTruthy()
+  expect(dialog.queryByText("Rechecking")).toBeNull()
+  expect(dialog.getByText("3 added")).toBeTruthy()
 })
 
 describe("The dialog of a running run", () => {

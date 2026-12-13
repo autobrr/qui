@@ -553,6 +553,7 @@ func (s *Service) processLinkMode(
 	}
 
 	result := candidate.newResult(status, statusMsg)
+	result.recheck = added.Settled.recheck
 	result.Success = success
 	result.partialPoolPending = pooledMember != nil
 	result.MatchedTorrent = &MatchedTorrent{

@@ -14546,7 +14546,7 @@ components:
         recheck:
           type: string
           enum: [checking, seeding, resumed, incomplete, over_budget, mismatch, auto_resume_disabled, unavailable]
-          description: Outcome of the post-add check for a Library Scan copy. Seeding means qBittorrent confirmed a complete, active seed. A mismatch means a missing piece inside a hardlinked file did not overlap an unlinked file. Omitted when qui did not track a recheck.
+          description: Outcome of the post-add check for a Library Scan or RSS copy. Seeding means qBittorrent confirmed a complete, active seed. A mismatch means a missing piece inside a hardlinked file did not overlap an unlinked file. Omitted when qui did not track a recheck.
         missingBytes:
           type: integer
           format: int64
@@ -14610,17 +14610,25 @@ components:
             - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
           description: The results that match the filter and arrived after upTo, per Result class and Result reason.
 
+    CrossSeedRunCounts:
+      type: object
+      properties:
+        counts:
+          $ref: '#/components/schemas/CrossSeedResultClassCounts'
+        recheckCounts:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Number of added copies by recheck outcome. These copies still count as added. Omitted if no copy has a tracked recheck.
+        reasonCounts:
+          allOf:
+            - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
+          description: Results by class and reason, for example skipped.would_add in a dry run. Empty for runs that predate run history.
+
     CrossSeedRunListItem:
       allOf:
         - $ref: '#/components/schemas/CrossSeedRun'
-        - type: object
-          properties:
-            counts:
-              $ref: '#/components/schemas/CrossSeedResultClassCounts'
-            reasonCounts:
-              allOf:
-                - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
-              description: The results of the run per Result class and Result reason, for example skipped.would_add in a dry run. Empty for a run from before the run history.
+        - $ref: '#/components/schemas/CrossSeedRunCounts'
 
     CrossSeedRunList:
       type: object
@@ -14658,19 +14666,7 @@ components:
     LibraryRunListItem:
       allOf:
         - $ref: '#/components/schemas/CrossSeedSearchRun'
-        - type: object
-          properties:
-            counts:
-              $ref: '#/components/schemas/CrossSeedResultClassCounts'
-            recheckCounts:
-              type: object
-              additionalProperties:
-                type: integer
-              description: Number of added copies by recheck outcome. These copies still count as added.
-            reasonCounts:
-              allOf:
-                - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
-              description: The results of the run per Result class and Result reason. Empty for a run from before the run history.
+        - $ref: '#/components/schemas/CrossSeedRunCounts'
 
     LibraryRunList:
       type: object

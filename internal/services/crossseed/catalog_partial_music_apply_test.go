@@ -373,6 +373,8 @@ func TestPartialMusicSizeOnlyRecheckPolicy(t *testing.T) {
 				require.NotContains(t, res.sync.addTorrentOpts, "skip_checking")
 				require.Len(t, res.svc.settler.queue, 1)
 				queued := <-res.svc.settler.queue
+				require.NotNil(t, queued.recheck)
+				require.Same(t, queued.recheck, res.resp.Results[0].recheck)
 				require.Equal(t, GateComplete, queued.gate)
 				require.NotNil(t, queued.budgetBytes)
 				require.Zero(t, *queued.budgetBytes)

@@ -22,12 +22,12 @@ import (
 	"github.com/autobrr/qui/internal/services/runhistory"
 )
 
-func TestLibraryRechecksSQLite(t *testing.T) {
-	checkLibraryRechecks(t, newSQLiteRig(t))
+func TestRunRechecksSQLite(t *testing.T) {
+	checkRunRechecks(t, newSQLiteRig(t))
 }
 
-func TestLibraryRechecksPostgresIntegration(t *testing.T) {
-	checkLibraryRechecks(t, newPostgresRig(t))
+func TestRunRechecksPostgresIntegration(t *testing.T) {
+	checkRunRechecks(t, newPostgresRig(t))
 }
 
 type appendBetweenReads struct {
@@ -78,16 +78,24 @@ func checkLibraryCountsSnapshot(t *testing.T, rig *historyRig) {
 	for _, added := range []int{1, 1 + writers} {
 		counts, err := history.RunCounts(t.Context(), runhistory.Library, []int64{id})
 		require.NoError(t, err)
-		require.Equal(t, added, counts[id].Classes.Added)
-		require.Equal(t, 1, counts[id].Rechecks["seeding"])
-		require.Equal(t, added-1, counts[id].Rechecks["checking"])
+		require.Equal(t, added, counts[id].Counts.Added)
+		require.Equal(t, 1, counts[id].RecheckCounts["seeding"])
+		require.Equal(t, added-1, counts[id].RecheckCounts["checking"])
 	}
 }
 
-func checkLibraryRechecks(t *testing.T, rig *historyRig) {
+func checkRunRechecks(t *testing.T, rig *historyRig) {
 	t.Helper()
 	rig.instance(1)
 	id := rig.libraryRun(1, time.Now())
+	rssID := rig.rssRun(time.Now())
+	require.Equal(t, id, rssID)
+	rssCopy, interrupted := new(runhistory.Recheck), new(runhistory.Recheck)
+	rig.record(runhistory.RSS, rssID,
+		runhistory.Result{Reason: runresult.Added, Recheck: interrupted},
+		runhistory.Result{Reason: runresult.Exists, Recheck: new(runhistory.Recheck)},
+		runhistory.Result{Reason: runresult.Added, Recheck: rssCopy},
+	)
 	recorder := rig.history.Record(runhistory.Library, id)
 	first, second, third, lost := new(runhistory.Recheck), new(runhistory.Recheck), new(runhistory.Recheck), new(runhistory.Recheck)
 	copyOfSource := func(check *runhistory.Recheck) runhistory.Result {
@@ -97,6 +105,7 @@ func checkLibraryRechecks(t *testing.T, rig *historyRig) {
 	first.Finish(t.Context(), runhistory.Seeding, 0)
 	second.Finish(t.Context(), runhistory.OverBudget, 32768)
 	recorder.Close(t.Context())
+	rssCopy.Finish(t.Context(), runhistory.ContentMismatch, 16384)
 
 	before, err := rig.history.Results(t.Context(), runhistory.Library, id, true, runhistory.Query{})
 	require.NoError(t, err)
@@ -110,6 +119,9 @@ func checkLibraryRechecks(t *testing.T, rig *historyRig) {
 	third.Finish(t.Context(), runhistory.ContentMismatch, 4096)
 	third.Finish(t.Context(), runhistory.Seeding, 0)
 	require.NoError(t, rig.history.InterruptRechecks(t.Context()))
+	rssCounts, err := rig.history.RunCounts(t.Context(), runhistory.RSS, []int64{rssID})
+	require.NoError(t, err)
+	require.Equal(t, map[string]int{"mismatch": 1, "unavailable": 1}, rssCounts[rssID].RecheckCounts)
 	lost.Finish(t.Context(), runhistory.Seeding, 0)
 	after, err := rig.history.Results(t.Context(), runhistory.Library, id, true, runhistory.Query{UpTo: before.UpTo, Class: runresult.ClassAdded})
 	require.NoError(t, err)
@@ -122,7 +134,7 @@ func checkLibraryRechecks(t *testing.T, rig *historyRig) {
 	require.Equal(t, runhistory.RecheckUnavailable, after.Results[3].Recheck)
 	counts, err := rig.history.RunCounts(t.Context(), runhistory.Library, []int64{id})
 	require.NoError(t, err)
-	require.Equal(t, map[string]int{"seeding": 1, "over_budget": 1, "mismatch": 1, "unavailable": 1}, counts[id].Rechecks)
+	require.Equal(t, map[string]int{"seeding": 1, "over_budget": 1, "mismatch": 1, "unavailable": 1}, counts[id].RecheckCounts)
 
 	id = rig.libraryRun(1, time.Now())
 	recorder = rig.history.Record(runhistory.Library, id)

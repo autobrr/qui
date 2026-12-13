@@ -626,6 +626,7 @@ func (s *Service) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedReque
 
 func (s *Service) seasonPackAddedResult(ctx context.Context, torrentName string, result *seasonPackApplyResult) InstanceCrossSeedResult {
 	added := InstanceCrossSeedResult{
+		recheck:        result.recheck,
 		InstanceID:     result.instanceID,
 		Success:        true,
 		Status:         runresult.Added,
@@ -1276,6 +1277,7 @@ func (s *Service) processCrossSeedCandidate(
 	}
 
 	result.Success = true
+	result.recheck = added.Settled.recheck
 	result.Status = runresult.Added
 	log.Info().
 		Int("instanceID", candidate.InstanceID).

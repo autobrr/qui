@@ -17,6 +17,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -242,8 +243,9 @@ func TestMaybeDivertSeasonPack_NamesTheCrossSeedInstance(t *testing.T) {
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.SeasonPackAutomationEnabled = true
 
+	check := new(runhistory.Recheck)
 	seasonPackAdd := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
-		return &seasonPackApplyResult{applied: true, instanceID: 1, addedInstanceID: 2, matched: 3, total: 3}, nil
+		return &seasonPackApplyResult{applied: true, instanceID: 1, addedInstanceID: 2, matched: 3, total: 3, recheck: check}, nil
 	})
 	svc := testService(t, Parts{
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{
@@ -274,6 +276,7 @@ func TestMaybeDivertSeasonPack_NamesTheCrossSeedInstance(t *testing.T) {
 	require.Equal(t, "main", result.InstanceName)
 	require.Equal(t, 2, result.CrossSeedInstanceID)
 	require.Equal(t, "seedbox", result.CrossSeedInstanceName)
+	require.Same(t, check, result.recheck)
 }
 
 func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
@@ -356,7 +359,7 @@ func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
 			require.Len(t, torznab.downloads(), tt.wantDownloads, "torrent download count mismatch")
 			if tt.wantLastReason != "" {
 				require.NotEmpty(t, run.Results)
-				require.Equal(t, tt.wantLastReason, run.Results[len(run.Results)-1].Reason)
+				require.Equal(t, tt.wantLastReason, run.Results[len(run.Results)-1].Reason.Code())
 			}
 		})
 	}

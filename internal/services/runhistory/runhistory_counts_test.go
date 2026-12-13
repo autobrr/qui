@@ -49,9 +49,9 @@ func TestRunCountsHoldTheCountsOfEachClassAndReason(t *testing.T) {
 
 	counts, err := rig.history.RunCounts(rig.ctx, runhistory.RSS, []int64{dry, other})
 	require.NoError(t, err)
-	require.Equal(t, runhistory.ClassCounts{Skipped: 3, Stranded: 1}, counts[dry].Classes)
-	require.Equal(t, runhistory.ReasonCounts{"skipped": {"would_add": 2, "no_match": 1}, "stranded": {"alignment_failed": 1}}, counts[dry].Reasons)
-	require.Equal(t, runhistory.RunCounts{Reasons: runhistory.ReasonCounts{}}, counts[other], "a run with no results has zero counts")
+	require.Equal(t, runhistory.ClassCounts{Skipped: 3, Stranded: 1}, counts[dry].Counts)
+	require.Equal(t, runhistory.ReasonCounts{"skipped": {"would_add": 2, "no_match": 1}, "stranded": {"alignment_failed": 1}}, counts[dry].ReasonCounts)
+	require.Equal(t, runhistory.RunCounts{ReasonCounts: runhistory.ReasonCounts{}}, counts[other], "a run with no results has zero counts")
 }
 
 func TestASearchOnARunWhoseSkippedResultsWereRemovedCountsNoMatch(t *testing.T) {

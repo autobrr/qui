@@ -247,10 +247,10 @@ export interface CrossSeedBlocklistEntry {
   createdAt: string
 }
 
-export type LibraryRecheck = "checking" | "seeding" | "resumed" | "incomplete" | "over_budget" | "mismatch" | "auto_resume_disabled" | "unavailable"
+export type CrossSeedRecheck = "checking" | "seeding" | "resumed" | "incomplete" | "over_budget" | "mismatch" | "auto_resume_disabled" | "unavailable"
 
 export interface CrossSeedRunResult {
-  recheck?: LibraryRecheck
+  recheck?: CrossSeedRecheck
   missingBytes?: number
   seq: number
   class: CrossSeedResultClass
@@ -285,10 +285,13 @@ export interface CrossSeedRunResultsPage {
 
 export type CrossSeedRunFilter = "all" | "added" | "failed"
 
-export interface CrossSeedRunListItem extends CrossSeedRun {
+export interface CrossSeedRunCounts {
+  recheckCounts?: Partial<Record<CrossSeedRecheck, number>>
   counts: CrossSeedResultClassCounts
   reasonCounts: CrossSeedResultReasonCounts
 }
+
+export type CrossSeedRunListItem = CrossSeedRun & CrossSeedRunCounts
 
 export interface RunList<Run> {
   runs: Run[]
@@ -546,11 +549,7 @@ export interface CrossSeedSearchRun {
   createdAt: string
 }
 
-export interface LibraryRunListItem extends CrossSeedSearchRun {
-  recheckCounts?: Partial<Record<LibraryRecheck, number>>
-  counts: CrossSeedResultClassCounts
-  reasonCounts: CrossSeedResultReasonCounts
-}
+export type LibraryRunListItem = CrossSeedSearchRun & CrossSeedRunCounts
 
 export type LibraryRunList = RunList<LibraryRunListItem>
 

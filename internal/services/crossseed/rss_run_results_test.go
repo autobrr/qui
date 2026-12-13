@@ -277,6 +277,70 @@ func TestRSSRunWritesAResultReasonForEachFeedItem(t *testing.T) {
 	}
 }
 
+func TestRSSRunTracksEachCopyAfterTheRunCloses(t *testing.T) {
+	const matched = "Amber.Lantern.S01E05.1080p.WEB-DL.H.265-KIRI"
+	local := qbt.Torrent{Hash: fakeHash("local"), Name: "Amber.Lantern.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1}
+	rig := newRSSRunRig(t, []string{matched}, http.StatusOK, local)
+	notice := &recordingNotifier{}
+	rig.service.notifier = notice
+	sync := &settleFake{polls: polls(
+		torrentAt(qbt.TorrentStateCheckingDl, .5, 32768),
+		torrentAt(qbt.TorrentStateStoppedDl, .75, 16384),
+	)}
+	settler := NewSettler(sync, nil)
+	adder := NewAdder(&adderFake{}, nil, settler, nil, func(context.Context) int64 { return 0 }, func(context.Context, int, []string) {})
+	receiver := linkCheck(t, 9, hash1)
+	rig.service.injection = newInjectionStandIn(func(ctx context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
+		routed := adder.Add(ctx, AddRequest{Check: receiver, Facts: AddFacts{LinkTree: true, SizeOnlyAlbum: true}})
+		paused := adder.Add(ctx, AddRequest{Check: linkCheck(t, 2, hash1), Facts: AddFacts{LinkTree: true, SizeOnlyAlbum: true, SkipAutoResume: true}})
+		direct := adder.Add(ctx, AddRequest{Check: linkCheck(t, 3, hash1), Facts: AddFacts{StartRunning: true}})
+		return &CrossSeedResponse{Success: true, Results: []InstanceCrossSeedResult{
+			{
+				InstanceID: 1, InstanceName: "source", CrossSeedInstanceID: 9, CrossSeedInstanceName: "receiver",
+				Success: true, Status: runresult.AddedHardlink, recheck: routed.Settled.recheck,
+				MatchedTorrent: &MatchedTorrent{Name: local.Name, Hash: local.Hash},
+			},
+			{InstanceID: 2, Success: true, Status: runresult.AddedHardlink, recheck: paused.Settled.recheck, MatchedTorrent: &MatchedTorrent{Hash: local.Hash}},
+			{InstanceID: 3, Success: true, Status: runresult.Added, recheck: direct.Settled.recheck},
+		}}, nil
+	})
+
+	run := rig.run(AutomationRunOptions{})
+	require.Equal(t, 3, run.CrossSeedsAdded)
+	events := notice.Events()
+	require.Len(t, events, 1)
+	require.Equal(t, []string{local.Name + " @ source", local.Hash}, events[0].CrossSeed.Samples)
+	lines := runResultLines(t, rig.service, run.ID)
+	require.Len(t, lines, 3)
+	require.Equal(t, runhistory.Rechecking, lines[0].Recheck)
+	require.Equal(t, runhistory.AutoResumeDisabled, lines[1].Recheck)
+	require.Empty(t, lines[2].Recheck)
+	require.Len(t, settler.queue, 1)
+	req := <-settler.queue
+	pending := map[string]*pendingResume{recheckResumeKey(req.instanceID, req.hash): req}
+	for range 2 {
+		settler.pollInstance(t.Context(), pending, req.instanceID, receiver.hashes)
+	}
+
+	lines[0].Recheck = runhistory.Incomplete
+	lines[0].MissingBytes = 16384
+	require.Equal(t, 9, lines[0].CrossSeedInstanceID)
+	require.Equal(t, "receiver", lines[0].CrossSeedInstanceName)
+	require.Equal(t, lines, runResultLines(t, rig.service, run.ID))
+	list, err := rig.service.ListAutomationRuns(t.Context(), models.CrossSeedRunFilterAdded, 10, 0)
+	require.NoError(t, err)
+	require.Len(t, list.Runs, 1)
+	require.Equal(t, 3, list.Runs[0].Counts.Added)
+	require.Equal(t, map[string]int{"incomplete": 1, "auto_resume_disabled": 1}, list.Runs[0].RecheckCounts)
+	require.Equal(t, list.Runs[0].RecheckCounts, list.Summary.LastRun.RecheckCounts)
+	require.Equal(t, []string{"recheck:" + hash1, "recheck:" + hash1}, sync.actions)
+
+	older, err := rig.service.ListAutomationRuns(t.Context(), models.CrossSeedRunFilterAll, 1, 1)
+	require.NoError(t, err)
+	require.Empty(t, older.Runs)
+	require.Equal(t, list.Summary.LastRun, older.Summary.LastRun)
+}
+
 func TestRSSRunCountsEachFailedInstanceResult(t *testing.T) {
 	const matched = "Amber.Lantern.S01E05.1080p.WEB-DL.H.265-KIRI"
 	local := qbt.Torrent{Hash: fakeHash("local"), Name: "Amber.Lantern.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1}
@@ -286,6 +350,7 @@ func TestRSSRunCountsEachFailedInstanceResult(t *testing.T) {
 			{InstanceID: 1, InstanceName: "one", Success: true, Status: runresult.Added},
 			{InstanceID: 2, InstanceName: "two", Status: runresult.HardlinkError, Message: "link failed"},
 			{InstanceID: 3, InstanceName: "three", Status: runresult.AlignmentFailed},
+			{InstanceID: 4, InstanceName: "four", Status: runresult.Parse("unsupported_source")},
 		}}, nil
 	})
 
@@ -293,10 +358,14 @@ func TestRSSRunCountsEachFailedInstanceResult(t *testing.T) {
 
 	require.Equal(t, []rssRunRow{
 		{Title: matched, Class: "failed", Reason: "hardlink_error"},
+		{Title: matched, Class: "failed", Reason: "unknown"},
 		{Title: matched, Class: "stranded", Reason: "alignment_failed"},
 		{Title: matched, Class: "added", Reason: "added"},
 	}, rig.rows(run))
-	require.Equal(t, 2, run.CandidatesFailed)
+	lines := runResultLines(t, rig.service, run.ID)
+	require.Equal(t, "link failed", lines[0].Detail)
+	require.Equal(t, "unsupported_source", lines[1].Detail)
+	require.Equal(t, 3, run.CandidatesFailed)
 	require.Equal(t, run.CandidatesFailed, rig.failedResults(run))
 }
 

@@ -349,7 +349,7 @@ func TestProcessAutomationCandidate_NonInstanceResultsLeaveInstanceNameEmpty(t *
 				AutomationRunOptions{DryRun: tt.dryRun}, map[int]jackett.EnabledIndexerInfo{})
 			require.NoError(t, err)
 			require.Len(t, run.Results, 1)
-			require.Equal(t, tt.wantStatus, run.Results[0].Status)
+			require.Equal(t, tt.wantStatus, run.Results[0].Reason.String())
 			require.Equal(t, tt.wantInstanceName, run.Results[0].InstanceName)
 			require.Equal(t, tt.wantIndexerName, run.Results[0].IndexerName)
 		})

@@ -24,7 +24,7 @@ export function RunRow({ facts, onOpen, onPreload }: RunRowProps) {
   const text = useRunText()
   const { formatClockTime } = useDateTimeFormatters()
   const searched = facts.total !== undefined
-  const rechecks = facts.library?.recheckCounts
+  const rechecks = facts.recheckCounts
   const preloadOn = (kinds: readonly string[]) => (event: PointerEvent) => {
     if (kinds.includes(event.pointerType)) onPreload?.()
   }

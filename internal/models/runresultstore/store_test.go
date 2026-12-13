@@ -50,7 +50,7 @@ func checkAppendingABatchAgainSavesItOnce(t *testing.T, db *database.DB) {
 
 	batch[1].Recheck = "checking"
 	require.NoError(t, store.Append(ctx, runresultstore.KindLibrary, 7, batch))
-	require.NoError(t, store.FinishRecheck(ctx, 7, 2, "seeding", 0))
+	require.NoError(t, store.FinishRecheck(ctx, runresultstore.KindLibrary, 7, 2, "seeding", 0))
 	require.NoError(t, store.Append(ctx, runresultstore.KindLibrary, 7, batch))
 	counts, err = store.Counts(ctx, runresultstore.KindLibrary, []int64{7})
 	require.NoError(t, err)

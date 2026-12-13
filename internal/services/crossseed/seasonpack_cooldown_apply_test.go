@@ -58,7 +58,7 @@ func TestASeasonPackApplyThatDriftsStartsACooldownForRSS(t *testing.T) {
 
 			require.Equal(t, models.CrossSeedFeedItemStatusSkipped, status)
 			require.NotEmpty(t, run.Results)
-			require.Equal(t, runresult.SeasonPackCooldown.Code(), run.Results[len(run.Results)-1].Reason)
+			require.Equal(t, runresult.SeasonPackCooldown.Code(), run.Results[len(run.Results)-1].Reason.Code())
 			require.Empty(t, svc.takeRuns(), "a pack that waits out its cooldown writes no Season pack run")
 
 			tt.apply(t, svc)
