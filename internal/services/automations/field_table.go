@@ -194,7 +194,14 @@ func booleanField() FieldSpec {
 	return FieldSpec{Type: ValueBoolean, Operators: equalOperators, Values: booleanValues}
 }
 
+func RuleBuilderFields() map[ConditionField]FieldSpec {
+	fields := maps.Clone(ConditionFields)
+	delete(fields, models.FieldInstance)
+	return fields
+}
+
 var ConditionFields = map[ConditionField]FieldSpec{
+	models.FieldInstance: {Type: ValueString, Operators: equalOperators},
 	models.FieldName: FieldSpec{
 		Type:      ValueString,
 		Operators: append(slices.Clone(stringOperators), OperatorExistsIn, OperatorContainsIn),

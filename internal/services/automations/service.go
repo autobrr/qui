@@ -815,14 +815,21 @@ func (s *Service) unlockRun(instanceID int) {
 }
 
 func (s *Service) ApplyRuleNow(ctx context.Context, instanceID int, rule *models.Automation) ([]*models.AutomationActivity, error) {
-	if s.syncManager == nil || s.instanceStore == nil {
+	if s.instanceStore == nil {
 		return nil, nil
 	}
 	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
 		return nil, err
 	}
+	return s.applySelectedRule(ctx, instanceID, rule)
+}
+
+func (s *Service) applySelectedRule(ctx context.Context, instanceID int, rule *models.Automation) ([]*models.AutomationActivity, error) {
+	if s.syncManager == nil {
+		return nil, nil
+	}
 	if rule.DryRun {
-		activities, err := s.ApplyRuleDryRun(ctx, instanceID, rule)
+		activities, err := s.dryRunSelectedRule(ctx, instanceID, rule)
 		s.publishActivity(instanceID, activities)
 		return activities, err
 	}
@@ -868,6 +875,10 @@ func (s *Service) ApplyRuleDryRun(ctx context.Context, instanceID int, rule *mod
 	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
 		return nil, err
 	}
+	return s.dryRunSelectedRule(ctx, instanceID, rule)
+}
+
+func (s *Service) dryRunSelectedRule(ctx context.Context, instanceID int, rule *models.Automation) ([]*models.AutomationActivity, error) {
 	dryRunRule := prepareRuleForDryRun(rule, instanceID)
 	activities, err := s.applyRulesForInstance(ctx, instanceID, true, []*models.Automation{dryRunRule}, true)
 	if err != nil {
@@ -1017,6 +1028,7 @@ func (c *previewConfig) normalize() {
 func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance *models.Instance, torrents []*qbt.Torrent, needs RuleNeeds, trackers qbittorrent.TrackerLookup) (*EvalContext, *HardlinkIndex, error) {
 	evalCtx := &EvalContext{ReleaseParser: s.releaseParser, trackers: trackers}
 	if instance != nil {
+		evalCtx.instanceKey = instance.SelectionKey
 		evalCtx.setFilesystemAccess(instance)
 	}
 
@@ -1556,6 +1568,9 @@ func (s *Service) applyForInstance(ctx context.Context, instance *models.Instanc
 		scheduled = s.scheduledRules(instanceID)
 	}
 	rules, err := s.rulesOfInstance(ctx, instance)
+	if err == nil {
+		rules, err = s.skipUnresolvedInstances(ctx, instanceID, rules, force)
+	}
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to load rules")
 		s.notifyAutomationFailure(ctx, instanceID, err)
@@ -3974,7 +3989,7 @@ func conditionEqual(a, b *models.RuleCondition) bool {
 		a.Regex != b.Regex || a.Negate != b.Negate {
 		return false
 	}
-	if a.GroupID != b.GroupID {
+	if a.GroupID != b.GroupID || !slices.Equal(a.Instances, b.Instances) {
 		return false
 	}
 	if (a.MinValue == nil) != (b.MinValue == nil) {

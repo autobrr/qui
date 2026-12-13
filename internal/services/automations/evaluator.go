@@ -32,6 +32,7 @@ type CategoryEntry struct {
 }
 
 type EvalContext struct {
+	instanceKey    string
 	torrentsByHash map[string]*qbt.Torrent
 	hardlinkIndex  *HardlinkIndex
 	crossSeeds     *crossSeedGroups
@@ -264,6 +265,9 @@ func evaluateCondition(cond *RuleCondition, torrent qbt.Torrent, ctx *EvalContex
 			result = false
 		}
 	} else {
+		if cond.Field == models.FieldInstance && (ctx == nil || ctx.instanceKey == "") {
+			return false, false
+		}
 		if !conditionDataKnown(cond.Field, torrent.Hash, ctx) || fieldHasNoValue(cond.Field, &torrent) {
 			return false, false
 		}
@@ -289,6 +293,8 @@ func (ctx *EvalContext) setFilesystemAccess(instance *models.Instance) {
 
 func evaluateLeaf(cond *RuleCondition, torrent qbt.Torrent, ctx *EvalContext) bool {
 	switch cond.Field {
+	case models.FieldInstance:
+		return instanceMatches(cond, ctx.instanceKey)
 	case FieldName:
 		if cond.Operator == OperatorExistsIn {
 			return existsInCategory(torrent.Hash, torrent.Name, cond.Value, ctx)
