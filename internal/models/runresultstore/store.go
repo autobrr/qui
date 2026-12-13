@@ -63,6 +63,11 @@ type ReasonCount struct {
 	Count  int
 }
 
+type RunCounts struct {
+	Reasons  []ReasonCount
+	Rechecks map[string]int
+}
+
 type RunRef struct {
 	ID        int64
 	Group     int64
@@ -173,21 +178,34 @@ func nullInt(value int) sql.NullInt64 {
 	return sql.NullInt64{Int64: int64(value), Valid: value != 0}
 }
 
-func (s *Store) Counts(ctx context.Context, kind Kind, runIDs []int64) (map[int64][]ReasonCount, error) {
-	out := make(map[int64][]ReasonCount, len(runIDs))
+func (s *Store) Counts(ctx context.Context, kind Kind, runIDs []int64) (map[int64]RunCounts, error) {
+	return s.counts(ctx, kind, runIDs, kind == KindLibrary)
+}
+
+func (s *Store) ReasonCounts(ctx context.Context, kind Kind, runID int64) ([]ReasonCount, error) {
+	counts, err := s.counts(ctx, kind, []int64{runID}, false)
+	return counts[runID].Reasons, err
+}
+
+func (s *Store) counts(ctx context.Context, kind Kind, runIDs []int64, withRechecks bool) (map[int64]RunCounts, error) {
+	out := make(map[int64]RunCounts, len(runIDs))
 	if len(runIDs) == 0 {
 		return out, nil
 	}
-	args := make([]any, 0, len(runIDs)+1)
-	args = append(args, string(kind))
-	for _, id := range runIDs {
-		args = append(args, id)
-	}
+	in, args := idList(kind, runIDs)
 	query := `
-		SELECT run_id, reason, result_class, result_count
+		SELECT run_id, reason, result_class, result_count, '' AS recheck
 		FROM run_result_counts
-		WHERE run_kind = ? AND run_id IN (` + placeholders(len(runIDs)) + `)
-		ORDER BY run_id, reason`
+		WHERE run_kind = ? AND run_id IN (` + in + `)`
+	if withRechecks {
+		query += `
+			UNION ALL
+			SELECT run_id, '', '', COUNT(*), recheck
+			FROM run_results
+			WHERE run_kind = ? AND run_id IN (` + in + `) AND recheck <> ''
+			GROUP BY run_id, recheck`
+		args = append(args, args...)
+	}
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("read run result counts: %w", err)
@@ -196,10 +214,20 @@ func (s *Store) Counts(ctx context.Context, kind Kind, runIDs []int64) (map[int6
 	for rows.Next() {
 		var runID int64
 		var count ReasonCount
-		if err := rows.Scan(&runID, &count.Reason, &count.Class, &count.Count); err != nil {
+		var recheck string
+		if err := rows.Scan(&runID, &count.Reason, &count.Class, &count.Count, &recheck); err != nil {
 			return nil, fmt.Errorf("scan run result count: %w", err)
 		}
-		out[runID] = append(out[runID], count)
+		run := out[runID]
+		if recheck == "" {
+			run.Reasons = append(run.Reasons, count)
+		} else {
+			if run.Rechecks == nil {
+				run.Rechecks = make(map[string]int)
+			}
+			run.Rechecks[recheck] = count.Count
+		}
+		out[runID] = run
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate run result counts: %w", err)
@@ -219,38 +247,6 @@ func (s *Store) InterruptRechecks(ctx context.Context) error {
 		UPDATE run_results SET recheck = 'unavailable'
 		WHERE run_kind = 'library' AND recheck = 'checking'`)
 	return err
-}
-
-func (s *Store) RecheckCounts(ctx context.Context, runIDs []int64) (map[int64]map[string]int, error) {
-	if len(runIDs) == 0 {
-		return nil, nil
-	}
-	args := make([]any, len(runIDs))
-	for i, id := range runIDs {
-		args[i] = id
-	}
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT run_id, recheck, COUNT(*) FROM run_results
-		WHERE run_kind = 'library' AND recheck <> '' AND run_id IN (`+placeholders(len(args))+`)
-		GROUP BY run_id, recheck`, args...)
-	if err != nil {
-		return nil, fmt.Errorf("read recheck counts: %w", err)
-	}
-	defer rows.Close()
-	out := make(map[int64]map[string]int)
-	for rows.Next() {
-		var runID int64
-		var status string
-		var count int
-		if err := rows.Scan(&runID, &status, &count); err != nil {
-			return nil, fmt.Errorf("scan recheck count: %w", err)
-		}
-		if out[runID] == nil {
-			out[runID] = make(map[string]int)
-		}
-		out[runID][status] = count
-	}
-	return out, rows.Err()
 }
 
 func (s *Store) MaxSeq(ctx context.Context, kind Kind, runID int64) (int64, error) {

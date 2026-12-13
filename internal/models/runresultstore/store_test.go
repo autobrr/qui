@@ -46,7 +46,7 @@ func checkAppendingABatchAgainSavesItOnce(t *testing.T, db *database.DB) {
 	require.ElementsMatch(t, []runresultstore.ReasonCount{
 		{Reason: "added", Class: "added", Count: 1},
 		{Reason: "no_match", Class: "skipped", Count: 2},
-	}, counts[7], "a result counts once")
+	}, counts[7].Reasons, "a result counts once")
 }
 
 func TestAppendSavesAFullChunkAndReadsItBack(t *testing.T) {

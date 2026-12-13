@@ -4,13 +4,18 @@
 package runhistory_test
 
 import (
+	"context"
+	"database/sql"
 	"fmt"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sync/errgroup"
 
+	"github.com/autobrr/qui/internal/dbinterface"
+	"github.com/autobrr/qui/internal/models/runresultstore"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/runhistory"
@@ -22,6 +27,60 @@ func TestLibraryRechecksSQLite(t *testing.T) {
 
 func TestLibraryRechecksPostgresIntegration(t *testing.T) {
 	checkLibraryRechecks(t, newPostgresRig(t))
+}
+
+type appendBetweenReads struct {
+	dbinterface.Querier
+	reads        int
+	appendCopies func()
+}
+
+func (db *appendBetweenReads) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	db.reads++
+	if db.reads == 2 {
+		db.appendCopies()
+	}
+	return db.Querier.QueryContext(ctx, query, args...)
+}
+
+func TestLibraryCountsShareSnapshotSQLite(t *testing.T) {
+	checkLibraryCountsSnapshot(t, newSQLiteRig(t))
+}
+
+func TestLibraryCountsShareSnapshotPostgresIntegration(t *testing.T) {
+	checkLibraryCountsSnapshot(t, newPostgresRig(t))
+}
+
+func checkLibraryCountsSnapshot(t *testing.T, rig *historyRig) {
+	t.Helper()
+	rig.instance(1)
+	id := rig.libraryRun(1, time.Now())
+	first := new(runhistory.Recheck)
+	first.Finish(t.Context(), runhistory.Seeding, 0)
+	rig.record(runhistory.Library, id, runhistory.Result{Reason: runresult.AddedHardlink, Recheck: first})
+	store := runresultstore.New(rig.db)
+	const writers = 8
+	history := runhistory.New(&appendBetweenReads{Querier: rig.db, appendCopies: func() {
+		start := make(chan struct{})
+		var group errgroup.Group
+		for i := range writers {
+			group.Go(func() error {
+				<-start
+				return store.Append(t.Context(), runresultstore.KindLibrary, id, []runresultstore.Row{{
+					Seq: int64(i + 2), Class: "added", Reason: "added_hardlink", Recheck: "checking", CreatedAt: time.Now(),
+				}})
+			})
+		}
+		close(start)
+		require.NoError(t, group.Wait())
+	}}, nil)
+	for _, added := range []int{1, 1 + writers} {
+		counts, err := history.RunCounts(t.Context(), runhistory.Library, []int64{id})
+		require.NoError(t, err)
+		require.Equal(t, added, counts[id].Classes.Added)
+		require.Equal(t, 1, counts[id].Rechecks["seeding"])
+		require.Equal(t, added-1, counts[id].Rechecks["checking"])
+	}
 }
 
 func checkLibraryRechecks(t *testing.T, rig *historyRig) {

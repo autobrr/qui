@@ -360,17 +360,11 @@ func (h *History) RunCounts(ctx context.Context, kind Kind, runIDs []int64) (map
 	if err != nil {
 		return nil, err
 	}
-	var rechecks map[int64]map[string]int
-	if kind == Library {
-		rechecks, err = h.store.RecheckCounts(ctx, runIDs)
-		if err != nil {
-			return nil, err
-		}
-	}
 	out := make(map[int64]RunCounts, len(runIDs))
 	for _, runID := range runIDs {
-		run := RunCounts{Rechecks: rechecks[runID]}
-		run.add(counts[runID])
+		count := counts[runID]
+		run := RunCounts{Rechecks: count.Rechecks}
+		run.add(count.Reasons)
 		out[runID] = run
 	}
 	return out, nil
@@ -447,12 +441,12 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	}
 	page.UpTo = upTo
 
-	counts, err := h.store.Counts(ctx, kind.store(), []int64{runID})
+	counts, err := h.store.ReasonCounts(ctx, kind.store(), runID)
 	if err != nil {
 		return nil, err
 	}
 	run := RunCounts{Reasons: page.ReasonCounts}
-	run.add(counts[runID])
+	run.add(counts)
 	page.ClassCounts = run.Classes
 
 	if run.Classes.Skipped > 0 {
