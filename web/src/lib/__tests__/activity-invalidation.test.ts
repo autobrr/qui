@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, vi } from "vitest"
-import type { QueryClient, QueryKey } from "@tanstack/react-query"
+import { QueryClient, type QueryKey } from "@tanstack/react-query"
 import { ACTIVITY_EVENT_KIND_VALUES, type ActivityEvent } from "@/types"
 import {
   ACTIVITY_FEATURE_PREFIXES,
@@ -108,8 +108,8 @@ describe("invalidateForActivity", () => {
 
 describe("invalidateAllActivity", () => {
   it("invalidates every activity feature prefix exactly once", () => {
-    const invalidateQueries = vi.fn()
-    const queryClient = { invalidateQueries, setQueriesData: vi.fn() } as unknown as QueryClient
+    const queryClient = new QueryClient()
+    const invalidateQueries = vi.spyOn(queryClient, "invalidateQueries")
 
     invalidateAllActivity(queryClient)
 

@@ -65,11 +65,11 @@ function serveRuns(answer: LibraryRunList) {
   }))
 }
 
-function serveResults(answer: (params: URLSearchParams) => CrossSeedRunResultsPage) {
-  server.use(http.get("*/api/cross-seed/search/runs/:runId/results", ({ request, params }) => {
+function serveResults(answer: (params: URLSearchParams) => CrossSeedRunResultsPage | Promise<CrossSeedRunResultsPage>) {
+  server.use(http.get("*/api/cross-seed/search/runs/:runId/results", async ({ request, params }) => {
     const search = new URL(request.url).searchParams
     resultRequests.push({ runId: String(params.runId), params: search })
-    return HttpResponse.json(answer(search))
+    return HttpResponse.json(await answer(search))
   }))
 }
 
@@ -170,6 +170,33 @@ describe("Library run dialog", () => {
     const mismatch = (await result("Fourth copy")).textContent
     expect(mismatch).toContain("Added with hardlinks")
     expect(mismatch).toMatch(/Content mismatch.*2.*MiB missing/)
+  })
+
+  it("refreshes a completed run when the recheck finishes during the first request", async () => {
+    const counts = { ...noCounts, added: 1 }
+    const row = run(9, { counts, recheckCounts: { checking: 1 } })
+    serveRuns(list([row]))
+    let release: (() => void) | undefined
+    serveResults(async () => {
+      const first = resultRequests.length === 1
+      if (first) await new Promise<void>(resolve => { release = resolve })
+      return page([{ class: "added", reason: "added", title: "Lake Road", recheck: first ? "checking" : "seeding" }], { classCounts: counts })
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    renderHistory(client)
+    await openSection()
+    fireEvent.click(await within(await screen.findByRole("list")).findByRole("button", { name: /1 rechecking/ }))
+    const dialog = within(await screen.findByRole("dialog"))
+    await waitFor(() => expect(release).toBeDefined())
+    row.recheckCounts = { seeding: 1 }
+    act(() => {
+      invalidateForActivity(client, { kind: "runhistory.results", resourceId: "library:9:recheck", timestamp: "" })
+      release?.()
+    })
+    await dialog.findByText("Seeding")
+    expect(dialog.queryByText("Rechecking")).toBeNull()
+    expect(resultRequests).toHaveLength(2)
+    expect(resultRequests[1].params.get("upTo")).toBe("1")
   })
 
   it.each([

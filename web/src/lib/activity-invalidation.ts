@@ -57,12 +57,23 @@ export function activityQueryKeys(event: ActivityEvent): QueryKey[] {
 }
 
 type RunPages = InfiniteData<CrossSeedRunResultsPage, { upTo?: number }>
+const pendingRechecks = new WeakSet<Promise<unknown>>()
 
 function invalidateActivityKey(client: QueryClient, queryKey: QueryKey) {
   if (queryKey[2] !== "results") {
     void client.invalidateQueries({ queryKey })
     return
   }
+  for (const query of client.getQueryCache().findAll({ queryKey, type: "active" })) {
+    const request = query.promise
+    if (query.state.data !== undefined || !request || pendingRechecks.has(request)) continue
+    pendingRechecks.add(request)
+    void request.then(() => refreshRecheckingRows(client, query.queryKey), () => {})
+  }
+  refreshRecheckingRows(client, queryKey)
+}
+
+function refreshRecheckingRows(client: QueryClient, queryKey: QueryKey) {
   const filter = {
     queryKey,
     predicate: (query: Query) => client.getQueryData<RunPages>(query.queryKey)
