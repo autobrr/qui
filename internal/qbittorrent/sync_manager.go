@@ -762,38 +762,32 @@ func (sm *SyncManager) clearTrackerHealthAndRefetch(ctx context.Context, instanc
 	sm.forgetTrackerHealth(ctx, instanceID, hashes, true)
 }
 
-func (sm *SyncManager) getValidatedTrackerMapping(instanceID int) *ValidatedTrackerMapping {
+func (sm *SyncManager) trackerDomainsForFilter(instanceID int) map[string][]string {
 	sm.validatedTrackerMu.RLock()
 	defer sm.validatedTrackerMu.RUnlock()
 
-	original := sm.validatedTrackerMapping[instanceID]
-	if original == nil {
+	return sm.validatedTrackerMapping[instanceID].filterDomains()
+}
+
+func (m *ValidatedTrackerMapping) filterDomains() map[string][]string {
+	if m == nil {
 		return nil
 	}
 
-	mappingCopy := &ValidatedTrackerMapping{
-		HashToDomains:  make(map[string]map[string]struct{}, len(original.HashToDomains)),
-		DomainToHashes: make(map[string]map[string]struct{}, len(original.DomainToHashes)),
-		UpdatedAt:      original.UpdatedAt,
+	n := 0
+	for _, hashes := range m.DomainToHashes {
+		n += len(hashes)
 	}
-
-	for hash, domains := range original.HashToDomains {
-		domainsCopy := make(map[string]struct{}, len(domains))
-		for domain := range domains {
-			domainsCopy[domain] = struct{}{}
+	domains := make([]string, 0, n)
+	byHash := make(map[string][]string, len(m.HashToDomains))
+	for hash, set := range m.HashToDomains {
+		start := len(domains)
+		for domain := range set {
+			domains = append(domains, domain)
 		}
-		mappingCopy.HashToDomains[hash] = domainsCopy
+		byHash[hash] = slices.Clip(domains[start:])
 	}
-
-	for domain, hashes := range original.DomainToHashes {
-		hashesCopy := make(map[string]struct{}, len(hashes))
-		for hash := range hashes {
-			hashesCopy[hash] = struct{}{}
-		}
-		mappingCopy.DomainToHashes[domain] = hashesCopy
-	}
-
-	return mappingCopy
+	return byHash
 }
 
 func (sm *SyncManager) getAuthoritativeDomainToHashes(instanceID int) map[string]map[string]struct{} {
@@ -3092,9 +3086,7 @@ func (sm *SyncManager) torrentListRuleFor(client *Client, filters FilterOptions,
 	if hasTrackerFilter(filters) {
 		trackers = sm.trackerSources(client, mainData)
 		if client != nil {
-			if mapping := sm.getValidatedTrackerMapping(client.instanceID); mapping != nil {
-				trackers.mapping = mapping.HashToDomains
-			}
+			trackers.mapping = sm.trackerDomainsForFilter(client.instanceID)
 		}
 	}
 	rule := newTorrentListRule(filters, health, useSubcategories, trackers)

@@ -15,6 +15,7 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSyncManager_FilteringAndSorting(t *testing.T) {
@@ -820,23 +821,21 @@ func TestSyncManager_ValidatedTrackerMapping_DeepCopy(t *testing.T) {
 
 	sm.validatedTrackerMapping[1] = &ValidatedTrackerMapping{
 		HashToDomains: map[string]map[string]struct{}{
-			"hash1": {"tracker.com": {}},
+			hashA: {"tracker.com": {}},
 		},
 		DomainToHashes: map[string]map[string]struct{}{
-			"tracker.com": {"hash1": {}},
+			"tracker.com": {hashA: {}},
 		},
 		UpdatedAt: time.Now(),
 	}
 
-	mappingCopy := sm.getValidatedTrackerMapping(1)
-	assert.NotNil(t, mappingCopy)
+	domains := sm.trackerDomainsForFilter(1)
+	require.Equal(t, []string{"tracker.com"}, domains[hashA])
+	domains[hashA][0] = "modified.com"
+	delete(domains, hashA)
 
-	mappingCopy.HashToDomains["hash1"]["modified.com"] = struct{}{}
-	mappingCopy.DomainToHashes["modified.com"] = map[string]struct{}{"hash1": {}}
-
-	original := sm.validatedTrackerMapping[1]
-	assert.NotContains(t, original.HashToDomains["hash1"], "modified.com")
-	assert.NotContains(t, original.DomainToHashes, "modified.com")
+	assert.Equal(t, []string{"tracker.com"}, sm.trackerDomainsForFilter(1)[hashA])
+	assert.NotContains(t, sm.getAuthoritativeDomainToHashes(1), "modified.com")
 }
 
 func TestSyncManager_ValidatedTrackerMapping_ConcurrentAccess(t *testing.T) {
@@ -859,12 +858,9 @@ func TestSyncManager_ValidatedTrackerMapping_ConcurrentAccess(t *testing.T) {
 	for range 10 {
 		wg.Go(func() {
 			for range 100 {
-				mapping := sm.getValidatedTrackerMapping(1)
-				if mapping != nil {
-					_ = len(mapping.HashToDomains)
-					_ = len(mapping.DomainToHashes)
-					for hash := range mapping.HashToDomains {
-						_ = len(mapping.HashToDomains[hash])
+				for _, domains := range sm.trackerDomainsForFilter(1) {
+					for _, domain := range domains {
+						_ = len(domain)
 					}
 				}
 
