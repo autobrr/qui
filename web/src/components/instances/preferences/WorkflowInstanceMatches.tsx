@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useId } from "react"
+import { memo, useId, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { useInstanceMatches } from "./useInstanceMatches"
 
@@ -17,10 +17,48 @@ interface Props {
   editing?: boolean
 }
 
+interface RowProps {
+  id: string
+  name: string
+  value: string
+  options: ReadonlyMap<string, string>
+  pick: Props["mapping"]["pick"]
+  disabled: boolean
+}
+
+const MatchRow = memo(function MatchRow({ id, name, value, options, pick, disabled }: RowProps) {
+  const { t } = useTranslation("instances")
+  const [active, setActive] = useState(false)
+  return (
+    <li className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 px-3 py-2 text-sm sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+      <span className="wrap-anywhere">{name}</span>
+      <Select value={value} onValueChange={key => pick(id, key)} onOpenChange={open => open && setActive(true)} disabled={disabled}>
+        <SelectTrigger onFocus={() => setActive(true)} className="h-auto min-h-9 w-full whitespace-normal text-left wrap-anywhere *:data-[slot=select-value]:line-clamp-none" aria-label={t("preferences.workflowsOverview.instanceImport.map", { name })}>
+          <SelectValue placeholder={t("preferences.workflowsOverview.instanceImport.choose")}>{options.get(value)}</SelectValue>
+        </SelectTrigger>
+        {active && (
+          <SelectContent>
+            {Array.from(options, ([key, label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}
+          </SelectContent>
+        )}
+      </Select>
+    </li>
+  )
+})
+
 export function WorkflowInstanceMatches({ mapping, disabled, editing }: Props) {
   const { t } = useTranslation("instances")
-  if (!mapping.required) return null
   const { rows, destinations } = mapping
+  const options = useMemo(() => {
+    const labels = new Map<string, string>()
+    for (const choice of destinations) {
+      const inactive = choice.isActive ? "" : ` ${t("preferences.workflowPreview.inactive")}`
+      labels.set(choice.key, `${choice.name} (#${choice.instanceId})${inactive}`)
+    }
+    if (!editing) labels.set("skip", t("preferences.workflowsOverview.instanceImport.skip"))
+    return labels
+  }, [destinations, editing, t])
+  if (!mapping.required) return null
   return (
     <fieldset className="flex min-w-0 shrink-0 flex-col gap-3" disabled={disabled}>
       <legend className="mb-2 text-sm font-medium">{t("preferences.workflowsOverview.instanceImport.title")}</legend>
@@ -32,22 +70,15 @@ export function WorkflowInstanceMatches({ mapping, disabled, editing }: Props) {
       )}
       <ul className="divide-y rounded-lg border">
         {rows.map(({ id, name, value }) => (
-          <li key={id} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 px-3 py-2 text-sm sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
-            <span className="wrap-anywhere">{name}</span>
-            <Select value={value} onValueChange={key => mapping.pick(id, key)} disabled={disabled || mapping.loading}>
-              <SelectTrigger className="h-auto min-h-9 w-full whitespace-normal text-left wrap-anywhere *:data-[slot=select-value]:line-clamp-none" aria-label={t("preferences.workflowsOverview.instanceImport.map", { name })}>
-                <SelectValue placeholder={t("preferences.workflowsOverview.instanceImport.choose")} />
-              </SelectTrigger>
-              <SelectContent>
-                {destinations.map(choice => (
-                  <SelectItem key={choice.key} value={choice.key}>
-                    {choice.name} (#{choice.instanceId}){!choice.isActive && ` ${t("preferences.workflowPreview.inactive")}`}
-                  </SelectItem>
-                ))}
-                {!editing && <SelectItem value="skip">{t("preferences.workflowsOverview.instanceImport.skip")}</SelectItem>}
-              </SelectContent>
-            </Select>
-          </li>
+          <MatchRow
+            key={id}
+            id={id}
+            name={name}
+            value={value}
+            options={options}
+            pick={mapping.pick}
+            disabled={disabled || mapping.loading}
+          />
         ))}
       </ul>
     </fieldset>

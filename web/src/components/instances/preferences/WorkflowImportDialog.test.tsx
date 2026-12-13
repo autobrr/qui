@@ -345,6 +345,35 @@ describe("import instance matches", () => {
     expect(mocks.creates).toMatchObject([{ scope: "global", payload: { ...expected, enabled: false } }])
   })
 
+  it("resets confirmation and file targets when replacing a file with the same instance names", async () => {
+    mocks.listGlobalInstances.mockResolvedValue([
+      { key: "a", instanceId: 1, name: "Cinema", isActive: true },
+      { key: "b", instanceId: 2, name: "remote", isActive: true },
+    ])
+    renderDialog()
+    const files = screen.getByLabelText("Choose files")
+    const replace = async (name: string) => {
+      const file = new File([JSON.stringify({ quiWorkflows: 1, global: [restricted] })], name, { type: "application/json" })
+      fireEvent.change(files, { target: { files: [file] } })
+      await screen.findByText(name)
+    }
+    await replace("one.json")
+    const confirm = screen.getByRole("checkbox")
+    await waitFor(() => expect(confirm.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(confirm)
+    expect(confirm.getAttribute("aria-checked")).toBe("true")
+    await replace("two.json")
+    expect(screen.getByRole("checkbox").getAttribute("aria-checked")).toBe("false")
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Import 1 workflow into Global" }).disabled).toBe(true)
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Import Global into" }), { key: "Enter" })
+    fireEvent.keyDown(await screen.findByRole("option", { name: "seedbox" }), { key: "Enter" })
+    expect(screen.queryByRole("checkbox")).toBeNull()
+    await replace("three.json")
+    expect(screen.getByRole("combobox", { name: "Import Global into" }).textContent).toBe("Global")
+    expect(screen.getByRole("checkbox").getAttribute("aria-checked")).toBe("false")
+    expect(mocks.listGlobalInstances).toHaveBeenCalledTimes(1)
+  })
+
   it("refuses a score-only Instance condition on an individual target and still imports its sibling", async () => {
     renderDialog([seedbox])
     fireEvent.change(screen.getByRole("textbox"), { target: { value: JSON.stringify([{ ...simpleRule, sortingConfig: scoring }, simpleRule]) } })

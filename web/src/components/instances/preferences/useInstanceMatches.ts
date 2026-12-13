@@ -5,27 +5,27 @@
 
 import { instanceReferences, mapWorkflowInstances, matchId, type InstanceMatches } from "@/lib/workflow-instance-import"
 import type { AutomationInput, InstanceReference, InstanceResponse } from "@/types"
-import { useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { useGlobalInstanceSelection } from "./useGlobalInstanceSelection"
 
 export function useInstanceMatches(workflows: AutomationInput[], instances?: InstanceResponse[], stored?: AutomationInput) {
   const [picks, setPicks] = useState(new Map<string, string>())
   const [confirmation, setConfirmation] = useState<InstanceMatches>()
-  const { existing, sources } = useMemo(() => {
+  const { existing, sources, inspected } = useMemo(() => {
     const existing = new Map<string, InstanceReference>()
     const sources = new Map<string, InstanceReference>()
     if (stored) {
       for (const ref of instanceReferences(stored).refs) existing.set(matchId(ref), ref)
     }
-    for (const workflow of workflows) {
-      const { refs, invalid } = instanceReferences(workflow)
+    const inspected = workflows.map(workflow => ({ workflow, references: instanceReferences(workflow) }))
+    for (const { references: { refs, invalid } } of inspected) {
       if (invalid) continue
       for (const ref of refs) {
         const id = matchId(ref)
         if (!existing.has(id)) sources.set(id, ref)
       }
     }
-    return { existing, sources }
+    return { existing, sources, inspected }
   }, [workflows, stored])
   const { choices, selectionEnabled } = useGlobalInstanceSelection(sources.size > 0, true, instances)
   const { rows, matches, destinations } = useMemo(() => {
@@ -59,14 +59,17 @@ export function useInstanceMatches(workflows: AutomationInput[], instances?: Ins
     let ready = true
     let skipped = 0
     const previews: AutomationInput[] = []
-    for (const workflow of workflows) {
-      const mapped = mapWorkflowInstances(workflow, true, available)
+    for (const { workflow, references } of inspected) {
+      const mapped = mapWorkflowInstances(workflow, true, available, references)
       if (mapped.problem === "unmapped") ready = false
       if (mapped.problem === "skipped") skipped++
       if (mapped.data) previews.push(mapped.data)
     }
     return { ready, skipped, previews }
-  }, [workflows, available])
+  }, [inspected, available])
+  const pick = useCallback((id: string, value: string) => {
+    setPicks(previous => new Map(previous).set(id, value))
+  }, [])
   const confirmed = ready && confirmation === matches
   return {
     matches: available,
@@ -81,7 +84,7 @@ export function useInstanceMatches(workflows: AutomationInput[], instances?: Ins
     loading: choices.isLoading,
     error: choices.error,
     retry: choices.refetch,
-    pick: (id: string, value: string) => setPicks(previous => new Map(previous).set(id, value)),
+    pick,
     confirm: (checked: boolean) => setConfirmation(checked ? matches : undefined),
   }
 }

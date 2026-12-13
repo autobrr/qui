@@ -35,8 +35,8 @@ export function instanceReferences(rule: AutomationInput) {
         else invalid = true
       }
     }
-    for (const [key, child] of Object.entries(node)) {
-      if (key !== "instances" && child && typeof child === "object") pending.push(child)
+    for (const child of Object.values(node)) {
+      if (child && typeof child === "object" && (!("instances" in node) || child !== node.instances)) pending.push(child)
     }
   }
   return { refs, globalOnly, invalid }
@@ -47,9 +47,10 @@ export type InstanceProblem = "globalOnly" | "invalidReference" | "unmapped" | "
 export function mapWorkflowInstances<T extends AutomationInput>(
   rule: T,
   global: boolean,
-  matches?: InstanceMatches
+  matches?: InstanceMatches,
+  references = instanceReferences(rule)
 ): { data: T; problem?: never } | { data?: never; problem: InstanceProblem | "skipped" } {
-  const { refs, globalOnly, invalid } = instanceReferences(rule)
+  const { refs, globalOnly, invalid } = references
   if (!globalOnly) return { data: rule }
   if (!global) return { problem: "globalOnly" }
   if (invalid) return { problem: "invalidReference" }
