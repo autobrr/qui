@@ -22,6 +22,7 @@ type decl struct {
 	from    int
 	to      int
 	isFunc  bool
+	isType  bool
 	node    ast.Node
 	imports map[string]string
 }
@@ -47,6 +48,10 @@ func parseDecls(files map[string][]byte, keep func(file string) bool) (decls, er
 		imports := importNames(file)
 		index.addFileWide(name, files[name], file, imports)
 		for _, node := range file.Decls {
+			if gd, ok := node.(*ast.GenDecl); ok && gd.Tok == token.TYPE {
+				index.addTypes(name, files[name], fset, gd, imports)
+				continue
+			}
 			text := tokensOf(files[name][fset.Position(node.Pos()).Offset:fset.Position(node.End()).Offset])
 			d := decl{text: text + usedImports(node, imports), file: name, node: node, imports: imports, from: fset.Position(node.Pos()).Line, to: fset.Position(node.End()).Line}
 			index.add(d)
@@ -127,6 +132,27 @@ func tokensOf(source []byte) string {
 		default:
 			b.WriteString(kind.String() + " ")
 		}
+	}
+}
+
+func (index decls) addTypes(file string, source []byte, fset *token.FileSet, gd *ast.GenDecl, imports map[string]string) {
+	for _, spec := range gd.Specs {
+		ts, ok := spec.(*ast.TypeSpec)
+		if !ok {
+			continue
+		}
+		text := "type " + tokensOf(source[fset.Position(ts.Pos()).Offset:fset.Position(ts.End()).Offset]) + usedImports(ts, imports)
+		name := ts.Name.Name
+		index[name] = append(index[name], decl{
+			name:    name,
+			text:    text,
+			file:    file,
+			from:    fset.Position(ts.Pos()).Line,
+			to:      fset.Position(ts.End()).Line,
+			isType:  name != "_",
+			node:    ts,
+			imports: imports,
+		})
 	}
 }
 
