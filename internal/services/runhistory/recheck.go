@@ -71,8 +71,10 @@ func (r *Recorder) finishRecheck(ctx context.Context, seq int64, status RecheckS
 	if len(r.pending) > 0 && seq >= r.pending[0].Seq {
 		row := &r.pending[seq-r.pending[0].Seq]
 		row.Recheck, row.MissingBytes = string(status), missing
-		r.mu.Unlock()
-		return
+		if !r.failing {
+			r.mu.Unlock()
+			return
+		}
 	}
 	r.mu.Unlock()
 	r.saveRecheck(context.WithoutCancel(ctx), seq, status, missing, lastSaveRetryWaits)

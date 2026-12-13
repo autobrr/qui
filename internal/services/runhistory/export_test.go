@@ -5,9 +5,24 @@ package runhistory
 
 import (
 	"context"
+	"errors"
 
 	"github.com/autobrr/qui/internal/models/runresultstore"
 )
+
+func (r *Recorder) AddWithLostReply(ctx context.Context, result Result) {
+	save := r.save
+	r.save = func(ctx context.Context, rows []runresultstore.Row) error {
+		if err := save(ctx, rows); err != nil || r.closed {
+			return err
+		}
+		return errors.New("lost append acknowledgement")
+	}
+	r.Add(ctx, result)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.flush(ctx)
+}
 
 func RecordInto(save func(ctx context.Context, results int) error) *Recorder {
 	return RecordAnnounced(save, func() {})

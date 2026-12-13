@@ -122,6 +122,23 @@ func checkLibraryRechecks(t *testing.T, rig *historyRig) {
 	counts, err := rig.history.RunCounts(t.Context(), runhistory.Library, []int64{id})
 	require.NoError(t, err)
 	require.Equal(t, map[string]int{"seeding": 1, "over_budget": 1, "mismatch": 1, "unavailable": 1}, counts[id].Rechecks)
+
+	id = rig.libraryRun(1, time.Now())
+	recorder = rig.history.Record(runhistory.Library, id)
+	check := new(runhistory.Recheck)
+	recorder.AddWithLostReply(t.Context(), copyOfSource(check))
+	committed, err := rig.history.Results(t.Context(), runhistory.Library, id, true, runhistory.Query{})
+	check.Finish(t.Context(), runhistory.ContentMismatch, 8192)
+	recorder.Close(t.Context())
+	require.NoError(t, err)
+	require.Len(t, committed.Results, 1)
+	require.Equal(t, runhistory.Rechecking, committed.Results[0].Recheck)
+	retried, err := rig.history.Results(t.Context(), runhistory.Library, id, true, runhistory.Query{})
+	require.NoError(t, err)
+	require.Len(t, retried.Results, 1)
+	require.Equal(t, 1, retried.ClassCounts.Added)
+	require.Equal(t, runhistory.ContentMismatch, retried.Results[0].Recheck)
+	require.Equal(t, int64(8192), retried.Results[0].MissingBytes)
 }
 
 func TestConcurrentLibraryRechecksKeepTheRightResult(t *testing.T) {
