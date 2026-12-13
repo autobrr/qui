@@ -73,7 +73,7 @@ type Result struct {
 }
 
 type Recorder struct {
-	history  *History
+	rechecks *recheckWriter
 	kind     Kind
 	runID    int64
 	save     func(context.Context, []runresultstore.Row) error
@@ -86,7 +86,6 @@ type Recorder struct {
 	pending      []runresultstore.Row
 	saved        ClassCounts
 	timer        *time.Timer
-	recheckTimer *time.Timer
 	flushCtx     context.Context
 	failing      bool
 	factsFailing bool
@@ -96,9 +95,9 @@ type Recorder struct {
 
 func (h *History) Record(kind Kind, runID int64) *Recorder {
 	return &Recorder{
-		history: h,
-		kind:    kind,
-		runID:   runID,
+		rechecks: &recheckWriter{history: h, kind: kind, runID: runID},
+		kind:     kind,
+		runID:    runID,
 		save: func(ctx context.Context, rows []runresultstore.Row) error {
 			return h.store.Append(ctx, kind.store(), runID, rows)
 		},

@@ -242,11 +242,50 @@ func TestLibraryRecheckRetriesFailedSaveAfterClose(t *testing.T) {
 type failedRecheckWrites struct {
 	dbinterface.Querier
 	attempts int
+	canceled bool
+	recovers time.Time
+	saved    []any
 }
 
-func (db *failedRecheckWrites) ExecContext(context.Context, string, ...any) (sql.Result, error) {
+func (db *failedRecheckWrites) ExecContext(ctx context.Context, _ string, args ...any) (sql.Result, error) {
 	db.attempts++
+	if err := ctx.Err(); err != nil {
+		db.canceled = true
+		return nil, err
+	}
+	if !db.recovers.IsZero() && !time.Now().Before(db.recovers) {
+		db.saved = args
+		return nil, nil
+	}
 	return nil, sql.ErrConnDone
+}
+
+func TestRSSRecheckSurvivesAnExtendedWriterOutage(t *testing.T) {
+	rig := newSQLiteRig(t)
+	id := rig.rssRun(time.Now())
+	db := &failedRecheckWrites{Querier: rig.db}
+	hub := activity.NewHub()
+	recorder := runhistory.New(db, hub).Record(runhistory.RSS, id)
+	check := new(runhistory.Recheck)
+	recorder.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: check})
+	recorder.Close(t.Context())
+	events, unsubscribe := hub.Subscribe()
+	defer unsubscribe()
+
+	db.Querier = nil
+	synctest.Test(t, func(t *testing.T) {
+		db.recovers = time.Now().Add(2 * time.Minute)
+		check.Finish(t.Context(), runhistory.ContentMismatch, 8192)
+		time.Sleep(2 * time.Minute)
+		synctest.Wait()
+		require.Empty(t, events, "do not announce a result before it is saved")
+		time.Sleep(2 * time.Minute)
+		synctest.Wait()
+		require.Equal(t, []any{"mismatch", int64(8192), "rss", id, int64(1)}, db.saved)
+		require.Equal(t, 6, db.attempts, "four initial attempts and two slow retries")
+		require.Len(t, events, 1)
+		require.Equal(t, fmt.Sprintf("rss:%d:recheck", id), (<-events).ResourceID)
+	})
 }
 
 func TestLibraryRecheckStopsRetryingWhenTheWriterStaysDown(t *testing.T) {
@@ -264,10 +303,13 @@ func TestLibraryRecheckStopsRetryingWhenTheWriterStaysDown(t *testing.T) {
 
 	db.Querier = nil
 	synctest.Test(t, func(t *testing.T) {
-		check.Finish(t.Context(), runhistory.Seeding, 0)
-		time.Sleep(time.Minute)
+		ctx, stop := context.WithCancel(t.Context())
+		stop()
+		check.Finish(ctx, runhistory.Seeding, 0)
+		time.Sleep(3 * time.Minute)
 		synctest.Wait()
-		require.Equal(t, 4, db.attempts, "the first write and three retries")
+		require.False(t, db.canceled, "the first write and three short retries survive cancellation")
+		require.Equal(t, 4, db.attempts, "stop retrying when the worker shuts down")
 	})
 	require.Empty(t, events, "an unsaved recheck must not announce a completion")
 }
