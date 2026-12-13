@@ -66,7 +66,7 @@ interface RulePreviewProps {
   onEdit?: () => void
   onDelete: () => void
   onRunDryRun?: () => void
-  onRunNow: () => void
+  onRunNow?: () => void
   onDuplicate: () => void
   otherInstances?: InstanceResponse[]
   onCopyToInstance?: (targetInstanceId: number) => void
@@ -76,6 +76,7 @@ interface RulePreviewProps {
   pendingDeleteCount?: number
   onShowPendingDeletes?: () => void
   coverage?: string
+  missing?: string
   willNotRunOn?: GlobalRuleSkip[]
 }
 
@@ -219,6 +220,7 @@ function RulePreview({
   pendingDeleteCount = 0,
   onShowPendingDeletes,
   coverage,
+  missing,
   willNotRunOn = [],
 }: RulePreviewProps) {
   const { t } = useTranslation("instances")
@@ -265,6 +267,7 @@ function RulePreview({
           {rule.name}
         </TruncatedText>
         {coverage && <p className="text-xs text-muted-foreground wrap-anywhere">{coverage}</p>}
+        {missing && <p className="text-xs text-destructive wrap-anywhere">{missing}</p>}
       </div>
       <div className={cn(
         "order-last flex flex-wrap items-center gap-1.5 empty:hidden @xl:col-span-1 @xl:order-none @xl:justify-end",
@@ -424,7 +427,7 @@ function RulePreview({
               <RefreshCcw className="h-4 w-4 mr-2" />
               {t("preferences.workflowsOverview.runDryRunNow")}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={onRunNow} disabled={isRunning}>
+            <DropdownMenuItem onClick={onRunNow} disabled={!onRunNow || isRunning}>
               <Zap className="h-4 w-4 mr-2" />
               {t("preferences.runWorkflowNow.action")}
             </DropdownMenuItem>

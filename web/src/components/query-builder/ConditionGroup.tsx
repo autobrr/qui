@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { groupScope, type InstanceScope } from "./instance-conditions";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -28,6 +30,7 @@ interface ConditionGroupProps {
   onRemove?: () => void;
   depth?: number;
   isRoot?: boolean;
+  instanceScope?: InstanceScope;
   categoryOptions?: Array<{ label: string; value: string }>;
   categoriesLoading?: boolean;
   disabledFields?: DisabledField[];
@@ -58,6 +61,7 @@ export function ConditionGroup({
   onRemove,
   depth = 0,
   isRoot = false,
+  instanceScope,
   categoryOptions,
   categoriesLoading,
   disabledFields,
@@ -159,6 +163,7 @@ export function ConditionGroup({
         condition={condition}
         onChange={onChange}
         onRemove={onRemove ?? (() => {})}
+        instanceScope={instanceScope}
         categoryOptions={categoryOptions}
         categoriesLoading={categoriesLoading}
         disabledFields={disabledFields}
@@ -169,6 +174,7 @@ export function ConditionGroup({
     );
   }
 
+  const childScope = instanceScope && groupScope(instanceScope, condition);
   const childIds = children.map((child, index) => child.clientId ?? `${id}-${index}`);
   const nestedColorClasses = depth % 2 === 1? "border-chart-2/40 bg-chart-2/10": "border-chart-4/45 bg-chart-4/10";
 
@@ -184,7 +190,7 @@ export function ConditionGroup({
         depth > 1 && "border-dashed"
       )}
     >
-      <div className="mb-2 flex items-center gap-2">
+      <div className={cn("mb-2 flex items-center gap-2", instanceScope && "flex-wrap")}>
         {!isRoot && (
           <button
             type="button"
@@ -216,8 +222,18 @@ export function ConditionGroup({
           </TooltipContent>
         </Tooltip>
         <span className="text-xs text-muted-foreground">
-          {condition.operator === "AND" ? t("queryBuilder.allConditionsMustMatch") : t("queryBuilder.anyConditionMustMatch")}
+          {instanceScope && condition.negate ? t("queryBuilder.conditionNegated") : condition.operator === "AND" ? t("queryBuilder.allConditionsMustMatch") : t("queryBuilder.anyConditionMustMatch")}
         </span>
+
+        {instanceScope && (
+          <label className="flex items-center gap-1.5 text-xs">
+            <Checkbox
+              checked={!!condition.negate}
+              onCheckedChange={negate => onChange({ ...condition, negate: negate === true })}
+            />
+            {t("queryBuilder.not")}
+          </label>
+        )}
 
         {!isRoot && onRemove && (
           <Button
@@ -249,6 +265,7 @@ export function ConditionGroup({
                     onChange={(updated) => updateChild(index, updated)}
                     onRemove={() => removeChild(index)}
                     depth={depth + 1}
+                    instanceScope={childScope}
                     categoryOptions={categoryOptions}
                     categoriesLoading={categoriesLoading}
                     disabledFields={disabledFields}
@@ -263,6 +280,7 @@ export function ConditionGroup({
                     onChange={(updated) => updateChild(index, updated)}
                     onRemove={() => removeChild(index)}
                     isOnly={children.length === 1 && isRoot && !onRemove}
+                    instanceScope={childScope}
                     categoryOptions={categoryOptions}
                     categoriesLoading={categoriesLoading}
                     disabledFields={disabledFields}

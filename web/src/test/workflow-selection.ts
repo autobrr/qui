@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { fireEvent, screen, waitFor, type RenderResult } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, type RenderResult } from "@testing-library/react"
 import { expect, it } from "vitest"
 
-import type { AutomationInput, InstanceSelection } from "@/types"
+import { toDuplicateInput } from "@/lib/workflow-utils"
+import type { AutomationInput, AutomationRule, InstanceSelection, RuleCondition, GlobalCheckResult } from "@/types"
 
 interface Requests {
   saves: AutomationInput[]
@@ -49,5 +50,157 @@ export function testGlobalSelection(mocks: Requests, open: Open) {
     fireEvent.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(mocks.saves[0]).toMatchObject({ name: "Inactive", enabled: true, instanceSelection }))
     expect(mocks.regexChecks).toEqual([])
+  })
+}
+
+export function deferred<T>() {
+  let resolve: (value: T) => void = () => {}
+  const promise = new Promise<T>(done => { resolve = done })
+  return { promise, resolve }
+}
+
+export function example(name: string) {
+  return { name, hash: name, size: 1, ratio: 1, seedingTime: 0, tracker: "tracker.example", category: "", tags: "", state: "stalledUP", addedOn: 0, uploaded: 0, downloaded: 0, numSeeds: 0, numComplete: 0, numLeechs: 0, numIncomplete: 0, progress: 1, availability: 1, timeActive: 0, lastActivity: 0, completionOn: 0, totalSize: 1 }
+}
+
+const main: RuleCondition = { field: "INSTANCE", operator: "EQUAL", instances: [{ key: "1", name: "old" }] }
+const spare: RuleCondition = { field: "INSTANCE", operator: "NOT_EQUAL", instances: [{ key: "1" }] }
+const category: RuleCondition = { field: "CATEGORY", operator: "EQUAL", value: "manual" }
+const ratio: RuleCondition = { field: "RATIO", operator: "GREATER_THAN", value: "2" }
+const and = (...conditions: RuleCondition[]): RuleCondition => ({ operator: "AND", conditions })
+const or = (...conditions: RuleCondition[]): RuleCondition => ({ operator: "OR", conditions })
+const not = (node: RuleCondition): RuleCondition => ({ ...node, negate: true })
+const score = (condition: RuleCondition): AutomationRule["sortingConfig"] => ({
+  type: "score", schemaVersion: "1", direction: "DESC", scoreRules: [{ type: "conditional", conditional: { condition, score: 10 } }],
+})
+
+interface BuilderRequests extends Requests {
+  selectionEnabled: boolean
+  tags: (id: number) => Promise<string[]>
+  check: GlobalCheckResult
+}
+
+export function testInstanceBuilder(mocks: BuilderRequests, base: AutomationRule, render: (rule: AutomationRule) => RenderResult) {
+  function edit(condition: RuleCondition, extra?: Partial<AutomationRule>) {
+    mocks.selectionEnabled = true
+    return render({ ...base, conditions: { schemaVersion: "1", pause: { enabled: true, condition } }, ...extra })
+  }
+  function suggest(index: number) {
+    const picker = screen.getAllByLabelText("Show suggestions")[index]
+    picker.focus()
+    fireEvent.click(picker)
+  }
+
+  it("selects several instances by stable key and requires at least one", async () => {
+    edit(category)
+    const field = (await screen.findByText("Category", { selector: "button[role=combobox] span" })).closest("button")!
+    field.focus()
+    fireEvent.click(field)
+    fireEvent.click(await screen.findByText("Instance"))
+    expect(screen.getByText("Save").closest("button")?.disabled).toBe(true)
+    const picker = await screen.findByText("Select at least one instance")
+    await waitFor(() => expect(document.activeElement).toBe(field))
+    fireEvent.click(picker)
+    for (const name of ["main", "spare"]) fireEvent.click(await screen.findByRole("option", { name }))
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" })
+    fireEvent.click(screen.getByText("Save"))
+    await waitFor(() => expect(mocks.saves[0]?.conditions.pause?.condition?.conditions?.[0]).toMatchObject({
+      field: "INSTANCE", operator: "EQUAL", instances: [{ key: "1" }, { key: "2" }],
+    }))
+  })
+
+  it.each([
+    [not(and(main, category)), /shared.*main.*spare/],
+    [not(or(main, category)), /shared.*spare$/],
+  ] as const)("uses the effective operator of a negated group %j", async (condition, sources) => {
+    edit(condition)
+    await screen.findByLabelText("Remove main")
+    suggest(0)
+    const shared = await screen.findByRole("option", { name: sources })
+    expect(shared.textContent?.includes("main")).toBe(condition.operator === "AND")
+  })
+
+  it("uses parent restrictions for categories and keeps an independent OR branch and score across save and reopen", async () => {
+    const condition = or(and(main, category), and(spare, or(category, ratio)), category)
+    const sortingConfig = score(and(not(or(main)), { field: "TRACKER", operator: "CONTAINS", value: "manual.test" }))
+    const editor = edit(condition, { sortingConfig })
+    await screen.findAllByLabelText("Remove main")
+    suggest(1)
+    expect(await screen.findByRole("option", { name: /films.*spare/ })).toBeTruthy()
+    expect(screen.queryByRole("option", { name: /movies/ })).toBeNull()
+    fireEvent.click(screen.getByRole("option", { name: /films.*spare/ }))
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Show suggestions"))
+    suggest(2)
+    fireEvent.click(await screen.findByRole("option", { name: /shared.*main.*spare/ }))
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Show suggestions"))
+    suggest(3)
+    fireEvent.click(await screen.findByRole("option", { name: /2.test.*spare/ }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(mocks.saves).toHaveLength(1))
+    const saved = mocks.saves[0]
+    expect(saved.conditions.pause?.condition).toMatchObject(or(and(main, category), and(spare, or({ ...category, value: "films" }, ratio)), { ...category, value: "shared" }))
+    expect(saved.sortingConfig).toMatchObject(score(and(not(or(main)), { field: "TRACKER", operator: "CONTAINS", value: "2.test" }))!)
+    const duplicate = toDuplicateInput({ ...base, ...saved }, [base.name])
+    expect(duplicate.conditions).toEqual(saved.conditions)
+    expect(duplicate.sortingConfig).toEqual(saved.sortingConfig)
+    editor.unmount()
+    render({ ...base, ...saved })
+    for (const value of ["manual", "films", "shared", "2.test"]) expect(await screen.findByDisplayValue(value)).toBeTruthy()
+  }, 20000)
+
+  it("keeps typed tags when switching preview and ignores late suggestions from the old group", async () => {
+    const { promise: pending, resolve: finish } = deferred<string[]>()
+    mocks.tags = id => id === 2 ? pending : Promise.resolve(["main-only"])
+    edit(and(spare, { field: "TAGS", operator: "CONTAINS", value: "draft" }))
+    const picker = await screen.findByRole("combobox", { name: "Preview on" })
+    await screen.findAllByLabelText("Remove main")
+    suggest(0)
+    await screen.findByText("Loading...")
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByText("Loading...")).toBeNull())
+    fireEvent.keyDown(picker, { key: "Enter" })
+    fireEvent.keyDown(await screen.findByRole("option", { name: "spare" }), { key: "Enter" })
+    await waitFor(() => expect(document.activeElement).toBe(picker))
+    expect(screen.getByDisplayValue("draft")).toBeTruthy()
+    fireEvent.click(screen.getAllByRole("button", { name: "IF" })[0])
+    suggest(0)
+    await screen.findByRole("option", { name: /main-only.*main/ })
+    await act(async () => finish(["late"]))
+    expect(screen.queryByRole("option", { name: /late/ })).toBeNull()
+    expect(screen.getByDisplayValue("draft")).toBeTruthy()
+  })
+
+  it("blocks execution for a missing reference even in a score", async () => {
+    edit(ratio, { sortingConfig: score({ ...main, instances: [{ key: "gone", name: "Archive" }] }) })
+    await screen.findByText(/Missing instance.*Archive/)
+    for (const name of ["Enabled", "Dry-run now", "Run now…"]) {
+      expect(screen.getByRole(name === "Enabled" ? "switch" : "button", { name }).hasAttribute("disabled")).toBe(true)
+    }
+  })
+
+  it.each([
+    [main, false], [or(main, ratio), false], [and(main, ratio), true],
+    [not(and(not(main), not(ratio))), false], [not(or(not(main), not(ratio))), true],
+    [{ field: "SYSTEM_HOUR", operator: "EQUAL", value: "5" }, false],
+  ] as const)("checks every Delete path independently of scores for %j", async (condition, valid) => {
+    edit(condition, { conditions: { schemaVersion: "1", delete: { enabled: true, mode: "delete", condition } }, sortingConfig: score(and(main, ratio)) })
+    await screen.findByRole("combobox", { name: "Instances" })
+    const save = screen.getByRole("button", { name: "Save" })
+    expect(save.hasAttribute("disabled")).toBe(!valid)
+    expect(!!screen.queryByText(/Every Delete branch/)).toBe(!valid)
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Updated" } })
+    fireEvent.click(save)
+    if (valid) await waitFor(() => expect(mocks.saves[0]?.conditions.delete?.condition).toMatchObject(condition))
+    else expect(mocks.saves).toHaveLength(0)
+  })
+
+  it("shows a full sync removal warning in the editor even when the preview finds no torrents", async () => {
+    mocks.check = { willNotRunOn: [], tagRemovalRiskOn: [{ instanceId: 2, instanceName: "spare" }] }
+    edit(main, { conditions: { schemaVersion: "1", tags: [{ enabled: true, mode: "full", tags: ["Keep"], condition: main }] } })
+    await screen.findByRole("combobox", { name: "Instances" })
+    fireEvent.click(screen.getByRole("switch", { name: "Enabled" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    const confirm = await screen.findByRole("alertdialog")
+    await waitFor(() => expect(confirm.textContent).toContain("No branch matches on spare"))
   })
 }

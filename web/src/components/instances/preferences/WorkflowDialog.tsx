@@ -11,6 +11,7 @@ import { DisabledOption } from "@/components/query-builder/DisabledOption"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { FieldCombobox } from "@/components/query-builder/FieldCombobox"
 import { Badge } from "@/components/ui/badge"
+import { canDeleteWithoutTorrent, instanceConditions, missingReferences, ruleInstanceConditions } from "@/components/query-builder/instance-conditions"
 import { QueryBuilder, type GroupOption } from "@/components/query-builder"
 import {
   CONDITION_FIELDS,
@@ -104,7 +105,7 @@ import { toast } from "sonner"
 import { AutomationActivityRunDialog } from "./AutomationActivityRunDialog"
 import { DeletePreviewCounts } from "./DeletePreviewCounts"
 import { DeleteWaitField } from "./DeleteWaitField"
-import { useGlobalInstanceSelection } from "./useGlobalInstanceSelection"
+import { useGlobalInstanceSelection, useTagRemovalCheck } from "./useGlobalInstanceSelection"
 import { GlobalInstanceSelection } from "./GlobalInstanceSelection"
 import { GlobalDraftInstancePicker } from "./GlobalRuleWillNotRun"
 import { RunGlobalWorkflowNowDialog } from "./GlobalRuleDialogs"
@@ -632,7 +633,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const isGlobal = scope.kind === "global"
   const { instances, isLoading: instancesLoading, error: instancesError, refetch: refetchInstances } = useInstances()
   const [formState, setFormState] = useState<FormState>({ ...emptyFormState, instanceSelection: rule?.instanceSelection })
-  const { selectionEnabled, choices, previewInstances, emptySelection } = useGlobalInstanceSelection(open, isGlobal, instances, formState.instanceSelection)
+  const { selectionEnabled, choices, previewInstances, emptySelection, instanceScope } = useGlobalInstanceSelection(open, isGlobal, instances, formState.instanceSelection)
   const [pickedInstanceId, setPickedInstanceId] = useState<number | null>(null)
   const preferred = pickedInstanceId ?? startInstanceId
   const instanceId = scope.kind === "instance" ? scope.instanceId
@@ -1829,20 +1830,39 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     latestDryRunError !== null ||
     latestDryRunStartedAt !== null
 
-  const livePreviewBlocker = formState.deleteEnabled && !formState.actionCondition ? "condition"
+  const tagCheck = useTagRemovalCheck(selectionEnabled ? previewTarget?.rule : undefined)
+  const instanceNodes = useMemo(() => {
+    if (!selectionEnabled) return []
+    const { tags = [], ...actions } = formState.switchedOffActions
+    const nodes = instanceConditions(formState.actionCondition)
+    for (const action of [...Object.values(actions), ...tags]) nodes.push(...instanceConditions(action?.condition))
+    if (formState.sortingType === "score") {
+      for (const score of formState.scoreRules) {
+        if (score.type === "conditional") nodes.push(...instanceConditions(score.conditional?.condition))
+      }
+    }
+    return nodes
+  }, [selectionEnabled, formState.actionCondition, formState.switchedOffActions, formState.sortingType, formState.scoreRules])
+  const missing = missingReferences(instanceNodes, choices.data)
+  const unresolved = missing.length > 0 || (instanceNodes.length > 0 && !choices.data)
+  const emptyCondition = instanceNodes.some(node => !node.instances?.length)
+  const unsafeDelete = instanceNodes.length > 0 && formState.deleteEnabled && formState.actionCondition && canDeleteWithoutTorrent(formState.actionCondition)
+  const blocked = unresolved || emptyCondition || !!unsafeDelete
+  const savedMissing = selectionEnabled && rule && missingReferences(ruleInstanceConditions(rule), choices.data).length > 0
+  const livePreviewBlocker = blocked || (formState.deleteEnabled && !formState.actionCondition) ? "condition"
     : formState.categoryEnabled && formState.exprCategory === undefined ? "category"
       : !formState.applyToAllTrackers && normalizeTrackerDomains(formState.trackerDomains).length === 0 ? "tracker"
         : !hasValidFreeSpaceSourceForLivePreview(formState) ? "freeSpace"
           : null
 
   const globalDraft = useMemo(() => {
-    if (!open || !isGlobal) return null
+    if (!open || !isGlobal || blocked) return null
     try {
       return buildPayload(formState)
     } catch {
       return null
     }
-  }, [buildPayload, formState, isGlobal, open])
+  }, [blocked, buildPayload, formState, isGlobal, open])
 
   const livePreviewPayloadKey = useMemo(() => {
     if (!open || noTarget || livePreviewBlocker) return ""
@@ -2048,11 +2068,12 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const regexCheck = useMutation({
     mutationFn: (payload: AutomationInput) => api.validateAutomationRegex(instanceId, payload),
   })
+  const cannotSave = !!unsafeDelete || emptyCondition || (unresolved && (formState.enabled || !rule))
   const savePending = regexCheck.isPending || preview.loading
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (saveNeedsTarget) return
+    if (saveNeedsTarget || cannotSave) return
     setRegexErrors([])
     setFieldError(null)
 
@@ -2237,7 +2258,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                         variant="outline"
                         className="w-full min-h-full"
                         onClick={handleRunDryRunNow}
-                        disabled={noTarget || createOrUpdate.isPending || savePending || Boolean(movePathError)}
+                        disabled={blocked || noTarget || createOrUpdate.isPending || savePending || Boolean(movePathError)}
                         pending={dryRunNowMutation.isPending}
                       >
                         {t("preferences.workflowDialog.runDryRunNow")}
@@ -2247,7 +2268,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                   <TooltipContent className="max-w-[280px]">{t("preferences.workflowDialog.advanced.dryRunNowHelp")}</TooltipContent>
                 </Tooltip>
                 {rule && (
-                  <Button type="button" variant="outline" onClick={() => setShowRunNowDialog(true)}>
+                  <Button type="button" variant="outline" disabled={!!savedMissing} onClick={() => setShowRunNowDialog(true)}>
                     {t("preferences.runWorkflowNow.action")}
                   </Button>
                 )}
@@ -2257,7 +2278,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
             <Button type="button" variant="outline" disabled={createOrUpdate.isPending || savePending} onClick={() => onOpenChange(false)}>
               {t("preferences.workflowDialog.cancel")}
             </Button>
-            <Button type="submit" form={formId} disabled={movePathBlocksSave || saveNeedsTarget} pending={createOrUpdate.isPending || savePending}>
+            <Button type="submit" form={formId} disabled={cannotSave || movePathBlocksSave || saveNeedsTarget} pending={createOrUpdate.isPending || savePending}>
               {rule ? t("preferences.workflowDialog.save") : t("preferences.workflowDialog.create")}
             </Button>
           </DialogActions>
@@ -2282,7 +2303,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
               <div className="flex items-center gap-2 rounded-md border px-3 py-2">
                 <Switch
                   id="rule-enabled"
-                  disabled={noTarget && !formState.enabled}
+                  disabled={(noTarget || unresolved) && !formState.enabled}
                   checked={formState.enabled}
                   onCheckedChange={(checked) => setFormState(prev => ({ ...prev, enabled: checked }))}
                 />
@@ -2315,6 +2336,11 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                     }}
                   />
                 ) : <Skeleton className="h-8 w-56 max-w-full" />}
+                {missing.length > 0 && (
+                  <p role="alert" className="text-sm text-destructive wrap-anywhere">
+                    {t("preferences.workflowDialog.instanceCondition.missing", { names: missing.map(ref => ref.name ?? ref.key).join(", ") })}
+                  </p>
+                )}
                 {noTarget && choices.data && (
                   <p className="text-sm text-muted-foreground">{t("preferences.workflowDialog.global.noTarget")}</p>
                 )}
@@ -2377,6 +2403,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
               >
                 <Label>{t("preferences.workflowDialog.conditionsLabel")}</Label>
                 <QueryBuilder
+                  instanceScope={instanceScope}
                   condition={formState.actionCondition}
                   onChange={(condition) => {
                     setFormState(prev => ({ ...prev, actionCondition: condition }))
@@ -2395,9 +2422,9 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                     <p>{t("preferences.workflowDialog.mixedActionConditions")}</p>
                   </div>
                 )}
-                {formState.deleteEnabled && !formState.actionCondition && (
+                {formState.deleteEnabled && (!formState.actionCondition || unsafeDelete) && (
                   <div id={`${inlineFieldId("conditions")}-error`} className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm">
-                    <p className="font-medium text-destructive">{t("preferences.workflowDialog.toast.deleteRequiresCondition")}</p>
+                    <p className="font-medium text-destructive">{t(unsafeDelete ? "preferences.workflowDialog.instanceCondition.delete" : "preferences.workflowDialog.toast.deleteRequiresCondition")}</p>
                   </div>
                 )}
                 {regexErrors.length > 0 && (
@@ -4254,6 +4281,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                           ) : rule.type === "conditional" && rule.conditional ? (
                             <div className="space-y-2">
                               <QueryBuilder
+                                instanceScope={instanceScope}
                                 condition={rule.conditional.condition ?? null}
                                 onChange={(cond) => {
                                   const newRules = [...formState.scoreRules]
@@ -4537,6 +4565,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
           )
         }
         preview={preview}
+        tagCheck={tagCheck}
         condition={formState.actionCondition}
         onConfirm={() => createOrUpdate.mutate(formState)}
         dryRun={formState.dryRun}

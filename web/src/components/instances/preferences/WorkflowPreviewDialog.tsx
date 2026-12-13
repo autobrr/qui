@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { SectionError } from "@/components/kit/Section"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import type { UseQueryResult } from "@tanstack/react-query"
 import { StableText } from "@/components/display-profiles/StableText"
 import { DialogActions } from "@/components/kit/DialogActions"
 import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
@@ -22,7 +25,7 @@ import { useIncognito } from "@/lib/incognito"
 import { getStateLabel } from "@/lib/torrent-state-utils"
 import { cn, formatBytes, formatDurationCompact, getRatioColor } from "@/lib/utils"
 import type { useWorkflowPreview } from "@/hooks/useWorkflowPreview"
-import type { AutomationPreviewTorrent, PreviewView, RuleCondition } from "@/types"
+import type { GlobalCheckResult, AutomationPreviewTorrent, PreviewView, RuleCondition } from "@/types"
 import { Download } from "lucide-react"
 import { useId, useMemo, useRef } from "react"
 import { useTranslation } from "react-i18next"
@@ -48,6 +51,7 @@ interface WorkflowPreviewDialogProps {
   dryRun?: boolean
   onDryRunChange?: (dryRun: boolean) => void
   instancePicker?: React.ReactNode
+  tagCheck?: UseQueryResult<GlobalCheckResult>
 }
 
 export function DryRunToggle({ checked, onCheckedChange }: { checked: boolean; onCheckedChange: (checked: boolean) => void }) {
@@ -257,6 +261,7 @@ export function WorkflowPreviewDialog({
   dryRun = false,
   onDryRunChange,
   instancePicker,
+  tagCheck,
 }: WorkflowPreviewDialogProps) {
   const { t, i18n } = useTranslation(["instances", "automations"])
   const { t: tTorrents } = useTranslation("torrents")
@@ -294,9 +299,17 @@ export function WorkflowPreviewDialog({
   const confirmVariant = destructive ? "destructive" : "default"
 
   const dryRunToggle = onDryRunChange && <DryRunToggle checked={dryRun} onCheckedChange={onDryRunChange} />
+  const risks = tagCheck?.data?.tagRemovalRiskOn
   const pinnedContent = (instancePicker || showPreviewViewToggle) ? (
     <div className="max-h-[25dvh] space-y-3 overflow-y-auto">
       {instancePicker}
+      {tagCheck?.isError ? <SectionError queries={[tagCheck]} /> : tagCheck?.isFetching ? <Skeleton className="h-6" /> : risks?.length ? (
+        <Alert variant="warning">
+          <AlertDescription className="wrap-anywhere">
+            {t("preferences.workflowDialog.instanceCondition.tagRemoval", { names: new Intl.ListFormat(i18n.language).format(risks.map(risk => risk.instanceName)) })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {showPreviewViewToggle && (
         <div className="space-y-2">
           <Tabs
@@ -381,7 +394,7 @@ export function WorkflowPreviewDialog({
           <Button ref={cancelRef} type="button" variant="outline" disabled={isConfirming} onClick={() => onOpenChange(false)}>
             {t("preferences.workflowPreview.cancel")}
           </Button>
-          <Button type="button" onClick={onConfirm} pending={isConfirming} variant={confirmVariant} className="min-w-0">
+          <Button type="button" onClick={onConfirm} disabled={tagCheck && (!tagCheck.isSuccess || tagCheck.isFetching)} pending={isConfirming} variant={confirmVariant} className="min-w-0">
             <StableText reserve={[withoutPreview.label, confirmLabel]} className="min-w-0 items-center whitespace-normal leading-tight [overflow-wrap:anywhere]">
               {isInitialLoading ? withoutPreview.label : confirmLabel}
             </StableText>

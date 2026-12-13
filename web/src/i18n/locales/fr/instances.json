@@ -1719,6 +1719,14 @@
       "trackersLoading": "Chargement des trackers… vous pouvez saisir un domaine",
       "removeItem": "Retirer « {{name}} »",
       "opensInNewTab": "(s'ouvre dans un nouvel onglet)",
+      "instanceCondition": {
+        "field": "Instance",
+        "required": "Choisissez au moins une instance",
+        "suggestions": "Afficher les suggestions",
+        "missing": "Instance manquante dans les conditions ou la notation — {{names}}",
+        "delete": "Chaque branche de suppression doit vérifier un champ du torrent.",
+        "tagRemoval": "Aucune branche ne correspond sur {{names}}, la synchronisation complète peut donc y retirer les étiquettes de ce workflow."
+      },
       "global": {
         "addTitle": "Ajouter un workflow global",
         "editTitle": "Modifier le workflow global",
@@ -1732,7 +1740,7 @@
         "exceptNone": "Toutes sauf la sélection (aucune)",
         "missing": "{{name}} (manquante)",
         "preview": "Aperçu sur",
-        "previewHint": "Cette instance sert à l’aperçu, à la simulation et aux suggestions. En changer ne modifie pas les instances sélectionnées pour le workflow.",
+        "previewHint": "Instance pour l’aperçu et la simulation",
         "noTarget": "Sélectionnez une instance active pour prévisualiser ou activer ce workflow.",
         "pickerHint": "Le workflow lui-même s'exécute sur chaque instance active où il le peut.",
         "willNotRunTitle": "Où ce workflow ne s'exécutera pas",

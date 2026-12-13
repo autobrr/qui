@@ -1725,6 +1725,14 @@
       "trackersLoading": "Loading trackers… you can type a domain",
       "removeItem": "Remove {{name}}",
       "opensInNewTab": "(opens in a new tab)",
+      "instanceCondition": {
+        "field": "Instance",
+        "required": "Select at least one instance",
+        "suggestions": "Show suggestions",
+        "missing": "Missing instance in conditions or scoring — {{names}}",
+        "delete": "Every Delete branch must check a torrent field.",
+        "tagRemoval": "No branch matches on {{names}}, so Full sync can remove this workflow’s tags there."
+      },
       "global": {
         "addTitle": "Add Global Workflow",
         "editTitle": "Edit Global Workflow",
@@ -1738,7 +1746,7 @@
         "exceptNone": "All except selected (none)",
         "missing": "{{name}} (missing)",
         "preview": "Preview on",
-        "previewHint": "This instance supplies the preview, dry run and suggestions. Changing it leaves the workflow selection unchanged.",
+        "previewHint": "Instance for preview and dry run",
         "noTarget": "Select an active instance to preview or enable this workflow.",
         "pickerHint": "The workflow itself runs on every active instance where it can.",
         "willNotRunTitle": "Where this workflow won't run",

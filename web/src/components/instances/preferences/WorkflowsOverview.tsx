@@ -47,6 +47,7 @@ import {
   toDuplicateInput,
   inCardOrder,
   toDryRunInput,
+  toRuleInput,
   toExportFormat,
   toExportJSON
 } from "@/lib/workflow-utils"
@@ -61,7 +62,7 @@ import { toast } from "sonner"
 import { AutomationActivityRunDialog } from "./AutomationActivityRunDialog"
 import { DeletePreviewCounts } from "./DeletePreviewCounts"
 import { GlobalRunInstancePicker, MoveToGlobalDialog } from "./GlobalRuleDialogs"
-import { useSelectionSummary } from "./useGlobalInstanceSelection"
+import { useSelectionSummary, useTagRemovalCheck } from "./useGlobalInstanceSelection"
 import { GlobalWorkflowsItem } from "./GlobalWorkflowsItem"
 import { PendingDeletesDialog } from "./PendingDeletesDialog"
 import { UnregisteredDeleteFacts } from "./UnregisteredDeleteFacts"
@@ -548,6 +549,9 @@ export function WorkflowsOverview() {
     return conditionUsesField(rule.conditions?.delete?.condition, "FREE_SPACE")
   }
 
+  const tagCheck = useTagRemovalCheck(selectionEnabled && enableConfirm?.scope.kind === "global"
+    ? { ...toRuleInput(enableConfirm.rule), instanceSelection: enableConfirm.rule.instanceSelection, enabled: true }
+    : undefined)
   const enableNote = enableConfirm?.scope.kind === "global"
     ? selectionEnabled ? summary(enableConfirm.rule.instanceSelection) : t("preferences.workflowsOverview.global.enableEverywhere")
     : t("preferences.workflowsOverview.enableRuleImmediately")
@@ -1479,6 +1483,7 @@ export function WorkflowsOverview() {
           )
         }
         preview={preview}
+        tagCheck={tagCheck}
         condition={enableConfirm ? previewCondition(enableConfirm.rule) : null}
         onConfirm={confirmEnableRule}
         confirmLabel={t("preferences.workflowsOverview.enableRule")}

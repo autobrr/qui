@@ -1725,6 +1725,14 @@
       "trackersLoading": "Caricamento dei tracker… puoi digitare un dominio",
       "removeItem": "Rimuovi «{{name}}»",
       "opensInNewTab": "(si apre in una nuova scheda)",
+      "instanceCondition": {
+        "field": "Istanza",
+        "required": "Seleziona almeno un’istanza",
+        "suggestions": "Mostra suggerimenti",
+        "missing": "Istanza mancante nelle condizioni o nel punteggio — {{names}}",
+        "delete": "Ogni ramo di eliminazione deve verificare un campo del torrent.",
+        "tagRemoval": "Nessun ramo corrisponde su {{names}}, quindi la sincronizzazione completa può rimuovere i tag del flusso di lavoro su queste istanze."
+      },
       "global": {
         "addTitle": "Aggiungi workflow globale",
         "editTitle": "Modifica workflow globale",
@@ -1738,7 +1746,7 @@
         "exceptNone": "Tutte tranne quelle selezionate (nessuna)",
         "missing": "{{name}} (mancante)",
         "preview": "Anteprima su",
-        "previewHint": "Questa istanza fornisce l’anteprima, la simulazione e i suggerimenti. Cambiarla non modifica la selezione del flusso di lavoro.",
+        "previewHint": "Istanza per anteprima e simulazione",
         "noTarget": "Seleziona un’istanza attiva per visualizzare l’anteprima o attivare il workflow.",
         "pickerHint": "Il workflow in sé viene eseguito su ogni istanza attiva dove può.",
         "willNotRunTitle": "Dove questo workflow non verrà eseguito",

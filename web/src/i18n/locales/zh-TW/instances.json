@@ -1679,6 +1679,14 @@
       "trackersLoading": "正在載入 Tracker…可直接輸入網域",
       "removeItem": "移除「{{name}}」",
       "opensInNewTab": "（在新分頁中開啟）",
+      "instanceCondition": {
+        "field": "實例",
+        "required": "請至少選擇一個執行個體",
+        "suggestions": "顯示建議",
+        "missing": "條件或評分中缺少實例 — {{names}}",
+        "delete": "刪除操作的每個分支都必須檢查種子欄位。",
+        "tagRemoval": "{{names}} 上沒有符合的分支，完全同步可能會移除這些實例上此工作流程管理的標籤。"
+      },
       "global": {
         "addTitle": "新增全域工作流程",
         "editTitle": "編輯全域工作流程",
@@ -1692,7 +1700,7 @@
         "exceptNone": "除了選取項目以外的全部（未選取）",
         "missing": "{{name}}（遺失）",
         "preview": "預覽實例",
-        "previewHint": "此執行個體用於預覽、試執行和提供建議。變更它不會影響工作流程選取的執行個體。",
+        "previewHint": "用於預覽與試執行的實例",
         "noTarget": "請選取一個作用中的實例來預覽或啟用此工作流程。",
         "pickerHint": "工作流本身會在每個可執行的使用中實例上執行。",
         "willNotRunTitle": "此工作流程不會執行的位置",

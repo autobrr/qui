@@ -1679,6 +1679,14 @@
       "trackersLoading": "正在加载 Tracker…可直接输入域名",
       "removeItem": "移除“{{name}}”",
       "opensInNewTab": "（在新标签页中打开）",
+      "instanceCondition": {
+        "field": "实例",
+        "required": "请至少选择一个实例",
+        "suggestions": "显示建议",
+        "missing": "条件或评分中缺少实例 — {{names}}",
+        "delete": "删除操作的每个分支都必须检查种子字段。",
+        "tagRemoval": "{{names}} 上没有匹配的分支，完全同步可能会移除这些实例上此工作流管理的标签。"
+      },
       "global": {
         "addTitle": "添加全局工作流",
         "editTitle": "编辑全局工作流",
@@ -1692,7 +1700,7 @@
         "exceptNone": "除选中项外的所有实例（未选择）",
         "missing": "{{name}}（已缺失）",
         "preview": "预览实例",
-        "previewHint": "此实例用于预览、试运行和提供建议。更改它不会影响工作流选择的实例。",
+        "previewHint": "用于预览和试运行的实例",
         "noTarget": "请选择一个活跃实例以预览或启用此工作流。",
         "pickerHint": "工作流本身会在每个可运行的活动实例上运行。",
         "willNotRunTitle": "此工作流不会运行的位置",

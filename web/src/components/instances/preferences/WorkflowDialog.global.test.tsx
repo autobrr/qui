@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { testWorkflowConfirmation } from "@/test/workflow-confirmation"
-import { testGlobalSelection } from "@/test/workflow-selection"
+import { deferred, example, testGlobalSelection, testInstanceBuilder } from "@/test/workflow-selection"
 import { GLOBAL_SCOPE, instanceScope, type WorkflowScope } from "@/lib/workflow-scope"
 import type { AutomationActivity, AutomationInput, AutomationPreviewInput, AutomationRule, GlobalCheckResult } from "@/types"
 
@@ -20,6 +20,7 @@ type PreviewPage = (instanceId: number, offset: number, payload: AutomationPrevi
 
 const mocks = vi.hoisted(() => ({
   selectionEnabled: false,
+  tags: (id: number) => Promise.resolve([String(id)]),
   choiceReads: 0,
   saves: [] as AutomationInput[],
   instances: {
@@ -61,6 +62,9 @@ vi.mock("@/hooks/useTrackerCustomizations", async (importOriginal) => ({
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.empty }))
 vi.mock("@/lib/api", () => ({
   api: {
+    getCategories: (id: number) => Promise.resolve({ [id === 1 ? "movies" : "films"]: {}, shared: {} }),
+    getTags: (id: number) => mocks.tags(id),
+    getActiveTrackers: (id: number) => Promise.resolve({ [id + ".test"]: "" }),
     listGlobalInstances: () => {
       mocks.choiceReads++
       return Promise.resolve(mocks.instances.instances.map(instance => ({ ...instance, instanceId: instance.id, key: String(instance.id) })))
@@ -108,6 +112,7 @@ afterEach(() => {
   Reflect.deleteProperty(Element.prototype, "scrollIntoView")
   for (const instance of mocks.instances.instances) instance.isActive = true
   mocks.selectionEnabled = false
+  mocks.tags = id => Promise.resolve([String(id)])
   mocks.choiceReads = 0
   mocks.saves = []
   mocks.metadataReads = []
@@ -153,18 +158,8 @@ async function pickOn(name: string) {
   fireEvent.keyDown(await screen.findByRole("option", { name }), { key: "Enter" })
 }
 
-function example(name: string) {
-  return { name, hash: name, size: 1, ratio: 1, seedingTime: 0, tracker: "tracker.example", category: "", tags: "", state: "stalledUP", addedOn: 0, uploaded: 0, downloaded: 0, numSeeds: 0, numComplete: 0, numLeechs: 0, numIncomplete: 0, progress: 1, availability: 1, timeActive: 0, lastActivity: 0, completionOn: 0, totalSize: 1 }
-}
-
 function dryRunLine(count: number): AutomationActivity {
   return { id: 9, instanceId: 1, hash: "", torrentName: "", action: "paused", outcome: "success", createdAt: "2026-12-03T12:00:00Z", details: { count } }
-}
-
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {}
-  const promise = new Promise<T>(done => { resolve = done })
-  return { promise, resolve }
 }
 
 function openSaveConfirm() {
@@ -185,6 +180,8 @@ describe("WorkflowDialog for a Global rule", () => {
     openSaveConfirm()
     return screen.findByRole("alertdialog", {}, { timeout: 3000 })
   })
+
+  testInstanceBuilder(mocks, pauseRule, rule => renderEditor(GLOBAL_SCOPE, rule, 1))
 
   testGlobalSelection(mocks, (instanceSelection, { enabled = false, active = true } = {}) => {
     mocks.selectionEnabled = true
