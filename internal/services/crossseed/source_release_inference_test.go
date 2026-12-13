@@ -73,6 +73,26 @@ func TestDeriveSourceReleaseForSearch(t *testing.T) {
 			expectedEpisode: 0,
 		},
 		{
+			name:   "episode range folder supplies the season for absolute files",
+			source: "[KiraSubs] Azure Compass (1080p)",
+			files: qbt.TorrentFiles{
+				{Name: "Azure.Compass.S02E13-E14/[KiraSubs] Azure Compass - 13 (1080p).mkv", Size: 1},
+				{Name: "Azure.Compass.S02E13-E14/[KiraSubs] Azure Compass - 14 (1080p).mkv", Size: 1},
+			},
+			expectedType:   rls.Series,
+			expectedSeries: 2,
+		},
+		{
+			name:   "season numbers in filenames do not reclassify a specials pack",
+			source: "[KiraSubs] Azure Compass S00E01-E02 (1080p)",
+			files: qbt.TorrentFiles{
+				{Name: "[KiraSubs] Azure Compass S00E01-E02 (1080p)/Azure.Compass.S02E13.mkv", Size: 1},
+				{Name: "[KiraSubs] Azure Compass S00E01-E02 (1080p)/Azure.Compass.S02E14.mkv", Size: 1},
+			},
+			expectedType:   rls.Series,
+			expectedSeries: 0,
+		},
+		{
 			name:   "infer seasonless anime pack when files parse to same episode",
 			source: "[SubsPlease] Classic Stars (1080p)",
 			files: qbt.TorrentFiles{
