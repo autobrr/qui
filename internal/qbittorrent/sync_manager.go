@@ -1720,7 +1720,7 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 		}
 	}
 
-	var allTorrents []CrossInstanceTorrentView
+	rowsByInstance := make([][]TorrentView, len(instances))
 	var totalCount int
 	var partialResults bool
 	var aggregatedStats *TorrentStats
@@ -1776,14 +1776,7 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 			continue
 		}
 
-		for _, torrentView := range instanceResponse.Torrents {
-			crossInstanceTorrent := CrossInstanceTorrentView{
-				TorrentView:  &torrentView,
-				InstanceID:   instance.ID,
-				InstanceName: instance.Name,
-			}
-			allTorrents = append(allTorrents, crossInstanceTorrent)
-		}
+		rowsByInstance[i] = instanceResponse.Torrents
 
 		aggregatedStats = mergeTorrentStats(aggregatedStats, instanceResponse.Stats)
 		aggregatedCounts = mergeTorrentCounts(aggregatedCounts, instanceResponse.Counts)
@@ -1800,6 +1793,16 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 		return nil, ctx.Err()
 	}
 
+	allTorrents := make([]CrossInstanceTorrentView, 0, totalCount)
+	for i, rows := range rowsByInstance {
+		for j := range rows {
+			allTorrents = append(allTorrents, CrossInstanceTorrentView{
+				TorrentView:  &rows[j],
+				InstanceID:   instances[i].ID,
+				InstanceName: instances[i].Name,
+			})
+		}
+	}
 	sm.sortCrossInstanceTorrents(allTorrents, view.Sort, view.Order == "desc")
 
 	start := min(max(offset, 0), len(allTorrents))
@@ -1826,6 +1829,9 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 			paginatedTorrents, hasMore = collapseCrossInstanceTorrents(allTorrents, groups, offset, limit)
 		}
 	}
+	if len(paginatedTorrents) < totalCount {
+		paginatedTorrents = cloneUnifiedPage(paginatedTorrents)
+	}
 
 	var categories map[string]qbt.Category
 	if len(aggregatedCategories) > 0 {
@@ -1850,6 +1856,30 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 	}
 
 	return response, nil
+}
+
+func cloneUnifiedPage(rows []CrossInstanceTorrentView) []CrossInstanceTorrentView {
+	page := slices.Clone(rows)
+	views := make([]TorrentView, len(page))
+	values := make([]rowValues, len(page))
+	for i := range page {
+		view := &views[i]
+		*view = *page[i].TorrentView
+		page[i].TorrentView = view
+		if view.Reannounce != nil {
+			values[i].reannounce = *view.Reannounce
+			view.Reannounce = &values[i].reannounce
+		}
+		if view.Popularity != nil {
+			values[i].popularity = *view.Popularity
+			view.Popularity = &values[i].popularity
+		}
+		if view.Private != nil {
+			values[i].private = *view.Private
+			view.Private = &values[i].private
+		}
+	}
+	return page
 }
 
 func mergeTorrentStats(base *TorrentStats, next *TorrentStats) *TorrentStats {
