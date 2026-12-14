@@ -29,6 +29,9 @@ func (s standIns) inStandInOrder(raw []byte) (jsontext.Value, error) {
 	if err != nil {
 		return nil, err
 	}
+	if bytes.Count(hidden, []byte(standInPrefix)) < 2 {
+		return hidden, nil
+	}
 	ordered, err := readInStandInOrder(jsontext.NewDecoder(bytes.NewReader(hidden), anyJSON))
 	return ordered, err
 }

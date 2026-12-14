@@ -6,9 +6,7 @@ package qbittorrent
 import (
 	"cmp"
 	"fmt"
-	"hash/maphash"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -31,15 +29,7 @@ var (
 	hashEnvFields     = []string{"Hash", "InfohashV1", "InfohashV2"}
 	unreadEnvFields   = []string{"Comment", "MagnetURI", "$env"}
 	hiddenSortColumns = []string{"hash", "infohash_v1", "infohash_v2", "comment", "magnet_uri"}
-	hashDigestSeed    = maphash.MakeSeed()
 )
-
-func hashDigest(hash string) string {
-	if hash == "" {
-		return ""
-	}
-	return strconv.FormatUint(maphash.String(hashDigestSeed, strings.ToLower(hash)), 16)
-}
 
 type hashlessProgram struct {
 	program     *vm.Program
@@ -94,7 +84,7 @@ func (v *hiddenReads) digest(node *ast.Node, patch bool) bool {
 		}
 		hash, err := infohash.Parse(n.Value)
 		if err == nil && patch {
-			digested := &ast.StringNode{Value: hashDigest(hash.String())}
+			digested := &ast.StringNode{Value: infohash.HiddenDigest(hash.String())}
 			v.digested[digested] = true
 			delete(v.hashText, n)
 			ast.Patch(node, digested)
@@ -162,14 +152,14 @@ func hideHashAndComment(torrent *qbt.Torrent, digestHash bool) {
 		torrent.Hash, torrent.InfohashV1, torrent.InfohashV2 = "", "", ""
 		return
 	}
-	hash, digest := torrent.Hash, hashDigest(torrent.Hash)
+	hash, digest := torrent.Hash, infohash.HiddenDigest(torrent.Hash)
 	torrent.Hash = digest
 	if torrent.InfohashV1 == hash {
 		torrent.InfohashV1 = digest
 	} else {
-		torrent.InfohashV1 = hashDigest(torrent.InfohashV1)
+		torrent.InfohashV1 = infohash.HiddenDigest(torrent.InfohashV1)
 	}
-	torrent.InfohashV2 = hashDigest(torrent.InfohashV2)
+	torrent.InfohashV2 = infohash.HiddenDigest(torrent.InfohashV2)
 }
 
 func sortColumnFor(column string, hidesHash bool) string {
