@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/autobrr/qui/internal/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -222,5 +223,50 @@ func TestDownloadHidesTheKeysOfALinkThatDoesNotParse(t *testing.T) {
 			assert.NotContains(t, err.Error(), "test-api-secret")
 			assert.NotContains(t, err.Error(), "test-pass-secret")
 		})
+	}
+}
+func TestNativeTorznabSignedEnclosure(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/openApi/torznab/api", r.URL.Path)
+		assert.Equal(t, "sample_key", r.URL.Query().Get("apikey"))
+		w.Header().Set("Content-Type", "application/xml")
+		if r.URL.Query().Get("t") == "caps" {
+			_, _ = w.Write([]byte(`<caps><server title="Example"/><limits default="50" max="100"/><searching><search available="yes" supportedParams="q"/></searching><categories><category id="2000" name="Movies"/></categories></caps>`))
+			return
+		}
+		_, _ = w.Write([]byte(`<rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel><title>Example</title>
+   <item><title>Example.2026.1080p</title><guid isPermaLink="false">opaque-id</guid><comments>https://example.org/#/torrent/detail/42</comments>
+   <link>https://example.org/download?token=a%2Bb</link><size>123456</size><pubDate>Tue, 15 Dec 2026 00:00:00 +0800</pubDate>
+   <enclosure type="application/x-bittorrent" length="123456" url="https://example.org/download?token=a%2Bb"/>
+   <torznab:attr name="size" value="123456"/><torznab:attr name="downloadvolumefactor" value="0"/><torznab:attr name="seeders" value="6"/></item></channel></rss>`))
+	}))
+	defer srv.Close()
+	c := NewClient(srv.URL+"/openApi/torznab/api", "sample_key", nil, nil, models.TorznabBackendNative, 10)
+	_, err := c.FetchCaps(t.Context(), "")
+	require.NoError(t, err)
+	rows, err := c.Search(t.Context(), "", map[string]string{"t": "search", "q": "Example"})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "opaque-id", rows[0].GUID)
+	assert.Equal(t, "https://example.org/download?token=a%2Bb", rows[0].Link)
+	assert.Equal(t, 6, rows[0].Seeders)
+	assert.Zero(t, rows[0].DownloadVolumeFactor)
+}
+
+func TestNativeDownloadPreservesSignedQuery(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/signed" {
+			assert.Equal(t, "token=a%2Bb%3D", r.URL.RawQuery)
+		} else {
+			assert.Equal(t, "sample_key", r.URL.Query().Get("apikey"))
+		}
+		_, _ = w.Write([]byte("d4:infod6:lengthi1e4:name1:x12:piece lengthi16384e6:pieces20:01234567890123456789ee"))
+	}))
+	defer server.Close()
+	client := NewClient(server.URL, "sample_key", nil, nil, models.TorznabBackendNative, 10)
+	for _, path := range []string{"/signed?token=a%2Bb%3D", "/regular?id=1"} {
+		_, err := client.Download(t.Context(), server.URL+path)
+		require.NoError(t, err)
 	}
 }
