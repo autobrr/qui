@@ -13,6 +13,7 @@ import (
 	"maps"
 	"net"
 	"net/url"
+	"os"
 	"runtime"
 	"slices"
 	"strconv"
@@ -343,6 +344,8 @@ type TrackerCustomizationLister interface {
 }
 
 type SyncManager struct {
+	torrentCreator torrentCreator
+
 	clientPool          *ClientPool
 	exprCache           *ttlcache.Cache[string, *vm.Program]
 	filesManager        atomic.Value
@@ -433,6 +436,7 @@ type OptimisticTorrentUpdate struct {
 func NewSyncManager(clientPool *ClientPool, trackerCustomizationStore TrackerCustomizationLister) *SyncManager {
 	sm := &SyncManager{
 		clientPool:                clientPool,
+		torrentCreator:            torrentCreator{aliasStat: os.Stat},
 		trackerCustomizationStore: trackerCustomizationStore,
 		exprCache:                 ttlcache.New[string, *vm.Program](ttlcache.SetDefaultTTL(5 * time.Minute)),
 		debouncedSyncTimers:       make(map[int]*time.Timer),
@@ -458,6 +462,11 @@ func NewSyncManager(clientPool *ClientPool, trackerCustomizationStore TrackerCus
 	}
 
 	if clientPool != nil {
+		if ctx := clientPool.healthCtx; ctx != nil {
+			c := &sm.torrentCreator
+			c.ready = make(chan struct{}, 1)
+			c.worker.Go(func() { sm.runCreations(ctx) })
+		}
 		clientPool.SetSyncManager(sm)
 	}
 
@@ -2355,14 +2364,17 @@ func (sm *SyncManager) AddTorrent(ctx context.Context, instanceID int, fileConte
 	if err != nil {
 		return nil, err
 	}
+	return sm.addTorrentWithClient(ctx, client, fileContent, options)
+}
 
+func (sm *SyncManager) addTorrentWithClient(ctx context.Context, client *Client, fileContent []byte, options map[string]string) (*qbt.TorrentAddResponse, error) {
 	resp, err := client.api.AddTorrentFromMemoryCtx(ctx, fileContent, options)
 	if err != nil {
 		return nil, err
 	}
 
-	sm.noteEdit(instanceID)
-	sm.syncAfterModification(instanceID, client, "add_torrent_from_memory")
+	sm.noteEdit(client.instanceID)
+	sm.syncAfterModification(client.instanceID, client, "add_torrent_from_memory")
 
 	return resp, nil
 }
@@ -4333,31 +4345,51 @@ func (sm *SyncManager) ToggleAlternativeSpeedLimits(ctx context.Context, instanc
 	return nil
 }
 
-func (sm *SyncManager) GetActiveTrackers(ctx context.Context, instanceID int) (ActiveTrackers, error) {
-	_, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
+func (sm *SyncManager) GetActiveTrackerURLs(ctx context.Context, instanceID int, refresh bool) (ActiveTrackerURLs, error) {
+	getOwner := sm.GetSyncOwner
+	if refresh {
+		getOwner = sm.syncFresh
+	}
+	syncManager, err := getOwner(ctx, instanceID)
 	if err != nil {
 		return nil, err
 	}
 
-	trackers := syncManager.GetTrackers()
-	if trackers == nil {
-		return make(map[string]string), nil
-	}
-
-	trackerMap := make(map[string]string)
-
-	for trackerURL, hashes := range trackers {
-		domain := sm.ExtractDomainFromURL(trackerURL)
-		if domain == "" || domain == "Unknown" {
-			continue
-		}
-
+	urlsByDomain := make(ActiveTrackerURLs)
+	for trackerURL, hashes := range syncManager.GetTrackers() {
 		if len(hashes) == 0 {
 			continue
 		}
 
-		if _, exists := trackerMap[domain]; !exists {
-			trackerMap[domain] = trackerURL
+		trimmed := strings.TrimSpace(trackerURL)
+		domain := sm.ExtractDomainFromURL(trimmed)
+		if domain == "" || domain == "Unknown" {
+			continue
+		}
+
+		urlsByDomain[domain] = append(urlsByDomain[domain], trimmed)
+	}
+
+	for domain, urls := range urlsByDomain {
+		slices.Sort(urls)
+		urlsByDomain[domain] = slices.Compact(urls)
+	}
+
+	return urlsByDomain, nil
+}
+
+func (sm *SyncManager) GetActiveTrackers(ctx context.Context, instanceID int) (ActiveTrackers, error) {
+	urlsByDomain, err := sm.GetActiveTrackerURLs(ctx, instanceID, false)
+	if err != nil {
+		return nil, err
+	}
+
+	trackerMap := make(ActiveTrackers, len(urlsByDomain))
+	for domain, urls := range urlsByDomain {
+		if len(urls) == 1 {
+			trackerMap[domain] = urls[0]
+		} else {
+			trackerMap[domain] = ""
 		}
 	}
 
@@ -4781,50 +4813,6 @@ func (sm *SyncManager) BulkRemoveTrackers(ctx context.Context, instanceID int, h
 		sm.clearTrackerHealthAndRefetch(ctx, instanceID, successfulHashes)
 		return nil
 	})
-}
-
-func (sm *SyncManager) CreateTorrent(ctx context.Context, instanceID int, params qbt.TorrentCreationParams) (*qbt.TorrentCreationTaskResponse, error) {
-	client, err := sm.clientPool.GetClient(ctx, instanceID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get client: %w", err)
-	}
-
-	return client.api.CreateTorrentCtx(ctx, params)
-}
-
-func (sm *SyncManager) GetTorrentCreationStatus(ctx context.Context, instanceID int, taskID string) ([]qbt.TorrentCreationTask, error) {
-	client, err := sm.clientPool.GetClient(ctx, instanceID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get client: %w", err)
-	}
-
-	return client.api.GetTorrentCreationStatusCtx(ctx, taskID)
-}
-
-func (sm *SyncManager) GetActiveTaskCount(ctx context.Context, instanceID int) int {
-	client, err := sm.clientPool.GetClient(ctx, instanceID)
-	if err != nil {
-		return 0
-	}
-	return client.GetActiveTaskCount(ctx)
-}
-
-func (sm *SyncManager) GetTorrentCreationFile(ctx context.Context, instanceID int, taskID string) ([]byte, error) {
-	client, err := sm.clientPool.GetClient(ctx, instanceID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get client: %w", err)
-	}
-
-	return client.api.GetTorrentFileCtx(ctx, taskID)
-}
-
-func (sm *SyncManager) DeleteTorrentCreationTask(ctx context.Context, instanceID int, taskID string) error {
-	client, err := sm.clientPool.GetClient(ctx, instanceID)
-	if err != nil {
-		return fmt.Errorf("failed to get client: %w", err)
-	}
-
-	return client.api.DeleteTorrentCreationTaskCtx(ctx, taskID)
 }
 
 func (sm *SyncManager) GetFreeSpace(ctx context.Context, instanceID int) (int64, error) {

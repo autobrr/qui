@@ -3,11 +3,22 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { FailureReason, FilePath, TrackerAddress } from "./sensitive"
+
 export type TorrentFormat = "v1" | "v2" | "hybrid"
 export type TorrentCreationStatus = "Queued" | "Running" | "Finished" | "Failed"
+export type TorrentCreationPhase = "scanning" | "matching" | "planning" | "hashing" | "finishing"
+export type TorrentCreationEngine = "mkbrr" | "qbittorrent"
+export type TorrentTrackerMode = "auto" | "individual"
+
+export interface TorrentCreatorTracker {
+  announceURL: string
+  source?: string
+}
 
 export interface TorrentCreationParams {
   sourcePath: string
+  sourceHost?: "qui" | "qbittorrent"
   torrentFilePath?: string
   private?: boolean
   format?: TorrentFormat
@@ -17,13 +28,31 @@ export interface TorrentCreationParams {
   comment?: string
   source?: string
   trackers?: string[]
+  trackerTargets?: TorrentCreatorTracker[]
+  trackerMode?: TorrentTrackerMode
+  forceNewHash?: boolean
+  includePatterns?: string[]
+  excludePatterns?: string[]
+  entropy?: boolean
+  name?: string
+  noDate?: boolean
+  noCreator?: boolean
+  maxPieceLength?: number
   urlSeeds?: string[]
   startSeeding?: boolean
 }
 
+export interface TorrentCreationArtifact {
+  index: number
+  trackerHosts?: TrackerAddress[]
+  pieceSize: number
+  reused: boolean
+  filePath?: FilePath
+}
+
 export interface TorrentCreationTask {
   taskID: string
-  sourcePath: string
+  sourcePath: FilePath
   torrentFilePath?: string
   pieceSize: number
   private: boolean
@@ -39,7 +68,11 @@ export interface TorrentCreationTask {
   timeStarted?: string
   timeFinished?: string
   progress?: number
-  errorMessage?: string
+  errorMessage?: FailureReason
+  engine?: TorrentCreationEngine
+  phase?: TorrentCreationPhase
+  warning?: string
+  artifacts?: TorrentCreationArtifact[]
 }
 
 export interface TorrentCreationTaskResponse {

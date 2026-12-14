@@ -1798,6 +1798,26 @@ func (h *TorrentsHandler) GetActiveTrackers(w http.ResponseWriter, r *http.Reque
 	RespondJSON(w, r, http.StatusOK, trackers)
 }
 
+func (h *TorrentsHandler) GetActiveTrackerURLs(w http.ResponseWriter, r *http.Request) {
+	instanceID, err := strconv.Atoi(chi.URLParam(r, "instanceID"))
+	if err != nil {
+		RespondError(w, http.StatusBadRequest, "Invalid instance ID")
+		return
+	}
+
+	trackers, err := h.syncManager.GetActiveTrackerURLs(r.Context(), instanceID, r.URL.Query().Get("refresh") == "true")
+	if err != nil {
+		if respondIfInstanceDisabled(w, err, instanceID, "torrents:getActiveTrackerURLs") {
+			return
+		}
+		log.Error().Err(err).Int("instanceID", instanceID).Msg("Failed to get active tracker URLs")
+		RespondError(w, http.StatusInternalServerError, "Failed to get active tracker URLs")
+		return
+	}
+
+	RespondJSON(w, r, http.StatusOK, trackers)
+}
+
 func (h *TorrentsHandler) CreateTags(w http.ResponseWriter, r *http.Request) {
 	instanceID, err := strconv.Atoi(chi.URLParam(r, "instanceID"))
 	if err != nil {
@@ -2493,7 +2513,7 @@ func (h *TorrentsHandler) CreateTorrent(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	var req qbt.TorrentCreationParams
+	var req qbittorrent.CreatorParams
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		RespondError(w, http.StatusBadRequest, "Invalid request body")
 		return
@@ -2508,7 +2528,7 @@ func (h *TorrentsHandler) CreateTorrent(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	resp, err := h.syncManager.CreateTorrent(r.Context(), instanceID, req)
+	resp, err := h.syncManager.CreateTorrent(r.Context(), instanceID, req, middleware.InstanceAccess(r))
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, "torrents:create") {
 			return
@@ -2518,10 +2538,14 @@ func (h *TorrentsHandler) CreateTorrent(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		if errors.Is(err, qbt.ErrUnsupportedVersion) {
-			RespondError(w, http.StatusBadRequest, "Torrent creation requires qBittorrent v5.0.0 or later. Please upgrade your qBittorrent instance.")
+			RespondError(w, http.StatusBadRequest, "Set sourceHost to qui and use a source path on the qui host with v1 format and no alignment options, or upgrade qBittorrent to use its creator.")
 			return
 		}
-		log.Error().Err(err).Int("instanceID", instanceID).Msg("Failed to create torrent")
+		if errors.Is(err, qbittorrent.ErrInvalidCreatorParams) {
+			RespondError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		log.Error().Str("error", redact.StripURLs(err.Error())).Int("instanceID", instanceID).Msg("Failed to create torrent")
 		RespondError(w, http.StatusInternalServerError, "Failed to create torrent")
 		return
 	}
@@ -2538,7 +2562,7 @@ func (h *TorrentsHandler) GetTorrentCreationStatus(w http.ResponseWriter, r *htt
 
 	taskID := r.URL.Query().Get("taskID")
 
-	tasks, err := h.syncManager.GetTorrentCreationStatus(r.Context(), instanceID, taskID)
+	tasks, err := h.syncManager.GetTorrentCreationStatus(r.Context(), instanceID, taskID, r.URL.Query().Get("engine"))
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, "torrents:getCreationStatus") {
 			return
@@ -2551,7 +2575,7 @@ func (h *TorrentsHandler) GetTorrentCreationStatus(w http.ResponseWriter, r *htt
 			RespondError(w, http.StatusBadRequest, "Torrent creation requires qBittorrent v5.0.0 or later. Please upgrade your qBittorrent instance.")
 			return
 		}
-		log.Error().Err(err).Int("instanceID", instanceID).Msg("Failed to get torrent creation status")
+		log.Error().Str("error", redact.StripURLs(err.Error())).Int("instanceID", instanceID).Msg("Failed to get torrent creation status")
 		RespondError(w, http.StatusInternalServerError, "Failed to get torrent creation status")
 		return
 	}
@@ -2583,7 +2607,15 @@ func (h *TorrentsHandler) DownloadTorrentCreationFile(w http.ResponseWriter, r *
 		return
 	}
 
-	data, err := h.syncManager.GetTorrentCreationFile(r.Context(), instanceID, taskID)
+	artifact := -1
+	if value := r.URL.Query().Get("artifact"); value != "" {
+		artifact, err = strconv.Atoi(value)
+		if err != nil || artifact < 0 {
+			RespondError(w, http.StatusBadRequest, "Invalid artifact index")
+			return
+		}
+	}
+	data, err := h.syncManager.GetTorrentCreationFile(r.Context(), instanceID, taskID, artifact)
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, "torrents:downloadCreationFile") {
 			return
@@ -2596,6 +2628,10 @@ func (h *TorrentsHandler) DownloadTorrentCreationFile(w http.ResponseWriter, r *
 			RespondError(w, http.StatusConflict, "Torrent creation is still in progress")
 			return
 		}
+		if errors.Is(err, qbittorrent.ErrInvalidCreatorParams) {
+			RespondError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		if errors.Is(err, qbt.ErrTorrentCreationFailed) {
 			RespondError(w, http.StatusConflict, "Torrent creation failed")
 			return
@@ -2604,13 +2640,17 @@ func (h *TorrentsHandler) DownloadTorrentCreationFile(w http.ResponseWriter, r *
 			RespondError(w, http.StatusBadRequest, "Torrent creation requires qBittorrent v5.0.0 or later. Please upgrade your qBittorrent instance.")
 			return
 		}
-		log.Error().Err(err).Int("instanceID", instanceID).Str("taskID", taskID).Msg("Failed to download torrent file")
+		log.Error().Str("error", redact.StripURLs(err.Error())).Int("instanceID", instanceID).Msg("Failed to download torrent file")
 		RespondError(w, http.StatusInternalServerError, "Failed to download torrent file")
 		return
 	}
 
 	filename := taskID + ".torrent"
+	if artifact >= 0 {
+		filename = fmt.Sprintf("%s-%d.torrent", taskID, artifact+1)
+	}
 	w.Header().Set("Content-Type", "application/x-bittorrent")
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -2643,11 +2683,15 @@ func (h *TorrentsHandler) DeleteTorrentCreationTask(w http.ResponseWriter, r *ht
 			RespondError(w, http.StatusNotFound, "Torrent creation task not found")
 			return
 		}
+		if errors.Is(err, qbittorrent.ErrCreatorActive) {
+			RespondError(w, http.StatusConflict, err.Error())
+			return
+		}
 		if errors.Is(err, qbt.ErrUnsupportedVersion) {
 			RespondError(w, http.StatusBadRequest, "Torrent creation requires qBittorrent v5.0.0 or later. Please upgrade your qBittorrent instance.")
 			return
 		}
-		log.Error().Err(err).Int("instanceID", instanceID).Str("taskID", taskID).Msg("Failed to delete torrent creation task")
+		log.Error().Str("error", redact.StripURLs(err.Error())).Int("instanceID", instanceID).Msg("Failed to delete torrent creation task")
 		RespondError(w, http.StatusInternalServerError, "Failed to delete torrent creation task")
 		return
 	}

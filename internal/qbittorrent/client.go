@@ -52,6 +52,7 @@ type peerSyncEntry struct {
 type Client struct {
 	api                  *qbt.Client
 	instanceID           int
+	endpoint             string
 	version              *semver.Version
 	lastHealthCheck      time.Time
 	isHealthy            bool
@@ -135,6 +136,7 @@ func newClient(ctx context.Context, instanceID int, instanceHost, username, pass
 	client := &Client{
 		api:             qbtClient,
 		instanceID:      instanceID,
+		endpoint:        instanceHost,
 		lastHealthCheck: time.Now(),
 		isHealthy:       true,
 		optimisticUpdates: ttlcache.New[string, *OptimisticTorrentUpdate](

@@ -47,7 +47,7 @@ beforeEach(() => {
     http.get("*/api/system-notices", () => HttpResponse.json([])),
     http.get("*/api/version/whats-new", () => HttpResponse.json({ ...running, prompt: true })),
     http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "Main", host: "http://main.test", isActive: true, connected: true }])),
-    http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentCreation: true })),
+    http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentCreation: false })),
     http.get("*/api/license/licensed", () => HttpResponse.json({ hasPremiumAccess: false })),
     http.get("*/api/themes", () => HttpResponse.json([])),
     http.get("*/api/themes/custom", () => HttpResponse.json([]))
@@ -66,7 +66,11 @@ function RouteSwitchControls() {
 }
 
 function Shell({ children }: { children: ReactNode }) {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  const [client] = useState(() => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient.setQueryData(["instance-capabilities", 1], { supportsTorrentCreation: false })
+    return queryClient
+  })
   return (
     <QueryClientProvider client={client}>
       <TooltipProvider>
@@ -176,6 +180,8 @@ it.each([
   const banner = await screen.findByRole("banner")
   await screen.findByRole("status")
   expect(within(banner).queryByRole("button", { name: "Add torrent" }) !== null).toBe(toolbar)
+  expect(within(banner).queryByRole("button", { name: "Create torrent" }) !== null).toBe(toolbar)
+  expect(within(banner).queryByRole("button", { name: "Torrent creation tasks" }) !== null).toBe(toolbar)
   expect(within(banner).queryByPlaceholderText("Search name, category, tag…") !== null).toBe(toolbar)
   expect(within(banner).queryByRole("button", { name: /Search pages/i }) === null).toBe(toolbar)
 })

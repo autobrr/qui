@@ -29,6 +29,7 @@ import { useTorrentListNarrowing, type Narrowing } from "@/hooks/useTorrentListN
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { instanceTrackersQueryOptions } from "@/hooks/useInstanceTrackers"
+import { isDemo } from "@/lib/demo"
 import { prefetchTorrentDetails } from "@/hooks/useTorrentDetailTab"
 import { useQueryClient } from "@tanstack/react-query"
 import type { BulkActionId } from "@/lib/bulk-actions"
@@ -934,7 +935,7 @@ export function TorrentCardsMobile({
     capabilitySupport: capabilities?.supportsTrackerHealth,
     responseSupport: trackerHealthSupported,
   })
-  const supportsTorrentCreation = isAllInstancesView ? false : (capabilities?.supportsTorrentCreation ?? true)
+  const supportsTorrentCreation = !isAllInstancesView && !isDemo
   const instanceSubcategoriesEnabled = useSubcategoriesEnabled(instanceId, capabilities, subcategoriesFromData)
   const allowSubcategories = isAllInstancesView? Boolean(subcategoriesFromData): instanceSubcategoriesEnabled
 

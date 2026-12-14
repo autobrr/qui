@@ -13,6 +13,8 @@ import (
 
 type ActiveTrackers map[string]string
 
+type ActiveTrackerURLs map[string][]string
+
 var (
 	torrentPlain = []string{"Category", "Comment", "CreatedBy", "ContentPath", "DownloadPath", "Hash", "InfohashV1", "InfohashV2", "Name", "SavePath", "ShareLimitAction", "ShareLimitsMode", "Tags"}
 	rowPlain     = slices.Concat(torrentPlain, []string{"QuiHelper", "CopyGroup.ID", "CopyGroup.FirstSorted.Hash"})
@@ -47,6 +49,12 @@ var (
 		return task
 	}, "TaskID", "SourcePath", "TorrentFilePath", "Comment", "Source", "TimeAdded", "TimeStarted", "TimeFinished", "ErrorMessage")
 
+	creatorTaskShape = secrets.NewShape(secrets.TrackerPasskey, func(task CreatorTask) CreatorTask {
+		task.TorrentCreationTask = creationTaskShape.Hidden(secrets.Audience{}, task.TorrentCreationTask)
+		return task
+	}, "TaskID", "SourcePath", "TorrentFilePath", "Comment", "Source", "TimeAdded", "TimeStarted", "TimeFinished",
+		"ErrorMessage", "Engine", "Phase", "Warning", "Artifacts.TrackerHosts", "Artifacts.FilePath")
+
 	activeTrackersShape = secrets.NewShape(secrets.TrackerPasskey, func(trackers ActiveTrackers) ActiveTrackers {
 		if trackers == nil {
 			return nil
@@ -54,6 +62,24 @@ var (
 		hidden := make(ActiveTrackers, len(trackers))
 		for domain, announceURL := range trackers {
 			hidden[domain] = secrets.Origin(announceURL)
+		}
+		return hidden
+	})
+
+	activeTrackerURLsShape = secrets.NewShape(secrets.TrackerPasskey, func(trackers ActiveTrackerURLs) ActiveTrackerURLs {
+		if trackers == nil {
+			return nil
+		}
+		hidden := make(ActiveTrackerURLs, len(trackers))
+		for domain, urls := range trackers {
+			redacted := make([]string, 0, len(urls))
+			for _, announceURL := range urls {
+				if origin := secrets.Origin(announceURL); origin != "" {
+					redacted = append(redacted, origin)
+				}
+			}
+			slices.Sort(redacted)
+			hidden[domain] = slices.Compact(redacted)
 		}
 		return hidden
 	})
@@ -82,7 +108,7 @@ var (
 )
 
 func SecretShapes() []secrets.AnyShape {
-	return []secrets.AnyShape{trackersShape, webSeedShape, creationTaskShape, activeTrackersShape, torrentShape, torrentViewShape, crossInstanceTorrentViewShape, torrentResponseShape, torrentMagnetResponseShape, rssItemsShape, rssRuleShape, rssMatchingArticlesShape}
+	return []secrets.AnyShape{trackersShape, webSeedShape, creationTaskShape, creatorTaskShape, activeTrackersShape, activeTrackerURLsShape, torrentShape, torrentViewShape, crossInstanceTorrentViewShape, torrentResponseShape, torrentMagnetResponseShape, rssItemsShape, rssRuleShape, rssMatchingArticlesShape}
 }
 
 func (r *TorrentResponse) hideRowsFor(a secrets.Audience) {

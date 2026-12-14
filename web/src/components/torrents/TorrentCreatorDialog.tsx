@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
-import { useForm } from "@tanstack/react-form"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useForm, useStore } from "@tanstack/react-form"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { AlertCircle, ChevronDown, Info } from "lucide-react"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -35,20 +35,22 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
-import { useInstanceTrackers } from "@/hooks/useInstanceTrackers"
+import { instancesQuery } from "@/hooks/useInstances"
+import { instanceTrackersQueryOptions, useInstanceTrackers } from "@/hooks/useInstanceTrackers"
 import { usePathAutocomplete } from "@/hooks/usePathAutocomplete"
 import { useQBittorrentAppInfo } from "@/hooks/useQBittorrentAppInfo"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
+import { useIncognitoInput } from "@/lib/incognito/useIncognitoInput"
 import { cn } from "@/lib/utils"
-import type { TorrentCreationParams, TorrentFormat } from "@/types"
+import type { TorrentCreationParams } from "@/types"
 
 import { useTranslation } from "react-i18next"
 
-import { getPieceSizeOptions, TorrentPieceSize } from "./piece-size"
-
-function parseLines(input: string): string[] {
-  return input.split("\n").map((line) => line.trim()).filter(Boolean)
-}
+import { getPieceSizeOptions, TorrentPieceSize, type TorrentPieceSizeValue } from "./piece-size"
+import { announceHost, DEFAULT_CREATOR_VALUES, hasFilterConflict, parseCreatorLines, type TrackerDraft } from "./torrent-creator-fields"
+import { TorrentCreatorPresets } from "./TorrentCreatorPresets"
+import { TorrentCreatorTrackers } from "./TorrentCreatorTrackers"
 
 const torrentFilePathSchema = z.string().trim().refine(
   (value) => value === "" || (!value.endsWith("/") && !value.endsWith("\\"))
@@ -90,6 +92,39 @@ function PathSuggestions({ suggestions, highlightedIndex, onSelect, listRef }: P
 
 const FORM_ID = "torrent-creator-form"
 
+function matchingActiveURLs(urlsByHost: Record<string, string[]>, host: string): string[] {
+  const direct = urlsByHost[host] ?? urlsByHost[host.toLowerCase()]
+  if (direct?.length) return direct
+  const target = host.toLowerCase()
+  return Object.values(urlsByHost)
+    .flat()
+    .filter((url) => announceHost(url).toLowerCase() === target)
+}
+
+interface PieceSizeSelectProps {
+  id: string
+  label: string
+  defaultLabel: string
+  value: TorrentPieceSizeValue
+  onChange: (value: TorrentPieceSizeValue) => void
+}
+
+function PieceSizeSelect({ id, label, defaultLabel, value, onChange }: PieceSizeSelectProps) {
+  const options = getPieceSizeOptions()
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value} onValueChange={(size) => onChange(options.find((option) => option.value === size)?.value ?? TorrentPieceSize.Auto)}>
+        <SelectTrigger id={id}><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value={TorrentPieceSize.Auto}>{defaultLabel}</SelectItem>
+          {options.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
 interface TorrentCreatorDialogProps {
   instanceId: number
   open: boolean
@@ -97,29 +132,46 @@ interface TorrentCreatorDialogProps {
   onShowTasks?: () => void
 }
 
-export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTasks }: TorrentCreatorDialogProps) {
+export function TorrentCreatorDialog(props: TorrentCreatorDialogProps) {
+  return <TorrentCreatorForm key={props.instanceId} {...props} />
+}
+
+function TorrentCreatorForm({ instanceId, open, onOpenChange, onShowTasks }: TorrentCreatorDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [error, setError] = useState<string | null>(null)
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const trackerId = useRef(0)
+  const lookupSession = useRef(0)
+  const lookupRun = useRef(0)
   const queryClient = useQueryClient()
 
   const { versionInfo } = useQBittorrentAppInfo(instanceId)
-  const supportsFormatSelection = versionInfo.isLibtorrent2 !== false
   const libtorrentVersionLabel = versionInfo.libtorrentMajorVersion? `libtorrent ${versionInfo.libtorrentMajorVersion}.x`: "libtorrent 1.x"
 
-  const { data: activeTrackers, isPending: trackersPending } = useInstanceTrackers(instanceId, { enabled: open })
+  const { data: activeTrackers, fetchStatus: trackersFetchStatus, isError: trackersError } = useInstanceTrackers(instanceId, { enabled: open, staleTimeMs: 0 })
 
   const { data: capabilities } = useInstanceCapabilities(instanceId)
-  const supportsPathAutocomplete = capabilities?.supportsPathAutocomplete ?? false
+  const hasQBittorrentCreator = !capabilities?.webAPIVersion || capabilities.supportsTorrentCreation
+  const defaultHost = hasQBittorrentCreator ? "qbittorrent" : "qui"
+  const { data: sharesFiles = false } = useQuery({
+    ...instancesQuery,
+    select: (instances) => instances.some(({ id, hasLocalFilesystemAccess }) => id === instanceId && hasLocalFilesystemAccess),
+  })
+  const supportsFormatSelection = hasQBittorrentCreator && versionInfo.isLibtorrent2 !== false
+  const newTracker = useCallback((tracker: Omit<TrackerDraft, "id">): TrackerDraft => ({
+    ...tracker,
+    id: ++trackerId.current,
+  }), [])
 
   const mutation = useMutation({
-    mutationFn: async (data: TorrentCreationParams) => {
-      return api.createTorrent(instanceId, data)
-    },
+    gcTime: 0,
+    mutationFn: (data: TorrentCreationParams) => api.createTorrent(instanceId, data),
     onSuccess: () => {
       setError(null)
       onOpenChange(false)
       form.reset()
+      mutation.reset()
       queryClient.invalidateQueries({ queryKey: ["torrent-creation-tasks", instanceId] })
       queryClient.invalidateQueries({ queryKey: ["active-task-count", instanceId] })
       toast.success(t("creatorDialog.toast.taskQueued"), onShowTasks ? { action: { label: t("creatorDialog.toast.viewTasks"), onClick: onShowTasks } } : undefined)
@@ -127,44 +179,64 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTas
     onError: (err: Error) => {
       setError(err.message)
       toast.error(err.message || t("creatorDialog.toast.taskFailed"))
+      mutation.reset()
     },
   })
 
   const form = useForm({
-    defaultValues: {
-      sourcePath: "",
-      private: true,
-      trackers: "",
-      comment: "",
-      source: "",
-      startSeeding: true,
-      format: "v1" as TorrentFormat,
-      pieceSize: "",
-      torrentFilePath: "",
-      urlSeeds: "",
-    },
+    defaultValues: DEFAULT_CREATOR_VALUES,
     onSubmit: async ({ value }) => {
       setError(null)
 
-      const trackers = parseLines(value.trackers)
-      const urlSeeds = parseLines(value.urlSeeds)
+      if (hasFilterConflict(value)) {
+        setAdvancedOpen(true)
+        return
+      }
+      if (value.trackers.some((tracker) => tracker.lookupStatus === "loading")) return
+      const trackerTargets = value.trackers.map(({ announceURL, source }) => ({ announceURL: announceURL.trim(), source }))
+      if (trackerTargets.some(({ announceURL }) => !announceURL)) {
+        setError(t("creatorDialog.missingAnnounce"))
+        return
+      }
+      const format = supportsFormatSelection ? value.format : "v1"
 
       const params: TorrentCreationParams = {
         sourcePath: value.sourcePath,
+        sourceHost: sharesFiles ? (hasQBittorrentCreator ? undefined : "qui") : value.sourceHost ?? defaultHost,
         private: value.private,
-        trackers: trackers.length > 0 ? trackers : undefined,
+        trackerTargets: trackerTargets.length ? trackerTargets : undefined,
+        trackerMode: trackerTargets.length > 1 ? value.trackerMode : undefined,
         comment: value.comment || undefined,
         source: value.source || undefined,
         startSeeding: value.startSeeding,
-        format: supportsFormatSelection ? value.format : "v1",
-        pieceSize: value.pieceSize ? parseInt(value.pieceSize) : undefined,
+        format,
+        pieceSize: Number(value.pieceSize) || undefined,
         torrentFilePath: value.torrentFilePath || undefined,
-        urlSeeds: urlSeeds.length > 0 ? urlSeeds : undefined,
+        urlSeeds: parseCreatorLines(value.urlSeeds),
+        forceNewHash: value.forceNewHash || undefined,
+        includePatterns: parseCreatorLines(value.includePatterns),
+        excludePatterns: parseCreatorLines(value.excludePatterns),
+        entropy: value.entropy || undefined,
+        name: value.name.trim() || undefined,
+        noDate: value.noDate || undefined,
+        noCreator: value.noCreator || undefined,
+        maxPieceLength: Number(value.maxPieceLength) || undefined,
       }
 
       mutation.mutate(params)
     },
   })
+
+  const sourceHost = useStore(form.store, (state) => state.values.sourceHost) ?? defaultHost
+  const isDiscoveringTrackers = useStore(form.store, (state) =>
+    state.values.trackers.some((tracker) => tracker.lookupStatus === "loading")
+  )
+  const choosesHost = !sharesFiles && (hasQBittorrentCreator || sourceHost === "qbittorrent")
+  const supportsPathAutocomplete = capabilities?.supportsPathAutocomplete === true && (!choosesHost || sourceHost === "qbittorrent")
+  const supportsOutputAutocomplete = supportsPathAutocomplete && !incognito.on
+  const comment = useIncognitoInput(incognito, "comment", useStore(form.store, (state) => state.values.comment), open, (value) => form.setFieldValue("comment", value))
+  const nameOverride = useIncognitoInput(incognito, "filePath", useStore(form.store, (state) => state.values.name), open, (value) => form.setFieldValue("name", value))
+  const outputPath = useIncognitoInput(incognito, "filePath", useStore(form.store, (state) => state.values.torrentFilePath), open, (value) => form.setFieldValue("torrentFilePath", value))
 
   const setSourcePath = useCallback((path: string) => {
     form.setFieldValue("sourcePath", path)
@@ -204,11 +276,55 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTas
 
   useEffect(() => {
     if (!open) {
+      lookupSession.current += 1
       form.reset()
       setError(null)
       setAdvancedOpen(false)
     }
   }, [open, form])
+
+  const discoverActiveTrackers = useCallback((run: number) => {
+    const session = lookupSession.current
+    api.getActiveTrackerURLs(instanceId).then((urlsByHost) => {
+      queryClient.invalidateQueries({ queryKey: instanceTrackersQueryOptions(instanceId).queryKey })
+      if (session !== lookupSession.current) return
+      form.setFieldValue("trackers", (current) => current.map((row) => {
+        if (row.lookupRun !== run || !row.host) return row
+        const urls = matchingActiveURLs(urlsByHost, row.host)
+        if (urls.length === 0) {
+          return { ...row, activeURLs: undefined, lookupStatus: "empty", lookupRun: undefined }
+        }
+        return { ...row, announceURL: urls[0], activeURLs: urls, lookupStatus: undefined, lookupRun: undefined }
+      }))
+    }).catch(() => {
+      if (session !== lookupSession.current) return
+      form.setFieldValue("trackers", (current) => current.map((row) =>
+        row.lookupRun === run ? { ...row, lookupStatus: "error", lookupRun: undefined } : row
+      ))
+    })
+  }, [form, instanceId, queryClient])
+
+  const handleDiscoverHost = useCallback((host: string) => {
+    const run = ++lookupRun.current
+    form.setFieldValue("trackers", (current) => {
+      const index = current.findIndex((tracker) => tracker.host === host && !tracker.announceURL)
+      if (index >= 0) {
+        return current.map((tracker, i) => i === index
+          ? { ...tracker, useActive: true, activeURLs: undefined, lookupStatus: "loading", lookupRun: run }
+          : tracker)
+      }
+      return [...current, newTracker({ announceURL: "", host, useActive: true, lookupStatus: "loading", lookupRun: run })]
+    })
+    discoverActiveTrackers(run)
+  }, [discoverActiveTrackers, form, newTracker])
+
+  const handleRetryLookup = useCallback((id: number) => {
+    const run = ++lookupRun.current
+    form.setFieldValue("trackers", (current) => current.map((row) =>
+      row.id === id ? { ...row, lookupStatus: "loading", lookupRun: run } : row
+    ))
+    discoverActiveTrackers(run)
+  }, [discoverActiveTrackers, form])
 
   return (
     <ResponsiveDialog
@@ -233,7 +349,7 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTas
           >
             {t("creatorDialog.cancel")}
           </Button>
-          <Button type="submit" form={FORM_ID} pending={mutation.isPending}>
+          <Button type="submit" form={FORM_ID} pending={mutation.isPending} disabled={isDiscoveringTrackers}>
             {t("creatorDialog.createTorrent")}
           </Button>
         </DialogActions>
@@ -253,6 +369,53 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTas
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>{error}</AlertDescription>
           </Alert>
+        )}
+
+        <TorrentCreatorPresets
+          activeTrackers={activeTrackers}
+          getValues={() => form.state.values}
+          onApply={({ settings, trackers }) => {
+            const run = trackers.some((tracker) => tracker.useActive) ? ++lookupRun.current : undefined
+            const rows = trackers.map((tracker) => newTracker({
+              ...tracker,
+              announceURL: "",
+              lookupStatus: tracker.useActive ? "loading" : undefined,
+              lookupRun: tracker.useActive ? run : undefined,
+            }))
+            if (!supportsFormatSelection && settings.format !== "v1") {
+              toast.warning(t("creatorDialog.formatUnavailableTitle"))
+            }
+            comment.pick(settings.comment)
+            nameOverride.pick(settings.name)
+            outputPath.pick(settings.torrentFilePath)
+            form.reset({
+              ...DEFAULT_CREATOR_VALUES,
+              ...settings,
+              format: supportsFormatSelection ? settings.format : "v1",
+              sourcePath: form.getFieldValue("sourcePath"),
+              sourceHost: form.getFieldValue("sourceHost"),
+              trackers: rows,
+            }, { keepDefaultValues: true })
+            if (run !== undefined) discoverActiveTrackers(run)
+          }}
+        />
+
+        {choosesHost && (
+          <form.Field name="sourceHost">
+            {(field) => (
+              <div className="space-y-2">
+                <Label htmlFor="sourceHost">{t("creatorDialog.sourceHost")}</Label>
+                <Select value={sourceHost} onValueChange={(value) => field.handleChange(value === "qui" ? value : "qbittorrent")}>
+                  <SelectTrigger id="sourceHost" aria-describedby="source-host-help"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="qbittorrent">{t("creatorDialog.sourceHostQBittorrent")}</SelectItem>
+                    <SelectItem value="qui">{t("creatorDialog.sourceHostQui")}</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p id="source-host-help" className="text-sm text-muted-foreground">{t("creatorDialog.sourceHostHelp")}</p>
+              </div>
+            )}
+          </form.Field>
         )}
 
         <form.Field name="sourcePath">
@@ -278,6 +441,7 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTas
                 onKeyDown={supportsPathAutocomplete ? handleSourcePathKeyDown : undefined}
                 onChange={(e) => {
                   field.handleChange(e.target.value)
+                  form.setFieldValue("sourceHost", sourceHost)
                   if (supportsPathAutocomplete) {
                     handleSourcePathInputChange(e.target.value)
                   }
@@ -315,46 +479,34 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTas
 
         <form.Field name="trackers">
           {(field) => (
-            <div className="space-y-2">
-              <div className="flex items-center gap-1.5">
-                <Label htmlFor="trackers">{t("creatorDialog.trackers")}</Label>
-                <FieldHelp>
-                  <p>{t("creatorDialog.trackersSelectHelp")}</p>
-                  <p className="mt-1">{t("creatorDialog.trackersHelp")}</p>
-                </FieldHelp>
-              </div>
-              {(trackersPending || (activeTrackers && Object.keys(activeTrackers).length > 0)) && (
-                <Select
-                  value=""
-                  disabled={trackersPending}
-                  onValueChange={(trackerUrl) => {
-                    const currentTrackers = field.state.value
-                    const newTrackers = currentTrackers? `${currentTrackers}\n${trackerUrl}`: trackerUrl
-                    field.handleChange(newTrackers)
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder={t("creatorDialog.trackersSelectPlaceholder")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(activeTrackers ?? {})
-                      .sort(([domainA], [domainB]) => domainA.localeCompare(domainB))
-                      .map(([domain, url]) => (
-                        <SelectItem key={domain} value={url}>
-                          {domain}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              )}
-              <Textarea
-                id="trackers"
-                placeholder={t("creatorDialog.trackersPlaceholder")}
-                value={field.state.value}
-                onChange={(e) => field.handleChange(e.target.value)}
-                rows={4}
+            <>
+              <TorrentCreatorTrackers
+                trackers={field.state.value}
+                activeTrackers={trackersError ? undefined : activeTrackers}
+                trackersPending={trackersFetchStatus !== "idle"}
+                newTracker={newTracker}
+                onDiscoverHost={handleDiscoverHost}
+                onRetryLookup={handleRetryLookup}
+                onChange={field.handleChange}
               />
-            </div>
+              {field.state.value.length > 1 && (
+                <form.Field name="trackerMode">
+                  {(mode) => (
+                    <div className="space-y-2">
+                      <Label htmlFor="trackerMode">{t("creatorDialog.trackerMode")}</Label>
+                      <Select value={mode.state.value} onValueChange={(value) => mode.handleChange(value === "individual" ? value : "auto")}>
+                        <SelectTrigger id="trackerMode"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="auto">{t("creatorDialog.sharedWhenCompatible")}</SelectItem>
+                          <SelectItem value="individual">{t("creatorDialog.separateTorrents")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-sm text-muted-foreground">{t("creatorDialog.trackerModeHelp")}</p>
+                    </div>
+                  )}
+                </form.Field>
+              )}
+            </>
           )}
         </form.Field>
 
@@ -374,6 +526,19 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTas
           )}
         </form.Field>
 
+        <form.Field name="forceNewHash">
+          {(field) => (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="forceNewHash">{t("creatorDialog.forceNewHash")}</Label>
+                <Switch id="forceNewHash" checked={field.state.value} aria-describedby="creator-hash-help"
+                  onCheckedChange={field.handleChange} />
+              </div>
+              <p id="creator-hash-help" className="text-sm text-muted-foreground">{t("creatorDialog.forceNewHashHelp")}</p>
+            </div>
+          )}
+        </form.Field>
+
         <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
           <CollapsibleTrigger asChild>
             <button
@@ -388,14 +553,15 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTas
           </CollapsibleTrigger>
           <CollapsibleContent className="space-y-4 pt-4">
             <form.Field name="comment">
-              {(field) => (
+              {() => (
                 <div className="space-y-2">
                   <Label htmlFor="comment">{t("creatorDialog.comment")}</Label>
                   <Input
                     id="comment"
-                    placeholder={t("creatorDialog.commentPlaceholder")}
-                    value={field.state.value}
-                    onChange={(e) => field.handleChange(e.target.value)}
+                    ref={(input) => comment.clearOnDelete(input)}
+                    placeholder={comment.placeholder ?? t("creatorDialog.commentPlaceholder")}
+                    value={comment.value}
+                    onChange={(e) => comment.edit(e.target.value)}
                   />
                 </div>
               )}
@@ -422,7 +588,7 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTas
                     <Label htmlFor="format">{t("creatorDialog.torrentFormat")}</Label>
                     <Select
                       value={field.state.value}
-                      onValueChange={(value) => field.handleChange(value as TorrentFormat)}
+                      onValueChange={(value) => field.handleChange(value === "v2" || value === "hybrid" ? value : "v1")}
                     >
                       <SelectTrigger id="format">
                         <SelectValue />
@@ -440,11 +606,13 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTas
                 )}
               </form.Field>
             ) : (
-              <Alert className="bg-muted/40 text-muted-foreground">
+              <Alert>
                 <Info className="h-4 w-4" />
                 <AlertTitle>{t("creatorDialog.formatUnavailableTitle")}</AlertTitle>
                 <AlertDescription>
-                  {t("creatorDialog.formatUnavailableDescription", { version: libtorrentVersionLabel })}
+                  {hasQBittorrentCreator
+                    ? t("creatorDialog.formatUnavailableDescription", { version: libtorrentVersionLabel })
+                    : t("creatorDialog.localOnlyHelp")}
                 </AlertDescription>
               </Alert>
             )}
@@ -452,31 +620,61 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTas
             <form.Field name="pieceSize">
               {(field) => (
                 <div className="space-y-2">
-                  <Label htmlFor="pieceSize">{t("creatorDialog.pieceSize")}</Label>
-                  <Select
-                    value={field.state.value || TorrentPieceSize.Auto}
-                    onValueChange={field.handleChange}
-                  >
-                    <SelectTrigger id="pieceSize">
-                      <SelectValue placeholder={t("creatorDialog.pieceSizePlaceholder")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={TorrentPieceSize.Auto}>
-                        {t("creatorDialog.pieceSizePlaceholder")}
-                      </SelectItem>
-                      {getPieceSizeOptions().map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-sm text-muted-foreground">
-                    {t("creatorDialog.pieceSizeHelp")}
-                  </p>
+                  <PieceSizeSelect id="pieceSize" label={t("creatorDialog.pieceSize")} defaultLabel={t("creatorDialog.pieceSizePlaceholder")}
+                    value={field.state.value} onChange={field.handleChange} />
+                  <p className="text-sm text-muted-foreground">{t("creatorDialog.pieceSizeHelp")}</p>
                 </div>
               )}
             </form.Field>
+
+            <form.Field name="maxPieceLength">
+              {(field) => <PieceSizeSelect id="maxPieceLength" label={t("creatorDialog.maxPieceLength")} defaultLabel={t("creatorDialog.noPieceLimit")}
+                value={field.state.value} onChange={field.handleChange} />}
+            </form.Field>
+
+            <form.Field name="name">
+              {() => (
+                <div className="space-y-2">
+                  <Label htmlFor="creator-name">{t("creatorDialog.nameOverride")}</Label>
+                  <Input id="creator-name" ref={(input) => nameOverride.clearOnDelete(input)} placeholder={nameOverride.placeholder} value={nameOverride.value} onChange={(event) => nameOverride.edit(event.target.value)} />
+                </div>
+              )}
+            </form.Field>
+
+            <div className="space-y-2">
+              {([
+                ["includePatterns", "creatorDialog.includePatterns"],
+                ["excludePatterns", "creatorDialog.excludePatterns"],
+              ] as const).map(([name, label]) => (
+                <form.Field key={name} name={name}>
+                  {(field) => (
+                    <div className="space-y-2">
+                      <Label htmlFor={name}>{t(label)}</Label>
+                      <Textarea id={name} rows={2} value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} />
+                    </div>
+                  )}
+                </form.Field>
+              ))}
+              <p className="text-sm text-muted-foreground">{t("creatorDialog.globHelp")}</p>
+              <form.Subscribe selector={({ values }) => hasFilterConflict(values)}>
+                {(conflict) => conflict && <p className="text-sm text-destructive">{t("creatorDialog.filterConflict")}</p>}
+              </form.Subscribe>
+            </div>
+
+            {([
+              ["entropy", "creatorDialog.entropy"],
+              ["noDate", "creatorDialog.noDate"],
+              ["noCreator", "creatorDialog.noCreator"],
+            ] as const).map(([name, label]) => (
+              <form.Field key={name} name={name}>
+                {(field) => (
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor={name}>{t(label)}</Label>
+                    <Switch id={name} checked={field.state.value} onCheckedChange={field.handleChange} />
+                  </div>
+                )}
+              </form.Field>
+            ))}
 
             <form.Field
               name="torrentFilePath"
@@ -492,23 +690,23 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTas
                   <Label htmlFor="torrentFilePath">{t("creatorDialog.saveTorrentTo")}</Label>
                   <Input
                     id="torrentFilePath"
-                    ref={supportsPathAutocomplete ? torrentFilePathInputRef : undefined}
-                    placeholder={t("creatorDialog.saveTorrentToPlaceholder")}
+                    ref={supportsOutputAutocomplete ? torrentFilePathInputRef : (input) => outputPath.clearOnDelete(input, field.handleChange)}
+                    placeholder={outputPath.placeholder ?? t("creatorDialog.saveTorrentToPlaceholder")}
                     autoComplete="off"
                     spellCheck={false}
-                    value={field.state.value}
+                    value={outputPath.value}
                     aria-invalid={field.state.meta.isTouched && !!field.state.meta.errors[0]}
                     onBlur={field.handleBlur}
-                    onKeyDown={supportsPathAutocomplete ? handleTorrentFilePathKeyDown : undefined}
+                    onKeyDown={supportsOutputAutocomplete ? handleTorrentFilePathKeyDown : undefined}
                     onChange={(e) => {
-                      field.handleChange(e.target.value)
-                      if (supportsPathAutocomplete) {
+                      outputPath.edit(e.target.value, field.handleChange)
+                      if (supportsOutputAutocomplete) {
                         handleTorrentFilePathInputChange(e.target.value)
                       }
                     }}
                   />
 
-                  {supportsPathAutocomplete && showTorrentFilePathSuggestions && (
+                  {supportsOutputAutocomplete && showTorrentFilePathSuggestions && (
                     <PathSuggestions
                       suggestions={torrentFilePathSuggestions}
                       highlightedIndex={torrentFilePathHighlightedIndex}

@@ -3981,7 +3981,7 @@ paths:
       tags:
         - Torrents
       summary: Create torrent
-      description: Create a new torrent file from a source path. Requires qBittorrent v5.0.0 or later.
+      description: Create a torrent on the host that sourceHost selects. The qui host creates v1 torrents with mkbrr. The qBittorrent host uses qBittorrent's creator API, which requires qBittorrent 5.0 or later.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       requestBody:
@@ -3996,9 +3996,13 @@ paths:
                 sourcePath:
                   type: string
                   description: Path to the source file or directory
+                sourceHost:
+                  type: string
+                  enum: [qui, qbittorrent]
+                  description: Host that holds sourcePath and creates the torrent. If omitted, qui creates the torrent when the instance has local file access, qui can read the source, and the options allow it. Otherwise qBittorrent creates it.
                 torrentFilePath:
                   type: string
-                  description: Custom path for saving the torrent file
+                  description: Full filename on the creator host. Multiple local results receive numbered suffixes before the file extension.
                 private:
                   type: boolean
                   description: Create a private torrent
@@ -4014,7 +4018,7 @@ paths:
                   description: Padded file size limit
                 pieceSize:
                   type: integer
-                  description: Piece size in bytes
+                  description: Piece size in bytes. Omit for automatic selection. Local creation without trackers requires at least 32 KiB when set. For separate local torrents, automatic selection uses the fewest different piece sizes that the tracker rules allow.
                 comment:
                   type: string
                   description: Comment for the torrent
@@ -4026,6 +4030,50 @@ paths:
                   items:
                     type: string
                   description: List of tracker URLs
+                trackerTargets:
+                  type: array
+                  description: Selected trackers with optional per-site source tags. Use this field or trackers.
+                  items:
+                    type: object
+                    required: [announceURL]
+                    properties:
+                      announceURL:
+                        type: string
+                      source:
+                        type: string
+                        description: Override the global or mkbrr source tag. An empty string clears the tag.
+                trackerMode:
+                  type: string
+                  enum: [auto, individual]
+                  default: auto
+                  description: Auto shares a torrent if all trackers accept its piece length, size, and source tag.
+                forceNewHash:
+                  type: boolean
+                  default: false
+                  description: Ignore existing torrents and hash the source. By default, local v1 creation without file filters reuses piece hashes from an existing torrent with the same file layout and sizes without reading the source bytes. It skips a sidecar .torrent older than the source and a client torrent on the same files when the source mtime is more than one minute after the torrent's completion time. Edits within that one-minute window, torrents without a completion time, same-size edits that keep timestamps, and edits to a separate copy at another path still reuse hashes; set forceNewHash to true to hash the source.
+                excludePatterns:
+                  type: array
+                  description: One glob per entry. A comma is valid only inside braces. Use ? to match a comma in a filename.
+                  items:
+                    type: string
+                includePatterns:
+                  type: array
+                  description: When set, mkbrr uses this allowlist in place of excludePatterns. The same comma rule applies.
+                  items:
+                    type: string
+                entropy:
+                  type: boolean
+                  description: Generate a unique infohash for each torrent.
+                name:
+                  type: string
+                  description: Override the torrent name for local creation. When a single-file torrent has a different name from the source filename, qui keeps the result for download and skips adding it to qBittorrent.
+                noDate:
+                  type: boolean
+                noCreator:
+                  type: boolean
+                maxPieceLength:
+                  type: integer
+                  description: Maximum piece length in bytes. Local creation without trackers requires at least 32 KiB when set.
                 urlSeeds:
                   type: array
                   items:
@@ -4033,7 +4081,8 @@ paths:
                   description: List of URL seeds
                 startSeeding:
                   type: boolean
-                  description: Start seeding after creation
+                  default: true
+                  description: Start seeding after creation. File filters require local v1 creation when seeding is enabled.
       responses:
         '201':
           description: Torrent creation task created successfully
@@ -4068,6 +4117,12 @@ paths:
           schema:
             type: string
           description: Optional task ID to filter by
+        - name: engine
+          in: query
+          schema:
+            type: string
+            enum: [mkbrr, qbittorrent]
+          description: Return tasks from one engine. Local mkbrr tasks stay available when qBittorrent cannot be reached.
       responses:
         '200':
           description: List of torrent creation tasks
@@ -4094,6 +4149,7 @@ paths:
                       type: string
                     timeAdded:
                       type: string
+                      description: RFC3339 time in UTC. Older qBittorrent versions send their local time without a zone, such as "Mon Sep 7 08:00:00 2026", which is returned unchanged for tasks that qui did not submit since it started.
                     timeStarted:
                       type: string
                     timeFinished:
@@ -4102,10 +4158,43 @@ paths:
                       type: number
                     errorMessage:
                       type: string
+                    engine:
+                      type: string
+                      enum: [mkbrr, qbittorrent]
+                    phase:
+                      type: string
+                      enum: [scanning, matching, planning, hashing, finishing]
+                      description: Current step of a running mkbrr task. Progress counts the hashing step only. Reused piece hashes skip that step.
+                    warning:
+                      type: string
+                      description: Ignored options or errors saving or adding a completed local torrent.
+                    artifacts:
+                      type: array
+                      description: Downloadable results for a finished mkbrr task.
+                      items:
+                        type: object
+                        properties:
+                          index:
+                            type: integer
+                            minimum: 0
+                          trackerHosts:
+                            type: array
+                            items:
+                              type: string
+                          pieceSize:
+                            type: integer
+                          reused:
+                            type: boolean
+                            description: Piece hashes came from an existing torrent. They were not checked against the source bytes.
+                          filePath:
+                            type: string
+                            description: Path to the result when saved on the qui host.
         '400':
           description: Invalid request or unsupported qBittorrent version
         '404':
           description: Torrent creation task not found
+        '500':
+          description: qBittorrent status could not be retrieved
 
   /api/instances/{instanceID}/torrent-creator/count:
     get:
@@ -4134,7 +4223,7 @@ paths:
       tags:
         - Torrents
       summary: Delete torrent creation task
-      description: Delete a torrent creation task
+      description: Delete a torrent creation task. Local tasks can be deleted after they finish or fail.
       parameters:
         - $ref: '#/components/parameters/instanceID'
         - name: taskID
@@ -4150,6 +4239,8 @@ paths:
           description: Invalid request or unsupported qBittorrent version
         '404':
           description: Torrent creation task not found
+        '409':
+          description: Local torrent creation is still in progress
 
   /api/instances/{instanceID}/torrent-creator/{taskID}/file:
     get:
@@ -4165,6 +4256,12 @@ paths:
           schema:
             type: string
           description: Task ID of the completed torrent
+        - name: artifact
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+          description: Zero-based artifact index. Required for a local task with multiple results.
       responses:
         '200':
           description: Torrent file downloaded successfully
@@ -4346,7 +4443,7 @@ paths:
       tags:
         - Trackers
       summary: List active trackers
-      description: Get active tracker domains and representative tracker URLs for an instance. A key without write access to torrents gets each URL as its scheme and host.
+      description: Get active tracker domains and their tracker URL for an instance. The URL is empty when a domain has more than one active URL. A key without write access to torrents gets each URL as its scheme and host.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       responses:
@@ -4362,6 +4459,35 @@ paths:
           description: Invalid instance ID
         '500':
           description: Failed to get active trackers
+
+  /api/instances/{instanceID}/trackers/urls:
+    get:
+      tags:
+        - Trackers
+      summary: List active tracker URLs by domain
+      description: Get active tracker domains and their sorted unique announce URLs for an instance. A key without write access to torrents gets each URL reduced to its scheme and host with duplicates removed.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+        - in: query
+          name: refresh
+          schema:
+            type: boolean
+          description: Wait for a new sync with qBittorrent instead of serving the last one. The request fails if the sync fails.
+      responses:
+        '200':
+          description: Active tracker domains mapped to sorted unique tracker URLs
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+        '400':
+          description: Invalid instance ID
+        '500':
+          description: Failed to get active tracker URLs
 
   /api/instances/{instanceID}/transfer-history:
     get:
