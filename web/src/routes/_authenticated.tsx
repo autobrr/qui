@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { StandaloneRouteError } from "@/components/layout/RouteError"
 import { AuthLayout } from "@/layouts/AuthLayout"
 import { isDemo } from "@/lib/demo"
 import { InShellNotFound } from "@/pages/NotFound"
@@ -17,6 +16,5 @@ export const Route = createFileRoute("/_authenticated")({
     }
   },
   component: AuthLayout,
-  errorComponent: StandaloneRouteError,
   notFoundComponent: InShellNotFound,
 })

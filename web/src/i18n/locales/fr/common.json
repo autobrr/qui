@@ -228,6 +228,7 @@
       "unavailable": "brrbin ne peut pas recevoir de rapports pour le moment. Réessayez plus tard.",
       "secretFound": "qui n'a pas envoyé ce rapport, car un secret y restait après le retrait des clés. C'est un bug de qui.",
       "reportsOff": "Les rapports de problème sont désactivés. Activez-les dans <settings>Paramètres → Application</settings>.",
+      "openFailed": "Impossible d’ouvrir les rapports de problèmes. Rechargez la page et réessayez.",
       "sendFailed": "Impossible d'envoyer le rapport : {{message}}"
     },
     "sentReports": {

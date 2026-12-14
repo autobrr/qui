@@ -228,6 +228,7 @@
       "unavailable": "brrbin kann gerade keine Meldungen annehmen. Versuche es später erneut.",
       "secretFound": "qui hat diese Meldung nicht gesendet, weil nach dem Entfernen der Schlüssel noch ein Geheimnis darin stand. Das ist ein Fehler in qui.",
       "reportsOff": "Problemmeldungen sind aus. Schalte sie unter <settings>Einstellungen → Anwendung</settings> ein.",
+      "openFailed": "Problemmeldungen konnten nicht geöffnet werden. Lade die Seite neu und versuche es noch einmal.",
       "sendFailed": "Die Meldung konnte nicht gesendet werden: {{message}}"
     },
     "sentReports": {

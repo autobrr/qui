@@ -90,8 +90,13 @@ function captureConsole(method: "error" | "warn") {
   const original = console[method]
   const capture = (...args: unknown[]) => {
     original.apply(console, args)
-    const message = browserErrorText(args[0])
-    const detail = typeof args[0] === "string" && typeof args[1] === "object" ? browserErrorText(args[1]) : ""
+    const message = typeof args[0] === "string" ? browserErrorText(args[0]) : ""
+    let detail = ""
+    for (const arg of args) {
+      if (typeof arg !== "object") continue
+      detail = browserErrorText(arg)
+      if (detail) break
+    }
     record(method === "error" ? "console.error" : "console.warn", [message, detail].filter(Boolean).join("\n"))
   }
   Reflect.set(console, method, capture)

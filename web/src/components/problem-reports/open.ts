@@ -49,7 +49,10 @@ export function closeProblemReport() {
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  return () => listeners.delete(listener)
+  return () => {
+    listeners.delete(listener)
+    if (state.open && listeners.size === 0) closeProblemReport()
+  }
 }
 
 export function readProblemReportOpenState(): ProblemReportOpenState {

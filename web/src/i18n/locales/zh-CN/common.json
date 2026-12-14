@@ -221,6 +221,7 @@
       "unavailable": "brrbin 现在无法接收报告。请稍后再试。",
       "secretFound": "qui 没有发送此报告，因为移除密钥后其中仍有机密信息。这是 qui 的错误。",
       "reportsOff": "问题报告已关闭。请在<settings>设置 → 应用</settings>中开启。",
+      "openFailed": "无法打开问题报告。请重新加载页面后重试。",
       "sendFailed": "无法发送报告：{{message}}"
     },
     "sentReports": {

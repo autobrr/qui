@@ -228,6 +228,7 @@
       "unavailable": "brrbin no pot rebre informes ara mateix. Torna-ho a provar més tard.",
       "secretFound": "qui no ha enviat aquest informe, perquè encara hi quedava un secret després que qui eliminés les claus. És un error de qui.",
       "reportsOff": "Els informes de problemes estan desactivats. Activa'ls a <settings>Configuració → Aplicació</settings>.",
+      "openFailed": "No s'han pogut obrir els informes de problemes. Torna a carregar la pàgina i torna-ho a provar.",
       "sendFailed": "No s'ha pogut enviar l'informe: {{message}}"
     },
     "sentReports": {

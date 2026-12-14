@@ -228,6 +228,7 @@
       "unavailable": "O brrbin não pode receber relatos agora. Tente de novo mais tarde.",
       "secretFound": "O qui não enviou este relato, porque ainda havia um segredo nele depois que o qui removeu as chaves. Isso é um bug do qui.",
       "reportsOff": "Os relatos de problemas estão desativados. Ative-os em <settings>Configurações → Aplicativo</settings>.",
+      "openFailed": "Não foi possível abrir os relatos de problemas. Recarregue a página e tente novamente.",
       "sendFailed": "Não foi possível enviar o relato: {{message}}"
     },
     "sentReports": {

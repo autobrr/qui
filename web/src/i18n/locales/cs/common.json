@@ -239,6 +239,7 @@
       "unavailable": "brrbin teď nemůže přijímat hlášení. Zkuste to později.",
       "secretFound": "qui toto hlášení neodeslal, protože v něm po odstranění klíčů zůstal tajný údaj. Jde o chybu v qui.",
       "reportsOff": "Hlášení problémů jsou vypnutá. Zapněte je v <settings>Nastavení → Aplikace</settings>.",
+      "openFailed": "Hlášení problémů se nepodařilo otevřít. Načtěte stránku znovu a opakujte akci.",
       "sendFailed": "Hlášení se nepodařilo odeslat: {{message}}"
     },
     "sentReports": {

@@ -5,7 +5,6 @@
 
 import { createRootRouteWithContext, redirect } from "@tanstack/react-router"
 import type { RouterContext } from "@/lib/query-client"
-import { StandaloneRouteError } from "@/components/layout/RouteError"
 import { RootLayout } from "@/layouts/RootLayout"
 import { ShellNotFound } from "@/pages/NotFound"
 
@@ -17,6 +16,5 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     }
   },
   component: RootLayout,
-  errorComponent: StandaloneRouteError,
   notFoundComponent: ShellNotFound,
 })

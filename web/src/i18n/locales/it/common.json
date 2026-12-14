@@ -228,6 +228,7 @@
       "unavailable": "brrbin non può ricevere segnalazioni in questo momento. Riprova più tardi.",
       "secretFound": "qui non ha inviato questa segnalazione, perché dopo la rimozione delle chiavi conteneva ancora un segreto. È un bug di qui.",
       "reportsOff": "Le segnalazioni di problemi sono disattivate. Attivale in <settings>Impostazioni → Applicazione</settings>.",
+      "openFailed": "Impossibile aprire le segnalazioni di problemi. Ricarica la pagina e riprova.",
       "sendFailed": "Impossibile inviare la segnalazione: {{message}}"
     },
     "sentReports": {

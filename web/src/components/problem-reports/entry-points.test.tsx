@@ -11,8 +11,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { _resetFeatureNoticesForTests, seenKey } from "@/components/feature-notice/due-notice"
 import { FEATURE_NOTICES } from "@/components/feature-notice/notices"
-import { RouteError, StandaloneRouteError } from "@/components/layout/RouteError"
+import { RouteError } from "@/components/layout/RouteError"
 import { _resetProblemReportDraftForTests } from "@/components/problem-reports/draft"
+import { ProblemReportHost } from "@/components/problem-reports/LazyProblemReportDialogRoot"
 import { closeProblemReport, openProblemReport, readProblemReportOpenState } from "@/components/problem-reports/open"
 import { ProblemReportDialogRoot, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
 import { hasSentProblemReport } from "@/components/problem-reports/report-sent"
@@ -25,6 +26,7 @@ import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import "@/i18n"
 import { recentBrowserErrors } from "@/lib/browser-errors"
 import { _resetClientSettingsForTests, applyServerSettings, readRaw, seedAndMarkReady } from "@/lib/client-settings"
+import { authUserQueryKey } from "@/lib/query-client"
 import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
 import type { ApplicationInfo, ProblemReportFacts, ProblemReportPayload, ProblemReportSubject, SystemNotice } from "@/types"
@@ -160,15 +162,36 @@ afterEach(() => {
 })
 
 describe("Problem report entry points", () => {
-  it("can open the report when the layout that normally hosts it failed", async () => {
+  it("keeps the warnings leading up to a layout failure until sign-out", async () => {
     serve(on)
     loadClientSettings()
-    mount(<StandaloneRouteError error={new Error("Navigation failed")} reset={() => {}} />)
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const client = newQueryClient()
+    client.setQueryData(authUserQueryKey, { username: "test" })
+    const wrap = (node: ReactNode) => (
+      <QueryClientProvider client={client}>
+        <TooltipProvider><ProblemReportHost>{node}</ProblemReportHost></TooltipProvider>
+      </QueryClientProvider>
+    )
+    const view = render(wrap(<main />))
+    try {
+      await waitFor(() => expect(console.warn).not.toBe(warn))
+      console.warn("Navigation slow")
+      view.rerender(wrap(<RouteError error={new Error("Navigation failed")} reset={() => {}} />))
+      fireEvent.click(await screen.findByRole("button", { name: "Report a problem…" }))
 
-    fireEvent.click(await screen.findByRole("button", { name: "Report a problem…" }))
-
-    const dialog = within(await screen.findByRole("dialog"))
-    expect(dialog.getByText(/Navigation failed/)).not.toBeNull()
+      const dialog = within(await screen.findByRole("dialog"))
+      expect(dialog.getByText(/Navigation failed/)).not.toBeNull()
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Recent browser warnings and errors" }))
+      expect(dialog.getByText(/Navigation slow/)).not.toBeNull()
+      act(() => { client.setQueryData(authUserQueryKey, null) })
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+      expect(recentBrowserErrors()).toEqual([])
+      expect(readProblemReportOpenState().open).toBe(false)
+    } finally {
+      view.unmount()
+      warn.mockRestore()
+    }
   })
 
   it.each([true, false])("shows the page error and sends it only when included (wide: %s)", async (wide) => {

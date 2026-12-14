@@ -221,6 +221,7 @@
       "unavailable": "brrbin이 지금은 신고를 받을 수 없습니다. 나중에 다시 시도하세요.",
       "secretFound": "qui가 키를 제거한 뒤에도 비밀 값이 남아 있어 이 신고를 보내지 않았습니다. qui의 버그입니다.",
       "reportsOff": "문제 신고가 꺼져 있습니다. <settings>설정 → 애플리케이션</settings>에서 켜세요.",
+      "openFailed": "문제 신고를 열 수 없습니다. 페이지를 새로고침한 후 다시 시도하세요.",
       "sendFailed": "신고를 보내지 못했습니다: {{message}}"
     },
     "sentReports": {

@@ -4,7 +4,6 @@
  */
 
 import { Page } from "@/components/layout/Page"
-import { LazyProblemReportDialogRoot } from "@/components/problem-reports/LazyProblemReportDialogRoot"
 import { openProblemReport } from "@/components/problem-reports/open"
 import { Button } from "@/components/ui/button"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
@@ -13,15 +12,6 @@ import { useBuildRepairInProgress } from "@/pwa"
 import type { ErrorComponentProps } from "@tanstack/react-router"
 import { MessageSquareWarning, RotateCw } from "lucide-react"
 import { useTranslation } from "react-i18next"
-
-export function StandaloneRouteError(props: ErrorComponentProps) {
-  return (
-    <>
-      <RouteError {...props} />
-      <LazyProblemReportDialogRoot />
-    </>
-  )
-}
 
 export function RouteError({ error }: ErrorComponentProps) {
   const { t } = useTranslation("common")

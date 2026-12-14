@@ -42,12 +42,18 @@ describe("Browser errors in a Problem report", () => {
       const error = new Error("Unexpected end of input")
       const data = { private: "private details" }
       console.error("Could not parse", error, "private text", data)
+      const later = new Error("Storage blocked")
+      later.stack = "    at remove (https://example.invalid/client.js:3:7)"
+      console.error("Failed to clear legacy state key:", "private key", later)
+      console.warn(data, "private key", null, later)
       console.warn("Request failed https://example.invalid/path?secret=private", data)
       console.warn(data)
       expect(logError).toHaveBeenCalledWith("Could not parse", error, "private text", data)
       expect(warn).toHaveBeenCalledWith(data)
       expect(recentBrowserErrors()).toMatchObject([
         { source: "console.warn", message: "Request failed [URL]" },
+        { source: "console.warn", message: "Storage blocked\n  at remove client.js:3:7" },
+        { source: "console.error", message: "Failed to clear legacy state key:\nStorage blocked\n  at remove client.js:3:7" },
         { source: "console.error", message: expect.stringContaining("Unexpected end of input") },
       ])
       expect(JSON.stringify(recentBrowserErrors())).not.toContain("private")

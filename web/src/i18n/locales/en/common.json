@@ -228,6 +228,7 @@
       "unavailable": "brrbin cannot take reports right now. Try again later.",
       "secretFound": "qui did not send this report, because a secret was still in it after qui removed keys. This is a bug in qui.",
       "reportsOff": "Problem reports are off. Turn them on in <settings>Settings → Application</settings>.",
+      "openFailed": "Could not open Problem reports. Reload the page and try again.",
       "sendFailed": "Could not send the report: {{message}}"
     },
     "sentReports": {

@@ -221,6 +221,7 @@
       "unavailable": "brrbin 現在無法接收回報。請稍後再試。",
       "secretFound": "qui 沒有傳送此回報，因為移除金鑰後其中仍有機密資訊。這是 qui 的錯誤。",
       "reportsOff": "問題回報已關閉。請在<settings>設定 → 應用</settings>中開啟。",
+      "openFailed": "無法開啟問題回報。請重新載入頁面後再試一次。",
       "sendFailed": "無法傳送回報：{{message}}"
     },
     "sentReports": {
