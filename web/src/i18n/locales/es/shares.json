@@ -1,0 +1,122 @@
+{
+  "options": {
+    "days": "Días hasta que termina una Compartición",
+    "daysInvalid": "Introduce un número entero de días, 1 o más.",
+    "endAtFirstDownload": "Terminar con la primera descarga completa",
+    "endAtFirstDownloadDescription": "La Compartición termina en cuanto un cliente tiene todos los archivos.",
+    "firstDownloaderOnly": "Solo el primero que descarga",
+    "firstDownloaderOnlyDescription": "Activado: solo la primera dirección que descarga recibe la tuya, así que dos clientes detrás de ella la reciben ambos. Desactivado: los destinatarios también reciben las direcciones de los demás y pueden descargar entre sí.",
+    "firstDownloaderOnlyUnavailable": "No disponible con un tracker externo: qui no ve ningún anuncio."
+  },
+  "settings": {
+    "title": "Comparticiones",
+    "description": "Una Compartición da los archivos de un torrent a alguien cuyo cliente no gestiona qui. El tracker de Comparticiones permite que su cliente encuentre el tuyo.",
+    "loadFailed": "No se pudieron cargar los ajustes de Comparticiones",
+    "save": "Guardar",
+    "saved": "Ajustes de Comparticiones guardados",
+    "saveFailed": "No se pudieron guardar los ajustes de Comparticiones",
+    "inUse": {
+      "own": "Las nuevas Comparticiones usan el tracker de qui.",
+      "outside": "Las nuevas Comparticiones usan el tracker externo.",
+      "none": "No hay ningún tracker configurado, así que no puede empezar ninguna Compartición."
+    },
+    "tracker": {
+      "heading": "Tracker de Comparticiones",
+      "own": "Tracker propio de qui",
+      "ownDescription": "qui escucha en su propio puerto solo mientras haya una Compartición en marcha, y solo responde a las Comparticiones activas.",
+      "outside": "Un tracker externo",
+      "outsideDescription": "Para un qui sin dirección pública. qui no ve entonces ningún anuncio: la lista de direcciones y el fin con la primera descarga funcionan lo mejor posible, y el bloqueo no está disponible.",
+      "port": "Puerto",
+      "publicAddress": "Dirección pública",
+      "publicAddressDescription": "La URL con la que internet llega a este puerto, con un proxy delante para HTTPS. El .torrent de cada Compartición la lleva, así que un cambio espera a que terminen las Comparticiones del tracker de qui.",
+      "trustedProxies": "Proxies de confianza",
+      "trustedProxiesDescription": "Indica solo las direcciones o rangos CIDR de tus proxies, no redes de clientes, una por línea. qui solo lee la dirección reenviada del cliente desde estos proxies.",
+      "trackerUrl": "URL del tracker",
+      "trackerUrlDescription": "Una URL de anuncio http, https o udp.",
+      "publicAddressPlaceholder": "https://share.example.com",
+      "trackerUrlPlaceholder": "udp://tracker.example.org:1337/announce"
+    },
+    "limits": {
+      "heading": "Límites",
+      "maxActive": "Comparticiones activas",
+      "peersPerShare": "Pares por Compartición"
+    },
+    "defaults": {
+      "heading": "Valores predeterminados para una nueva Compartición",
+      "description": "El diálogo de Compartición empieza con estos valores."
+    }
+  },
+  "dialog": {
+    "title": "Compartir con alguien",
+    "description_one": "Da los archivos de {{name}} a alguien cuyo cliente no gestiona qui.",
+    "description_other": "Da los archivos de {{count}} torrents a alguien cuyo cliente no gestiona qui. Cada torrent tiene su propia Compartición.",
+    "cancel": "Cancelar",
+    "done": "Hecho",
+    "warning": "Tu amigo ve la dirección IP de tu cliente. Cualquiera que tenga el .torrent puede descargar hasta que termine la Compartición.",
+    "refused": "No compartido",
+    "refusedEntry": "{{name}}: {{reason}}",
+    "tracker": {
+      "label": "Tracker de Comparticiones",
+      "settings": "Ajustes de Comparticiones",
+      "own": "Tracker de qui en {{address}}",
+      "outside": "Tracker externo {{url}}"
+    },
+    "result": {
+      "description_one": "Envía el .torrent y el mensaje a tu amigo por tu propio chat. qui no aloja ningún enlace de descarga.",
+      "description_other": "Envía cada .torrent y su mensaje a tu amigo por tu propio chat. qui no aloja ningún enlace de descarga.",
+      "torrent": ".torrent",
+      "copyMessage": "Copiar mensaje",
+      "copied": "Mensaje copiado",
+      "copyFailed": "No se pudo copiar el mensaje"
+    },
+    "create_one": "Crear Compartición",
+    "create_other": "Crear {{count}} Comparticiones"
+  },
+  "message": {
+    "intro": "Te comparto \"{{name}}\" ({{size}}). Abre el archivo .torrent adjunto en un cliente BitTorrent, como qBittorrent, Transmission o Deluge, para descargarlo de mí. Deja de funcionar el {{date}}.",
+    "endAtFirstDownload": "También deja de funcionar cuando se completa una descarga, así que mantén tu cliente abierto hasta que termine."
+  },
+  "tab": {
+    "description": "Torrents que das a alguien cuyo cliente no gestiona qui.",
+    "empty": "Aún no hay Comparticiones.",
+    "endedStay": "Las Comparticiones terminadas se quedan en la lista 30 días.",
+    "unknownInstance": "Instancia {{id}}",
+    "endsAt": "Termina {{date}}",
+    "endedAt": "Terminó {{date}}",
+    "progress": "Descargado {{percent}}",
+    "progressLabel": "Progreso de la descarga",
+    "sent": "Enviado {{size}}",
+    "announced": "Direcciones que anunciaron",
+    "connectedPeers": "Pares conectados",
+    "noPeers": "Ninguno todavía",
+    "unlock": "Desbloquear",
+    "stop": "Detener…",
+    "remove": "Quitar",
+    "state": {
+      "active": "Activa",
+      "ending": "Terminando",
+      "ended": "Terminada",
+      "unknown": "Desconocido"
+    },
+    "endReason": {
+      "downloaded": "El destinatario tiene los archivos.",
+      "expired": "La Compartición caducó.",
+      "stopped": "Detenida por el usuario.",
+      "torrent_deleted": "Se eliminó el torrent.",
+      "torrent_moved": "Se movió el torrent.",
+      "files_renamed": "Se renombraron los archivos del torrent.",
+      "share_torrent_gone": "El torrent de la Compartición ya no está en el cliente."
+    },
+    "emptyHow": "Selecciona torrents en la lista de torrents y elige Compartir.",
+    "stopConfirm": {
+      "title": "¿Detener esta Compartición?",
+      "description": "El destinatario ya no podrá descargar {{name}} mediante esta Compartición. Una Compartición detenida no vuelve a empezar.",
+      "confirm": "Detener Compartición"
+    },
+    "failed": {
+      "unlock": "No se pudo desbloquear la Compartición",
+      "stop": "No se pudo detener la Compartición",
+      "remove": "No se pudo quitar la Compartición"
+    }
+  }
+}

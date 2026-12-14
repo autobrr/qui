@@ -1,0 +1,193 @@
+{
+  "title": "Estadísticas",
+  "recordingSince": "Registrando desde {{date}}",
+  "notRecording": "qui aún no ha registrado ninguna transferencia.",
+  "periods": {
+    "24h": "24 horas",
+    "7d": "7 días",
+    "30d": "30 días",
+    "1y": "Año",
+    "all": "Total",
+    "custom": "Personalizado"
+  },
+  "customRange": {
+    "from": "Primer día",
+    "to": "Último día",
+    "pick": "Selecciona un día",
+    "apply": "Aplicar",
+    "range": "{{from}} – {{to}}"
+  },
+  "instances": {
+    "all": "Todas las instancias",
+    "count_one": "{{count}} instancia",
+    "count_other": "{{count}} instancias",
+    "removed": "eliminada"
+  },
+  "seriesColors": {
+    "label": "Colores de las series",
+    "distinct": "Colores distintos",
+    "theme": "Colores del tema"
+  },
+  "tiles": {
+    "uploaded": "Subido",
+    "downloaded": "Descargado",
+    "ratio": "Ratio",
+    "buffer": "Margen {{buffer}}",
+    "crossSeed": "De cross-seeds",
+    "crossSeedShare": "{{percent}}% de la subida",
+    "change": "{{change}} respecto al periodo anterior",
+    "unique": "Tamaño único",
+    "uniqueTotal": "{{size}} contando cada copia entera",
+    "uniqueNone": "No se generaron grupos de copias en este periodo"
+  },
+  "chart": {
+    "title": "Transferencia a lo largo del tiempo",
+    "descriptionHour": "Por tracker, por hora",
+    "descriptionDay": "Por tracker, por día",
+    "upload": "Subida",
+    "download": "Descarga",
+    "other": "Otros",
+    "total": "Total",
+    "gap": "Incluye un hueco de registro de {{duration}}",
+    "foldedDay": "(día completo, UTC)",
+    "weekOf": "Semana del {{date}}",
+    "empty": "Sin transferencia en este periodo."
+  },
+  "yearView": {
+    "title": "Subida en el periodo",
+    "description": "Solo subida, por día en las últimas 53 semanas y luego por mes y tracker",
+    "calendar": "Subida por día, últimas 53 semanas",
+    "less": "Menos",
+    "more": "Más",
+    "day": "{{date}}: {{uploaded}} subidos",
+    "dayNotRecorded": "{{date}}: sin registrar",
+    "dayGap": "{{day}}. {{gap}}",
+    "bestDay": "Mejor día",
+    "bestMonth": "Mejor mes",
+    "weekends": "Fines de semana",
+    "weekendsDetail": "de la subida se movió en sábado o domingo",
+    "months": "Subida por mes, por tracker"
+  },
+  "errors": {
+    "load": "No se pudieron cargar las estadísticas: {{message}}"
+  },
+  "events": {
+    "title": "Añadidos y eliminados",
+    "description": "Los torrents que se añadieron, se completaron y se eliminaron cada día UTC.",
+    "added": "Añadidos",
+    "completed": "Completados",
+    "deleted": "Eliminados",
+    "empty": "No se añadió, completó ni eliminó ningún torrent en el periodo."
+  },
+  "deletes": {
+    "title": "Torrents eliminados",
+    "description": "Quién eliminó cada torrent y con qué cifras terminó. La eliminación más reciente aparece primero.",
+    "filters": {
+      "label": "Eliminado por",
+      "automation": "Automatizaciones",
+      "user": "Tú",
+      "other": "Otros"
+    },
+    "causes": {
+      "automation": "Automatización",
+      "user": "Tú",
+      "backupRestore": "Restauración de copia de seguridad",
+      "clientProxy": "Clave de Client Proxy",
+      "outside": "Fuera de qui"
+    },
+    "columns": {
+      "time": "Eliminado",
+      "cause": "Eliminado por",
+      "uploaded": "Subida final",
+      "ratio": "Ratio final",
+      "seeded": "Tiempo sembrando"
+    },
+    "empty": "No se eliminó ningún torrent en el periodo.",
+    "shown": "{{shown}} de {{total}}",
+    "more": "Mostrar más",
+    "final": "Ratio {{ratio}} · Tiempo sembrando {{seeded}}"
+  },
+  "allTimeNote": "«Total» incluye la línea base: los bytes que tenían los torrents cuando qui los registró por primera vez. El gráfico no muestra la línea base porque no tiene fecha.",
+  "table": {
+    "title": "Por grupo",
+    "descriptionTracker": "La transferencia del periodo de cada tracker. Selecciona una fila para abrir su detalle.",
+    "descriptionCategory": "La transferencia del periodo de cada categoría, bajo la categoría que tenía cada torrent cuando se movieron los bytes. Selecciona una fila para abrir su detalle.",
+    "descriptionRelease": "La transferencia del periodo de cada valor que qui lee de los nombres de los torrents. Selecciona una fila para abrir su detalle.",
+    "groupBy": "Agrupar por",
+    "groupings": {
+      "tracker": "Tracker",
+      "category": "Categoría",
+      "releaseGroup": "Grupo de release",
+      "resolution": "Resolución",
+      "source": "Origen",
+      "contentType": "Tipo de contenido"
+    },
+    "columns": {
+      "tracker": "Tracker",
+      "uploaded": "Subido",
+      "downloaded": "Descargado",
+      "ratio": "Ratio",
+      "buffer": "Margen",
+      "torrents": "Torrents",
+      "size": "Tamaño",
+      "seeded": "Sembrado"
+    },
+    "seededValue": "{{value}}x",
+    "total": "Total",
+    "shown": "{{shown}} de {{total}}",
+    "range": "{{from}}–{{to}} de {{total}}",
+    "previousPage": "Página anterior",
+    "nextPage": "Página siguiente",
+    "showMore": "Mostrar más",
+    "showAll": "Mostrar todo",
+    "showFewer": "Mostrar menos",
+    "noCategory": "Sin categoría",
+    "none": "Ninguno",
+    "liveError": "No se pudieron cargar los torrents que hay ahora en qBittorrent: {{message}}",
+    "liveNote": "Torrents, Tamaño y Sembrado describen los torrents que hay ahora en qBittorrent, no el periodo. Sembrado es su subida total dividida por su tamaño.",
+    "categoryNote": "qui guarda los totales de cada categoría por día UTC. Un periodo que empieza o termina dentro de un día UTC cuenta ese día entero, así que el total de las categorías puede diferir de las cifras de arriba.",
+    "releaseNote": "qui lee estos valores de los nombres de los torrents y guarda los bytes de cada torrent por día UTC. Un periodo que empieza o termina dentro de un día UTC cuenta ese día entero, así que el total de las filas puede diferir de las cifras de arriba.",
+    "baselineNote": "En «Total», cada fila incluye la línea base de sus torrents."
+  },
+  "detail": {
+    "share": "Parte de la subida",
+    "shareOf": "de {{total}}",
+    "crossSeed": "De cross-seeds",
+    "crossSeedShare": "{{percent}} de su subida",
+    "bestHour": "Mejor hora",
+    "bestDay": "Mejor día",
+    "averageHour": "Media por hora",
+    "averageDay": "Media por día",
+    "chartHour": "{{group}} por hora",
+    "chartDay": "{{group}} por día",
+    "chartWeek": "{{group}} por semana",
+    "chartLegend": "Subida encima de la línea, descarga debajo",
+    "topTorrents": "Torrents principales de {{group}}",
+    "topTorrentsCategoryNote": "Los torrents principales de una categoría siguen la categoría que tiene ahora cada torrent."
+  },
+  "topTorrents": {
+    "title": "Torrents principales",
+    "description": "Los torrents con más subida en el periodo. Selecciona una fila para ver su subida de cada día.",
+    "columns": {
+      "torrent": "Torrent",
+      "first24h": "Primeras 24 horas"
+    },
+    "deleted": "Eliminado",
+    "crossSeed": "Cross-seed",
+    "note": "Un torrent eliminado conserva su puesto con su nombre. Un torrent cuenta para el tracker que tiene ahora. «Primeras 24 horas» es la subida en las 24 horas posteriores a añadirlo. Queda vacío si qui vio el torrent por primera vez después de ellas.",
+    "seededNote": "Sembrado es la subida del periodo dividida por el tamaño del torrent. 1.00x es una copia completa.",
+    "utcNote": "Cada barra es un día UTC.",
+    "yearNote": "Cada barra es un día UTC, salvo la barra de un año: pasada la retención de detalle, qui guarda una sola cifra por torrent y año."
+  },
+  "growth": {
+    "title": "Crecimiento de la biblioteca",
+    "description": "Torrents: {{torrents}}. Tamaño total y tamaño único por día UTC.",
+    "descriptionEmpty": "Tamaño total y tamaño único por día UTC.",
+    "totalSize": "Tamaño total",
+    "uniqueSize": "Tamaño único",
+    "torrents": "Torrents",
+    "noValue": "Sin valor",
+    "empty": "qui no guardó ningún tamaño de biblioteca en este periodo.",
+    "gapNote": "Un hueco en la línea de tamaño único es un día sin una generación completa de grupos de copias."
+  }
+}
