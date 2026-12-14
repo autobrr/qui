@@ -63,6 +63,7 @@ func TestHideTextCutsEachLinkAfterItsHost(t *testing.T) {
 	}{
 		{"a fragment", "https://tracker.example.invalid#345", "https://tracker.example.invalid/..."},
 		{"two links", "https://one.example.invalid/a https://two.example.invalid/b", "https://one.example.invalid/... https://two.example.invalid/..."},
+		{"an apostrophe in the path", "https://tracker.example.invalid/a'b?key=345", "https://tracker.example.invalid/..."},
 		{"a host and a slash stay whole", "https://tracker.example.invalid/", "https://tracker.example.invalid/"},
 		{"no scheme is no link", "see ://nothing/here", "see ://nothing/here"},
 		{"a link after a stray separator", "-://x http:://y https://tracker.example.invalid/t/345", "-://x http:://y https://tracker.example.invalid/..."},

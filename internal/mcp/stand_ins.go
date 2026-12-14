@@ -334,5 +334,5 @@ func isSchemeByte(c byte) bool {
 }
 
 func endsLink(c byte) bool {
-	return c <= ' ' || c == '"' || c == '\'' || c == '<' || c == '>' || c == '`' || c == 0x7f
+	return c <= ' ' || c == '"' || c == '<' || c == '>' || c == '`' || c == 0x7f
 }

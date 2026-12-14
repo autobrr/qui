@@ -26,7 +26,7 @@ const (
 
 var (
 	infohashShape  = regexp.MustCompile(`[0-9a-fA-F]{40}`)
-	linkShape      = regexp.MustCompile("[A-Za-z][A-Za-z0-9+.-]*://[^\\s\"'<>`\\\\]*")
+	linkShape      = regexp.MustCompile("[A-Za-z][A-Za-z0-9+.-]*://[^\\s\"<>`\\\\]*")
 	linkToHostOnly = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://[^/?#@]*(/|/\.\.\.|#qui-[a-z2-7]{7})?$`)
 )
 
