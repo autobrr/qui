@@ -25,15 +25,31 @@ type orderedPart struct {
 }
 
 func (s standIns) inStandInOrder(raw []byte) (jsontext.Value, error) {
+	if !holdsTwoHexRuns(raw) {
+		return raw, nil
+	}
 	hidden, err := s.hideJSON(raw)
 	if err != nil {
 		return nil, err
 	}
-	if bytes.Count(hidden, []byte(standInPrefix)) < 2 {
-		return hidden, nil
-	}
 	ordered, err := readInStandInOrder(jsontext.NewDecoder(bytes.NewReader(hidden), anyJSON))
 	return ordered, err
+}
+
+func holdsTwoHexRuns(raw []byte) bool {
+	runs, run := 0, 0
+	for _, c := range raw {
+		if '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F' {
+			if run++; run == shortestHash {
+				if runs++; runs == 2 {
+					return true
+				}
+			}
+			continue
+		}
+		run = 0
+	}
+	return false
 }
 
 func lineInStandInOrder(line string) string {
