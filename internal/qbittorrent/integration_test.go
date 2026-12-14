@@ -504,7 +504,7 @@ func TestTorrentSearch_BracketsAndGlobs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got []string
-			for _, torrent := range searchTorrents(torrentRefs(torrents), tt.search, false) {
+			for _, torrent := range searchTorrents(torrentRefs(torrents), tt.search) {
 				got = append(got, torrent.Name)
 			}
 			assert.Equal(t, tt.want, got)
@@ -523,7 +523,7 @@ func TestSyncManager_SearchFunctionality(t *testing.T) {
 	}
 
 	t.Run("search exact match", func(t *testing.T) {
-		results := searchTorrents(torrentRefs(torrents), "ubuntu", false)
+		results := searchTorrents(torrentRefs(torrents), "ubuntu")
 
 		assert.Len(t, results, 2, "Should find 2 Ubuntu torrents")
 
@@ -535,14 +535,14 @@ func TestSyncManager_SearchFunctionality(t *testing.T) {
 	})
 
 	t.Run("search hash match", func(t *testing.T) {
-		results := searchTorrents(torrentRefs(torrents), "dd44", false)
+		results := searchTorrents(torrentRefs(torrents), "dd44")
 
 		assert.Len(t, results, 1, "Should find torrent by hash")
 		assert.Equal(t, "Movie.2023.1080p.BluRay.x264", results[0].Name)
 	})
 
 	t.Run("search non-hex search skips hash fields", func(t *testing.T) {
-		results := searchTorrents(torrentRefs(torrents), "x264", false)
+		results := searchTorrents(torrentRefs(torrents), "x264")
 		assert.Len(t, results, 2, "Should match names, not hashes")
 	})
 
@@ -550,7 +550,7 @@ func TestSyncManager_SearchFunctionality(t *testing.T) {
 		results := searchTorrents([]*qbt.Torrent{
 			{Name: "Some.Show.S02E03.1080p.WEB-DL.DDP5.1.H.264-GRP"},
 			{Name: "Some.Show.S01.1080p.WEB-DL.DDP5.1.H.264-GRP"},
-		}, "*S[0-9][0-9]E[0-9][0-9]*", false)
+		}, "*S[0-9][0-9]E[0-9][0-9]*")
 
 		assert.Len(t, results, 1)
 		assert.Equal(t, "Some.Show.S02E03.1080p.WEB-DL.DDP5.1.H.264-GRP", results[0].Name)
@@ -614,7 +614,7 @@ func BenchmarkSyncManager_FilterTorrentsBySearch(b *testing.B) {
 	torrents := createTestTorrents(1000)
 
 	for b.Loop() {
-		results := searchTorrents(torrentRefs(torrents), "test-torrent-5", false)
+		results := searchTorrents(torrentRefs(torrents), "test-torrent-5")
 		if len(results) == 0 {
 			b.Fatal("Should find at least one match")
 		}

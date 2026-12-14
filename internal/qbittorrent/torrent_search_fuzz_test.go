@@ -34,7 +34,7 @@ func FuzzSearchFindsATorrentByAnyPlainPartOfItsName(f *testing.F) {
 			}
 		}
 		torrent := &qbt.Torrent{Name: name, Hash: "abcdef0123456789abcdef0123456789abcdef01"}
-		if got := searchTorrents([]*qbt.Torrent{torrent}, part, false); !slices.Contains(got, torrent) {
+		if got := searchTorrents([]*qbt.Torrent{torrent}, part); !slices.Contains(got, torrent) {
 			t.Fatalf("a search for %q does not find the torrent %q", part, name)
 		}
 	})

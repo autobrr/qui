@@ -16,7 +16,11 @@ import (
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
-func searchTorrents(torrents []*qbt.Torrent, query string, hidesHash bool) []*qbt.Torrent {
+func searchTorrents(torrents []*qbt.Torrent, query string) []*qbt.Torrent {
+	return searchTorrentsFor(torrents, query, false)
+}
+
+func searchTorrentsFor(torrents []*qbt.Torrent, query string, hidesHash bool) []*qbt.Torrent {
 	if hidesHash && infohash.HoldsRun(query) {
 		if _, err := infohash.Parse(strings.TrimSpace(query)); err != nil {
 			return torrents[:0:0]

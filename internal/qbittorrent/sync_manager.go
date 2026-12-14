@@ -1444,16 +1444,16 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 			exprError = err.Error()
 			filteredTorrents = nil
 		} else {
-			filteredTorrents = sm.filterTorrentsByExpr(filteredTorrents, filters.Expr, view.Audience, view.HidesHash)
+			filteredTorrents = sm.filterTorrentsByExprFor(filteredTorrents, filters.Expr, view.Audience, view.HidesHash)
 		}
 	}
 
 	if view.Search != "" {
-		filteredTorrents = searchTorrents(filteredTorrents, view.Search, view.HidesHash)
+		filteredTorrents = searchTorrentsFor(filteredTorrents, view.Search, view.HidesHash)
 	}
 
 	if view.Sort != "" && !view.NoRows {
-		sm.sortTorrents(filteredTorrents, view.Sort, view.Order == "desc", trackerHealthSupported, cachedHealth, view.HidesHash)
+		sm.sortTorrentsFor(filteredTorrents, view.Sort, view.Order == "desc", trackerHealthSupported, cachedHealth, view.HidesHash)
 	}
 
 	var unique *uniqueSizes
@@ -1800,7 +1800,7 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 			})
 		}
 	}
-	sm.sortCrossInstanceTorrents(allTorrents, view.Sort, view.Order == "desc", view.HidesHash)
+	sm.sortCrossInstanceTorrentsFor(allTorrents, view.Sort, view.Order == "desc", view.HidesHash)
 
 	start := min(max(offset, 0), len(allTorrents))
 
@@ -3151,7 +3151,11 @@ func (sm *SyncManager) compileExpr(expression string) (*vm.Program, error) {
 	return program, nil
 }
 
-func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression string, audience secrets.Audience, hidesHash bool) []*qbt.Torrent {
+func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression string, audience secrets.Audience) []*qbt.Torrent {
+	return sm.filterTorrentsByExprFor(torrents, expression, audience, false)
+}
+
+func (sm *SyncManager) filterTorrentsByExprFor(torrents []*qbt.Torrent, expression string, audience secrets.Audience, hidesHash bool) []*qbt.Torrent {
 	program, err := sm.compileExprFor(expression, hidesHash)
 	if err != nil {
 		log.Error().Err(err).Str("expr", expression).Msg("Failed to compile expression")

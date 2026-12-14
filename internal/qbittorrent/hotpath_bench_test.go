@@ -124,7 +124,7 @@ func BenchmarkHotSearch(b *testing.B) {
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			for b.Loop() {
-				_ = searchTorrents(refs, tc.search, false)
+				_ = searchTorrents(refs, tc.search)
 			}
 		})
 	}
@@ -244,11 +244,11 @@ func BenchmarkHotSort(b *testing.B) {
 		name string
 		run  func(t []*qbt.Torrent)
 	}{
-		{"name", func(t []*qbt.Torrent) { sm.sortTorrents(t, "name", false, false, nil, false) }},
-		{"state", func(t []*qbt.Torrent) { sm.sortTorrents(t, "state", false, true, health, false) }},
-		{"tracker", func(t []*qbt.Torrent) { sm.sortTorrents(t, "tracker", false, false, nil, false) }},
-		{"added_on", func(t []*qbt.Torrent) { sm.sortTorrents(t, "added_on", false, false, nil, false) }},
-		{"eta", func(t []*qbt.Torrent) { sm.sortTorrents(t, "eta", false, false, nil, false) }},
+		{"name", func(t []*qbt.Torrent) { sm.sortTorrents(t, "name", false, false, nil) }},
+		{"state", func(t []*qbt.Torrent) { sm.sortTorrents(t, "state", false, true, health) }},
+		{"tracker", func(t []*qbt.Torrent) { sm.sortTorrents(t, "tracker", false, false, nil) }},
+		{"added_on", func(t []*qbt.Torrent) { sm.sortTorrents(t, "added_on", false, false, nil) }},
+		{"eta", func(t []*qbt.Torrent) { sm.sortTorrents(t, "eta", false, false, nil) }},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			for b.Loop() {
@@ -288,7 +288,7 @@ func BenchmarkHotSortCrossInstance(b *testing.B) {
 				b.StopTimer()
 				copy(work, src)
 				b.StartTimer()
-				sm.sortCrossInstanceTorrents(work, sortKey, false, false)
+				sm.sortCrossInstanceTorrents(work, sortKey, false)
 			}
 		})
 	}

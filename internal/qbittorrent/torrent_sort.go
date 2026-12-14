@@ -30,7 +30,11 @@ var torrentSortFields = func() map[string]int {
 	return fields
 }()
 
-func (sm *SyncManager) sortTorrents(torrents []*qbt.Torrent, column string, desc bool, trackerHealthSupported bool, cachedHealth *TrackerHealthSnapshot, hidesHash bool) {
+func (sm *SyncManager) sortTorrents(torrents []*qbt.Torrent, column string, desc bool, trackerHealthSupported bool, cachedHealth *TrackerHealthSnapshot) {
+	sm.sortTorrentsFor(torrents, column, desc, trackerHealthSupported, cachedHealth, false)
+}
+
+func (sm *SyncManager) sortTorrentsFor(torrents []*qbt.Torrent, column string, desc bool, trackerHealthSupported bool, cachedHealth *TrackerHealthSnapshot, hidesHash bool) {
 	health := func(i int) TrackerHealth {
 		if !trackerHealthSupported {
 			return ""
@@ -40,7 +44,11 @@ func (sm *SyncManager) sortTorrents(torrents []*qbt.Torrent, column string, desc
 	sortByIndex(torrents, sm.torrentOrder(torrents, health, sortColumnFor(column, hidesHash), desc, hashOrder(torrents, hidesHash), func(a, b int) int { return a - b }))
 }
 
-func (sm *SyncManager) sortCrossInstanceTorrents(torrents []CrossInstanceTorrentView, column string, desc bool, hidesHash bool) {
+func (sm *SyncManager) sortCrossInstanceTorrents(torrents []CrossInstanceTorrentView, column string, desc bool) {
+	sm.sortCrossInstanceTorrentsFor(torrents, column, desc, false)
+}
+
+func (sm *SyncManager) sortCrossInstanceTorrentsFor(torrents []CrossInstanceTorrentView, column string, desc bool, hidesHash bool) {
 	rows := make([]*qbt.Torrent, len(torrents))
 	for i := range torrents {
 		rows[i] = torrents[i].Torrent

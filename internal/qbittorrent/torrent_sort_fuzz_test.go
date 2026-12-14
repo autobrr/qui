@@ -94,7 +94,7 @@ func rotateRows[T any](rows []T, by uint8) []T {
 
 func sortedHashes(sm *SyncManager, rows []qbt.Torrent, column string, desc bool, health *TrackerHealthSnapshot) []string {
 	refs := torrentRefs(slices.Clone(rows))
-	sm.sortTorrents(refs, column, desc, true, health, false)
+	sm.sortTorrents(refs, column, desc, true, health)
 	hashes := make([]string, len(refs))
 	for i, t := range refs {
 		hashes[i] = t.Hash
@@ -177,7 +177,7 @@ func FuzzUnifiedSortMatchesSingleInstanceSort(f *testing.F) {
 			return out
 		}
 		unified := func(rows []CrossInstanceTorrentView, column string, desc bool) []string {
-			sm.sortCrossInstanceTorrents(rows, column, desc, false)
+			sm.sortCrossInstanceTorrents(rows, column, desc)
 			out := make([]string, len(rows))
 			for i, row := range rows {
 				out[i] = fmt.Sprintf("%d/%s", row.InstanceID, row.Hash)

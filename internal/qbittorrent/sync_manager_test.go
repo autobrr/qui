@@ -1820,14 +1820,14 @@ func TestSortCrossInstanceTorrentsByTracker_EmptyTrackersGoToEnd(t *testing.T) {
 		{TorrentView: &TorrentView{Torrent: &qbt.Torrent{Hash: "hash4", Tracker: "", Name: "Also No Tracker"}}, InstanceName: "Instance2"},
 	}
 
-	sm.sortCrossInstanceTorrents(torrents, "tracker", false, false)
+	sm.sortCrossInstanceTorrents(torrents, "tracker", false)
 
 	require.Equal(t, "hash3", torrents[0].Hash, "apple.com should be first")
 	require.Equal(t, "hash2", torrents[1].Hash, "zebra.com should be second")
 	require.Equal(t, "hash1", torrents[2].Hash, "empty tracker should be third (sorted by hash)")
 	require.Equal(t, "hash4", torrents[3].Hash, "empty tracker should be fourth")
 
-	sm.sortCrossInstanceTorrents(torrents, "tracker", true, false)
+	sm.sortCrossInstanceTorrents(torrents, "tracker", true)
 
 	require.Equal(t, "hash2", torrents[0].Hash, "zebra.com should be first in desc")
 	require.Equal(t, "hash3", torrents[1].Hash, "apple.com should be second in desc")
@@ -1851,7 +1851,7 @@ func TestSortCrossInstanceTorrentsByTracker_WithCustomNames(t *testing.T) {
 		{TorrentView: &TorrentView{Torrent: &qbt.Torrent{Hash: "hash3", Tracker: "https://mango.com/announce", Name: "Torrent C"}}, InstanceName: "Instance1"},
 	}
 
-	sm.sortCrossInstanceTorrents(torrents, "tracker", false, false)
+	sm.sortCrossInstanceTorrents(torrents, "tracker", false)
 
 	require.Equal(t, "hash1", torrents[0].Hash, "ABC Tracker (zebra.com) should be first")
 	require.Equal(t, "hash3", torrents[1].Hash, "mango.com should be second")
@@ -1868,7 +1868,7 @@ func TestSortCrossInstanceTorrentsByTracker_UnknownTrackersGoToEnd(t *testing.T)
 		{TorrentView: &TorrentView{Torrent: &qbt.Torrent{Hash: "hash2", Tracker: "https://valid.com/announce", Name: "Valid"}}, InstanceName: "Instance1"},
 	}
 
-	sm.sortCrossInstanceTorrents(torrents, "tracker", false, false)
+	sm.sortCrossInstanceTorrents(torrents, "tracker", false)
 
 	require.Equal(t, "hash2", torrents[0].Hash, "valid tracker should come first")
 	require.Equal(t, "hash1", torrents[1].Hash, "unknown tracker should go to end")
@@ -1955,7 +1955,7 @@ func TestSortCrossInstanceTorrents_CommonFields(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			torrents := build()
-			sm.sortCrossInstanceTorrents(torrents, tc.sort, tc.desc, false)
+			sm.sortCrossInstanceTorrents(torrents, tc.sort, tc.desc)
 			require.Equal(t, tc.firstHash, torrents[0].Hash)
 			require.Equal(t, tc.lastHash, torrents[len(torrents)-1].Hash)
 		})
@@ -2004,7 +2004,7 @@ func TestSortCrossInstanceTorrentsStateUsesTrackerHealthPriority(t *testing.T) {
 	sm.trackerHealthCache[2] = NewTrackerHealthSnapshot(map[string]TrackerHealth{"hash-error": TrackerHealthError})
 	sm.trackerHealthCache[3] = NewTrackerHealthSnapshot(map[string]TrackerHealth{"hash-unregistered": TrackerHealthUnregistered})
 
-	sm.sortCrossInstanceTorrents(torrents, "state", false, false)
+	sm.sortCrossInstanceTorrents(torrents, "state", false)
 
 	require.Equal(t, "hash-unregistered", torrents[0].Hash)
 	require.Equal(t, "hash-error", torrents[1].Hash)
