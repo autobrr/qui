@@ -389,5 +389,5 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Keyboard shortcuts
 
-- **Command**: A named thing that qui opens or does: a page, an instance, or a torrent action. A Shortcut, the command palette, and the torrent action entries of the right-click menu, the bar above the torrent list, and the phone action sheet run it. An entry built from user data, such as one category or one External program, is not a Command. _Avoid_: hotkey target, operation.
+- **Command**: A named thing that qui opens or does: a page, an instance, or a torrent action. A Shortcut, the command palette, and the torrent action entries of the right-click menu, the bar above the torrent list, and the phone action sheet run it. An entry built from user data, such as one category or one External Program, is not a Command. _Avoid_: hotkey target, operation.
 - **Shortcut**: The key press that runs one Command. A Command can have several. _Avoid_: hotkey, keybinding.
