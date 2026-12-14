@@ -61,11 +61,16 @@ func joinLines(lines []fixtureLine) string {
 	return text.String()
 }
 
+var cutLogLinks = strings.NewReplacer(
+	"https://tracker.example.invalid/announce?passkey=REDACTED", "https://tracker.example.invalid/...",
+	"https://user:REDACTED@qbit.example.invalid:8080", "https://qbit.example.invalid:8080/...",
+)
+
 func scrubbed(text string) string {
 	var out strings.Builder
 	for line := range strings.SplitAfterSeq(text, "\n") {
 		body, ended := strings.CutSuffix(line, "\n")
-		out.WriteString(redact.Text(body))
+		out.WriteString(cutLogLinks.Replace(redact.Text(body)))
 		if ended {
 			out.WriteString("\n")
 		}
@@ -183,7 +188,7 @@ func TestMCPReadLogsJoinsPiecesToTheScrubbedFile(t *testing.T) {
 	rig := newLogsRig(t, text)
 	want := scrubbed(text)
 	require.NotEqual(t, want, text)
-	require.Contains(t, want, "passkey=REDACTED")
+	require.Contains(t, want, "Failed to fetch https://tracker.example.invalid/...")
 
 	for _, file := range logFiles {
 		t.Run(file, func(t *testing.T) {

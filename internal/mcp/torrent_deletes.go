@@ -26,7 +26,7 @@ const (
 
 type deleteTorrentsInput struct {
 	InstanceID    int            `json:"instance_id" jsonschema:"the ID of the instance, from list_instances"`
-	Hashes        []string       `json:"hashes,omitempty" jsonschema:"delete the torrents with these info hashes"`
+	Hashes        []string       `json:"hashes,omitempty" jsonschema:"delete the torrents with these hashes, as search_torrents gives them"`
 	Filter        *torrentFilter `json:"filter,omitzero" jsonschema:"delete the torrents that match this filter, as search_torrents picks them"`
 	All           bool           `json:"all,omitzero" jsonschema:"delete every torrent of the instance"`
 	DeleteFiles   bool           `json:"delete_files" jsonschema:"true also deletes the files of the torrents from the disk; false keeps the files"`

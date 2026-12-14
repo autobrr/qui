@@ -271,6 +271,7 @@ func TestMCPReadOperationGivesNoPlantedSecret(t *testing.T) {
 			for _, secret := range rig.planted {
 				assert.NotContains(t, string(answer), secret.value, "%s (request %d) gives the %s", entry.Key(), i, secret.name)
 			}
+			assertHiddenFromMCP(t, entry.Key(), string(answer))
 		}
 	}
 	require.GreaterOrEqual(t, ran, 80)

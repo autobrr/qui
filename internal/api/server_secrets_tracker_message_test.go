@@ -24,7 +24,7 @@ const (
 	stubHashC       = "ccc0000000000000000000000000000000000000"
 	stubTorrentJSON = `{"name":"NAME","hash":"HASH","state":"uploading","added_on":1,"size":100,"total_size":100,"progress":1,` +
 		`"save_path":"/data","content_path":"/data/Show.S01","tracker":"TRACKER","magnet_uri":"magnet:?xt=urn:btih:HASH&tr=ESCAPED",` +
-		`"has_tracker_error":ERROR,"trackers":TRACKERS}`
+		`"has_tracker_error":ERROR,"trackers":TRACKERS,"comment":"` + stubComment + `"}`
 )
 
 func stubTorrent(hash, name, tracker, trackers string, trackerError bool) string {

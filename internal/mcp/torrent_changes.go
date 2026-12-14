@@ -58,7 +58,7 @@ type torrentTarget struct {
 type changeTorrentsInput struct {
 	InstanceID int                       `json:"instance_id" jsonschema:"the ID of the instance, from list_instances"`
 	Action     bulkAction                `json:"action" jsonschema:"the bulk action of the torrent list to run"`
-	Hashes     []string                  `json:"hashes,omitempty" jsonschema:"change the torrents with these info hashes"`
+	Hashes     []string                  `json:"hashes,omitempty" jsonschema:"change the torrents with these hashes, as search_torrents gives them"`
 	Filter     *torrentFilter            `json:"filter,omitzero" jsonschema:"change the torrents that match this filter, as search_torrents picks them"`
 	All        bool                      `json:"all,omitzero" jsonschema:"change every torrent of the instance"`
 	Options    map[string]jsontext.Value `json:"options,omitempty" jsonschema:"the fields that the action takes, such as the category of setCategory"`
@@ -92,7 +92,7 @@ func pickTorrents(hashes []string, filter *torrentFilter, all bool) (torrentTarg
 	for _, value := range hashes {
 		hash, err := infohash.Parse(value)
 		if err != nil {
-			return torrentTarget{}, fmt.Errorf("%q is not an info hash: %w", value, err)
+			return torrentTarget{}, fmt.Errorf("%q is not a torrent hash: %w", value, err)
 		}
 		target.hashes = append(target.hashes, hash)
 	}

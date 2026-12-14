@@ -228,7 +228,7 @@ func TestMCPDeleteTorrentsKeepsTheFilesOfATorrentOutsideTheCall(t *testing.T) {
 		session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite}))
 		result := callTool(t, session, "delete_torrents", deleteHashes(true, listHashTV1))
 		require.True(t, result.IsError, toolText(result))
-		require.Contains(t, toolText(result), "1 torrents outside this call use the files that delete_files would delete, so qui deleted nothing: Show.Alpha.S01 ("+listHashCrossSeed+" on instance 1, stub); keep the files with delete_files false, or add those torrents to the call")
+		require.Contains(t, toolText(result), "1 torrents outside this call use the files that delete_files would delete, so qui deleted nothing: Show.Alpha.S01 ("+standInFor(t, session, listHashCrossSeed)+" on instance 1, stub); keep the files with delete_files false, or add those torrents to the call")
 		require.Empty(t, rig.writes.list())
 	})
 

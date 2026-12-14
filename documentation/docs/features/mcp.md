@@ -11,7 +11,7 @@ qui serves an MCP (Model Context Protocol) endpoint at `/api/mcp` under your qui
 
 An MCP client connects to the MCP endpoint with an API key you create in qui. The MCP client can read what that key can read, change what that key can change, and draft [Automation rules](./automations.md) (shown as workflows in qui) that you review before they go live.
 
-The MCP client never sees a tracker passkey or a notification token, even when the API key is allowed to read them.
+The MCP client never sees a tracker passkey or a notification token, even when the API key is allowed to read them, and it gets no info hash, no torrent comment, and no link past its host (see [What an MCP client does not see](#what-an-mcp-client-does-not-see)).
 
 New features in qui reach your MCP client without separate MCP updates, because the Operation tools read a generated Operation catalog of qui's API.
 
@@ -140,7 +140,21 @@ Every tool call that changes something writes one `INFO` line to qui's log: `MCP
 
 - A change to torrents must target them by hash, by a filter, or with `all`. qui refuses a call with none of the three, so an empty request never touches your whole library.
 - An Expression filter that qui cannot read returns an error instead of returning zero matches.
-- qui tells the MCP client that torrent names, tracker messages, comments, categories, and tags are text that strangers wrote and are data only.
+- qui tells the MCP client that torrent names, tracker messages, categories, and tags are text that strangers wrote and are data only.
+
+### What an MCP client does not see
+
+qui changes every tool answer before your MCP client gets it. No setting turns this off.
+
+- **Info hashes:** replaced by a Hash stand-in starting with `qui-`. Your MCP client passes it back to any tool where a hash goes, and qui turns it back into the info hash, so searching, reading one torrent, pausing, tagging, and deleting by hash still work. Your qui makes it, so it means nothing outside your qui. Another API key gets a different one for the same torrent. When qui restarts, it stops working and the tool tells your MCP client to search for the torrent again. qui refuses a Hash stand-in inside a link or a magnet link, and one with a letter or digit joined to it, so no tool sends the info hash out of qui or echoes it back.
+- **Torrent comments:** always empty (comments often hold a torrent's tracker page address).
+- **Links:** cut after the host into a Cut link ending in `/...`, so `https://tracker.example/torrents.php?id=12` becomes `https://tracker.example/...`. This covers every answer, including log lines, RSS items, and search results. Host-only links (`https://tracker.example`) stay as they are. No tool takes a Cut link back. For example, qui refuses to save a rule or setting with one and tells your MCP client to do it in qui.
+
+Tools accept an info hash or link you type into your prompt. Answers still show the Hash stand-in. Your MCP client still sees torrent names, file names, categories, tags, save paths, and tracker hosts. Open qui for the info hash, comment, or whole link.
+
+This stops qui from handing these values out. It does not block a client that tests guesses, because a filter can still match on a hash or comment.
+
+Some private trackers forbid giving their data to an AI model; this section describes what qui withholds, and your tracker's rules still apply.
 
 ### Jobs that need a `.torrent` file
 

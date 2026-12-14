@@ -19,7 +19,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Secret kind**: A class of secret that one Permission shows to an API key. qui has two: a tracker passkey, shown with `Torrents: write`, and a notification token, shown with `Notifications: write`. _Avoid_: sensitive field, credential type.
 - **Audience**: The Secret kinds that the reader of a response may see. A browser session sees each kind, and an API key sees the kinds that its Permission allows. A reader with no Audience sees none. _Avoid_: passkey access, access level.
 - **Hidden form**: What a reader gets in place of a secret that its Audience does not include: the scheme and host of a link, its scheme alone, an empty value, or a Stand-in. _Avoid_: masked value, redacted value. `<redacted>` is the placeholder of a stored credential, which no Audience sees.
-- **Stand-in**: A Hidden form that a client can send back, and that qui turns into the full value again. It is the scheme and host of a link with a short hash, or a hash alone. _Avoid_: short form, token, alias.
+- **Stand-in**: A Hidden form that a client can send back, and that qui turns into the full value again. It is the scheme and host of a link with a short hash, a hash alone, or a Hash stand-in. _Avoid_: short form, token, alias.
 - **Secret shape**: The declaration, in the package that owns a type, that the type holds a secret of one Secret kind, with its Hidden form. _Avoid_: mask, redactor, serializer.
 
 ## Torrent filtering
@@ -337,6 +337,8 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Reach**: How an MCP client gets to an Operation: Named tool, General, Destructive, or Off limits.
 - **Named tool**: An MCP tool that does one job, such as `search_torrents`. _Avoid_: dedicated tool.
 - **Operation tool**: One of the six MCP tools that find and run the Operations of the catalog. _Avoid_: generic tool.
+- **Hash stand-in**: What an MCP client gets in place of an Infohash: `qui-` and 48 or 68 letters. Every tool takes it back as the hash, but not in a link and not with a hex character joined to it. It holds for one API key until qui restarts. _Avoid_: fake hash, session ID, torrent ID (that is a tracker's numeric ID for a torrent).
+- **Cut link**: A link in an answer to an MCP client that qui cut after its host and ended with `/...`. No tool takes it back. _Avoid_: redacted link, masked link.
 
 ## Problem reports
 
