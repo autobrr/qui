@@ -4,6 +4,7 @@
 package models
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -18,6 +19,20 @@ type UpdateSettingsStore struct {
 
 func NewUpdateSettingsStore(db dbinterface.Querier) *UpdateSettingsStore {
 	return &UpdateSettingsStore{db: db}
+}
+
+func (s *UpdateSettingsStore) ChannelOnStart(ctx context.Context, running string) (version.Channel, error) {
+	build := version.ChannelOf(running)
+	channel, err := s.Channel(ctx)
+	if err == nil && channel == "" && build == version.ChannelNightly {
+		if _, err := s.db.ExecContext(ctx, `
+			INSERT INTO update_settings (id, channel) VALUES (1, ?)
+			ON CONFLICT (id) DO NOTHING`, string(build)); err != nil {
+			return build, err
+		}
+		channel, err = s.Channel(ctx)
+	}
+	return cmp.Or(channel, build), err
 }
 
 func (s *UpdateSettingsStore) Channel(ctx context.Context) (version.Channel, error) {
