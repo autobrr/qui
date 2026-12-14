@@ -88,6 +88,7 @@ func TestListTorrentsTestsNoGuessOfAHiddenValueForAReaderWithNoAudience(t *testi
 		name string
 		view TorrentListView
 	}{
+		{"the path of the announce link", TorrentListView{Filters: FilterOptions{Expr: `Tracker contains "/low/"`}, Sort: "name"}},
 		{"the order of the v1 hashes", TorrentListView{Sort: "infohash_v1"}},
 		{"the order of the comments", TorrentListView{Sort: "comment"}},
 		{"the order of the magnet links", TorrentListView{Sort: "magnet_uri"}},
@@ -104,6 +105,22 @@ func TestListTorrentsTestsNoGuessOfAHiddenValueForAReaderWithNoAudience(t *testi
 			require.Equal(t, libraries.names(t, libraries.low, hidden), libraries.names(t, libraries.high, hidden), "two libraries that differ only in hidden values give a reader with no Audience the same answer")
 		})
 	}
+}
+
+func TestListTorrentsReadsNoPartOfAHashThatASearchHoldsForAReaderWithNoAudience(t *testing.T) {
+	t.Parallel()
+	libraries := newHiddenLibraries(t)
+
+	search := func(digits string) string { return "t0[|" + hiddenLibraryHash(digits, 3) + "|]*" }
+	low := TorrentListView{Search: search(libraries.lowDigits), Sort: "name", Audience: secrets.Full()}
+	high := TorrentListView{Search: search(libraries.highDigits), Sort: "name", Audience: secrets.Full()}
+	require.NotEqual(t, libraries.names(t, libraries.low, low), libraries.names(t, libraries.high, high),
+		"a reader with an Audience gets an answer that follows the digits of the hash, so this search tests something")
+
+	low.Audience, low.HidesHash = secrets.Audience{}, true
+	high.Audience, high.HidesHash = secrets.Audience{}, true
+	require.Empty(t, libraries.names(t, libraries.low, low))
+	require.Empty(t, libraries.names(t, libraries.high, high))
 }
 
 func TestListTorrentsBreaksATieInAnOrderThatIsNotTheHashOrder(t *testing.T) {

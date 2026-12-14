@@ -43,6 +43,8 @@ func TestAStandInTurnsBackOnlyWhereAToolTakesAHash(t *testing.T) {
 			`{"path":{"hash":"` + v1 + `"},"query":{"hashes":"` + v1 + `|` + v2 + `","excludeHashes":"` + v1 + `, ` + v2 + `"},"body":{"infoHash":"` + v1 + `","target_hashes":["` + v2 + `"],"selections":[{"guid":"` + v2 + `"}]}}`,
 			`{"path":{"hash":"` + testHashV1 + `"},"query":{"hashes":"` + testHashV1 + `|` + testHashV2 + `","excludeHashes":"` + testHashV1 + `, ` + testHashV2 + `"},"body":{"infoHash":"` + testHashV1 + `","target_hashes":["` + testHashV2 + `"],"selections":[{"guid":"` + testHashV2 + `"}]}}`,
 		},
+		{"the text of a log search stays the stand-in", readLogsName, `{"text":"` + v1 + `"}`, `{"text":"` + v1 + `"}`},
+		{"the prefix in other text passes", "search_operations", `{"words":"qui-rig and qui-"}`, `{"words":"qui-rig and qui-"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, result := argumentsAtTheTool(t, s, tc.tool, tc.arguments)
@@ -58,7 +60,7 @@ func TestAStandInTurnsBackOnlyWhereAToolTakesAHash(t *testing.T) {
 		{"a cut link before a comma", readLogsName, `{"text":"https://tracker.example.invalid/..., please"}`, "is a link that qui cut"},
 		{"two stand-ins with nothing between them", "get_torrent", `{"hash":"` + v1 + v1 + `"}`, "joined to it"},
 		{"a stand-in in a link", "add_torrent", `{"links":["https://files.example.invalid/log?hash=` + v1 + `"]}`, "is a link with a torrent hash of qui in it"},
-		{"a stand-in as the name of an argument", "write_operation", `{"body":{"` + v1 + `":1}}`, "takes no torrent hash"},
+		{"a stand-in in the name of an argument that ends in hash", "write_operation", `{"body":{"` + v1 + `hash":1}}`, "takes no torrent hash"},
 		{"a stand-in under a hash name in a rule", saveAutomationName, `{"rule":{"conditions":{"tag":{"hash":"` + v1 + `"}}}}`, "takes no torrent hash"},
 		{"a stand-in as a constant of an Expression filter", searchTorrentsName, `{"filter":{"expression":` + text(`Hash == "`+v1+`"`) + `}}`, "the argument /filter/expression holds " + v1},
 	} {

@@ -62,9 +62,17 @@ func TestHideTextCutsEachLinkAfterItsHost(t *testing.T) {
 		name, text, want string
 	}{
 		{"a fragment", "https://tracker.example.invalid#345", "https://tracker.example.invalid/..."},
+		{"a user and a password", "https://user:pw@qbit.example.invalid:8080", "https://qbit.example.invalid:8080/..."},
 		{"two links", "https://one.example.invalid/a https://two.example.invalid/b", "https://one.example.invalid/... https://two.example.invalid/..."},
 		{"an apostrophe in the path", "https://tracker.example.invalid/a'b?key=345", "https://tracker.example.invalid/..."},
+		{"only a host stays whole", "https://tracker.example.invalid", "https://tracker.example.invalid"},
 		{"a host and a slash stay whole", "https://tracker.example.invalid/", "https://tracker.example.invalid/"},
+		{"a colon ends the text", "see:", "see:"},
+		{
+			"schemes of the first and the last letters and digits",
+			"a0://one.example.invalid/x z9://two.example.invalid/x A://three.example.invalid/x Z://four.example.invalid/x",
+			"a0://one.example.invalid/... z9://two.example.invalid/... A://three.example.invalid/... Z://four.example.invalid/...",
+		},
 		{"no scheme is no link", "see ://nothing/here", "see ://nothing/here"},
 		{"a link after a stray separator", "-://x http:://y https://tracker.example.invalid/t/345", "-://x http:://y https://tracker.example.invalid/..."},
 		{"escaped slashes", `https:\/\/tracker.example.invalid\/torrents.php?id=12`, "https://tracker.example.invalid/..."},
@@ -114,16 +122,40 @@ type otherContent struct {
 func TestMiddlewareRestoresArgumentsAndHidesEachAnswer(t *testing.T) {
 	s := testStandIns(1)
 	v1 := standInOf(t, s, testHashV1)
+	var got string
 	answer := func(result sdk.Result, err error) sdk.MethodHandler {
-		return s.middleware()(func(context.Context, string, sdk.Request) (sdk.Result, error) {
+		return s.middleware()(func(_ context.Context, _ string, req sdk.Request) (sdk.Result, error) {
+			got = string(req.(*sdk.CallToolRequest).Params.Arguments)
 			return result, err
 		})
 	}
 	call := func(handler sdk.MethodHandler, arguments string) (*sdk.CallToolResult, error) {
+		got = "not called"
 		result, err := handler(t.Context(), "tools/call", &sdk.CallToolRequest{Params: &sdk.CallToolParamsRaw{Name: "get_torrent", Arguments: jsontext.Value(arguments)}})
 		answered, _ := result.(*sdk.CallToolResult)
 		return answered, err
 	}
+	text := func(result *sdk.CallToolResult) string {
+		return result.Content[0].(*sdk.TextContent).Text
+	}
+
+	t.Run("a stand-in reaches the tool as the info hash, and the info hash leaves as the stand-in", func(t *testing.T) {
+		result, err := call(answer(&sdk.CallToolResult{
+			Content:           []sdk.Content{&sdk.TextContent{Text: `{"hash":"` + testHashV1 + `"}`}},
+			StructuredContent: jsontext.Value(`{"hash":"` + testHashV1 + `","comment":"group 12"}`),
+		}, nil), `{"hash":"`+v1+`","hashes":["`+v1+`"]}`)
+		require.NoError(t, err)
+		require.JSONEq(t, `{"hash":"`+testHashV1+`","hashes":["`+testHashV1+`"]}`, got)
+		require.JSONEq(t, `{"hash":"`+v1+`"}`, text(result))
+		require.JSONEq(t, `{"hash":"`+v1+`","comment":""}`, string(result.StructuredContent.(jsontext.Value)))
+	})
+
+	t.Run("a call with no arguments reaches the tool", func(t *testing.T) {
+		result, err := call(answer(&sdk.CallToolResult{}, nil), "")
+		require.NoError(t, err)
+		require.False(t, result.IsError)
+		require.Empty(t, got)
+	})
 
 	t.Run("an error leaves hidden", func(t *testing.T) {
 		_, err := call(answer(nil, errors.New("no torrent "+testHashV1)), `{}`)
@@ -148,6 +180,14 @@ func TestMiddlewareRestoresArgumentsAndHidesEachAnswer(t *testing.T) {
 		result, err = call(answer(&sdk.ListToolsResult{}, nil), `{}`)
 		require.ErrorContains(t, err, "get_torrent")
 		require.Nil(t, result)
+	})
+
+	t.Run("another method passes untouched", func(t *testing.T) {
+		listed := &sdk.ListToolsResult{}
+		result, err := s.middleware()(func(context.Context, string, sdk.Request) (sdk.Result, error) { return listed, nil })(
+			t.Context(), "tools/list", &sdk.ListToolsRequest{})
+		require.NoError(t, err)
+		require.Same(t, listed, result)
 	})
 }
 
