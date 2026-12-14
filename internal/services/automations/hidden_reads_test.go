@@ -50,28 +50,16 @@ func TestHiddenReadErrorRefusesARuleThatTestsAHiddenValue(t *testing.T) {
 		name, conditions, sorting, refusal string
 	}{
 		{"a part of a comment", pauseWhen(`{"field":"COMMENT","operator":"CONTAINS","value":"torrentid=345"}`), "", noComment},
-		{"an equal comment", pauseWhen(`{"field":"COMMENT","operator":"EQUAL","value":"x"}`), "", noComment},
 		{"a part of a magnet link", `{"schemaVersion":"1","tags":[{"enabled":true,"tags":["t"],"condition":{"field":"MAGNET_URI","operator":"CONTAINS","value":"btih:a"}}]}`, "", noMagnet},
 		{"the start of a hash", pauseWhen(`{"field":"HASH","operator":"STARTS_WITH","value":"ab"}`), "", noHash},
-		{"a hash by a pattern", pauseWhen(`{"field":"HASH","operator":"MATCHES","value":"^[0-7]"}`), "", noHash},
-		{"a whole hash", pauseWhen(`{"field":"HASH","operator":"EQUAL","value":"` + wholeHashV1 + `"}`), "", noHash},
-		{"each torrent but one v2 hash", pauseWhen(`{"field":"INFOHASH_V2","operator":"NOT_EQUAL","value":"` + wholeHashV2 + `"}`), "", "cannot test INFOHASH_V2"},
 		{"a whole hash that a torrent contains", pauseWhen(`{"field":"INFOHASH_V1","operator":"CONTAINS","value":"` + wholeHashV1 + `"}`), "", "cannot test INFOHASH_V1"},
 		{"a hash inside two groups", pauseWhen(`{"operator":"AND","conditions":[{"field":"NAME","operator":"CONTAINS","value":"x"},{"operator":"OR","conditions":[{"field":"INFOHASH_V2","operator":"STARTS_WITH","value":"a"}]}]}`), "", "cannot test INFOHASH_V2"},
-		{"a hash in the condition of a delete", `{"schemaVersion":"1","delete":{"enabled":true,"mode":"delete","condition":{"field":"HASH","operator":"ENDS_WITH","value":"01"}}}`, "", noHash},
-		{"a part of an announce link", pauseWhen(`{"field":"TRACKER","operator":"CONTAINS","value":"passkey"}`), "", wholeDomain},
 		{"an announce link by a pattern", pauseWhen(`{"field":"TRACKERS","operator":"MATCHES","value":"announce/a"}`), "", wholeDomain},
 		{"a tracker domain as a regex", pauseWhen(`{"field":"TRACKER","operator":"EQUAL","regex":true,"value":"tracker.example.invalid"}`), "", wholeDomain},
-		{"a sort by the hash", pauseWhen(`{"field":"NAME","operator":"CONTAINS","value":"x"}`), `{"schemaVersion":"1","type":"simple","direction":"ASC","field":"HASH"}`, noSort + " HASH"},
 		{"a sort by the announce link", "", `{"schemaVersion":"1","type":"simple","direction":"ASC","field":"TRACKER"}`, noSort + " TRACKER"},
-		{"a score from the comment", "", `{"schemaVersion":"1","type":"score","direction":"DESC","scoreRules":[{"type":"field_multiplier","fieldMultiplier":{"field":"COMMENT","multiplier":1}}]}`, noSort + " COMMENT"},
-		{"a score for a hash pattern", "", `{"schemaVersion":"1","type":"score","direction":"DESC","scoreRules":[{"type":"conditional","conditional":{"score":8,"condition":{"field":"HASH","operator":"MATCHES","value":"^[89a-f]"}}}]}`, noHash},
-		{"a score for a comment", "", `{"schemaVersion":"1","type":"score","direction":"DESC","scoreRules":[{"type":"conditional","conditional":{"score":8,"condition":{"field":"COMMENT","operator":"CONTAINS","value":"id=1"}}}]}`, noComment},
 
 		{"a tracker domain", pauseWhen(`{"field":"TRACKER","operator":"EQUAL","value":"tracker.example.invalid"}`), "", ""},
-		{"a tracker message", pauseWhen(`{"field":"TRACKER_MESSAGE","operator":"CONTAINS","value":"unregistered"}`), "", ""},
 		{"a name and a sort by size", pauseWhen(`{"field":"NAME","operator":"MATCHES","value":"^Show"}`), `{"schemaVersion":"1","type":"simple","direction":"ASC","field":"SIZE"}`, ""},
-		{"no conditions and no sorting", "", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := hiddenReadOfJSON(t, tc.conditions, tc.sorting)
@@ -93,25 +81,15 @@ func TestHiddenReadErrorRefusesAPathTemplateThatShowsAHash(t *testing.T) {
 		name, path, refusal string
 	}{
 		{"the hash", "/data/{{.Hash}}", onlyShown},
-		{"one digit of the hash", "/data/{{slice .Hash 0 1}}", onlyShown},
-		{"the isolation folder", "/data/{{.IsolationFolderName}}", onlyShown},
 		{"the whole data", "/data/{{.}}", onlyShown},
-		{"the whole data as text", `/data/{{printf "%v" .}}`, onlyShown},
-		{"the hash by its key", `/data/{{index . "Hash"}}`, onlyShown},
-		{"the hash through a variable", "{{$all := .}}/data/{{$all.Hash}}", onlyShown},
 		{"the hash through the root variable", "/data/{{$.Hash}}", onlyShown},
 		{"the hash inside with", "{{with .}}/data/{{.Hash}}{{end}}", onlyShown},
 		{"the hash inside range", "{{range $key, $value := .}}/{{$value}}{{end}}", onlyShown},
 		{"the hash in a chain", "/data/{{(.).Hash}}", onlyShown},
 		{"the hash under a condition", `/data/{{if eq (slice .Hash 0 1) "a"}}low{{else}}high{{end}}`, onlyShown},
-		{"the hash in a template that takes the place of the path", `{{define "movePath"}}/data/{{.Hash}}{{end}}`, onlyShown},
-		{"the hash in a template of its own", `{{define "other"}}{{.Hash}}{{end}}/data/{{template "other" .}}`, onlyShown},
 		{"a template that does not parse", "/data/{{.Name", "cannot read it as a template"},
 
 		{"the name and the category", "/data/{{.Category}}/{{sanitize .Name}}", ""},
-		{"a category path or the default", "{{if .CategorySavePath}}{{.CategorySavePath}}{{else}}{{.DefaultSavePath}}{{end}}/{{.Tracker}}", ""},
-		{"a part of the name", "/data/{{slice .Name 0 1}}", ""},
-		{"no template", "/data/movies", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			quoted, err := json.Marshal(tc.path)

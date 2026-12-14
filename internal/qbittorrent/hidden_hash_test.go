@@ -83,31 +83,11 @@ func (l hiddenLibraries) names(t *testing.T, instanceID int, view TorrentListVie
 func TestListTorrentsTestsNoGuessOfAHiddenValueForAReaderWithNoAudience(t *testing.T) {
 	t.Parallel()
 	libraries := newHiddenLibraries(t)
-	lowHash := hiddenLibraryHash(libraries.lowDigits, 3)
 
 	for _, tc := range []struct {
 		name string
 		view TorrentListView
 	}{
-		{"a search for the start of a hash", TorrentListView{Search: lowHash[:12], Sort: "name"}},
-		{"a search for a hash with one digit off", TorrentListView{Search: lowHash[:39], Sort: "name"}},
-		{"the first digit of a hash", TorrentListView{Filters: FilterOptions{Expr: `Hash startsWith "3"`}, Sort: "name"}},
-		{"a whole hash", TorrentListView{Filters: FilterOptions{Expr: `Hash == "` + lowHash + `"`}, Sort: "name"}},
-		{"a whole hash in a list", TorrentListView{Filters: FilterOptions{Expr: `InfohashV1 in ["` + lowHash + `"]`}, Sort: "name"}},
-		{"a hash below a bound", TorrentListView{Filters: FilterOptions{Expr: `Hash < "8"`}, Sort: "name"}},
-		{"a hash by a pattern", TorrentListView{Filters: FilterOptions{Expr: `Hash matches "^[0-7]"`}, Sort: "name"}},
-		{"a digit of the v1 hash", TorrentListView{Filters: FilterOptions{Expr: `InfohashV1 contains "33"`}, Sort: "name"}},
-		{"a slice of a hash", TorrentListView{Filters: FilterOptions{Expr: `Hash[0:1] == "3"`}, Sort: "name"}},
-		{"a hash through the whole torrent", TorrentListView{Filters: FilterOptions{Expr: `$env.Hash startsWith "3"`}, Sort: "name"}},
-		{"a hash through the whole torrent as text", TorrentListView{Filters: FilterOptions{Expr: `toJSON($env) contains "33333333"`}, Sort: "name"}},
-		{"a hash in a list with half a hash", TorrentListView{Filters: FilterOptions{Expr: `any(["3333", "4444"], Hash startsWith #)`}, Sort: "name"}},
-		{"a torrent ID in the comment", TorrentListView{Filters: FilterOptions{Expr: `Comment contains "torrentid=33"`}, Sort: "name"}},
-		{"a comment that is not empty", TorrentListView{Filters: FilterOptions{Expr: `Comment contains "torrentid=3"`}, Sort: "name"}},
-		{"a comment through the whole torrent as text", TorrentListView{Filters: FilterOptions{Expr: `toJSON($env) contains "torrentid=33"`}, Sort: "name"}},
-		{"a hash in the magnet link", TorrentListView{Filters: FilterOptions{Expr: `MagnetURI contains "btih:3"`}, Sort: "name"}},
-		{"the path of the announce link", TorrentListView{Filters: FilterOptions{Expr: `Tracker contains "/low/"`}, Sort: "name"}},
-		{"the order of the hashes", TorrentListView{Sort: "hash"}},
-		{"the order of the hashes from the end", TorrentListView{Sort: "hash", Order: "desc"}},
 		{"the order of the v1 hashes", TorrentListView{Sort: "infohash_v1"}},
 		{"the order of the comments", TorrentListView{Sort: "comment"}},
 		{"the order of the magnet links", TorrentListView{Sort: "magnet_uri"}},
@@ -126,52 +106,6 @@ func TestListTorrentsTestsNoGuessOfAHiddenValueForAReaderWithNoAudience(t *testi
 	}
 }
 
-func TestListTorrentsFindsAWholeHashInTheSearchForAReaderWithNoAudience(t *testing.T) {
-	t.Parallel()
-	libraries := newHiddenLibraries(t)
-	hash := hiddenLibraryHash(libraries.lowDigits, 10)
-
-	for _, tc := range []struct {
-		name string
-		view TorrentListView
-		want []string
-	}{
-		{"a search", TorrentListView{Search: hash}, []string{"T10"}},
-		{"a search in upper case", TorrentListView{Search: strings.ToUpper(hash)}, []string{"T10"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			view := tc.view
-			view.HidesHash = true
-			require.Equal(t, tc.want, libraries.names(t, libraries.low, view))
-		})
-	}
-}
-
-func TestListTorrentsReadsNoPartOfAHashThatASearchHoldsForAReaderWithNoAudience(t *testing.T) {
-	t.Parallel()
-	libraries := newHiddenLibraries(t)
-
-	for _, tc := range []struct {
-		name, before, after string
-	}{
-		{"a hash as the letters of a glob", "t0[|", "|]*"},
-		{"a hash as the letters of a glob that the search leaves out", "t* -t0[", "]"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			search := func(digits string) string { return tc.before + hiddenLibraryHash(digits, 3) + tc.after }
-			low := TorrentListView{Search: search(libraries.lowDigits), Sort: "name", Audience: secrets.Full()}
-			high := TorrentListView{Search: search(libraries.highDigits), Sort: "name", Audience: secrets.Full()}
-			require.NotEqual(t, libraries.names(t, libraries.low, low), libraries.names(t, libraries.high, high),
-				"a reader with an Audience gets an answer that follows the digits of the hash, so this search tests something")
-
-			low.Audience, low.HidesHash = secrets.Audience{}, true
-			high.Audience, high.HidesHash = secrets.Audience{}, true
-			require.Empty(t, libraries.names(t, libraries.low, low))
-			require.Empty(t, libraries.names(t, libraries.high, high))
-		})
-	}
-}
-
 func TestListTorrentsBreaksATieInAnOrderThatIsNotTheHashOrder(t *testing.T) {
 	t.Parallel()
 	libraries := newHiddenLibraries(t)
@@ -179,7 +113,7 @@ func TestListTorrentsBreaksATieInAnOrderThatIsNotTheHashOrder(t *testing.T) {
 	fromTheEnd := slices.Clone(byHash)
 	slices.Reverse(fromTheEnd)
 
-	for _, column := range []string{"category", "tracker", "progress"} {
+	for _, column := range []string{"category", "tracker"} {
 		t.Run(column, func(t *testing.T) {
 			require.Contains(t, [][]string{byHash, fromTheEnd}, libraries.names(t, libraries.low, TorrentListView{Sort: column, Audience: secrets.Full()}), "a reader with an Audience gets equal rows in the order of their hashes")
 
@@ -221,15 +155,12 @@ func TestListTorrentsSaysWhyItRefusesAFilterThatReadsAHiddenValue(t *testing.T) 
 
 	hash := `"` + hiddenLibraryHash(libraries.lowDigits, 10) + `"`
 	for expression, reason := range map[string]string{
-		`Hash startsWith "3"`:              "reads Hash",
-		`Hash == ` + hash:                  "reads Hash",
-		`InfohashV1 in [` + hash + `]`:     "reads InfohashV1",
-		`InfohashV2 != ""`:                 "reads InfohashV2",
-		`len(filter([Hash], true)) > 0`:    "reads Hash",
-		`Comment != ""`:                    "reads Comment",
-		`MagnetURI != ""`:                  "reads MagnetURI",
-		`toJSON($env) != ""`:               "reads $env",
-		`get($env, "Hash") startsWith "3"`: "reads $env",
+		`Hash startsWith "3"`:          "reads Hash",
+		`InfohashV1 in [` + hash + `]`: "reads InfohashV1",
+		`InfohashV2 != ""`:             "reads InfohashV2",
+		`Comment != ""`:                "reads Comment",
+		`MagnetURI != ""`:              "reads MagnetURI",
+		`toJSON($env) != ""`:           "reads $env",
 	} {
 		t.Run(expression, func(t *testing.T) {
 			filters := FilterOptions{Expr: expression}

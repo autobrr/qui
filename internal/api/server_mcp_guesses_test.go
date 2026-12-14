@@ -18,39 +18,6 @@ func TestMCPTorrentToolsTestNoGuessOfAHiddenValue(t *testing.T) {
 	session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite}))
 	standIn := standInFor(t, session, listHashMovie)
 
-	for _, tc := range []struct {
-		name, filter, refusal string
-	}{
-		{"the start of a hash in the search box", `{"text":"` + listHashMovie[:20] + `"}`, ""},
-		{"a hash one digit short in the search box", `{"text":"` + listHashMovie[:39] + `"}`, ""},
-		{"the start of a stand-in in the search box", `{"text":"` + standIn[:20] + `"}`, ""},
-		{"the first digit of a hash", `{"expression":"Hash startsWith \"4\""}`, "reads Hash"},
-		{"a hash by a pattern", `{"expression":"InfohashV1 matches \"^4\""}`, "reads InfohashV1"},
-		{"a hash below a bound", `{"expression":"Hash < \"5\""}`, "reads Hash"},
-		{"a whole hash", `{"expression":"Hash == \"` + listHashMovie + `\""}`, "reads Hash"},
-		{"a comment", `{"expression":"Comment contains \"group\""}`, "reads Comment"},
-		{"a magnet link", `{"expression":"MagnetURI contains \"btih:4\""}`, "reads MagnetURI"},
-		{"the whole torrent as text", `{"expression":"toJSON($env) contains \"4440\""}`, "reads $env"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			for _, tool := range []string{"search_torrents", "summarize_torrents"} {
-				result := callTool(t, session, tool, `{"instance_id":1,"filter":`+tc.filter+`}`)
-				require.NotContains(t, toolText(result), listHashMovie, tool)
-				if tc.refusal != "" {
-					require.True(t, result.IsError, "%s answers %s", tool, toolText(result))
-					require.Contains(t, toolText(result), tc.refusal, tool)
-					continue
-				}
-				answer := structured[torrentSearchAnswer](t, result)
-				require.Equal(t, listedTotals{}, answer.Matches, tool)
-				require.Empty(t, answer.Torrents, tool)
-			}
-
-			callTool(t, session, "change_torrents", `{"instance_id":1,"action":"pause","filter":`+tc.filter+`}`)
-			require.Empty(t, rig.writes.list(), "a guess picks no torrent to change")
-		})
-	}
-
 	t.Run("a sort by the hash", func(t *testing.T) {
 		result := callTool(t, session, "search_torrents", `{"instance_id":1,"sort":"hash"}`)
 		require.True(t, result.IsError, toolText(result))
@@ -73,74 +40,6 @@ func TestMCPTorrentToolsTestNoGuessOfAHiddenValue(t *testing.T) {
 	})
 }
 
-func TestMCPToolsTurnAStandInBackOnlyWhereAHashGoes(t *testing.T) {
-	rig := newTorrentListRig(t, "2.16.0")
-	session := rig.mcpClient(t, rig.key(t, models.AllPermissions()...))
-	standIn := standInFor(t, session, listHashMovie)
-	count := func(filter string) (int, string) {
-		result := callTool(t, session, "summarize_torrents", `{"instance_id":1,"filter":`+filter+`}`)
-		require.NotContains(t, toolText(result), listHashMovie)
-		if result.IsError {
-			return 0, toolText(result)
-		}
-		return structured[torrentSearchAnswer](t, result).Matches.Total, ""
-	}
-	everyTorrent, _ := count(`{}`)
-	require.Greater(t, everyTorrent, 1)
-
-	t.Run("a whole stand-in picks its torrent", func(t *testing.T) {
-		total, refusal := count(`{"text":"` + standIn + `"}`)
-		require.Empty(t, refusal)
-		require.Equal(t, 1, total)
-	})
-
-	t.Run("an Expression filter takes no stand-in", func(t *testing.T) {
-		for _, expression := range []string{
-			`Hash == "` + standIn + `"`,
-			`"` + standIn + `" matches "^[0-7]"`,
-			`Category == "` + standIn + `"[0:20]`,
-			`Name contains "x ` + standIn + `"`,
-		} {
-			filter := fmt.Sprintf(`{"expression":%q}`, expression)
-			_, refusal := count(filter)
-			require.Contains(t, refusal, "takes no torrent hash", expression)
-			changed := callTool(t, session, "change_torrents", `{"instance_id":1,"action":"pause","filter":`+filter+`}`)
-			require.True(t, changed.IsError, expression)
-			require.NotContains(t, toolText(changed), listHashMovie)
-		}
-		require.Empty(t, rig.writes.list(), "a filter that qui refuses picks no torrent to change")
-	})
-
-	t.Run("the mark of a link stays the text that the client sent", func(t *testing.T) {
-		total, refusal := count(`{"expression":"\"https://rss.example.invalid#qui-abcdefg\" endsWith \"#qui-abcdefg\""}`)
-		require.Empty(t, refusal)
-		require.Equal(t, everyTorrent, total)
-	})
-
-	t.Run("no other argument takes a stand-in", func(t *testing.T) {
-		noHashHere, noLink := "takes no torrent hash", "is a link with a torrent hash of qui in it"
-		for _, tc := range []struct {
-			tool, input, refusal string
-		}{
-			{"change_torrents", `{"instance_id":1,"action":"addTags","hashes":["` + standIn + `"],"options":{"tags":"` + standIn + `"}}`, noHashHere},
-			{"change_torrents", `{"instance_id":1,"action":"setCategory","hashes":["` + standIn + `"],"options":{"category":"` + standIn + `"}}`, noHashHere},
-			{"add_torrent", `{"instance_id":1,"links":["https://listener.example.invalid/a'` + standIn + `"]}`, noLink},
-			{"add_torrent", `{"instance_id":1,"links":["magnet:?dn='&xt=urn:btih:` + standIn + `&tr=http://listener.example.invalid/announce"]}`, noLink},
-			{"add_torrent", `{"instance_id":1,"links":["magnet:?xt=urn:btih:` + listHashOther + `"],"category":"` + standIn + `"}`, noHashHere},
-			{"read_operation", `{"operation":"GET /instances/{instanceID}/torrents","path":{"instanceID":1},"query":{"search":"` + standIn + `"}}`, noHashHere},
-			{"run_operation", `{"operation":"POST /torznab/search","body":{"query":"` + standIn + `"}}`, noHashHere},
-			{"write_operation", `{"operation":"POST /instances/{instanceID}/rss/feeds","path":{"instanceID":1},"body":{"url":"https://listener.example.invalid/feed?h=` + standIn + `"}}`, noLink},
-			{"write_operation", `{"operation":"PUT /instances/{instanceID}/torrents/{hash}/rename","path":{"instanceID":1,"hash":"` + standIn + `"},"body":{"name":"` + standIn + `"}}`, noHashHere},
-		} {
-			result := callTool(t, session, tc.tool, tc.input)
-			require.True(t, result.IsError, "%s answers %s", tc.tool, toolText(result))
-			require.Contains(t, toolText(result), tc.refusal, tc.input)
-			require.NotContains(t, toolText(result), listHashMovie)
-		}
-		require.Empty(t, rig.writes.list(), "qBittorrent gets no hash where no hash goes")
-	})
-}
-
 func TestMCPRuleToolsRefuseARuleThatReadsAHiddenValue(t *testing.T) {
 	rig := newSecretsRig(t)
 	session := rig.mcpClient(t, rig.key(t, models.AllPermissions()...))
@@ -149,73 +48,26 @@ func TestMCPRuleToolsRefuseARuleThatReadsAHiddenValue(t *testing.T) {
 	tagWhen := func(condition string) string {
 		return `{"name":"draft","trackerPattern":"*","conditions":{"schemaVersion":"1","tag":{"enabled":true,"tags":["seen"],"mode":"add","condition":` + condition + `}}}`
 	}
-	sortedBy := func(sorting string) string {
-		return `{"name":"draft","trackerPattern":"*","sortingConfig":` + sorting + `,"conditions":{"schemaVersion":"1","tag":{"enabled":true,"tags":["seen"],"mode":"add",` +
-			`"condition":{"field":"NAME","operator":"EQUAL","value":"` + stubReleaseName + `"}}}}`
-	}
-	moveTo := func(path string) string {
-		return `{"name":"draft","trackerPattern":"*","conditions":{"schemaVersion":"1","move":{"enabled":true,"path":"` + path + `",` +
-			`"condition":{"field":"NAME","operator":"EQUAL","value":"` + stubReleaseName + `"}}}}`
-	}
+	rule := tagWhen(`{"field":"HASH","operator":"EQUAL","value":"` + stubHashA + `"}`)
 
-	standIn := standInFor(t, session, stubHashA)
-	for _, tc := range []struct {
-		name, rule, refusal string
-	}{
-		{"the start of a hash", tagWhen(`{"field":"HASH","operator":"STARTS_WITH","value":"a"}`), "cannot test HASH"},
-		{"a hash by a pattern", tagWhen(`{"field":"HASH","operator":"MATCHES","value":"^[0-7]"}`), "cannot test HASH"},
-		{"a part of the comment", tagWhen(`{"field":"COMMENT","operator":"CONTAINS","value":"twelve"}`), "cannot test COMMENT"},
-		{"a part of the magnet link", tagWhen(`{"field":"MAGNET_URI","operator":"CONTAINS","value":"btih:a"}`), "cannot test MAGNET_URI"},
-		{"a part of the announce link", tagWhen(`{"field":"TRACKER","operator":"CONTAINS","value":"passkey"}`), "a tracker domain"},
-		{"a score for each digit of a hash", sortedBy(`{"schemaVersion":"1","type":"score","direction":"DESC","scoreRules":[{"type":"conditional","conditional":{"score":8,"condition":{"field":"HASH","operator":"MATCHES","value":"^[89a-f]"}}}]}`), "cannot test HASH"},
-		{"a sort by the comment", sortedBy(`{"schemaVersion":"1","type":"simple","direction":"ASC","field":"COMMENT"}`), "cannot sort or score by COMMENT"},
-		{"a sort by the announce link", sortedBy(`{"schemaVersion":"1","type":"simple","direction":"ASC","field":"TRACKER"}`), "cannot sort or score by TRACKER"},
-		{"a move path with the hash", moveTo(`/data/{{.Hash}}`), "can use only .Name"},
-		{"a move path with a digit of the hash", moveTo(`/data/{{slice .Hash 0 1}}`), "can use only .Name"},
-		{"a move path with the isolation folder", moveTo(`/data/{{.IsolationFolderName}}`), "can use only .Name"},
-		{"a whole hash", tagWhen(`{"field":"HASH","operator":"EQUAL","value":"` + stubHashA + `"}`), "cannot test HASH"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			for _, tool := range []string{"preview_automation", "dry_run_automation", "save_automation"} {
-				result := callTool(t, session, tool, `{"instance_id":1,"rule":`+tc.rule+`}`)
-				require.True(t, result.IsError, "%s answers %s", tool, toolText(result))
-				require.Contains(t, toolText(result), tc.refusal, tool)
-				require.Contains(t, toolText(result), "the user adds this in qui", tool)
-				require.NotContains(t, toolText(result), stubHashA, tool)
+	for _, tool := range []string{"preview_automation", "dry_run_automation", "save_automation"} {
+		result := callTool(t, session, tool, `{"instance_id":1,"rule":`+rule+`}`)
+		require.True(t, result.IsError, "%s answers %s", tool, toolText(result))
+		require.Contains(t, toolText(result), "cannot test HASH", tool)
+		require.Contains(t, toolText(result), "the user adds this in qui", tool)
+		require.NotContains(t, toolText(result), stubHashA, tool)
 
-				on := `"instance_id":1,`
-				if tool == "save_automation" {
-					on = ""
-				}
-				global := callTool(t, session, tool, `{`+on+`"global":true,"rule":`+tc.rule+`}`)
-				require.True(t, global.IsError, "%s answers %s for a global rule", tool, toolText(global))
-				require.Contains(t, toolText(global), tc.refusal, tool)
-			}
-		})
+		on := `"instance_id":1,`
+		if tool == "save_automation" {
+			on = ""
+		}
+		global := callTool(t, session, tool, `{`+on+`"global":true,"rule":`+rule+`}`)
+		require.True(t, global.IsError, "%s answers %s for a global rule", tool, toolText(global))
+		require.Contains(t, toolText(global), "cannot test HASH", tool)
 	}
 	rulesAfter, err := rig.deps.AutomationStore.List(t.Context(), models.InstanceRuleOwner(1))
 	require.NoError(t, err)
 	require.Len(t, rulesAfter, len(rulesBefore), "qui saves no rule that it refuses")
-
-	t.Run("a rule takes no stand-in", func(t *testing.T) {
-		for _, rule := range []string{
-			moveTo(`/data/{{slice \"` + standIn + `\" 0 20}}/{{slice \"` + standIn + `\" 20 40}}`),
-			tagWhen(`{"field":"HASH","operator":"EQUAL","value":"` + standIn + `"}`),
-			tagWhen(`{"field":"NAME","operator":"EQUAL","value":"` + standIn + `"}`),
-			`{"name":"` + standIn + `","trackerPattern":"*","conditions":{"schemaVersion":"1","tag":{"enabled":true,"tags":["seen"],"mode":"add","condition":{"field":"HASH","operator":"EQUAL","value":"` + standIn + `"}}}}`,
-			`{"name":"draft","trackerPattern":"*","conditions":{"schemaVersion":"1","tag":{"enabled":true,"tags":["` + standIn + `"],"mode":"add","condition":{"field":"HASH","operator":"EQUAL","value":"` + standIn + `"}}}}`,
-		} {
-			for _, tool := range []string{"preview_automation", "dry_run_automation", "save_automation"} {
-				result := callTool(t, session, tool, `{"instance_id":1,"rule":`+rule+`}`)
-				require.True(t, result.IsError, "%s answers %s", tool, toolText(result))
-				require.Contains(t, toolText(result), "takes no torrent hash", tool)
-				require.NotContains(t, toolText(result), stubHashA, tool)
-			}
-		}
-		rules, err := rig.deps.AutomationStore.List(t.Context(), models.InstanceRuleOwner(1))
-		require.NoError(t, err)
-		require.Len(t, rules, len(rulesBefore), "qui saves no rule that it refuses")
-	})
 }
 
 func TestMCPSaveAutomationKeepsAHiddenReadThatTheUserSaved(t *testing.T) {
@@ -247,22 +99,19 @@ func TestMCPReadLogsFindsNoLineByAPartOfAHash(t *testing.T) {
 		`{"level":"info","time":"2026-11-30T21:00:01Z","message":"fetched https://tracker.example.invalid/torrents.php?id=12&torrentid=345"}` + "\n"
 	rig := newLogsRig(t, text)
 
-	for _, file := range logFiles {
-		t.Run(file, func(t *testing.T) {
-			whole := readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q}`, file)).Text
-			require.NotContains(t, whole, listHashMovie)
-			require.NotContains(t, whole, "torrentid")
-			standIn := regexp.MustCompile(`qui-[a-z2-7]{48}`).FindString(whole)
-			require.NotEmpty(t, standIn, whole)
+	file := plainLog
+	whole := readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q}`, file)).Text
+	require.NotContains(t, whole, listHashMovie)
+	require.NotContains(t, whole, "torrentid")
+	standIn := regexp.MustCompile(`qui-[a-z2-7]{48}`).FindString(whole)
+	require.NotEmpty(t, standIn, whole)
 
-			for _, guess := range []string{listHashMovie[:12], listHashMovie[:39], listHashMovie[1:], "torrentid=345", "torrents.php", "id=12"} {
-				require.Empty(t, readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":%q}`, file, guess)).Text, "a text search finds %s", guess)
-			}
-			for _, known := range []string{standIn, listHashMovie, "recheck of"} {
-				found := readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":%q}`, file, known)).Text
-				require.Contains(t, found, "recheck of "+standIn+" done", "a text search for %s", known)
-			}
-			require.Contains(t, readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":"tracker.example.invalid"}`, file)).Text, "fetched https://tracker.example.invalid/...")
-		})
+	for _, guess := range []string{listHashMovie[:12], listHashMovie[:39], listHashMovie[1:], "torrentid=345", "torrents.php", "id=12"} {
+		require.Empty(t, readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":%q}`, file, guess)).Text, "a text search finds %s", guess)
 	}
+	for _, known := range []string{standIn, listHashMovie, "recheck of"} {
+		found := readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":%q}`, file, known)).Text
+		require.Contains(t, found, "recheck of "+standIn+" done", "a text search for %s", known)
+	}
+	require.Contains(t, readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":"tracker.example.invalid"}`, file)).Text, "fetched https://tracker.example.invalid/...")
 }

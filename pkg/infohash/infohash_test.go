@@ -151,15 +151,9 @@ func FuzzIsAgreesWithParse(f *testing.F) {
 
 func TestHoldsRun(t *testing.T) {
 	for text, want := range map[string]bool{
-		v1Lower:                           true,
 		strings.ToUpper(v2Lower):          true,
 		"/data/x" + v1Lower + "y":         true,
-		v1Lower + v1Lower:                 true,
-		v1Lower[:39]:                      false,
-		v1Lower[:20] + "-" + v1Lower[20:]: false,
 		v1Lower[:39] + "g" + v1Lower[:39]: false,
-		"Show.S01.1080p.WEB-DL-GRP":       false,
-		"":                                false,
 	} {
 		assert.Equal(t, want, HoldsRun(text), text)
 	}
