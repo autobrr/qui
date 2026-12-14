@@ -12,11 +12,16 @@ import (
 	"github.com/lithammer/fuzzysearch/fuzzy"
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
-func searchTorrents(torrents []*qbt.Torrent, query string) []*qbt.Torrent {
+func searchTorrents(torrents []*qbt.Torrent, query string, hidesHash bool) []*qbt.Torrent {
 	search := parseTorrentSearch(query)
+	if search.include != nil && hidesHash {
+		search.include.wholeHashOnly = true
+		search.include.wholeHash, _ = infohash.Parse(search.include.lower)
+	}
 	if search.include == nil && len(search.excluded) == 0 {
 		return torrents
 	}
@@ -124,6 +129,9 @@ type includedSearch struct {
 	glob        bool
 	folded      bool
 	couldBeHash bool
+
+	wholeHashOnly bool
+	wholeHash     infohash.Hash
 }
 
 func newIncludedSearch(text string) includedSearch {
@@ -149,10 +157,7 @@ func (s *includedSearch) matches(row *searchRow) bool {
 	if row.containsFold(s.lower) {
 		return true
 	}
-	if s.couldBeHash &&
-		(stringutils.ContainsFold(torrent.Hash, s.lower) ||
-			stringutils.ContainsFold(torrent.InfohashV1, s.lower) ||
-			stringutils.ContainsFold(torrent.InfohashV2, s.lower)) {
+	if s.couldBeHash && s.matchesHash(torrent) {
 		return true
 	}
 	if row.containsNormalized(s.normalized) {
@@ -164,6 +169,15 @@ func (s *includedSearch) matches(row *searchRow) bool {
 	name, _, _ := row.normalizedFields()
 	score := rankFuzzy(s.normalized, name, s.folded)
 	return score >= 0 && score < 10
+}
+
+func (s *includedSearch) matchesHash(torrent *qbt.Torrent) bool {
+	if s.wholeHashOnly {
+		return s.wholeHash.Is(torrent.Hash) || s.wholeHash.Is(torrent.InfohashV1) || s.wholeHash.Is(torrent.InfohashV2)
+	}
+	return stringutils.ContainsFold(torrent.Hash, s.lower) ||
+		stringutils.ContainsFold(torrent.InfohashV1, s.lower) ||
+		stringutils.ContainsFold(torrent.InfohashV2, s.lower)
 }
 
 type searchRow struct {

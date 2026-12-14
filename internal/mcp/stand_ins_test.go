@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -63,11 +64,13 @@ func TestHideTextPutsAStandInForEachInfohash(t *testing.T) {
 		{"a v2 multihash", "urn:btmh:1220" + testHashV2, "urn:btmh:1220" + v2},
 		{"an escaped v2 multihash", "urn%3Abtmh%3A1220" + testHashV2, "urn%3Abtmh%3A1220" + v2},
 		{"39 hex characters are no hash", testHashV1[1:], testHashV1[1:]},
-		{"41 hex characters are no hash", testHashV1 + "0", testHashV1 + "0"},
+		{"41 hex characters hide as a run", testHashV1 + "0", hiddenHexRun},
+		{"two hashes with nothing between them hide as a run", testHashV1 + testHashV1, hiddenHexRun},
 		{"a hash glued to other letters", "hash" + testHashV1 + "x", "hash" + v1 + "x"},
-		{"a multihash prefix and 63 hex characters", multihashV2 + testHashV2[1:], multihashV2 + testHashV2[1:]},
-		{"a percent sign and 41 hex characters", "%" + testHashV1 + "0", "%" + testHashV1 + "0"},
-		{"a percent escape and two more characters", "%3A" + testHashV1 + "00", "%3A" + testHashV1 + "00"},
+		{"a multihash prefix and 63 hex characters", multihashV2 + testHashV2[1:], hiddenHexRun},
+		{"a percent sign and 41 hex characters", "%" + testHashV1 + "0", "%" + hiddenHexRun},
+		{"a percent escape and two more characters", "%3A" + testHashV1 + "00", "%" + hiddenHexRun},
+		{"the word for a hidden run stays as it is", hiddenHexRun, hiddenHexRun},
 		{"a word of 40 other letters", strings.Repeat("z", 40), strings.Repeat("z", 40)},
 		{"text with no hash", "Show.S01.1080p", "Show.S01.1080p"},
 		{"a stand-in stays as it is", v1, v1},
@@ -94,7 +97,9 @@ func TestHideTextCutsEachLinkAfterItsHost(t *testing.T) {
 		{"a hash in the path goes with the path", "https://tracker.example.invalid/t/" + testHashV1, "https://tracker.example.invalid/..."},
 		{"only a host stays whole", "https://tracker.example.invalid", "https://tracker.example.invalid"},
 		{"a host and a slash stay whole", "https://tracker.example.invalid/", "https://tracker.example.invalid/"},
-		{"a Stand-in of a link stays whole", "https://rss.example.invalid#0a1b2c3d", "https://rss.example.invalid#0a1b2c3d"},
+		{"a Stand-in of a link gets a mark of this qui", "https://rss.example.invalid#0a1b2c3d", s.markedLink("https://rss.example.invalid#0a1b2c3d")},
+		{"a marked Stand-in stays as it is", s.markedLink("https://rss.example.invalid#0a1b2c3d"), s.markedLink("https://rss.example.invalid#0a1b2c3d")},
+		{"a link that only ends like a marked Stand-in", "https://tracker.example.invalid/t/345#qui-abcdefg", "https://tracker.example.invalid/..."},
 		{"no scheme is no link", "see ://nothing/here", "see ://nothing/here"},
 		{"a link after a stray separator", "-://x http:://y https://tracker.example.invalid/t/345", "-://x http:://y https://tracker.example.invalid/..."},
 		{"escaped slashes", `https:\/\/tracker.example.invalid\/torrents.php?id=12`, "https://tracker.example.invalid/..."},
@@ -104,54 +109,6 @@ func TestHideTextCutsEachLinkAfterItsHost(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			require.Equal(t, tc.want, s.hideText(tc.text))
-		})
-	}
-}
-
-func TestRestoreTextGivesTheInfohashBack(t *testing.T) {
-	s := testStandIns(1)
-	v1, v2 := standInOf(t, s, testHashV1), standInOf(t, s, testHashV2)
-
-	for _, tc := range []struct {
-		name, text, want string
-	}{
-		{"a v1 stand-in", v1, testHashV1},
-		{"a v2 stand-in", v2, testHashV2},
-		{"inside an Expression filter", `Hash == "` + v1 + `" || Hash == "` + v2 + `"`, `Hash == "` + testHashV1 + `" || Hash == "` + testHashV2 + `"`},
-		{"in a path", "/torrents/" + v1 + "/files", "/torrents/" + testHashV1 + "/files"},
-		{"two stand-ins in a list", v1 + "|" + v2, testHashV1 + "|" + testHashV2},
-		{"an info hash from the user passes", testHashV1, testHashV1},
-		{"the prefix in other text passes", "qui-rig and qui-", "qui-rig and qui-"},
-		{"a link from the user passes", "https://tracker.example.invalid/t/345", "https://tracker.example.invalid/t/345"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := s.restoreText(tc.text)
-			require.NoError(t, err)
-			require.Equal(t, tc.want, got)
-		})
-	}
-
-	for _, tc := range []struct {
-		name, text, refusal string
-	}{
-		{"a stand-in of another API key", standInOf(t, testStandIns(2), testHashV1), "search for the torrent again"},
-		{"a stand-in from before a restart", standInOf(t, standInSecret("another run of qui").forKey(&models.APIKey{ID: 1}), testHashV2), "search for the torrent again"},
-		{"a stand-in with a changed letter", changedLastLetter(v1), "search for the torrent again"},
-		{"a cut link", "add https://tracker.example.invalid/... please", "https://tracker.example.invalid/... is a link that qui cut"},
-		{"a cut link before a comma", "https://tracker.example.invalid/..., please", "is a link that qui cut"},
-		{"a digit before the stand-in", "0" + v1, "joined to it"},
-		{"a letter after the stand-in", v1 + "a", "joined to it"},
-		{"two stand-ins with nothing between them", v1 + v1, "joined to it"},
-		{"a stand-in after a multihash prefix", "urn:btmh:1220" + v2, "joined to it"},
-		{"a stand-in in a link", "https://files.example.invalid/log?hash=" + v1, "is a link with a torrent hash of qui in it"},
-		{"a stand-in in a link with escaped slashes", `https:\/\/files.example.invalid\/` + v1, "is a link with a torrent hash of qui in it"},
-		{"a stand-in in a magnet link", "add MAGNET:?xt=urn:btih:" + v1 + "&dn=Show", "is a link with a torrent hash of qui in it"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			_, err := s.restoreText(tc.text)
-			require.ErrorContains(t, err, tc.refusal)
-			require.NotContains(t, err.Error(), testHashV1)
-			require.NotContains(t, err.Error(), testHashV2)
 		})
 	}
 }
@@ -215,9 +172,9 @@ func TestMiddlewareRestoresArgumentsAndHidesEachAnswer(t *testing.T) {
 		result, err := call(answer(&sdk.CallToolResult{
 			Content:           []sdk.Content{&sdk.TextContent{Text: `{"hash":"` + testHashV1 + `"}`}},
 			StructuredContent: jsontext.Value(`{"hash":"` + testHashV1 + `","comment":"group 12"}`),
-		}, nil), `{"`+v1+`":["`+v1+`"]}`)
+		}, nil), `{"hash":"`+v1+`","hashes":["`+v1+`"]}`)
 		require.NoError(t, err)
-		require.JSONEq(t, `{"`+testHashV1+`":["`+testHashV1+`"]}`, got)
+		require.JSONEq(t, `{"hash":"`+testHashV1+`","hashes":["`+testHashV1+`"]}`, got)
 		require.JSONEq(t, `{"hash":"`+v1+`"}`, text(result))
 		require.JSONEq(t, `{"hash":"`+v1+`","comment":""}`, string(result.StructuredContent.(jsontext.Value)))
 	})
@@ -264,4 +221,29 @@ func TestMiddlewareRestoresArgumentsAndHidesEachAnswer(t *testing.T) {
 		require.NoError(t, err)
 		require.Same(t, listed, result)
 	})
+}
+
+func TestALinkStandInGetsAMarkThatOnlyThisQuiTurnsBack(t *testing.T) {
+	s, other := testStandIns(1), testStandIns(2)
+	plain := "https://rss.example.invalid#0a1b2c3d"
+	marked := s.hideText(plain)
+	require.Regexp(t, `^https://rss\.example\.invalid#qui-[a-z2-7]{7}$`, marked)
+	require.NotEqual(t, marked, other.hideText(plain), "another API key gets another mark")
+	require.Equal(t, marked, s.hideText(marked), "a mark stays as it is when qui hides the text twice")
+
+	require.Equal(t, plain, s.unmarkedLink(marked))
+	require.NotEqual(t, plain, other.unmarkedLink(marked), "another API key turns the mark into another Stand-in")
+	for _, sent := range []string{"refresh " + marked + " now", plain, "https://rss.example.invalid/feed#qui-abcdefg", "Show"} {
+		require.Equal(t, sent, s.unmarkedLink(sent), "only a text that is one marked Stand-in turns back")
+	}
+
+	marks := map[string]bool{}
+	for i := range uint32(4096) {
+		plain := fmt.Sprintf("https://rss.example.invalid#%08x", i*0x9e3779b1)
+		marked := s.hideText(plain)
+		require.NotContains(t, marked, plain[len(plain)-8:])
+		require.False(t, marks[marked], "two Stand-ins get the mark %s", marked)
+		marks[marked] = true
+		require.Equal(t, plain, s.unmarkedLink(marked))
+	}
 }

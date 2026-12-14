@@ -31,7 +31,9 @@ func (s standIns) middleware() sdk.Middleware {
 				return next(ctx, method, req)
 			}
 			if len(call.Params.Arguments) > 0 {
-				arguments, err := rewriteStrings(call.Params.Arguments, false, s.restoreText)
+				arguments, err := rewriteStrings(call.Params.Arguments, false, func(at *jsontext.Decoder, text string) (string, error) {
+					return s.restoreArgument(call.Params.Name, at, text)
+				})
 				if err != nil {
 					refused := &sdk.CallToolResult{}
 					refused.SetError(errors.New(s.hideText(err.Error())))
@@ -104,10 +106,10 @@ func (s standIns) hideAnswer(text string) string {
 }
 
 func (s standIns) hideJSON(raw []byte) ([]byte, error) {
-	return rewriteStrings(raw, true, func(text string) (string, error) { return s.hideText(text), nil })
+	return rewriteStrings(raw, true, func(_ *jsontext.Decoder, text string) (string, error) { return s.hideText(text), nil })
 }
 
-func rewriteStrings(raw []byte, emptyComments bool, rewrite func(string) (string, error)) ([]byte, error) {
+func rewriteStrings(raw []byte, emptyComments bool, rewrite func(at *jsontext.Decoder, text string) (string, error)) ([]byte, error) {
 	in := jsontext.NewDecoder(bytes.NewReader(raw), anyJSON)
 	var written bytes.Buffer
 	written.Grow(len(raw))
@@ -136,7 +138,7 @@ func rewriteStrings(raw []byte, emptyComments bool, rewrite func(string) (string
 			case comment:
 				text, comment = "", false
 			}
-			if text, err = rewrite(text); err != nil {
+			if text, err = rewrite(in, text); err != nil {
 				return nil, err
 			}
 			token = jsontext.String(text)

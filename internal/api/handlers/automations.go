@@ -362,7 +362,7 @@ func (h *AutomationHandler) dryRun(w http.ResponseWriter, r *http.Request, autom
 	automation.Enabled = true
 	automation.DryRun = true
 
-	activities, err := h.service.ApplyRuleDryRun(r.Context(), instanceID, automation)
+	activities, err := h.service.ApplyRuleDryRun(automations.WithHiddenHashOrder(r.Context(), middleware.HasNoAudience(r)), instanceID, automation)
 	if respondIfExcluded(w, err) {
 		return
 	}
@@ -459,6 +459,9 @@ func (h *AutomationHandler) decodeAndCheckPayload(r *http.Request, instanceID in
 	payload, err := decodeAutomationPayload(r.Body, models.InstanceRuleOwner(instanceID), instance, stored, saves)
 	if err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Msg("automations: invalid rule payload")
+		return nil, http.StatusBadRequest, err.Error()
+	}
+	if err := hiddenReadOf(r, payload, stored); err != nil {
 		return nil, http.StatusBadRequest, err.Error()
 	}
 
@@ -669,6 +672,10 @@ func (h *AutomationHandler) preview(w http.ResponseWriter, r *http.Request, owne
 		return
 	}
 
+	if err := hiddenReadOf(r, &payload, nil); err != nil {
+		RespondError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if status, msg := h.checkSelection(r, &payload, owner, nil, false); status != 0 {
 		RespondError(w, status, msg)
 		return
@@ -711,7 +718,7 @@ func (p *AutomationPayload) previewPagination() (limit, offset int) {
 }
 
 func (h *AutomationHandler) handleCategoryPreview(w http.ResponseWriter, r *http.Request, instanceID int, automation *models.Automation, limit, offset int) {
-	result, err := h.service.PreviewCategoryRule(r.Context(), instanceID, automation, limit, offset)
+	result, err := h.service.PreviewCategoryRule(automations.WithHiddenHashOrder(r.Context(), middleware.HasNoAudience(r)), instanceID, automation, limit, offset)
 	if respondIfExcluded(w, err) {
 		return
 	}
@@ -724,7 +731,7 @@ func (h *AutomationHandler) handleCategoryPreview(w http.ResponseWriter, r *http
 }
 
 func (h *AutomationHandler) handleTagPreview(w http.ResponseWriter, r *http.Request, instanceID int, automation *models.Automation, limit, offset int) {
-	result, err := h.service.PreviewTagRule(r.Context(), instanceID, automation, limit, offset)
+	result, err := h.service.PreviewTagRule(automations.WithHiddenHashOrder(r.Context(), middleware.HasNoAudience(r)), instanceID, automation, limit, offset)
 	if respondIfExcluded(w, err) {
 		return
 	}
@@ -740,7 +747,7 @@ func (h *AutomationHandler) handleDeletePreview(w http.ResponseWriter, r *http.R
 	if previewView == "" {
 		previewView = "needed"
 	}
-	result, err := h.service.PreviewDeleteRule(r.Context(), instanceID, automation, limit, offset, previewView)
+	result, err := h.service.PreviewDeleteRule(automations.WithHiddenHashOrder(r.Context(), middleware.HasNoAudience(r)), instanceID, automation, limit, offset, previewView)
 	if errors.Is(err, automations.ErrUnregisteredSinceNotLoaded) {
 		RespondError(w, http.StatusServiceUnavailable, err.Error()+". Try again in a minute.")
 		return

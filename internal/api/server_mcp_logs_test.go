@@ -260,8 +260,11 @@ func TestMCPReadLogsScrubsAPlantedSecret(t *testing.T) {
 				require.NotContains(t, got, secret)
 				require.Empty(t, readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":%q}`, file, secret)).Text, "a text search finds %s", secret)
 			}
-			found := readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":"passkey=redacted"}`, file)).Text
+			found := readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":"announce failed"}`, file)).Text
 			require.Equal(t, scrubbed(strings.SplitAfter(text, "\n")[5]), found)
+			for _, cut := range []string{"passkey=redacted", "/announce", "announce?"} {
+				require.Empty(t, readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":%q}`, file, cut)).Text, "a text search finds %s, which the MCP client does not get", cut)
+			}
 		})
 	}
 }

@@ -152,7 +152,16 @@ qui changes every tool answer before your MCP client gets it. No setting turns t
 
 Tools accept an info hash or link you type into your prompt. Answers still show the Hash stand-in. Your MCP client still sees torrent names, file names, categories, tags, save paths, and tracker hosts. Open qui for the info hash, comment, or whole link.
 
-This stops qui from handing these values out. It does not block a client that tests guesses, because a filter can still match on a hash or comment.
+qui also refuses a request that would reveal a hidden value through what it matches, such as a search for the hashes that start with `a`:
+
+- Search and an Expression filter match a hash only as a whole Hash stand-in or info hash you typed; partial hashes find nothing or are refused. An Expression filter cannot read comments or magnet links.
+- Automation rule drafts, previews, saves, and Dry runs cannot test comments, magnet links, or part of a hash or tracker link (whole hashes and tracker domains work). They cannot sort or score by those fields, or put the hash in path templates (`.Hash`, `.IsolationFolderName`). Rules you made in qui still work, and your MCP client can rename them.
+- Your MCP client cannot add trackers or peers; qBittorrent would send them the info hash.
+- Log search matches lines only as your MCP client gets them.
+
+Each refusal says why and tells your MCP client you do this in qui.
+
+File and folder names qui makes can still show 5 or 8 info hash characters. With no metadata yet, a torrent's name is its info hash, so name filters can match it.
 
 Some private trackers forbid giving their data to an AI model; this section describes what qui withholds, and your tracker's rules still apply.
 

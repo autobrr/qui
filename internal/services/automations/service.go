@@ -1025,7 +1025,7 @@ func (c *previewConfig) normalize() {
 }
 
 func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance *models.Instance, torrents []*qbt.Torrent, needs RuleNeeds, trackers qbittorrent.TrackerLookup) (*EvalContext, *HardlinkIndex, error) {
-	evalCtx := &EvalContext{ReleaseParser: s.releaseParser, trackers: trackers}
+	evalCtx := &EvalContext{ReleaseParser: s.releaseParser, trackers: trackers, hidesHashOrder: hidesHashOrder(ctx)}
 	if instance != nil {
 		evalCtx.instanceKey = instance.SelectionKey
 		evalCtx.setFilesystemAccess(instance)
@@ -3607,7 +3607,7 @@ func sortActivityRunItems(items []models.ActivityTorrent) {
 		if nameA != nameB {
 			return nameA < nameB
 		}
-		return items[i].Hash < items[j].Hash
+		return infohash.CompareHidden(items[i].Hash, items[j].Hash) < 0
 	})
 }
 

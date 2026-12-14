@@ -20,7 +20,7 @@ func (h *RSSHandler) restoreRSSRuleFeeds(w http.ResponseWriter, r *http.Request,
 		return h.rssRuleFeedURLs(ctx, instanceID, req.Name)
 	})
 	for i, feed := range req.Rule.AffectedFeeds {
-		restored, err := restore(feed)
+		restored, err := restore(middleware.SentStandIn(r, feed))
 		if err != nil {
 			return respondRSSRestore(w, rssRestoreError(err, "The rule feed "+feed, "RSS feed"), instanceID)
 		}

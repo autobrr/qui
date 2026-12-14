@@ -26,6 +26,7 @@ type caller struct {
 	api      http.Handler
 	outer    *http.Request
 	settings Settings
+	hidden   standIns
 }
 
 type request struct {
@@ -62,6 +63,7 @@ func (c caller) send(ctx context.Context, op runnable, req request) (*httptest.R
 	}
 	ctx = context.WithValue(ctx, chi.RouteCtxKey, chi.NewRouteContext())
 	ctx = context.WithValue(ctx, ctxkeys.NoAudience, true)
+	ctx = context.WithValue(ctx, ctxkeys.LinkMark, c.hidden.unmarkedLink)
 	inner, err := http.NewRequestWithContext(ctx, operation.entry.Method, path, body)
 	if err != nil {
 		return nil, err

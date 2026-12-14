@@ -345,6 +345,7 @@ type TrackerCustomizationLister interface {
 type SyncManager struct {
 	clientPool          *ClientPool
 	exprCache           *ttlcache.Cache[string, *vm.Program]
+	hashlessExprCache   *ttlcache.Cache[string, hashlessProgram]
 	filesManager        atomic.Value
 	filesChangedHandler atomic.Pointer[func(instanceID int, hash string)]
 	filesInvalidations  filesInvalidations
@@ -435,6 +436,7 @@ func NewSyncManager(clientPool *ClientPool, trackerCustomizationStore TrackerCus
 		clientPool:                clientPool,
 		trackerCustomizationStore: trackerCustomizationStore,
 		exprCache:                 ttlcache.New[string, *vm.Program](ttlcache.SetDefaultTTL(5 * time.Minute)),
+		hashlessExprCache:         ttlcache.New[string, hashlessProgram](ttlcache.SetDefaultTTL(5 * time.Minute)),
 		debouncedSyncTimers:       make(map[int]*time.Timer),
 		syncDebounceDelay:         200 * time.Millisecond,
 		syncDebounceMinJitter:     10 * time.Millisecond,
@@ -1437,21 +1439,21 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 
 	var exprError string
 	if filters.Expr != "" {
-		if _, err := sm.compileExpr(filters.Expr); err != nil {
+		if err := sm.checkExpr(filters.Expr, view.HidesHash); err != nil {
 			log.Error().Err(err).Str("expr", filters.Expr).Msg("Failed to compile expression")
 			exprError = err.Error()
 			filteredTorrents = nil
 		} else {
-			filteredTorrents = sm.filterTorrentsByExpr(filteredTorrents, filters.Expr, view.Audience)
+			filteredTorrents = sm.filterTorrentsByExpr(filteredTorrents, filters.Expr, view.Audience, view.HidesHash)
 		}
 	}
 
 	if view.Search != "" {
-		filteredTorrents = searchTorrents(filteredTorrents, view.Search)
+		filteredTorrents = searchTorrents(filteredTorrents, view.Search, view.HidesHash)
 	}
 
 	if view.Sort != "" && !view.NoRows {
-		sm.sortTorrents(filteredTorrents, view.Sort, view.Order == "desc", trackerHealthSupported, cachedHealth)
+		sm.sortTorrents(filteredTorrents, view.Sort, view.Order == "desc", trackerHealthSupported, cachedHealth, view.HidesHash)
 	}
 
 	var unique *uniqueSizes
@@ -1681,6 +1683,7 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 		CacheOnly:          view.CacheOnly,
 		RequireFresh:       view.RequireFresh,
 		Audience:           view.Audience,
+		HidesHash:          view.HidesHash,
 		WithHelperTorrents: view.WithHelperTorrents,
 	}
 	var requestInstanceIDs []int
@@ -1723,7 +1726,7 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 	var useSubcategories bool
 	var exprError string
 	if view.Filters.Expr != "" {
-		if _, err := sm.compileExpr(view.Filters.Expr); err != nil {
+		if err := sm.checkExpr(view.Filters.Expr, view.HidesHash); err != nil {
 			exprError = err.Error()
 		}
 	}
@@ -1797,7 +1800,7 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 			})
 		}
 	}
-	sm.sortCrossInstanceTorrents(allTorrents, view.Sort, view.Order == "desc")
+	sm.sortCrossInstanceTorrents(allTorrents, view.Sort, view.Order == "desc", view.HidesHash)
 
 	start := min(max(offset, 0), len(allTorrents))
 
@@ -3148,8 +3151,16 @@ func (sm *SyncManager) compileExpr(expression string) (*vm.Program, error) {
 	return program, nil
 }
 
-func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression string, audience secrets.Audience) []*qbt.Torrent {
-	program, err := sm.compileExpr(expression)
+func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression string, audience secrets.Audience, hidesHash bool) []*qbt.Torrent {
+	var hashless hashlessProgram
+	var program *vm.Program
+	var err error
+	if hidesHash {
+		hashless, err = sm.compileHashlessExpr(expression)
+		program = hashless.program
+	} else {
+		program, err = sm.compileExpr(expression)
+	}
 	if err != nil {
 		log.Error().Err(err).Str("expr", expression).Msg("Failed to compile expression")
 		return nil
@@ -3160,6 +3171,9 @@ func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression 
 	var matched []int
 	for i := range torrents {
 		env := torrentShape.Hidden(audience, *torrents[i])
+		if hidesHash {
+			hideHashAndComment(&env, hashless.wholeHashes)
+		}
 		result, err := expr.Run(program, env)
 		if err != nil {
 			runErr = cmp.Or(runErr, err)

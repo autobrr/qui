@@ -32,6 +32,7 @@ const (
 	deletesTurnedOff      = "deletes are turned off in qui's MCP settings"
 	scheduleDeleteRefusal = "change_torrents refuses scheduleDelete: use delete_torrents with seeding_time_seconds or ratio, and expected_count after the user agrees to the count"
 	trackerEditRefusal    = "editTrackers is off limits: this changes an address that qBittorrent calls with a stored credential, do this in qui"
+	trackerAddRefusal     = "addTrackers is off limits: this sets an address that qBittorrent sends the info hash of each torrent to, do this in qui"
 	shareLimitRemoval     = "change_torrents never sets a limit that can remove torrents, also while deletes are allowed"
 	trackerRemoval        = "change_torrents never removes trackers, so that the user approves each removal; " +
 		"remove them from one torrent with `delete_operation` and DELETE /instances/{instanceID}/torrents/{hash}/trackers, " +
@@ -113,6 +114,8 @@ func (in changeTorrentsInput) refusal() error {
 		return errors.New(trackerRemoval)
 	case "editTrackers":
 		return errors.New(trackerEditRefusal)
+	case "addTrackers":
+		return errors.New(trackerAddRefusal)
 	case actionScheduleDelete:
 		return errors.New(scheduleDeleteRefusal)
 	case "setShareLimit":

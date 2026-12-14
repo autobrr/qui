@@ -113,7 +113,7 @@ func addDeleteOperationTool(server *sdk.Server, c caller) {
 			return nil, operationOutput{}, err
 		}
 		c.recordChange(change{tool: deleteOperationTool, operation: op.key(), instance: op.instance(req.path)})
-		answer, err := passOn(op, sent)
+		answer, err := c.passOn(op, sent)
 		return nil, operationOutput{Answer: answer}, err
 	})
 }

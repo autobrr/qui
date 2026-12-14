@@ -11,7 +11,7 @@ import (
 )
 
 func searchedNames(torrents []qbt.Torrent, query string) []string {
-	matched := searchTorrents(torrentRefs(torrents), query)
+	matched := searchTorrents(torrentRefs(torrents), query, false)
 	names := make([]string, 0, len(matched))
 	for _, torrent := range matched {
 		names = append(names, torrent.Name)

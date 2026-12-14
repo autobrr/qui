@@ -4,6 +4,7 @@
 package infohash
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -146,4 +147,41 @@ func FuzzIsAgreesWithParse(f *testing.F) {
 		other, err := Parse(b)
 		assert.Equal(t, !h.IsZero() && err == nil && other == h, h.Is(b))
 	})
+}
+
+func TestHoldsRun(t *testing.T) {
+	for text, want := range map[string]bool{
+		v1Lower:                           true,
+		strings.ToUpper(v2Lower):          true,
+		"/data/x" + v1Lower + "y":         true,
+		v1Lower + v1Lower:                 true,
+		v1Lower[:39]:                      false,
+		v1Lower[:20] + "-" + v1Lower[20:]: false,
+		v1Lower[:39] + "g" + v1Lower[:39]: false,
+		"Show.S01.1080p.WEB-DL-GRP":       false,
+		"":                                false,
+	} {
+		assert.Equal(t, want, HoldsRun(text), text)
+	}
+}
+
+func TestCompareHiddenGivesAnOrderThatIsNotTheHashOrder(t *testing.T) {
+	hashes := make([]string, 64)
+	for i := range hashes {
+		hashes[i] = strings.Repeat(string("0123456789abcdef"[i%16]), 39) + string("0123456789abcdef"[i/16])
+	}
+	slices.Sort(hashes)
+	hidden := slices.Clone(hashes)
+	slices.SortFunc(hidden, CompareHidden)
+	again := slices.Clone(hashes)
+	slices.Reverse(again)
+	slices.SortFunc(again, Compare(true))
+	reversed := slices.Clone(hashes)
+	slices.Reverse(reversed)
+
+	assert.Equal(t, hidden, again, "the order holds for this run of the program")
+	assert.NotEqual(t, hashes, hidden)
+	assert.NotEqual(t, reversed, hidden)
+	assert.Equal(t, HiddenOrderKey(v1Lower), HiddenOrderKey(strings.ToUpper(v1Lower)), "upper case is the same torrent")
+	assert.Equal(t, hashes, slices.SortedFunc(slices.Values(reversed), Compare(false)))
 }

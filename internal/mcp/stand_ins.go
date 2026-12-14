@@ -9,8 +9,8 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base32"
+	"encoding/binary"
 	"encoding/hex"
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -30,6 +30,9 @@ const (
 	magnetScheme   = "magnet"
 	cutLinkMark    = "/..."
 	linkSeparator  = "://"
+	linkMarkRounds = 8
+	linkMarkSize   = 7
+	hiddenHexRun   = "qui-hidden"
 )
 
 var standInText = base32.NewEncoding(standInLetters).WithPadding(base32.NoPadding)
@@ -88,7 +91,46 @@ func (s standIns) hash(body string) (string, bool) {
 }
 
 func (s standIns) hideText(text string) string {
-	return s.hideHashes(cutLinks(text))
+	return s.hideHashes(s.cutLinks(text))
+}
+
+func (s standIns) linkMark(shortHash uint32, back bool) uint32 {
+	left, right := uint16(shortHash>>16), uint16(shortHash)
+	for step := range linkMarkRounds {
+		round := step
+		if back {
+			round = linkMarkRounds - 1 - step
+			left, right = right, left
+		}
+		mixed := s.sum("link", []byte{byte(round), byte(right >> 8), byte(right)})
+		left, right = right, left^binary.BigEndian.Uint16(mixed)
+		if back {
+			left, right = right, left
+		}
+	}
+	return uint32(left)<<16 | uint32(right)
+}
+
+func (s standIns) markedLink(link string) string {
+	origin, shortHash, _ := strings.CutLast(link, "#")
+	plain, _ := strconv.ParseUint(shortHash, 16, 32)
+	mark := s.linkMark(uint32(plain), false)
+	return origin + "#" + standInPrefix + standInText.EncodeToString(binary.BigEndian.AppendUint32(nil, mark))
+}
+
+func isMarkedLink(link string) bool {
+	origin, mark, found := strings.CutLast(link, "#"+standInPrefix)
+	return found && len(mark) == linkMarkSize && strings.Trim(mark, standInLetters) == "" && secrets.Origin(origin) == origin
+}
+
+func (s standIns) unmarkedLink(link string) string {
+	origin, mark, _ := strings.CutLast(link, "#"+standInPrefix)
+	sealed, err := standInText.DecodeString(mark)
+	if err != nil || !isMarkedLink(link) {
+		return link
+	}
+	shortHash := s.linkMark(binary.BigEndian.Uint32(sealed), true)
+	return origin + "#" + hex.EncodeToString(binary.BigEndian.AppendUint32(nil, shortHash))
 }
 
 func (s standIns) hideHashes(text string) string {
@@ -106,6 +148,10 @@ func (s standIns) hideHashes(text string) string {
 		if hash, found := hashAtEndOf(text, at, end); found {
 			out.WriteString(text[copied : end-len(hash.String())])
 			out.WriteString(s.of(hash))
+			copied = end
+		} else if end-at >= shortestHash {
+			out.WriteString(text[copied:at])
+			out.WriteString(hiddenHexRun)
 			copied = end
 		}
 		at = end
@@ -134,88 +180,6 @@ func hashAtEndOf(text string, at, end int) (infohash.Hash, bool) {
 		}
 	}
 	return infohash.Hash{}, false
-}
-
-func (s standIns) restoreText(text string) (string, error) {
-	if link, cut := firstCutLink(text); cut {
-		return "", fmt.Errorf("%s is a link that qui cut: qui gives an MCP client no link past its host, and no tool takes a cut link back, so do this in qui", link)
-	}
-	restored, err := s.restoreStandIns(text)
-	if err != nil || restored == text {
-		return text, err
-	}
-	if link, found := s.linkWithStandIn(text); found {
-		return "", fmt.Errorf("%s is a link with a torrent hash of qui in it: a link takes the hash out of qui, so no tool takes it, and the user does this in qui", link)
-	}
-	return restored, nil
-}
-
-func (s standIns) restoreStandIns(text string) (string, error) {
-	var out strings.Builder
-	rest := text
-	var last byte
-	for {
-		before, after, found := strings.Cut(rest, standInPrefix)
-		if !found {
-			break
-		}
-		out.WriteString(before)
-		if before != "" {
-			last = before[len(before)-1]
-		}
-		body := after[:len(after)-len(strings.TrimLeft(after, standInLetters))]
-		hash, size, ok := s.hashAtStartOf(body)
-		switch {
-		case ok && (isHexDigit(last) || size < len(after) && isHexDigit(after[size])):
-			return "", fmt.Errorf("%q has a torrent hash of qui with a letter or a digit joined to it; pass the hash as it came, with nothing joined to it", text)
-		case ok:
-			out.WriteString(hash)
-			rest, last = after[size:], hash[len(hash)-1]
-		case len(body) >= v1StandInSize:
-			return "", fmt.Errorf("%s%s is not a torrent hash that this qui gave to this API key since it started; search for the torrent again", standInPrefix, body)
-		default:
-			out.WriteString(standInPrefix)
-			rest, last = after, standInPrefix[len(standInPrefix)-1]
-		}
-	}
-	if len(rest) == len(text) {
-		return text, nil
-	}
-	out.WriteString(rest)
-	return out.String(), nil
-}
-
-func (s standIns) linkWithStandIn(text string) (string, bool) {
-	holds := func(link string) bool {
-		restored, err := s.restoreStandIns(link)
-		return err != nil || restored != link
-	}
-	for from := 0; ; {
-		link, found := nextLink(text, from)
-		if !found {
-			break
-		}
-		if whole := text[link.start:link.end]; holds(whole) {
-			return whole, true
-		}
-		from = link.end
-	}
-	for from := 0; ; {
-		colon := strings.IndexByte(text[from:], ':')
-		if colon < 0 {
-			return "", false
-		}
-		colon += from
-		from = colon + 1
-		start := colon - len(magnetScheme)
-		if start < 0 || !strings.EqualFold(text[start:colon], magnetScheme) {
-			continue
-		}
-		from = linkEnd(text, colon)
-		if whole := text[start:from]; holds(whole) {
-			return whole, true
-		}
-	}
 }
 
 func (s standIns) hashAtStartOf(body string) (string, int, bool) {
@@ -296,7 +260,7 @@ func linkEnd(text string, at int) int {
 	return at
 }
 
-func cutLinks(text string) string {
+func (s standIns) cutLinks(text string) string {
 	var out strings.Builder
 	copied := 0
 	for from := 0; ; {
@@ -305,13 +269,19 @@ func cutLinks(text string) string {
 			break
 		}
 		from = link.end
+		whole := text[link.start:link.end]
 		origin, cut := link.origin(text)
-		if !cut {
+		switch {
+		case secrets.IsStandIn(whole):
+			out.WriteString(text[copied:link.start])
+			out.WriteString(s.markedLink(whole))
+		case cut:
+			out.WriteString(text[copied:link.start])
+			out.WriteString(origin)
+			out.WriteString(cutLinkMark)
+		default:
 			continue
 		}
-		out.WriteString(text[copied:link.start])
-		out.WriteString(origin)
-		out.WriteString(cutLinkMark)
 		copied = link.end
 	}
 	if copied == 0 {
@@ -328,7 +298,7 @@ func (l linkSpan) origin(text string) (string, bool) {
 		host = authority
 	}
 	path := strings.ReplaceAll(text[l.hostEnd:l.end], `\`, "")
-	if !hasUser && (path == "" || path == "/") || secrets.IsStandIn(text[l.start:l.end]) {
+	if !hasUser && (path == "" || path == "/") || isMarkedLink(text[l.start:l.end]) {
 		return "", false
 	}
 	return text[l.start:l.schemeEnd] + linkSeparator + host, true

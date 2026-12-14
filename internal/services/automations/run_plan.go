@@ -298,7 +298,7 @@ func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
 	if len(plan.transfers) > 1 {
 		pos := in.rules.pos
 		slices.SortFunc(plan.transfers, func(a, b pendingTransfer) int {
-			return cmp.Or(cmp.Compare(pos[b.rule.id], pos[a.rule.id]), strings.Compare(a.hash.String(), b.hash.String()))
+			return cmp.Or(cmp.Compare(pos[b.rule.id], pos[a.rule.id]), evalCtx.compareHashes(a.hash.String(), b.hash.String()))
 		})
 	}
 	allowMatched(plan.transfers)

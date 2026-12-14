@@ -241,7 +241,7 @@ func (h *TorrentsHandler) ListTorrents(w http.ResponseWriter, r *http.Request) {
 		Bool("preferCached", preferCached).
 		Str("sessionID", sessionID)
 
-	if filters.Expr != "" {
+	if filters.Expr != "" && !middleware.HasNoAudience(r) {
 		logEvent = logEvent.Str("expr", truncateExpr(filters.Expr, 150))
 	}
 	if len(filters.Status) > 0 {
@@ -271,6 +271,7 @@ func (h *TorrentsHandler) ListTorrents(w http.ResponseWriter, r *http.Request) {
 		UniqueSize:         uniqueSizeParam(r),
 		CacheOnly:          preferCached,
 		Audience:           middleware.AudienceOf(r),
+		HidesHash:          middleware.HasNoAudience(r),
 		WithHelperTorrents: true,
 	})
 	if err != nil {
@@ -421,8 +422,9 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 				return
 			}
 
+			byHash := infohash.Compare(middleware.HasNoAudience(r))
 			slices.SortFunc(torrents, func(a, b *qbt.Torrent) int {
-				return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Hash, b.Hash))
+				return cmp.Or(strings.Compare(a.Name, b.Name), byHash(a.Hash, b.Hash))
 			})
 			requestedHashes := buildExcludeHashSet(targetsByInstance[targetInstanceID])
 			requestedCount += len(targetsByInstance[targetInstanceID])
@@ -1160,7 +1162,7 @@ func selectAllTorrents(r *http.Request, syncManager *qbittorrent.SyncManager, mo
 		InstanceID: scope, Unified: scope == allInstancesID, InstanceIDs: instanceIDs,
 		Sort: sort, Order: order, Search: search, Filters: filters,
 		CacheOnly: mode == selectionCached, RequireFresh: mode == selectionVerified,
-		Audience: middleware.AudienceOf(r), WithHelperTorrents: true,
+		Audience: middleware.AudienceOf(r), HidesHash: middleware.HasNoAudience(r), WithHelperTorrents: true,
 	}
 	response, err := syncManager.ListTorrents(ctx, view)
 	if err != nil {
@@ -2709,7 +2711,7 @@ func (h *TorrentsHandler) ListCrossInstanceTorrents(w http.ResponseWriter, r *ht
 		logEvent = logEvent.Ints("instanceIDs", instanceIDs)
 	}
 
-	if filters.Expr != "" {
+	if filters.Expr != "" && !middleware.HasNoAudience(r) {
 		logEvent = logEvent.Str("expr", truncateExpr(filters.Expr, 150))
 	}
 	if len(filters.Status) > 0 {
@@ -2738,6 +2740,7 @@ func (h *TorrentsHandler) ListCrossInstanceTorrents(w http.ResponseWriter, r *ht
 		SidebarCounts:      true,
 		CopyGroups:         groupCopiesParam(r),
 		Audience:           middleware.AudienceOf(r),
+		HidesHash:          middleware.HasNoAudience(r),
 		WithHelperTorrents: true,
 	})
 	if err != nil {

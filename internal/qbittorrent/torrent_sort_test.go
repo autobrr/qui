@@ -32,7 +32,7 @@ func TestTrackerSortOrdersSameDomainByTrackerURLBeforeHash(t *testing.T) {
 		{Hash: "bbbb", Tracker: "https://tracker.example.invalid/a/announce"},
 	}
 
-	sm.sortTorrents(torrents, "tracker", false, false, nil)
+	sm.sortTorrents(torrents, "tracker", false, false, nil, false)
 
 	require.Equal(t, []string{"bbbb", "aaaa"}, []string{torrents[0].Hash, torrents[1].Hash})
 }

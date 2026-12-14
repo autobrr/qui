@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 
@@ -188,7 +189,7 @@ func addOperationTools(server *sdk.Server, c caller, key *models.APIKey) {
 		if err != nil {
 			return nil, operationOutput{}, err
 		}
-		answer, err := passOn(op, sent)
+		answer, err := c.passOn(op, sent)
 		return nil, operationOutput{Answer: answer}, err
 	})
 
@@ -260,7 +261,7 @@ func (in operationInput) request() request {
 	return req
 }
 
-func passOn(op *Operation, answer *httptest.ResponseRecorder) (jsontext.Value, error) {
+func (c caller) passOn(op *Operation, answer *httptest.ResponseRecorder) (jsontext.Value, error) {
 	contentType := answer.Header().Get("Content-Type")
 	if mediaType, _, _ := mime.ParseMediaType(contentType); contentType != "" && mediaType != "application/json" {
 		return nil, fmt.Errorf("%s answers with %s, which this tool cannot pass on; do this in qui", op.key(), mediaType)
@@ -272,5 +273,8 @@ func passOn(op *Operation, answer *httptest.ResponseRecorder) (jsontext.Value, e
 	if !jsontext.Value(body).IsValid() {
 		return nil, fmt.Errorf("%s answered with something that is not JSON; do this in qui", op.key())
 	}
-	return jsontext.Value(body), nil
+	if slices.Contains(orderedOperations, op.key()) {
+		return jsontext.Value(body), nil
+	}
+	return c.hidden.inStandInOrder(body)
 }

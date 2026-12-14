@@ -15,7 +15,7 @@ func torrentRefs(torrents []qbt.Torrent) []*qbt.Torrent {
 
 func sortTorrentValues(sm *SyncManager, torrents []qbt.Torrent, column string, desc, trackerHealthSupported bool, health *TrackerHealthSnapshot) {
 	refs := torrentRefs(torrents)
-	sm.sortTorrents(refs, column, desc, trackerHealthSupported, health)
+	sm.sortTorrents(refs, column, desc, trackerHealthSupported, health, false)
 	copy(torrents, torrentValues(refs))
 }
 

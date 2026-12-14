@@ -33,6 +33,7 @@ type CategoryEntry struct {
 
 type EvalContext struct {
 	instanceKey    string
+	hidesHashOrder bool
 	torrentsByHash map[string]*qbt.Torrent
 	hardlinkIndex  *HardlinkIndex
 	crossSeeds     *crossSeedGroups

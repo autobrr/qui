@@ -15,6 +15,7 @@ import (
 const (
 	categorySavePathVariable = "CategorySavePath"
 	defaultSavePathVariable  = "DefaultSavePath"
+	currentSavePathVariable  = "CurrentSavePath"
 )
 
 func usesSavePathVariable(path string) bool {

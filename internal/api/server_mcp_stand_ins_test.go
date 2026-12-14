@@ -4,10 +4,15 @@
 package api
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -23,7 +28,7 @@ const (
 var (
 	infohashShape  = regexp.MustCompile(`[0-9a-fA-F]{40}`)
 	linkShape      = regexp.MustCompile("[A-Za-z][A-Za-z0-9+.-]*://[^\\s\"'<>`\\\\]*")
-	linkToHostOnly = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://[^/?#@]*(/|/\.\.\.|#[0-9a-f]{8})?$`)
+	linkToHostOnly = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://[^/?#@]*(/|/\.\.\.|#qui-[a-z2-7]{7})?$`)
 )
 
 func assertHiddenFromMCP(t *testing.T, tool, answer string) {
@@ -99,4 +104,64 @@ func TestMCPRefusesAStandInOrALinkThatNoToolTakes(t *testing.T) {
 			require.Empty(t, rig.writes.list())
 		})
 	}
+}
+
+func TestMCPOperationFindsAnRSSItemByItsMarkedStandIn(t *testing.T) {
+	rig := newSecretsRig(t)
+	session := rig.mcpClient(t, rig.key(t, models.AllPermissions()...))
+	const origin = "https://rss.example.invalid"
+	feed := origin + "/rss/" + rig.plantedValue(t, "RSS feed name key") + "/feed.xml"
+	folder := origin + "/folder?key=" + rig.plantedValue(t, "RSS folder name key")
+	inFolder := origin + "/rss/" + rig.plantedValue(t, "RSS folder feed key") + "/feed.xml"
+	marked := regexp.MustCompile(`^https://rss\.example\.invalid#qui-[a-z2-7]{7}$`)
+	markedNames := func(items map[string]jsontext.Value) []string {
+		return slices.DeleteFunc(slices.Sorted(maps.Keys(items)), func(name string) bool { return !marked.MatchString(name) })
+	}
+	sentPaths := func(endpoint, field string) []string {
+		var paths []string
+		for _, write := range rig.stubRSSWrites() {
+			if write.endpoint == endpoint {
+				paths = append(paths, write.form.Get(field))
+			}
+		}
+		return paths
+	}
+	refresh := func(path string) *mcp.CallToolResult {
+		body, err := json.Marshal(map[string]string{"itemPath": path})
+		require.NoError(t, err)
+		return callTool(t, session, "run_operation", `{"operation":"POST /instances/{instanceID}/rss/items/refresh","path":{"instanceID":1},"body":`+string(body)+`}`)
+	}
+
+	items := structured[struct {
+		Answer map[string]jsontext.Value `json:"answer"`
+	}](t, callTool(t, session, "read_operation", `{"operation":"GET /instances/{instanceID}/rss/items","path":{"instanceID":1}}`)).Answer
+	names := markedNames(items)
+	require.Len(t, names, 2, "the feed and the folder that a URL names come as marked Stand-ins")
+
+	var nested string
+	for _, name := range names {
+		result := refresh(name)
+		require.False(t, result.IsError, toolText(result))
+		var children map[string]jsontext.Value
+		if json.Unmarshal(items[name], &children) == nil && len(markedNames(children)) == 1 {
+			nested = name + `\` + markedNames(children)[0]
+		}
+	}
+	require.NotEmpty(t, nested, "the folder holds a feed that a URL names")
+	result := refresh(nested)
+	require.False(t, result.IsError, toolText(result))
+	require.ElementsMatch(t, []string{feed, folder, folder + `\` + inFolder}, sentPaths("refreshItem", "itemPath"), "qBittorrent gets each full name")
+
+	t.Run("a mark that qui did not give finds no item", func(t *testing.T) {
+		result := refresh(origin + "#qui-aaaaaaa")
+		require.True(t, result.IsError)
+		require.Contains(t, toolText(result), "matches no RSS feed or folder")
+		require.Len(t, sentPaths("refreshItem", "itemPath"), 3)
+	})
+
+	t.Run("a mark in a new name stays the text that the client sent", func(t *testing.T) {
+		result := callTool(t, session, "write_operation", `{"operation":"POST /instances/{instanceID}/rss/folders","path":{"instanceID":1},"body":{"path":"`+names[0]+`"}}`)
+		require.False(t, result.IsError, toolText(result))
+		require.Equal(t, []string{names[0]}, sentPaths("addFolder", "path"))
+	})
 }

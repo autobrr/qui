@@ -119,7 +119,7 @@ func allowMatched(transfers []pendingTransfer) {
 
 func followsCurrentSavePath(path string, torrent qbt.Torrent, state *torrentDesiredState, evalCtx *EvalContext, resolved string) bool {
 	data := torrentPathData(torrent, state, evalCtx)
-	data["CurrentSavePath"] = torrent.SavePath + "-"
+	data[currentSavePathVariable] = torrent.SavePath + "-"
 	other, err := executePathTemplate(path, data)
 	return err == nil && other != resolved
 }

@@ -4,6 +4,7 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 const (
@@ -177,6 +179,9 @@ func filesRefusal(ctx context.Context, c toolCaller, instance string, hashes []s
 	if len(shared.Matches) == 0 {
 		return nil
 	}
+	slices.SortStableFunc(shared.Matches, func(a, b sharingTorrent) int {
+		return cmp.Or(strings.Compare(a.Name, b.Name), infohash.CompareHidden(a.Hash, b.Hash))
+	})
 	named := make([]string, 0, min(len(shared.Matches), sharersNamedInARefusal))
 	for _, m := range shared.Matches[:cap(named)] {
 		named = append(named, fmt.Sprintf("%s (%s on instance %d, %s)", m.Name, m.Hash, m.InstanceID, m.InstanceName))

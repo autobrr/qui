@@ -29,6 +29,7 @@ type TorrentListView struct {
 	CacheOnly     bool
 	RequireFresh  bool
 	Audience      secrets.Audience
+	HidesHash     bool
 
 	WithHelperTorrents bool
 }
@@ -52,6 +53,7 @@ func (sm *SyncManager) ListTorrents(ctx context.Context, view TorrentListView) (
 
 	var response *TorrentResponse
 	var err error
+	view.Sort = sortColumnFor(view.Sort, view.HidesHash)
 	if view.Unified {
 		response, err = sm.listUnifiedTorrents(ctx, &view)
 	} else {
