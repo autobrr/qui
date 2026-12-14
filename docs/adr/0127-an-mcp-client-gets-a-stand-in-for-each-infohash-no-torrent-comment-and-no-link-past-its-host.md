@@ -89,6 +89,7 @@ An order gives a hash away too. A client can add a magnet link with a hash that 
 - The step sees a link only by its `://`. A link in percent escapes (`https%3A%2F%2F`) passes.
 - Each value of 40 or 64 hex characters becomes a Hash stand-in, also a checksum or a commit, and comes back in lower case. A longer hex value, such as a SHA-512, becomes `qui-hidden`.
 - A rule or a setting that holds a link past its host cannot be saved again through MCP. The refusal says to do it in qui.
+- A write that takes its names from the client, such as the client settings, takes a Hash stand-in under a name that ends in `hash` and saves the Infohash. The client reads it back as a Hash stand-in.
 - A Hash stand-in is 52 or 72 characters, so an answer with hashes is larger, and a piece of `read_logs` can be a little larger than `piece_size`.
 - With 20,000 torrents, `search_torrents` for 100 rows takes about 14 ms with this decision and without it, the names of all torrents (2.7 MB) about 56 ms in place of 50 ms, and the hashes of all torrents about 83 ms in place of 48 ms. A text search, a search for a whole hash, an Expression filter and a sort with many equal rows take the same time as before.
 - The MCP job suite asks qui for the Hash stand-ins of the torrents that a job names, and compares the tool calls with those.
