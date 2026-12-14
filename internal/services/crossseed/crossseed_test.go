@@ -1960,26 +1960,6 @@ func (f *infohashTestSyncManager) GetCachedInstanceTorrents(_ context.Context, i
 	return nil, nil
 }
 
-type infohashTestInstanceStore struct {
-	instances map[int]*models.Instance
-}
-
-func (f *infohashTestInstanceStore) Get(_ context.Context, id int) (*models.Instance, error) {
-	inst, ok := f.instances[id]
-	if !ok {
-		return nil, fmt.Errorf("instance %d not found", id)
-	}
-	return inst, nil
-}
-
-func (f *infohashTestInstanceStore) List(_ context.Context) ([]*models.Instance, error) {
-	list := make([]*models.Instance, 0, len(f.instances))
-	for _, inst := range f.instances {
-		list = append(list, inst)
-	}
-	return list, nil
-}
-
 func TestProcessAutomationCandidate_SkipsWhenInfohashExistsOnAllInstances(t *testing.T) {
 	t.Parallel()
 
@@ -2025,12 +2005,10 @@ func TestProcessAutomationCandidate_SkipsWhenInfohashExistsOnAllInstances(t *tes
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
-		Instances: &infohashTestInstanceStore{
-			instances: map[int]*models.Instance{
-				instance1ID: {ID: instance1ID, Name: "Instance1"},
-				instance2ID: {ID: instance2ID, Name: "Instance2"},
-			},
-		},
+		Instances: newOrderedInstanceStore(
+			&models.Instance{ID: instance1ID, Name: "Instance1", IsActive: true},
+			&models.Instance{ID: instance2ID, Name: "Instance2", IsActive: true},
+		),
 		Sync:    sync,
 		Torznab: torznab.jackett,
 	})
@@ -2057,7 +2035,7 @@ func TestProcessAutomationCandidate_SkipsWhenInfohashExistsOnAllInstances(t *tes
 
 	require.NoError(t, err)
 	assert.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
-	assert.NotNil(t, returnedHash)
+	require.NotNil(t, returnedHash)
 	assert.Equal(t, testHash, *returnedHash)
 	assert.Equal(t, 1, run.CandidatesSkipped, "one candidate skipped, whatever the instance count")
 	assert.Len(t, run.Results, 2, "one exists result per instance")
@@ -2109,12 +2087,10 @@ func TestProcessAutomationCandidate_ProceedsWhenInfohashExistsOnSomeInstances(t 
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
-		Instances: &infohashTestInstanceStore{
-			instances: map[int]*models.Instance{
-				instance1ID: {ID: instance1ID, Name: "Instance1"},
-				instance2ID: {ID: instance2ID, Name: "Instance2"},
-			},
-		},
+		Instances: newOrderedInstanceStore(
+			&models.Instance{ID: instance1ID, Name: "Instance1", IsActive: true},
+			&models.Instance{ID: instance2ID, Name: "Instance2", IsActive: true},
+		),
 		Sync:    sync,
 		Torznab: torznab.jackett,
 	})
@@ -2185,13 +2161,9 @@ func TestProcessAutomationCandidate_ProceedsOnHashCheckError(t *testing.T) {
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
-		Instances: &infohashTestInstanceStore{
-			instances: map[int]*models.Instance{
-				instance1ID: {ID: instance1ID, Name: "Instance1"},
-			},
-		},
-		Sync:    sync,
-		Torznab: torznab.jackett,
+		Instances: newOrderedInstanceStore(&models.Instance{ID: instance1ID, Name: "Instance1", IsActive: true}),
+		Sync:      sync,
+		Torznab:   torznab.jackett,
 	})
 
 	service.injection = newInjectionStandIn(func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
@@ -2281,13 +2253,9 @@ func TestProcessAutomationCandidate_PropagatesContextCancellation(t *testing.T) 
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
-		Instances: &infohashTestInstanceStore{
-			instances: map[int]*models.Instance{
-				instance1ID: {ID: instance1ID, Name: "Instance1"},
-			},
-		},
-		Sync:    sync,
-		Torznab: torznab.jackett,
+		Instances: newOrderedInstanceStore(&models.Instance{ID: instance1ID, Name: "Instance1", IsActive: true}),
+		Sync:      sync,
+		Torznab:   torznab.jackett,
 	})
 
 	settings := &models.CrossSeedAutomationSettings{
@@ -2350,13 +2318,9 @@ func TestProcessAutomationCandidate_PropagatesContextDeadlineExceeded(t *testing
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
-		Instances: &infohashTestInstanceStore{
-			instances: map[int]*models.Instance{
-				instance1ID: {ID: instance1ID, Name: "Instance1"},
-			},
-		},
-		Sync:    sync,
-		Torznab: torznab.jackett,
+		Instances: newOrderedInstanceStore(&models.Instance{ID: instance1ID, Name: "Instance1", IsActive: true}),
+		Sync:      sync,
+		Torznab:   torznab.jackett,
 	})
 
 	settings := &models.CrossSeedAutomationSettings{
@@ -2415,13 +2379,9 @@ func TestProcessAutomationCandidate_SkipsWhenCommentURLMatches(t *testing.T) {
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
-		Instances: &infohashTestInstanceStore{
-			instances: map[int]*models.Instance{
-				instance1ID: {ID: instance1ID, Name: "Instance1"},
-			},
-		},
-		Sync:    sync,
-		Torznab: torznab.jackett,
+		Instances: newOrderedInstanceStore(&models.Instance{ID: instance1ID, Name: "Instance1", IsActive: true}),
+		Sync:      sync,
+		Torznab:   torznab.jackett,
 	})
 
 	settings := &models.CrossSeedAutomationSettings{

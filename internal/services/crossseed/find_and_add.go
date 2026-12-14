@@ -184,53 +184,30 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 		Name: req.TorrentName,
 	}
 
-	searchInstanceIDs := normalizeInstanceIDs(req.TargetInstanceIDs)
-	if len(searchInstanceIDs) == 0 {
-		if snapshots != nil && len(snapshots.instances) > 0 {
-			for instanceID := range snapshots.instances {
-				searchInstanceIDs = append(searchInstanceIDs, instanceID)
-			}
-		} else {
-			allInstances, err := s.instanceStore.List(ctx)
-			if err != nil {
-				return nil, fmt.Errorf("failed to list instances: %w", err)
-			}
-			for _, inst := range allInstances {
-				searchInstanceIDs = append(searchInstanceIDs, inst.ID)
-			}
+	var instances []*models.Instance
+	if snapshots != nil {
+		instances = snapshots.instances
+	} else {
+		var err error
+		instances, err = s.resolveInstances(ctx, normalizeInstanceIDs(req.TargetInstanceIDs))
+		if err != nil {
+			return nil, err
 		}
 	}
 
 	response := &FindCandidatesResponse{
 		SourceTorrent: sourceTorrentInfo,
+		searched:      instances,
 		Candidates:    make([]CrossSeedCandidate, 0),
 	}
 
 	totalCandidates := 0
 
-	for _, instanceID := range searchInstanceIDs {
-		var (
-			instance *models.Instance
-			torrents []*qbt.Torrent
-		)
-
+	for _, instance := range instances {
+		instanceID := instance.ID
+		var torrents []*qbt.Torrent
 		if snapshots != nil {
-			if snap := snapshots.instances[instanceID]; snap != nil {
-				instance = snap.instance
-				torrents = snap.torrents
-			}
-		}
-
-		if instance == nil {
-			var err error
-			instance, err = s.instanceStore.Get(ctx, instanceID)
-			if err != nil {
-				log.Warn().
-					Int("instanceID", instanceID).
-					Err(err).
-					Msg("Failed to get instance info, skipping")
-				continue
-			}
+			torrents = snapshots.torrents[instanceID]
 		}
 
 		if torrents == nil {
@@ -409,7 +386,7 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 	log.WithLevel(matchLevel).
 		Str("targetTitle", req.TorrentName).
 		Str("sourceIndexer", req.SourceIndexer).
-		Int("instancesSearched", len(searchInstanceIDs)).
+		Int("instancesSearched", len(instances)).
 		Int("totalMatches", totalCandidates).
 		Msg("Found existing torrents matching title")
 
@@ -418,7 +395,7 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 		log.Debug().
 			Str("targetTitle", req.TorrentName).
 			Str("sourceIndexer", req.SourceIndexer).
-			Int("instancesSearched", len(searchInstanceIDs)).
+			Int("instancesSearched", len(instances)).
 			Int("totalMatches", totalCandidates).
 			Dur("elapsed", elapsed).
 			Msg("FindCandidates completed")
@@ -525,29 +502,9 @@ func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossS
 	}
 
 	if len(candidatesResp.Candidates) == 0 {
-		targetInstanceIDs := req.TargetInstanceIDs
-		if len(targetInstanceIDs) == 0 {
-			allInstances, err := s.instanceStore.List(ctx)
-			if err != nil {
-				return nil, fmt.Errorf("failed to list instances: %w", err)
-			}
-			for _, inst := range allInstances {
-				targetInstanceIDs = append(targetInstanceIDs, inst.ID)
-			}
-		}
-
-		for _, instanceID := range targetInstanceIDs {
-			instance, err := s.instanceStore.Get(ctx, instanceID)
-			if err != nil {
-				log.Warn().
-					Int("instanceID", instanceID).
-					Err(err).
-					Msg("Failed to get instance info")
-				continue
-			}
-
+		for _, instance := range candidatesResp.searched {
 			response.Results = append(response.Results, InstanceCrossSeedResult{
-				InstanceID:   instanceID,
+				InstanceID:   instance.ID,
 				InstanceName: instance.Name,
 				Success:      false,
 				Status:       runresult.NoMatch,

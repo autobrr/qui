@@ -314,13 +314,9 @@ func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
 			packTorrent := createTestTorrent(t, "Show.Title.S01.1080p.WEB.H264-GRP", []string{"Show.Title.S01E01.1080p.WEB.H264-GRP.mkv"}, 16384)
 			packURL := torznab.serve("pack.torrent", packTorrent)
 			service := testService(t, Parts{
-				Instances: &episodeInstanceStore{
-					instances: map[int]*models.Instance{
-						instanceID: {ID: instanceID, Name: "Test"},
-					},
-				},
-				Sync:    rig.sm,
-				Torznab: torznab.jackett,
+				Instances: newOrderedInstanceStore(&models.Instance{ID: instanceID, Name: "Test", IsActive: true}),
+				Sync:      rig.sm,
+				Torznab:   torznab.jackett,
 			})
 			injection := newInjectionStandIn(func(_ context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
 				return &CrossSeedResponse{Success: false}, nil
