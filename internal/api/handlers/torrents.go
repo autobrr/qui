@@ -241,7 +241,7 @@ func (h *TorrentsHandler) ListTorrents(w http.ResponseWriter, r *http.Request) {
 		Bool("preferCached", preferCached).
 		Str("sessionID", sessionID)
 
-	if filters.Expr != "" && !middleware.HasNoAudience(r) {
+	if filters.Expr != "" {
 		logEvent = logEvent.Str("expr", truncateExpr(filters.Expr, 150))
 	}
 	if len(filters.Status) > 0 {
@@ -2711,7 +2711,7 @@ func (h *TorrentsHandler) ListCrossInstanceTorrents(w http.ResponseWriter, r *ht
 		logEvent = logEvent.Ints("instanceIDs", instanceIDs)
 	}
 
-	if filters.Expr != "" && !middleware.HasNoAudience(r) {
+	if filters.Expr != "" {
 		logEvent = logEvent.Str("expr", truncateExpr(filters.Expr, 150))
 	}
 	if len(filters.Status) > 0 {

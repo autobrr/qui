@@ -87,9 +87,7 @@ func (s standIns) hideError(err error) error {
 	if wire, isWire := errors.AsType[*jsonrpc.Error](err); isWire {
 		hidden := *wire
 		hidden.Message = s.hideText(wire.Message)
-		if len(wire.Data) > 0 {
-			hidden.Data, _ = s.hideJSON(wire.Data)
-		}
+		hidden.Data, _ = s.hideJSON(wire.Data)
 		return &hidden
 	}
 	if hidden := s.hideText(err.Error()); hidden != err.Error() {
