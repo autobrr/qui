@@ -360,11 +360,7 @@ func TestProcessAutomationCandidate_InvalidTorrentMarksFeedItemProcessed(t *test
 			packTorrent := createTestTorrent(t, packTitle, []string{"Show.Title.S01E01.1080p.WEB.H264-GRP.mkv"}, 16384)
 			packURL := torznab.serve("pack.torrent", packTorrent)
 			service := testService(t, Parts{
-				Instances: &episodeInstanceStore{
-					instances: map[int]*models.Instance{
-						instanceID: {ID: instanceID, Name: "Test"},
-					},
-				},
+				Instances:      newOrderedInstanceStore(&models.Instance{ID: instanceID, Name: "Test", IsActive: true}),
 				Sync:           rig.sm,
 				CrossSeedStore: store,
 				Torznab:        torznab.jackett,

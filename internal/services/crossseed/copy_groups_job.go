@@ -219,16 +219,14 @@ func (j *copyGroupsJob) tick(ctx context.Context) bool {
 		return false
 	}
 
-	instances, err := j.svc.instanceStore.List(ctx)
+	instances, err := j.svc.resolveInstances(ctx, nil)
 	if err != nil {
 		log.Debug().Err(err).Msg("crossseed: Copy groups keep the last map, because the instances could not be listed")
 		return true
 	}
-	var active []int
-	for _, instance := range instances {
-		if instance.IsActive {
-			active = append(active, instance.ID)
-		}
+	active := make([]int, len(instances))
+	for i, instance := range instances {
+		active[i] = instance.ID
 	}
 	j.mu.Lock()
 	maps.DeleteFunc(j.seen, func(id int, _ map[string]copyGroupsPrint) bool { return !slices.Contains(active, id) })

@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -28,13 +27,9 @@ import (
 	"github.com/autobrr/qui/pkg/redact"
 )
 
-type automationInstanceSnapshot struct {
-	instance *models.Instance
-	torrents []*qbt.Torrent
-}
-
 type automationSnapshots struct {
-	instances map[int]*automationInstanceSnapshot
+	instances []*models.Instance
+	torrents  map[int][]*qbt.Torrent
 }
 
 type automationContext struct {
@@ -1026,26 +1021,14 @@ func (s *Service) buildAutomationSnapshots(ctx context.Context, targetInstanceID
 		return nil
 	}
 
-	snapshots := &automationSnapshots{
-		instances: make(map[int]*automationInstanceSnapshot),
+	instances, err := s.resolveInstances(ctx, normalizeInstanceIDs(targetInstanceIDs))
+	if err != nil {
+		log.Warn().Err(err).Msg("Failed to resolve instances for automation snapshot")
+		return nil
 	}
-
-	instanceIDs := normalizeInstanceIDs(targetInstanceIDs)
-	if len(instanceIDs) == 0 {
-		instances, err := s.instanceStore.List(ctx)
-		if err != nil {
-			log.Warn().Err(err).Msg("Failed to list instances for automation snapshot")
-			return nil
-		}
-		for _, inst := range instances {
-			if inst == nil {
-				continue
-			}
-			instanceIDs = append(instanceIDs, inst.ID)
-			snapshots.instances[inst.ID] = &automationInstanceSnapshot{
-				instance: inst,
-			}
-		}
+	snapshots := &automationSnapshots{
+		instances: instances,
+		torrents:  make(map[int][]*qbt.Torrent, len(instances)),
 	}
 
 	var rssFilter sourceFilter
@@ -1064,24 +1047,14 @@ func (s *Service) buildAutomationSnapshots(ctx context.Context, targetInstanceID
 			Msg("[RSS] Source filter settings loaded for automation snapshot")
 	}
 
-	for _, instanceID := range instanceIDs {
-		snap := snapshots.instances[instanceID]
-		if snap == nil {
-			instance, err := s.instanceStore.Get(ctx, instanceID)
-			if err != nil {
-				log.Warn().Err(err).Int("instanceID", instanceID).Msg("Failed to get instance for automation snapshot")
-				continue
-			}
-			snap = &automationInstanceSnapshot{instance: instance}
-			snapshots.instances[instanceID] = snap
-		}
-
+	for _, instance := range instances {
+		instanceID := instance.ID
 		torrents, err := s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{})
 		if err != nil {
 			log.Warn().
 				Err(err).
 				Int("instanceID", instanceID).
-				Str("instanceName", snap.instance.Name).
+				Str("instanceName", instance.Name).
 				Msg("Failed to get torrents for automation snapshot, skipping")
 			continue
 		}
@@ -1102,7 +1075,7 @@ func (s *Service) buildAutomationSnapshots(ctx context.Context, targetInstanceID
 			if !counts.empty() {
 				log.Debug().
 					Int("instanceID", instanceID).
-					Str("instanceName", snap.instance.Name).
+					Str("instanceName", instance.Name).
 					Int("original", originalCount).
 					Int("filtered", len(torrents)).
 					Strs("excludedCategories", categoryCountSummary(counts.excluded)).
@@ -1111,11 +1084,7 @@ func (s *Service) buildAutomationSnapshots(ctx context.Context, targetInstanceID
 			}
 		}
 
-		snap.torrents = torrents
-	}
-
-	if len(snapshots.instances) == 0 {
-		return nil
+		snapshots.torrents[instanceID] = torrents
 	}
 
 	return snapshots
@@ -1141,21 +1110,12 @@ func (s *Service) findRSSAnnouncementMatches(ctx context.Context, result jackett
 		return nil, nil
 	}
 
-	instanceIDs := make([]int, 0, len(snapshots.instances))
-	for instanceID := range snapshots.instances {
-		instanceIDs = append(instanceIDs, instanceID)
-	}
-	sort.Ints(instanceIDs)
-
 	gate := s.sourceGate()
 	rssFilter := defaultsFor(triggerRSS, settings).sourceFilter
-	matches := make([]boundAnnouncementMatch, 0, len(instanceIDs))
-	for _, instanceID := range instanceIDs {
-		snapshot := snapshots.instances[instanceID]
-		if snapshot == nil || snapshot.instance == nil {
-			continue
-		}
-		for _, torrent := range snapshot.torrents {
+	matches := make([]boundAnnouncementMatch, 0, len(snapshots.instances))
+	for _, instance := range snapshots.instances {
+		instanceID := instance.ID
+		for _, torrent := range snapshots.torrents[instanceID] {
 			if gate.check(instanceID, torrent, rssFilter) != sourcePass {
 				continue
 			}
@@ -1164,7 +1124,7 @@ func (s *Service) findRSSAnnouncementMatches(ctx context.Context, result jackett
 			}
 
 			aliasTitles, episodeMap := aliasLookup()
-			decision := s.classifyAnnouncementSource(ctx, snapshot.instance.ID, torrent, candidate, result.Size, announcementMatchPolicy{
+			decision := s.classifyAnnouncementSource(ctx, instanceID, torrent, candidate, result.Size, announcementMatchPolicy{
 				findIndividualEpisodes: settings.FindIndividualEpisodes,
 				rescueTitleMismatches:  settings.RescueTitleMismatches && !settings.SkipRecheck,
 				allowUnknownSize:       false,
@@ -1176,10 +1136,10 @@ func (s *Service) findRSSAnnouncementMatches(ctx context.Context, result jackett
 			}
 
 			match := boundAnnouncementMatch{
-				instanceID:   snapshot.instance.ID,
-				instanceName: snapshot.instance.Name,
+				instanceID:   instanceID,
+				instanceName: instance.Name,
 				torrent:      torrent,
-				decision:     decision.decision.provenance().bindSource(snapshot.instance.ID, parseHash(torrent.Hash)),
+				decision:     decision.decision.provenance().bindSource(instanceID, parseHash(torrent.Hash)),
 			}
 			matches = append(matches, match)
 		}

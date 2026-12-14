@@ -4,7 +4,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -930,15 +929,15 @@ func (app *Application) runServer() {
 	defer backupService.Stop()
 
 	updateSettingsStore := models.NewUpdateSettingsStore(db)
-	updateChannel, err := updateSettingsStore.Channel(context.Background())
+	updateChannel, err := updateSettingsStore.ChannelOnStart(context.Background(), buildinfo.Version)
 	if err != nil {
-		log.Error().Err(err).Msg("could not read the update channel, so qui checks the channel of its build")
+		log.Error().Err(err).Msg("could not read or save the update channel, so qui checks the channel of its build")
 	}
 	whatsNewPromptStore := models.NewWhatsNewPromptStore(db)
 	if err := whatsNewPromptStore.RecordStart(context.Background(), buildinfo.Version, db.FreshInstall()); err != nil {
 		log.Error().Err(err).Msg("could not record the running version, so no What's new prompt shows for it")
 	}
-	updateService := update.NewService(log.Logger, cfg.Config.CheckForUpdates, buildinfo.Version, buildinfo.UserAgent, cmp.Or(updateChannel, version.ChannelOf(buildinfo.Version)))
+	updateService := update.NewService(log.Logger, cfg.Config.CheckForUpdates, buildinfo.Version, buildinfo.UserAgent, updateChannel)
 	cfg.RegisterReloadListener(func(conf *domain.Config) {
 		updateService.SetEnabled(conf.CheckForUpdates)
 	})

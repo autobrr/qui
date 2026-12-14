@@ -32,3 +32,7 @@ A sentence before the Highlights stopped a nightly even though GoReleaser alread
 The workflow records eligible PR numbers separately from PR text. Each item must cite eligible PRs for its section, and the Breaking changes must cover every breaking PR. Before upload and again before publication, the script checks the fields and references, escapes the text and renders the Markdown in a fixed order.
 
 If generation, transfer or validation fails, the workflow warns and keeps the original changelog and footer. The release still requires the tests, signed build and Docker images.
+
+## Amendment 2026-12-14: a Nightly saves the update channel
+
+When no channel is set, starting a Nightly saves Nightly so that a later stable release still offers the next Nightly. A stable build leaves an unset channel empty, so a first manual Nightly install can set it. A saved choice always wins. The shell command `qui update` still follows the running build.

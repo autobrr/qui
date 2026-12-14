@@ -5,7 +5,6 @@
 
 import { useQuery } from "@tanstack/react-query"
 import type { TFunction } from "i18next"
-import { useEffect } from "react"
 import { toast } from "sonner"
 
 import { useHasPremiumAccess } from "@/hooks/useLicense"
@@ -13,30 +12,21 @@ import { useSystemNoticesQuery } from "@/hooks/useSystemNotices"
 import { api } from "@/lib/api"
 import {
   parseJsonBoolean,
-  parseJsonNumber,
-  readClientSetting,
   useClientSetting,
-  useClientSettingsLoaded,
   useClientSettingsSettled,
   writeClientSetting
 } from "@/lib/client-settings"
 import { isDemo } from "@/lib/demo"
+import { DAY, DUE_TIME, REMINDER_DUE_KEY, useFirstDueTime } from "./useFirstDueTime"
+
+export { firstDueTime, REMINDER_DUE_KEY } from "./useFirstDueTime"
 
 // i18n-namespace: common
 
-const DAY = 24 * 60 * 60 * 1000
-
 export const SHORTCUT_HIDDEN_KEY = "qui-support-shortcut-hidden"
 export const REMINDER_OFF_KEY = "qui-support-reminder-off"
-export const REMINDER_DUE_KEY = "qui-support-reminder-due"
 
 const FLAG = { defaultValue: false, parse: parseJsonBoolean }
-const DUE_TIME = { defaultValue: null as number | null, parse: parseJsonNumber }
-
-export function firstDueTime(now: number, setupAt: number, random: () => number = Math.random): number {
-  const days = 7 + Math.floor(random() * 8)
-  return Math.max(now + days * DAY, setupAt + 30 * DAY)
-}
 
 export const daysOnServer = (now: number, setupAt: number) => Math.floor((now - setupAt) / DAY)
 
@@ -61,7 +51,6 @@ export function useSupportShortcutHidden(): boolean {
 
 export function useSupportReminder() {
   const settled = useClientSettingsSettled()
-  const loaded = useClientSettingsLoaded()
   const shortcutHidden = useSupportShortcutHidden()
   const [reminderOff] = useClientSetting(REMINDER_OFF_KEY, FLAG)
   const [dueAt] = useClientSetting(REMINDER_DUE_KEY, DUE_TIME)
@@ -70,10 +59,7 @@ export function useSupportReminder() {
   const { data: update, isPending: updatePending } = useQuery({ queryKey: ["latest-version"], queryFn: () => api.getLatestVersion(), enabled: false })
   const setupAt = setupTime ? Date.parse(setupTime) : null
 
-  useEffect(() => {
-    if (isDemo || !loaded || setupAt === null || readClientSetting(REMINDER_DUE_KEY, DUE_TIME) !== null) return
-    writeClientSetting(REMINDER_DUE_KEY, firstDueTime(Date.now(), setupAt))
-  }, [loaded, setupAt])
+  useFirstDueTime(setupAt)
 
   const now = Date.now()
   const due = !isDemo && settled && !noticesPending && !updatePending && isReminderDue({
