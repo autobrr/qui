@@ -5,7 +5,6 @@ package crossseed
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -30,16 +29,9 @@ func TestProcessAutomationCandidatePropagatesEpisodeFlag(t *testing.T) {
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
-		Instances: &episodeInstanceStore{
-			instances: map[int]*models.Instance{
-				instanceID: {
-					ID:   instanceID,
-					Name: "Test",
-				},
-			},
-		},
-		Sync:    rig.sm,
-		Torznab: torznab.jackett,
+		Instances: newOrderedInstanceStore(&models.Instance{ID: instanceID, Name: "Test", IsActive: true}),
+		Sync:      rig.sm,
+		Torznab:   torznab.jackett,
 	})
 
 	var captured *CrossSeedRequest
@@ -181,24 +173,4 @@ func TestCacheSearchResultsEmptyResultsOverwritePrevious(t *testing.T) {
 	cached := service.getCachedSearchResults(instanceID, hash)
 	require.NotNil(t, cached)
 	require.Empty(t, cached.results)
-}
-
-type episodeInstanceStore struct {
-	instances map[int]*models.Instance
-}
-
-func (f *episodeInstanceStore) Get(_ context.Context, id int) (*models.Instance, error) {
-	inst, ok := f.instances[id]
-	if !ok {
-		return nil, fmt.Errorf("instance %d not found", id)
-	}
-	return inst, nil
-}
-
-func (f *episodeInstanceStore) List(_ context.Context) ([]*models.Instance, error) {
-	list := make([]*models.Instance, 0, len(f.instances))
-	for _, inst := range f.instances {
-		list = append(list, inst)
-	}
-	return list, nil
 }

@@ -154,6 +154,9 @@ linters:
         - pattern: ^gazellemusic\.(siteTable|KnownTrackers|TrackerToSite)$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed/gazellemusic$
           msg: read the RED/OPS sites through the site table in internal/services/crossseed/gazellemusic/sites.go
+        - pattern: ^crossseed\.instanceProvider\.List$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
+          msg: select active cross-seed instances with Service.resolveInstances in internal/services/crossseed/service.go
         - pattern: ^crossseed\.(isSourceMovingOrChecking|isSourceErrored)$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
           msg: ask the Source gate in internal/services/crossseed/source_gate.go
@@ -621,6 +624,11 @@ linters:
         linters:
           - forbidigo
         text: torrent search module
+
+      - path: ^internal/services/crossseed/(service|batch_matching|delete_matches)\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: select active cross-seed instances
 
       # Only the Source gate reads the moving and errored helpers. The rule cannot
       # catch an inline read of progress, because the package has many valid reads.

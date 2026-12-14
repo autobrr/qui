@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"context"
+	"encoding/base64"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 )
 
 type orderedInstanceStore struct {
@@ -115,4 +117,88 @@ func TestFindCrossSeeds_SkipsDisabledInstances(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	require.Equal(t, []int{active.ID}, syncManager.cachedInstanceIDs)
+}
+
+type candidateReadSync struct {
+	*fakeSyncManager
+	disabled *models.Instance
+	reads    []int
+}
+
+func (m *candidateReadSync) GetTorrentRefs(ctx context.Context, id int, filter internalqb.TorrentRefFilter) ([]*qbt.Torrent, error) {
+	m.reads = append(m.reads, id)
+	if id == m.disabled.ID && !m.disabled.IsActive {
+		return nil, internalqb.ErrInstanceDisabled
+	}
+	return m.fakeSyncManager.GetTorrentRefs(ctx, id, filter)
+}
+
+func TestCrossSeedSkipsDisabledSources(t *testing.T) {
+	const name = "Cedar.Harbor.2024.1080p.WEB-DL.x264-PINE.mkv"
+	data := base64.StdEncoding.EncodeToString(createNamedFileTestTorrent(t, name, name, 1024))
+	for _, tt := range []struct {
+		name    string
+		targets []int
+		want    []int
+	}{
+		{name: "all", want: []int{1}},
+		{name: "saved selection", targets: []int{2, 1, 1}, want: []int{1}},
+		{name: "only disabled", targets: []int{2}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			active := &models.Instance{ID: 1, Name: "active", IsActive: true}
+			disabled := &models.Instance{ID: 2, Name: "disabled"}
+			sync := &candidateReadSync{fakeSyncManager: newFakeSyncManager(active, []qbt.Torrent{}, nil), disabled: disabled}
+			svc := testService(t, Parts{Instances: newOrderedInstanceStore(active, disabled), Sync: sync})
+
+			resp, err := svc.CrossSeed(t.Context(), &CrossSeedRequest{TorrentData: data, TargetInstanceIDs: tt.targets})
+			require.NoError(t, err)
+			require.Equal(t, tt.want, sync.reads)
+			require.Len(t, resp.Results, len(tt.want))
+			for i, id := range tt.want {
+				require.Equal(t, id, resp.Results[i].InstanceID)
+				require.Equal(t, runresult.NoMatch, resp.Results[i].Status)
+			}
+		})
+	}
+}
+
+func TestRSSSkipsDisabledSources(t *testing.T) {
+	const name = "Cedar.Harbor.2024.1080p.WEB-DL.x264-PINE"
+	const hash = "0123456789abcdef0123456789abcdef01234567"
+	active := &models.Instance{ID: 1, Name: "active", IsActive: true}
+	reserve := &models.Instance{ID: 2, Name: "reserve", IsActive: true}
+	torrents := []qbt.Torrent{{Name: name, Hash: hash, Progress: 1, TotalSize: 1024}}
+	sync := &candidateReadSync{
+		fakeSyncManager: newFakeSyncManager(active, torrents, map[string]qbt.TorrentFiles{hash: {{Name: name + ".mkv", Size: 1024}}}),
+		disabled:        reserve,
+	}
+	sync.all[reserve.ID] = torrents
+	svc := testService(t, Parts{Instances: newOrderedInstanceStore(active, reserve), Sync: sync})
+
+	for _, tt := range []struct {
+		name    string
+		enabled bool
+		targets []int
+		want    []int
+	}{
+		{name: "before disabling", enabled: true, targets: []int{2}, want: []int{2}},
+		{name: "only disabled", targets: []int{2}},
+		{name: "mixed", targets: []int{2, 1}, want: []int{1}},
+		{name: "all", want: []int{1}},
+		{name: "enabled again", enabled: true, targets: []int{2}, want: []int{2}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			reserve.IsActive = tt.enabled
+			sync.reads = nil
+			snapshots := svc.buildAutomationSnapshots(t.Context(), tt.targets, nil)
+			resp, err := svc.findCandidates(t.Context(), &FindCandidatesRequest{TorrentName: name, TargetInstanceIDs: tt.targets}, snapshots)
+			require.NoError(t, err)
+			require.Equal(t, tt.want, sync.reads)
+			require.Len(t, resp.Candidates, len(tt.want))
+			for i, id := range tt.want {
+				require.Equal(t, id, resp.Candidates[i].InstanceID)
+			}
+		})
+	}
 }

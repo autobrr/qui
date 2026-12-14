@@ -117,6 +117,7 @@ type FindCandidatesRequest struct {
 }
 
 type FindCandidatesResponse struct {
+	searched                 []*models.Instance
 	SourceTorrent            *TorrentInfo         `json:"source_torrent"`
 	Candidates               []CrossSeedCandidate `json:"candidates"`
 	seasonPackUsableEpisodes int
