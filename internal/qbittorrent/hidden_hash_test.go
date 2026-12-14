@@ -14,6 +14,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/secrets"
 	"github.com/autobrr/qui/internal/testutil/testdb"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 const hiddenLibrarySize = 16
@@ -130,7 +131,7 @@ func TestListTorrentsBreaksATieInAnOrderThatIsNotTheHashOrder(t *testing.T) {
 	fromTheEnd := slices.Clone(byHash)
 	slices.Reverse(fromTheEnd)
 
-	for _, column := range []string{"category", "tracker"} {
+	for _, column := range []string{"category", "tracker", "priority"} {
 		t.Run(column, func(t *testing.T) {
 			require.Contains(t, [][]string{byHash, fromTheEnd}, libraries.names(t, libraries.low, TorrentListView{Sort: column, Audience: secrets.Full()}), "a reader with an Audience gets equal rows in the order of their hashes")
 
@@ -152,7 +153,18 @@ func TestUnifiedListSortsWithoutTheHashForAReaderWithNoAudience(t *testing.T) {
 		require.NoError(t, err)
 		names := make([]string, 0, len(resp.CrossInstanceTorrents))
 		for _, row := range resp.CrossInstanceTorrents {
-			names = append(names, row.Name)
+			names = append(names, fmt.Sprintf("%s on %d", row.Name, row.InstanceID))
+		}
+		return names
+	}
+	byName := func(compareHashes func(a, b string) int) []string {
+		names := make([]string, 0, 2*hiddenLibrarySize)
+		for i := range hiddenLibrarySize {
+			first, second := libraries.low, libraries.high
+			if compareHashes(hiddenLibraryHash(libraries.lowDigits, i), hiddenLibraryHash(libraries.highDigits, i)) > 0 {
+				first, second = second, first
+			}
+			names = append(names, fmt.Sprintf("T%02d on %d", i, first), fmt.Sprintf("T%02d on %d", i, second))
 		}
 		return names
 	}
@@ -161,6 +173,8 @@ func TestUnifiedListSortsWithoutTheHashForAReaderWithNoAudience(t *testing.T) {
 	require.Len(t, byAge, 2*hiddenLibrarySize)
 	require.NotEqual(t, byAge, rows(TorrentListView{Sort: "hash", Audience: secrets.Full()}), "a reader with an Audience gets the rows in the order of their hashes")
 	require.Equal(t, byAge, rows(TorrentListView{Sort: "hash", HidesHash: true}))
+	require.Equal(t, byName(strings.Compare), rows(TorrentListView{Sort: "name", Audience: secrets.Full()}), "a reader with an Audience gets equal names in the order of their hashes")
+	require.Equal(t, byName(infohash.CompareHidden), rows(TorrentListView{Sort: "name", HidesHash: true}))
 	require.Empty(t, rows(TorrentListView{Search: hiddenLibraryHash(libraries.lowDigits, 3)[:12], HidesHash: true}))
 	require.Empty(t, rows(TorrentListView{Filters: FilterOptions{Expr: `Hash startsWith "3"`}, HidesHash: true}))
 	require.Len(t, rows(TorrentListView{Search: hiddenLibraryHash(libraries.lowDigits, 3), HidesHash: true}), 2, "each library holds the whole hash once")
