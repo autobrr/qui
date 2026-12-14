@@ -177,6 +177,7 @@ const effectHooks = {
   'src/hooks/usePageTitle.ts': 'Passes the title detail and the speeds of the open page to the tab title.',
   'src/hooks/useShortcutListener.ts': 'Attaches the window keydown listener for keyboard shortcuts while the app shell is mounted.',
   'src/hooks/useTabTitle.ts': 'Writes the browser tab title.',
+  'src/components/support/useFirstDueTime.ts': 'Stores the first due time of the support reminder once the client settings have loaded and the setup time of the server is known.',
   'src/components/torrents/useTorrentEntryCommands.ts': 'Cancels the lookup of a selected torrent when the list or selection changes.',
   'src/hooks/useToastCenter.ts': 'Runs the clock of each toast on screen, and forgets the toasts when Incognito mode turns on.',
   'src/hooks/useWorkflowPreview.ts': 'Cancels the pending preview when the user leaves the workflow editor or overview.',
