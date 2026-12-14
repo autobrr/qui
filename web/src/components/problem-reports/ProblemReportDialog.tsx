@@ -144,6 +144,7 @@ function ProblemReportComposerDialog({ open, subject, recentErrors, view, wide }
   const [incognito] = useIncognitoMode()
   const error = subject.startedFrom === "menu" ? subject.error : undefined
   const recent = incognito ? undefined : recentErrors
+  if (!recent && includeRecent) setIncludeRecent(false)
   const recentText = useMemo(() => recent?.map(entry => `${entry.time} ${entry.source}  ${entry.message}`).join("\n\n"), [recent])
   const selected: ProblemReportBrowserErrors = {
     error: subjectKept ? error : undefined,

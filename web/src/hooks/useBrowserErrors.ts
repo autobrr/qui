@@ -9,10 +9,15 @@ import { captureBrowserErrors } from "@/lib/browser-errors"
 import { useClientSettingsLoaded } from "@/lib/client-settings"
 import { useIncognitoMode } from "@/lib/incognito"
 
-export function useBrowserErrors(available: boolean) {
+export function useBrowserErrors(available: boolean, onStop: () => void) {
   const loaded = useClientSettingsLoaded()
   const [incognito] = useIncognitoMode()
   useEffect(() => {
-    if (available && loaded && !incognito) return captureBrowserErrors()
-  }, [available, loaded, incognito])
+    if (!available || !loaded || incognito) return
+    const stop = captureBrowserErrors()
+    return () => {
+      stop()
+      onStop()
+    }
+  }, [available, loaded, incognito, onStop])
 }

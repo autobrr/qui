@@ -8,7 +8,7 @@ import type { PropsWithChildren } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-import { closeProblemReport, useProblemReportOpenState } from "@/components/problem-reports/open"
+import { clearRecentReportErrors, closeProblemReport, useProblemReportOpenState } from "@/components/problem-reports/open"
 import { useBrowserErrors } from "@/hooks/useBrowserErrors"
 import { useIsAuthed } from "@/hooks/useIsAuthed"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
@@ -31,7 +31,7 @@ function LazyProblemReportDialogRoot() {
   const { t } = useTranslation("common")
   const { open } = useProblemReportOpenState()
   const available = useProblemReportsAvailable()
-  useBrowserErrors(available)
+  useBrowserErrors(available, clearRecentReportErrors)
   const booted = useBootDeferred()
   const loaded = ProblemReportDialog.useLoaded()
   if (booted && available) void ProblemReportDialog.preload()

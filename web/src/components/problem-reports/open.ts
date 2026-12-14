@@ -38,6 +38,10 @@ export function openSentProblemReports() {
   setState({ open: true, subject: { startedFrom: "menu" }, view: "sent" })
 }
 
+export function clearRecentReportErrors() {
+  if (state.recentErrors) setState({ ...state, recentErrors: undefined })
+}
+
 export function showProblemReportView(view: ProblemReportView) {
   setState({ ...state, view })
 }
