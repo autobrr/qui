@@ -24,10 +24,10 @@ func TestMCPTorrentToolsTestNoGuessOfAHiddenValue(t *testing.T) {
 		{"the start of a hash in the search box", `{"text":"` + listHashMovie[:20] + `"}`, ""},
 		{"a hash one digit short in the search box", `{"text":"` + listHashMovie[:39] + `"}`, ""},
 		{"the start of a stand-in in the search box", `{"text":"` + standIn[:20] + `"}`, ""},
-		{"the first digit of a hash", `{"expression":"Hash startsWith \"4\""}`, "a part of an info hash"},
-		{"a hash by a pattern", `{"expression":"InfohashV1 matches \"^4\""}`, "a part of an info hash"},
-		{"a hash below a bound", `{"expression":"Hash < \"5\""}`, "a part of an info hash"},
-		{"a hash one digit short", `{"expression":"Hash == \"` + listHashMovie[:39] + `\""}`, "a part of an info hash"},
+		{"the first digit of a hash", `{"expression":"Hash startsWith \"4\""}`, "reads Hash"},
+		{"a hash by a pattern", `{"expression":"InfohashV1 matches \"^4\""}`, "reads InfohashV1"},
+		{"a hash below a bound", `{"expression":"Hash < \"5\""}`, "reads Hash"},
+		{"a whole hash", `{"expression":"Hash == \"` + listHashMovie + `\""}`, "reads Hash"},
 		{"a comment", `{"expression":"Comment contains \"group\""}`, "reads Comment"},
 		{"a magnet link", `{"expression":"MagnetURI contains \"btih:4\""}`, "reads MagnetURI"},
 		{"the whole torrent as text", `{"expression":"toJSON($env) contains \"4440\""}`, "reads $env"},
@@ -89,33 +89,21 @@ func TestMCPToolsTurnAStandInBackOnlyWhereAHashGoes(t *testing.T) {
 	require.Greater(t, everyTorrent, 1)
 
 	t.Run("a whole stand-in picks its torrent", func(t *testing.T) {
-		for _, filter := range []string{
-			`{"text":"` + standIn + `"}`,
-			`{"expression":"Hash == \"` + standIn + `\""}`,
-			`{"expression":"Hash in ['` + standIn + `'] && Ratio >= 0"}`,
-		} {
-			total, refusal := count(filter)
-			require.Empty(t, refusal, filter)
-			require.Equal(t, 1, total, filter)
-		}
-		total, refusal := count(`{"expression":"Hash != \"` + standIn + `\""}`)
+		total, refusal := count(`{"text":"` + standIn + `"}`)
 		require.Empty(t, refusal)
-		require.Equal(t, everyTorrent-1, total)
+		require.Equal(t, 1, total)
 	})
 
-	t.Run("a filter works nothing out from a stand-in", func(t *testing.T) {
-		outOfPlace := "holds a torrent hash in a place that is no comparison"
-		for expression, reason := range map[string]string{
-			`"` + standIn + `" matches "^[0-7]"`:                            outOfPlace,
-			`Hash == "` + standIn + `" || "` + standIn + `" startsWith "4"`: outOfPlace,
-			`int("g" + "` + standIn + `"[0:20]) > 0`:                        outOfPlace,
-			`Category == "` + standIn + `"[0:20]`:                           outOfPlace,
-			`Name contains "x ` + standIn + `"`:                             "with other text around it",
-			`Hash == ` + standIn:                                            "with other text around it",
+	t.Run("an Expression filter takes no stand-in", func(t *testing.T) {
+		for _, expression := range []string{
+			`Hash == "` + standIn + `"`,
+			`"` + standIn + `" matches "^[0-7]"`,
+			`Category == "` + standIn + `"[0:20]`,
+			`Name contains "x ` + standIn + `"`,
 		} {
 			filter := fmt.Sprintf(`{"expression":%q}`, expression)
 			_, refusal := count(filter)
-			require.Contains(t, refusal, reason, expression)
+			require.Contains(t, refusal, "takes no torrent hash", expression)
 			changed := callTool(t, session, "change_torrents", `{"instance_id":1,"action":"pause","filter":`+filter+`}`)
 			require.True(t, changed.IsError, expression)
 			require.NotContains(t, toolText(changed), listHashMovie)
@@ -174,20 +162,18 @@ func TestMCPRuleToolsRefuseARuleThatReadsAHiddenValue(t *testing.T) {
 	for _, tc := range []struct {
 		name, rule, refusal string
 	}{
-		{"the start of a hash", tagWhen(`{"field":"HASH","operator":"STARTS_WITH","value":"a"}`), "a whole torrent hash"},
-		{"a hash by a pattern", tagWhen(`{"field":"HASH","operator":"MATCHES","value":"^[0-7]"}`), "a whole torrent hash"},
+		{"the start of a hash", tagWhen(`{"field":"HASH","operator":"STARTS_WITH","value":"a"}`), "cannot test HASH"},
+		{"a hash by a pattern", tagWhen(`{"field":"HASH","operator":"MATCHES","value":"^[0-7]"}`), "cannot test HASH"},
 		{"a part of the comment", tagWhen(`{"field":"COMMENT","operator":"CONTAINS","value":"twelve"}`), "cannot test COMMENT"},
 		{"a part of the magnet link", tagWhen(`{"field":"MAGNET_URI","operator":"CONTAINS","value":"btih:a"}`), "cannot test MAGNET_URI"},
 		{"a part of the announce link", tagWhen(`{"field":"TRACKER","operator":"CONTAINS","value":"passkey"}`), "a tracker domain"},
-		{"a score for each digit of a hash", sortedBy(`{"schemaVersion":"1","type":"score","direction":"DESC","scoreRules":[{"type":"conditional","conditional":{"score":8,"condition":{"field":"HASH","operator":"MATCHES","value":"^[89a-f]"}}}]}`), "a whole torrent hash"},
+		{"a score for each digit of a hash", sortedBy(`{"schemaVersion":"1","type":"score","direction":"DESC","scoreRules":[{"type":"conditional","conditional":{"score":8,"condition":{"field":"HASH","operator":"MATCHES","value":"^[89a-f]"}}}]}`), "cannot test HASH"},
 		{"a sort by the comment", sortedBy(`{"schemaVersion":"1","type":"simple","direction":"ASC","field":"COMMENT"}`), "cannot sort or score by COMMENT"},
 		{"a sort by the announce link", sortedBy(`{"schemaVersion":"1","type":"simple","direction":"ASC","field":"TRACKER"}`), "cannot sort or score by TRACKER"},
 		{"a move path with the hash", moveTo(`/data/{{.Hash}}`), "can use only .Name"},
 		{"a move path with a digit of the hash", moveTo(`/data/{{slice .Hash 0 1}}`), "can use only .Name"},
 		{"a move path with the isolation folder", moveTo(`/data/{{.IsolationFolderName}}`), "can use only .Name"},
-		{"a name that is the hash of a torrent", tagWhen(`{"field":"NAME","operator":"EQUAL","value":"` + standIn + `"}`), "can hold a torrent hash only as the value of a HASH"},
-		{"a name that holds the hash of a torrent", tagWhen(`{"field":"NAME","operator":"MATCHES","value":"^[0-7]|` + stubHashA + `"}`), "can hold a torrent hash only as the value of a HASH"},
-		{"a move path with a hash that the client knows", moveTo(`/data/{{slice \"` + stubHashA + `\" 0 20}}`), "can hold a torrent hash only as the value of a HASH"},
+		{"a whole hash", tagWhen(`{"field":"HASH","operator":"EQUAL","value":"` + stubHashA + `"}`), "cannot test HASH"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, tool := range []string{"preview_automation", "dry_run_automation", "save_automation"} {
@@ -211,9 +197,11 @@ func TestMCPRuleToolsRefuseARuleThatReadsAHiddenValue(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, rulesAfter, len(rulesBefore), "qui saves no rule that it refuses")
 
-	t.Run("a rule takes a stand-in only as the value of a condition", func(t *testing.T) {
+	t.Run("a rule takes no stand-in", func(t *testing.T) {
 		for _, rule := range []string{
 			moveTo(`/data/{{slice \"` + standIn + `\" 0 20}}/{{slice \"` + standIn + `\" 20 40}}`),
+			tagWhen(`{"field":"HASH","operator":"EQUAL","value":"` + standIn + `"}`),
+			tagWhen(`{"field":"NAME","operator":"EQUAL","value":"` + standIn + `"}`),
 			`{"name":"` + standIn + `","trackerPattern":"*","conditions":{"schemaVersion":"1","tag":{"enabled":true,"tags":["seen"],"mode":"add","condition":{"field":"HASH","operator":"EQUAL","value":"` + standIn + `"}}}}`,
 			`{"name":"draft","trackerPattern":"*","conditions":{"schemaVersion":"1","tag":{"enabled":true,"tags":["` + standIn + `"],"mode":"add","condition":{"field":"HASH","operator":"EQUAL","value":"` + standIn + `"}}}}`,
 		} {
@@ -227,13 +215,6 @@ func TestMCPRuleToolsRefuseARuleThatReadsAHiddenValue(t *testing.T) {
 		rules, err := rig.deps.AutomationStore.List(t.Context(), models.InstanceRuleOwner(1))
 		require.NoError(t, err)
 		require.Len(t, rules, len(rulesBefore), "qui saves no rule that it refuses")
-	})
-
-	t.Run("a whole hash still picks its torrent", func(t *testing.T) {
-		preview := structured[struct {
-			TotalMatches int `json:"total_matches"`
-		}](t, callTool(t, session, "preview_automation", `{"instance_id":1,"rule":`+tagWhen(`{"field":"HASH","operator":"EQUAL","value":"`+standInFor(t, session, stubHashA)+`"}`)+`}`))
-		require.Equal(t, 1, preview.TotalMatches)
 	})
 }
 

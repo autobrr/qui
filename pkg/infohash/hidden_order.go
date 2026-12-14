@@ -6,21 +6,10 @@ package infohash
 import (
 	"cmp"
 	"hash/maphash"
-	"strconv"
 	"strings"
 )
 
-var (
-	hiddenOrderSeed  = maphash.MakeSeed()
-	hiddenDigestSeed = maphash.MakeSeed()
-)
-
-func HiddenDigest(hash string) string {
-	if hash == "" {
-		return ""
-	}
-	return strconv.FormatUint(maphash.String(hiddenDigestSeed, strings.ToLower(hash)), 16)
-}
+var hiddenOrderSeed = maphash.MakeSeed()
 
 func HiddenOrderKey(hash string) uint64 {
 	return maphash.String(hiddenOrderSeed, strings.ToLower(hash))

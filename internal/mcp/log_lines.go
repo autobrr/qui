@@ -153,7 +153,7 @@ func (q lineQuery) pass(line logLine) (string, bool) {
 			}
 		}
 	}
-	scrubbed := lineInStandInOrder(q.hidden.hideText(scrubLine(line.text)))
+	scrubbed := q.hidden.hideText(scrubLine(line.text))
 	if q.text != "" && !q.holds(scrubbed) {
 		return "", false
 	}

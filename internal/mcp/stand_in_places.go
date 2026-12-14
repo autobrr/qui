@@ -7,11 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
-
-	"github.com/expr-lang/expr/file"
-	"github.com/expr-lang/expr/parser/lexer"
 )
 
 type standInPlace int
@@ -19,7 +15,6 @@ type standInPlace int
 const (
 	noStandInPlace standInPlace = iota
 	standInItems
-	standInConstants
 	standInAsText
 )
 
@@ -31,15 +26,11 @@ const (
 	saveAutomationName    = "save_automation"
 	readLogsName          = "read_logs"
 
-	filterTextPlace     = "/filter/text"
-	filterExprPlace     = "/filter/expression"
-	logTextPlace        = "/text"
-	rulePlace           = "/rule/"
-	ruleConditionsPlace = "/rule/conditions/"
-	ruleValueName       = "value"
-	resultGUIDName      = "guid"
-	itemSeparators      = "|, \t\r\n"
-	stringQuotes        = "\"'`"
+	filterTextPlace = "/filter/text"
+	logTextPlace    = "/text"
+	rulePlace       = "/rule/"
+	resultGUIDName  = "guid"
+	itemSeparators  = "|, \t\r\n"
 )
 
 var (
@@ -55,25 +46,19 @@ func standInPlaceOf(tool string, at *jsontext.Decoder) (standInPlace, jsontext.P
 	if depth == 0 || kind == '{' && length%2 == 1 {
 		return noStandInPlace, pointer
 	}
-	name, inList := pointer.LastToken(), kind == '['
-	if inList {
+	name := pointer.LastToken()
+	if kind == '[' {
 		name = ""
 		if holder, _ := at.StackIndex(depth - 1); holder == '{' {
 			name = pointer.Parent().LastToken()
 		}
 	}
 	place := string(pointer)
-	inRule := slices.Contains(ruleTools, tool) && strings.HasPrefix(place, rulePlace)
-	inFilter := slices.Contains(filterTools, tool)
 	switch {
-	case inRule && !inList && name == ruleValueName && strings.HasPrefix(place, ruleConditionsPlace):
-		return standInItems, pointer
-	case inRule:
+	case slices.Contains(ruleTools, tool) && strings.HasPrefix(place, rulePlace):
 		return noStandInPlace, pointer
-	case takesStandIn(name), inFilter && place == filterTextPlace:
+	case takesStandIn(name), slices.Contains(filterTools, tool) && place == filterTextPlace:
 		return standInItems, pointer
-	case inFilter && place == filterExprPlace:
-		return standInConstants, pointer
 	case tool == readLogsName && place == logTextPlace:
 		return standInAsText, pointer
 	}
@@ -96,8 +81,6 @@ func (s standIns) restoreArgument(tool string, at *jsontext.Decoder, text string
 	switch place {
 	case standInItems:
 		return s.restoreItems(text)
-	case standInConstants:
-		return s.restoreConstants(text)
 	case standInAsText:
 		return text, nil
 	case noStandInPlace:
@@ -111,7 +94,7 @@ func (s standIns) restoreArgument(tool string, at *jsontext.Decoder, text string
 		return "", fmt.Errorf("the argument %s is a link with a torrent hash of qui in it: a link takes the hash out of qui, so no tool takes it, and the user does this in qui", pointer)
 	}
 	return "", fmt.Errorf("the argument %s holds %s, a torrent hash of qui, and that argument takes no torrent hash; "+
-		"a tool takes one in hash or hashes, in the text or the expression of a torrent filter, and in the value of a HASH condition of a rule", pointer, standIn)
+		"a tool takes one in hash or hashes and as the text of a torrent filter", pointer, standIn)
 }
 
 func (s standIns) hashOf(item string) (string, bool) {
@@ -165,52 +148,4 @@ func (s standIns) restoreItems(text string) (string, error) {
 		rest = rest[next:]
 	}
 	return out.String(), nil
-}
-
-func lexed(expression string) ([]lexer.Token, bool) {
-	tokens, err := lexer.Lex(file.NewSource(expression))
-	return tokens, err == nil
-}
-
-func (s standIns) restoreConstants(expression string) (string, error) {
-	tokens, readable := lexed(expression)
-	if !readable {
-		return expression, nil
-	}
-	starts := make([]int, 0, len(expression)+1)
-	for at := range expression {
-		starts = append(starts, at)
-	}
-	starts = append(starts, len(expression))
-	var out strings.Builder
-	copied := 0
-	for _, token := range tokens {
-		hash, whole := s.hashOf(token.Value)
-		if token.Kind != lexer.String || !whole || token.From < 0 || token.To >= len(starts) || token.To-token.From < 2 {
-			continue
-		}
-		from, to := starts[token.From], starts[token.To]
-		if from < copied || !strings.ContainsRune(stringQuotes, rune(expression[from])) || expression[from] != expression[to-1] {
-			continue
-		}
-		if err := s.outsideConstant(expression[copied:from]); err != nil {
-			return "", err
-		}
-		out.WriteString(expression[copied:from])
-		out.WriteString(strconv.Quote(hash))
-		copied = to
-	}
-	if err := s.outsideConstant(expression[copied:]); err != nil {
-		return "", err
-	}
-	out.WriteString(expression[copied:])
-	return out.String(), nil
-}
-
-func (s standIns) outsideConstant(text string) error {
-	standIn, err := s.standInIn(text)
-	if err != nil || standIn == "" {
-		return err
-	}
-	return fmt.Errorf("the Expression filter holds %s, a torrent hash of qui, with other text around it; write the hash as a string constant of its own, as in Hash == %q", standIn, standIn)
 }

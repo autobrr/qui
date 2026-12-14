@@ -26,140 +26,45 @@ const (
 )
 
 var (
-	hashEnvFields     = []string{"Hash", "InfohashV1", "InfohashV2"}
-	unreadEnvFields   = []string{"Comment", "MagnetURI", "$env"}
+	unreadEnvFields   = []string{"Hash", "InfohashV1", "InfohashV2", "Comment", "MagnetURI", "$env"}
 	hiddenSortColumns = []string{"hash", "infohash_v1", "infohash_v2", "comment", "magnet_uri"}
 )
 
-type hashlessProgram struct {
-	program     *vm.Program
-	wholeHashes bool
-}
-
 type hiddenReads struct {
-	hashes   map[*ast.IdentifierNode]bool
-	digested map[*ast.StringNode]bool
-	hashText map[*ast.StringNode]bool
-	unread   string
+	unread string
 }
 
 func (v *hiddenReads) Visit(node *ast.Node) {
-	switch n := (*node).(type) {
-	case *ast.IdentifierNode:
-		switch {
-		case slices.Contains(hashEnvFields, n.Value):
-			if _, seen := v.hashes[n]; !seen {
-				v.hashes[n] = false
-			}
-		case slices.Contains(unreadEnvFields, n.Value):
-			v.unread = n.Value
-		}
-	case *ast.StringNode:
-		if !v.digested[n] && infohash.HoldsRun(n.Value) {
-			v.hashText[n] = true
-		}
-	case *ast.BinaryNode:
-		if n.Operator != "==" && n.Operator != "!=" && n.Operator != "in" {
-			return
-		}
-		v.compare(n.Left, &n.Right)
-		v.compare(n.Right, &n.Left)
+	if n, isField := (*node).(*ast.IdentifierNode); isField && slices.Contains(unreadEnvFields, n.Value) {
+		v.unread = n.Value
 	}
 }
 
-func (v *hiddenReads) compare(field ast.Node, with *ast.Node) {
-	identifier, isField := field.(*ast.IdentifierNode)
-	if !isField || !slices.Contains(hashEnvFields, identifier.Value) || !v.digest(with, false) {
-		return
+func (sm *SyncManager) compileExprFor(expression string, hidesHash bool) (*vm.Program, error) {
+	if !hidesHash {
+		return sm.compileExpr(expression)
 	}
-	v.digest(with, true)
-	v.hashes[identifier] = true
-}
-
-func (v *hiddenReads) digest(node *ast.Node, patch bool) bool {
-	switch n := (*node).(type) {
-	case *ast.StringNode:
-		if v.digested[n] {
-			return true
-		}
-		hash, err := infohash.Parse(n.Value)
-		if err == nil && patch {
-			digested := &ast.StringNode{Value: infohash.HiddenDigest(hash.String())}
-			v.digested[digested] = true
-			delete(v.hashText, n)
-			ast.Patch(node, digested)
-		}
-		return err == nil
-	case *ast.ArrayNode:
-		for i := range n.Nodes {
-			if !v.digest(&n.Nodes[i], patch) {
-				return false
-			}
-		}
-		return len(n.Nodes) > 0
+	if program, ok := sm.hashlessExprCache.Get(expression); ok {
+		return program, nil
 	}
-	return false
-}
-
-func (v *hiddenReads) refusal() error {
-	if v.unread != "" {
-		return fmt.Errorf("this filter reads %s, and a reader with no Audience, such as an MCP client, gets no torrent comment, no magnet link and no info hash", v.unread)
-	}
-	for _, whole := range v.hashes {
-		if !whole {
-			return fmt.Errorf("this filter reads a part of an info hash; a reader with no Audience, such as an MCP client, can compare %s only to a whole torrent hash, with ==, != or in",
-				strings.Join(hashEnvFields, ", "))
-		}
-	}
-	if len(v.hashText) > 0 {
-		return fmt.Errorf("this filter holds a torrent hash in a place that is no comparison with %s; a reader with no Audience, such as an MCP client, "+
-			"can write a torrent hash only as a whole constant that ==, != or in compares with one of them", strings.Join(hashEnvFields, ", "))
-	}
-	return nil
-}
-
-func (sm *SyncManager) checkExpr(expression string, hidesHash bool) error {
-	if hidesHash {
-		_, err := sm.compileHashlessExpr(expression)
-		return err
-	}
-	_, err := sm.compileExpr(expression)
-	return err
-}
-
-func (sm *SyncManager) compileHashlessExpr(expression string) (hashlessProgram, error) {
-	if compiled, ok := sm.hashlessExprCache.Get(expression); ok {
-		return compiled, nil
-	}
-	reads := hiddenReads{hashes: map[*ast.IdentifierNode]bool{}, digested: map[*ast.StringNode]bool{}, hashText: map[*ast.StringNode]bool{}}
+	var reads hiddenReads
 	program, err := expr.Compile(expression, expr.Env(qbt.Torrent{}), expr.AsBool(), expr.Patch(&reads))
-	if err == nil {
-		err = reads.refusal()
-	}
 	if err != nil {
-		return hashlessProgram{}, err
+		return nil, err
 	}
-	compiled := hashlessProgram{program: program, wholeHashes: len(reads.hashes) > 0}
-	if !sm.hashlessExprCache.Set(expression, compiled, 5*time.Minute) {
+	if reads.unread != "" {
+		return nil, fmt.Errorf("this filter reads %s, and a reader with no Audience, such as an MCP client, gets no info hash, no torrent comment and no magnet link; "+
+			"to find a torrent by its hash, search for the whole hash", reads.unread)
+	}
+	if !sm.hashlessExprCache.Set(expression, program, 5*time.Minute) {
 		log.Warn().Str("expr", expression).Msg("Failed to cache expression")
 	}
-	return compiled, nil
+	return program, nil
 }
 
-func hideHashAndComment(torrent *qbt.Torrent, digestHash bool) {
+func hideHashAndComment(torrent *qbt.Torrent) {
+	torrent.Hash, torrent.InfohashV1, torrent.InfohashV2 = "", "", ""
 	torrent.Comment, torrent.MagnetURI = "", ""
-	if !digestHash {
-		torrent.Hash, torrent.InfohashV1, torrent.InfohashV2 = "", "", ""
-		return
-	}
-	hash, digest := torrent.Hash, infohash.HiddenDigest(torrent.Hash)
-	torrent.Hash = digest
-	if torrent.InfohashV1 == hash {
-		torrent.InfohashV1 = digest
-	} else {
-		torrent.InfohashV1 = infohash.HiddenDigest(torrent.InfohashV1)
-	}
-	torrent.InfohashV2 = infohash.HiddenDigest(torrent.InfohashV2)
 }
 
 func sortColumnFor(column string, hidesHash bool) string {

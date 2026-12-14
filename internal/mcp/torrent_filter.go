@@ -34,7 +34,7 @@ type torrentFilter struct {
 	Tags       []string        `json:"tags,omitempty" jsonschema:"torrents with any of these tags; an empty string matches the torrents with no tag"`
 	HideTags   []string        `json:"hide_tags,omitempty" jsonschema:"leave out the torrents with any of these tags"`
 	Trackers   []string        `json:"trackers,omitempty" jsonschema:"torrents on any of these tracker domains, as summarize_torrents names them"`
-	Expression string          `json:"expression,omitempty" jsonschema:"an Expression filter over the fields of a qBittorrent torrent, with their Go names, for example Ratio > 2 && Category == \"tv\"; it compares Hash, InfohashV1 and InfohashV2 only to a whole hash that is a string constant of its own, with ==, != or in, and it cannot read Comment, MagnetURI or $env"`
+	Expression string          `json:"expression,omitempty" jsonschema:"an Expression filter over the fields of a qBittorrent torrent, with their Go names, for example Ratio > 2 && Category == \"tv\"; it cannot read Hash, InfohashV1, InfohashV2, Comment, MagnetURI or $env, so find a torrent by its hash with text"`
 }
 
 type apiTorrentFilters struct {

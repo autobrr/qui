@@ -55,7 +55,7 @@ func addChangeTools(server *sdk.Server, c caller, key *models.APIKey, schemas op
 				return nil, operationOutput{}, err
 			}
 			c.recordChange(change{tool: name, operation: op.key(), instance: op.instance(req.path)})
-			answer, err := c.passOn(op, sent)
+			answer, err := passOn(op, sent)
 			return nil, operationOutput{Answer: answer}, err
 		})
 	}

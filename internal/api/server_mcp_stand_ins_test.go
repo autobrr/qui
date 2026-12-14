@@ -54,7 +54,6 @@ func TestMCPStandInReachesQBittorrentAsTheInfohash(t *testing.T) {
 		name, filter string
 	}{
 		{"the search box", `{"text":"` + standIn + `"}`},
-		{"an Expression filter", `{"expression":"Hash == \"` + standIn + `\""}`},
 		{"the info hash that the user gave", `{"text":"` + listHashMovie + `"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

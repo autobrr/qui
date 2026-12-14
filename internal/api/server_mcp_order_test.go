@@ -63,23 +63,6 @@ func TestMCPRulePreviewBreaksATieInAnOrderThatIsNotTheHashOrder(t *testing.T) {
 	require.Equal(t, standInsFor(t, session, inHiddenOrder[0]), first.hashes(), "a page of one gives no torrent by its place in the hash order")
 }
 
-func TestMCPOperationAnswerListsTorrentsInTheOrderOfTheirStandIns(t *testing.T) {
-	rig := newTorrentListRig(t, "2.16.0")
-	session := rig.mcpClient(t, rig.key(t, models.AllPermissions()...))
-	for _, sort := range []string{"name", "size", "added_on"} {
-		for _, order := range []string{"asc", "desc"} {
-			answer := structured[struct {
-				Answer struct {
-					Values []string `json:"values"`
-				} `json:"answer"`
-			}](t, callTool(t, session, "read_operation",
-				`{"operation":"POST /instances/{instanceID}/torrents/field","path":{"instanceID":1},"body":{"field":"hash","sort":"`+sort+`","order":"`+order+`"}}`))
-			require.Len(t, answer.Answer.Values, 5)
-			require.True(t, slices.IsSorted(answer.Answer.Values), "sorted by %s %s: %v", sort, order, answer.Answer.Values)
-		}
-	}
-}
-
 func TestMCPTransferHistoryLimitKeepsNoTorrentByItsPlaceInTheHashOrder(t *testing.T) {
 	rig := newTorrentListRig(t, "2.16.0")
 	key := rig.key(t, models.AllPermissions()...)

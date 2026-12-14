@@ -5,7 +5,6 @@ package automations
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -14,21 +13,18 @@ import (
 	"text/template/parse"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/pathutil"
 )
 
 const (
 	templateOpening = "{{"
 	doThisInQui     = "the user adds this in qui"
-	hashOutOfPlace  = "a rule from an MCP client can hold a torrent hash only as the value of a HASH, INFOHASH_V1 or INFOHASH_V2 condition with EQUAL or NOT_EQUAL; "
 )
 
 var (
-	unreadFields       = []ConditionField{models.FieldComment, FieldMagnetURI}
-	wholeHashFields    = []ConditionField{FieldHash, FieldInfohashV1, FieldInfohashV2}
+	unreadFields       = []ConditionField{FieldHash, FieldInfohashV1, FieldInfohashV2, models.FieldComment, FieldMagnetURI}
 	wholeTrackerFields = []ConditionField{FieldTracker, FieldTrackers}
-	unsortedFields     = slices.Concat(unreadFields, wholeHashFields, wholeTrackerFields)
+	unsortedFields     = slices.Concat(unreadFields, wholeTrackerFields)
 	shownPathVariables = []string{"Name", "Category", "Tracker", categorySavePathVariable, defaultSavePathVariable, currentSavePathVariable}
 	pathFunctions      = template.FuncMap{"sanitize": pathutil.SanitizePathSegment}
 )
@@ -90,8 +86,6 @@ func hiddenReadOfStruct(value reflect.Value) error {
 func hiddenReadOfText(value reflect.Value) error {
 	field, isField := reflect.TypeAssert[ConditionField](value)
 	switch {
-	case !isField && infohash.HoldsRun(value.String()):
-		return errors.New(hashOutOfPlace + doThisInQui)
 	case !isField:
 		return templateRead(value.String())
 	case slices.Contains(unsortedFields, field):
@@ -102,16 +96,9 @@ func hiddenReadOfText(value reflect.Value) error {
 
 func conditionRead(condition *RuleCondition) error {
 	whole := !condition.Regex && (condition.Operator == OperatorEqual || condition.Operator == OperatorNotEqual)
-	isHash := slices.Contains(wholeHashFields, condition.Field)
 	switch {
-	case infohash.HoldsRun(condition.GroupID), !isHash && infohash.HoldsRun(condition.Value):
-		return errors.New(hashOutOfPlace + doThisInQui)
 	case slices.Contains(unreadFields, condition.Field):
-		return fmt.Errorf("a rule from an MCP client cannot test %s, because an MCP client gets no torrent comment and no magnet link; %s", condition.Field, doThisInQui)
-	case isHash:
-		if _, err := infohash.Parse(condition.Value); err != nil || !whole {
-			return fmt.Errorf("a rule from an MCP client can test %s only with EQUAL or NOT_EQUAL and a whole torrent hash, with no regex; %s", condition.Field, doThisInQui)
-		}
+		return fmt.Errorf("a rule from an MCP client cannot test %s, because an MCP client gets no info hash, no torrent comment and no magnet link; %s", condition.Field, doThisInQui)
 	case slices.Contains(wholeTrackerFields, condition.Field) && !whole:
 		return fmt.Errorf("a rule from an MCP client can test %s only with EQUAL or NOT_EQUAL and a tracker domain, with no regex, because an MCP client gets no link past its host; use trackerPattern, or %s", condition.Field, doThisInQui)
 	}
