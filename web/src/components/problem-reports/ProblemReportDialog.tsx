@@ -21,12 +21,12 @@ import {
 import { FactsPlaceholder } from "@/components/kit/Placeholder"
 import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { problemReportFactsQuery, useWarmProblemReport } from "@/components/problem-reports/facts"
-import { closeProblemReport, openProblemReport, showProblemReportView, useProblemReportOpenState } from "@/components/problem-reports/open"
+import { closeProblemReport, openProblemReport, showProblemReportView, useProblemReportOpenState, type ProblemReportOpenState } from "@/components/problem-reports/open"
 import { Refusal, ReportsOffNotice } from "@/components/problem-reports/Refusal"
 import { isReportsOff, refreshWhenReportsOff } from "@/components/problem-reports/reports-off"
 import { useReportImage } from "@/components/problem-reports/report-image"
 import { ReportImageField } from "@/components/problem-reports/ReportImage"
-import { CauseBox, Disclose, SubjectBlock, SubjectPart, SubjectToggle, type SubjectPartProps } from "@/components/problem-reports/ReportSubject"
+import { BrowserErrorPart, CauseBox, Disclose, SubjectBlock, SubjectPart, SubjectToggle, type SubjectPartProps } from "@/components/problem-reports/ReportSubject"
 import { SENDER_KEY, senderKey, useSender, type SenderControls } from "@/components/problem-reports/sender"
 import { SenderMenu, SignInNote } from "@/components/problem-reports/SenderMenu"
 import { brrbinPrivacyURL, SEND_REPORT_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
@@ -45,15 +45,16 @@ import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { api, APIError } from "@/lib/api"
 import { withV } from "@/lib/build-info"
 import { failedRequests, type FailedRequest } from "@/lib/failed-requests"
+import { useIncognitoMode } from "@/lib/incognito"
 import { cn } from "@/lib/utils"
 import type {
   ListedProblemReport,
+  ProblemReportBrowserErrors,
   ProblemReportBrowserFacts,
   ProblemReportFacts,
   ProblemReportLogScope,
   ProblemReportSender,
-  ProblemReportStartedFrom,
-  ProblemReportSubject
+  ProblemReportStartedFrom
 } from "@/types"
 
 const WIDE_QUERY = "(min-width: 1024px)"
@@ -95,7 +96,8 @@ export function ProblemReportMenuItem() {
 }
 
 export function ProblemReportDialogRoot() {
-  const { open, subject, view } = useProblemReportOpenState()
+  const state = useProblemReportOpenState()
+  const { open, view } = state
   const wide = useMediaQuery(WIDE_QUERY)
   const available = useProblemReportsAvailable()
   const [sessionId, setSessionId] = useState(0)
@@ -105,14 +107,11 @@ export function ProblemReportDialogRoot() {
     if (open) setSessionId((id) => id + 1)
   }
 
-  const sent = view === "sent"
-  const composable = available || !sent
-
-  if (!composable) {
+  if (!available && view === "sent") {
     return <SentReportsOnlyDialog open={open} />
   }
 
-  return <ProblemReportComposerDialog key={sessionId} open={open} subject={subject} sent={sent} wide={wide} />
+  return <ProblemReportComposerDialog key={sessionId} {...state} wide={wide} />
 }
 
 function SentReportsOnlyDialog({ open }: { open: boolean }) {
@@ -133,13 +132,23 @@ function SentReportsOnlyDialog({ open }: { open: boolean }) {
   )
 }
 
-function ProblemReportComposerDialog({ open, subject, sent, wide }: { open: boolean; subject: ProblemReportSubject; sent: boolean; wide: boolean }) {
+function ProblemReportComposerDialog({ open, subject, recentErrors, view, wide }: ProblemReportOpenState & { wide: boolean }) {
   const { t } = useTranslation("common")
+  const sent = view === "sent"
   const queryClient = useQueryClient()
   const { text, logScope, attempt } = useProblemReportDraft()
   const [browser] = useState(browserFacts)
   const [failed] = useState(failedRequests)
   const [subjectKept, setSubjectKept] = useState(true)
+  const [includeRecent, setIncludeRecent] = useState(false)
+  const [incognito] = useIncognitoMode()
+  const error = subject.startedFrom === "menu" ? subject.error : undefined
+  const recent = incognito ? undefined : recentErrors
+  const recentText = useMemo(() => recent?.map(entry => `${entry.time} ${entry.source}  ${entry.message}`).join("\n\n"), [recent])
+  const selected: ProblemReportBrowserErrors = {
+    error: subjectKept ? error : undefined,
+    recentErrors: includeRecent ? recent : undefined,
+  }
   const [uploaded, setUploaded] = useState(0)
   const textRef = useRef<HTMLTextAreaElement>(null)
 
@@ -159,7 +168,7 @@ function ProblemReportComposerDialog({ open, subject, sent, wide }: { open: bool
       ...subjectReport(subject, subjectKept, facts),
       qui: facts.qui,
       instances: facts.instances,
-      browser,
+      browser: { ...browser, ...selected },
       failedRequests: [...failed],
       logs: { scope: sentAttempt.logScope, lines: logLines(facts, sentAttempt.logScope) },
     }, shownSender, image, setUploaded),
@@ -183,13 +192,38 @@ function ProblemReportComposerDialog({ open, subject, sent, wide }: { open: bool
   const send = () => {
     if (!canSend) return
     setUploaded(0)
-    sendMutation.mutate({ facts, image: image.image, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts)) + image.key + senderKey(shownSender)) }, { onSuccess: closeProblemReport })
+    const key = reportKey({ ...subjectReport(subject, subjectKept, facts), ...selected }) + image.key + senderKey(shownSender)
+    sendMutation.mutate({ facts, image: image.image, sent: startProblemReportDraftSend(newSubmissionId, key) }, { onSuccess: closeProblemReport })
   }
 
   const setText = (next: string) => updateProblemReportDraft({ text: next })
   const setLogScope = (next: ProblemReportLogScope) => updateProblemReportDraft({ logScope: next })
   const startedFrom = facts ? subjectReport(subject, subjectKept, facts).startedFrom : subject.startedFrom
   const keep = { subject, kept: subjectKept, onKeptChange: setSubjectKept, disabled: sendMutation.isPending }
+  const subjectBlock = (
+    <>
+      <SubjectBlock subject={subject} kept={subjectKept} facts={facts} />
+      {error && (
+        <BrowserErrorPart
+          title={t("problemReports.browserError")}
+          value={error}
+          checked={subjectKept}
+          onChange={setSubjectKept}
+          disabled={sendMutation.isPending}
+          expanded
+        />
+      )}
+      {recentText && (
+        <BrowserErrorPart
+          title={t("problemReports.recentErrors")}
+          value={recentText}
+          checked={includeRecent}
+          onChange={setIncludeRecent}
+          disabled={sendMutation.isPending}
+        />
+      )}
+    </>
+  )
   const report: Report = { startedFrom, keep, text, setText, logScope, setLogScope, facts, browser, failed, sending: sendMutation.isPending, send, textRef }
   const notes = reportsOff ? <ReportsOffNotice /> : (
     <>
@@ -237,7 +271,7 @@ function ProblemReportComposerDialog({ open, subject, sent, wide }: { open: bool
       ) : wide ? (
         <div tabIndex={-1} {...image.zone} className="grid h-[min(38rem,68dvh)] min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,25rem)] overflow-hidden border-t outline-none xl:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
           <div className="flex min-h-0 flex-col gap-3 overflow-y-auto pr-4 pt-4">
-            <SubjectBlock subject={subject} kept={subjectKept} facts={facts} />
+            {subjectBlock}
             <ReportText report={report} className="min-h-32 flex-1" />
             <ReportImageField controls={image} anonymous={senderControls.sender?.anonymous === true} />
             {notes}
@@ -246,7 +280,7 @@ function ProblemReportComposerDialog({ open, subject, sent, wide }: { open: bool
         </div>
       ) : (
         <div tabIndex={-1} {...image.zone} className="space-y-3 outline-none">
-          <SubjectBlock subject={subject} kept={subjectKept} facts={facts} />
+          {subjectBlock}
           <ReportText report={report} className="min-h-24" />
           <ReportImageField controls={image} anonymous={senderControls.sender?.anonymous === true} />
           <SentWithIt report={report} loading={factsQuery.isPending} />

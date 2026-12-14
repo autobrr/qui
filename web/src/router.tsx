@@ -8,6 +8,7 @@ import { routeTree } from "./routeTree.gen"
 import { PagePending } from "./components/layout/PagePending"
 import { RouteError } from "./components/layout/RouteError"
 import { getBaseUrl } from "./lib/base-url"
+import { recordRouteError } from "./lib/browser-errors"
 import { queryClient } from "./lib/query-client"
 import { showPendingOnFirstLoadOnly } from "./lib/route-pending"
 
@@ -19,6 +20,7 @@ export const router = createRouter({
   defaultPreload: "intent",
   defaultPreloadStaleTime: 0,
   defaultErrorComponent: RouteError,
+  defaultOnCatch: recordRouteError,
   defaultPendingComponent: PagePending,
   context: { queryClient },
 })

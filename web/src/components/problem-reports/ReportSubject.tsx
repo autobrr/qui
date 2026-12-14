@@ -4,7 +4,7 @@
  */
 
 import { ChevronRight, ListTree } from "lucide-react"
-import { useState } from "react"
+import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Checkbox } from "@/components/ui/checkbox"
@@ -27,18 +27,50 @@ export function CauseBox({ value, copyLabel, scroll }: { value: string; copyLabe
   )
 }
 
-export function Disclose({ open, onClick, label, disabled }: { open: boolean; onClick: () => void; label: string; disabled?: boolean }) {
+export function Disclose({ open, onClick, label, disabled, describedBy }: { open: boolean; onClick: () => void; label: string; disabled?: boolean; describedBy?: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-expanded={open}
+      aria-describedby={describedBy}
       disabled={disabled}
       className="flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
     >
       {label}
       <ChevronRight className={cn("h-3 w-3 transition-transform", open && "rotate-90")} />
     </button>
+  )
+}
+
+export function BrowserErrorPart({ title, value, checked, onChange, disabled, expanded = false }: {
+  title: string
+  value: string
+  checked: boolean
+  onChange: (include: boolean) => void
+  disabled: boolean
+  expanded?: boolean
+}) {
+  const { t } = useTranslation("common")
+  const [open, setOpen] = useState(expanded)
+  const id = useId()
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2 text-13">
+        <Checkbox
+          id={id}
+          checked={checked}
+          onCheckedChange={next => {
+            onChange(next === true)
+            if (next === true) setOpen(true)
+          }}
+          disabled={disabled}
+        />
+        <label id={id + "-label"} htmlFor={id} className="min-w-0 flex-1 font-medium">{title}</label>
+        <Disclose open={open} onClick={() => setOpen(!open)} label={t("problemReports.view")} describedBy={id + "-label"} />
+      </div>
+      {open && <CauseBox value={value} copyLabel={title} scroll />}
+    </div>
   )
 }
 

@@ -19,6 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { api } from "@/lib/api"
+import { captureBrowserErrors } from "@/lib/browser-errors"
 import { _resetClientSettingsForTests, parseJsonNumber, readClientSetting, writeClientSetting } from "@/lib/client-settings"
 import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
@@ -232,6 +233,45 @@ describe("Problem report entry point", () => {
 })
 
 describe("ProblemReportDialog", () => {
+  it("offers a snapshot of recent browser errors separately from server logs and retries only the same selection", async () => {
+    serve()
+    const refused = () => HttpResponse.json({ error: "brrbin_unavailable" }, { status: 503 })
+    const { reports } = serveSend([refused(), refused()])
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const stop = captureBrowserErrors()
+    try {
+      mount()
+      console.warn("Table update failed")
+      const { textField, sendButton } = await openDialog()
+      console.warn("After the dialog opened")
+      const include = screen.getByRole("checkbox", { name: "Recent browser warnings and errors" })
+      expect(include.getAttribute("aria-checked")).toBe("false")
+      fireEvent.click(screen.getByRole("button", { name: "View", description: "Recent browser warnings and errors" }))
+      expect(screen.getByText(/Table update failed/)).not.toBeNull()
+      expect(screen.queryByText(/After the dialog opened/)).toBeNull()
+      pickLogScope("Leave out")
+      fireEvent.change(textField, { target: { value: "The list froze" } })
+      fireEvent.click(sendButton())
+
+      await waitFor(() => expect(reports).toHaveLength(1))
+      expect(reports[0].browser).not.toHaveProperty("recentErrors")
+      await waitFor(() => expect(sendButton().disabled).toBe(false))
+      fireEvent.click(include)
+      fireEvent.click(sendButton())
+      await waitFor(() => expect(reports).toHaveLength(2))
+      await waitFor(() => expect(sendButton().disabled).toBe(false))
+      expect(localStorage.getItem("qui-problem-report-draft")).not.toContain("Table update failed")
+      fireEvent.click(sendButton())
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+      expect(reports[1].logs).toEqual({ scope: "none", lines: [] })
+      expect(reports[1].browser.recentErrors).toMatchObject([{ source: "console.warn", message: "Table update failed" }])
+      expect(reports[1].submissionId).not.toBe(reports[0].submissionId)
+      expect(reports[2]).toEqual(reports[1])
+    } finally {
+      stop()
+    }
+  })
+
   it("keeps Send off until the text holds a character that is not a space, and while a Send runs", async () => {
     serve()
     server.use(http.post("*/api/problem-reports", () => new Promise<Response>(() => {})))

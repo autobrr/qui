@@ -75,6 +75,8 @@
     "reportThis": "回報此問題",
     "subtitle": "你的回報會傳送給 qui 維護者。",
     "textLabel": "你的回報",
+    "browserError": "瀏覽器錯誤",
+    "recentErrors": "最近的瀏覽器警告和錯誤",
     "image": {
       "hint": "貼上、拖放或選擇一張 PNG、JPEG 或 WebP 圖片。",
       "pick": "選擇圖片",
@@ -158,7 +160,7 @@
       "none": "無"
     },
     "logs": {
-      "title": "日誌",
+      "title": "伺服器日誌",
       "scopeLabel": "要包含的日誌行",
       "scopes": {
         "warnings": "警告和錯誤",
@@ -168,7 +170,7 @@
       "notes": {
         "warnings_other": "最近 {{count}} 則警告和錯誤。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
         "all_other": "日誌級別 {{level}} 下最近的 {{count}} 行。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
-        "none": "回報中不包含日誌行。"
+        "none": "回報中不包含伺服器日誌。"
       },
       "empty": "沒有日誌行。",
       "debugMissing": "目前日誌級別為 {{level}}，因此 qui 不會記錄除錯日誌。如需包含，請在 設定 > 日誌 中將日誌級別設為 DEBUG，重現問題後再重新回報。",

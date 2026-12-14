@@ -75,6 +75,8 @@
     "reportThis": "신고",
     "subtitle": "신고 내용은 qui 관리자에게 전달됩니다.",
     "textLabel": "신고 내용",
+    "browserError": "브라우저 오류",
+    "recentErrors": "최근 브라우저 경고 및 오류",
     "image": {
       "hint": "PNG, JPEG 또는 WebP 이미지를 붙여넣거나, 끌어다 놓거나, 선택하세요.",
       "pick": "이미지 선택",
@@ -158,7 +160,7 @@
       "none": "없음"
     },
     "logs": {
-      "title": "로그",
+      "title": "서버 로그",
       "scopeLabel": "포함할 로그 줄",
       "scopes": {
         "warnings": "경고 및 오류",
@@ -168,7 +170,7 @@
       "notes": {
         "warnings_other": "최근 경고 및 오류 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
         "all_other": "로그 수준 {{level}}의 최근 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
-        "none": "신고에 로그 줄을 포함하지 않습니다."
+        "none": "신고에 서버 로그를 포함하지 않습니다."
       },
       "empty": "로그 줄이 없습니다.",
       "debugMissing": "로그 수준이 {{level}}이므로 qui가 디버그 줄을 기록하지 않습니다. 포함하려면 설정 > 로그에서 로그 수준을 DEBUG로 바꾼 뒤 문제를 재현하고 다시 신고하세요.",

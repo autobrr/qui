@@ -11,6 +11,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { _resetFeatureNoticesForTests, seenKey } from "@/components/feature-notice/due-notice"
 import { FEATURE_NOTICES } from "@/components/feature-notice/notices"
+import { RouteError, StandaloneRouteError } from "@/components/layout/RouteError"
 import { _resetProblemReportDraftForTests } from "@/components/problem-reports/draft"
 import { closeProblemReport, openProblemReport, readProblemReportOpenState } from "@/components/problem-reports/open"
 import { ProblemReportDialogRoot, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
@@ -19,8 +20,10 @@ import { SidebarProblemReportButton } from "@/components/problem-reports/Sidebar
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SystemNoticeDetail } from "@/components/ui/SystemNotice"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { useBrowserErrors } from "@/hooks/useBrowserErrors"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import "@/i18n"
+import { recentBrowserErrors } from "@/lib/browser-errors"
 import { _resetClientSettingsForTests, applyServerSettings, readRaw, seedAndMarkReady } from "@/lib/client-settings"
 import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
@@ -157,6 +160,51 @@ afterEach(() => {
 })
 
 describe("Problem report entry points", () => {
+  it("can open the report when the layout that normally hosts it failed", async () => {
+    serve(on)
+    loadClientSettings()
+    mount(<StandaloneRouteError error={new Error("Navigation failed")} reset={() => {}} />)
+
+    fireEvent.click(await screen.findByRole("button", { name: "Report a problem…" }))
+
+    const dialog = within(await screen.findByRole("dialog"))
+    expect(dialog.getByText(/Navigation failed/)).not.toBeNull()
+  })
+
+  it.each([true, false])("shows the page error and sends it only when included (wide: %s)", async (wide) => {
+    scenario.wide = wide
+    serve(on)
+    loadClientSettings()
+    const reports: ProblemReportPayload[] = []
+    server.use(http.post("*/api/problem-reports", async ({ request }) => {
+      reports.push(JSON.parse((await request.formData()).get("report") as string))
+      return HttpResponse.json({ id: "r1" }, { status: 201 })
+    }))
+    const error = new Error("Minified React error #185")
+    error.stack = error.message + "\n    at refresh (https://qui.example.invalid/qui/assets/dashboard.js?private=hidden:12:34)"
+    mount(<><RouteError error={error} reset={() => {}} /><ProblemReportDialogRoot /></>)
+    fireEvent.click(await screen.findByRole("button", { name: "Report a problem…" }))
+
+    const dialog = within(await screen.findByRole("dialog"))
+    const include = await dialog.findByRole("checkbox", { name: "Browser error" })
+    expect(include.getAttribute("aria-checked")).toBe("true")
+    expect(dialog.getByText(/Minified React error #185/).textContent).toContain("dashboard.js:12:34")
+    expect(dialog.queryByText(/qui\.example\.invalid|private=hidden/)).toBeNull()
+    const text = dialog.getByRole("textbox", { name: "Your report" }) as HTMLTextAreaElement
+    expect(text.value).toBe("")
+    fireEvent.change(text, { target: { value: "Opening the dashboard" } })
+    if (!wide) fireEvent.click(include)
+    const send = dialog.getByRole("button", { name: "Send" }) as HTMLButtonElement
+    await waitFor(() => expect(send.disabled).toBe(false))
+    fireEvent.click(send)
+
+    await waitFor(() => expect(reports).toHaveLength(1))
+    expect(reports[0].text).toBe("Opening the dashboard")
+    expect(reports[0].startedFrom).toBe("menu")
+    if (wide) expect(reports[0].browser.error).toContain("Minified React error #185")
+    else expect(reports[0].browser).not.toHaveProperty("error")
+  })
+
   describe.each(entryPoints)("$name", ({ node, find, subject }) => {
     it("opens the dialog with its starting point", async () => {
       serve(on)
@@ -198,6 +246,31 @@ describe("Report a problem in a menu", () => {
 })
 
 describe("useProblemReportsAvailable", () => {
+  it("only keeps errors while reporting is available, settings have loaded and incognito mode is off", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const capture = renderHook((available: boolean) => useBrowserErrors(available), { initialProps: true })
+    try {
+      console.warn("Before settings")
+      loadClientSettings({ "qui-incognito-mode": "true" })
+      console.warn("In incognito mode")
+      loadClientSettings({ "qui-incognito-mode": "false" })
+      console.warn("Visible")
+      expect(recentBrowserErrors()).toMatchObject([{ message: "Visible" }])
+
+      loadClientSettings({ "qui-incognito-mode": "true" })
+      expect(recentBrowserErrors()).toEqual([])
+      loadClientSettings({ "qui-incognito-mode": "false" })
+      console.warn("Visible again")
+      capture.rerender(false)
+      console.warn("Reporting disabled")
+      capture.rerender(true)
+      expect(recentBrowserErrors()).toEqual([])
+    } finally {
+      capture.unmount()
+      warn.mockRestore()
+    }
+  })
+
   function availability() {
     const queryClient = newQueryClient()
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>

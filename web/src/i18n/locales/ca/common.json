@@ -76,6 +76,8 @@
     "reportThis": "Informa d'això",
     "subtitle": "El teu informe va als mantenidors de qui.",
     "textLabel": "El teu informe",
+    "browserError": "Error del navegador",
+    "recentErrors": "Avisos i errors recents del navegador",
     "image": {
       "hint": "Enganxa, deixa anar o tria una imatge PNG, JPEG o WebP.",
       "pick": "Tria una imatge",
@@ -163,7 +165,7 @@
       "none": "Cap"
     },
     "logs": {
-      "title": "Registres",
+      "title": "Registres del servidor",
       "scopeLabel": "Línies de registre a incloure",
       "scopes": {
         "warnings": "Avisos i errors",
@@ -175,7 +177,7 @@
         "warnings_other": "{{count}} avisos i errors recents. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
         "all_one": "{{count}} línia recent al nivell de registre {{level}}. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
         "all_other": "{{count}} línies recents al nivell de registre {{level}}. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
-        "none": "No s'inclou cap línia de registre a l'informe."
+        "none": "L'informe no inclou registres del servidor."
       },
       "empty": "No hi ha línies de registre.",
       "debugMissing": "El nivell de registre és {{level}}, així que qui no desa línies de depuració. Per incloure-les, posa Nivell de registre a DEBUG a Configuració > Registres, reprodueix el problema i torna a informar.",

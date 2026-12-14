@@ -60,7 +60,7 @@ export interface ProblemReportSearchSubject {
 export type ProblemReportSearchInputs = Pick<ProblemReportSearchSubject, "instanceId" | "hash" | "pick" | "findIndividualEpisodes">
 
 export type ProblemReportSubject =
-  | { startedFrom: "menu" }
+  | { startedFrom: "menu"; error?: string }
   | { startedFrom: "notice"; notice: SystemNotice }
   | { startedFrom: "search"; search: ProblemReportSearchSubject }
 
@@ -104,7 +104,18 @@ export interface ProblemReportFacts {
   searchScope?: ProblemReportSearchScope
 }
 
-export interface ProblemReportBrowserFacts {
+export interface BrowserErrorEntry {
+  source: "console.error" | "console.warn" | "error" | "unhandledrejection" | "route" | "toast"
+  time: string
+  message: string
+}
+
+export interface ProblemReportBrowserErrors {
+  error?: string
+  recentErrors?: readonly BrowserErrorEntry[]
+}
+
+export interface ProblemReportBrowserFacts extends ProblemReportBrowserErrors {
   route: string
   userAgent: string
   viewportWidth: number
