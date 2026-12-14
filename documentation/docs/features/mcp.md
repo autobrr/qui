@@ -158,6 +158,7 @@ qui also refuses a request that would reveal a hidden value through what it matc
 - Automation rule drafts, previews, saves, and Dry runs cannot test comments, magnet links, or part of a hash or tracker link (whole hashes and tracker domains work). They cannot sort or score by those fields, or put the hash in path templates (`.Hash`, `.IsolationFolderName`). Rules you made in qui still work, and your MCP client can rename them.
 - Your MCP client cannot add trackers or peers; qBittorrent would send them the info hash.
 - Log search matches lines only as your MCP client gets them.
+- A search in cross-seed run results matches titles and torrent names only, not the detail text.
 - Answers from the Operation tools list torrents in the order of their Hash stand-ins, not in the order qui sorted them. Each torrent still has its fields, so your MCP client can sort them itself.
 - When an Automation rule's sort leaves torrents equal, a preview or a Dry run from your MCP client may order or pick them differently than a run of the saved rule does.
 

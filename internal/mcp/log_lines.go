@@ -76,6 +76,9 @@ func (q lineQuery) read(ctx context.Context, body io.Reader, start int64, size i
 		if err != nil && !ended {
 			return logPiece{}, err
 		}
+		if ended && line.cutShort() {
+			return logPiece{text: text.String()}, nil
+		}
 		if line.length > 0 {
 			scrubbed, keep := q.pass(line)
 			if keep && text.Len() > 0 && text.Len()+len(scrubbed) > size {
@@ -96,6 +99,10 @@ func (q lineQuery) read(ctx context.Context, body io.Reader, start int64, size i
 type logLine struct {
 	text   []byte
 	length int64
+}
+
+func (l *logLine) cutShort() bool {
+	return l.length > 0 && !bytes.HasSuffix(l.text, []byte("\n")) && !jsontext.Value(l.text).IsValid(anyJSON)
 }
 
 func (l *logLine) long() bool {

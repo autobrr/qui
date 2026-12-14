@@ -387,12 +387,13 @@ func ParseClass(value string) (runresult.Class, bool) {
 }
 
 type Query struct {
-	Class  runresult.Class
-	Reason string
-	Search string
-	Limit  int
-	Offset int
-	UpTo   int64
+	Class     runresult.Class
+	Reason    string
+	Search    string
+	NamesOnly bool
+	Limit     int
+	Offset    int
+	UpTo      int64
 }
 
 type Line struct {
@@ -459,7 +460,7 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	}
 
 	if query.Search != "" {
-		matching, err := h.store.MatchCounts(ctx, kind.store(), runID, runresultstore.Filter{Query: query.Search})
+		matching, err := h.store.MatchCounts(ctx, kind.store(), runID, runresultstore.Filter{Query: query.Search, NamesOnly: query.NamesOnly})
 		if err != nil {
 			return nil, err
 		}
@@ -472,7 +473,7 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 		return page, nil
 	}
 
-	filter := runresultstore.Filter{Class: string(query.Class), Reason: query.Reason, Query: query.Search, UpToSeq: upTo}
+	filter := runresultstore.Filter{Class: string(query.Class), Reason: query.Reason, Query: query.Search, NamesOnly: query.NamesOnly, UpToSeq: upTo}
 	limit := query.Limit
 	if limit <= 0 {
 		limit = DefaultPageLimit

@@ -151,6 +151,31 @@ func TestListTorrentsFindsAWholeHashForAReaderWithNoAudience(t *testing.T) {
 	}
 }
 
+func TestListTorrentsReadsNoPartOfAHashThatASearchHoldsForAReaderWithNoAudience(t *testing.T) {
+	t.Parallel()
+	libraries := newHiddenLibraries(t)
+
+	for _, tc := range []struct {
+		name, before, after string
+	}{
+		{"a hash as the letters of a glob", "t0[|", "|]*"},
+		{"a hash as the letters of a glob that the search leaves out", "t* -t0[", "]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			search := func(digits string) string { return tc.before + hiddenLibraryHash(digits, 3) + tc.after }
+			low := TorrentListView{Search: search(libraries.lowDigits), Sort: "name", Audience: secrets.Full()}
+			high := TorrentListView{Search: search(libraries.highDigits), Sort: "name", Audience: secrets.Full()}
+			require.NotEqual(t, libraries.names(t, libraries.low, low), libraries.names(t, libraries.high, high),
+				"a reader with an Audience gets an answer that follows the digits of the hash, so this search tests something")
+
+			low.Audience, low.HidesHash = secrets.Audience{}, true
+			high.Audience, high.HidesHash = secrets.Audience{}, true
+			require.Empty(t, libraries.names(t, libraries.low, low))
+			require.Empty(t, libraries.names(t, libraries.high, high))
+		})
+	}
+}
+
 func TestListTorrentsBreaksATieInAnOrderThatIsNotTheHashOrder(t *testing.T) {
 	t.Parallel()
 	libraries := newHiddenLibraries(t)

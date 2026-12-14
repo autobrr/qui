@@ -17,6 +17,11 @@ import (
 )
 
 func searchTorrents(torrents []*qbt.Torrent, query string, hidesHash bool) []*qbt.Torrent {
+	if hidesHash && infohash.HoldsRun(query) {
+		if _, err := infohash.Parse(strings.TrimSpace(query)); err != nil {
+			return torrents[:0:0]
+		}
+	}
 	search := parseTorrentSearch(query)
 	if search.include != nil && hidesHash {
 		search.include.wholeHashOnly = true
