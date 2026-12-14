@@ -5,7 +5,7 @@ package transferhistory_test
 
 import (
 	"context"
-	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,7 +30,15 @@ func torrents(limit int) transferhistory.TransferQuery {
 	return q
 }
 
-var firstInHiddenOrder = slices.MinFunc([]string{"a", "b", "d", "e"}, infohash.CompareHidden)
+var firstInHashOrder, firstInHiddenOrder = func() (string, string) {
+	hashes := strings.Split("abdefghijklmnopqrstuvwxyz", "")
+	for i, hash := range hashes[1:] {
+		if infohash.CompareHidden(hash, hashes[i]) < 0 {
+			return hashes[i], hash
+		}
+	}
+	return "", ""
+}()
 
 func withHiddenHashOrder(q transferhistory.TransferQuery) transferhistory.TransferQuery {
 	q.HidesHashOrder = true
@@ -145,8 +153,8 @@ func TestTheGroupingByTorrentPostgresIntegration(t *testing.T) {
 		{
 			name: "for a reader with no Audience, a limit picks among torrents with the same upload in an order that is not the hash order",
 			steps: []step{
-				reading(at(0), torrent("b", 0, 0), torrent("a", 0, 0), torrent("d", 0, 0), torrent("e", 0, 0), torrent("c", 0, 0)),
-				reading(at(5*time.Minute), torrent("b", 300, 0), torrent("a", 300, 0), torrent("d", 300, 0), torrent("e", 300, 0), torrent("c", 100, 0)),
+				reading(at(0), torrent(firstInHashOrder, 0, 0), torrent(firstInHiddenOrder, 0, 0), torrent("c", 0, 0)),
+				reading(at(5*time.Minute), torrent(firstInHashOrder, 300, 0), torrent(firstInHiddenOrder, 300, 0), torrent("c", 100, 0)),
 				expect(withHiddenHashOrder(torrents(1)),
 					torrentRow(firstInHiddenOrder, day10, transferhistory.BucketTotal, 300, 0, 0, facts("Some.Show.S01E01.1080p.WEB-DL-GRP", new(int64(300)))),
 				),

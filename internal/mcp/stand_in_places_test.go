@@ -56,7 +56,7 @@ func TestAStandInTurnsBackOnlyWhereAToolTakesAHash(t *testing.T) {
 	for _, tc := range []struct {
 		name, tool, arguments, refusal string
 	}{
-		{"a stand-in from before a restart", "get_torrent", `{"hash":"` + standInOf(t, standInSecret("another run of qui").forKey(&models.APIKey{ID: 1}), testHashV2) + `"}`, "search for the torrent again"},
+		{"a stand-in from before a restart", "get_torrent", `{"hash":"` + standInOf(t, standInSecret("another run of qui").forKey(&models.APIKey{ID: 1}), testHashV1) + `"}`, "search for the torrent again"},
 		{"a cut link before a comma", readLogsName, `{"text":"https://tracker.example.invalid/..., please"}`, "is a link that qui cut"},
 		{"two stand-ins with nothing between them", "get_torrent", `{"hash":"` + v1 + v1 + `"}`, "joined to it"},
 		{"a stand-in in a link", "add_torrent", `{"links":["https://files.example.invalid/log?hash=` + v1 + `"]}`, "is a link with a torrent hash of qui in it"},
