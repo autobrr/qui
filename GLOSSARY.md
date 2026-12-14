@@ -314,7 +314,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 - **Self-update**: qui replaces its own binary with a verified release, then restarts. _Avoid_: Upgrade, auto-update.
 - **Pre-migration copy**: The copy of the SQLite database that qui saves just before it applies a migration, so that the older version can run again. _Avoid_: backup (that is the Backups feature for torrents and the `.bak` binary of a Self-update), snapshot (that is the Sync snapshot).
-- **Update channel**: The releases that the update check and Self-update offer: Stable, the tagged releases, or Nightly, which adds the Nightly builds. It defaults to the channel of the running build. _Avoid_: Release track, branch.
+- **Update channel**: The releases that the update check and Self-update offer: Stable, the tagged releases, or Nightly, which adds the Nightly builds. The default is Stable. Starting a Nightly saves Nightly if no channel is set. _Avoid_: Release track, branch.
 - **What's new**: The in-app view of the release notes of one release. _Avoid_: Changelog popup, release notes dialog.
 - **What's new prompt**: The highlighted sidebar row that offers What's new for the running version, once after qui starts on a newer version than it ran before, or on the first start of a version with the prompt on a database that is not a Fresh install. Opening What's new for the running version from any place clears it. The version line at the bottom of the sidebar opens What's new for the running version whenever qui has its notes, and is not the prompt. _Avoid_: Update banner (that offers a newer release), changelog popup.
 - **Fresh install**: A start of qui on a database that had no migrations applied before that start. _Avoid_: New database, first run.
