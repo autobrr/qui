@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -19,11 +18,7 @@ import (
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
-const (
-	sortWithoutHash   = "added_on"
-	sortByTracker     = "tracker"
-	sortByTrackerHost = "tracker host"
-)
+const sortWithoutHash = "added_on"
 
 var (
 	unreadEnvFields   = []string{"Hash", "InfohashV1", "InfohashV2", "Comment", "MagnetURI", "$env"}
@@ -68,31 +63,24 @@ func hideHashAndComment(torrent *qbt.Torrent) {
 }
 
 func sortColumnFor(column string, hidesHash bool) string {
-	switch {
-	case !hidesHash:
-		return column
-	case column == "" || slices.Contains(hiddenSortColumns, column):
+	if hidesHash && (column == "" || slices.Contains(hiddenSortColumns, column)) {
 		return sortWithoutHash
-	case column == sortByTracker:
-		return sortByTrackerHost
 	}
 	return column
 }
 
-func hashOrder(rows []*qbt.Torrent, hidesHash bool) func(a, b int) int {
-	if hidesHash {
-		var keys []uint64
-		return func(a, b int) int {
-			if keys == nil {
-				keys = make([]uint64, len(rows))
-				for i, row := range rows {
-					keys[i] = infohash.HiddenOrderKey(row.Hash)
-				}
-			}
-			return cmp.Compare(keys[a], keys[b])
-		}
+func tieFor(rows []*qbt.Torrent, hidesHash bool, tie func(a, b int) int) func(a, b int) int {
+	if !hidesHash {
+		return tie
 	}
+	var keys []uint64
 	return func(a, b int) int {
-		return strings.Compare(rows[a].Hash, rows[b].Hash)
+		if keys == nil {
+			keys = make([]uint64, len(rows))
+			for i, row := range rows {
+				keys[i] = infohash.HiddenOrderKey(row.Hash)
+			}
+		}
+		return cmp.Or(cmp.Compare(keys[a], keys[b]), tie(a, b))
 	}
 }
