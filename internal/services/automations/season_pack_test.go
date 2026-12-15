@@ -109,6 +109,7 @@ func TestSeasonPackStatus_EpisodeRangeWithoutPack(t *testing.T) {
 type seasonPackViewsReader struct {
 	staticFilesReader
 	fileReads  map[int][]string
+	stale      string
 	byInstance map[int][]qbittorrent.CrossInstanceTorrentView
 	failing    map[int]bool
 	read       []int
@@ -117,6 +118,9 @@ type seasonPackViewsReader struct {
 func (r *seasonPackViewsReader) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	r.fileReads[instanceID] = append(r.fileReads[instanceID], hashes...)
 	files, err := r.staticFilesReader.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
+	if read.OnStale != nil && r.stale != "" {
+		read.OnStale(instanceID, r.stale)
+	}
 	if len(files) != len(hashes) {
 		return files, errors.New("one file list unavailable")
 	}
@@ -331,20 +335,25 @@ func TestSeasonPackStatusCountsAPackReservedForTransfer(t *testing.T) {
 
 func TestSeasonPackStatusAnyInstanceUsesPartialFileResults(t *testing.T) {
 	const suffix = ".1080p.WEB-DL-MOCK"
+	const renaming = "1111111111111111111111111111111111111111"
 	remote := []qbittorrent.CrossInstanceTorrentView{
 		seasonPackView("Copper.Season.2.2008" + suffix),
 		seasonPackView("Birch.Season.1.2012" + suffix),
 		seasonPackView("Maple.Season.3.2010" + suffix),
+		seasonPackView("Elm.Season.2.2014" + suffix),
 	}
 	remote[0].Hash = sessionA
 	remote[1].Hash = sessionB
 	remote[2].Hash = sessionC
+	remote[3].Hash = renaming
 	reader := &seasonPackViewsReader{
 		byInstance: map[int][]qbittorrent.CrossInstanceTorrentView{2: remote},
 		fileReads:  make(map[int][]string),
+		stale:      renaming,
 		staticFilesReader: staticFilesReader{
 			sessionA: {{Name: remote[0].Name + ".mkv"}},
 			sessionB: {{Name: "Birch.S01E01.mkv"}, {Name: "Birch.S01E02.mkv"}},
+			renaming: {{Name: "Elm.S02E01.mkv"}, {Name: "Elm.S02E02.mkv"}},
 		},
 	}
 	svc := &Service{instanceStore: newSeasonPackInstanceStore(t, []bool{true, true}), filesReader: reader, releaseParser: releases.NewDefaultParser()}
@@ -353,13 +362,14 @@ func TestSeasonPackStatusAnyInstanceUsesPartialFileResults(t *testing.T) {
 		{Hash: "dddddddddddddddddddddddddddddddddddddddd", Name: "Copper.S02E01" + suffix},
 		{Hash: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", Name: "Birch.S01E01" + suffix},
 		{Hash: "ffffffffffffffffffffffffffffffffffffffff", Name: "Maple.S03E01" + suffix},
+		{Hash: "2222222222222222222222222222222222222222", Name: "Elm.S02E03" + suffix},
 	})
 	var same, anyInstance seasonStatuses
 	lines := logbudget.Count(t, func() {
 		same, anyInstance = svc.buildSeasonPackStatuses(t.Context(), 1, local, RuleNeeds{SeasonPack: true, SeasonPackAnyInstance: true})
 	})
 	require.Equal(t, 1, lines.Message("automations: some season pack file lists are unavailable"))
-	for i, want := range []string{SeasonPackStatusUnpacked, SeasonPackStatusPacked, ""} {
+	for i, want := range []string{SeasonPackStatusUnpacked, SeasonPackStatusPacked, "", ""} {
 		localStatus, known := same.lookup(local[i].Hash)
 		require.True(t, known)
 		require.Equal(t, SeasonPackStatusUnpacked, localStatus)
@@ -367,5 +377,5 @@ func TestSeasonPackStatusAnyInstanceUsesPartialFileResults(t *testing.T) {
 		require.Equal(t, want != "", known)
 		require.Equal(t, want, status)
 	}
-	require.Equal(t, map[int][]string{2: {sessionA, sessionB, sessionC}}, reader.fileReads)
+	require.Equal(t, map[int][]string{2: {sessionA, sessionB, sessionC, renaming}}, reader.fileReads)
 }

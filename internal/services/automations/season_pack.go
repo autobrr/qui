@@ -106,9 +106,16 @@ func (s *Service) readSeasonPacks(ctx context.Context, instanceID int, torrents 
 	if len(pending) == 0 {
 		return
 	}
-	files, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, hashes, qbittorrent.FileListRead{Freshness: qbittorrent.FilesUntilChangedOrStale()})
+	var stale []string
+	files, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, hashes, qbittorrent.FileListRead{
+		Freshness: qbittorrent.FilesUntilChangedOrStale(),
+		OnStale:   func(_ int, hash string) { stale = append(stale, hash) },
+	})
 	if err != nil {
 		log.Debug().Err(err).Int("instanceID", instanceID).Msg("automations: some season pack file lists are unavailable")
+	}
+	for _, hash := range stale {
+		delete(files, hash)
 	}
 	for i, r := range pending {
 		read := s.releaseParser.ResolveSeason(r, qbittorrent.FileNames(files[hashes[i]]))
