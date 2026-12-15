@@ -2148,10 +2148,13 @@ func TestPartialPoolAdmissionDriftPausesForReview(t *testing.T) {
 			wantFilesCalls: 1,
 		},
 		{
-			name:   "save path",
+			name:   "save path during a new download",
 			status: models.CrossSeedPartialPoolMemberStatusComplete,
-			mutate: func(torrent *qbt.Torrent, _ qbt.TorrentFiles) {
+			mutate: func(torrent *qbt.Torrent, files qbt.TorrentFiles) {
 				torrent.SavePath = filepath.Join(torrent.SavePath, "moved")
+				torrent.State = qbt.TorrentStateDownloading
+				torrent.AmountLeft = files[0].Size / 2
+				torrent.Progress, files[0].Progress = 0.5, 0.5
 			},
 			reason: "qBittorrent save path no longer matches admitted root",
 		},
@@ -2631,6 +2634,7 @@ func partialPoolTestMember(id int64, instanceID int, key string, files ...partia
 func partialPoolTestSnapshot(member *models.CrossSeedPartialPoolMember, amountLeft int64) *partialPoolMemberSnapshot {
 	snapshot := &partialPoolMemberSnapshot{
 		torrent: qbt.Torrent{
+			SavePath:   member.RootPath,
 			AmountLeft: amountLeft,
 			State:      qbt.TorrentStateStoppedDl,
 		},

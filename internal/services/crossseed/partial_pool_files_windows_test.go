@@ -12,7 +12,30 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/windows"
+
+	"github.com/autobrr/qui/internal/models"
 )
+
+func TestPartialPoolWindowsKeepsSeedUntilItsRootChangesBeyondCase(t *testing.T) {
+	r := newPartialPoolAuditRig(t)
+	member := r.add(t, "source", models.CrossSeedPartialPoolModeHardlink)
+	now := member.CreatedAt.Add(partialPoolAdmissionHold)
+	torrent := &r.client.torrents[0]
+	torrent.SavePath = strings.ToUpper(member.RootPath)
+	require.NotEqual(t, member.RootPath, torrent.SavePath)
+	r.audit(t, now, true)
+	pool, err := r.store.GetPartialPool(t.Context(), member.PoolID)
+	require.NoError(t, err)
+	require.Len(t, pool.Members, 1)
+	require.Equal(t, models.CrossSeedPartialPoolMemberStatusComplete, pool.Members[0].Status)
+
+	torrent.SavePath = filepath.Join(torrent.SavePath, "moved")
+	r.audit(t, now.Add(partialPoolSettledAuditInterval), true)
+	pools, err := r.store.ListPartialPoolsForReconciliation(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, pools)
+	require.Empty(t, r.client.recordedActions())
+}
 
 func TestValidatePartialPoolPathInsideRootWindowsShortAncestor(t *testing.T) {
 	parent, err := filepath.EvalSymlinks(t.TempDir())

@@ -829,6 +829,7 @@ func TestPartialPoolReflinkPropagationHandlesIncompletePlaceholderBeforeRecheck(
 		recheckState         string
 		delayedCheck         bool
 		liveRefreshBlocked   bool
+		sourceMovedOnRefresh bool
 		materializeErr       error
 		failureCategory      string
 		pairIncompatible     bool
@@ -840,6 +841,7 @@ func TestPartialPoolReflinkPropagationHandlesIncompletePlaceholderBeforeRecheck(
 		{name: "invalidates observed recheck after persisted propagation", targetAbsent: true, missingFiles: true, persistedPropagation: true, rechecking: true, recheckState: partialPoolRecheckObserved},
 		{name: "retries persisted propagation while source is checking", targetAbsent: true, missingFiles: true, persistedPropagation: true, sourceChecking: true},
 		{name: "retries persisted propagation after live state refresh failure", targetAbsent: true, missingFiles: true, persistedPropagation: true, liveRefreshBlocked: true},
+		{name: "source moved before linking", targetAbsent: true, missingFiles: true, persistedPropagation: true, sourceMovedOnRefresh: true},
 		{name: "recovers waiting missingFiles propagation claim before downloader selection", targetAbsent: true, missingFiles: true, persistedPropagation: true, waiting: true},
 		{name: "recovers orphaned staging clone before replacement", orphanedStaging: true},
 		{name: "preserves placeholder when cloning fails", materializeErr: privateMaterializeErr, failureCategory: "materialization_failed"},
@@ -986,6 +988,9 @@ func TestPartialPoolReflinkPropagationHandlesIncompletePlaceholderBeforeRecheck(
 						switch member.ID {
 						case source.ID:
 							snapshots[member.ID].torrent.State = sourceLiveState
+							if testCase.sourceMovedOnRefresh {
+								snapshots[member.ID].torrent.SavePath = filepath.Join(baseDir, "moved")
+							}
 						case target.ID:
 							snapshots[member.ID].torrent.State = targetLiveState
 						}
@@ -1021,6 +1026,12 @@ func TestPartialPoolReflinkPropagationHandlesIncompletePlaceholderBeforeRecheck(
 				target.ID: targetSnapshot,
 			}, int64(len(payload)))
 
+			if testCase.sourceMovedOnRefresh {
+				require.NoDirExists(t, filepath.Dir(targetPath))
+				require.Empty(t, sync.bulkActions)
+				require.Equal(t, models.CrossSeedPartialPoolStatusActive, pool.Status)
+				return
+			}
 			if testCase.liveRefreshBlocked {
 				pool, err = store.GetPartialPool(t.Context(), pool.ID)
 				require.NoError(t, err)
@@ -1859,15 +1870,17 @@ func testPartialPoolCompletedFilesPropagateAndSettleEveryDeferredMember(t *testi
 		}
 	}
 	require.NotNil(t, sourceMember)
-	snapshots[sourceMember.ID].torrent.State = qbt.TorrentStateCheckingUp
-	requirePartialPoolReconciled(t, service, reconcileAt, pool, snapshots, 1<<20)
-	require.Empty(t, sync.bulkActions, "a checking source must settle before propagation or lazy initial verification")
-	for _, member := range pool.Members {
-		if member.ID == sourceMember.ID {
-			continue
-		}
-		for _, file := range member.Files {
-			require.NoFileExists(t, filepath.Join(member.RootPath, filepath.FromSlash(file.RelativePath)))
+	for _, state := range []qbt.TorrentState{qbt.TorrentStateCheckingUp, qbt.TorrentStateMoving} {
+		snapshots[sourceMember.ID].torrent.State = state
+		requirePartialPoolReconciled(t, service, reconcileAt, pool, snapshots, 1<<20)
+		require.Empty(t, sync.bulkActions, "a %s source must settle before propagation or lazy initial verification", state)
+		for _, member := range pool.Members {
+			if member.ID == sourceMember.ID {
+				continue
+			}
+			for _, file := range member.Files {
+				require.NoFileExists(t, filepath.Join(member.RootPath, filepath.FromSlash(file.RelativePath)))
+			}
 		}
 	}
 
