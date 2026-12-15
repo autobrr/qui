@@ -505,7 +505,6 @@ func TestLinkModeFilesystemFallback_ResumeOnlyAfterFullRecheck(t *testing.T) {
 func TestLinkModeFilesystemFallback_DoesNotRecheckWhenAlignmentFails(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
 	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
@@ -576,10 +575,12 @@ func TestLinkModeFilesystemFallback_DoesNotRecheckWhenAlignmentFails(t *testing.
 		StartPaused: &startPausedFalse,
 	}
 
-	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, sourceName, req, service.releaseCache.Parse(sourceName), sourceFiles, nil, nil)
+	synctest.Test(t, func(t *testing.T) {
+		result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, sourceName, req, service.releaseCache.Parse(sourceName), sourceFiles, nil, nil)
 
-	require.False(t, result.Success)
-	require.Equal(t, runresult.AlignmentFailed, result.Status)
-	require.Contains(t, result.Message, "alignment failed")
-	require.Empty(t, mockSync.bulkActions)
+		require.False(t, result.Success)
+		require.Equal(t, runresult.AlignmentFailed, result.Status)
+		require.Contains(t, result.Message, "alignment failed")
+		require.Empty(t, mockSync.bulkActions)
+	})
 }

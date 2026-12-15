@@ -71,7 +71,6 @@ func testService(tb testing.TB, p Parts) *Service {
 	svc := NewService(p)
 	svc.metadataService = nil
 	svc.gazelleSlots = gazellemusic.NewUnpacedRequestSlots()
-	shortenAlignerWaits(svc.aligner)
 	tb.Cleanup(serviceCachesCloser(svc))
 	return svc
 }
@@ -103,14 +102,6 @@ func serviceCachesCloser(s *Service) func() {
 			closeCache()
 		}
 	}
-}
-
-func shortenAlignerWaits(a *Aligner) {
-	a.filesWait = 50 * time.Millisecond
-	a.verifyWait = 20 * time.Millisecond
-	a.pollEvery = time.Millisecond
-	a.retryDelay = time.Millisecond
-	a.timeout = 5 * time.Second
 }
 
 type emptySync struct{}

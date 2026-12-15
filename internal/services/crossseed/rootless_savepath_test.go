@@ -230,7 +230,6 @@ func TestProcessCrossSeedCandidate_RootlessContentDirOverridesSavePath_MultiFile
 func TestProcessCrossSeedCandidate_SavePathOverridePinsRootlessFileIntoMatchedFolder(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
 	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
@@ -238,62 +237,32 @@ func TestProcessCrossSeedCandidate_SavePathOverridePinsRootlessFileIntoMatchedFo
 	sourceName := "Movie.2015.1080p.BluRay.x264-GROUP.mkv"
 
 	candidateFiles := qbt.TorrentFiles{
-		{Name: "Movie.2015.LIMITED.1080p.BluRay.x264-GROUP/Movie.2015.LIMITED.1080p.BluRay.x264-GROUP.mkv", Size: 4096},
+		{Name: matchedName + "/" + matchedName + ".mkv", Size: 4096},
 	}
 	sourceFiles := qbt.TorrentFiles{
-		{Name: "Movie.2015.1080p.BluRay.x264-GROUP.mkv", Size: 4096},
+		{Name: sourceName, Size: 4096},
 	}
 
-	matchedTorrent := qbt.Torrent{
-		Hash:        matchedHash,
-		Name:        matchedName,
-		Progress:    1.0,
-		Category:    "movies",
-		AutoManaged: true,
-		ContentPath: "/data/Movies/Movie.2015.LIMITED.1080p.BluRay.x264-GROUP/Movie.2015.LIMITED.1080p.BluRay.x264-GROUP.mkv",
-	}
+	sync, matchedTorrent := renameOnlySource(matchedHash, matchedName, candidateFiles, newHash, sourceFiles)
+	sync.props[matchedHash].SavePath = "/data/Movies"
+	matchedTorrent.AutoManaged = true
+	matchedTorrent.ContentPath = "/data/Movies/" + candidateFiles[0].Name
 
-	sync := &rootlessSavePathSyncManager{
-		files: map[string]qbt.TorrentFiles{
-			matchedHash: candidateFiles,
-			newHash:     sourceFiles,
-		},
-		props: map[string]*qbt.TorrentProperties{
-			matchedHash: {SavePath: "/data/Movies"},
-		},
-	}
-
-	instanceStore := &rootlessSavePathInstanceStore{
-		instances: map[int]*models.Instance{
-			instanceID: {
-				ID:           instanceID,
-				UseHardlinks: false,
-			},
-		},
-	}
-
-	service := testService(t, Parts{
-		Sync:      sync,
-		Instances: instanceStore,
-	})
-
+	instance := &models.Instance{ID: instanceID}
+	service := renameService(t, instance, Parts{Sync: sync})
+	candidate := renameCandidate(instance, matchedTorrent)
 	startPaused := true
-	req := &CrossSeedRequest{
-		StartPaused: &startPaused,
-	}
+	req := &CrossSeedRequest{StartPaused: &startPaused}
 
-	candidate := CrossSeedCandidate{
-		InstanceID:   instanceID,
-		InstanceName: "Test",
-		Torrents:     []*qbt.Torrent{&matchedTorrent},
-	}
+	result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, sourceName, req, service.releaseCache.Parse(sourceName), sourceFiles, nil, nil)
 
-	service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, sourceName, req, service.releaseCache.Parse(sourceName), sourceFiles, nil, nil)
-
-	require.NotNil(t, sync.addedOptions)
-	require.Equal(t, "false", sync.addedOptions["autoTMM"])
-	require.Equal(t, "/data/Movies/Movie.2015.LIMITED.1080p.BluRay.x264-GROUP", sync.addedOptions["savepath"])
-	require.Equal(t, "Original", sync.addedOptions["contentLayout"])
+	require.True(t, result.Success, result.Message)
+	require.Equal(t, runresult.Added, result.Status)
+	require.Equal(t, qbt.TorrentFiles{{Name: matchedName + ".mkv", Size: 4096}}, sync.files[newHash])
+	require.NotNil(t, sync.addTorrentOpts)
+	require.Equal(t, "false", sync.addTorrentOpts["autoTMM"])
+	require.Equal(t, "/data/Movies/Movie.2015.LIMITED.1080p.BluRay.x264-GROUP", sync.addTorrentOpts["savepath"])
+	require.Equal(t, "Original", sync.addTorrentOpts["contentLayout"])
 }
 
 func TestProcessCrossSeedCandidate_RootlessFileNameMatchUsesSubfolderNoOverride(t *testing.T) {
