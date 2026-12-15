@@ -151,6 +151,52 @@ func TestNewCacheMetadata(t *testing.T) {
 	}
 }
 
+func TestQuietStreamKeepsTheListAndSpeedsCurrent(t *testing.T) {
+	api := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
+	client := &Client{api: api, instanceID: 1, appInfoCache: &AppInfo{}}
+	opts := qbt.DefaultSyncOptions()
+	opts.OnSyncUpdate = client.handleSyncUpdate
+	client.syncManager = syncowner.New(api, opts)
+	pool := &ClientPool{clients: map[int]*Client{1: client}}
+	sm := NewSyncManager(pool, nil)
+
+	synctest.Test(t, func(t *testing.T) {
+		defer client.syncManager.Close()
+		client.appInfoFetchedAt = time.Now()
+		serveInProcess(api, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/api/v2/sync/maindata" {
+				http.NotFound(w, r)
+				return
+			}
+			time.Sleep(time.Second)
+			_, _ = io.WriteString(w, `{"rid":1,"full_update":true,"server_state":{"up_info_speed":9}}`)
+		}))
+		disconnect := qbtstub.ServeQuietStream(api.GetHTTPClient(), `{"rid":1,"full_update":true,"server_state":{"up_info_speed":7}}`)
+		require.Empty(t, pool.SyncedSpeeds())
+		require.NoError(t, client.StartSyncManager(t.Context()))
+		updated := client.GetLastSyncUpdate()
+		require.Equal(t, time.Now(), updated)
+		time.Sleep(150 * time.Second)
+
+		check := func(stale bool, syncedAt time.Time, speed int64) {
+			t.Helper()
+			list, err := sm.ListTorrents(t.Context(), TorrentListView{InstanceID: 1, CacheOnly: true})
+			require.NoError(t, err)
+			require.NotNil(t, list.CacheMetadata)
+			assert.Equal(t, stale, list.CacheMetadata.IsStale)
+			assert.Equal(t, []SyncedSpeed{{InstanceID: 1, SyncedAt: syncedAt, Up: speed}}, pool.SyncedSpeeds())
+		}
+		check(false, time.Now(), 7)
+		assert.Equal(t, updated, client.GetLastSyncUpdate())
+		disconnect()
+		synctest.Wait()
+		check(true, updated, 7)
+		time.Sleep(time.Second)
+		synctest.Wait()
+		check(false, time.Now(), 9)
+	})
+}
+
 func TestTrackerMappingFromMainData(t *testing.T) {
 	t.Parallel()
 
@@ -3672,16 +3718,7 @@ func checkResumeAfterTwoSyncs(t *testing.T, streaming bool) {
 		}))
 
 		if streaming {
-			fallback := qbtClient.GetHTTPClient().Transport
-			qbtClient.GetHTTPClient().Transport = peerSyncTestTransport(func(r *http.Request) (*http.Response, error) {
-				if r.URL.Path != "/api/v2/sync/events" {
-					return fallback.RoundTrip(r)
-				}
-				reader, writer := io.Pipe()
-				context.AfterFunc(r.Context(), func() { _ = writer.CloseWithError(r.Context().Err()) })
-				go func() { _, _ = io.WriteString(writer, "event: maindata\nid: 1\ndata: "+maindata+"\n\n") }()
-				return &http.Response{Header: http.Header{"Content-Type": {"text/event-stream"}}, StatusCode: http.StatusOK, Body: reader}, nil
-			})
+			qbtstub.ServeQuietStream(qbtClient.GetHTTPClient(), maindata)
 			t.Cleanup(client.syncManager.Close)
 			require.NoError(t, client.StartSyncManager(t.Context()))
 			require.True(t, client.syncManager.Streaming())

@@ -208,6 +208,17 @@ func (c *Client) GetLastSyncUpdate() time.Time {
 	return syncManager.LastSuccessfulSyncTime()
 }
 
+func (c *Client) SnapshotFreshThrough() time.Time {
+	owner := c.SyncOwner()
+	if owner == nil {
+		return time.Time{}
+	}
+	if owner.Streaming() {
+		return time.Now()
+	}
+	return owner.LastSuccessfulSyncTime()
+}
+
 func (c *Client) updateHealthStatus(healthy bool) {
 	c.healthMu.Lock()
 	defer c.healthMu.Unlock()

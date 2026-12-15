@@ -22,7 +22,7 @@ func (cp *ClientPool) SyncedSpeeds() []SyncedSpeed {
 
 	speeds := make([]SyncedSpeed, 0, len(clients))
 	for _, client := range clients {
-		syncedAt := client.GetLastSyncUpdate()
+		syncedAt := client.SnapshotFreshThrough()
 		state := client.GetCachedServerState()
 		if syncedAt.IsZero() || state == nil {
 			continue

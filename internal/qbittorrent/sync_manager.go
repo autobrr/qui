@@ -1464,11 +1464,8 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 	var serverState *qbt.ServerState
 	var appInfo *AppInfo
 
-	if syncManager != nil {
-		cacheMetadata = NewCacheMetadata(syncManager.LastSuccessfulSyncTime(), time.Now())
-	}
-
 	if client != nil {
+		cacheMetadata = NewCacheMetadata(client.SnapshotFreshThrough(), time.Now())
 		if cached := client.GetCachedServerState(); cached != nil {
 			serverState = cached
 		}
