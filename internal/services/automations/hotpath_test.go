@@ -29,7 +29,6 @@ func TestBuildEvalContext_GatesCategoryIndexesOnNeeds(t *testing.T) {
 	plainCtx, _, err := svc.buildEvalContext(t.Context(), 1, nil, torrents, RuleNeeds{}, nil)
 	require.NoError(t, err)
 	require.Nil(t, plainCtx.CategoryIndex)
-	require.Nil(t, plainCtx.CategoryNames)
 	require.Nil(t, plainCtx.categoryContainsIndex)
 	require.Nil(t, plainCtx.categoryNormByHash)
 	require.Equal(t, fixedNow.Unix(), plainCtx.NowUnix)
@@ -95,22 +94,12 @@ func TestContainsInCategory_NameAtMinimumLength(t *testing.T) {
 	})
 	require.Len(t, normalizeName(torrents[0].Name), minContainsNameLength)
 
-	indexed, _, err := (&Service{}).buildEvalContext(t.Context(), 1, nil, torrents, RuleNeeds{CategoryContainsIn: true}, nil)
+	evalCtx, _, err := (&Service{}).buildEvalContext(t.Context(), 1, nil, torrents, RuleNeeds{CategoryContainsIn: true}, nil)
 	require.NoError(t, err)
-	categoryIndex, categoryNames := BuildCategoryIndex(torrents)
-	contexts := map[string]*EvalContext{
-		"contains index": indexed,
-		"category names": {CategoryIndex: categoryIndex, CategoryNames: categoryNames},
-	}
 	cond := &RuleCondition{Field: FieldName, Operator: OperatorContainsIn, Value: "imported"}
 
-	for name, evalCtx := range contexts {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			for _, torrent := range torrents {
-				require.True(t, EvaluateConditionWithContext(cond, *torrent, evalCtx, 0), torrent.Name)
-			}
-		})
+	for _, torrent := range torrents {
+		require.True(t, EvaluateConditionWithContext(cond, *torrent, evalCtx, 0), torrent.Name)
 	}
 }
 

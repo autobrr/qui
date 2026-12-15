@@ -719,7 +719,6 @@ func TestEvaluateCondition_GroupFields_UseConditionGroupID(t *testing.T) {
 		activeGroupIndex:    defaultIdx,
 		groupIndexCache:     map[int]map[string]*groupIndex{42: {"release_item": releaseIdx}},
 		CategoryIndex:       nil,
-		CategoryNames:       nil,
 		HardlinkScopeByHash: nil,
 	}
 
@@ -1495,11 +1494,7 @@ func TestEvaluateCondition_ExistsIn(t *testing.T) {
 		{Hash: "hash5", Name: "Uncategorized.File", Category: ""},
 	}
 
-	categoryIndex, categoryNames := BuildCategoryIndex(torrentRefs(torrents))
-	evalCtx := &EvalContext{
-		CategoryIndex: categoryIndex,
-		CategoryNames: categoryNames,
-	}
+	evalCtx := categoryEvalContext(t, torrents)
 
 	tests := []struct {
 		name     string
@@ -1630,11 +1625,7 @@ func TestEvaluateCondition_ContainsIn(t *testing.T) {
 		{Hash: "hash5", Name: "Another.Long.Enough.Name", Category: "movies"},
 	}
 
-	categoryIndex, categoryNames := BuildCategoryIndex(torrentRefs(torrents))
-	evalCtx := &EvalContext{
-		CategoryIndex: categoryIndex,
-		CategoryNames: categoryNames,
-	}
+	evalCtx := categoryEvalContext(t, torrents)
 
 	tests := []struct {
 		name     string
@@ -1813,11 +1804,7 @@ func TestEvaluateCondition_ContainsIn_Diacritics(t *testing.T) {
 			torrents := []qbt.Torrent{
 				{Hash: "hashCat", Name: tt.categoryName, Category: "imported"},
 			}
-			categoryIndex, categoryNames := BuildCategoryIndex(torrentRefs(torrents))
-			evalCtx := &EvalContext{
-				CategoryIndex: categoryIndex,
-				CategoryNames: categoryNames,
-			}
+			evalCtx := categoryEvalContext(t, torrents)
 
 			torrent := qbt.Torrent{Hash: "hashEval", Name: tt.evaluatedName, Category: "tv"}
 			result := EvaluateConditionWithContext(cond, torrent, evalCtx, 0)
@@ -1829,7 +1816,17 @@ func TestEvaluateCondition_ContainsIn_Diacritics(t *testing.T) {
 	}
 }
 
-func TestBuildCategoryIndex(t *testing.T) {
+func categoryEvalContext(t *testing.T, torrents []qbt.Torrent) *EvalContext {
+	t.Helper()
+	needs := RuleNeeds{CategoryExistsIn: true, CategoryContainsIn: true}
+	evalCtx, _, err := (&Service{}).buildEvalContext(t.Context(), 1, nil, torrentRefs(torrents), needs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return evalCtx
+}
+
+func TestBuildCategoryExistsIndex(t *testing.T) {
 	torrents := []qbt.Torrent{
 		{Hash: "hash1", Name: "Test.Torrent.A", Category: "movies"},
 		{Hash: "hash2", Name: "Test.Torrent.A", Category: "movies"},
@@ -1837,7 +1834,7 @@ func TestBuildCategoryIndex(t *testing.T) {
 		{Hash: "hash4", Name: "Uncategorized", Category: ""},
 	}
 
-	categoryIndex, categoryNames := BuildCategoryIndex(torrentRefs(torrents))
+	categoryIndex := buildCategoryExistsIndex(torrentRefs(torrents))
 
 	if categoryIndex == nil {
 		t.Fatal("CategoryIndex should not be nil")
@@ -1866,15 +1863,6 @@ func TestBuildCategoryIndex(t *testing.T) {
 	}
 	if len(emptyNames) != 1 {
 		t.Errorf("expected 1 name under empty category, got %d", len(emptyNames))
-	}
-
-	if categoryNames == nil {
-		t.Fatal("CategoryNames should not be nil")
-	}
-
-	moviesEntries := categoryNames["movies"]
-	if len(moviesEntries) != 3 {
-		t.Errorf("expected 3 entries in movies CategoryNames, got %d", len(moviesEntries))
 	}
 }
 

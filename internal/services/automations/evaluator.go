@@ -24,12 +24,6 @@ const maxConditionDepth = 20
 
 const minContainsNameLength = 10
 
-type CategoryEntry struct {
-	Hash           string
-	Name           string
-	NormalizedName string
-}
-
 type categoryContainsEntry struct {
 	normalizedName string
 	onlyHash       string
@@ -63,8 +57,6 @@ type EvalContext struct {
 	HardlinkSignatureByHash    map[string]string
 
 	CategoryIndex map[string]map[string]map[string]struct{}
-
-	CategoryNames map[string][]CategoryEntry
 
 	categoryContainsIndex map[string][]categoryContainsEntry
 	categoryNormByHash    map[string]normalizedTorrentName
@@ -213,27 +205,6 @@ func buildCategoryContainsIndex(torrents []*qbt.Torrent) (map[string][]categoryC
 	return byCat, normByHash
 }
 
-func BuildCategoryIndex(torrents []*qbt.Torrent) (map[string]map[string]map[string]struct{}, map[string][]CategoryEntry) {
-	categoryIndex := buildCategoryExistsIndex(torrents)
-	categoryNames := make(map[string][]CategoryEntry)
-	catKeys := make(map[string]string, 16)
-
-	for _, t := range torrents {
-		catKey, ok := catKeys[t.Category]
-		if !ok {
-			catKey = strings.ToLower(strings.TrimSpace(t.Category))
-			catKeys[t.Category] = catKey
-		}
-		categoryNames[catKey] = append(categoryNames[catKey], CategoryEntry{
-			Hash:           t.Hash,
-			Name:           strings.ToLower(t.Name),
-			NormalizedName: normalizeName(t.Name),
-		})
-	}
-
-	return categoryIndex, categoryNames
-}
-
 func existsInCategory(torrentHash, torrentName, targetCategory string, ctx *EvalContext) bool {
 	if ctx == nil || ctx.CategoryIndex == nil {
 		return false
@@ -284,21 +255,8 @@ func containsInCategoryIndexed(torrentHash, normalizedCurrent string, entries []
 	return false
 }
 
-func containsInCategoryEntries(torrentHash, normalizedCurrent string, entries []CategoryEntry) bool {
-	for _, entry := range entries {
-		if entry.Hash == torrentHash || len(entry.NormalizedName) < minContainsNameLength {
-			continue
-		}
-		if strings.Contains(normalizedCurrent, entry.NormalizedName) ||
-			strings.Contains(entry.NormalizedName, normalizedCurrent) {
-			return true
-		}
-	}
-	return false
-}
-
 func containsInCategory(torrentHash, torrentName, targetCategory string, ctx *EvalContext) bool {
-	if ctx == nil || (ctx.categoryContainsIndex == nil && ctx.CategoryNames == nil) {
+	if ctx == nil || ctx.categoryContainsIndex == nil {
 		return false
 	}
 
@@ -312,11 +270,7 @@ func containsInCategory(torrentHash, torrentName, targetCategory string, ctx *Ev
 		return false
 	}
 
-	if ctx.categoryContainsIndex != nil {
-		return containsInCategoryIndexed(torrentHash, normalizedCurrent, ctx.categoryContainsIndex[catKey])
-	}
-
-	return containsInCategoryEntries(torrentHash, normalizedCurrent, ctx.CategoryNames[catKey])
+	return containsInCategoryIndexed(torrentHash, normalizedCurrent, ctx.categoryContainsIndex[catKey])
 }
 
 func ConditionUsesField(cond *RuleCondition, field ConditionField) bool {
