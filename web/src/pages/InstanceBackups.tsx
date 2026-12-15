@@ -360,18 +360,20 @@ export function InstanceBackups() {
 
   const deferredManifestSearch = useDeferredValue(manifestSearch)
 
+  const manifestSearchText = useMemo(() => manifest?.items.map(item => [
+    item.name,
+    item.category ?? "",
+    item.tags?.join(", ") ?? "",
+    item.hash,
+  ].join(" ").toLowerCase()) ?? [], [manifest])
+
   const filteredManifestItems = useMemo(() => {
     if (!manifest) return []
     const query = deferredManifestSearch.trim().toLowerCase()
     if (!query) return manifest.items
 
-    return manifest.items.filter(item =>
-      item.name.toLowerCase().includes(query) ||
-      (item.category?.toLowerCase().includes(query) ?? false) ||
-      item.hash.toLowerCase().includes(query) ||
-      (item.tags !== undefined && item.tags.length > 0 && item.tags.join(", ").toLowerCase().includes(query))
-    )
-  }, [manifest, deferredManifestSearch])
+    return manifest.items.filter((_, index) => manifestSearchText[index].includes(query))
+  }, [manifest, manifestSearchText, deferredManifestSearch])
 
   useEffect(() => {
     if (settings) {
@@ -1798,6 +1800,8 @@ export function InstanceBackups() {
 
 const OPEN_PLAN_GROUP_LIMIT = 25
 const RESTORE_LIST_VIRTUALIZE_THRESHOLD = 50
+const RESTORE_ROW_GAP_PX = 4
+const RESTORE_UPDATE_GAP_PX = 12
 const VIRTUAL_INITIAL_RECT = { width: 800, height: 480 }
 
 const observeNonZeroElementRect: typeof observeElementRect = (instance, cb) =>
@@ -1985,6 +1989,7 @@ function RestoreAddList({
     estimateSize: () => 40,
     measureElement: (element) => element.getBoundingClientRect().height || 40,
     overscan: 10,
+    gap: RESTORE_ROW_GAP_PX,
     initialRect: VIRTUAL_INITIAL_RECT,
     observeElementRect: observeNonZeroElementRect,
     getItemKey: useCallback((index: number) => items[index]?.manifest.hash ?? index, [items]),
@@ -2014,7 +2019,7 @@ function RestoreAddList({
 
   return (
     <div ref={scrollRef} className="max-h-96 overflow-y-auto pr-1">
-      <ul className="space-y-1 text-sm" style={{ paddingTop, paddingBottom }}>
+      <ul className="flex flex-col text-sm" style={{ paddingTop, paddingBottom, rowGap: RESTORE_ROW_GAP_PX }}>
         {virtualItems.map(virtualItem => {
           const item = items[virtualItem.index]
           return (
@@ -2125,6 +2130,7 @@ function RestoreUpdateList({
     estimateSize: () => 96,
     measureElement: (element) => element.getBoundingClientRect().height || 96,
     overscan: 8,
+    gap: RESTORE_UPDATE_GAP_PX,
     initialRect: VIRTUAL_INITIAL_RECT,
     observeElementRect: observeNonZeroElementRect,
     getItemKey: useCallback((index: number) => items[index]?.hash ?? index, [items]),
@@ -2154,7 +2160,7 @@ function RestoreUpdateList({
 
   return (
     <div ref={scrollRef} className="max-h-96 overflow-y-auto pr-1">
-      <div className="space-y-3" style={{ paddingTop, paddingBottom }}>
+      <div className="flex flex-col" style={{ paddingTop, paddingBottom, rowGap: RESTORE_UPDATE_GAP_PX }}>
         {virtualItems.map(virtualItem => {
           const update = items[virtualItem.index]
           return (
@@ -2240,6 +2246,7 @@ function RestoreDeleteList({
     estimateSize: () => 40,
     measureElement: (element) => element.getBoundingClientRect().height || 40,
     overscan: 10,
+    gap: RESTORE_ROW_GAP_PX,
     initialRect: VIRTUAL_INITIAL_RECT,
     observeElementRect: observeNonZeroElementRect,
     getItemKey: useCallback((index: number) => hashes[index] ?? index, [hashes]),
@@ -2269,7 +2276,7 @@ function RestoreDeleteList({
 
   return (
     <div ref={scrollRef} className="max-h-96 overflow-y-auto pr-1">
-      <ul className="space-y-1 text-sm" style={{ paddingTop, paddingBottom }}>
+      <ul className="flex flex-col text-sm" style={{ paddingTop, paddingBottom, rowGap: RESTORE_ROW_GAP_PX }}>
         {virtualItems.map(virtualItem => {
           const hash = hashes[virtualItem.index]
           return (
