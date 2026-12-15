@@ -10,7 +10,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	jsonv2 "encoding/json/v2"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"io"
@@ -307,84 +307,272 @@ func (h *Handler) handleSyncMainData(w http.ResponseWriter, r *http.Request) {
 		Str("client", clientAPIKey.ClientName).
 		Msg("Proxying sync/maindata request")
 
-	buf := h.bufferPool.Get()
-	crwBody := buf[:0]
-	crw := &capturingResponseWriter{
+	sw := &syncMainDataResponseWriter{
 		ResponseWriter: w,
-		body:           crwBody,
 		statusCode:     http.StatusOK,
 	}
-	defer func() {
-		if buf != nil {
-			h.bufferPool.Put(buf[:cap(buf)])
-		}
-	}()
+	defer sw.close()
 
-	h.proxy.ServeHTTP(crw, r)
+	h.proxy.ServeHTTP(sw, r)
 
-	if crw.statusCode == http.StatusOK && len(crw.body) > 0 {
-		var mainData mainDataHint
-		if err := crw.readMainDataHint(&mainData); err != nil {
-			log.Error().
-				Err(err).
-				Int("instanceId", instanceID).
-				Msg("Failed to parse sync/maindata response")
-			return
-		}
+	mainData, hasBody, err := sw.finish()
+	if !hasBody {
+		return
+	}
+	if err != nil {
+		log.Error().
+			Err(err).
+			Int("instanceId", instanceID).
+			Msg("Failed to parse sync/maindata response")
+		return
+	}
 
-		isFullUpdate := mainData.FullUpdate || (mainData.RID == 0 && len(mainData.Torrents) > 0)
+	isFullUpdate := mainData.FullUpdate || (mainData.RID == 0 && mainData.HasTorrents)
 
-		if isFullUpdate {
-			h.syncManager.HintMainDataRefresh(instanceID, "proxy_sync_maindata")
-			log.Trace().
-				Int("instanceId", instanceID).
-				Int64("rid", mainData.RID).
-				Int("torrentCount", len(mainData.Torrents)).
-				Bool("hasServerState", mainData.ServerState != (qbt.ServerState{})).
-				Int("categoryCount", len(mainData.Categories)).
-				Int("tagCount", len(mainData.Tags)).
-				Msg("Queued maindata refresh hint from full sync/maindata response")
-		} else {
-			log.Trace().
-				Int("instanceId", instanceID).
-				Int64("rid", mainData.RID).
-				Msg("Skipping incremental sync/maindata update")
-		}
+	if isFullUpdate {
+		h.syncManager.HintMainDataRefresh(instanceID, "proxy_sync_maindata")
+		log.Trace().
+			Int("instanceId", instanceID).
+			Int64("rid", mainData.RID).
+			Bool("fullUpdate", mainData.FullUpdate).
+			Bool("hasTorrents", mainData.HasTorrents).
+			Msg("Queued maindata refresh hint from full sync/maindata response")
+	} else {
+		log.Trace().
+			Int("instanceId", instanceID).
+			Int64("rid", mainData.RID).
+			Msg("Skipping incremental sync/maindata update")
 	}
 }
 
 type mainDataHint struct {
-	RID         int64               `json:"rid"`
-	FullUpdate  bool                `json:"full_update"`
-	Torrents    map[string]struct{} `json:"torrents"`
-	ServerState qbt.ServerState     `json:"server_state"`
-	Categories  map[string]struct{} `json:"categories"`
-	Tags        []string            `json:"tags"`
+	RID         int64
+	FullUpdate  bool
+	HasTorrents bool
 }
 
-func (crw *capturingResponseWriter) readMainDataHint(hint *mainDataHint) error {
-	var body io.Reader = bytes.NewReader(crw.body)
-	if strings.EqualFold(crw.contentEncoding, "gzip") {
+type mainDataHintResult struct {
+	hint mainDataHint
+	err  error
+}
+
+type syncMainDataResponseWriter struct {
+	http.ResponseWriter
+	statusCode      int
+	headerWritten   bool
+	contentEncoding string
+	pw              *io.PipeWriter
+	pipeClosed      bool
+	done            chan mainDataHintResult
+}
+
+func (sw *syncMainDataResponseWriter) Unwrap() http.ResponseWriter {
+	return sw.ResponseWriter
+}
+
+func (sw *syncMainDataResponseWriter) WriteHeader(statusCode int) {
+	if !sw.headerWritten {
+		sw.statusCode = statusCode
+		sw.contentEncoding = sw.Header().Get("Content-Encoding")
+		sw.headerWritten = true
+	}
+	sw.ResponseWriter.WriteHeader(statusCode)
+}
+
+func (sw *syncMainDataResponseWriter) Write(b []byte) (int, error) {
+	if !sw.headerWritten {
+		sw.contentEncoding = sw.Header().Get("Content-Encoding")
+		sw.headerWritten = true
+	}
+	n, err := sw.ResponseWriter.Write(b)
+	if n > 0 && sw.statusCode == http.StatusOK && !sw.pipeClosed {
+		sw.startParser()
+		if _, pipeErr := sw.pw.Write(b[:n]); pipeErr != nil {
+			sw.pipeClosed = true
+		}
+	}
+	return n, err
+}
+
+func (sw *syncMainDataResponseWriter) startParser() {
+	if sw.pw != nil {
+		return
+	}
+	pr, pw := io.Pipe()
+	sw.pw = pw
+	sw.done = make(chan mainDataHintResult, 1)
+	encoding := sw.contentEncoding
+	go func() {
+		defer pr.Close()
+		hint, err := readMainDataHint(pr, encoding)
+		sw.done <- mainDataHintResult{hint: hint, err: err}
+	}()
+}
+
+func (sw *syncMainDataResponseWriter) close() {
+	if sw.pw == nil {
+		return
+	}
+	_ = sw.pw.Close()
+	<-sw.done
+	sw.pw = nil
+}
+
+func (sw *syncMainDataResponseWriter) finish() (mainDataHint, bool, error) {
+	if sw.pw == nil {
+		return mainDataHint{}, false, nil
+	}
+	_ = sw.pw.Close()
+	res := <-sw.done
+	sw.pw = nil
+	return res.hint, true, res.err
+}
+
+func readMainDataHint(r io.Reader, contentEncoding string) (mainDataHint, error) {
+	body := r
+	if strings.EqualFold(contentEncoding, "gzip") {
 		reader, err := gzip.NewReader(body)
 		if err != nil {
-			return err
+			return mainDataHint{}, err
 		}
 		defer reader.Close()
 		body = reader
 	}
-	return jsonv2.UnmarshalRead(body, hint, json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false))
+
+	dec := jsontext.NewDecoder(body, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return mainDataHint{}, err
+	}
+	if tok.Kind() == 'n' {
+		return mainDataHint{}, expectJSONEOF(dec)
+	}
+	if tok.Kind() != '{' {
+		return mainDataHint{}, fmt.Errorf("unexpected JSON token %v for maindata", tok.Kind())
+	}
+
+	var hint mainDataHint
+	for dec.PeekKind() != '}' {
+		keyTok, err := dec.ReadToken()
+		if err != nil {
+			return mainDataHint{}, err
+		}
+		if err := readMainDataField(dec, keyTok.String(), &hint); err != nil {
+			return mainDataHint{}, err
+		}
+	}
+	if _, err := dec.ReadToken(); err != nil {
+		return mainDataHint{}, err
+	}
+	if err := expectJSONEOF(dec); err != nil {
+		return mainDataHint{}, err
+	}
+	return hint, nil
+}
+
+func readMainDataField(dec *jsontext.Decoder, key string, hint *mainDataHint) error {
+	switch key {
+	case "rid":
+		return readMainDataRID(dec, hint)
+	case "full_update":
+		return readMainDataFullUpdate(dec, hint)
+	case "torrents":
+		if hint.FullUpdate {
+			return dec.SkipValue()
+		}
+		nonEmpty, err := scanTorrentsNonEmpty(dec)
+		if err != nil {
+			return err
+		}
+		hint.HasTorrents = nonEmpty
+		return nil
+	default:
+		return dec.SkipValue()
+	}
+}
+
+func readMainDataRID(dec *jsontext.Decoder, hint *mainDataHint) error {
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return err
+	}
+	switch tok.Kind() {
+	case '0':
+		rid, err := tok.Int()
+		if err != nil {
+			return err
+		}
+		hint.RID = rid
+		return nil
+	case 'n':
+		return nil
+	default:
+		return fmt.Errorf("unexpected JSON token %v for rid", tok.Kind())
+	}
+}
+
+func readMainDataFullUpdate(dec *jsontext.Decoder, hint *mainDataHint) error {
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return err
+	}
+	switch tok.Kind() {
+	case 't', 'f':
+		hint.FullUpdate = tok.Bool()
+		return nil
+	case 'n':
+		return nil
+	default:
+		return fmt.Errorf("unexpected JSON token %v for full_update", tok.Kind())
+	}
+}
+
+func scanTorrentsNonEmpty(dec *jsontext.Decoder) (bool, error) {
+	switch dec.PeekKind() {
+	case '{':
+		if _, err := dec.ReadToken(); err != nil {
+			return false, err
+		}
+		nonEmpty := dec.PeekKind() != '}'
+		for dec.PeekKind() != '}' {
+			if err := dec.SkipValue(); err != nil {
+				return false, err
+			}
+			if err := dec.SkipValue(); err != nil {
+				return false, err
+			}
+		}
+		if _, err := dec.ReadToken(); err != nil {
+			return false, err
+		}
+		return nonEmpty, nil
+	case 'n':
+		_, err := dec.ReadToken()
+		return false, err
+	default:
+		return false, fmt.Errorf("unexpected JSON token %v for torrents", dec.PeekKind())
+	}
+}
+
+func expectJSONEOF(dec *jsontext.Decoder) error {
+	tok, err := dec.ReadToken()
+	if errors.Is(err, io.EOF) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("unexpected trailing JSON token %v", tok.Kind())
 }
 
 type capturingResponseWriter struct {
 	http.ResponseWriter
-	body            []byte
-	statusCode      int
-	contentEncoding string
+	body       []byte
+	statusCode int
 }
 
 func (crw *capturingResponseWriter) WriteHeader(statusCode int) {
 	crw.statusCode = statusCode
-	crw.contentEncoding = crw.Header().Get("Content-Encoding")
 	crw.ResponseWriter.WriteHeader(statusCode)
 }
 
