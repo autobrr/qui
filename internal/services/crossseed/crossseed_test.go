@@ -506,7 +506,6 @@ func TestCrossSeed_CategoryAndTagPreservation(t *testing.T) {
 }
 
 func TestBase64EdgeCases(t *testing.T) {
-
 	tests := []struct {
 		name  string
 		input []byte
