@@ -24,11 +24,6 @@ func (p *BufferPool) Get() []byte {
 	return *p.pool.Get().(*[]byte)
 }
 
-const maxPooledBufferSize = 64 * 1024
-
 func (p *BufferPool) Put(buf []byte) {
-	if cap(buf) > maxPooledBufferSize {
-		return
-	}
 	p.pool.Put(&buf)
 }

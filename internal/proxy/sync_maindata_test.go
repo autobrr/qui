@@ -104,15 +104,6 @@ func TestReadMainDataHint(t *testing.T) {
 	}
 }
 
-func TestBufferPoolDropsOversizedBuffers(t *testing.T) {
-	pool := NewBufferPool()
-	oversized := make([]byte, maxPooledBufferSize+1)
-	pool.Put(oversized)
-
-	got := pool.Get()
-	require.LessOrEqual(t, cap(got), maxPooledBufferSize)
-}
-
 func BenchmarkHandleSyncMainData(b *testing.B) {
 	previous := log.Logger
 	log.Logger = zerolog.Nop()
