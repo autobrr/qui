@@ -33,7 +33,7 @@ const (
 	manualMatchProposalLimit = 10
 )
 
-func (s *Service) findManualTargetCandidate(ctx context.Context, req *FindCandidatesRequest) (*FindCandidatesResponse, error) {
+func (s *candidateLookup) findManualTargetCandidate(ctx context.Context, req *FindCandidatesRequest) (*FindCandidatesResponse, error) {
 	instanceIDs := normalizeInstanceIDs(req.TargetInstanceIDs)
 	if len(instanceIDs) != 1 {
 		return nil, fmt.Errorf("%w: manual match requires exactly one target instance", ErrInvalidRequest)
@@ -139,7 +139,7 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 
 	shortlist, requestedTorrent := s.manualShortlist(instanceID, views, requested, sourceTotal, sourceTitle)
 
-	filesByHash := s.batchLoadCandidateFiles(ctx, instanceID, shortlist, qbittorrent.FileListRead{})
+	filesByHash := s.candidates.batchLoadCandidateFiles(ctx, instanceID, shortlist, qbittorrent.FileListRead{})
 	trackerDomain := ParseTorrentAnnounceDomain(torrentBytes)
 
 	linkMode := instance != nil && (instance.UseReflinks || instance.UseHardlinks)

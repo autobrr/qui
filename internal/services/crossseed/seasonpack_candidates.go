@@ -55,7 +55,7 @@ func (s *Service) seasonPackTorrents(ctx context.Context, prep *seasonPackPrep, 
 	}
 }
 
-func (s *Service) usableEpisodes(instanceID int, pack namedRelease, held []*qbt.Torrent, settings *models.CrossSeedAutomationSettings, aliasTitles []string) int {
+func (s *sourceReader) usableEpisodes(instanceID int, pack namedRelease, held []*qbt.Torrent, settings *models.CrossSeedAutomationSettings, aliasTitles []string) int {
 	torrents := func(yield func(*qbt.Torrent, []string) bool) {
 		for _, torrent := range held {
 			if !yield(torrent, nil) {
