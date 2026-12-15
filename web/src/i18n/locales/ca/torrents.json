@@ -1324,6 +1324,19 @@
     }
   },
   "creationTasks": {
+    "errors": {
+      "artifactStorageFull": "L’espai per a les baixades de torrents és ple. Baixeu els fitxers que necessiteu, suprimiu les tasques de creació locals completades i torneu-ho a provar.",
+      "artifactTaskTooLarge": "Aquesta tasca de creació supera el límit d’espai per a les baixades de torrents. Creeu menys torrents alhora o feu servir una mida de peça més gran."
+    },
+    "warnings": {
+      "skippedOptions": "qBittorrent ha omès aquestes opcions: {{options}}",
+      "trackerRules": "Regles del tracker sobre la mida de les peces i del torrent",
+      "renamedFile": "S’ha omès la sembra perquè el nom del torrent és diferent del nom del fitxer d’origen",
+      "endpointChanged": "S’ha omès la sembra perquè el punt de connexió de qBittorrent ha canviat després d’enviar la tasca",
+      "saveFailed": "No s’ha pogut desar el torrent {{number}} a l’amfitrió de qui",
+      "duplicateInfohash": "El torrent {{number}} té el mateix infohash que un torrent ja enviat a qBittorrent",
+      "addFailed": "No s’ha pogut afegir el torrent {{number}} a qBittorrent"
+    },
     "dialogTitle": "Tasques de creació de torrents",
     "statusLabels": {
       "Queued": "A la cua",

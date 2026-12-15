@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/sshtest"
 )
@@ -46,7 +47,7 @@ func TestTorrentCreatorReusesExistingTorrentsAndForceHashes(t *testing.T) {
 	result := creatorFinished(t, rig, path, key, taskID)
 	require.Len(t, result.Artifacts, 1)
 	require.True(t, result.Artifacts[0].Reused)
-	require.Empty(t, result.Warning)
+	require.Empty(t, result.Warnings)
 	require.Empty(t, client.LastParams("torrents/add"))
 	mi, reused, raw := creatorDownload(t, rig, path+"/"+taskID+"/file", key)
 	require.Equal(t, original.Pieces, reused.Pieces)
@@ -78,7 +79,7 @@ func TestTorrentCreatorReusesExistingTorrentsAndForceHashes(t *testing.T) {
 	taskID = creatorSubmit(t, rig, path, key, request)
 	result = creatorFinished(t, rig, path, key, taskID)
 	require.False(t, result.Artifacts[0].Reused)
-	require.Contains(t, result.Warning, "Could not save torrent")
+	require.Equal(t, []qbittorrent.CreatorWarning{{Code: "saveFailed", Number: 1}}, result.Warnings)
 	saved, err := os.ReadFile(source + ".torrent")
 	require.NoError(t, err)
 	require.Equal(t, []byte(originalBytes), saved)
@@ -138,7 +139,7 @@ func TestTorrentCreatorReusesExistingTorrentsAndForceHashes(t *testing.T) {
 	taskID = creatorSubmit(t, rig, path, key, request)
 	result = creatorFinished(t, rig, path, key, taskID)
 	require.True(t, result.Artifacts[0].Reused)
-	require.Empty(t, result.Warning)
+	require.Empty(t, result.Warnings)
 	mi, _, _ = creatorDownload(t, rig, path+"/"+taskID+"/file", key)
 	require.True(t, client.Has(mi.HashInfoBytes().String()))
 	request["startSeeding"] = false

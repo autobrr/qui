@@ -4,13 +4,17 @@
 package qbittorrent
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
+	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/go-torrent/metainfo"
@@ -18,6 +22,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -205,4 +210,155 @@ func TestCreatorProgressCountsNewHashesOnly(t *testing.T) {
 			require.InDelta(t, tc.progress, job.status.Progress, 0)
 		})
 	}
+}
+
+func TestCreatorArtifactCapacity(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join(dir, "feature.mkv")
+	require.NoError(t, os.WriteFile(source, []byte("feature"), 0o600))
+	oversized := filepath.Join(creatorSource(t, 300<<30), "video.mkv")
+	firstClient, secondClient := qbtstub.New(t, dir), qbtstub.New(t, dir)
+	db := testdb.NewMigratedSQLite(t, "creator-artifact-capacity")
+	store, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
+	require.NoError(t, err)
+	first, err := store.Create(t.Context(), "first", firstClient.URL, "user", "pass", nil, nil, false, nil)
+	require.NoError(t, err)
+	second, err := store.Create(t.Context(), "second", secondClient.URL, "user", "pass", nil, nil, false, nil)
+	require.NoError(t, err)
+	pool, err := NewClientPool(store, models.NewInstanceErrorStore(db), 0)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = pool.Close() })
+	sm := NewSyncManager(nil, nil)
+	sm.clientPool = pool
+	pool.SetSyncManager(sm)
+	c := &sm.torrentCreator
+	c.ready = make(chan struct{})
+	waitForIdle := func(ctx context.Context) {
+		t.Helper()
+		// The worker reads all queued jobs before listening on ready again.
+		select {
+		case c.ready <- struct{}{}:
+		case <-ctx.Done():
+			t.Fatal("creator did not finish the queued jobs")
+		}
+	}
+	create := func(instanceID int, p CreatorParams) CreatorTask {
+		t.Helper()
+		res, err := sm.CreateTorrent(t.Context(), instanceID, p, nil)
+		require.NoError(t, err)
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer func() {
+			cancel()
+			c.worker.Wait()
+		}()
+		c.worker.Go(func() { sm.runCreations(ctx) })
+		waitForIdle(ctx)
+		tasks, err := sm.GetTorrentCreationStatus(t.Context(), instanceID, res.TaskID, "mkbrr")
+		require.NoError(t, err)
+		return tasks[0]
+	}
+	download := func(instanceID int, task CreatorTask, index int) []byte {
+		t.Helper()
+		data, err := sm.GetTorrentCreationFile(t.Context(), instanceID, task.TaskID, index)
+		require.NoError(t, err)
+		return data
+	}
+	params := CreatorParams{
+		SourcePath: source, PieceSize: 32 << 10, StartSeeding: new(false),
+		Trackers:   []string{"https://one.example.invalid/announce", "https://two.example.invalid/announce"},
+		SourceHost: "qui", ForceNewHash: true, TrackerMode: "individual", NoDate: true, NoCreator: true,
+	}
+	kept := create(first.ID, params)
+	require.Equal(t, qbt.TorrentCreationStatusFinished, kept.Status, kept.ErrorMessage)
+	firstBytes := bytes.Clone(download(first.ID, kept, 0))
+	secondBytes := bytes.Clone(download(first.ID, kept, 1))
+	// Simulate earlier downloads that leave enough room for exactly one more variant.
+	c.artifactBytes += creatorArtifactBudget - (2*len(firstBytes) + len(secondBytes))
+	withSideEffects := params
+	withSideEffects.StartSeeding = new(true)
+	withSideEffects.TorrentFilePath = filepath.Join(dir, "result.torrent")
+	failed := create(second.ID, withSideEffects)
+	require.Equal(t, qbt.TorrentCreationStatusFailed, failed.Status)
+	require.Equal(t, "artifactStorageFull", failed.ErrorCode)
+	require.Empty(t, failed.Artifacts)
+	require.NoFileExists(t, filepath.Join(dir, "result-1.torrent"))
+	require.NoFileExists(t, filepath.Join(dir, "result-2.torrent"))
+	require.Empty(t, secondClient.LastParams("torrents/add"))
+	require.Equal(t, firstBytes, download(first.ID, kept, 0))
+	require.Equal(t, secondBytes, download(first.ID, kept, 1))
+
+	tooLarge := withSideEffects
+	tooLarge.SourcePath = oversized
+	require.Equal(t, "artifactTaskTooLarge", create(second.ID, tooLarge).ErrorCode)
+
+	singleParams := params
+	singleParams.Trackers = params.Trackers[:1]
+	single := create(second.ID, singleParams)
+	require.Equal(t, firstBytes, download(second.ID, single, 0))
+	require.NoError(t, sm.DeleteTorrentCreationTask(t.Context(), first.ID, kept.TaskID))
+	_, err = sm.GetTorrentCreationFile(t.Context(), first.ID, kept.TaskID, 0)
+	require.ErrorIs(t, err, qbt.ErrTorrentCreationTaskNotFound)
+	completed := create(second.ID, withSideEffects)
+	require.Equal(t, qbt.TorrentCreationStatusFinished, completed.Status, completed.ErrorMessage)
+	require.Equal(t, firstBytes, download(second.ID, completed, 0))
+	require.Equal(t, secondBytes, download(second.ID, completed, 1))
+	require.FileExists(t, filepath.Join(dir, "result-1.torrent"))
+	require.FileExists(t, filepath.Join(dir, "result-2.torrent"))
+	require.NotEmpty(t, secondClient.LastParams("torrents/add"))
+
+	require.NoError(t, sm.DeleteTorrentCreationTask(t.Context(), second.ID, completed.TaskID))
+	kept = create(first.ID, singleParams)
+	require.Equal(t, firstBytes, download(first.ID, kept, 0))
+	started, release := make(chan struct{}), make(chan struct{})
+	unblock := sync.OnceFunc(func() { close(release) })
+	gate := sync.OnceFunc(func() {
+		close(started)
+		<-release
+	})
+	firstClient.SetOnAdd(func(string) { gate() })
+	running := singleParams
+	running.StartSeeding = new(true)
+	active, err := sm.CreateTorrent(t.Context(), first.ID, running, nil)
+	require.NoError(t, err)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer func() {
+		unblock()
+		cancel()
+		c.worker.Wait()
+	}()
+	c.worker.Go(func() { sm.runCreations(ctx) })
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("creator did not reach publication")
+	}
+	queued, err := sm.CreateTorrent(t.Context(), first.ID, singleParams, nil)
+	require.NoError(t, err)
+
+	require.NoError(t, pool.DeleteInstance(t.Context(), first.ID))
+	_, err = store.Get(t.Context(), first.ID)
+	require.ErrorIs(t, err, models.ErrInstanceNotFound)
+	c.mu.Lock()
+	_, keptPresent := c.jobs[kept.TaskID]
+	_, activePresent := c.jobs[active.TaskID]
+	_, queuedPresent := c.jobs[queued.TaskID]
+	pending := len(c.pending)
+	c.mu.Unlock()
+	require.False(t, keptPresent, "completed task survived instance deletion")
+	require.False(t, activePresent, "running task survived instance deletion")
+	require.False(t, queuedPresent, "queued task survived instance deletion")
+	require.Zero(t, pending)
+
+	// Both variants fit only if deletion refunds the retained bytes and the late
+	// completion at the add gate leaves that capacity available.
+	next, err := sm.CreateTorrent(t.Context(), second.ID, params, nil)
+	require.NoError(t, err)
+	unblock()
+	waitForIdle(ctx)
+	tasks, err := sm.GetTorrentCreationStatus(t.Context(), second.ID, next.TaskID, "mkbrr")
+	require.NoError(t, err)
+	require.Equal(t, qbt.TorrentCreationStatusFinished, tasks[0].Status, tasks[0].ErrorMessage)
+	require.Equal(t, firstBytes, download(second.ID, tasks[0], 0))
+	require.Equal(t, secondBytes, download(second.ID, tasks[0], 1))
+	require.Equal(t, firstBytes, download(second.ID, single, 0))
 }

@@ -4109,7 +4109,7 @@ paths:
       tags:
         - Torrents
       summary: Get torrent creation status
-      description: Get status of torrent creation tasks. Query parameter taskID can be used to filter by specific task.
+      description: Get status of torrent creation tasks. Query parameter taskID can be used to filter by specific task. Local mkbrr results share 128 MiB of download storage across instances. A task that exceeds the available space fails before saving or seeding any result. Deleting completed local tasks frees their space.
       parameters:
         - $ref: '#/components/parameters/instanceID'
         - name: taskID
@@ -4158,6 +4158,10 @@ paths:
                       type: number
                     errorMessage:
                       type: string
+                    errorCode:
+                      type: string
+                      enum: [artifactStorageFull, artifactTaskTooLarge]
+                      description: Local creation failed because the available download storage was insufficient or the task exceeded the entire storage limit.
                     engine:
                       type: string
                       enum: [mkbrr, qbittorrent]
@@ -4165,9 +4169,26 @@ paths:
                       type: string
                       enum: [scanning, matching, planning, hashing, finishing]
                       description: Current step of a running mkbrr task. Progress counts the hashing step only. Reused piece hashes skip that step.
-                    warning:
-                      type: string
-                      description: Ignored options or errors saving or adding a completed local torrent.
+                    warnings:
+                      type: array
+                      description: Ignored options or warnings when saving or seeding a completed local torrent.
+                      items:
+                        type: object
+                        required: [code]
+                        properties:
+                          code:
+                            type: string
+                            enum: [skippedOptions, renamedFile, endpointChanged, saveFailed, duplicateInfohash, addFailed]
+                          number:
+                            type: integer
+                            minimum: 1
+                            description: One-based artifact number for saveFailed, duplicateInfohash, and addFailed.
+                          options:
+                            type: array
+                            description: Ignored options for skippedOptions.
+                            items:
+                              type: string
+                              enum: [includePatterns, excludePatterns, entropy, nameOverride, noDate, noCreator, maxPieceLength, trackerRules]
                     artifacts:
                       type: array
                       description: Downloadable results for a finished mkbrr task.

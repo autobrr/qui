@@ -578,6 +578,19 @@
     "multipleActiveUrlsMaskedHelp": "Múltiplas URLs ativas encontradas. Selecione outra URL ou revele para comparar as URLs completas."
   },
   "creationTasks": {
+    "errors": {
+      "artifactStorageFull": "O espaço para downloads de torrents está cheio. Baixe os arquivos de que precisa, exclua as tarefas de criação locais concluídas e tente novamente.",
+      "artifactTaskTooLarge": "Esta tarefa de criação excede o limite de espaço para downloads de torrents. Crie menos torrents por vez ou use um tamanho de peça maior."
+    },
+    "warnings": {
+      "skippedOptions": "O qBittorrent ignorou estas opções: {{options}}",
+      "trackerRules": "Regras do tracker para o tamanho das peças e do torrent",
+      "renamedFile": "A semeadura foi ignorada porque o nome do torrent é diferente do nome do arquivo de origem",
+      "endpointChanged": "A semeadura foi ignorada porque o endereço do qBittorrent mudou após o envio da tarefa",
+      "saveFailed": "Não foi possível salvar o torrent {{number}} no host do qui",
+      "duplicateInfohash": "O torrent {{number}} tem o mesmo infohash de um torrent já enviado ao qBittorrent",
+      "addFailed": "Não foi possível adicionar o torrent {{number}} ao qBittorrent"
+    },
     "dialogTitle": "Tarefas de Criação de Torrents",
     "statusLabels": {
       "Queued": "Na Fila",

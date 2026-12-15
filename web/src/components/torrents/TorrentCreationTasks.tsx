@@ -26,7 +26,7 @@ import { ListPlaceholder } from "@/components/kit/Placeholder"
 import { useIncognito } from "@/lib/incognito"
 import { patchCache, patchCaches, type Rollback } from "@/lib/optimistic"
 import { formatBytes } from "@/lib/utils"
-import type { TorrentCreationEngine, TorrentCreationPhase, TorrentCreationStatus, TorrentCreationTask } from "@/types"
+import type { TorrentCreationEngine, TorrentCreationOption, TorrentCreationPhase, TorrentCreationStatus, TorrentCreationTask, TorrentCreationWarning } from "@/types"
 import { useMutation, useQueries, useQueryClient, type Query } from "@tanstack/react-query"
 import { CheckCircle2, Clock, Download, Loader2, Trash2, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -70,6 +70,22 @@ const PHASE_LABEL_KEYS: Record<TorrentCreationPhase, string> = {
   finishing: "creationTasks.phases.finishing",
 }
 
+const ERROR_LABEL_KEYS: Record<NonNullable<TorrentCreationTask["errorCode"]>, string> = {
+  artifactStorageFull: "creationTasks.errors.artifactStorageFull",
+  artifactTaskTooLarge: "creationTasks.errors.artifactTaskTooLarge",
+}
+
+const SKIPPED_OPTION_KEYS: Record<TorrentCreationOption, string> = {
+  includePatterns: "creatorDialog.includePatterns",
+  excludePatterns: "creatorDialog.excludePatterns",
+  entropy: "creatorDialog.entropy",
+  nameOverride: "creatorDialog.nameOverride",
+  noDate: "creatorDialog.noDate",
+  noCreator: "creatorDialog.noCreator",
+  maxPieceLength: "creatorDialog.maxPieceLength",
+  trackerRules: "creationTasks.warnings.trackerRules",
+}
+
 const hasZone = (task: TorrentCreationTask) => task.timeAdded.endsWith("Z")
 const addedAt = (task: TorrentCreationTask) => hasZone(task) ? Date.parse(task.timeAdded) : 0
 
@@ -78,7 +94,7 @@ function statusLabelKey(status: TorrentCreationStatus): string {
 }
 
 export function TorrentCreationTasks({ instanceId, onCreateTorrent }: TorrentCreationTasksProps) {
-  const { t } = useTranslation("torrents")
+  const { t, i18n } = useTranslation("torrents")
   const queryClient = useQueryClient()
   const { formatDate } = useDateTimeFormatters()
   const compact = useMediaQuery(BELOW_LG_QUERY)
@@ -159,6 +175,20 @@ export function TorrentCreationTasks({ instanceId, onCreateTorrent }: TorrentCre
     return path.split("/").pop() || path
   }
 
+  const warningMessage = (warning: TorrentCreationWarning) => {
+    switch (warning.code) {
+      case "skippedOptions": {
+        const labels = warning.options.map((option) => t(SKIPPED_OPTION_KEYS[option]))
+        return t("creationTasks.warnings.skippedOptions", { options: new Intl.ListFormat(i18n.language).format(labels) })
+      }
+      case "renamedFile": return t("creationTasks.warnings.renamedFile")
+      case "endpointChanged": return t("creationTasks.warnings.endpointChanged")
+      case "saveFailed": return t("creationTasks.warnings.saveFailed", { number: warning.number })
+      case "duplicateInfohash": return t("creationTasks.warnings.duplicateInfohash", { number: warning.number })
+      case "addFailed": return t("creationTasks.warnings.addFailed", { number: warning.number })
+    }
+  }
+
   const taskDetails = (task: TorrentCreationTask) => (
     <>
       {task.engine && (
@@ -166,8 +196,18 @@ export function TorrentCreationTasks({ instanceId, onCreateTorrent }: TorrentCre
           {task.engine === "mkbrr" ? t("creationTasks.localEngine") : t("creationTasks.qbittorrentEngine")}
         </Badge>
       )}
-      {task.warning && <p className="text-xs text-warning wrap-break-word">{task.warning}</p>}
-      {task.errorMessage && <p className="text-xs text-destructive wrap-break-word">{incognito.reason(task.errorMessage)}</p>}
+      {task.warnings?.map((warning) => (
+        <p key={`${warning.code}-${"number" in warning ? warning.number : ""}`} className="text-xs text-warning wrap-break-word">
+          {warningMessage(warning)}
+        </p>
+      ))}
+      {task.errorMessage && (
+        <p className="text-xs text-destructive wrap-break-word">
+          {task.errorCode && Object.hasOwn(ERROR_LABEL_KEYS, task.errorCode)
+            ? t(ERROR_LABEL_KEYS[task.errorCode])
+            : incognito.reason(task.errorMessage)}
+        </p>
+      )}
       {task.status === "Finished" && task.artifacts?.map((artifact) => {
         const number = artifact.index + 1
         const site = artifact.trackerHosts?.map(incognito.tracker).join(", ") || t("creatorDialog.noTrackers")

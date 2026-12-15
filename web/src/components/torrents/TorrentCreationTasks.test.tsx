@@ -25,7 +25,11 @@ vi.mock("@/hooks/useDateTimeFormatters", () => {
   return { useDateTimeFormatters: () => formatters }
 })
 vi.mock("react-i18next", async (original) => {
-  const translation = { t: (key: string, options?: { number: number; site: string }) => options?.number ? `${key} ${options.number} ${options.site}` : key }
+  const translation = {
+    i18n: { language: "en" },
+    t: (key: string, values?: { number?: number; site?: string; options?: string }) =>
+      [key, values?.number, values?.site, values?.options].filter(Boolean).join(" "),
+  }
   return { ...await original<typeof import("react-i18next")>(), useTranslation: () => translation }
 })
 
@@ -150,7 +154,7 @@ it.each([false, true])("masks details in incognito and downloads the same artifa
   const finished: TorrentCreationTask = {
     taskID: "local-test", sourcePath: "/synthetic/private-source.iso", pieceSize: 16384,
     private: true, status: "Finished", timeAdded: "2024-06-15T14:30:45Z",
-    engine: "mkbrr", warning: "Could not save torrent 1 on the qui host",
+    engine: "mkbrr", warnings: [{ code: "saveFailed", number: 1 }],
     artifacts: [
       { index: 0, trackerHosts: ["one.example"], pieceSize: 16384, reused: true, filePath },
       { index: 1, trackerHosts: ["two.example"], pieceSize: 32768, reused: false },
@@ -158,8 +162,8 @@ it.each([false, true])("masks details in incognito and downloads the same artifa
   }
   mockTasks([
     finished,
-    { ...finished, taskID: "remote-test", engine: "qbittorrent", warning: "qBittorrent skipped entropy", artifacts: undefined },
-    { ...finished, taskID: "failed-test", status: "Failed", warning: undefined, artifacts: undefined, errorMessage },
+    { ...finished, taskID: "remote-test", engine: "qbittorrent", warnings: [{ code: "skippedOptions", options: ["entropy", "noDate"] }], artifacts: undefined },
+    { ...finished, taskID: "failed-test", status: "Failed", warnings: undefined, artifacts: undefined, errorMessage },
   ])
   vi.mocked(api.downloadTorrentFile).mockResolvedValue(undefined)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -175,8 +179,8 @@ it.each([false, true])("masks details in incognito and downloads the same artifa
   expect(await screen.findAllByText("creationTasks.localEngine")).toHaveLength(2)
   expect(Boolean(screen.queryByRole("table"))).toBe(!compact)
   expect(screen.getByText("creationTasks.qbittorrentEngine")).toBeTruthy()
-  expect(screen.getByText("qBittorrent skipped entropy")).toBeTruthy()
-  expect(screen.getByText("Could not save torrent 1 on the qui host")).toBeTruthy()
+  expect(screen.getByText("creationTasks.warnings.skippedOptions creatorDialog.entropy and creatorDialog.noDate")).toBeTruthy()
+  expect(screen.getByText("creationTasks.warnings.saveFailed 1")).toBeTruthy()
   expect(screen.getByText(filePath)).toBeTruthy()
   expect(screen.getByText(errorMessage)).toBeTruthy()
   expect(screen.getByRole("button", { name: "creationTasks.downloadArtifact 1 one.example" })).toBeTruthy()

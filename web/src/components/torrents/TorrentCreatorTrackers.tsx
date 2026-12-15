@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useIncognito, type IncognitoView } from "@/lib/incognito"
 import { announceHost, parseCreatorLines, type TrackerDraft } from "./torrent-creator-fields"
@@ -179,10 +180,10 @@ function TrackerRow({ tracker, number, incognito, onChange, onRetryLookup, onPas
         </Button>
       </div>
       {tracker.lookupStatus === "loading" && (
-        <p role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+        <LoadingNote role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin shrink-0" />
           <span>{t("creatorDialog.loadingTrackerUrls")}</span>
-        </p>
+        </LoadingNote>
       )}
       {tracker.lookupStatus === "error" && (
         <div role="alert" className="flex items-center justify-between gap-2 text-xs text-destructive">

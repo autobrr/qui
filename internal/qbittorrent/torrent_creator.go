@@ -51,20 +51,32 @@ type CreatorArtifact struct {
 	FilePath     string   `json:"filePath,omitempty"`
 }
 
+type CreatorWarning struct {
+	Code    string   `json:"code"`
+	Number  int      `json:"number,omitempty"`
+	Options []string `json:"options,omitempty"`
+}
+
 type CreatorTask struct {
 	qbt.TorrentCreationTask
 	Engine    string            `json:"engine"`
 	Phase     string            `json:"phase,omitempty"`
-	Warning   string            `json:"warning,omitempty"`
+	ErrorCode string            `json:"errorCode,omitempty"`
+	Warnings  []CreatorWarning  `json:"warnings,omitempty"`
 	Artifacts []CreatorArtifact `json:"artifacts,omitempty"`
 }
 
 var (
 	ErrInvalidCreatorParams = errors.New("invalid torrent creator parameters")
 	ErrCreatorActive        = errors.New("torrent creation is still in progress")
+	errCreatorStorageFull   = errors.New("torrent download storage is full. Download any files you need, delete completed local creation tasks, and try again")
+	errCreatorTaskTooLarge  = errors.New("this creation task exceeds the torrent download storage limit. Create fewer torrents at once or use a larger piece size")
 )
 
-const localCreatorPrefix = "mkbrr-"
+const (
+	localCreatorPrefix    = "mkbrr-"
+	creatorArtifactBudget = 128 << 20
+)
 
 type localCreation struct {
 	instanceID    int
@@ -76,20 +88,21 @@ type localCreation struct {
 }
 
 type remoteCreation struct {
-	added   string
-	warning string
+	added    string
+	warnings []CreatorWarning
 }
 
 type torrentCreator struct {
 	aliasStat func(string) (os.FileInfo, error)
 
-	mu      sync.Mutex
-	jobs    map[string]*localCreation
-	pending []*localCreation
-	remote  map[int]map[string]remoteCreation
-	ready   chan struct{}
-	worker  sync.WaitGroup
-	stopped bool
+	mu            sync.Mutex
+	jobs          map[string]*localCreation
+	artifactBytes int
+	pending       []*localCreation
+	remote        map[int]map[string]remoteCreation
+	ready         chan struct{}
+	worker        sync.WaitGroup
+	stopped       bool
 }
 
 func (sm *SyncManager) CreateTorrent(ctx context.Context, instanceID int, params CreatorParams, allowInstance func(int) bool) (*qbt.TorrentCreationTaskResponse, error) {
@@ -105,7 +118,7 @@ func (sm *SyncManager) CreateTorrent(ctx context.Context, instanceID int, params
 		if err := params.checkLocal(); err != nil {
 			return nil, err
 		}
-		return sm.enqueueCreation(instance, params, allowInstance)
+		return sm.enqueueCreation(ctx, instance, params, allowInstance)
 	}
 	if params.SourceHost == "qui" {
 		return nil, fmt.Errorf("%w: the qui host needs a readable source path, v1 format, and no alignment options", ErrInvalidCreatorParams)
@@ -145,7 +158,7 @@ func (sm *SyncManager) CreateTorrent(ctx context.Context, instanceID int, params
 	if c.remote[instanceID] == nil {
 		c.remote[instanceID] = make(map[string]remoteCreation)
 	}
-	c.remote[instanceID][response.TaskID] = remoteCreation{added: added, warning: params.fallbackWarning()}
+	c.remote[instanceID][response.TaskID] = remoteCreation{added: added, warnings: params.fallbackWarnings()}
 	return response, nil
 }
 
@@ -216,45 +229,49 @@ func trackerHost(announce string) string {
 	return u.Hostname()
 }
 
-func (params CreatorParams) fallbackWarning() string {
+func (params CreatorParams) fallbackWarnings() []CreatorWarning {
 	var options []string
 	if len(params.IncludePatterns) > 0 {
-		options = append(options, "include patterns")
+		options = append(options, "includePatterns")
 	}
 	if len(params.ExcludePatterns) > 0 {
-		options = append(options, "exclude patterns")
+		options = append(options, "excludePatterns")
 	}
 	if params.Entropy {
 		options = append(options, "entropy")
 	}
 	if params.Name != "" {
-		options = append(options, "name override")
+		options = append(options, "nameOverride")
 	}
 	if params.NoDate {
-		options = append(options, "omit creation date")
+		options = append(options, "noDate")
 	}
 	if params.NoCreator {
-		options = append(options, "omit creator")
+		options = append(options, "noCreator")
 	}
 	if params.MaxPieceLength != 0 {
-		options = append(options, "maximum piece length")
+		options = append(options, "maxPieceLength")
 	}
 	if len(params.Trackers) > 0 {
-		options = append(options, "tracker piece and torrent size rules")
+		options = append(options, "trackerRules")
 	}
 	if len(options) == 0 {
-		return ""
+		return nil
 	}
-	return "qBittorrent skipped " + strings.Join(options, ", ")
+	return []CreatorWarning{{Code: "skippedOptions", Options: options}}
 }
 
-func (sm *SyncManager) enqueueCreation(instance *models.Instance, params CreatorParams, allowInstance func(int) bool) (*qbt.TorrentCreationTaskResponse, error) {
+func (sm *SyncManager) enqueueCreation(ctx context.Context, instance *models.Instance, params CreatorParams, allowInstance func(int) bool) (*qbt.TorrentCreationTaskResponse, error) {
 	id := localCreatorPrefix + rand.Text()
 	c := &sm.torrentCreator
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.stopped {
 		return nil, ErrPoolClosed
+	}
+	// The instance may have been deleted since the first lookup and source check.
+	if _, err := sm.creatorInstance(ctx, instance.ID); err != nil {
+		return nil, err
 	}
 	endpoint, _, _ := splitHostUserinfo(instance.Host)
 	job := &localCreation{
@@ -307,8 +324,12 @@ func (sm *SyncManager) runCreations(ctx context.Context) {
 		job.status.TimeStarted = creatorNow()
 		c.mu.Unlock()
 
-		artifacts, files, warning, err := sm.createLocalTorrent(ctx, job)
+		artifacts, files, warnings, err := sm.createLocalTorrent(ctx, job)
 		c.mu.Lock()
+		if c.jobs[job.status.TaskID] != job {
+			c.mu.Unlock()
+			continue
+		}
 		job.params = CreatorParams{}
 		job.endpoint = ""
 		job.allowInstance = nil
@@ -317,6 +338,12 @@ func (sm *SyncManager) runCreations(ctx context.Context) {
 		if err != nil {
 			job.status.Status = qbt.TorrentCreationStatusFailed
 			job.status.ErrorMessage = redact.StripURLs(err.Error())
+			switch {
+			case errors.Is(err, errCreatorStorageFull):
+				job.status.ErrorCode = "artifactStorageFull"
+			case errors.Is(err, errCreatorTaskTooLarge):
+				job.status.ErrorCode = "artifactTaskTooLarge"
+			}
 		} else {
 			job.status.Status = qbt.TorrentCreationStatusFinished
 			job.status.Artifacts = artifacts
@@ -324,11 +351,20 @@ func (sm *SyncManager) runCreations(ctx context.Context) {
 			if len(artifacts) == 1 {
 				job.status.PieceSize = artifacts[0].PieceSize
 			}
-			job.status.Warning = warning
+			job.status.Warnings = warnings
 			job.files = files
+			for _, file := range files {
+				c.artifactBytes += len(file)
+			}
 		}
 		c.mu.Unlock()
 	}
+}
+
+func (c *torrentCreator) availableArtifactBytes() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return creatorArtifactBudget - c.artifactBytes
 }
 
 func (c *torrentCreator) stop() {
@@ -399,7 +435,7 @@ func (sm *SyncManager) remoteCreations(ctx context.Context, instanceID int, task
 		if sent.added != "" {
 			task.TimeAdded = sent.added
 		}
-		tasks = append(tasks, CreatorTask{TorrentCreationTask: task, Engine: "qbittorrent", Warning: sent.warning})
+		tasks = append(tasks, CreatorTask{TorrentCreationTask: task, Engine: "qbittorrent", Warnings: sent.warnings})
 	}
 	return tasks, nil
 }
@@ -488,6 +524,24 @@ func (sm *SyncManager) DeleteTorrentCreationTask(ctx context.Context, instanceID
 	if job.status.Status == qbt.TorrentCreationStatusRunning || job.status.Status == qbt.TorrentCreationStatusQueued {
 		return ErrCreatorActive
 	}
-	delete(c.jobs, taskID)
+	c.removeJob(taskID, job)
 	return nil
+}
+
+func (c *torrentCreator) removeInstance(instanceID int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for id, job := range c.jobs {
+		if job.instanceID == instanceID {
+			c.removeJob(id, job)
+		}
+	}
+	c.pending = slices.DeleteFunc(c.pending, func(job *localCreation) bool { return job.instanceID == instanceID })
+}
+
+func (c *torrentCreator) removeJob(taskID string, job *localCreation) {
+	for _, file := range job.files {
+		c.artifactBytes -= len(file)
+	}
+	delete(c.jobs, taskID)
 }

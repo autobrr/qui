@@ -4,6 +4,7 @@
 package qbittorrent
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/rand"
@@ -106,9 +107,10 @@ func creatorExponent(size int) *uint {
 }
 
 type creatorPlan struct {
-	options mkbrr.CreateOptions
-	size    int64
-	limit   uint64
+	options     mkbrr.CreateOptions
+	contentSize int64
+	size        int64
+	limit       uint64
 }
 
 func creatorPlans(ctx context.Context, p CreatorParams, reusable map[uint]metainfo.Info) ([]creatorPlan, error) {
@@ -358,7 +360,7 @@ func planCreatorTorrent(ctx context.Context, opts, planOn mkbrr.CreateOptions) (
 		return creatorPlan{}, errors.New("requested piece length does not fit the tracker rules")
 	}
 	opts.PieceLengthExp = &plan.PieceLengthExponent
-	return creatorPlan{options: opts, size: int64(plan.PredictedTorrentSize), limit: plan.TrackerSizeLimit}, nil
+	return creatorPlan{options: opts, contentSize: plan.ContentSize, size: int64(plan.PredictedTorrentSize), limit: plan.TrackerSizeLimit}, nil
 }
 
 func creatorRuleURLs(urls []string) []string {
@@ -375,9 +377,9 @@ func creatorRuleURLs(urls []string) []string {
 	return keys
 }
 
-func (sm *SyncManager) createLocalTorrent(ctx context.Context, job *localCreation) ([]CreatorArtifact, [][]byte, string, error) {
-	fail := func(err error) ([]CreatorArtifact, [][]byte, string, error) {
-		return nil, nil, "", err
+func (sm *SyncManager) createLocalTorrent(ctx context.Context, job *localCreation) ([]CreatorArtifact, [][]byte, []CreatorWarning, error) {
+	fail := func(err error) ([]CreatorArtifact, [][]byte, []CreatorWarning, error) {
+		return nil, nil, nil, err
 	}
 	p := job.params
 	if _, err := sm.creatorInstance(ctx, job.instanceID); err != nil {
@@ -404,6 +406,21 @@ func (sm *SyncManager) createLocalTorrent(ctx context.Context, job *localCreatio
 		return fail(err)
 	}
 
+	// Piece hashes give a lower bound even when the plan's metadata or final piece length differs.
+	var minimum int64
+	for _, plan := range plans {
+		pieceSize := int64(1) << *plan.options.PieceLengthExp
+		pieces := (plan.contentSize-1)/pieceSize + 1
+		minimum += pieces * metainfo.HashSize
+		if minimum > creatorArtifactBudget {
+			return fail(errCreatorTaskTooLarge)
+		}
+	}
+	c := &sm.torrentCreator
+	if minimum > int64(c.availableArtifactBytes()) {
+		return fail(errCreatorStorageFull)
+	}
+
 	artifacts := make([]CreatorArtifact, 0, len(plans))
 	files := make([][]byte, 0, len(plans))
 	hashes := make([]infohash.Hash, 0, len(plans))
@@ -415,6 +432,9 @@ func (sm *SyncManager) createLocalTorrent(ctx context.Context, job *localCreatio
 	}
 	passes := len(unread)
 	bases := make(map[uint]*metainfo.MetaInfo)
+	// ponytail: one worker owns the in-progress bytes and only deletions can change
+	// retained bytes while it runs. Parallel workers would need shared reservations.
+	encoded := 0
 	for i, plan := range plans {
 		opts := plan.options
 		exp := *opts.PieceLengthExp
@@ -450,10 +470,11 @@ func (sm *SyncManager) createLocalTorrent(ctx context.Context, job *localCreatio
 			delete(unread, exp)
 		}
 		bases[exp] = base
-		data, hash, err := encodeCreatorVariant(base, opts, plan.limit)
+		data, hash, err := encodeCreatorVariant(base, opts, plan.limit, creatorArtifactBudget-encoded, c.availableArtifactBytes()-encoded)
 		if err != nil {
 			return fail(err)
 		}
+		encoded += len(data)
 		artifacts = append(artifacts, artifact)
 		files = append(files, data)
 		hashes = append(hashes, hash)
@@ -467,8 +488,11 @@ func (sm *SyncManager) createLocalTorrent(ctx context.Context, job *localCreatio
 	if !content.sameFiles(latest) {
 		return fail(errors.New("source files changed during torrent creation"))
 	}
-	warning := sm.publishCreatorResults(ctx, job, content.root.IsDir(), artifacts, files, hashes)
-	return artifacts, files, warning, nil
+	if err := ctx.Err(); err != nil {
+		return fail(err)
+	}
+	warnings := sm.publishCreatorResults(ctx, job, content.root.IsDir(), artifacts, files, hashes)
+	return artifacts, files, warnings, nil
 }
 
 func creatorMetainfo(info metainfo.Info, opts mkbrr.CreateOptions) (*metainfo.MetaInfo, error) {
@@ -493,7 +517,7 @@ func creatorMetainfo(info metainfo.Info, opts mkbrr.CreateOptions) (*metainfo.Me
 	return mi, nil
 }
 
-func creatorVariant(base *metainfo.MetaInfo, opts mkbrr.CreateOptions) (*metainfo.MetaInfo, error) {
+func encodeCreatorVariant(base *metainfo.MetaInfo, opts mkbrr.CreateOptions, trackerLimit uint64, taskSpace, available int) ([]byte, infohash.Hash, error) {
 	mi := *base
 	mi.Announce, mi.AnnounceList = "", nil
 	if len(opts.TrackerURLs) > 0 {
@@ -507,7 +531,7 @@ func creatorVariant(base *metainfo.MetaInfo, opts mkbrr.CreateOptions) (*metainf
 	}
 	info, err := mi.UnmarshalInfo()
 	if err != nil {
-		return nil, err
+		return nil, infohash.Hash{}, fmt.Errorf("could not encode the tracker torrent: %w", err)
 	}
 	info.Source = opts.Source
 	wire := struct {
@@ -519,22 +543,44 @@ func creatorVariant(base *metainfo.MetaInfo, opts mkbrr.CreateOptions) (*metainf
 		rand.Read(entropy[:])
 		wire.Entropy = hex.EncodeToString(entropy[:])
 	}
-	mi.InfoBytes, err = bencode.Marshal(wire)
-	return &mi, err
-}
-
-func encodeCreatorVariant(base *metainfo.MetaInfo, opts mkbrr.CreateOptions, limit uint64) ([]byte, infohash.Hash, error) {
-	result, err := creatorVariant(base, opts)
+	mi.InfoBytes, err = marshalCreatorArtifact(wire, taskSpace, available)
 	if err != nil {
 		return nil, infohash.Hash{}, fmt.Errorf("could not encode the tracker torrent: %w", err)
 	}
-	data, err := bencode.Marshal(result)
+	data, err := marshalCreatorArtifact(&mi, taskSpace, available)
 	if err != nil {
 		return nil, infohash.Hash{}, fmt.Errorf("could not encode the tracker torrent: %w", err)
 	}
-	if limit > 0 && uint64(len(data)) > limit {
+	if trackerLimit > 0 && uint64(len(data)) > trackerLimit {
 		return nil, infohash.Hash{}, errors.New("created torrent exceeds the tracker size limit")
 	}
-	hash, _ := infohash.Parse(result.HashInfoBytes().String())
+	hash, _ := infohash.Parse(mi.HashInfoBytes().String())
 	return data, hash, nil
+}
+
+type creatorEncodingSpace int
+
+func (space *creatorEncodingSpace) Write(p []byte) (int, error) {
+	if len(p) > int(*space) {
+		return 0, errCreatorTaskTooLarge
+	}
+	*space -= creatorEncodingSpace(len(p))
+	return len(p), nil
+}
+
+func marshalCreatorArtifact(value any, taskSpace, available int) ([]byte, error) {
+	// Measure before allocating so the retained slice has exactly the charged capacity.
+	space := creatorEncodingSpace(taskSpace)
+	if err := bencode.NewEncoder(&space).Encode(value); err != nil {
+		return nil, err
+	}
+	size := taskSpace - int(space)
+	if size > available {
+		return nil, errCreatorStorageFull
+	}
+	output := bytes.NewBuffer(make([]byte, 0, size))
+	if err := bencode.NewEncoder(output).Encode(value); err != nil {
+		return nil, err
+	}
+	return output.Bytes(), nil
 }

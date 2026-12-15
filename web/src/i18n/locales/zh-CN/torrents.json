@@ -521,6 +521,19 @@
     "multipleActiveUrlsMaskedHelp": "发现多个活跃 URL，请选择其他 URL 或显示完整 URL 以对比。"
   },
   "creationTasks": {
+    "errors": {
+      "artifactStorageFull": "种子下载存储空间已满。请下载所需的文件，删除已完成的本地创建任务，然后重试。",
+      "artifactTaskTooLarge": "此创建任务超出种子下载存储上限。请减少一次创建的种子数量，或使用更大的分块大小。"
+    },
+    "warnings": {
+      "skippedOptions": "qBittorrent 已跳过以下选项：{{options}}",
+      "trackerRules": "Tracker 的分块大小和种子大小规则",
+      "renamedFile": "种子名称与源文件名不同，已跳过做种",
+      "endpointChanged": "提交任务后 qBittorrent 的连接地址发生变化，已跳过做种",
+      "saveFailed": "无法在 qui 主机上保存种子 {{number}}",
+      "duplicateInfohash": "种子 {{number}} 的信息哈希与已发送到 qBittorrent 的一个种子相同",
+      "addFailed": "无法将种子 {{number}} 添加到 qBittorrent"
+    },
     "dialogTitle": "种子创建任务",
     "statusLabels": {
       "Queued": "排队中",

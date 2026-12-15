@@ -650,6 +650,19 @@
     "multipleActiveUrlsMaskedHelp": "Nalezeno více aktivních URL. Vyberte jinou URL nebo je zobrazte pro porovnání celých URL."
   },
   "creationTasks": {
+    "errors": {
+      "artifactStorageFull": "Úložiště pro stahování torrentů je plné. Stáhněte si potřebné soubory, odstraňte dokončené úlohy místního vytváření a zkuste to znovu.",
+      "artifactTaskTooLarge": "Tato úloha vytváření překračuje limit úložiště pro stahování torrentů. Vytvořte méně torrentů najednou nebo použijte větší velikost dílku."
+    },
+    "warnings": {
+      "skippedOptions": "qBittorrent vynechal tyto možnosti: {{options}}",
+      "trackerRules": "Pravidla trackeru pro velikost dílků a torrentu",
+      "renamedFile": "Sdílení bylo přeskočeno, protože se název torrentu liší od názvu zdrojového souboru",
+      "endpointChanged": "Sdílení bylo přeskočeno, protože se po odeslání úlohy změnila adresa qBittorrentu",
+      "saveFailed": "Torrent {{number}} se nepodařilo uložit na hostiteli qui",
+      "duplicateInfohash": "Torrent {{number}} má stejný infohash jako torrent, který už byl odeslán do qBittorrentu",
+      "addFailed": "Torrent {{number}} se nepodařilo přidat do qBittorrentu"
+    },
     "dialogTitle": "Úkoly vytvoření torrentu",
     "loading": "Načítání úkolů vytvoření torrentu…",
     "phases": {

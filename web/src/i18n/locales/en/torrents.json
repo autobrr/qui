@@ -578,6 +578,19 @@
     "multipleActiveUrlsMaskedHelp": "Multiple active URLs found. Select another URL or reveal to compare full URLs."
   },
   "creationTasks": {
+    "errors": {
+      "artifactStorageFull": "Torrent download storage is full. Download any files you need, delete completed local creation tasks, and try again.",
+      "artifactTaskTooLarge": "This creation task exceeds the torrent download storage limit. Create fewer torrents at once or use a larger piece size."
+    },
+    "warnings": {
+      "skippedOptions": "qBittorrent skipped these options: {{options}}",
+      "trackerRules": "Tracker piece size and torrent size rules",
+      "renamedFile": "Skipped seeding because the torrent name differs from the source filename",
+      "endpointChanged": "Skipped seeding because the qBittorrent endpoint changed after submission",
+      "saveFailed": "Could not save torrent {{number}} on the qui host",
+      "duplicateInfohash": "Torrent {{number}} has the same infohash as a torrent already sent to qBittorrent",
+      "addFailed": "Could not add torrent {{number}} to qBittorrent"
+    },
     "dialogTitle": "Torrent Creation Tasks",
     "statusLabels": {
       "Queued": "Queued",

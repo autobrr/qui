@@ -521,6 +521,19 @@
     "multipleActiveUrlsMaskedHelp": "發現多個活躍 URL，請選擇其他 URL 或顯示完整 URL 以比對。"
   },
   "creationTasks": {
+    "errors": {
+      "artifactStorageFull": "種子下載儲存空間已滿。請下載所需的檔案、刪除已完成的本機建立工作，再試一次。",
+      "artifactTaskTooLarge": "此建立工作超過種子下載儲存上限。請減少一次建立的種子數量，或使用較大的區塊大小。"
+    },
+    "warnings": {
+      "skippedOptions": "qBittorrent 已略過以下選項：{{options}}",
+      "trackerRules": "Tracker 的分塊大小與種子大小規則",
+      "renamedFile": "種子名稱與來源檔名不同，已略過做種",
+      "endpointChanged": "送出工作後 qBittorrent 的連線位址已變更，已略過做種",
+      "saveFailed": "無法在 qui 主機上儲存種子 {{number}}",
+      "duplicateInfohash": "種子 {{number}} 的資訊雜湊與已傳送至 qBittorrent 的某個種子相同",
+      "addFailed": "無法將種子 {{number}} 加入 qBittorrent"
+    },
     "dialogTitle": "種子建立任務",
     "statusLabels": {
       "Queued": "排隊中",

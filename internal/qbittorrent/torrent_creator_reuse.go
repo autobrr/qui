@@ -12,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"math"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -37,6 +38,35 @@ const (
 )
 
 var creatorAliasSlots = make(chan struct{}, creatorReuseConcurrency)
+var creatorSidecarSlot = make(chan struct{}, 1)
+
+func newCreatorExportClient(cfg qbt.Config, shared *http.Client) *qbt.Client {
+	client := qbt.NewClient(cfg)
+	bounded := client.GetHTTPClient()
+	*bounded = *shared
+	bounded.Transport = creatorExportTransport{bounded.Transport}
+	return client
+}
+
+type creatorExportTransport struct{ http.RoundTripper }
+
+func (t creatorExportTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := t.RoundTripper.RoundTrip(req)
+	if err == nil {
+		// Keep the bound in force when go-qbittorrent drains the body on close.
+		resp.Body = struct {
+			io.Reader
+			io.Closer
+		}{io.LimitReader(resp.Body, maxCreatorTorrentSize+1), resp.Body}
+	}
+	return resp, err
+}
+
+func (t creatorExportTransport) CloseIdleConnections() {
+	if transport, ok := t.RoundTripper.(interface{ CloseIdleConnections() }); ok {
+		transport.CloseIdleConnections()
+	}
+}
 
 type creatorContent struct {
 	root     os.FileInfo
@@ -200,22 +230,25 @@ func (sm *SyncManager) creatorReuse(ctx context.Context, instanceID int, allowIn
 			reusable[exp] = info
 		}
 	}
-	if mi := readCreatorSidecar(sourcePath+".torrent", content.latest); mi != nil {
-		if info, err := mi.UnmarshalInfo(); err == nil && content.matchesTorrent(sourceName, p.Name, false, info) {
-			addInfo(info)
-		}
-	}
-
 	lookupCtx, cancel := context.WithTimeout(ctx, creatorReuseTimeout)
 	defer cancel()
-	eligible := sm.creatorReusePeers(lookupCtx, instanceID, allowInstance)
-	if len(eligible) == 0 {
-		return reusable
+	sidecar := make(chan *metainfo.MetaInfo, 1)
+	select {
+	case creatorSidecarSlot <- struct{}{}:
+		go func() {
+			defer func() { <-creatorSidecarSlot }()
+			if lookupCtx.Err() == nil {
+				sidecar <- readCreatorSidecar(sourcePath+".torrent", content.latest)
+			}
+		}()
+	default:
+		close(sidecar)
 	}
+	var wg sync.WaitGroup
 
+	eligible := sm.creatorReusePeers(lookupCtx, instanceID, allowInstance)
 	results := make([][]metainfo.Info, len(eligible))
 	sem := make(chan struct{}, min(len(eligible), creatorReuseConcurrency))
-	var wg sync.WaitGroup
 acquire:
 	for i, id := range eligible {
 		select {
@@ -239,8 +272,22 @@ acquire:
 		})
 	}
 	wg.Wait()
+	var mi *metainfo.MetaInfo
+	select {
+	case mi = <-sidecar:
+	case <-lookupCtx.Done():
+		select {
+		case mi = <-sidecar:
+		default:
+		}
+	}
 	if ctx.Err() != nil {
 		return nil
+	}
+	if mi != nil {
+		if info, err := mi.UnmarshalInfo(); err == nil && content.matchesTorrent(sourceName, p.Name, false, info) {
+			addInfo(info)
+		}
 	}
 	for _, infos := range results {
 		for _, info := range infos {
@@ -281,6 +328,10 @@ func (sm *SyncManager) creatorReuseFromInstance(
 	if err != nil {
 		return nil
 	}
+	client, err := sm.clientPool.GetClient(ctx, instanceID)
+	if err != nil {
+		return nil
+	}
 	var found []metainfo.Info
 	for _, torrent := range torrents {
 		if ctx.Err() != nil {
@@ -294,7 +345,7 @@ func (sm *SyncManager) creatorReuseFromInstance(
 		if err != nil {
 			continue
 		}
-		data, _, _, err := sm.ExportTorrent(ctx, instanceID, torrent.Hash)
+		data, err := client.creatorExportAPI.ExportTorrentCtx(ctx, torrent.Hash)
 		if err != nil || len(data) == 0 || len(data) > maxCreatorTorrentSize {
 			continue
 		}
@@ -311,14 +362,47 @@ func (sm *SyncManager) creatorReuseFromInstance(
 			continue
 		}
 		files, err := sm.GetTorrentFiles(ctx, instanceID, torrent.Hash, FileListRead{Freshness: FilesFresh()})
-		if err != nil || files == nil || len(*files) != len(content.files) || slices.ContainsFunc(*files, func(file qbt.TorrentFile) bool {
-			return file.Priority == 0 || file.Progress < 1
-		}) {
+		if err != nil || files == nil || !content.matchesLiveFiles(info, *files) {
 			continue
 		}
 		found = append(found, info)
 	}
 	return found
+}
+
+func (c creatorContent) matchesLiveFiles(info metainfo.Info, files []qbt.TorrentFile) bool {
+	if len(files) != len(c.files) {
+		return false
+	}
+	seen := make([]bool, len(files))
+	var root string
+	for row, file := range files {
+		i := file.Index
+		if i < 0 || i >= len(files) || seen[i] || file.Priority == 0 || file.Progress < 1 || file.Size != c.files[i].info.Size() {
+			return false
+		}
+		seen[i] = true
+		name := info.Name
+		if info.IsDir() {
+			name = filepath.ToSlash(c.files[i].path)
+		}
+		// The client may remove or rename the top folder. The inner paths must
+		// still match the exported layout, with the same prefix at every index.
+		prefix := ""
+		if file.Name != name {
+			var ok bool
+			prefix, ok = strings.CutSuffix(file.Name, "/"+name)
+			if !info.IsDir() || !ok || !creatorName(prefix) {
+				return false
+			}
+		}
+		if row == 0 {
+			root = prefix
+		} else if prefix != root {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *torrentCreator) candidateTorrent(

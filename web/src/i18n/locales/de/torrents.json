@@ -578,6 +578,19 @@
     "multipleActiveUrlsMaskedHelp": "Mehrere aktive URLs gefunden. Wähle eine andere URL aus oder zeige die vollständigen URLs zum Vergleichen an."
   },
   "creationTasks": {
+    "errors": {
+      "artifactStorageFull": "Der Speicher für Torrent-Downloads ist voll. Lade benötigte Dateien herunter, lösche abgeschlossene lokale Erstellungsaufgaben und versuche es erneut.",
+      "artifactTaskTooLarge": "Diese Erstellungsaufgabe überschreitet das Speicherlimit für Torrent-Downloads. Erstelle weniger Torrents gleichzeitig oder wähle eine größere Teilgröße."
+    },
+    "warnings": {
+      "skippedOptions": "qBittorrent hat diese Optionen übersprungen: {{options}}",
+      "trackerRules": "Trackerregeln zur Größe von Teilen und Torrents",
+      "renamedFile": "Das Seeding wurde übersprungen, weil der Torrentname vom Namen der Quelldatei abweicht",
+      "endpointChanged": "Das Seeding wurde übersprungen, weil sich der qBittorrent-Endpunkt nach dem Absenden der Aufgabe geändert hat",
+      "saveFailed": "Torrent {{number}} konnte auf dem qui-Host nicht gespeichert werden",
+      "duplicateInfohash": "Torrent {{number}} hat denselben Infohash wie ein bereits an qBittorrent gesendeter Torrent",
+      "addFailed": "Torrent {{number}} konnte nicht zu qBittorrent hinzugefügt werden"
+    },
     "dialogTitle": "Aufgaben zur Torrent-Erstellung",
     "statusLabels": {
       "Queued": "In Warteschlange",

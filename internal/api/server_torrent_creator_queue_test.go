@@ -20,10 +20,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
-func TestTorrentCreatorKeepsDownloadsWhenInstanceEndpointChanges(t *testing.T) {
+func TestTorrentCreatorKeepsDownloadsAcrossEndpointChangesAndDisablement(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join(dir, "feature.mkv")
 	require.NoError(t, os.WriteFile(source, []byte("source contents"), 0o600))
@@ -32,7 +33,7 @@ func TestTorrentCreatorKeepsDownloadsWhenInstanceEndpointChanges(t *testing.T) {
 	rig := newPermissionRig(t)
 	instance := creatorAddInstance(t, rig, "selected", original.URL, false)
 	path := fmt.Sprintf("/api/instances/%d/torrent-creator", instance.ID)
-	key := rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite})
+	key := rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite}, models.Permission{Area: models.AreaInstances, Level: models.LevelWrite})
 
 	started, release := make(chan struct{}), make(chan struct{})
 	unblock := sync.OnceFunc(func() { close(release) })
@@ -59,11 +60,21 @@ func TestTorrentCreatorKeepsDownloadsWhenInstanceEndpointChanges(t *testing.T) {
 	rig.deps.ClientPool.RemoveClient(instance.ID)
 	unblock()
 
-	require.Empty(t, creatorFinished(t, rig, path, key, first).Warning)
+	require.Empty(t, creatorFinished(t, rig, path, key, first).Warnings)
 	result := creatorFinished(t, rig, path, key, second)
-	require.Contains(t, result.Warning, "endpoint changed")
+	require.Equal(t, []qbittorrent.CreatorWarning{{Code: "endpointChanged"}}, result.Warnings)
 	require.Empty(t, replacement.LastParams("torrents/add"))
 	mi, _, _ := creatorDownload(t, rig, path+"/"+second+"/file", key)
+	require.Equal(t, announce, mi.Announce)
+
+	statusPath := fmt.Sprintf("/api/instances/%d/status", instance.ID)
+	status, body := rig.sendBody(t, http.MethodPut, statusPath, key, nil, `{"isActive":false}`)
+	require.Equal(t, http.StatusOK, status, body)
+	_, err = rig.deps.SyncManager.GetTorrentCreationFile(t.Context(), instance.ID, second, 0)
+	require.ErrorIs(t, err, qbittorrent.ErrInstanceDisabled)
+	status, body = rig.sendBody(t, http.MethodPut, statusPath, key, nil, `{"isActive":true}`)
+	require.Equal(t, http.StatusOK, status, body)
+	mi, _, _ = creatorDownload(t, rig, path+"/"+second+"/file", key)
 	require.Equal(t, announce, mi.Announce)
 }
 
@@ -76,7 +87,7 @@ func TestTorrentCreatorKeepsRenamedSingleFileTorrentForDownload(t *testing.T) {
 	id := creatorSubmit(t, rig, path, key, map[string]any{
 		"sourcePath": source, "sourceHost": "qui", "name": "renamed.mkv",
 	})
-	require.Contains(t, creatorFinished(t, rig, path, key, id).Warning, "name differs from the source filename")
+	require.Equal(t, []qbittorrent.CreatorWarning{{Code: "renamedFile"}}, creatorFinished(t, rig, path, key, id).Warnings)
 	require.Empty(t, client.LastParams("torrents/add"))
 	_, info, _ := creatorDownload(t, rig, path+"/"+id+"/file", key)
 	require.Equal(t, "renamed.mkv", info.Name)

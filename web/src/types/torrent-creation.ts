@@ -50,6 +50,13 @@ export interface TorrentCreationArtifact {
   filePath?: FilePath
 }
 
+export type TorrentCreationOption = "includePatterns" | "excludePatterns" | "entropy" | "nameOverride" | "noDate" | "noCreator" | "maxPieceLength" | "trackerRules"
+
+export type TorrentCreationWarning =
+  | { code: "skippedOptions"; options: TorrentCreationOption[] }
+  | { code: "renamedFile" | "endpointChanged" }
+  | { code: "saveFailed" | "duplicateInfohash" | "addFailed"; number: number }
+
 export interface TorrentCreationTask {
   taskID: string
   sourcePath: FilePath
@@ -69,9 +76,10 @@ export interface TorrentCreationTask {
   timeFinished?: string
   progress?: number
   errorMessage?: FailureReason
+  errorCode?: "artifactStorageFull" | "artifactTaskTooLarge"
   engine?: TorrentCreationEngine
   phase?: TorrentCreationPhase
-  warning?: string
+  warnings?: TorrentCreationWarning[]
   artifacts?: TorrentCreationArtifact[]
 }
 

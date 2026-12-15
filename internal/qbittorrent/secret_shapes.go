@@ -53,7 +53,7 @@ var (
 		task.TorrentCreationTask = creationTaskShape.Hidden(secrets.Audience{}, task.TorrentCreationTask)
 		return task
 	}, "TaskID", "SourcePath", "TorrentFilePath", "Comment", "Source", "TimeAdded", "TimeStarted", "TimeFinished",
-		"ErrorMessage", "Engine", "Phase", "Warning", "Artifacts.TrackerHosts", "Artifacts.FilePath")
+		"ErrorMessage", "ErrorCode", "Engine", "Phase", "Warnings.Code", "Warnings.Options", "Artifacts.TrackerHosts", "Artifacts.FilePath")
 
 	activeTrackersShape = secrets.NewShape(secrets.TrackerPasskey, func(trackers ActiveTrackers) ActiveTrackers {
 		if trackers == nil {

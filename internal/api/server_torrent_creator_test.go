@@ -79,7 +79,7 @@ func TestTorrentCreatorQueuesLocalVariantsOnOlderQBittorrent(t *testing.T) {
 	unblock()
 	result := creatorFinished(t, rig, path, key, taskID)
 	require.Equal(t, "mkbrr", result.Engine)
-	require.Empty(t, result.Warning)
+	require.Empty(t, result.Warnings)
 	require.Len(t, result.Artifacts, 2)
 	require.Equal(t, []string{"one.example.invalid"}, result.Artifacts[0].TrackerHosts)
 	require.Equal(t, []string{"two.example.invalid"}, result.Artifacts[1].TrackerHosts)
@@ -300,8 +300,7 @@ func TestTorrentCreatorPreservesQBittorrentFallback(t *testing.T) {
 	require.Equal(t, "qbittorrent", status.Engine)
 	require.Contains(t, status.ErrorMessage, "Cannot write output")
 	require.NotContains(t, status.ErrorMessage, "test-credential")
-	require.Contains(t, status.Warning, "omit creation date")
-	require.Contains(t, status.Warning, "include patterns")
+	require.Equal(t, []qbittorrent.CreatorWarning{{Code: "skippedOptions", Options: []string{"includePatterns", "noDate"}}}, status.Warnings)
 
 	request, err = json.Marshal(map[string]any{"sourcePath": source, "sourceHost": "qui", "format": "hybrid"})
 	require.NoError(t, err)
@@ -406,7 +405,7 @@ type creatorTaskResponse struct {
 	Status       string
 	Phase        string
 	ErrorMessage string
-	Warning      string
+	Warnings     []qbittorrent.CreatorWarning
 	Artifacts    []qbittorrent.CreatorArtifact
 }
 

@@ -968,7 +968,7 @@ func (h *InstancesHandler) DeleteInstance(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if err := h.instanceStore.Delete(r.Context(), instanceID); err != nil {
+	if err := h.clientPool.DeleteInstance(r.Context(), instanceID); err != nil {
 		if errors.Is(err, models.ErrInstanceNotFound) {
 			RespondError(w, http.StatusNotFound, "Instance not found")
 			return
@@ -978,7 +978,6 @@ func (h *InstancesHandler) DeleteInstance(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	h.clientPool.RemoveClient(instanceID)
 	h.sshPool.Remove(instanceID)
 
 	response := DeleteInstanceResponse{

@@ -368,6 +368,20 @@ func (cp *ClientPool) decryptField(instanceID int, instanceName, fieldName strin
 	return "", fmt.Errorf("failed to decrypt %s: %w", fieldName, err)
 }
 
+func (cp *ClientPool) DeleteInstance(ctx context.Context, instanceID int) error {
+	if err := cp.instanceStore.Delete(ctx, instanceID); err != nil {
+		return err
+	}
+	cp.mu.RLock()
+	sm := cp.syncManager
+	cp.mu.RUnlock()
+	if sm != nil {
+		sm.torrentCreator.removeInstance(instanceID)
+	}
+	cp.RemoveClient(instanceID)
+	return nil
+}
+
 func (cp *ClientPool) RemoveClient(instanceID int) {
 	instanceLock := cp.getInstanceLock(instanceID)
 	instanceLock.Lock()

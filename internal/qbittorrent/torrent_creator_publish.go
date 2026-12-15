@@ -18,14 +18,14 @@ import (
 	"github.com/autobrr/qui/pkg/redact"
 )
 
-func (sm *SyncManager) publishCreatorResults(ctx context.Context, job *localCreation, sourceIsDir bool, artifacts []CreatorArtifact, files [][]byte, hashes []infohash.Hash) string {
+func (sm *SyncManager) publishCreatorResults(ctx context.Context, job *localCreation, sourceIsDir bool, artifacts []CreatorArtifact, files [][]byte, hashes []infohash.Hash) []CreatorWarning {
 	p := job.params
 	source := filepath.Clean(p.SourcePath)
 	renamed := p.Name != "" && p.Name != filepath.Base(source)
 	seed := p.StartSeeding == nil || *p.StartSeeding
-	var warnings []string
+	var warnings []CreatorWarning
 	if seed && renamed && !sourceIsDir {
-		warnings = append(warnings, "Skipped seeding because the torrent name differs from the source filename")
+		warnings = append(warnings, CreatorWarning{Code: "renamedFile"})
 		seed = false
 	}
 	added := infohash.NewSet()
@@ -41,7 +41,7 @@ func (sm *SyncManager) publishCreatorResults(ctx context.Context, job *localCrea
 			}
 			if err := saveCreatorTorrent(path, data); err != nil {
 				log.Warn().Str("error", redact.StripURLs(err.Error())).Str("taskID", job.status.TaskID).Int("artifact", i+1).Msg("Could not save created torrent")
-				warnings = append(warnings, fmt.Sprintf("Could not save torrent %d on the qui host", i+1))
+				warnings = append(warnings, CreatorWarning{Code: "saveFailed", Number: i + 1})
 			} else {
 				artifacts[i].FilePath = path
 			}
@@ -50,7 +50,7 @@ func (sm *SyncManager) publishCreatorResults(ctx context.Context, job *localCrea
 			continue
 		}
 		if added.Has(hashes[i]) {
-			warnings = append(warnings, fmt.Sprintf("Torrent %d has the same infohash as a torrent already sent to qBittorrent", i+1))
+			warnings = append(warnings, CreatorWarning{Code: "duplicateInfohash", Number: i + 1})
 			continue
 		}
 		options := map[string]string{
@@ -62,18 +62,18 @@ func (sm *SyncManager) publishCreatorResults(ctx context.Context, job *localCrea
 		}
 		err := sm.seedCreatorTorrent(ctx, job, data, options)
 		if errors.Is(err, errCreatorEndpointChanged) {
-			warnings = append(warnings, "Skipped seeding because the "+err.Error())
+			warnings = append(warnings, CreatorWarning{Code: "endpointChanged"})
 			seed = false
 			continue
 		}
 		if err != nil {
 			log.Warn().Str("error", redact.StripURLs(err.Error())).Str("taskID", job.status.TaskID).Int("artifact", i+1).Msg("Could not add created torrent")
-			warnings = append(warnings, fmt.Sprintf("Could not add torrent %d to qBittorrent", i+1))
+			warnings = append(warnings, CreatorWarning{Code: "addFailed", Number: i + 1})
 		} else {
 			added.Add(hashes[i])
 		}
 	}
-	return strings.Join(warnings, ". ")
+	return warnings
 }
 
 var errCreatorEndpointChanged = errors.New("qBittorrent endpoint changed after submission")

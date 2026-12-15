@@ -51,6 +51,7 @@ type peerSyncEntry struct {
 
 type Client struct {
 	api                  *qbt.Client
+	creatorExportAPI     *qbt.Client
 	instanceID           int
 	endpoint             string
 	version              *semver.Version
@@ -134,11 +135,12 @@ func newClient(ctx context.Context, instanceID int, instanceHost, username, pass
 	}
 
 	client := &Client{
-		api:             qbtClient,
-		instanceID:      instanceID,
-		endpoint:        instanceHost,
-		lastHealthCheck: time.Now(),
-		isHealthy:       true,
+		api:              qbtClient,
+		creatorExportAPI: newCreatorExportClient(cfg, qbtClient.GetHTTPClient()),
+		instanceID:       instanceID,
+		endpoint:         instanceHost,
+		lastHealthCheck:  time.Now(),
+		isHealthy:        true,
 		optimisticUpdates: ttlcache.New[string, *OptimisticTorrentUpdate](
 			ttlcache.SetDefaultTTL(30 * time.Second)),
 		trackerExclusions: make(map[string]map[string]struct{}),

@@ -4,6 +4,7 @@
 package qbittorrent
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
@@ -293,6 +294,93 @@ func TestCreatorReuseUsesHealthyPeerWhileAliasProbeIsBlocked(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("blocked alias probe stalled creation")
 	}
+}
+
+func TestCreatorReuseRejectsSwappedLiveFilePaths(t *testing.T) {
+	dir := t.TempDir()
+	const name, pieceSize = "source-release", 64 << 10
+	source := filepath.Join(dir, name)
+	first := qbtstub.ContentFile{Path: "extras/first.mkv", Data: []byte("first payload!")}
+	second := qbtstub.ContentFile{Path: "extras/second.mkv", Data: []byte("other payload!")}
+	firstPath, secondPath := filepath.Join(source, filepath.FromSlash(first.Path)), filepath.Join(source, filepath.FromSlash(second.Path))
+	require.NoError(t, os.MkdirAll(filepath.Dir(firstPath), 0o700))
+	require.NoError(t, os.WriteFile(firstPath, first.Data, 0o600))
+	require.NoError(t, os.WriteFile(secondPath, second.Data, 0o600))
+	stub := qbtstub.New(t, dir)
+	stub.WebAPIVersion = "2.10.4"
+	stub.FilesOutOfOrder = true
+	data, _ := qbtstub.NewContentTorrent(t, name, pieceSize, first, second)
+	hash := stub.Seed(data, dir)
+	db := testdb.NewMigratedSQLite(t, "creator-live-layout")
+	store, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
+	require.NoError(t, err)
+	local, startSeeding := true, false
+	instance, err := store.Create(t.Context(), "source", stub.URL, "user", "pass", nil, nil, false, &local)
+	require.NoError(t, err)
+	pool, err := NewClientPool(store, models.NewInstanceErrorStore(db), 0)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = pool.Close() })
+	sm := NewSyncManager(pool, nil)
+	create := func() (CreatorArtifact, metainfo.Info) {
+		t.Helper()
+		artifacts, files, _, err := sm.createLocalTorrent(t.Context(), &localCreation{instanceID: instance.ID, params: CreatorParams{
+			TorrentCreationParams: qbt.TorrentCreationParams{SourcePath: source, PieceSize: pieceSize, StartSeeding: &startSeeding},
+		}})
+		require.NoError(t, err)
+		require.Len(t, artifacts, 1)
+		mi, err := metainfo.Load(bytes.NewReader(files[0]))
+		require.NoError(t, err)
+		info, err := mi.UnmarshalInfo()
+		require.NoError(t, err)
+		return artifacts[0], info
+	}
+	artifact, original := create()
+	require.True(t, artifact.Reused)
+
+	temp := filepath.Join(filepath.Dir(firstPath), "swap.mkv")
+	require.NoError(t, os.Rename(firstPath, temp))
+	require.NoError(t, os.Rename(secondPath, firstPath))
+	require.NoError(t, os.Rename(temp, secondPath))
+	stub.Edit(hash, func(torrent *qbtstub.Torrent) {
+		torrent.Files[0], torrent.Files[1] = torrent.Files[1], torrent.Files[0]
+	})
+	artifact, swapped := create()
+	require.False(t, artifact.Reused)
+	require.NotEqual(t, original.Pieces, swapped.Pieces)
+}
+
+type creatorTestExportBody struct {
+	*bytes.Reader
+	closed bool
+}
+
+func (b *creatorTestExportBody) Close() error {
+	b.closed = true
+	return nil
+}
+
+func TestCreatorExportLimitsOnlyDiscoveryReads(t *testing.T) {
+	payload := make([]byte, maxCreatorTorrentSize+4096)
+	body := &creatorTestExportBody{Reader: bytes.NewReader(nil)}
+	cfg := qbt.Config{Host: "http://qbt.example.invalid", APIKey: "test-key"}
+	client := qbt.NewClient(cfg)
+	client.GetHTTPClient().Transport = peerSyncTestTransport(func(req *http.Request) (*http.Response, error) {
+		require.Equal(t, "Bearer test-key", req.Header.Get("Authorization"))
+		body.Reset(payload)
+		body.closed = false
+		return &http.Response{StatusCode: http.StatusOK, ContentLength: -1, Body: body, Request: req}, nil
+	})
+	discoveryClient := newCreatorExportClient(cfg, client.GetHTTPClient())
+	hash := "abcdef0123456789abcdef0123456789abcdef01"
+	data, err := discoveryClient.ExportTorrentCtx(t.Context(), hash)
+	require.NoError(t, err)
+	require.Len(t, data, maxCreatorTorrentSize+1)
+	require.Equal(t, 4095, body.Len(), "draining must not read past the limit")
+	require.True(t, body.closed)
+
+	data, err = client.ExportTorrentCtx(t.Context(), hash)
+	require.NoError(t, err)
+	require.Len(t, data, len(payload))
 }
 
 func TestCreatorReuseCancelsPromptlyWithHangingPeer(t *testing.T) {

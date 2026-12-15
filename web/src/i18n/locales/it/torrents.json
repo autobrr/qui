@@ -578,6 +578,19 @@
     "multipleActiveUrlsMaskedHelp": "Trovati più URL attivi. Seleziona un altro URL o mostra gli URL completi per confrontarli."
   },
   "creationTasks": {
+    "errors": {
+      "artifactStorageFull": "Lo spazio per i download dei torrent è esaurito. Scarica i file che ti servono, elimina le attività di creazione locali completate e riprova.",
+      "artifactTaskTooLarge": "Questa attività di creazione supera il limite di spazio per i download dei torrent. Crea meno torrent alla volta o usa una dimensione dei pezzi maggiore."
+    },
+    "warnings": {
+      "skippedOptions": "qBittorrent ha ignorato queste opzioni: {{options}}",
+      "trackerRules": "Regole del tracker sulla dimensione dei pezzi e dei torrent",
+      "renamedFile": "La condivisione è stata saltata perché il nome del torrent è diverso da quello del file di origine",
+      "endpointChanged": "La condivisione è stata saltata perché l’indirizzo di qBittorrent è cambiato dopo l’invio dell’attività",
+      "saveFailed": "Impossibile salvare il torrent {{number}} sull’host di qui",
+      "duplicateInfohash": "Il torrent {{number}} ha lo stesso infohash di un torrent già inviato a qBittorrent",
+      "addFailed": "Impossibile aggiungere il torrent {{number}} a qBittorrent"
+    },
     "dialogTitle": "Attività di creazione torrent",
     "loading": "Caricamento delle attività di creazione…",
     "phases": {
