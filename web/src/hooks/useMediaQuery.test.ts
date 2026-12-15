@@ -10,7 +10,7 @@ import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it, vi } from "vitest"
 
-import { BELOW_LG_QUERY, MOBILE_QUERY, NARROW_PHONE_QUERY, SIDEWAYS_PHONE_QUERY, useIsMobile } from "./useMediaQuery"
+import { BELOW_LG_QUERY, MOBILE_QUERY, NARROW_PHONE_QUERY, SIDEWAYS_PHONE_QUERY, useIsMobile, useMediaQuery } from "./useMediaQuery"
 
 const ROOT_FONT_PX = 16
 const tailwindTheme = readFileSync(createRequire(import.meta.url).resolve("tailwindcss/theme.css"), "utf8")
@@ -108,5 +108,37 @@ describe("useIsMobile", () => {
     const { result } = renderHook(() => useIsMobile())
 
     expect(result.current).toBe(!breakpointOn(width, "md"))
+  })
+})
+
+describe("useMediaQuery subscription stability", () => {
+  it("keeps the same matchMedia listener across rerenders for an unchanged query and resubscribes when the query changes", () => {
+    const addEventListener = vi.fn()
+    const removeEventListener = vi.fn()
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener,
+      removeEventListener,
+    }))
+
+    const { rerender, unmount } = renderHook(({ query }) => useMediaQuery(query), {
+      initialProps: { query: MOBILE_QUERY },
+    })
+
+    for (let i = 0; i < 10; i++) {
+      rerender({ query: MOBILE_QUERY })
+    }
+
+    expect(addEventListener).toHaveBeenCalledTimes(1)
+    expect(removeEventListener).toHaveBeenCalledTimes(0)
+
+    rerender({ query: NARROW_PHONE_QUERY })
+
+    expect(addEventListener).toHaveBeenCalledTimes(2)
+    expect(removeEventListener).toHaveBeenCalledTimes(1)
+
+    unmount()
+    expect(removeEventListener).toHaveBeenCalledTimes(2)
   })
 })

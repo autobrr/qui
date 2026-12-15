@@ -9,7 +9,7 @@ import type { ColumnFilter } from "@/lib/column-filter-utils"
 import { closestCenter, DndContext } from "@dnd-kit/core"
 import { restrictToHorizontalAxis } from "@dnd-kit/modifiers"
 import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortable"
-import { useCallback, type Dispatch, type SetStateAction } from "react"
+import { memo, useCallback, type Dispatch, type SetStateAction } from "react"
 import { DraggableTableHeader } from "../DraggableTableHeader"
 import type { TorrentTable } from "../tanstackTableFeatures"
 
@@ -23,9 +23,41 @@ export interface TableColumnHeaderProps {
   viewMode: ViewMode
   showRowGutter?: boolean
   stretchedColumnId?: string
+  isResizingColumn?: string | false
 }
 
-export function TableColumnHeader({
+function areTableColumnHeaderPropsEqual(prev: TableColumnHeaderProps, next: TableColumnHeaderProps): boolean {
+  if (
+    prev.sensors !== next.sensors ||
+    prev.onDragEnd !== next.onDragEnd ||
+    prev.columnFilters !== next.columnFilters ||
+    prev.setColumnFilters !== next.setColumnFilters ||
+    prev.minTableWidth !== next.minTableWidth ||
+    prev.viewMode !== next.viewMode ||
+    prev.showRowGutter !== next.showRowGutter ||
+    prev.stretchedColumnId !== next.stretchedColumnId ||
+    prev.isResizingColumn !== next.isResizingColumn
+  ) {
+    return false
+  }
+  if (prev.table === next.table) {
+    return true
+  }
+  const prevState = prev.table.options?.state
+  const nextState = next.table.options?.state
+  if (!prev.table.options || !next.table.options || !prevState || !nextState) {
+    return false
+  }
+  return (
+    prev.table.options.columns === next.table.options.columns &&
+    prevState.sorting === nextState.sorting &&
+    prevState.columnVisibility === nextState.columnVisibility &&
+    prevState.columnOrder === nextState.columnOrder &&
+    prevState.columnSizing === nextState.columnSizing
+  )
+}
+
+export const TableColumnHeader = memo(function TableColumnHeader({
   table,
   sensors,
   onDragEnd,
@@ -92,4 +124,4 @@ export function TableColumnHeader({
       </DndContext>
     </div>
   )
-}
+}, areTableColumnHeaderPropsEqual)

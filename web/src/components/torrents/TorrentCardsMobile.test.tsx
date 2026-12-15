@@ -51,6 +51,7 @@ const virtualizerHook = vi.hoisted(() => ({
     getTotalSize: () => number
   }, sync: boolean) => void),
   estimateSize: undefined as undefined | (() => number),
+  measure: undefined as undefined | ReturnType<typeof vi.fn>,
 }))
 
 vi.mock("react-i18next", async (importOriginal) => {
@@ -95,6 +96,7 @@ vi.mock("@tanstack/react-virtual", () => {
     measure: vi.fn(),
     scrollToOffset: vi.fn(),
   }
+  virtualizerHook.measure = virtualizer.measure
   return {
     useVirtualizer: (options: {
       count: number
@@ -848,5 +850,18 @@ describe("TorrentCardsMobile early mid-scroll page loading", () => {
 
     scrollTo(50, { isScrolling: true, scrollOffset: 100 * 180 + 1 })
     expect(controller.current?.loadedRows).toBe(100)
+  })
+
+  it("does not remeasure the virtualizer on steady-state torrent updates with the same row count", () => {
+    vi.useFakeTimers()
+    const rows = flatRows(3)
+    const view = renderCards(rows)
+    act(() => { vi.advanceTimersByTime(200) })
+    virtualizerHook.measure?.mockClear()
+
+    view.showRows(rows.map((row, idx) => (idx === 0 ? { ...row, upspeed: 2048 } : row)))
+    act(() => { vi.advanceTimersByTime(200) })
+
+    expect(virtualizerHook.measure).not.toHaveBeenCalled()
   })
 })

@@ -4,9 +4,10 @@
  */
 
 import { Link } from "@tanstack/react-router"
+import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual"
 import { ArrowDownToLine, ChevronLeft, ChevronRight, CircleHelp, CircleX, Download, FileText, HardDrive, ListChecks, Save, Trash, Undo2 } from "lucide-react"
 import type { ChangeEvent } from "react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import {
@@ -88,6 +89,7 @@ import { formatErrorMessage } from "@/lib/format-error-message"
 import { useIncognito } from "@/lib/incognito"
 import { cn, formatBytes } from "@/lib/utils"
 import type {
+  BackupManifestItem,
   BackupRun,
   BackupRunKind,
   BackupRunStatus,
@@ -95,6 +97,8 @@ import type {
   RestoreDiffChange,
   RestoreMode,
   RestorePlan,
+  RestorePlanTorrentSpec,
+  RestorePlanTorrentUpdate,
   RestoreResult
 } from "@/types"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
@@ -315,7 +319,11 @@ export function InstanceBackups() {
 
 
   const manifestRun = visibleRuns.find(run => run.id === manifestRunId)
-  const restorePlanCounts = restorePlan ? getRestorePlanCounts(restorePlan, restoreExcludedHashes) : null
+  const restoreExcludedSet = useMemo(() => new Set(restoreExcludedHashes), [restoreExcludedHashes])
+  const restorePlanCounts = useMemo(
+    () => (restorePlan ? getRestorePlanCounts(restorePlan, restoreExcludedHashes) : null),
+    [restorePlan, restoreExcludedHashes]
+  )
 
   const restoreUnsupportedChanges = useMemo(() => {
     if (!restorePlan) return [] as Array<{ hash: string; change: RestoreDiffChange }>
@@ -350,24 +358,20 @@ export function InstanceBackups() {
     setManifestSearch("")
   }, [manifestRunId])
 
+  const deferredManifestSearch = useDeferredValue(manifestSearch)
+
   const filteredManifestItems = useMemo(() => {
     if (!manifest) return []
-    const query = manifestSearch.trim().toLowerCase()
+    const query = deferredManifestSearch.trim().toLowerCase()
     if (!query) return manifest.items
 
-    return manifest.items.filter(item => {
-      const haystack = [
-        item.name,
-        item.category ?? "",
-        item.tags?.join(", ") ?? "",
-        item.hash,
-      ]
-        .join(" ")
-        .toLowerCase()
-
-      return haystack.includes(query)
-    })
-  }, [manifest, manifestSearch])
+    return manifest.items.filter(item =>
+      item.name.toLowerCase().includes(query) ||
+      (item.category?.toLowerCase().includes(query) ?? false) ||
+      item.hash.toLowerCase().includes(query) ||
+      (item.tags !== undefined && item.tags.length > 0 && item.tags.join(", ").toLowerCase().includes(query))
+    )
+  }, [manifest, deferredManifestSearch])
 
   useEffect(() => {
     if (settings) {
@@ -710,13 +714,13 @@ export function InstanceBackups() {
     await loadRestorePlan(nextMode, restoreTargetRun, { reset: true })
   }
 
-  const toggleExcluded = (hash: string) => {
+  const toggleExcluded = useCallback((hash: string) => {
     const normalizedHash = hash.trim()
     if (!restoreTargetRun || !normalizedHash) return
     setRestoreExcludedHashes(previous => previous.includes(normalizedHash)
       ? previous.filter(existing => existing !== normalizedHash)
       : [...previous, normalizedHash])
-  }
+  }, [restoreTargetRun])
 
   const handleResetExcluded = async () => {
     if (!restoreTargetRun || restoreExcludedHashes.length === 0) {
@@ -1310,155 +1314,38 @@ export function InstanceBackups() {
                           <div className="space-y-4">
                             {restorePlan.torrents.add?.length ? (
                               <RestorePlanGroup label={t("backups.restore.add")} count={restorePlan.torrents.add.length} defaultOpen={restorePlan.torrents.add.length <= OPEN_PLAN_GROUP_LIMIT}>
-                                <ul className="space-y-1 text-sm">
-                                  {restorePlan.torrents.add.map(item => {
-                                    const hash = item.manifest.hash
-                                    const isExcluded = restoreExcludedHashes.includes(hash)
-                                    return (
-                                      <li
-                                        key={`torrent-add-${hash}`}
-                                        className={`flex flex-wrap items-center gap-2 rounded-md px-2 py-1 ${isExcluded ? "bg-muted/40 text-muted-foreground" : ""}`}
-                                      >
-                                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                                          <Badge variant="outline" className="text-10 uppercase">{t("backups.restore.add")}</Badge>
-                                          <span className="font-medium truncate">
-                                            {item.manifest.name || hash}
-                                          </span>
-                                          <code className="max-w-full truncate text-xs text-muted-foreground">{hash}</code>
-                                          {item.manifest.category ? (
-                                            <span className="text-xs text-muted-foreground">• {item.manifest.category}</span>
-                                          ) : null}
-                                          {isExcluded ? (
-                                            <Badge variant="secondary" className="text-10 uppercase">{t("backups.restore.excludedBadge")}</Badge>
-                                          ) : null}
-                                        </div>
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          onClick={() => toggleExcluded(hash)}
-                                          disabled={restorePlanLoading}
-                                          aria-label={t(isExcluded ? "backups.restore.includeAria" : "backups.restore.excludeAria", { name: item.manifest.name || hash })}
-                                        >
-                                          {isExcluded ? (
-                                            <>
-                                              <Undo2 className="mr-1 h-3 w-3" /> {t("backups.restore.include")}
-                                            </>
-                                          ) : (
-                                            <>
-                                              <CircleX className="mr-1 h-3 w-3" /> {t("backups.restore.exclude")}
-                                            </>
-                                          )}
-                                        </Button>
-                                      </li>
-                                    )
-                                  })}
-                                </ul>
+                                {() => (
+                                  <RestoreAddList
+                                    items={restorePlan.torrents.add ?? []}
+                                    excludedHashes={restoreExcludedSet}
+                                    loading={restorePlanLoading}
+                                    onToggleExcluded={toggleExcluded}
+                                  />
+                                )}
                               </RestorePlanGroup>
                             ) : null}
                             {restorePlan.torrents.update?.length ? (
                               <RestorePlanGroup label={t("backups.restore.update")} count={restorePlan.torrents.update.length} defaultOpen={restorePlan.torrents.update.length <= OPEN_PLAN_GROUP_LIMIT}>
-                                <div className="space-y-3">
-                                  {restorePlan.torrents.update.map(update => {
-                                    const isExcluded = restoreExcludedHashes.includes(update.hash)
-                                    return (
-                                      <div
-                                        key={`torrent-update-${update.hash}`}
-                                        className={`rounded-md border p-3 space-y-2 ${isExcluded ? "border-dashed bg-muted/40" : ""}`}
-                                      >
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                          <div className="flex flex-col">
-                                            <div className="flex items-center gap-2">
-                                              <span className="text-sm font-medium">{update.desired.name || update.current.name || update.hash}</span>
-                                              {isExcluded ? (
-                                                <Badge variant="secondary" className="text-10 uppercase">{t("backups.restore.excludedBadge")}</Badge>
-                                              ) : null}
-                                            </div>
-                                            <span className="text-xs text-muted-foreground">
-                                              {t("backups.restore.currentCategory", { category: update.current.category || "—" })}
-                                            </span>
-                                          </div>
-                                          <div className="flex items-center gap-2">
-                                            <code className="text-xs text-muted-foreground">{update.hash}</code>
-                                            <Button
-                                              variant="ghost"
-                                              size="sm"
-                                              onClick={() => toggleExcluded(update.hash)}
-                                              disabled={restorePlanLoading}
-                                              aria-label={t(isExcluded ? "backups.restore.includeAria" : "backups.restore.excludeAria", { name: update.desired.name || update.current.name || update.hash })}
-                                            >
-                                              {isExcluded ? (
-                                                <>
-                                                  <Undo2 className="mr-1 h-3 w-3" /> {t("backups.restore.include")}
-                                                </>
-                                              ) : (
-                                                <>
-                                                  <CircleX className="mr-1 h-3 w-3" /> {t("backups.restore.exclude")}
-                                                </>
-                                              )}
-                                            </Button>
-                                          </div>
-                                        </div>
-                                        <div className="space-y-1">
-                                          {update.changes.map(change => (
-                                            <div key={`${update.hash}-${change.field}`} className="flex flex-wrap items-center gap-2 text-sm">
-                                              <Badge
-                                                variant={change.supported ? "secondary" : "outline"}
-                                                className="text-10 uppercase"
-                                              >
-                                                {change.supported ? t("backups.restore.auto") : t("backups.restore.manual")}
-                                              </Badge>
-                                              <span className="font-medium capitalize">{humanizeChangeField(change.field)}</span>
-                                              <span className="text-xs text-muted-foreground">
-                                                {formatChangeValue(change.current)} → {formatChangeValue(change.desired)}
-                                              </span>
-                                              {change.message ? (
-                                                <span className="text-xs text-muted-foreground">{change.message}</span>
-                                              ) : null}
-                                            </div>
-                                          ))}
-                                        </div>
-                                      </div>
-                                    )
-                                  })}
-                                </div>
+                                {() => (
+                                  <RestoreUpdateList
+                                    items={restorePlan.torrents.update ?? []}
+                                    excludedHashes={restoreExcludedSet}
+                                    loading={restorePlanLoading}
+                                    onToggleExcluded={toggleExcluded}
+                                  />
+                                )}
                               </RestorePlanGroup>
                             ) : null}
                             {restorePlan.torrents.delete?.length ? (
                               <RestorePlanGroup label={t("backups.restore.delete")} count={restorePlan.torrents.delete.length} defaultOpen>
-                                <ul className="space-y-1 text-sm">
-                                  {restorePlan.torrents.delete.map(hash => {
-                                    const isExcluded = restoreExcludedHashes.includes(hash)
-                                    return (
-                                      <li
-                                        key={`torrent-delete-${hash}`}
-                                        className={`flex flex-wrap items-center gap-2 rounded-md px-2 py-1 ${isExcluded ? "bg-muted/40 text-muted-foreground" : ""}`}
-                                      >
-                                        <Badge variant="destructive" className="text-10 uppercase">{t("backups.restore.delete")}</Badge>
-                                        <code className="text-xs text-muted-foreground">{hash}</code>
-                                        {isExcluded ? (
-                                          <Badge variant="secondary" className="text-10 uppercase">{t("backups.restore.excludedBadge")}</Badge>
-                                        ) : null}
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          onClick={() => toggleExcluded(hash)}
-                                          disabled={restorePlanLoading}
-                                          aria-label={t(isExcluded ? "backups.restore.includeAria" : "backups.restore.excludeAria", { name: hash })}
-                                        >
-                                          {isExcluded ? (
-                                            <>
-                                              <Undo2 className="mr-1 h-3 w-3" /> {t("backups.restore.include")}
-                                            </>
-                                          ) : (
-                                            <>
-                                              <CircleX className="mr-1 h-3 w-3" /> {t("backups.restore.exclude")}
-                                            </>
-                                          )}
-                                        </Button>
-                                      </li>
-                                    )
-                                  })}
-                                </ul>
+                                {() => (
+                                  <RestoreDeleteList
+                                    hashes={restorePlan.torrents.delete ?? []}
+                                    excludedHashes={restoreExcludedSet}
+                                    loading={restorePlanLoading}
+                                    onToggleExcluded={toggleExcluded}
+                                  />
+                                )}
                               </RestorePlanGroup>
                             ) : null}
                           </div>
@@ -1894,54 +1781,12 @@ export function InstanceBackups() {
                 aria-label={t("backups.manifest.searchAria")}
               />
             </div>
-            <Table stickyHeader containerClassName="flex-1 min-h-0 pr-1" className="min-w-[640px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("backups.manifest.table.name")}</TableHead>
-                  <TableHead>{t("backups.manifest.table.category")}</TableHead>
-                  <TableHead>{t("backups.manifest.table.tags")}</TableHead>
-                  <TableHead className="text-right">{t("backups.manifest.table.size")}</TableHead>
-                  <TableHead className="text-right">{t("backups.manifest.table.cachedTorrent")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredManifestItems.length > 0 ? (
-                  filteredManifestItems.map(item => (
-                    <TableRow key={item.hash}>
-                      <TableCell className="font-medium !max-w-md">
-                        <TruncatedText className="block truncate">{incognito.torrentName({ hash: item.hash, name: item.name })}</TruncatedText>
-                      </TableCell>
-                      <TableCell>{item.category ? incognito.category(item.category) : "—"}</TableCell>
-                      <TableCell className="max-w-sm">
-                        {item.tags && item.tags.length > 0 ? <TruncatedText className="block truncate">{incognito.tags(item.tags.join(", "))}</TruncatedText> : "—"}
-                      </TableCell>
-                      <TableCell className="text-right">{formatBytes(item.sizeBytes)}</TableCell>
-                      <TableCell className="text-right">
-                        {item.torrentBlob && manifestRunId ? (
-                          <Button variant="ghost" size="icon" asChild>
-                            <a
-                              href={api.getBackupTorrentDownloadUrl(instanceId ?? 0, manifestRunId, item.hash)}
-                              download
-                              aria-label={t("backups.manifest.downloadTorrentAria", { name: incognito.torrentName({ hash: item.hash, name: item.name }) })}
-                            >
-                              <Download className="h-4 w-4" />
-                            </a>
-                          </Button>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
-                      {manifestSearch ? t("backups.manifest.noResultsForSearch", { query: manifestSearch }) : t("backups.manifest.noTorrentsFound")}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+            <BackupManifestTable
+              items={filteredManifestItems}
+              instanceId={instanceId ?? 0}
+              manifestRunId={manifestRunId}
+              searchQuery={deferredManifestSearch}
+            />
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">{t("backups.manifest.unavailable")}</p>
@@ -1952,6 +1797,497 @@ export function InstanceBackups() {
 }
 
 const OPEN_PLAN_GROUP_LIMIT = 25
+const RESTORE_LIST_VIRTUALIZE_THRESHOLD = 50
+const VIRTUAL_INITIAL_RECT = { width: 800, height: 480 }
+
+const observeNonZeroElementRect: typeof observeElementRect = (instance, cb) =>
+  observeElementRect(instance, (rect) => {
+    if (rect.height > 0 || rect.width > 0) {
+      cb(rect)
+    }
+  })
+
+const BackupManifestTable = memo(function BackupManifestTable({
+  items,
+  instanceId,
+  manifestRunId,
+  searchQuery,
+}: {
+  items: BackupManifestItem[]
+  instanceId: number
+  manifestRunId: number | undefined
+  searchQuery: string
+}) {
+  const { t } = useTranslation("instances")
+  const incognito = useIncognito()
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null)
+  const attachTableScrollElement = useCallback((node: HTMLTableElement | null) => {
+    setScrollElement(node?.parentElement ?? null)
+  }, [])
+
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scrollElement,
+    estimateSize: () => 49,
+    measureElement: (element) => element.getBoundingClientRect().height || 49,
+    overscan: 10,
+    initialRect: VIRTUAL_INITIAL_RECT,
+    observeElementRect: observeNonZeroElementRect,
+    getItemKey: useCallback((index: number) => items[index]?.hash ?? index, [items]),
+  })
+
+  const virtualItems = virtualizer.getVirtualItems()
+  const paddingTop = virtualItems.length > 0 ? virtualItems[0].start : 0
+  const paddingBottom = virtualItems.length > 0
+    ? Math.max(0, virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1].end)
+    : 0
+
+  return (
+    <Table ref={attachTableScrollElement} stickyHeader containerClassName="flex-1 min-h-0 pr-1" className="min-w-[640px]">
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t("backups.manifest.table.name")}</TableHead>
+          <TableHead>{t("backups.manifest.table.category")}</TableHead>
+          <TableHead>{t("backups.manifest.table.tags")}</TableHead>
+          <TableHead className="text-right">{t("backups.manifest.table.size")}</TableHead>
+          <TableHead className="text-right">{t("backups.manifest.table.cachedTorrent")}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {items.length > 0 ? (
+          <>
+            {paddingTop > 0 && (
+              <TableRow aria-hidden="true" className="border-0 hover:bg-transparent">
+                <TableCell colSpan={5} className="p-0" style={{ height: `${paddingTop}px` }} />
+              </TableRow>
+            )}
+            {virtualItems.map(virtualItem => {
+              const item = items[virtualItem.index]
+              return (
+                <TableRow key={item.hash} data-index={virtualItem.index} ref={virtualizer.measureElement}>
+                  <TableCell className="font-medium !max-w-md">
+                    <TruncatedText className="block truncate">{incognito.torrentName({ hash: item.hash, name: item.name })}</TruncatedText>
+                  </TableCell>
+                  <TableCell>{item.category ? incognito.category(item.category) : "—"}</TableCell>
+                  <TableCell className="max-w-sm">
+                    {item.tags && item.tags.length > 0 ? <TruncatedText className="block truncate">{incognito.tags(item.tags.join(", "))}</TruncatedText> : "—"}
+                  </TableCell>
+                  <TableCell className="text-right">{formatBytes(item.sizeBytes)}</TableCell>
+                  <TableCell className="text-right">
+                    {item.torrentBlob && manifestRunId ? (
+                      <Button variant="ghost" size="icon" asChild>
+                        <a
+                          href={api.getBackupTorrentDownloadUrl(instanceId, manifestRunId, item.hash)}
+                          download
+                          aria-label={t("backups.manifest.downloadTorrentAria", { name: incognito.torrentName({ hash: item.hash, name: item.name }) })}
+                        >
+                          <Download className="h-4 w-4" />
+                        </a>
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+            {paddingBottom > 0 && (
+              <TableRow aria-hidden="true" className="border-0 hover:bg-transparent">
+                <TableCell colSpan={5} className="p-0" style={{ height: `${paddingBottom}px` }} />
+              </TableRow>
+            )}
+          </>
+        ) : (
+          <TableRow>
+            <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
+              {searchQuery ? t("backups.manifest.noResultsForSearch", { query: searchQuery }) : t("backups.manifest.noTorrentsFound")}
+            </TableCell>
+          </TableRow>
+        )}
+      </TableBody>
+    </Table>
+  )
+})
+
+const RestoreAddRow = memo(function RestoreAddRow({
+  item,
+  isExcluded,
+  loading,
+  onToggleExcluded,
+  rowRef,
+  dataIndex,
+}: {
+  item: RestorePlanTorrentSpec
+  isExcluded: boolean
+  loading: boolean
+  onToggleExcluded: (hash: string) => void
+  rowRef?: (el: HTMLElement | null) => void
+  dataIndex?: number
+}) {
+  const { t } = useTranslation("instances")
+  const hash = item.manifest.hash
+  return (
+    <li
+      ref={rowRef}
+      data-index={dataIndex}
+      className={`flex flex-wrap items-center gap-2 rounded-md px-2 py-1 ${isExcluded ? "bg-muted/40 text-muted-foreground" : ""}`}
+    >
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <Badge variant="outline" className="text-10 uppercase">{t("backups.restore.add")}</Badge>
+        <span className="font-medium truncate">
+          {item.manifest.name || hash}
+        </span>
+        <code className="max-w-full truncate text-xs text-muted-foreground">{hash}</code>
+        {item.manifest.category ? (
+          <span className="text-xs text-muted-foreground">• {item.manifest.category}</span>
+        ) : null}
+        {isExcluded ? (
+          <Badge variant="secondary" className="text-10 uppercase">{t("backups.restore.excludedBadge")}</Badge>
+        ) : null}
+      </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => onToggleExcluded(hash)}
+        disabled={loading}
+        aria-label={t(isExcluded ? "backups.restore.includeAria" : "backups.restore.excludeAria", { name: item.manifest.name || hash })}
+      >
+        {isExcluded ? (
+          <>
+            <Undo2 className="mr-1 h-3 w-3" /> {t("backups.restore.include")}
+          </>
+        ) : (
+          <>
+            <CircleX className="mr-1 h-3 w-3" /> {t("backups.restore.exclude")}
+          </>
+        )}
+      </Button>
+    </li>
+  )
+})
+
+function RestoreAddList({
+  items,
+  excludedHashes,
+  loading,
+  onToggleExcluded,
+}: {
+  items: RestorePlanTorrentSpec[]
+  excludedHashes: ReadonlySet<string>
+  loading: boolean
+  onToggleExcluded: (hash: string) => void
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const shouldVirtualize = items.length > RESTORE_LIST_VIRTUALIZE_THRESHOLD
+  const virtualizer = useVirtualizer({
+    count: shouldVirtualize ? items.length : 0,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 40,
+    measureElement: (element) => element.getBoundingClientRect().height || 40,
+    overscan: 10,
+    initialRect: VIRTUAL_INITIAL_RECT,
+    observeElementRect: observeNonZeroElementRect,
+    getItemKey: useCallback((index: number) => items[index]?.manifest.hash ?? index, [items]),
+  })
+
+  if (!shouldVirtualize) {
+    return (
+      <ul className="space-y-1 text-sm">
+        {items.map(item => (
+          <RestoreAddRow
+            key={`torrent-add-${item.manifest.hash}`}
+            item={item}
+            isExcluded={excludedHashes.has(item.manifest.hash)}
+            loading={loading}
+            onToggleExcluded={onToggleExcluded}
+          />
+        ))}
+      </ul>
+    )
+  }
+
+  const virtualItems = virtualizer.getVirtualItems()
+  const paddingTop = virtualItems.length > 0 ? virtualItems[0].start : 0
+  const paddingBottom = virtualItems.length > 0
+    ? Math.max(0, virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1].end)
+    : 0
+
+  return (
+    <div ref={scrollRef} className="max-h-96 overflow-y-auto pr-1">
+      <ul className="space-y-1 text-sm" style={{ paddingTop, paddingBottom }}>
+        {virtualItems.map(virtualItem => {
+          const item = items[virtualItem.index]
+          return (
+            <RestoreAddRow
+              key={`torrent-add-${item.manifest.hash}`}
+              item={item}
+              isExcluded={excludedHashes.has(item.manifest.hash)}
+              loading={loading}
+              onToggleExcluded={onToggleExcluded}
+              rowRef={virtualizer.measureElement}
+              dataIndex={virtualItem.index}
+            />
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+const RestoreUpdateRow = memo(function RestoreUpdateRow({
+  update,
+  isExcluded,
+  loading,
+  onToggleExcluded,
+}: {
+  update: RestorePlanTorrentUpdate
+  isExcluded: boolean
+  loading: boolean
+  onToggleExcluded: (hash: string) => void
+}) {
+  const { t } = useTranslation("instances")
+  return (
+    <div
+      className={`rounded-md border p-3 space-y-2 ${isExcluded ? "border-dashed bg-muted/40" : ""}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium">{update.desired.name || update.current.name || update.hash}</span>
+            {isExcluded ? (
+              <Badge variant="secondary" className="text-10 uppercase">{t("backups.restore.excludedBadge")}</Badge>
+            ) : null}
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {t("backups.restore.currentCategory", { category: update.current.category || "—" })}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <code className="text-xs text-muted-foreground">{update.hash}</code>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onToggleExcluded(update.hash)}
+            disabled={loading}
+            aria-label={t(isExcluded ? "backups.restore.includeAria" : "backups.restore.excludeAria", { name: update.desired.name || update.current.name || update.hash })}
+          >
+            {isExcluded ? (
+              <>
+                <Undo2 className="mr-1 h-3 w-3" /> {t("backups.restore.include")}
+              </>
+            ) : (
+              <>
+                <CircleX className="mr-1 h-3 w-3" /> {t("backups.restore.exclude")}
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+      <div className="space-y-1">
+        {update.changes.map(change => (
+          <div key={`${update.hash}-${change.field}`} className="flex flex-wrap items-center gap-2 text-sm">
+            <Badge
+              variant={change.supported ? "secondary" : "outline"}
+              className="text-10 uppercase"
+            >
+              {change.supported ? t("backups.restore.auto") : t("backups.restore.manual")}
+            </Badge>
+            <span className="font-medium capitalize">{humanizeChangeField(change.field)}</span>
+            <span className="text-xs text-muted-foreground">
+              {formatChangeValue(change.current)} → {formatChangeValue(change.desired)}
+            </span>
+            {change.message ? (
+              <span className="text-xs text-muted-foreground">{change.message}</span>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+})
+
+function RestoreUpdateList({
+  items,
+  excludedHashes,
+  loading,
+  onToggleExcluded,
+}: {
+  items: RestorePlanTorrentUpdate[]
+  excludedHashes: ReadonlySet<string>
+  loading: boolean
+  onToggleExcluded: (hash: string) => void
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const shouldVirtualize = items.length > RESTORE_LIST_VIRTUALIZE_THRESHOLD
+  const virtualizer = useVirtualizer({
+    count: shouldVirtualize ? items.length : 0,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 96,
+    measureElement: (element) => element.getBoundingClientRect().height || 96,
+    overscan: 8,
+    initialRect: VIRTUAL_INITIAL_RECT,
+    observeElementRect: observeNonZeroElementRect,
+    getItemKey: useCallback((index: number) => items[index]?.hash ?? index, [items]),
+  })
+
+  if (!shouldVirtualize) {
+    return (
+      <div className="space-y-3">
+        {items.map(update => (
+          <RestoreUpdateRow
+            key={`torrent-update-${update.hash}`}
+            update={update}
+            isExcluded={excludedHashes.has(update.hash)}
+            loading={loading}
+            onToggleExcluded={onToggleExcluded}
+          />
+        ))}
+      </div>
+    )
+  }
+
+  const virtualItems = virtualizer.getVirtualItems()
+  const paddingTop = virtualItems.length > 0 ? virtualItems[0].start : 0
+  const paddingBottom = virtualItems.length > 0
+    ? Math.max(0, virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1].end)
+    : 0
+
+  return (
+    <div ref={scrollRef} className="max-h-96 overflow-y-auto pr-1">
+      <div className="space-y-3" style={{ paddingTop, paddingBottom }}>
+        {virtualItems.map(virtualItem => {
+          const update = items[virtualItem.index]
+          return (
+            <div key={`torrent-update-${update.hash}`} data-index={virtualItem.index} ref={virtualizer.measureElement}>
+              <RestoreUpdateRow
+                update={update}
+                isExcluded={excludedHashes.has(update.hash)}
+                loading={loading}
+                onToggleExcluded={onToggleExcluded}
+              />
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+const RestoreDeleteRow = memo(function RestoreDeleteRow({
+  hash,
+  isExcluded,
+  loading,
+  onToggleExcluded,
+  rowRef,
+  dataIndex,
+}: {
+  hash: string
+  isExcluded: boolean
+  loading: boolean
+  onToggleExcluded: (hash: string) => void
+  rowRef?: (el: HTMLElement | null) => void
+  dataIndex?: number
+}) {
+  const { t } = useTranslation("instances")
+  return (
+    <li
+      ref={rowRef}
+      data-index={dataIndex}
+      className={`flex flex-wrap items-center gap-2 rounded-md px-2 py-1 ${isExcluded ? "bg-muted/40 text-muted-foreground" : ""}`}
+    >
+      <Badge variant="destructive" className="text-10 uppercase">{t("backups.restore.delete")}</Badge>
+      <code className="text-xs text-muted-foreground">{hash}</code>
+      {isExcluded ? (
+        <Badge variant="secondary" className="text-10 uppercase">{t("backups.restore.excludedBadge")}</Badge>
+      ) : null}
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => onToggleExcluded(hash)}
+        disabled={loading}
+        aria-label={t(isExcluded ? "backups.restore.includeAria" : "backups.restore.excludeAria", { name: hash })}
+      >
+        {isExcluded ? (
+          <>
+            <Undo2 className="mr-1 h-3 w-3" /> {t("backups.restore.include")}
+          </>
+        ) : (
+          <>
+            <CircleX className="mr-1 h-3 w-3" /> {t("backups.restore.exclude")}
+          </>
+        )}
+      </Button>
+    </li>
+  )
+})
+
+function RestoreDeleteList({
+  hashes,
+  excludedHashes,
+  loading,
+  onToggleExcluded,
+}: {
+  hashes: string[]
+  excludedHashes: ReadonlySet<string>
+  loading: boolean
+  onToggleExcluded: (hash: string) => void
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const shouldVirtualize = hashes.length > RESTORE_LIST_VIRTUALIZE_THRESHOLD
+  const virtualizer = useVirtualizer({
+    count: shouldVirtualize ? hashes.length : 0,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 40,
+    measureElement: (element) => element.getBoundingClientRect().height || 40,
+    overscan: 10,
+    initialRect: VIRTUAL_INITIAL_RECT,
+    observeElementRect: observeNonZeroElementRect,
+    getItemKey: useCallback((index: number) => hashes[index] ?? index, [hashes]),
+  })
+
+  if (!shouldVirtualize) {
+    return (
+      <ul className="space-y-1 text-sm">
+        {hashes.map(hash => (
+          <RestoreDeleteRow
+            key={`torrent-delete-${hash}`}
+            hash={hash}
+            isExcluded={excludedHashes.has(hash)}
+            loading={loading}
+            onToggleExcluded={onToggleExcluded}
+          />
+        ))}
+      </ul>
+    )
+  }
+
+  const virtualItems = virtualizer.getVirtualItems()
+  const paddingTop = virtualItems.length > 0 ? virtualItems[0].start : 0
+  const paddingBottom = virtualItems.length > 0
+    ? Math.max(0, virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1].end)
+    : 0
+
+  return (
+    <div ref={scrollRef} className="max-h-96 overflow-y-auto pr-1">
+      <ul className="space-y-1 text-sm" style={{ paddingTop, paddingBottom }}>
+        {virtualItems.map(virtualItem => {
+          const hash = hashes[virtualItem.index]
+          return (
+            <RestoreDeleteRow
+              key={`torrent-delete-${hash}`}
+              hash={hash}
+              isExcluded={excludedHashes.has(hash)}
+              loading={loading}
+              onToggleExcluded={onToggleExcluded}
+              rowRef={virtualizer.measureElement}
+              dataIndex={virtualItem.index}
+            />
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
 
 function buildLastSuccessMap(runs: BackupRun[]): Partial<Record<BackupRunKind, Date>> {
   const map: Partial<Record<BackupRunKind, Date>> = {}

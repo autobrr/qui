@@ -153,4 +153,53 @@ describe("LogSettingsPanel", () => {
     await act(async () => finish())
     await waitFor(() => expect(within(row).queryByText("logs.files.downloadProgress")).toBeNull())
   })
+
+  it("parses each SSE log line once, batches bursts, virtualizes large lists, and filters pre-parsed fields", async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+    vi.stubGlobal("cancelAnimationFrame", vi.fn())
+
+    const { container } = renderPanel()
+    const es = FakeEventSource.instances[0]
+    const parseSpy = vi.spyOn(JSON, "parse")
+
+    act(() => {
+      for (let i = 0; i < 200; i++) {
+        es.onmessage?.({
+          data: JSON.stringify({
+            level: "info",
+            time: "2026-01-02T03:04:05Z",
+            message: `entry-${i}`,
+            tag: i === 199 ? "needle-extra" : "noise",
+          }),
+        })
+      }
+    })
+
+    expect(parseSpy).toHaveBeenCalledTimes(200)
+    const region = container.querySelector("[role=\"region\"]")
+    expect(region).not.toBeNull()
+    expect(region?.querySelectorAll("[role=\"button\"]").length).toBe(1)
+
+    act(() => {
+      while (rafCallbacks.length > 0) {
+        rafCallbacks.shift()?.(16)
+      }
+    })
+
+    expect(parseSpy).toHaveBeenCalledTimes(200)
+    const mountedRows = region?.querySelectorAll("[role=\"button\"]").length ?? 0
+    expect(mountedRows).toBeGreaterThan(1)
+    expect(mountedRows).toBeLessThan(100)
+
+    fireEvent.change(screen.getByRole("textbox", { name: "logs.viewer.searchPlaceholder" }), {
+      target: { value: "needle-extra" },
+    })
+
+    expect(await screen.findByText("entry-199")).toBeTruthy()
+    expect(parseSpy).toHaveBeenCalledTimes(200)
+  })
 })

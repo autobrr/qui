@@ -997,7 +997,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                 return container ? createPortal(actions, container) : actions
               })()}
 
-              {instanceId > 0 && (
+              {instanceId > 0 && (addTorrentModalOpen !== false || dropPayload !== null) && (
                 <AddTorrentDialog
                   instanceId={instanceId}
                   open={addTorrentModalOpen}
@@ -1049,6 +1049,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                 viewMode={desktopViewMode}
                 showRowGutter={showRowGutter}
                 stretchedColumnId={stretchedColumnId}
+                isResizingColumn={table.state.columnResizing?.isResizingColumn}
               />
 
               <TorrentTableBody
