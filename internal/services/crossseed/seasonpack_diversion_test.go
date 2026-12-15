@@ -154,8 +154,8 @@ func TestCrossSeed_DivertsSeasonPackToAssembly(t *testing.T) {
 			svc := testService(t, Parts{
 				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{1: instance}},
 				Sync:      newFakeSyncManager(instance, tt.libraryTorrents, tt.libraryFiles),
+				Settings:  fixedSettings{settings: settings},
 			})
-			svc.settingsSource = fixedSettings{settings: settings}
 			svc.seasonPackAdd = seasonPackAdd
 
 			withLinkAdder(svc)
@@ -207,8 +207,8 @@ func TestMaybeDivertSeasonPack_ResolvesInstanceNameOnAppend(t *testing.T) {
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{
 			1: {ID: 1, Name: "main"},
 		}},
+		Settings: fixedSettings{settings: settings},
 	})
-	svc.settingsSource = fixedSettings{settings: settings}
 	svc.seasonPackAdd = seasonPackAdd
 
 	response := &CrossSeedResponse{
@@ -252,8 +252,8 @@ func TestMaybeDivertSeasonPack_NamesTheCrossSeedInstance(t *testing.T) {
 			1: {ID: 1, Name: "main"},
 			2: {ID: 2, Name: "seedbox"},
 		}},
+		Settings: fixedSettings{settings: settings},
 	})
-	svc.settingsSource = fixedSettings{settings: settings}
 	svc.seasonPackAdd = seasonPackAdd
 
 	response := &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, InstanceName: "main", Status: runresult.NoMatch}}}
@@ -385,8 +385,7 @@ func TestPrepareSeasonPack_AutonomousGating(t *testing.T) {
 			settings.SeasonPackEnabled = tt.webhookEnabled
 			settings.SeasonPackAutomationEnabled = tt.automationEnabled
 
-			svc := testService(t, Parts{})
-			svc.settingsSource = fixedSettings{settings: settings}
+			svc := testService(t, Parts{Settings: fixedSettings{settings: settings}})
 
 			prep, reason, _, err := svc.prepareSeasonPackLocally(context.Background(), "", "", nil, tt.autonomous, true)
 			require.NoError(t, err)

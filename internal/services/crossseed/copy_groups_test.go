@@ -242,8 +242,7 @@ func TestFindCopyGroups(t *testing.T) {
 
 func TestFindCopyGroups_ReadsOnlyTheHeldFileLists(t *testing.T) {
 	a, b, c := cgHash('a'), cgHash('b'), cgHash('c')
-	svc := newTestService(t)
-	svc.syncManager = &tierSyncManager{files: map[string]qbt.TorrentFiles{b: cgPackFiles()}}
+	svc := testService(t, Parts{Sync: &tierSyncManager{files: map[string]qbt.TorrentFiles{b: cgPackFiles()}}})
 	seasonFiles := qbt.TorrentFiles{
 		{Name: "Season 1/" + cgEpisode1, Size: 1000},
 		{Name: "Season 1/" + cgEpisode2, Size: 2000},

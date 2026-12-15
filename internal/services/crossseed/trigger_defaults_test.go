@@ -115,10 +115,10 @@ func newInteractiveApplyService(t *testing.T, settings settingsSource) (*Service
 	var captured []*CrossSeedRequest
 	torznab := newTorznabServer(t, 9)
 	service := testService(t, Parts{
-		Sync:    rig.sm,
-		Torznab: torznab.jackett,
+		Sync:     rig.sm,
+		Torznab:  torznab.jackett,
+		Settings: settings,
 	})
-	service.settingsSource = settings
 	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		captured = append(captured, req)
 		return &CrossSeedResponse{Success: true}, nil
@@ -145,8 +145,8 @@ func TestSettingsReadFailureAddsNothing(t *testing.T) {
 		var captured *CrossSeedRequest
 		service := testService(t, Parts{
 			Notifier: notifier,
+			Settings: failingSettings,
 		})
-		service.settingsSource = failingSettings
 		service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 			captured = req
 			return &CrossSeedResponse{Success: true}, nil
@@ -161,8 +161,7 @@ func TestSettingsReadFailureAddsNothing(t *testing.T) {
 	})
 
 	t.Run("webhook check", func(t *testing.T) {
-		service := testService(t, Parts{})
-		service.settingsSource = failingSettings
+		service := testService(t, Parts{Settings: failingSettings})
 
 		_, err := service.CheckWebhook(t.Context(), &WebhookCheckRequest{TorrentName: "Harbor.Signal.2026.1080p.WEB-DL.H.264-LUMA"})
 		require.ErrorIs(t, err, errSettingsUnavailable)
@@ -217,8 +216,7 @@ func TestWebhookCategoryAndStartPausedDefaults(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var captured *CrossSeedRequest
-			service := testService(t, Parts{})
-			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
+			service := testService(t, Parts{Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{}}})
 			service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 				captured = req
 				return &CrossSeedResponse{Success: true}, nil

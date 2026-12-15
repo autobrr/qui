@@ -92,7 +92,6 @@ func TestASearchFromATickedHelperTorrentFindsNoSource(t *testing.T) {
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 		Sync:      newFakeSyncManager(instance, []qbt.Torrent{helper}, map[string]qbt.TorrentFiles{helper.Hash: {{Name: helper.Name + ".mkv", Size: helper.Size}}}),
 	})
-	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	_, err := svc.AnalyzeTorrentForSearchAsync(t.Context(), instance.ID, mustParseHash(t, helper.Hash), false)
 	require.NoError(t, err, "the same torrent is a source while it is no Helper torrent")
 

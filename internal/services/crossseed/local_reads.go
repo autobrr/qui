@@ -266,7 +266,7 @@ func (memo *localReadMemo) filesRead(instanceID int, torrent *qbt.Torrent) (name
 	return entry.read, true
 }
 
-func (s *Service) readLocalFiles(rules []models.CategoryMappingRule, name, category string, files qbt.TorrentFiles) namedRelease {
+func (s *sourceReader) readLocalFiles(rules []models.CategoryMappingRule, name, category string, files qbt.TorrentFiles) namedRelease {
 	read, _ := s.readRelease(name, files, readPolicy{
 		mapContent: func(contentInfo ContentTypeInfo) ContentTypeInfo {
 			if ruleInfo, ok := categoryRuleContentType(rules, category); ok {

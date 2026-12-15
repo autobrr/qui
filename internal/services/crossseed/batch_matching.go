@@ -274,7 +274,7 @@ func (b *batchFiles) get(ctx context.Context, instanceID int, hash, savePath str
 	files, ok := b.fetched[key]
 	var err error
 	if !ok {
-		files, err = b.svc.getTorrentFilesCached(ctx, instanceID, hash)
+		files, err = b.svc.getTorrentFilesCached(ctx, b.svc.syncManager, instanceID, hash)
 		if err != nil {
 			log.Debug().Err(err).Int("instanceID", instanceID).Str("hash", hash).
 				Msg("crossseed: could not read the file list of a cross-match candidate")

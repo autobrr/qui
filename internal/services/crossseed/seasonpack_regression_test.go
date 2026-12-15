@@ -176,8 +176,8 @@ func TestApplySeasonPackWebhook_SelectsConcreteBaseDirFromCommaSeparatedConfig(t
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:           sm,
 		SeasonPackRuns: store,
+		Settings:       defaultSettings(true, 1.0),
 	})
-	svc.settingsSource = defaultSettings(true, 1.0)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
@@ -223,8 +223,8 @@ func TestApplySeasonPackWebhook_ReturnsOperationalFailureWhenExistingHashCheckFa
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:           sm,
 		SeasonPackRuns: store,
+		Settings:       defaultSettings(true, 1.0),
 	})
-	svc.settingsSource = defaultSettings(true, 1.0)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc).findErr = errors.New("qb hash lookup failed")
@@ -266,8 +266,8 @@ func TestCheckSeasonPackWebhook_ReturnsErrorWhenCoverageLookupFails(t *testing.T
 	svc := testService(t, Parts{
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:      sm,
+		Settings:  defaultSettings(true, 0.75),
 	})
-	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -304,8 +304,8 @@ func TestApplySeasonPackWebhook_ReturnsOperationalFailureWhenCoverageLookupFails
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:           sm,
 		SeasonPackRuns: store,
+		Settings:       defaultSettings(true, 0.75),
 	})
-	svc.settingsSource = defaultSettings(true, 0.75)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
@@ -354,8 +354,8 @@ func TestApplySeasonPackWebhook_ClassifiesFileBatchErrorsAsOperationalFailures(t
 	svc := testService(t, Parts{
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:      sm,
+		Settings:  defaultSettings(true, 1.0),
 	})
-	svc.settingsSource = defaultSettings(true, 1.0)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
@@ -406,8 +406,8 @@ func TestApplySeasonPackWebhook_RollsBackPartialTreeWhenLinkCreationFails(t *tes
 	svc := testService(t, Parts{
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:      sm,
+		Settings:  defaultSettings(true, 1.0),
 	})
-	svc.settingsSource = defaultSettings(true, 1.0)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), createErr: errors.New("link creator failed")})
 	withLinkAdder(svc)
@@ -506,8 +506,8 @@ func TestApplySeasonPackWebhook_RollsBackPartialTreeWhenAddFailsUnderCancelledCo
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:           &seasonPackSyncManager{fakeSyncManager: baseSM},
 		SeasonPackRuns: store,
+		Settings:       defaultSettings(true, 1.0),
 	})
-	svc.settingsSource = defaultSettings(true, 1.0)
 	svc.adder = NewAdder(adds, nil, nil, nil, svc.ResumeBudgetBytes, svc.RunExternalProgram)
 
 	svc.backendPool = fsops.NewPool(poolStore, local.NewBackend())
@@ -619,8 +619,8 @@ func TestApplySeasonPackWebhook_PlansAndCreatesWithOneBackendRead(t *testing.T) 
 			Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 			Sync:           &seasonPackSyncManager{fakeSyncManager: baseSM},
 			SeasonPackRuns: &stubSeasonPackRunStore{},
+			Settings:       defaultSettings(true, 1.0),
 		})
-		svc.settingsSource = defaultSettings(true, 1.0)
 		svc.settler = idleSettler(svc.syncManager)
 		svc.backendPool = fsops.NewPool(poolStore, local.NewBackend())
 
@@ -664,8 +664,8 @@ func TestApplySeasonPackWebhook_PlansAndCreatesWithOneBackendRead(t *testing.T) 
 			Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 			Sync:           &seasonPackSyncManager{fakeSyncManager: newFakeSyncManager(inst, torrents, files)},
 			SeasonPackRuns: &stubSeasonPackRunStore{},
+			Settings:       defaultSettings(true, 1.0),
 		})
-		svc.settingsSource = defaultSettings(true, 1.0)
 		svc.settler = idleSettler(svc.syncManager)
 		svc.backendPool = fsops.NewPool(poolStore, local.NewBackend())
 

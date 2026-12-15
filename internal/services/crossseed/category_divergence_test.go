@@ -89,7 +89,6 @@ func TestProcessCrossSeedCandidate_DivergentCrossCategoryPinsSavePath(t *testing
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	startPaused := true
 	req := &CrossSeedRequest{StartPaused: &startPaused}

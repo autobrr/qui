@@ -946,7 +946,6 @@ func TestProcessAutomationCandidateWaitsForMovingSource(t *testing.T) {
 				Torznab:   torznab.jackett,
 				Settler:   idleSettler(sync),
 			})
-			service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 			settings := &models.CrossSeedAutomationSettings{TargetInstanceIDs: []int{instanceID}}
 			item := jackett.SearchResult{

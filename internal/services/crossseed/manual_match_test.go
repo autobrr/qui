@@ -26,15 +26,14 @@ import (
 )
 
 func manualMatchTestService(tb testing.TB, instance *models.Instance, torrents []qbt.Torrent, files map[string]qbt.TorrentFiles) *Service {
-	return manualMatchServiceOn(tb, instance, &applyFakeSyncManager{newFakeSyncManager(instance, torrents, files)})
+	return manualMatchServiceOn(tb, instance, Parts{Sync: &applyFakeSyncManager{newFakeSyncManager(instance, torrents, files)}})
 }
 
-func manualMatchServiceOn(tb testing.TB, instance *models.Instance, sync serviceSync) *Service {
-	return testService(tb, Parts{
-		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		Sync:      sync,
-		Settler:   idleSettler(sync),
-	})
+func manualMatchServiceOn(tb testing.TB, instance *models.Instance, p Parts) *Service {
+	tb.Helper()
+	p.Instances = &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}}
+	p.Settler = idleSettler(p.Sync)
+	return testService(tb, p)
 }
 
 func TestManualMatchPackProposalLimit(t *testing.T) {
@@ -274,7 +273,7 @@ func TestCrossSeedManualTargetValidatedFilesStillRecheck(t *testing.T) {
 			targetHash: {{Name: incomingName + "/" + fileName, Size: size}},
 		})},
 	}
-	svc := manualMatchServiceOn(t, instance, recorder)
+	svc := manualMatchServiceOn(t, instance, Parts{Sync: recorder})
 
 	startPaused := false
 	resp, err := svc.CrossSeed(context.Background(), &CrossSeedRequest{
@@ -506,10 +505,11 @@ func TestManualMatchProposalsPinnedCategory(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc := manualMatchTestService(t, &models.Instance{ID: instanceID, Name: "main"}, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{
+			instance := &models.Instance{ID: instanceID, Name: "main"}
+			sync := newFakeSyncManager(instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{
 				target.Hash: {{Name: incomingName + "/" + fileName, Size: size}},
 			})
-			svc.settingsSource = fixedSettings{settings: tt.settings}
+			svc := manualMatchServiceOn(t, instance, Parts{Sync: &applyFakeSyncManager{sync}, Settings: fixedSettings{settings: tt.settings}})
 
 			resp, err := svc.ManualMatchProposals(context.Background(), instanceID, torrentBytes, mustParseHash(t, target.Hash))
 			require.NoError(t, err)
@@ -547,7 +547,7 @@ func TestCrossSeedManualTargetRefusesSourceThatCannotGiveFiles(t *testing.T) {
 				SavePath: "/data/movies", DownloadPath: "/data/incomplete", ContentPath: "/data/incomplete/" + name + ".mkv",
 			}
 			sync := &recordingApplySyncManager{applyFakeSyncManager: &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{targetHash: {{Name: name + ".mkv", Size: size}}})}}
-			svc := manualMatchServiceOn(t, instance, sync)
+			svc := manualMatchServiceOn(t, instance, Parts{Sync: sync})
 
 			_, err := svc.CrossSeed(t.Context(), &CrossSeedRequest{
 				TorrentData:       base64.StdEncoding.EncodeToString(createNamedFileTestTorrent(t, name, name+".mkv", size)),

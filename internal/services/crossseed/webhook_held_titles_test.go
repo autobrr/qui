@@ -263,8 +263,9 @@ func TestHeldTitlesRebuildsAfterCategoryMappingRulesChange(t *testing.T) {
 	require.NoError(t, err)
 	first, _ := heldLibraries(t, 2000)
 	rig := newHeldRig(t, first)
-	held, _ := rig.heldTitles(t.Context())
-	held.settingsSource, held.automationStore = store, store
+	parts := Parts{Instances: rig.store, Sync: rig.syncs, Settings: store, CrossSeedStore: store, Arr: &spyARRLookupService{}}
+	held := testService(t, parts)
+	held.StartHeldTitles(t.Context(), rig.syncs, rig.sinks, nil)
 	rig.waitReady(held)
 	checkAnnounce(t, held, localReadsPack, 0)
 	require.False(t, checkAnnounce(t, held, heldSingleAnnoun, 0).CanCrossSeed, "with the rule, the torrent name names the title")
@@ -273,8 +274,7 @@ func TestHeldTitlesRebuildsAfterCategoryMappingRulesChange(t *testing.T) {
 	_, err = held.UpdateAutomationSettings(t.Context(), settings)
 	require.NoError(t, err)
 	rig.waitReady(held)
-	full, _ := rig.fullScan()
-	full.settingsSource, full.automationStore = store, store
+	full := testService(t, parts)
 
 	want := checkFullScan(t, full, heldSingleAnnoun, 0)
 	require.True(t, want.CanCrossSeed, "without the rule, the single file names the title")

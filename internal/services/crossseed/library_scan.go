@@ -894,7 +894,7 @@ func (s *Service) refreshSearchQueue(ctx context.Context, state *searchRunState)
 		return fmt.Errorf("list torrents: %w", err)
 	}
 
-	if s.recoverErroredTorrentsEnabled {
+	if s.gate.recoverErrored {
 		if err := s.recoverErroredTorrents(ctx, state.opts.InstanceID, torrents); err != nil {
 			log.Warn().Err(err).Int("instanceID", state.opts.InstanceID).Str("kind", string(state.opts.Kind)).Msg("Failed to recover some errored torrents")
 		}

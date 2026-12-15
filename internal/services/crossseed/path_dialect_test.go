@@ -135,7 +135,7 @@ func (b *slashBackend) Mkdir(_ context.Context, p string, _ fs.FileMode) error {
 
 func slashBackendService(tb testing.TB, instance *models.Instance, backend fsops.Backend) *Service {
 	instances := &mockInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}}
-	return testService(tb, Parts{Instances: instances, BackendPool: fsops.NewPool(instances, backend)})
+	return testService(tb, Parts{Instances: instances, Sync: &rootlessSavePathSyncManager{}, BackendPool: fsops.NewPool(instances, backend)})
 }
 
 func TestPathDialect_LinkModePlan(t *testing.T) {
@@ -185,13 +185,11 @@ func TestPathDialect_LinkModePlan(t *testing.T) {
 			if tt.existing != "" {
 				backend.dirs[tt.existing] = struct{}{}
 			}
-			sync := &rootlessSavePathSyncManager{}
 			instance := &models.Instance{
 				ID: 1, Name: "qbt1", HasLocalFilesystemAccess: true, UseHardlinks: true,
 				HardlinkBaseDir: tt.baseDir, HardlinkDirPreset: tt.preset,
 			}
 			s := slashBackendService(t, instance, backend)
-			s.syncManager = sync
 
 			files := qbt.TorrentFiles{{Name: tt.file, Size: 5}}
 			adds := withLinkAdder(s)
@@ -362,8 +360,8 @@ func TestApplySeasonPackWebhook_RetriesNextBaseDirAfterCrossDeviceError(t *testi
 				SeasonPackRuns: &stubSeasonPackRunStore{},
 				Settler:        idleSettler(sync),
 				BackendPool:    fsops.NewPool(instances, &faultyLinkBackend{Backend: local.NewBackend(), crossDevice: crossDevice}),
+				Settings:       defaultSettings(true, 0.75),
 			})
-			s.settingsSource = defaultSettings(true, 0.75)
 			adds := withLinkAdder(s)
 
 			if tt.manual {
@@ -431,8 +429,7 @@ func TestPathDialect_SeasonPackPlan(t *testing.T) {
 			baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, hashes...)
 			sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 			instances := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
-			s := testService(t, Parts{Instances: instances, Sync: sm, BackendPool: fsops.NewPool(instances, backend)})
-			s.settingsSource = defaultSettings(true, 0.75)
+			s := testService(t, Parts{Instances: instances, Sync: sm, BackendPool: fsops.NewPool(instances, backend), Settings: defaultSettings(true, 0.75)})
 
 			adds := withLinkAdder(s)
 			resp, err := s.ApplySeasonPackWebhook(t.Context(), &SeasonPackApplyRequest{

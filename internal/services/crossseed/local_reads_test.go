@@ -44,18 +44,19 @@ func seasonFolderTorrent(hash string) qbt.Torrent {
 	return qbt.Torrent{Hash: hash, Name: "Season 2", Size: size, TotalSize: size, Progress: 1}
 }
 
-func localReadsService(t *testing.T, torrents []qbt.Torrent, files map[string]qbt.TorrentFiles, more ...localReadsMore) (*Service, *fileRequestRecorder) {
+func localReadsService(t *testing.T, p Parts, torrents []qbt.Torrent, files map[string]qbt.TorrentFiles, more ...localReadsMore) (*Service, *fileRequestRecorder) {
 	recorder := &fileRequestRecorder{fakeSyncManager: newFakeSyncManager(localReadsInstance, torrents, files)}
 	instances := map[int]*models.Instance{localReadsInstance.ID: localReadsInstance}
 	for _, m := range more {
 		instances[m.instance.ID] = m.instance
 		recorder.cached[m.instance.ID] = buildCrossInstanceViews(m.instance, m.torrents)
 	}
-	svc := testService(t, Parts{
-		Instances: &fakeInstanceStore{instances: instances},
-		Sync:      recorder,
-	})
-	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
+	p.Instances = &fakeInstanceStore{instances: instances}
+	p.Sync = recorder
+	if p.Settings == nil {
+		p.Settings = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
+	}
+	svc := testService(t, p)
 	startHeldTitlesOnFake(t, svc)
 	return svc, recorder
 }
@@ -79,7 +80,7 @@ func checkPack(t *testing.T, svc *Service) *WebhookCheckResponse {
 
 func TestCheckWebhookRemembersFileReads(t *testing.T) {
 	folder := seasonFolderTorrent(readsFolderHash)
-	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
+	svc, recorder := localReadsService(t, Parts{}, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
 
 	first := checkPack(t, svc)
 	second := checkPack(t, svc)
@@ -92,7 +93,7 @@ func TestCheckWebhookRemembersFileReads(t *testing.T) {
 func TestCheckWebhookReadsNewSeasonFolderOnceFilesArrive(t *testing.T) {
 	torrents := []qbt.Torrent{seasonFolderTorrent(readsFolderHash)}
 	folder := &torrents[0]
-	svc, recorder := localReadsService(t, torrents, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
+	svc, recorder := localReadsService(t, Parts{}, torrents, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
 	synctest.Test(t, func(t *testing.T) {
 		folder.AddedOn = time.Now().Unix()
 		calls := 0
@@ -116,7 +117,7 @@ func TestCheckWebhookSkipsErroredTorrentFiles(t *testing.T) {
 	errored.State = qbt.TorrentStateError
 	missing := seasonFolderTorrent(readsMissingHash)
 	missing.State = qbt.TorrentStateMissingFiles
-	svc, recorder := localReadsService(t, []qbt.Torrent{errored, missing}, map[string]qbt.TorrentFiles{
+	svc, recorder := localReadsService(t, Parts{}, []qbt.Torrent{errored, missing}, map[string]qbt.TorrentFiles{
 		errored.Hash: seasonFolderFiles(), missing.Hash: seasonFolderFiles(),
 	})
 
@@ -129,8 +130,7 @@ func TestCheckWebhookDropsReadsOfFillDuringSettingsSave(t *testing.T) {
 	store, err := models.NewCrossSeedStore(db, make([]byte, 32))
 	require.NoError(t, err)
 	folder := seasonFolderTorrent(readsFolderHash)
-	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
-	svc.automationStore, svc.settingsSource = store, store
+	svc, recorder := localReadsService(t, Parts{Settings: store, CrossSeedStore: store}, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
 	started, release := make(chan struct{}), make(chan struct{})
 	recorder.serve = func(context.Context, []string) (map[string]qbt.TorrentFiles, error) {
 		if started != nil {
@@ -164,8 +164,7 @@ func TestCheckWebhookKeepsReadsAfterSettingsSaveWithSameRules(t *testing.T) {
 	store, err := models.NewCrossSeedStore(db, make([]byte, 32))
 	require.NoError(t, err)
 	folder := seasonFolderTorrent(readsFolderHash)
-	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
-	svc.automationStore, svc.settingsSource = store, store
+	svc, recorder := localReadsService(t, Parts{Settings: store, CrossSeedStore: store}, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
 	checkPack(t, svc)
 
 	settings := models.DefaultCrossSeedAutomationSettings()
@@ -190,7 +189,7 @@ func TestCheckWebhookReadsFilesAgainAfterChange(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			torrents := []qbt.Torrent{seasonFolderTorrent(readsFolderHash)}
-			svc, recorder := localReadsService(t, torrents, map[string]qbt.TorrentFiles{readsFolderHash: seasonFolderFiles()})
+			svc, recorder := localReadsService(t, Parts{}, torrents, map[string]qbt.TorrentFiles{readsFolderHash: seasonFolderFiles()})
 
 			checkPack(t, svc)
 			tt.change(svc, &torrents[0])
@@ -209,12 +208,12 @@ func TestBatchMatcherReadsTorrentsOutsideWebhookFilter(t *testing.T) {
 	outside.SavePath, outside.ContentPath = "/a", "/a/Season 2"
 	pack := qbt.Torrent{Hash: readsPackHash, Name: localReadsPack, Size: outside.Size, TotalSize: outside.Size, Progress: 1, Category: "other",
 		SavePath: "/b", ContentPath: "/b/Season 2"}
-	svc, _ := localReadsService(t, []qbt.Torrent{inFilter, outside, pack}, map[string]qbt.TorrentFiles{
+	settings := &models.CrossSeedAutomationSettings{WebhookSourceCategories: []string{"tv"}}
+	svc, _ := localReadsService(t, Parts{Settings: fixedSettings{settings: settings}}, []qbt.Torrent{inFilter, outside, pack}, map[string]qbt.TorrentFiles{
 		inFilter.Hash: seasonFolderFiles(),
 		outside.Hash:  seasonFolderFiles(),
 		pack.Hash:     seasonFolderFiles(),
 	})
-	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{WebhookSourceCategories: []string{"tv"}}}
 
 	require.True(t, checkPack(t, svc).CanCrossSeed)
 	result := svc.BuildCrossMatchSets(t.Context(), localReadsInstance.ID, CrossMatchNeeds{SameExists: true})
@@ -225,7 +224,7 @@ func TestBatchMatcherReadsTorrentsOutsideWebhookFilter(t *testing.T) {
 func TestCheckWebhookAnswersWithNameReadsWhenFillHangs(t *testing.T) {
 	folder := seasonFolderTorrent(readsFolderHash)
 	named := qbt.Torrent{Hash: readsNamedHash, Name: localReadsPack, Size: folder.Size, TotalSize: folder.Size, Progress: 1}
-	svc, recorder := localReadsService(t, []qbt.Torrent{folder, named}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
+	svc, recorder := localReadsService(t, Parts{}, []qbt.Torrent{folder, named}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
 	synctest.Test(t, func(t *testing.T) {
 		recorder.serve = func(ctx context.Context, _ []string) (map[string]qbt.TorrentFiles, error) {
 			<-ctx.Done()
@@ -244,7 +243,7 @@ func TestCheckWebhookAnswersWithNameReadsWhenFillHangs(t *testing.T) {
 
 func TestCheckWebhookDropsReadOfTorrentRenamedDuringWait(t *testing.T) {
 	folder := seasonFolderTorrent(readsFolderHash)
-	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
+	svc, recorder := localReadsService(t, Parts{}, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
 	renamed := folder
 	renamed.Name = "Season 3"
 	recorder.serve = func(ctx context.Context, hashes []string) (map[string]qbt.TorrentFiles, error) {
@@ -260,7 +259,7 @@ func TestCheckWebhookDropsReadOfTorrentRenamedDuringWait(t *testing.T) {
 
 func TestCheckWebhookWaitsOnceForFillsOfAllInstances(t *testing.T) {
 	folder := seasonFolderTorrent(readsFolderHash)
-	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, nil, localReadsMore{localReadsSecond, []qbt.Torrent{seasonFolderTorrent(readsFolder2Hash)}})
+	svc, recorder := localReadsService(t, Parts{}, []qbt.Torrent{folder}, nil, localReadsMore{localReadsSecond, []qbt.Torrent{seasonFolderTorrent(readsFolder2Hash)}})
 	second := localReadsSecond
 	synctest.Test(t, func(t *testing.T) {
 		recorder.serve = func(ctx context.Context, _ []string) (map[string]qbt.TorrentFiles, error) {
@@ -282,7 +281,7 @@ func TestCheckWebhookWaitsOnceForFillsOfAllInstances(t *testing.T) {
 
 func TestCheckWebhookDropsRememberedReadForgottenDuringWait(t *testing.T) {
 	folder, other := seasonFolderTorrent(readsFolderHash), seasonFolderTorrent(readsOtherHash)
-	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{
+	svc, recorder := localReadsService(t, Parts{}, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{
 		folder.Hash: seasonFolderFiles(), other.Hash: seasonFolderFiles(),
 	})
 	require.True(t, checkPack(t, svc).CanCrossSeed)
@@ -303,7 +302,7 @@ func TestCheckWebhookDropsRememberedReadForgottenDuringWait(t *testing.T) {
 
 func TestCheckWebhookRefreshesRememberedReadAfterAnHour(t *testing.T) {
 	folder := seasonFolderTorrent(readsFolderHash)
-	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, nil)
+	svc, recorder := localReadsService(t, Parts{}, []qbt.Torrent{folder}, nil)
 	synctest.Test(t, func(t *testing.T) {
 		files := seasonFolderFiles()
 		recorder.serve = func(context.Context, []string) (map[string]qbt.TorrentFiles, error) {
@@ -325,7 +324,7 @@ func TestCheckWebhookRefreshesRememberedReadAfterAnHour(t *testing.T) {
 
 func TestCheckWebhookRemembersFailedReadForAMinute(t *testing.T) {
 	folder := seasonFolderTorrent(readsFolderHash)
-	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, nil)
+	svc, recorder := localReadsService(t, Parts{}, []qbt.Torrent{folder}, nil)
 	synctest.Test(t, func(t *testing.T) {
 		var files qbt.TorrentFiles
 		recorder.serve = func(context.Context, []string) (map[string]qbt.TorrentFiles, error) {
@@ -343,7 +342,7 @@ func TestCheckWebhookRemembersFailedReadForAMinute(t *testing.T) {
 }
 
 func TestCheckWebhookStartsFillsOfAllInstancesBeforeWaiting(t *testing.T) {
-	svc, recorder := localReadsService(t, []qbt.Torrent{seasonFolderTorrent(readsSlowHash)}, nil, localReadsMore{localReadsSecond, []qbt.Torrent{seasonFolderTorrent(readsFolder2Hash)}})
+	svc, recorder := localReadsService(t, Parts{}, []qbt.Torrent{seasonFolderTorrent(readsSlowHash)}, nil, localReadsMore{localReadsSecond, []qbt.Torrent{seasonFolderTorrent(readsFolder2Hash)}})
 	second := localReadsSecond
 	synctest.Test(t, func(t *testing.T) {
 		recorder.serve = func(ctx context.Context, hashes []string) (map[string]qbt.TorrentFiles, error) {
@@ -366,7 +365,7 @@ func TestCheckWebhookStartsFillsOfAllInstancesBeforeWaiting(t *testing.T) {
 }
 
 func TestCheckWebhookDropsRememberedReadForgottenWhileOtherInstanceFills(t *testing.T) {
-	svc, recorder := localReadsService(t, []qbt.Torrent{seasonFolderTorrent(readsSlowHash)}, nil, localReadsMore{localReadsSecond, []qbt.Torrent{seasonFolderTorrent(readsFolder2Hash)}})
+	svc, recorder := localReadsService(t, Parts{}, []qbt.Torrent{seasonFolderTorrent(readsSlowHash)}, nil, localReadsMore{localReadsSecond, []qbt.Torrent{seasonFolderTorrent(readsFolder2Hash)}})
 	second := localReadsSecond
 	synctest.Test(t, func(t *testing.T) {
 		recorder.serve = func(_ context.Context, hashes []string) (map[string]qbt.TorrentFiles, error) {

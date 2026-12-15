@@ -57,6 +57,27 @@ const (
 func newRenameOnlyService(t *testing.T, instance *models.Instance, matchedHash, matchedName string, candidateFiles qbt.TorrentFiles, newHash string, sourceFiles qbt.TorrentFiles) (*Service, *renameOnlySyncManager, CrossSeedCandidate) {
 	t.Helper()
 
+	sync, source := renameOnlySource(matchedHash, matchedName, candidateFiles, newHash, sourceFiles)
+	service := renameService(t, instance, Parts{Sync: sync})
+	return service, sync, renameCandidate(instance, source)
+}
+
+func renameCandidate(instance *models.Instance, source *qbt.Torrent) CrossSeedCandidate {
+	return CrossSeedCandidate{
+		InstanceID:   instance.ID,
+		InstanceName: "Test",
+		Torrents:     []*qbt.Torrent{source},
+	}
+}
+
+func renameService(t *testing.T, instance *models.Instance, p Parts) *Service {
+	t.Helper()
+	p.Instances = &reflinkFallbackSafetyInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}}
+	p.Settler = idleSettler(p.Sync)
+	return testService(t, p)
+}
+
+func renameOnlySource(matchedHash, matchedName string, candidateFiles qbt.TorrentFiles, newHash string, sourceFiles qbt.TorrentFiles) (*renameOnlySyncManager, *qbt.Torrent) {
 	matchedTorrent := qbt.Torrent{
 		Hash:        matchedHash,
 		Name:        matchedName,
@@ -77,20 +98,7 @@ func newRenameOnlyService(t *testing.T, instance *models.Instance, matchedHash, 
 		},
 	}
 
-	service := testService(t, Parts{
-		Sync:      sync,
-		Instances: &reflinkFallbackSafetyInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		Settler:   idleSettler(sync),
-	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
-
-	candidate := CrossSeedCandidate{
-		InstanceID:   instance.ID,
-		InstanceName: "Test",
-		Torrents:     []*qbt.Torrent{&matchedTorrent},
-	}
-
-	return service, sync, candidate
+	return sync, &matchedTorrent
 }
 
 func TestProcessCrossSeedCandidate_RenameOnlySingleFileSkipsRecheckSkip(t *testing.T) {
@@ -309,9 +317,10 @@ func TestProcessCrossSeedCandidate_FailedRecheckIsQueued(t *testing.T) {
 			candidateFiles := qbt.TorrentFiles{{Name: renameOnlyCandidateFile, Size: renameOnlySize}}
 			newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 			synctest.Test(t, func(t *testing.T) {
-				service, renameSync, candidate := newRenameOnlyService(t, instance, "matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
+				renameSync, source := renameOnlySource("matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
 				failing := &failingRecheckSyncManager{serviceSync: renameSync, recheckErr: recheckErr}
-				service.syncManager = failing
+				service := renameService(t, instance, Parts{Sync: failing})
+				candidate := renameCandidate(instance, source)
 				stopped := scripted(newHash, qbt.TorrentStateStoppedUp, 1, 0)
 				script := startSettleScript(t, service, stopped, stopped)
 				service.adder = NewAdder(failing, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
@@ -335,9 +344,10 @@ func TestProcessCrossSeedCandidate_FailedRecheckWithSkipAutoResumeIsRecheckedNot
 	candidateFiles := qbt.TorrentFiles{{Name: renameOnlyCandidateFile, Size: renameOnlySize}}
 	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	synctest.Test(t, func(t *testing.T) {
-		service, renameSync, candidate := newRenameOnlyService(t, instance, "matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
+		renameSync, source := renameOnlySource("matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
 		failing := &failingRecheckSyncManager{serviceSync: renameSync, recheckErr: context.DeadlineExceeded}
-		service.syncManager = failing
+		service := renameService(t, instance, Parts{Sync: failing})
+		candidate := renameCandidate(instance, source)
 		stopped := scripted(newHash, qbt.TorrentStateStoppedUp, 1, 0)
 		script := startSettleScript(t, service, stopped, stopped)
 		service.adder = NewAdder(failing, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)

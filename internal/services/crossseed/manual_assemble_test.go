@@ -75,17 +75,18 @@ func TestManualAssembleCheckAndApply(t *testing.T) {
 			sm := &seasonPackSyncManager{fakeSyncManager: newFakeSyncManager(inst, torrents, files)}
 			runs := &stubSeasonPackRunStore{}
 			svc := testService(t, Parts{
+				Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{
+					SeasonPackCoverageThreshold: 1, SkipRecheck: true,
+					SeasonPackCategory: "automatic", SeasonPackTags: []string{"automatic"},
+					WebhookSourceCategories: []string{"other"},
+					RunExternalProgramID:    new(testProgramID),
+				}},
 				Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{1: inst}},
 				Sync:           sm,
 				SeasonPackRuns: runs,
 				Blocklist:      blocklistWithPack(t, torrentData),
 			})
 			svc.stringNormalizer = stringutils.DefaultNormalizer
-			svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
-				SeasonPackCoverageThreshold: 1, SkipRecheck: true,
-				SeasonPackCategory: "automatic", SeasonPackTags: []string{"automatic"},
-				WebhookSourceCategories: []string{"other"},
-			}}
 			packMeta, err := ParseTorrentMetadataWithInfo(packBytes)
 			require.NoError(t, err)
 			programs := runProgramAfterAdd(svc, qbt.Torrent{Hash: packMeta.HashV1.String()})
@@ -170,9 +171,8 @@ func TestManualAssembleSeasonNumeralPack(t *testing.T) {
 		files[hash] = qbt.TorrentFiles{{Name: localName + ".mkv", Size: int64(len(data))}}
 		torrents = append(torrents, qbt.Torrent{Hash: hash, Name: localName, ContentPath: source, Progress: 1, Size: int64(len(data))})
 	}
-	svc := manualMatchServiceOn(t, inst, &seasonPackSyncManager{fakeSyncManager: newFakeSyncManager(inst, torrents, files)})
+	svc := manualMatchServiceOn(t, inst, Parts{Sync: &seasonPackSyncManager{fakeSyncManager: newFakeSyncManager(inst, torrents, files)}, Settings: defaultSettings(false, 1)})
 	svc.stringNormalizer = stringutils.DefaultNormalizer
-	svc.settingsSource = defaultSettings(false, 1)
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 	preview, err := svc.CheckManualAssemble(t.Context(), &ManualAssembleRequest{
@@ -197,9 +197,8 @@ func TestManualAssembleSuggestionsAndValidation(t *testing.T) {
 	}
 	files := seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
 	sm := &seasonPackSyncManager{fakeSyncManager: newFakeSyncManager(inst, torrents, files)}
-	svc := manualMatchServiceOn(t, inst, sm)
+	svc := manualMatchServiceOn(t, inst, Parts{Sync: sm, Settings: defaultSettings(false, 1)})
 	svc.stringNormalizer = stringutils.DefaultNormalizer
-	svc.settingsSource = defaultSettings(false, 1)
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	req := &ManualAssembleRequest{InstanceID: 1, TorrentData: fix.torrentData}
 	preview, err := svc.CheckManualAssemble(t.Context(), req)

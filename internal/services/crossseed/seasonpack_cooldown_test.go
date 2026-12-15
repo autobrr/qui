@@ -61,26 +61,26 @@ func newCooldownRig(t *testing.T) *cooldownRig {
 		return &outcome, nil
 	})
 	r.svc = testService(t, Parts{
+		Sync:           newFakeSyncManager(instance, nil, nil),
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 		CrossSeedStore: store,
 		Torznab:        r.torznab.jackett,
+		Settings:       fixedSettings{settings: settings},
 	})
-	r.svc.settingsSource = fixedSettings{settings: settings}
 	r.svc.seasonPackAdd = r.add
 	r.hold(cooldownEpisode, "Harbor.Lights.S02E03.1080p.WEB.DDP5.1.H264-KESTREL")
 	return r
 }
 
 func (r *cooldownRig) hold(names ...string) {
-	files := map[string]qbt.TorrentFiles{}
+	sm := r.svc.syncManager.(*fakeSyncManager)
 	for _, name := range names {
 		torrent := qbt.Torrent{Hash: fakeHash(name), Name: name, Progress: 1, Size: 1 << 30}
 		r.held = append(r.held, torrent)
+		sm.files[torrent.Hash] = qbt.TorrentFiles{{Name: name + ".mkv", Size: torrent.Size}}
 	}
-	for _, torrent := range r.held {
-		files[torrent.Hash] = qbt.TorrentFiles{{Name: torrent.Name + ".mkv", Size: torrent.Size}}
-	}
-	r.svc.syncManager = newFakeSyncManager(r.instance, r.held, files)
+	sm.all[r.instance.ID] = r.held
+	sm.cached[r.instance.ID] = buildCrossInstanceViews(r.instance, r.held)
 }
 
 func (r *cooldownRig) failWith(outcome seasonPackApplyResult) {

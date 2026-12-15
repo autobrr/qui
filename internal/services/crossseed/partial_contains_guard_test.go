@@ -68,7 +68,6 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessRequiresLinkMode
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
@@ -145,7 +144,6 @@ func TestProcessCrossSeedCandidate_SizeFallbackExtrasRootlessRequiresLinkMode(t 
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
@@ -234,7 +232,6 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessHardlinkModeBypa
 		Instances: instanceStore,
 		Settler:   idleSettler(sync),
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
@@ -313,7 +310,6 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessReflinkModeBypas
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{

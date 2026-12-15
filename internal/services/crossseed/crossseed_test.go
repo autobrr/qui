@@ -2527,8 +2527,8 @@ func TestCheckWebhook_WebhookSourceFilters(t *testing.T) {
 			svc := testService(t, Parts{
 				Instances: store,
 				Sync:      newFakeSyncManager(instance, tt.existingTorrents, nil),
+				Settings:  fixedSettings{settings: tt.settings},
 			})
-			svc.settingsSource = fixedSettings{settings: tt.settings}
 
 			resp, err := checkOnHeld(t, svc, tt.request)
 			require.NoError(t, err)

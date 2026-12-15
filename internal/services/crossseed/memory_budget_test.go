@@ -36,8 +36,8 @@ func TestMemoryBudget_WebhookCheck(t *testing.T) {
 	svc := testService(t, Parts{
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 		Sync:      syncs,
+		Settings:  fixedSettings{settings: &models.CrossSeedAutomationSettings{}},
 	})
-	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	svc.StartHeldTitles(t.Context(), syncs, pool, nil)
 	require.Eventually(t, func() bool { return svc.heldTitles.ready(t.Context(), []int{instance.ID}) }, time.Minute, time.Millisecond)
 	req := &WebhookCheckRequest{

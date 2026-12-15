@@ -32,13 +32,13 @@ func buildLinkFallbackBoundaryTorrent(t *testing.T, mainSize int) ([]byte, Torre
 }
 
 func newLinkFallbackBoundaryService(tb testing.TB, sync *discPolicySyncManager, instanceStore *discPolicyInstanceStore) *Service {
+	settings := models.DefaultCrossSeedAutomationSettings()
+	settings.SkipPieceBoundarySafetyCheck = true
 	svc := testService(tb, Parts{
+		Settings:  fixedSettings{settings: settings},
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	settings := models.DefaultCrossSeedAutomationSettings()
-	settings.SkipPieceBoundarySafetyCheck = true
-	svc.settingsSource = fixedSettings{settings: settings}
 	return svc
 }
 
