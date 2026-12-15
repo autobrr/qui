@@ -16,8 +16,6 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/fsops"
-	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 )
@@ -55,7 +53,7 @@ func TestAKeptSourceMatchIndexAnswersAsANewOneAfterTheTorrentsChange(t *testing.
 		return append(without(views, view.Hash), view)
 	}
 
-	svc, sm := deleteMatchService(t)
+	sm := deleteMatchLibrary()
 	for _, hash := range []string{crossA, crossC, crossD, crossE, crossF, crossH} {
 		sm.files[hash] = files
 	}
@@ -65,12 +63,10 @@ func TestAKeptSourceMatchIndexAnswersAsANewOneAfterTheTorrentsChange(t *testing.
 		at(1, crossE, "Quiet Coast (2020)", otherDir),
 	}
 	recorder := &fileReadRecorder{tierSyncManager: sm, asked: make(map[string]bool)}
-	svc.syncManager = recorder
-	svc.instanceStore = newOrderedInstanceStore(
+	svc := testService(t, localMatchParts(recorder,
 		&models.Instance{ID: 1, Name: "home", IsActive: true, HasLocalFilesystemAccess: true},
 		&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
-	)
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
+	))
 	finder := svc.KeepSourceMatchIndex()
 	find := func(f sourceMatchLookup) map[string]string {
 		t.Helper()
@@ -171,15 +167,12 @@ func newSeasonFolderRig(t *testing.T, addedOn time.Time) *seasonFolderRig {
 	r.folder = withTotalSize(crossMatchTorrent(1, crossB, "Season 2", filepath.Dir(r.folderDir), r.folderDir, r.folderFiles))
 	r.folder.view.AddedOn = addedOn.Unix()
 
-	r.svc, r.sm = deleteMatchService(t, source, r.folder)
-	r.svc.instanceStore = newOrderedInstanceStore(
+	r.sm = deleteMatchLibrary(source, r.folder)
+	r.files = &laterFiles{tierSyncManager: r.sm, empty: make(map[string]int)}
+	r.svc = testService(t, localMatchParts(r.files,
 		&models.Instance{ID: 1, Name: "home", IsActive: true, HasLocalFilesystemAccess: true},
 		&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
-	)
-	r.svc.backendPool = fsops.NewPool(r.svc.instanceStore, local.NewBackend())
-	r.files = &laterFiles{tierSyncManager: r.sm, empty: make(map[string]int)}
-	r.svc.syncManager = r.files
-	r.svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+	))
 	r.finder = r.svc.KeepSourceMatchIndex()
 	return r
 }

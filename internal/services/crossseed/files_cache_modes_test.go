@@ -153,7 +153,6 @@ func TestLocalReadRefreshKeepsAListWithAMatchingPrintUnderADay(t *testing.T) {
 }
 
 func (r *filesCacheRig) localReadService(tb testing.TB) *Service {
-	svc := testService(tb, Parts{Sync: r.sm})
-	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
+	svc := testService(tb, Parts{Sync: r.sm, Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{}}})
 	return svc
 }

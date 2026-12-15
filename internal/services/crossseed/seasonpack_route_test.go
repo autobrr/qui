@@ -35,12 +35,14 @@ type seasonPackRig struct {
 
 func newSeasonPackRig(t *testing.T, crossSeedDown bool) *seasonPackRig {
 	t.Helper()
-	r := &seasonPackRig{routedRig: newRoutedRig(t, crossSeedDown), runs: &stubSeasonPackRunStore{}}
+	route, parts := routedParts(t, crossSeedDown)
+	r := &seasonPackRig{routedRig: route, runs: &stubSeasonPackRunStore{}}
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.SeasonPackEnabled = true
 	settings.SeasonPackCoverageThreshold = 1
-	r.svc.settingsSource = fixedSettings{settings: settings}
-	r.svc.seasonPackRunStore = r.runs
+	parts.Settings = fixedSettings{settings: settings}
+	parts.SeasonPackRuns = r.runs
+	r.start(parts)
 	r.settler.runs = r.runs
 
 	contents := map[string][]byte{}

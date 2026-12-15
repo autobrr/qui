@@ -115,7 +115,6 @@ func TestProcessCrossSeedCandidate_ReflinkFallbackReEnablesSafetyChecks(t *testi
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -155,7 +154,6 @@ func TestProcessCrossSeedCandidate_ReflinkAddAllowsSizeMismatch(t *testing.T) {
 			},
 		},
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
 		InstanceName: "Test",

@@ -58,6 +58,7 @@ func newCachedFilteringSearchService(t *testing.T, filterCache *ttlcache.Cache[s
 	settings := models.DefaultCrossSeedAutomationSettings()
 
 	svc := testService(t, Parts{
+		Settings:  fixedSettings{settings: settings},
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{cachedFilteringInstanceID: instance}},
 		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
 			{
@@ -75,7 +76,6 @@ func newCachedFilteringSearchService(t *testing.T, filterCache *ttlcache.Cache[s
 	})
 	svc.asyncFilteringCache.Close()
 	svc.asyncFilteringCache = filterCache
-	svc.settingsSource = fixedSettings{settings: settings}
 	return svc, &searchRequests
 }
 

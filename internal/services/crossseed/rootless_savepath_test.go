@@ -133,7 +133,6 @@ func TestProcessCrossSeedCandidate_RootlessContentDirOverridesSavePath(t *testin
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	startPaused := true
 	req := &CrossSeedRequest{
@@ -206,7 +205,6 @@ func TestProcessCrossSeedCandidate_RootlessContentDirOverridesSavePath_MultiFile
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	startPaused := true
 	req := &CrossSeedRequest{
@@ -278,7 +276,6 @@ func TestProcessCrossSeedCandidate_SavePathOverridePinsRootlessFileIntoMatchedFo
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	startPaused := true
 	req := &CrossSeedRequest{
@@ -348,7 +345,6 @@ func TestProcessCrossSeedCandidate_RootlessFileNameMatchUsesSubfolderNoOverride(
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	startPaused := true
 	req := &CrossSeedRequest{
@@ -422,7 +418,6 @@ func TestProcessCrossSeedCandidate_RootlessContentDirNoopWhenSavePathMatches(t *
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	startPaused := true
 	req := &CrossSeedRequest{

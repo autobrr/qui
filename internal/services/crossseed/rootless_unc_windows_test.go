@@ -39,7 +39,6 @@ func TestProcessCrossSeedCandidate_WindowsUNCSavePath(t *testing.T) {
 				Sync:      sync,
 				Instances: &rootlessSavePathInstanceStore{instances: map[int]*models.Instance{1: {ID: 1}}},
 			})
-			service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 			name := "Harbor.S01E01.1080p.WEB-DL-DETECT"
 			candidate := CrossSeedCandidate{
 				InstanceID:   1,

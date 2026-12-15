@@ -81,7 +81,7 @@ func matchCategoryMappingRule(rules []models.CategoryMappingRule, category strin
 	return "", false
 }
 
-func (s *Service) contentTypeFromCategoryRule(ctx context.Context, category string) (ContentTypeInfo, bool) {
+func (s *automationSettingsReader) contentTypeFromCategoryRule(ctx context.Context, category string) (ContentTypeInfo, bool) {
 	settings, err := s.savedAutomationSettings(ctx)
 	if err != nil {
 		return ContentTypeInfo{}, false
@@ -97,7 +97,7 @@ func categoryRuleContentType(rules []models.CategoryMappingRule, category string
 	return RuleContentTypeInfo(contentType)
 }
 
-func (s *Service) applyCategoryMappingRule(ctx context.Context, torrent *qbt.Torrent, contentInfo ContentTypeInfo) ContentTypeInfo {
+func (s *automationSettingsReader) applyCategoryMappingRule(ctx context.Context, torrent *qbt.Torrent, contentInfo ContentTypeInfo) ContentTypeInfo {
 	ruleInfo, matched := s.contentTypeFromCategoryRule(ctx, torrent.Category)
 	if !matched {
 		return contentInfo

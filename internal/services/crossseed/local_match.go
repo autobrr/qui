@@ -72,7 +72,7 @@ func (m *localMatchContext) getSourceFiles() error {
 	}
 	m.fetched = true
 
-	srcFiles, err := m.svc.getTorrentFilesCached(m.ctx, m.sourceInstanceID, m.sourceHash)
+	srcFiles, err := m.svc.getTorrentFilesCached(m.ctx, m.svc.syncManager, m.sourceInstanceID, m.sourceHash)
 	if err != nil {
 		m.sourceFilesErr = err
 		return err
@@ -253,7 +253,7 @@ func (s *Service) getLocalMatchCandidateFiles(
 	matchCtx *localMatchContext,
 	candidate *qbittorrent.CrossInstanceTorrentView,
 ) (qbt.TorrentFiles, bool) {
-	candidateFiles, err := s.getTorrentFilesCached(matchCtx.ctx, candidate.InstanceID, candidate.Hash)
+	candidateFiles, err := s.getTorrentFilesCached(matchCtx.ctx, s.syncManager, candidate.InstanceID, candidate.Hash)
 	if err == nil && len(candidateFiles) == 0 {
 		err = fmt.Errorf("candidate torrent %s returned empty file list", candidate.Hash)
 	}

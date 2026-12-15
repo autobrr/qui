@@ -432,8 +432,8 @@ func TestSearchTorrentMatches_FailedIndexerDiscoveryAsksREDOPSAndReportsTorznabF
 			torrents:    []qbt.Torrent{source},
 			filesByHash: map[string]qbt.TorrentFiles{sourceHash: {{Name: sourceName + "/01 - Lumen Harbor - Quiet Tides.flac", Size: 123}}},
 		}},
+		Settings: fixedSettings{settings: settings},
 	})
-	svc.settingsSource = fixedSettings{settings: settings}
 
 	resp, err := svc.SearchTorrentMatches(t.Context(), instanceID, mustParseHash(t, sourceHash), TorrentSearchOptions{})
 

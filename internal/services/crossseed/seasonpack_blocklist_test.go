@@ -63,7 +63,7 @@ func (f *blockedPackFixture) treeEntries(t *testing.T) []os.DirEntry {
 	return entries
 }
 
-func newBlockedPackFixture(t *testing.T, blocked bool) *blockedPackFixture {
+func newBlockedPackFixture(t *testing.T, blocked bool, programID *int) *blockedPackFixture {
 	t.Helper()
 
 	packName := "Cool.Show.S03.1080p.WEB-DL.x264-GRP"
@@ -107,12 +107,13 @@ func newBlockedPackFixture(t *testing.T, blocked bool) *blockedPackFixture {
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:           f.sm,
 		SeasonPackRuns: f.runs,
+		Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{
+			SeasonPackEnabled:           true,
+			SeasonPackAutomationEnabled: true,
+			SeasonPackCoverageThreshold: 0.75,
+			RunExternalProgramID:        programID,
+		}},
 	})
-	f.svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
-		SeasonPackEnabled:           true,
-		SeasonPackAutomationEnabled: true,
-		SeasonPackCoverageThreshold: 0.75,
-	}}
 	if blocked {
 		f.svc.blocklistStore = blocklistWithPack(t, torrentData)
 	}
@@ -124,7 +125,7 @@ func newBlockedPackFixture(t *testing.T, blocked bool) *blockedPackFixture {
 func TestApplySeasonPackWebhook_SkipsBlocklistedPack(t *testing.T) {
 	for _, blocked := range []bool{true, false} {
 		t.Run(fmt.Sprintf("blocked=%v", blocked), func(t *testing.T) {
-			f := newBlockedPackFixture(t, blocked)
+			f := newBlockedPackFixture(t, blocked, nil)
 
 			resp, err := f.svc.ApplySeasonPackWebhook(t.Context(), &SeasonPackApplyRequest{
 				TorrentName: f.packName, TorrentData: f.torrentData, InstanceIDs: []int{1},
@@ -150,7 +151,7 @@ func TestApplySeasonPackWebhook_SkipsBlocklistedPack(t *testing.T) {
 func TestCrossSeed_SeasonPackDiversionHonorsBlocklist(t *testing.T) {
 	for _, blocked := range []bool{true, false} {
 		t.Run(fmt.Sprintf("blocked=%v", blocked), func(t *testing.T) {
-			f := newBlockedPackFixture(t, blocked)
+			f := newBlockedPackFixture(t, blocked, nil)
 
 			resp, err := f.svc.CrossSeed(t.Context(), &CrossSeedRequest{
 				TorrentData:            f.torrentData,
@@ -186,7 +187,7 @@ func addUnblockedInstanceB(t *testing.T, f *blockedPackFixture) {
 }
 
 func TestApplySeasonPackWebhook_BlockedOnOneInstanceAppliesOnAnother(t *testing.T) {
-	f := newBlockedPackFixture(t, true)
+	f := newBlockedPackFixture(t, true, nil)
 	addUnblockedInstanceB(t, f)
 
 	resp, err := f.svc.ApplySeasonPackWebhook(t.Context(), &SeasonPackApplyRequest{
@@ -199,7 +200,7 @@ func TestApplySeasonPackWebhook_BlockedOnOneInstanceAppliesOnAnother(t *testing.
 }
 
 func TestApplySeasonPackWebhook_BlockedAndSeededIsAlreadyExists(t *testing.T) {
-	f := newBlockedPackFixture(t, true)
+	f := newBlockedPackFixture(t, true, nil)
 	addUnblockedInstanceB(t, f)
 	torrentBytes, err := base64.StdEncoding.DecodeString(f.torrentData)
 	require.NoError(t, err)
@@ -245,7 +246,7 @@ func TestSeasonPackAdds_RunExternalProgramOnSuccessOnly(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f := newBlockedPackFixture(t, tt.blocked)
+			f := newBlockedPackFixture(t, tt.blocked, new(testProgramID))
 			f.adds.addErr = tt.addErr
 			torrentBytes, err := base64.StdEncoding.DecodeString(f.torrentData)
 			require.NoError(t, err)
@@ -272,7 +273,7 @@ func TestSeasonPackAdds_RunExternalProgramOnSuccessOnly(t *testing.T) {
 }
 
 func TestApplySeasonPackWebhook_BlocklistReadFails(t *testing.T) {
-	f := newBlockedPackFixture(t, false)
+	f := newBlockedPackFixture(t, false, nil)
 	f.svc.blocklistStore = models.NewCrossSeedBlocklistStore(closedDB(t))
 	f.adds = withLinkAdder(f.svc)
 

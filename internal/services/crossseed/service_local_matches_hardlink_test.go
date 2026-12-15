@@ -168,7 +168,7 @@ func TestLocalLinkedMatchType_CandidateFetchError_RecordedForStrictMode(t *testi
 
 	require.NotEmpty(t, matchCtx.getSourceFileIDs())
 	fetchErr := errors.New("qbittorrent unavailable")
-	svc.syncManager = &localMatchSyncManager{errorOnFetch: fetchErr}
+	svc.syncManager.(*localMatchSyncManager).errorOnFetch = fetchErr
 
 	require.Empty(t, svc.localLinkedMatchType(matchCtx, instance, hardlinkTestCandidate(candidateDir)))
 	require.ErrorIs(t, matchCtx.candidateFilesErr, fetchErr)

@@ -104,9 +104,9 @@ func newUsableEpisodeRig(t *testing.T, tc usableEpisodeCase, torznab *jackett.Se
 		Sync: newFakeSyncManager(instance, []qbt.Torrent{held}, map[string]qbt.TorrentFiles{
 			held.Hash: {{Name: held.Name + ".mkv", Size: held.Size}},
 		}),
-		Torznab: torznab,
+		Torznab:  torznab,
+		Settings: fixedSettings{settings: settings},
 	})
-	svc.settingsSource = fixedSettings{settings: settings}
 	svc.seasonPackAdd = add
 	packName := cmp.Or(tc.pack, usablePackName)
 	return &usableEpisodeRig{

@@ -46,7 +46,7 @@ func (s *Service) findLayoutAwareContentPrefilterMatches(
 	sourceRelease *rls.Release,
 	instanceTorrents []internalqb.CrossInstanceTorrentView,
 ) ([]contentPrefilterMatchedTorrent, []string, map[infohash.Hash]contentPrefilterRejectedTorrent, error) {
-	sourceFiles, err := s.getTorrentFilesCached(ctx, instanceID, sourceHash)
+	sourceFiles, err := s.getTorrentFilesCached(ctx, s.syncManager, instanceID, sourceHash)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("failed to load source torrent files for content filtering: %w", err)
 	}

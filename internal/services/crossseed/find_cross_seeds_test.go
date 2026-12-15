@@ -14,8 +14,6 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/fsops"
-	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/testutil"
 )
@@ -41,12 +39,12 @@ func newSecondMountFixture(t *testing.T, root string) (dataDir, linkDir, mountDi
 }
 
 func crossSeedsService(tb testing.TB, torrents ...crossMatchFixture) (*Service, *tierSyncManager) {
-	svc, sm := deleteMatchService(tb, torrents...)
-	svc.instanceStore = newOrderedInstanceStore(
+	tb.Helper()
+	sm := deleteMatchLibrary(torrents...)
+	svc := testService(tb, localMatchParts(sm,
 		&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true},
 		&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
-	)
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
+	))
 	return svc, sm
 }
 
@@ -182,14 +180,12 @@ func TestFindCrossSeedsFindsSharedFilesOnOtherInstances(t *testing.T) {
 	for i := range library {
 		library[i] = withTotalSize(library[i])
 	}
-	svc, _ := deleteMatchService(t, library...)
-	svc.instanceStore = newOrderedInstanceStore(
+	svc := testService(t, localMatchParts(deleteMatchLibrary(library...),
 		&models.Instance{ID: 1, Name: "home", IsActive: true, HasLocalFilesystemAccess: true},
 		&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
 		&models.Instance{ID: 3, Name: "box", IsActive: true, SSHHost: "box.example.invalid", SSHKeyEncrypted: "enc-key",
 			SSHHostKeyEncrypted: "enc-hostkey", SSHTier: models.SSHTierExec},
-	)
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
+	))
 
 	for hash, want := range map[string]map[string]string{
 		crossA: {"2/" + crossD: matchTypeContentPath, "2/" + crossE: matchTypeContentPath, "2/" + crossJ: matchTypeContentPath, "3/" + crossI: matchTypeName},
@@ -207,15 +203,15 @@ func TestFindCrossSeedsSkipsSizeOnlyCandidatesWithoutTrustedSource(t *testing.T)
 	t.Parallel()
 
 	files := qbt.TorrentFiles{{Name: "Quiet.Coast.2020.1080p.BluRay.x264-GRP.mkv", Size: 5}}
-	svc, sm := deleteMatchService(t,
+	sm := deleteMatchLibrary(
 		withTotalSize(crossMatchTorrent(1, crossA, "Quiet.Coast.2020.1080p.BluRay.x264-GRP", "/data", "/data/Quiet.Coast.2020.1080p.BluRay.x264-GRP.mkv", files)),
 		withTotalSize(crossMatchTorrent(2, crossK, "qc-home-encode", "/data", "/data/Quiet.Coast.2020.1080p.BluRay.x264-GRP.mkv", files)),
 	)
 	sm.failHashes = map[string]bool{crossK: true}
-	svc.instanceStore = newOrderedInstanceStore(
+	svc := testService(t, localMatchParts(sm,
 		&models.Instance{ID: 1, Name: "remote", IsActive: true},
 		&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
-	)
+	))
 
 	response, err := svc.FindCrossSeeds(t.Context(), 1, mustParseHash(t, crossA))
 	require.NoError(t, err)
@@ -303,8 +299,7 @@ func TestBuildCrossMatchSetsFindsSharedFilesOnOtherInstances(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc, sm := deleteMatchService(t, library...)
-			svc.syncManager = &failingPeerSyncManager{tierSyncManager: sm, failInstanceID: 3}
+			sync := &failingPeerSyncManager{tierSyncManager: deleteMatchLibrary(library...), failInstanceID: 3}
 			instances := []*models.Instance{
 				{ID: 1, Name: "home", IsActive: true, HasLocalFilesystemAccess: true},
 				{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
@@ -312,8 +307,7 @@ func TestBuildCrossMatchSetsFindsSharedFilesOnOtherInstances(t *testing.T) {
 			if tt.third != nil {
 				instances = append(instances, tt.third)
 			}
-			svc.instanceStore = newOrderedInstanceStore(instances...)
-			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
+			svc := testService(t, localMatchParts(sync, instances...))
 
 			result := svc.BuildCrossMatchSets(t.Context(), 1, needs)
 			require.NoError(t, result.Err)
@@ -420,10 +414,8 @@ func TestFindDeleteMatchesFindsSharedFilesOnOtherInstances(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc, sm := deleteMatchService(t, library...)
-			svc.syncManager = &failingPeerSyncManager{tierSyncManager: sm, failInstanceID: 4}
-			svc.instanceStore = newOrderedInstanceStore(slices.Concat(instances, tt.extra)...)
-			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
+			sync := &failingPeerSyncManager{tierSyncManager: deleteMatchLibrary(library...), failInstanceID: 4}
+			svc := testService(t, localMatchParts(sync, slices.Concat(instances, tt.extra)...))
 
 			response, err := svc.FindDeleteMatches(t.Context(), tt.selection)
 			require.NoError(t, err)

@@ -123,6 +123,13 @@ type routedRig struct {
 
 func newRoutedRig(t *testing.T, crossSeedDown bool) *routedRig {
 	t.Helper()
+	r, parts := routedParts(t, crossSeedDown)
+	r.start(parts)
+	return r
+}
+
+func routedParts(t *testing.T, crossSeedDown bool) (*routedRig, Parts) {
+	t.Helper()
 	ctx := t.Context()
 	tmp := t.TempDir()
 	r := &routedRig{t: t, ctx: ctx, downloads: filepath.Join(tmp, "downloads"), links: filepath.Join(tmp, "links")}
@@ -167,18 +174,21 @@ func newRoutedRig(t *testing.T, crossSeedDown bool) *routedRig {
 	r.writeDownloads(r.files)
 
 	r.settler = NewSettler(&settleFake{}, nil)
-	r.svc = testService(t, Parts{
+	return r, Parts{
 		Instances:       r.instances,
 		Sync:            r.sync,
 		Blocklist:       models.NewCrossSeedBlocklistStore(r.db),
 		Settler:         r.settler,
 		BackendPool:     fsops.NewPool(r.instances, local.NewBackend()),
 		CrossSeedRoutes: routes,
-	})
-	r.svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+	}
+}
+
+func (r *routedRig) start(parts Parts) {
+	r.t.Helper()
+	r.svc = testService(r.t, parts)
 	r.svc.visibleRetryDelay = time.Nanosecond
-	r.svc.adder = NewAdder(r.sync, r.svc.blocklistStore, r.settler, routes, func(context.Context) int64 { return adderBudget }, r.svc.RunExternalProgram)
-	return r
+	r.svc.adder = NewAdder(r.sync, r.svc.blocklistStore, r.settler, parts.CrossSeedRoutes, func(context.Context) int64 { return adderBudget }, r.svc.RunExternalProgram)
 }
 
 func (r *routedRig) updateSource(params *models.InstanceUpdateParams) {
@@ -882,7 +892,7 @@ func TestLibraryScanNeedsTheCrossSeedInstance(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := newRoutedRig(t, tt.down)
+			r, parts := routedParts(t, tt.down)
 			if tt.noRoute {
 				require.NoError(t, r.routes.Delete(t.Context(), r.source.ID))
 			}
@@ -892,7 +902,8 @@ func TestLibraryScanNeedsTheCrossSeedInstance(t *testing.T) {
 			}
 			store, err := models.NewCrossSeedStore(r.db, []byte("01234567890123456789012345678901"))
 			require.NoError(t, err)
-			r.svc.automationStore, r.svc.settingsSource = store, store
+			parts.CrossSeedStore, parts.Settings = store, store
+			r.start(parts)
 
 			_, err = r.svc.StartSearchRun(t.Context(), SearchRunOptions{InstanceID: r.source.ID})
 

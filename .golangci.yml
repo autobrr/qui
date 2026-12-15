@@ -156,7 +156,7 @@ linters:
           msg: read the RED/OPS sites through the site table in internal/services/crossseed/gazellemusic/sites.go
         - pattern: ^crossseed\.instanceProvider\.List$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
-          msg: select active cross-seed instances with Service.resolveInstances in internal/services/crossseed/service.go
+          msg: select active cross-seed instances with sourceReader.resolveInstances in internal/services/crossseed/service.go
         - pattern: ^crossseed\.(isSourceMovingOrChecking|isSourceErrored)$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
           msg: ask the Source gate in internal/services/crossseed/source_gate.go

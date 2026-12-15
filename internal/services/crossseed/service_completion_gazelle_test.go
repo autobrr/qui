@@ -188,11 +188,11 @@ func TestHandleTorrentCompletion_AllowsGazelleWhenJackettMissing(t *testing.T) {
 		Instances:       &staticInstanceStore{inst: &models.Instance{ID: 1, Name: "music"}},
 		Sync:            syncMock,
 		CompletionStore: completionStore,
+		Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{
+			GazelleEnabled: true,
+			OrpheusAPIKey:  "ops-key",
+		}},
 	})
-	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
-		GazelleEnabled: true,
-		OrpheusAPIKey:  "ops-key",
-	}}
 
 	svc.HandleTorrentCompletion(context.Background(), 1, src)
 
@@ -269,6 +269,7 @@ func TestExecuteCompletionSearch_OPSSourceAsksREDThroughTheAPIAndTorznab(t *test
 	}, ttlcache.DefaultTTL)
 
 	service := testService(t, Parts{
+		Settings:     fixedSettings{settings: settings},
 		Instances:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "music"}}},
 		GazelleRoute: fakeGazelleRoute(gazelleAPI.URL, http.DefaultTransport),
 		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
@@ -282,7 +283,6 @@ func TestExecuteCompletionSearch_OPSSourceAsksREDThroughTheAPIAndTorznab(t *test
 		CrossSeedStore: store,
 	})
 	service.asyncFilteringCache = filterCache
-	service.settingsSource = fixedSettings{settings: settings}
 
 	err = service.executeCompletionSearch(t.Context(), instanceID, &source, settings, &models.InstanceCrossSeedCompletionSettings{
 		InstanceID: instanceID,

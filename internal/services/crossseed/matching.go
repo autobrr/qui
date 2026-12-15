@@ -27,7 +27,7 @@ type matcher struct {
 	metrics          *ServiceMetrics
 }
 
-func (s *Service) matcher() matcher {
+func (s *sourceReader) matcher() matcher {
 	return matcher{
 		releaseCache:     s.releaseCache,
 		stringNormalizer: s.stringNormalizer,

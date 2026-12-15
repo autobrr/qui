@@ -129,7 +129,6 @@ func TestTitleRescueForcesPausedFullRecheck(t *testing.T) {
 			Sync:      mockSync,
 			Instances: &discPolicyInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID}}},
 		})
-		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 		script := startSettleScript(t, service, verifyScript(newHash)...)
 		startPaused := false
 		service.adder = NewAdder(mockSync, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
@@ -226,7 +225,6 @@ func TestDiscLayoutPolicy_ForcePausedEvenWhenStartPausedFalse(t *testing.T) {
 			Sync:      mockSync,
 			Instances: mockInstances,
 		})
-		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 		candidate := CrossSeedCandidate{
 			InstanceID:   instanceID,
@@ -305,7 +303,6 @@ func TestDiscLayoutPolicy_ResumeOnlyAfterFullRecheck(t *testing.T) {
 			Sync:      mockSync,
 			Instances: mockInstances,
 		})
-		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 		candidate := CrossSeedCandidate{
 			InstanceID:   instanceID,
@@ -385,7 +382,6 @@ func TestDiscLayoutPolicy_NonDiscTorrentAllowsAutoResume(t *testing.T) {
 		Sync:      mockSync,
 		Instances: mockInstances,
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,

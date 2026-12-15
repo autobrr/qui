@@ -98,8 +98,8 @@ func TestSearchTorrentMatches_ForcedMusicBuildsMusicQuery(t *testing.T) {
 						strings.ToLower(musicQuerySourceHash): sourceFiles,
 					},
 				},
+				Settings: fixedSettings{settings: settings},
 			})
-			svc.settingsSource = fixedSettings{settings: settings}
 
 			sourceRelease := svc.releaseCache.Parse(tt.sourceName)
 			require.True(t, sourceRelease.Series > 0 || sourceRelease.Episode > 0,

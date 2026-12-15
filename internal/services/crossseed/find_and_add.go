@@ -222,7 +222,7 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 				continue
 			}
 
-			if s.recoverErroredTorrentsEnabled {
+			if s.gate.recoverErrored {
 				if recoverErr := s.recoverErroredTorrents(ctx, instanceID, torrents); recoverErr != nil {
 					log.Warn().Err(recoverErr).Int("instanceID", instanceID).Msg("Failed to recover errored torrents")
 				}
@@ -261,7 +261,7 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 				searchDecision.SourceHash.Is(hashKey)
 			var sourceSide namedRelease
 			if isSearchSource {
-				sourceSide = s.deriveSearchSourceRelease(ctx, instanceID, torrent)
+				sourceSide = s.deriveSearchSourceRelease(ctx, s.syncManager, instanceID, torrent)
 			} else {
 				sourceSide = s.matcher().readName(torrent.Name)
 			}

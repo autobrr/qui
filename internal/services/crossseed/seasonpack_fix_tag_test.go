@@ -71,15 +71,15 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 			sm := newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: episodes}, map[int]*models.Instance{inst.ID: inst})
 			sm.files = seasonPackEpisodeFiles(t, fix.torrentData, hashes...)
 			sm.files[hashes[1]] = qbt.TorrentFiles{{Name: cmp.Or(tt.episodeFile, tt.episode) + ".mkv", Size: sm.files[hashes[1]][0].Size}}
+			settings := defaultSettings(true, 0.75)
+			settings.settings.SkipRecheck = tt.skipRecheck
+			settings.settings.SeasonPackSkipRepackCompare = true
 			svc := testService(t, Parts{
+				Settings:       settings,
 				Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 				Sync:           &seasonPackSyncManager{fakeSyncManager: sm},
 				SeasonPackRuns: store,
 			})
-			settings := defaultSettings(true, 0.75)
-			settings.settings.SkipRecheck = tt.skipRecheck
-			settings.settings.SeasonPackSkipRepackCompare = true
-			svc.settingsSource = settings
 			svc.backendPool = fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), reflink: tt.reflink})
 			settler := NewSettler(&settleFake{}, store)
 			svc.settler = settler
