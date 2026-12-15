@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
@@ -123,6 +125,43 @@ func TestRoutedSeasonPackLandsOnTheCrossSeedInstance(t *testing.T) {
 			assert.Equal(t, "applied", run.Status)
 			assert.Equal(t, &r.source.ID, run.InstanceID)
 			assert.Equal(t, &r.crossSeed.ID, run.AddedInstanceID)
+		})
+	}
+}
+
+type refusingSeasonPackCategory struct{ *routedSync }
+
+func (refusingSeasonPackCategory) CreateCategory(context.Context, int, string, string) error {
+	return errors.New("category creation refused")
+}
+
+func TestRoutedSeasonPackStillAddsWhenCategoryCreationFails(t *testing.T) {
+	tests := []struct {
+		name   string
+		refuse bool
+	}{
+		{name: "category created"},
+		{name: "category refused", refuse: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			route, parts := routedParts(t, false)
+			if tt.refuse {
+				parts.Sync = refusingSeasonPackCategory{route.sync}
+			}
+			r := startSeasonPackRig(t, route, parts)
+
+			var resp *SeasonPackApplyResponse
+			warnings := logbudget.CountWhere(t, func(text string) bool {
+				return strings.Contains(text, `"level":"warn"`) && strings.Contains(text, `"category":"tv.cross"`) &&
+					strings.Contains(text, seasonPackFixtureName)
+			}, func() { resp = r.apply() })
+
+			require.True(t, resp.Applied, resp.Reason+": "+resp.Message)
+			adds := r.sync.adds[r.crossSeed.ID]
+			require.Len(t, adds, 1)
+			require.Equal(t, "tv.cross", adds[0]["category"])
+			require.Equal(t, tt.refuse, len(warnings) > 0, "category warnings: %v", warnings)
 		})
 	}
 }
