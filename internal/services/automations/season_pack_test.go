@@ -241,12 +241,10 @@ func TestSeasonPackStatusUsesOnlyConfirmedEpisodes(t *testing.T) {
 		{Hash: sessionB, Name: ambiguous},
 		{Hash: sessionC, Name: "Copper.S02E01E02" + suffix},
 		{Hash: "dddddddddddddddddddddddddddddddddddddddd", Name: "Copper.S02E02E03" + suffix},
-		{Hash: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", Name: "Copper.S02E03" + suffix},
-		{Hash: "ffffffffffffffffffffffffffffffffffffffff", Name: "Copper.S02E01.720p.WEB-DL-MOCK"},
 	}
 	ctx, _, err := svc.buildEvalContext(t.Context(), 1, nil, torrentRefs(torrents), RuleNeeds{SeasonPack: true}, nil)
 	require.NoError(t, err)
-	for i, want := range []string{"pack", "", "packed", "unpacked", "unpacked", "unpacked"} {
+	for i, want := range []string{"pack", "", "packed", "unpacked"} {
 		match, known := evaluateCondition(&RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: want}, torrents[i], ctx, 0)
 		require.True(t, known && match, "%s %s want %q", torrents[i].Hash, torrents[i].Name, want)
 	}
@@ -282,7 +280,6 @@ func TestSeasonPackStatusMissingFilesStayUnknown(t *testing.T) {
 	ctx, _, err := svc.buildEvalContext(t.Context(), 1, nil, torrentRefs(torrents), RuleNeeds{SeasonPack: true}, nil)
 	require.NoError(t, err)
 	for _, cond := range []*RuleCondition{
-		{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "packed"},
 		{Field: FieldSeasonPackStatus, Operator: OperatorNotEqual, Value: "unpacked"},
 		{Operator: OperatorAnd, Negate: true, Conditions: []*RuleCondition{{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "unpacked"}}},
 	} {

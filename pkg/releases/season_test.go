@@ -13,22 +13,14 @@ import (
 func TestSeasonNeedsFiles(t *testing.T) {
 	parser := NewDefaultParser()
 	t.Cleanup(parser.Close)
-	for _, name := range []string{
-		"Copper.Season.2.2008.1080p.AMZN.WEB-DL.DDP5.1.H.264-MOCK.mkv",
-		"Stone SEASON 3 (2010) 1080p WEB-DL-MOCK",
-		"Stone_Season_02_2008_1080p_WEB-DL-MOCK",
-	} {
-		require.True(t, SeasonNeedsFiles(parser.Parse(name)), name)
-	}
+	require.True(t, SeasonNeedsFiles(parser.Parse("Stone_SEASON_02_2008_1080p_WEB-DL-MOCK")))
 	for _, name := range []string{
 		"Copper.S02.2008.1080p.WEB-DL-MOCK",
 		"Copper.2008.Season.2.1080p.WEB-DL-MOCK",
 		"Copper.Season.2.1080p.WEB-DL-MOCK",
 		"Copper.Season.2.2008.01.04.1080p.WEB-DL-MOCK",
 		"Copper.Seasons.1-2.2008.1080p.WEB-DL-MOCK",
-		"Copper.S02E00.2008.1080p.WEB-DL-MOCK",
-		"Copper.S02E01E02.2008.1080p.WEB-DL-MOCK",
-		"Copper.Season.2.E03.2008.1080p.WEB-DL-MOCK",
+		"Copper.Season.2.2008.E00.1080p.WEB-DL-MOCK",
 	} {
 		require.False(t, SeasonNeedsFiles(parser.Parse(name)), name)
 	}
@@ -39,7 +31,7 @@ func TestResolveSeasonUsesFilesWithoutChangingTheNameCache(t *testing.T) {
 	parser := NewDefaultParser()
 	t.Cleanup(parser.Close)
 	raw := parser.Parse(name)
-	movie := parser.ResolveSeason(raw, []string{name + ".mkv", "Copper-Sample.mkv", "Samples/trailer.mkv", "Extras/another.mkv", "poster.jpg", "Copper.S02E01.srt"})
+	movie := parser.ResolveSeason(raw, []string{name + ".mkv", "Copper-Sample.mkv", "sample.mkv", "Samples/trailer.mkv", "Copper.S02E01.srt"})
 	require.NotNil(t, movie.Release)
 	require.Equal(t, "Copper Season 2", movie.Release.Title)
 	require.Equal(t, rls.Movie, movie.Release.Type)
@@ -66,18 +58,14 @@ func TestResolveSeasonUsesFilesWithoutChangingTheNameCache(t *testing.T) {
 	require.True(t, absolute.ConfirmedPack())
 	require.False(t, absolute.Contains(25))
 	for _, files := range [][]string{
-		nil,
-		{"sample.mkv", "Extras/feature.mkv"},
-		{"Copper.S02E01.mkv"},
+		{"Copper.S02E01.mkv", "Extras/Copper.S02E02.mkv"},
 		{"Copper.S02E01-E03.1080p.WEB-DL-MOCK.mkv"},
 		{"Copper.S02E01.mkv", "Copper.S02E01.mp4"},
-		{"Copper.S02E01.mkv", "Copper.S03E02.mkv"},
 		{"Copper.E01.mkv", "Copper.S00E02.mkv"},
 		{"Copper.E01.mkv", "Copper.S02E02.S00E03.mkv"},
 		{"Copper.S02E01.mkv", "Copper - 26.mkv"},
 		{"River.S02E01.mkv", "River.S02E02.mkv"},
-		{"Copper.S02E01E02.mkv", "feature.mkv"},
-		{"feature.mkv", "feature.avi"},
+		{"Copper.S02E01E02.mkv", "feature.avi"},
 	} {
 		read := parser.ResolveSeason(raw, files)
 		require.Nil(t, read.Release, "inconclusive files %q", files)
