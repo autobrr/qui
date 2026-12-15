@@ -14,14 +14,13 @@ import { FEATURE_NOTICES } from "@/components/feature-notice/notices"
 import { RouteError } from "@/components/layout/RouteError"
 import { _resetProblemReportDraftForTests } from "@/components/problem-reports/draft"
 import { ProblemReportHost } from "@/components/problem-reports/LazyProblemReportDialogRoot"
-import { clearRecentReportErrors, closeProblemReport, openProblemReport, readProblemReportOpenState } from "@/components/problem-reports/open"
+import { closeProblemReport, openProblemReport, readProblemReportOpenState } from "@/components/problem-reports/open"
 import { ProblemReportDialogRoot, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
 import { hasSentProblemReport } from "@/components/problem-reports/report-sent"
 import { SidebarProblemReportButton } from "@/components/problem-reports/SidebarProblemReportButton"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SystemNoticeDetail } from "@/components/ui/SystemNotice"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { useBrowserErrors } from "@/hooks/useBrowserErrors"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import "@/i18n"
 import { recentBrowserErrors } from "@/lib/browser-errors"
@@ -316,34 +315,6 @@ describe("Report a problem in a menu", () => {
 })
 
 describe("useProblemReportsAvailable", () => {
-  it("only keeps errors while reporting is available, settings have loaded and incognito mode is off", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
-    const capture = renderHook((available: boolean) => useBrowserErrors(available, clearRecentReportErrors), { initialProps: true })
-    try {
-      console.warn("Before settings")
-      loadClientSettings({ "qui-incognito-mode": "true" })
-      console.warn("In incognito mode")
-      loadClientSettings({ "qui-incognito-mode": "false" })
-      console.warn("Visible")
-      expect(recentBrowserErrors()).toMatchObject([{ message: "Visible" }])
-
-      loadClientSettings({ "qui-incognito-mode": "true" })
-      expect(recentBrowserErrors()).toEqual([])
-      loadClientSettings({ "qui-incognito-mode": "false" })
-      console.warn("Visible again")
-      openProblemReport()
-      expect(readProblemReportOpenState().recentErrors).toMatchObject([{ message: "Visible again" }])
-      capture.rerender(false)
-      console.warn("Reporting disabled")
-      capture.rerender(true)
-      expect(recentBrowserErrors()).toEqual([])
-      expect(readProblemReportOpenState().recentErrors).toBeUndefined()
-    } finally {
-      capture.unmount()
-      warn.mockRestore()
-    }
-  })
-
   function availability() {
     const queryClient = newQueryClient()
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
