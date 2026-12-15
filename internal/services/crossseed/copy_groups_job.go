@@ -360,7 +360,9 @@ func (j *copyGroupsJob) readFiles(ctx context.Context, instanceID int, torrents 
 		hashes = append(hashes, hash)
 		wanted = append(wanted, t)
 	}
-	files, err := j.sync.GetTorrentFilesBatch(ctx, instanceID, hashes, copyGroupsFileRead)
+	read := copyGroupsFileRead
+	read.OnStale = j.forget
+	files, err := j.sync.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, nil, ctxErr
 	}
