@@ -55,6 +55,7 @@ func holdStream(r *http.Request) *http.Response {
 	reader, writer := io.Pipe()
 	context.AfterFunc(r.Context(), func() { writer.CloseWithError(r.Context().Err()) })
 	go func() { _, _ = io.WriteString(writer, streamFull) }()
+	time.AfterFunc(15*time.Second, func() { _, _ = io.WriteString(writer, ": heartbeat\n\n") })
 	return streamReply(reader)
 }
 
@@ -140,12 +141,18 @@ func TestReopenAfterBrokenStream(t *testing.T) {
 		pass(time.Second)
 		require.Equal(t, []string{"stream"}, owner.GetTagsUnchecked())
 		require.EqualValues(t, 5, owner.SnapshotUnchecked().Number())
-		pass(45 * time.Second)
+		pass(time.Minute - time.Nanosecond)
+		require.True(t, owner.Streaming())
+		pass(time.Nanosecond)
 		require.Equal(t, []string{"poll"}, owner.GetTagsUnchecked())
 		require.EqualValues(t, 3, server.polls.Load())
+		pass(2 * time.Second)
+		require.Equal(t, []string{"stream"}, owner.GetTagsUnchecked())
+		pass(time.Minute)
+		require.False(t, owner.Streaming())
 		owner.Close()
 		pass(2 * time.Minute)
-		require.EqualValues(t, 3, server.connections.Load())
+		require.EqualValues(t, 4, server.connections.Load())
 	})
 }
 
@@ -171,18 +178,35 @@ func TestColdReadsShareStreamStartup(t *testing.T) {
 	})
 }
 
+func TestStreamStartupWaitsForAnActiveFirstPoll(t *testing.T) {
+	ownerBubble(t, func(t *testing.T, owner *syncowner.Owner, qb *syncRequests) {
+		defer owner.Close()
+		qb.takes = time.Second
+		owner.RefreshStale()
+		synctest.Wait()
+		require.NoError(t, owner.Start(t.Context(), 1))
+		require.NotNil(t, owner.SnapshotUnchecked())
+		require.Equal(t, []time.Duration{0}, qb.sent())
+	})
+}
+
 func TestCloseDuringStreamStartup(t *testing.T) {
-	server := &streamServer{open: func(r *http.Request, _ int32) *http.Response {
-		<-r.Context().Done()
-		return streamReply(http.NoBody)
-	}}
+	server := &streamServer{}
 	owner := server.owner()
 	synctest.Test(t, func(t *testing.T) {
+		server.open = func(r *http.Request, _ int32) *http.Response {
+			<-r.Context().Done()
+			time.Sleep(time.Second)
+			return streamReply(http.NoBody)
+		}
 		done := make(chan error, 1)
 		go func() { done <- owner.Start(t.Context(), 1) }()
 		synctest.Wait()
+		started := time.Now()
 		owner.Close()
+		elapsed := time.Since(started)
 		require.ErrorIs(t, <-done, context.Canceled)
+		require.Equal(t, time.Second, elapsed)
 		require.ErrorIs(t, owner.Start(t.Context(), 1), context.Canceled)
 		require.ErrorIs(t, owner.Poll(t.Context()), context.Canceled)
 		require.Zero(t, server.polls.Load())
