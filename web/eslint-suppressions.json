@@ -645,7 +645,7 @@
   },
   "src/components/settings/LogSettingsPanel.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 7
+      "count": 4
     },
     "qui/no-direct-effect": {
       "count": 2
@@ -1005,7 +1005,7 @@
       "count": 1
     },
     "qui/no-direct-effect": {
-      "count": 8
+      "count": 7
     },
     "shadcn/no-arbitrary-values": {
       "count": 3

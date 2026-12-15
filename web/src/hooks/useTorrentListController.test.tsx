@@ -203,9 +203,11 @@ describe("useTorrentListController — load more", () => {
     expect(result.current.list.loadedRows).toBe(100)
     expect(result.current.list.hasMoreRows).toBe(true)
 
-    act(() => result.current.list.reportNearEnd())
+    const nearEnd = result.current.list.reportNearEnd
+    act(() => nearEnd())
     expect(result.current.list.loadedRows).toBe(200)
     expect(pagesRequested()).not.toContain(1)
+    expect(result.current.list.reportNearEnd).toBe(nearEnd)
 
     act(() => result.current.list.reportNearEnd())
     expect(result.current.list.loadedRows).toBe(300)
