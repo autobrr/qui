@@ -5,12 +5,15 @@ package models_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/hardlink"
 )
 
@@ -241,4 +244,121 @@ func TestDirScanStore_UpdateDirectory_KeepsFileIDsWhenTheUpdateFails(t *testing.
 	require.NoError(t, err)
 	require.Len(t, files, 1)
 	require.Equal(t, id, files[0].FileID, "the rejected update keeps the stored IDs")
+}
+
+func TestDirScanStore_UpsertFilesBatchAndTouchSQLite(t *testing.T) {
+	t.Parallel()
+	runDirScanBatchUpsertTests(t, testdb.NewMigratedSQLite(t, "dirscan-batch"))
+}
+
+func TestDirScanStore_UpsertFilesBatchAndTouchPostgresIntegration(t *testing.T) {
+	runDirScanBatchUpsertTests(t, testdb.NewMigratedPostgres(t, "dirscan-batch"))
+}
+
+func runDirScanBatchUpsertTests(t *testing.T, db *database.DB) {
+	t.Helper()
+	ctx := t.Context()
+
+	instanceStore, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
+	require.NoError(t, err)
+	instance, err := instanceStore.Create(ctx, "Test", "http://localhost:8080", "user", "pass", nil, nil, false, nil)
+	require.NoError(t, err)
+
+	store := models.NewDirScanStore(db)
+	dir, err := store.CreateDirectory(ctx, &models.DirScanDirectory{
+		Path:                "/data/batch",
+		Enabled:             true,
+		TargetInstanceID:    instance.ID,
+		ScanIntervalMinutes: 60,
+	})
+	require.NoError(t, err)
+
+	baseTime := time.Date(2026, time.July, 1, 12, 0, 0, 0, time.UTC)
+
+	batch := make([]*models.DirScanFile, 0, 125)
+	for i := range 125 {
+		batch = append(batch, &models.DirScanFile{
+			DirectoryID:        dir.ID,
+			FilePath:           fmt.Sprintf("/data/batch/file_%03d.mkv", i),
+			FileSize:           int64(1000 + i),
+			FileModTime:        baseTime,
+			FileID:             hardlink.UnixFileID(7, uint64(i+1)).Bytes(),
+			Status:             models.DirScanFileStatusNoMatch,
+			SearchedIndexerIDs: []int{1, 2},
+		})
+	}
+	require.NoError(t, store.UpsertFilesBatch(ctx, batch))
+
+	listed, err := store.ListFiles(ctx, dir.ID, nil, 200, 0)
+	require.NoError(t, err)
+	require.Len(t, listed, 125)
+
+	oldStamp := baseTime.Add(-48 * time.Hour)
+	_, err = db.ExecContext(ctx, `UPDATE dir_scan_files SET last_processed_at = ? WHERE directory_id = ?`, storedTimestamp(db, oldStamp), dir.ID)
+	require.NoError(t, err)
+
+	touchIDs := []int64{listed[0].ID, listed[1].ID}
+	require.NoError(t, store.TouchFilesLastProcessed(ctx, dir.ID, touchIDs))
+
+	afterTouch, err := store.GetFilesByPath(ctx, dir.ID, []string{listed[0].FilePath, listed[1].FilePath, listed[2].FilePath})
+	require.NoError(t, err)
+	byPath := make(map[string]*models.DirScanFile, len(afterTouch))
+	for _, f := range afterTouch {
+		byPath[f.FilePath] = f
+	}
+	require.True(t, byPath[listed[0].FilePath].LastProcessedAt.After(oldStamp))
+	require.True(t, byPath[listed[1].FilePath].LastProcessedAt.After(oldStamp))
+	require.Equal(t, oldStamp.Unix(), byPath[listed[2].FilePath].LastProcessedAt.Unix())
+	require.Equal(t, models.DirScanFileStatusNoMatch, byPath[listed[0].FilePath].Status)
+	require.Equal(t, []int{1, 2}, byPath[listed[0].FilePath].SearchedIndexerIDs)
+
+	collisionBatch := []*models.DirScanFile{
+		{
+			DirectoryID: dir.ID,
+			FilePath:    "/data/batch/renamed_000.mkv",
+			FileSize:    1000,
+			FileModTime: baseTime,
+			FileID:      hardlink.UnixFileID(7, 1).Bytes(),
+			Status:      models.DirScanFileStatusMatched,
+		},
+		{
+			DirectoryID: dir.ID,
+			FilePath:    "/data/batch/file_002.mkv",
+			FileSize:    1001,
+			FileModTime: baseTime,
+			FileID:      hardlink.UnixFileID(7, 2).Bytes(),
+			Status:      models.DirScanFileStatusAlreadySeeding,
+		},
+		{
+			DirectoryID: dir.ID,
+			FilePath:    "/data/batch/dup_in_batch.mkv",
+			FileSize:    10,
+			FileModTime: baseTime,
+			Status:      models.DirScanFileStatusPending,
+		},
+		{
+			DirectoryID: dir.ID,
+			FilePath:    "/data/batch/dup_in_batch.mkv",
+			FileSize:    20,
+			FileModTime: baseTime,
+			Status:      models.DirScanFileStatusNoMatch,
+		},
+	}
+	require.NoError(t, store.UpsertFilesBatch(ctx, collisionBatch))
+
+	finalFiles, err := store.ListFiles(ctx, dir.ID, nil, 200, 0)
+	require.NoError(t, err)
+	require.Len(t, finalFiles, 125)
+
+	finalByPath := make(map[string]*models.DirScanFile, len(finalFiles))
+	for _, f := range finalFiles {
+		finalByPath[f.FilePath] = f
+	}
+	require.NotContains(t, finalByPath, "/data/batch/file_000.mkv")
+	require.NotContains(t, finalByPath, "/data/batch/file_001.mkv")
+	require.Equal(t, models.DirScanFileStatusMatched, finalByPath["/data/batch/renamed_000.mkv"].Status)
+	require.Equal(t, hardlink.UnixFileID(7, 2).Bytes(), finalByPath["/data/batch/file_002.mkv"].FileID)
+	require.Equal(t, models.DirScanFileStatusAlreadySeeding, finalByPath["/data/batch/file_002.mkv"].Status)
+	require.Equal(t, int64(20), finalByPath["/data/batch/dup_in_batch.mkv"].FileSize)
+	require.Equal(t, models.DirScanFileStatusNoMatch, finalByPath["/data/batch/dup_in_batch.mkv"].Status)
 }
