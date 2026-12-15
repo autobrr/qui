@@ -118,6 +118,16 @@ func TestCopyGroupsFileReadFetchesAListWithNoPrintOnce(t *testing.T) {
 	require.Zero(t, rig.fileRequests(t, copyGroupsFileRead, cacheModeHashA), "the fetch stored a print")
 }
 
+func (r *filesCacheRig) localTitle(t *testing.T, svc *Service, folder qbtstub.Torrent) string {
+	t.Helper()
+	torrent := &qbt.Torrent{Hash: folder.Hash, Name: folder.Name}
+	pending := svc.requestLocalReads(t.Context(), r.instanceID, slices.Values([]*qbt.Torrent{torrent}))
+	for done := range pending.fills {
+		<-done
+	}
+	return pending.wait(t.Context()).read(svc.matcher(), r.instanceID, torrent).release.Title
+}
+
 func TestLocalReadDuringRenameDoesNotRememberTheOldTitle(t *testing.T) {
 	t.Parallel()
 	const oldName = "Season 2/Northern.Sky.S02E01.1080p.WEB.H264-GRP.mkv"
@@ -126,20 +136,12 @@ func TestLocalReadDuringRenameDoesNotRememberTheOldTitle(t *testing.T) {
 	rig := newFilesCacheRig(t, folder)
 	rig.stub.StaleFileLists = 1
 	svc := rig.localReadService(t)
-	torrent := &qbt.Torrent{Hash: folder.Hash, Name: folder.Name}
-	title := func() string {
-		pending := svc.requestLocalReads(t.Context(), rig.instanceID, slices.Values([]*qbt.Torrent{torrent}))
-		for done := range pending.fills {
-			<-done
-		}
-		return pending.wait(t.Context()).read(svc.matcher(), rig.instanceID, torrent).release.Title
-	}
 
-	require.Equal(t, "Northern Sky", title())
+	require.Equal(t, "Northern Sky", rig.localTitle(t, svc, folder))
 	require.NoError(t, rig.sm.RenameTorrentFile(t.Context(), rig.instanceID, folder.Hash, oldName, newName, qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
-	require.Empty(t, title(), "an old file list cannot fill the memo during a rename")
-	require.Equal(t, "Southern Sky", title())
-	require.Equal(t, "Southern Sky", title())
+	require.Empty(t, rig.localTitle(t, svc, folder), "an old file list cannot fill the memo during a rename")
+	require.Equal(t, "Southern Sky", rig.localTitle(t, svc, folder))
+	require.Equal(t, "Southern Sky", rig.localTitle(t, svc, folder))
 	require.Equal(t, 3, rig.stub.FileListReads(folder.Hash))
 }
 
@@ -155,12 +157,23 @@ func TestLocalReadAfterUndoingFileAndFolderRenames(t *testing.T) {
 	require.NoError(t, rig.sm.RenameTorrentFile(t.Context(), rig.instanceID, folder.Hash, "B/new.mkv", "B/"+original, actor))
 	require.NoError(t, rig.sm.RenameTorrentFolder(t.Context(), rig.instanceID, folder.Hash, "B", "A", actor))
 
-	torrent := &qbt.Torrent{Hash: folder.Hash, Name: folder.Name}
-	pending := svc.requestLocalReads(t.Context(), rig.instanceID, slices.Values([]*qbt.Torrent{torrent}))
-	for done := range pending.fills {
-		<-done
-	}
-	require.Equal(t, "Northern Sky", pending.wait(t.Context()).read(svc.matcher(), rig.instanceID, torrent).release.Title)
+	require.Equal(t, "Northern Sky", rig.localTitle(t, svc, folder))
+	require.Zero(t, rig.fileRequests(t, copyGroupsFileRead, folder.Hash))
+}
+
+func TestLocalReadAfterConsecutiveNestedFolderMoves(t *testing.T) {
+	t.Parallel()
+	folder := qbtstub.Torrent{Hash: cacheModeHashA, Name: "Season 2", Layout: qbtstub.NoRootFolder}
+	rig := newFilesCacheRig(t, folder)
+	rig.stub.Edit(folder.Hash, func(torrent *qbtstub.Torrent) {
+		torrent.Files = []string{"A/Northern.Sky.S02E01.1080p.WEB.H264-GRP.mkv"}
+	})
+	svc := rig.localReadService(t)
+	actor := qbittorrent.Actor{Kind: qbittorrent.ActorUser}
+	require.NoError(t, rig.sm.RenameTorrentFolder(t.Context(), rig.instanceID, folder.Hash, "A", "A/archive", actor))
+	require.NoError(t, rig.sm.RenameTorrentFolder(t.Context(), rig.instanceID, folder.Hash, "A/archive", "A/other", actor))
+
+	require.Equal(t, "Northern Sky", rig.localTitle(t, svc, folder))
 	require.Zero(t, rig.fileRequests(t, copyGroupsFileRead, folder.Hash))
 }
 

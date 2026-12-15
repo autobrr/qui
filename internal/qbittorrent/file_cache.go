@@ -77,6 +77,9 @@ func (f *filesInvalidations) expectRename(key filesInvalidationKey, rename fileR
 		pending = make(pendingRenames)
 	} else if rename.kind == ChangeRenameFolder {
 		move := func(name string) string {
+			if name == oldPath {
+				return newPath
+			}
 			if child, ok := strings.CutPrefix(name, oldPath+"/"); ok {
 				return newPath + "/" + child
 			}

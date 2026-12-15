@@ -116,6 +116,20 @@ func TestFolderMoveStillWaitsForItsFileRename(t *testing.T) {
 	require.Equal(t, rig.client.files[longHash], rig.fm.cached[longHash])
 }
 
+func TestNestedFolderMovesSkipBothEarlierPaths(t *testing.T) {
+	t.Parallel()
+	rig := newFilesModeRig(longHash)
+	hash := testHash(longHash)
+	rig.sm.NoteFileRename(t.Context(), 1, hash, ChangeRenameFolder, "A", "A/archive")
+	rig.sm.NoteFileRename(t.Context(), 1, hash, ChangeRenameFolder, "A/archive", "A/other")
+	read := FileListRead{Freshness: FilesUntilChanged()}
+	for _, name := range []string{"A/old.mkv", "A/archive/old.mkv", "A/other/old.mkv"} {
+		rig.client.files[longHash] = qbt.TorrentFiles{{Name: name}, {Name: "A/other/moved.mkv"}}
+		require.Equal(t, rig.client.files[longHash], rig.read(t, read, longHash)[longHash])
+	}
+	require.Equal(t, rig.client.files[longHash], rig.fm.cached[longHash])
+}
+
 func TestSlowRenameDoesNotExpireBeforeTheNewPathAppears(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
