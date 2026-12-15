@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -19,6 +20,7 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/runhistory"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -195,8 +197,6 @@ func TestCrossSeed_DivertsSeasonPackToAssembly(t *testing.T) {
 }
 
 func TestSelectedHashDoesNotDivertAFailedAddToAssembly(t *testing.T) {
-	t.Parallel()
-
 	instance := &models.Instance{ID: 1, Name: "main", IsActive: true}
 	chosen := qbt.Torrent{Hash: fakeHash(cooldownEpisode), Name: cooldownEpisode, Progress: 1, Size: 1 << 20, SavePath: t.TempDir()}
 	held := newFakeSyncManager(instance, []qbt.Torrent{chosen}, map[string]qbt.TorrentFiles{
@@ -222,8 +222,15 @@ func TestSelectedHashDoesNotDivertAFailedAddToAssembly(t *testing.T) {
 		TargetInstanceIDs: []int{instance.ID},
 		ManualTargetHash:  chosen.Hash,
 	}
-	direct, err := svc.CrossSeed(t.Context(), &req)
-	require.NoError(t, err)
+	var direct *CrossSeedResponse
+	selection := logbudget.CountWhere(t, func(line string) bool {
+		return strings.Contains(line, `"manualTargetHash":"`+chosen.Hash+`"`)
+	}, func() {
+		var err error
+		direct, err = svc.CrossSeed(t.Context(), &req)
+		require.NoError(t, err)
+	})
+	require.NotEmpty(t, selection, "a failed manual add identifies the chosen target in the log")
 	require.False(t, direct.Success)
 	require.Len(t, direct.Results, 1)
 	require.Equal(t, runresult.Error, direct.Results[0].Status)
@@ -232,9 +239,11 @@ func TestSelectedHashDoesNotDivertAFailedAddToAssembly(t *testing.T) {
 	require.Empty(t, packs.Requests())
 
 	req.ManualTargetHash = ""
-	auto, err := svc.CrossSeed(t.Context(), &req)
-	require.NoError(t, err)
-	require.True(t, auto.Success)
+	logbudget.AssertSilent(t, func() {
+		auto, err := svc.CrossSeed(t.Context(), &req)
+		require.NoError(t, err)
+		require.True(t, auto.Success)
+	}, "manualTargetHash")
 	require.Len(t, packs.Requests(), 1)
 }
 

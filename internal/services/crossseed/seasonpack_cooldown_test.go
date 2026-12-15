@@ -18,6 +18,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -230,6 +231,27 @@ func TestRSS_AfterADriftedPackOnlyTheSameReleaseWaits(t *testing.T) {
 			require.Equal(t, 1, out.skipped, "the run counts the waiting pack as skipped")
 		})
 	}
+}
+
+func TestRSS_WarnsAndRetriesWhenSavingThePackCooldownFails(t *testing.T) {
+	r := newCooldownRig(t)
+	pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+	_, err := r.db.ExecContext(t.Context(), `CREATE TRIGGER refuse_cooldown BEFORE INSERT ON cross_seed_season_pack_cooldowns
+		BEGIN SELECT RAISE(ABORT, 'cooldown write refused'); END`)
+	require.NoError(t, err)
+
+	attempt := func() logbudget.Lines {
+		return logbudget.CountWhere(t, func(line string) bool {
+			return strings.Contains(line, `"level":"warn"`) && strings.Contains(line, cooldownPack) && strings.Contains(line, `"reason":"drifted"`)
+		}, func() { r.rss(t, cooldownPack, pack, "") })
+	}
+	require.NotEmpty(t, attempt(), "the warning identifies the pack and the failed assembly")
+
+	_, err = r.db.ExecContext(t.Context(), "DROP TRIGGER refuse_cooldown")
+	require.NoError(t, err)
+	require.Empty(t, attempt(), "saving the cooldown on retry clears the warning")
+	require.Equal(t, 2, r.tries())
+	requireWaitedOut(t, r.rss(t, cooldownPack, pack, ""), cooldownPack)
 }
 
 func TestRSS_AReleaseCooldownTracksTheMostEpisodesOnOneInstance(t *testing.T) {
