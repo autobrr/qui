@@ -3,8 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { StrictMode, type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+
+const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+vi.mock("sonner", () => ({ toast: toasts }))
 
 const activation = vi.hoisted(() => ({
   reset: vi.fn(),
@@ -42,7 +46,12 @@ vi.mock("react-i18next", () => ({
 import { LicenseManager } from "@/components/themes/LicenseManager"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
+function StrictWrapper({ children }: { children: ReactNode }) {
+  return <StrictMode><TooltipProvider>{children}</TooltipProvider></StrictMode>
+}
+
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   vi.clearAllMocks()
   activation.isPending = false
@@ -160,5 +169,47 @@ describe("LicenseManager", () => {
     render(<LicenseManager />, { wrapper: TooltipProvider })
 
     expect(screen.getByText(`themes.license.details.productStatusAndAdded ${labelKey}`)).not.toBeNull()
+  })
+
+  describe("return from the checkout page", () => {
+    it("opens the Add License dialog once after a payment, and clears the checkout", () => {
+      vi.useFakeTimers()
+      const onCheckoutConsumed = vi.fn()
+      render(<LicenseManager checkoutStatus="success" checkoutPaymentStatus="Succeeded" onCheckoutConsumed={onCheckoutConsumed} />, { wrapper: StrictWrapper })
+
+      expect(screen.queryByText("themes.license.addDialog.title")).toBeNull()
+      act(() => vi.runAllTimers())
+
+      expect(screen.getByText("themes.license.addDialog.title")).not.toBeNull()
+      expect(toasts.success.mock.calls).toEqual([["themes.license.toasts.paymentCompleted"]])
+      expect(onCheckoutConsumed).toHaveBeenCalledOnce()
+    })
+
+    it.each([
+      ["failed", "error", "themes.license.toasts.paymentNotCompleted"],
+      [undefined, "success", "themes.license.toasts.returnedFromCheckout"],
+    ] as const)("keeps the dialog closed for the payment status %s", (status, kind, message) => {
+      vi.useFakeTimers()
+      const onCheckoutConsumed = vi.fn()
+      render(<LicenseManager checkoutStatus="success" checkoutPaymentStatus={status} onCheckoutConsumed={onCheckoutConsumed} />, { wrapper: StrictWrapper })
+
+      act(() => vi.runAllTimers())
+
+      expect(screen.queryByText("themes.license.addDialog.title")).toBeNull()
+      expect(toasts[kind].mock.calls).toEqual([[message]])
+      expect(onCheckoutConsumed).toHaveBeenCalledOnce()
+    })
+
+    it("does nothing when the page closes before the answer", () => {
+      vi.useFakeTimers()
+      const onCheckoutConsumed = vi.fn()
+      const { unmount } = render(<LicenseManager checkoutStatus="success" checkoutPaymentStatus="succeeded" onCheckoutConsumed={onCheckoutConsumed} />, { wrapper: TooltipProvider })
+
+      unmount()
+      vi.runAllTimers()
+
+      expect(toasts.success).not.toHaveBeenCalled()
+      expect(onCheckoutConsumed).not.toHaveBeenCalled()
+    })
   })
 })
