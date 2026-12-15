@@ -6,7 +6,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
-import { afterEach, beforeAll, describe, expect, it } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 
 import { _resetProblemReportDraftForTests, updateProblemReportDraft } from "@/components/problem-reports/draft"
 import { closeProblemReport, openProblemReport } from "@/components/problem-reports/open"
@@ -15,6 +15,7 @@ import { searchSubject } from "@/components/problem-reports/search-subject"
 import { SystemNoticeDetail } from "@/components/ui/SystemNotice"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
+import { _resetClientSettingsForTests, applyServerSettings, markClientSettingsUnavailable, seedAndMarkReady } from "@/lib/client-settings"
 import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
 import type { CrossSeedSearchDecisionTrace, ProblemReportFacts, ProblemReportPayload, SystemNotice } from "@/types"
@@ -129,9 +130,12 @@ beforeAll(() => {
   Element.prototype.releasePointerCapture = () => {}
 })
 
+beforeEach(markClientSettingsUnavailable)
+
 afterEach(() => {
   act(() => closeProblemReport())
   localStorage.clear()
+  _resetClientSettingsForTests()
   _resetProblemReportDraftForTests()
 })
 
@@ -220,6 +224,34 @@ describe("Report this on a System notice", () => {
 })
 
 describe("Report this search", () => {
+  it("waits for the saved incognito setting before showing or sending search details", async () => {
+    _resetClientSettingsForTests()
+    const newerRelease = { version: "v1.3.0", url: "https://github.com/autobrr/qui/releases/tag/v1.3.0" }
+    const { reports } = serve({ ...searchFacts, qui: { ...searchFacts.qui, newerRelease } })
+    mount()
+    openSearchReport()
+
+    const submit = await screen.findByRole("button", { name: "Send anyway" })
+    const text = screen.getByRole("textbox")
+    fireEvent.change(text, { target: { value: "No match" } })
+    expect(submit.hasAttribute("disabled")).toBe(true)
+    expect(screen.getByRole("button", { name: "Preview" }).hasAttribute("disabled")).toBe(true)
+    expect(screen.queryByRole("checkbox")).toBeNull()
+    expect(screen.queryByText(/Example\.Show/)).toBeNull()
+    fireEvent.keyDown(text, { key: "Enter", ctrlKey: true })
+
+    act(() => {
+      const settings = { "qui-incognito-mode": "true" }
+      applyServerSettings(settings)
+      seedAndMarkReady(settings)
+    })
+    expect(screen.getByRole("checkbox", { name: "Search details" }).getAttribute("aria-checked")).toBe("false")
+    fireEvent.click(submit)
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).not.toHaveProperty("search")
+  })
+
   it("starts with identifying details off in incognito, including when a draft used Everything recent", async () => {
     localStorage.setItem("qui-incognito-mode", "true")
     const { reports } = serve(searchFacts)

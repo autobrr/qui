@@ -20,7 +20,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { api } from "@/lib/api"
 import { captureBrowserErrors } from "@/lib/browser-errors"
-import { _resetClientSettingsForTests, parseJsonNumber, readClientSetting, writeClientSetting } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, markClientSettingsUnavailable, parseJsonNumber, readClientSetting, writeClientSetting } from "@/lib/client-settings"
 import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
 import { stubPhone } from "@/test/stubPhone"
@@ -147,6 +147,7 @@ function serveSend(answers: Response[] = []) {
 }
 
 function mount() {
+  markClientSettingsUnavailable()
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
   render(
     <QueryClientProvider client={queryClient}>
@@ -409,6 +410,7 @@ describe("ProblemReportDialog", () => {
     pickLogScope("Warnings and errors")
     fireEvent.click(screen.getByRole("button", { name: "Preview" }))
     expect(screen.getByRole("dialog", { name: "Report preview" }).textContent).toContain("The list stays empty")
+    expect(screen.getByText(/Logs may contain/)).not.toBeNull()
     expect(screen.queryByText(/request timed out|DBG sync/)).toBeNull()
     expect(screen.getByText("WRN disk almost full")).not.toBeNull()
     expect(screen.getByText("5% free")).not.toBeNull()
@@ -424,6 +426,16 @@ describe("ProblemReportDialog", () => {
     expect(reports[0].failedRequests).toEqual([])
     expect(reports[0].notices).toHaveLength(1)
     expect(reports[0].logs.lines).toEqual(baseFacts.logs.warnings)
+  })
+
+  it("includes the dates when server logs cover more than one day", async () => {
+    localStorage.setItem("qui-datetime-preferences", JSON.stringify({ timezone: "UTC" }))
+    const all = ["2026-11-12T09:15:00Z", "2026-11-19T09:15:00Z"].map(time => JSON.stringify({ time }))
+    serve({ ...baseFacts, logs: { all, warnings: [] } })
+    mount()
+
+    await openDialog()
+    expect(screen.getByText(/2 lines/).textContent).toContain("2026-11-12 09:15 – 2026-11-19 09:15")
   })
 
   it.each([
@@ -592,6 +604,27 @@ describe("ProblemReportDialog", () => {
 
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Could not send the report: Problem reports are off in the qui config."))
     expect(reports).toHaveLength(2)
+    expect(reports[1].submissionId).toBe(reports[0].submissionId)
+  })
+
+  it("keeps the submission id when the log buffer fills before a retry", async () => {
+    serve({ ...baseFacts, logs: { all: [], warnings: [] } })
+    const { reports } = serveSend([HttpResponse.json({ error: "unavailable" }, { status: 502 })])
+    mount()
+
+    const { textField, sendButton } = await openDialog()
+    fireEvent.change(textField, { target: { value: "Torrents vanish" } })
+    fireEvent.click(sendButton())
+    await screen.findByRole("alert")
+    expect(reports[0].logs).toEqual({ scope: "none", lines: [] })
+    act(() => closeProblemReport())
+    serve()
+    await openDialog()
+    await screen.findByRole("checkbox", { name: "Server logs" })
+    fireEvent.click(sendButton())
+
+    await waitFor(() => expect(reports).toHaveLength(2))
+    expect(reports[1].logs).toEqual({ scope: "all", lines: baseFacts.logs.all })
     expect(reports[1].submissionId).toBe(reports[0].submissionId)
   })
 

@@ -43,6 +43,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { api, APIError } from "@/lib/api"
 import { withV } from "@/lib/build-info"
+import { useClientSettingsSettled } from "@/lib/client-settings"
 import { failedRequests } from "@/lib/failed-requests"
 import { useIncognitoMode } from "@/lib/incognito"
 import { cn } from "@/lib/utils"
@@ -142,6 +143,7 @@ function ProblemReportComposerDialog({ open, subject, recentErrors, view, wide }
   const { text, logScope, attempt } = useProblemReportDraft()
   const [browser] = useState(browserFacts)
   const [failed] = useState(failedRequests)
+  const settingsSettled = useClientSettingsSettled()
   const [incognito] = useIncognitoMode()
   const error = subject.startedFrom === "menu" ? subject.error : undefined
   const recent = incognito ? undefined : recentErrors
@@ -180,8 +182,8 @@ function ProblemReportComposerDialog({ open, subject, recentErrors, view, wide }
   const infoSaysOff = useQuery({ ...applicationInfoQuery, enabled: false }).data?.problemReports === false
   const reportsOff = infoSaysOff || [sendMutation.error, factsQuery.error, senderControls.signIn.phase === "failed" ? senderControls.signIn.error : null].some(isReportsOff)
   const facts = factsQuery.data
-  const selection = useReportSelection(incognito, logScope, facts)
-  const ready = !!facts && !sending && image.state.phase !== "reading"
+  const selection = useReportSelection(settingsSettled && incognito, logScope, facts)
+  const ready = settingsSettled && !!facts && !sending && image.state.phase !== "reading"
   const canSend = ready && text.trim() !== "" && !reportsOff
   const send = () => {
     if (!canSend) return
@@ -208,7 +210,7 @@ function ProblemReportComposerDialog({ open, subject, recentErrors, view, wide }
       instances: facts.instances,
       browser: { ...browser, ...errors },
       failedRequests: excludeFailed ? [] : [...failed],
-      logs: { scope, lines: scope === "none" ? [] : facts.logs[scope] },
+      logs: !selection.hasLogs || scope === "none" ? { scope: "none", lines: [] } : { scope, lines: facts.logs[scope] },
     }
     sendMutation.mutate({ report, sender: shownSender, image: image.image, sent: sentAttempt }, { onSuccess: closeProblemReport })
   }
@@ -225,7 +227,7 @@ function ProblemReportComposerDialog({ open, subject, recentErrors, view, wide }
       {facts?.qui.newerRelease && <NewerRelease running={facts.qui.version} newer={facts.qui.newerRelease} />}
     </>
   )
-  const details = facts ? (
+  const details = !settingsSettled || factsQuery.isPending ? <FactsPlaceholder rows={3} /> : facts && (
     <ReportDetails
       key={incognito ? "incognito" : "normal"}
       facts={facts}
@@ -237,7 +239,7 @@ function ProblemReportComposerDialog({ open, subject, recentErrors, view, wide }
       sending={sending}
       preview={preview}
     />
-  ) : factsQuery.isPending && <FactsPlaceholder rows={3} />
+  )
   const sender = <SenderMenu controls={senderControls} disabled={sending} />
   const sendingLabel = !sendMutation.variables?.image ? t("problemReports.sending") : uploaded < 1 ? t("problemReports.sendingPercent", { percent: Math.floor(uploaded * 100) }) : t("problemReports.sendingWithImage")
   const footer = (
@@ -308,7 +310,7 @@ function ProblemReportComposerDialog({ open, subject, recentErrors, view, wide }
           className={cn("-mx-4 -mb-4 border-t border-border/60 outline-none sm:-mx-6", wide && "grid max-h-[min(30rem,65dvh)] min-h-0 grid-cols-[1.05fr_1fr] overflow-hidden")}
         >
           <div className={cn("flex min-w-0 flex-col gap-3 p-4 sm:p-5", wide && "min-h-0 overflow-y-auto")}>
-            <SubjectBlock subject={subject} incognito={incognito} />
+            {settingsSettled && <SubjectBlock subject={subject} incognito={incognito} />}
             <div className="flex flex-1 flex-col gap-1.5">
               <label htmlFor={textId} className="text-13 font-semibold">{t("problemReports.whatHappened")}</label>
               <Textarea

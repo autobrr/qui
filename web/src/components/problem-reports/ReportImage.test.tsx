@@ -16,7 +16,7 @@ import { useReportImage } from "@/components/problem-reports/report-image"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { api, APIError } from "@/lib/api"
-import { _resetClientSettingsForTests } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, markClientSettingsUnavailable } from "@/lib/client-settings"
 import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
 import type { ProblemReportFacts, ProblemReportSender } from "@/types"
@@ -60,6 +60,7 @@ function serve(sender: ProblemReportSender) {
 }
 
 async function openDialog(sender: string) {
+  markClientSettingsUnavailable()
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
   render(
     <QueryClientProvider client={queryClient}>

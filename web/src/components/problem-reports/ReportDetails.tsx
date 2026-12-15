@@ -14,6 +14,7 @@ import { CopyButton } from "@/components/ui/copy-button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { withV } from "@/lib/build-info"
+import { formatDate, isSameDay } from "@/lib/dateTimeUtils"
 import type { FailedRequest } from "@/lib/failed-requests"
 import { cn } from "@/lib/utils"
 import type {
@@ -64,11 +65,18 @@ function systemSummary(facts: ProblemReportFacts, browser: ProblemReportBrowserF
 
 export const ReportDetails = memo(function ReportDetails({ facts, subject, browser, failed, recent, selection, sending, preview }: DetailsProps) {
   const { t } = useTranslation("common")
-  const { formatClockTime, formatISOTimestamp } = useDateTimeFormatters()
+  const { formatClockTime, formatISOTimestamp, preferences } = useDateTimeFormatters()
   const coverage = (count: string, start?: string, end?: string) => {
-    if (!start || !end || !Number.isFinite(Date.parse(start)) || !Number.isFinite(Date.parse(end))) return count
-    const first = formatClockTime(new Date(start))
-    const last = formatClockTime(new Date(end))
+    if (!start || !end) return count
+    const from = new Date(start)
+    const to = new Date(end)
+    if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime())) return count
+    if (!isSameDay(from, to, preferences.timezone)) {
+      const absolute = preferences.dateFormat === "relative" ? { ...preferences, dateFormat: "iso" as const } : preferences
+      return `${count} · ${formatDate(from, absolute)} – ${formatDate(to, absolute)}`
+    }
+    const first = formatClockTime(from)
+    const last = formatClockTime(to)
     return `${count} · ${first === last ? first : first + " – " + last}`
   }
 
@@ -145,9 +153,13 @@ export const ReportDetails = memo(function ReportDetails({ facts, subject, brows
 
   const system = t("problemReports.systemBrowser")
   const selected = parts.filter(part => selection.kept(part.key))
+  const overlap = selection.kept("logs") && lines.length > 0 && selected.length < parts.length && (
+    <p className="pt-2 text-xs text-muted-foreground">{t("problemReports.overlap")}</p>
+  )
   if (preview) {
     return (
       <>
+        {overlap}
         <section>
           <h3 className="mb-1 font-semibold">{system}</h3>
           <SystemFacts facts={facts} browser={browser} />
@@ -191,9 +203,7 @@ export const ReportDetails = memo(function ReportDetails({ facts, subject, brows
           </DetailRow>
         ))}
       </div>
-      {selection.kept("logs") && lines.length > 0 && selected.length < parts.length && (
-        <p className="pt-2 text-xs text-muted-foreground">{t("problemReports.overlap")}</p>
-      )}
+      {overlap}
     </>
   )
 })

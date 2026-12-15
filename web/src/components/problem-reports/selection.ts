@@ -46,7 +46,7 @@ export function useReportSelection(incognito: boolean, logScope: ProblemReportLo
   return useMemo(() => {
     const reviewScope = logScope === "none" ? state.lastFilter : logScope
     const kept = (key: ReportOption) => {
-      if (key === "logs" && (!hasLogs || logScope === "none")) return false
+      if (key === "logs" && logScope === "none") return false
       return state.selected[key] ?? state.includeByDefault
     }
     const setScope = (scope: string) => {
