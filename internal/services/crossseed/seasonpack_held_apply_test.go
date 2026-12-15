@@ -98,7 +98,7 @@ func packLibraryOnDisk(t *testing.T, root string, torrents []qbt.Torrent) *heldL
 		torrents[i].SavePath = media
 		torrents[i].ContentPath = filepath.Join(media, file)
 		require.NoError(t, os.WriteFile(torrents[i].ContentPath, nil, 0o600))
-		files[torrents[i].Hash] = qbt.TorrentFiles{{Name: file, Size: packLocalFileSize}}
+		files[torrents[i].Hash] = qbt.TorrentFiles{{Name: file, Size: torrents[i].Size}}
 	}
 	return serveHeldLibrary(t, torrents, files)
 }

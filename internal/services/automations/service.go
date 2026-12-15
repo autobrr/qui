@@ -1024,7 +1024,7 @@ func (c *previewConfig) normalize() {
 	}
 }
 
-func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance *models.Instance, torrents []*qbt.Torrent, needs RuleNeeds, trackers qbittorrent.TrackerLookup) (*EvalContext, *HardlinkIndex, error) {
+func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance *models.Instance, torrents []*qbt.Torrent, needs RuleNeeds, trackers qbittorrent.TrackerLookup, claimed ...*qbt.Torrent) (*EvalContext, *HardlinkIndex, error) {
 	evalCtx := &EvalContext{ReleaseParser: s.releaseParser, trackers: trackers}
 	if instance != nil {
 		evalCtx.instanceKey = instance.SelectionKey
@@ -1081,11 +1081,8 @@ func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance
 		}
 	}
 
-	if needs.SeasonPack {
-		evalCtx.SeasonPackSet = buildSeasonPackSet(s.releaseParser, torrents)
-	}
-	if needs.SeasonPackAnyInstance {
-		evalCtx.SeasonPackSetAnyInstance = s.buildAnyInstanceSeasonPackSet(ctx)
+	if needs.SeasonPack || needs.SeasonPackAnyInstance {
+		evalCtx.seasonPacks, evalCtx.seasonPacksAnyInstance = s.buildSeasonPackStatuses(ctx, instanceID, torrents, needs, claimed...)
 	}
 
 	if needs.TrackerNames && s.trackerCustomizationStore != nil {
@@ -1105,15 +1102,16 @@ func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance
 	return evalCtx, hardlinkIndex, nil
 }
 
-func (s *Service) previewEvalContext(ctx context.Context, instanceID int, rule *models.Automation, torrents []*qbt.Torrent, scope *ruleScope) (*EvalContext, *HardlinkIndex, *models.Instance, error) {
+func (s *Service) previewEvalContext(ctx context.Context, instanceID int, rule *models.Automation, torrents, claimed []*qbt.Torrent, scope *ruleScope) (*EvalContext, *HardlinkIndex, *models.Instance, error) {
 	instance, err := s.instanceStore.Get(ctx, instanceID)
 	if err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Msg("automations: failed to get instance for preview, proceeding without instance context")
 	}
-	evalCtx, hardlinkIndex, err := s.buildEvalContext(ctx, instanceID, instance, torrents, previewNeeds(rule), scope.trackers)
+	evalCtx, hardlinkIndex, err := s.buildEvalContext(ctx, instanceID, instance, torrents, previewNeeds(rule), scope.trackers, claimed...)
 	if err != nil {
 		return nil, nil, instance, err
 	}
+	scope.evalCtx = evalCtx
 	askRuleFacts([]*models.Automation{rule}, torrents, evalCtx, scope)
 	return evalCtx, hardlinkIndex, instance, nil
 }
@@ -1134,7 +1132,7 @@ func (s *Service) PreviewDeleteRule(ctx context.Context, instanceID int, rule *m
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
 	}
-	torrents = s.leaveOutClaimed(instanceID, torrents)
+	torrents, claimed := s.splitClaimed(instanceID, torrents)
 	if skip, ok := s.ruleSkipOnInstance(ctx, instanceID, rule); ok {
 		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &skip}, nil
 	}
@@ -1147,7 +1145,7 @@ func (s *Service) PreviewDeleteRule(ctx context.Context, instanceID int, rule *m
 	cfg.normalize()
 
 	scope := newRuleScope([]*models.Automation{rule}, nil, trackers)
-	evalCtx, hardlinkIndex, instance, err := s.previewEvalContext(ctx, instanceID, rule, torrents, scope)
+	evalCtx, hardlinkIndex, instance, err := s.previewEvalContext(ctx, instanceID, rule, torrents, claimed, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -1383,7 +1381,7 @@ func (s *Service) previewPlanPart(ctx context.Context, instanceID int, rule *mod
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
 	}
-	torrents = s.leaveOutClaimed(instanceID, torrents)
+	torrents, claimed := s.splitClaimed(instanceID, torrents)
 	if skip, ok := s.ruleSkipOnInstance(ctx, instanceID, rule); ok {
 		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &skip}, nil
 	}
@@ -1396,7 +1394,7 @@ func (s *Service) previewPlanPart(ctx context.Context, instanceID int, rule *mod
 	cfg.normalize()
 
 	scope := newRuleScope([]*models.Automation{rule}, nil, trackers)
-	evalCtx, _, instance, err := s.previewEvalContext(ctx, instanceID, rule, torrents, scope)
+	evalCtx, _, instance, err := s.previewEvalContext(ctx, instanceID, rule, torrents, claimed, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -1711,7 +1709,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 	if len(scheduled.rules) > 0 {
 		s.settleOwedBlocks(ctx, instanceID, torrents)
 	}
-	torrents = s.leaveOutClaimed(instanceID, torrents)
+	torrents, claimed := s.splitClaimed(instanceID, torrents)
 
 	eligibleRules, skipped := s.skipRulesThatCannotRun(ctx, instanceID, eligibleRules, now)
 	skipActivities := s.recordRuleSkips(ctx, instanceID, skipped, force, dryRun)
@@ -1749,7 +1747,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		return nil, err
 	}
 
-	evalCtx, hardlinkIndex, err := s.buildEvalContext(ctx, instanceID, instance, torrents, needs, trackers)
+	evalCtx, hardlinkIndex, err := s.buildEvalContext(ctx, instanceID, instance, torrents, needs, trackers, claimed...)
 	if err != nil {
 		s.notifyAutomationFailure(ctx, instanceID, err)
 		return nil, err
@@ -1784,6 +1782,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		skipWindow = s.skipWindow(instanceID, now)
 	}
 	scope := newRuleScope(eligibleRules, skipWindow, trackers)
+	scope.evalCtx = evalCtx
 	scope.scheduled = scheduled
 
 	askRuleFacts(eligibleRules, torrents, evalCtx, scope)

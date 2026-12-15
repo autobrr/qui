@@ -136,7 +136,7 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	if err != nil {
 		return nil, fmt.Errorf("%w: invalid torrent: %w", ErrInvalidRequest, err)
 	}
-	packRelease := s.matcher().parseSeasonPackName(meta.Name)
+	packRelease := s.readSeason(meta.Name, meta.Files).seasonPack()
 	if !isTVSeasonPack(packRelease) {
 		return nil, fmt.Errorf("%w: upload is not a season pack", ErrInvalidRequest)
 	}

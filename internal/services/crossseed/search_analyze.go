@@ -139,9 +139,11 @@ func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID i
 		return nil, fmt.Errorf("failed to get torrent files: %w", err)
 	}
 
-	sourceRelease := s.releaseCache.Parse(sourceTorrent.Name)
-	contentDetectionRelease, _ := s.selectContentDetectionRelease(sourceTorrent.Name, sourceRelease, sourceFiles)
-
+	source := s.readSeason(sourceTorrent.Name, sourceFiles)
+	contentDetectionRelease := source.release
+	if source.season == nil {
+		contentDetectionRelease, _ = s.selectContentDetectionRelease(sourceTorrent.Name, source.release, sourceFiles)
+	}
 	contentInfo := s.applyCategoryMappingRule(ctx, sourceTorrent, DetermineContentTypeWithFiles(contentDetectionRelease, sourceFiles))
 
 	isDiscLayout, discMarker := isDiscLayoutTorrent(sourceFiles)

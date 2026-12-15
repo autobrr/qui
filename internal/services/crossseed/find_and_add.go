@@ -211,6 +211,7 @@ func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossS
 		Success: false,
 		Results: make([]InstanceCrossSeedResult, 0),
 		TorrentInfo: &TorrentInfo{
+			season:     sourceView.season,
 			Name:       meta.Name,
 			Hash:       torrentHash.String(),
 			DiscLayout: isDiscLayout,
@@ -1050,7 +1051,7 @@ func (s *Service) selectBestCandidateAddPlan(
 			req.SearchDecision.SourceHash.Is(torrent.Hash) {
 			candidateRead, _ = s.readSearchSource(ctx, torrent, files)
 		} else {
-			candidateRead = s.matcher().readName(torrent.Name)
+			candidateRead = s.readSeason(torrent.Name, files)
 		}
 		candidateRelease := candidateRead.release
 

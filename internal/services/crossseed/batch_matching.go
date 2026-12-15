@@ -23,6 +23,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/releases"
 )
 
 type CrossMatchNeeds struct {
@@ -811,8 +812,7 @@ func (s *Service) indexView(idx *matchIndex, view *qbittorrent.CrossInstanceTorr
 	read := reads.read(s.matcher(), view.InstanceID, view.Torrent)
 	candidate := &releaseCandidate{candidateEntry: entry, read: read}
 	date := releaseDate(read.release)
-	_, episodeFile := videoExtensions[strings.ToLower(path.Ext(view.Name))]
-	episodeFile = episodeFile && read.release.Series > 0 && read.release.Episode > 0
+	episodeFile := read.release.Series > 0 && read.release.Episode > 0 && releases.IsVideoExtension(strings.ToLower(path.Ext(view.Name)))
 	for _, title := range s.matcher().titleKeys(read) {
 		key := titleEpisodeKey{title: title, episode: read.release.Episode, date: date}
 		idx.byTitleKey[key] = append(idx.byTitleKey[key], candidate)

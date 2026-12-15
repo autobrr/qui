@@ -956,7 +956,7 @@ func (s *Service) refreshSearchQueue(ctx context.Context, state *searchRunState)
 				log.Warn().Err(allErr).Int("instanceID", state.opts.InstanceID).Str("kind", string(state.opts.Kind)).Msg("Failed to list all torrents for ensemble pack suppression; using run-scoped list")
 			}
 		}
-		if virtual := s.buildEnsembleSeasonCandidates(state.opts.InstanceID, deduplicated, packSource, copyAddedOn); len(virtual) > 0 {
+		if virtual := s.buildEnsembleSeasonCandidates(ctx, state.opts.InstanceID, deduplicated, packSource, copyAddedOn); len(virtual) > 0 {
 			queue := make([]*qbt.Torrent, 0, len(searchable)+len(virtual))
 			queue = append(queue, searchable...)
 			queue = append(queue, virtual...)
