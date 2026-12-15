@@ -109,21 +109,39 @@ func (o *Owner) PendingSync(dueWithin time.Duration) <-chan struct{} {
 	return nil
 }
 
-func (o *Owner) Close() {
+func (o *Owner) Stop() {
 	o.mu.Lock()
+	defer o.mu.Unlock()
 	o.stop()
-	stream := o.stream
-	if o.due != nil && o.due.syncRun != o.next && o.due.timer.Stop() {
-		close(o.due.done)
+	if o.due != nil {
+		o.due.timer.Stop()
+		if o.due.syncRun != o.next {
+			close(o.due.done)
+		}
 		o.due = nil
 	}
+	if o.next != nil {
+		o.next.err = context.Canceled
+		close(o.next.done)
+		o.next, o.nextCtx = nil, nil
+	}
+}
+
+func (o *Owner) Wait() {
+	o.mu.Lock()
+	stream, running := o.stream, o.running
 	o.mu.Unlock()
 	if stream != nil {
 		<-stream.done
 	}
-	for next := o.nextSync(); next != nil; next = o.nextSync() {
-		<-next
+	if running != nil {
+		<-running.done
 	}
+}
+
+func (o *Owner) Close() {
+	o.Stop()
+	o.Wait()
 }
 
 func (o *Owner) RefreshStale() {

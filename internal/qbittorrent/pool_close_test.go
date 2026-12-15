@@ -27,10 +27,8 @@ type closeRig struct {
 	release chan struct{}
 }
 
-func newCloseRig(t *testing.T) *closeRig {
-	t.Helper()
-	r := &closeRig{}
-	api := newInProcessQbtClient(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+func (r *closeRig) api() *qbt.Client {
+	return newInProcessQbtClient(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		switch req.URL.Path {
 		case "/api/v2/sync/maindata":
 			r.syncs.Add(1)
@@ -46,6 +44,12 @@ func newCloseRig(t *testing.T) *closeRig {
 			http.NotFound(w, req)
 		}
 	}))
+}
+
+func newCloseRig(t *testing.T) *closeRig {
+	t.Helper()
+	r := &closeRig{}
+	api := r.api()
 	pool, err := NewClientPool(nil, nil, time.Minute)
 	require.NoError(t, err)
 	r.pool, r.sm = pool, NewSyncManager(pool, nil)
@@ -77,6 +81,58 @@ func TestClosingThePoolCancelsTheSyncsThatWait(t *testing.T) {
 		synctest.Wait()
 
 		require.Zero(t, r.syncs.Load(), "a sync ran after the pool closed")
+	})
+}
+
+func TestRemovingAClientDuringASync(t *testing.T) {
+	r := &closeRig{}
+	api := r.api()
+	owner := syncowner.New(api, qbt.DefaultSyncOptions())
+	synctest.Test(t, func(t *testing.T) {
+		pool, err := NewClientPool(nil, nil, time.Minute)
+		require.NoError(t, err)
+		pool.mu.Lock()
+		pool.clients[1] = &Client{api: api, syncManager: owner}
+		pool.mu.Unlock()
+		r.holdSyncs(true)
+		running := make(chan error, 1)
+		go func() { running <- owner.Sync(t.Context()) }()
+		<-r.started
+		owner.SyncAfterAdd()
+		queued := make(chan error, 1)
+		go func() { queued <- owner.SyncNext(t.Context()) }()
+		synctest.Wait()
+
+		removed := make(chan struct{})
+		go func() {
+			pool.RemoveClient(1)
+			close(removed)
+		}()
+		synctest.Wait()
+		select {
+		case <-removed:
+		default:
+			close(r.release)
+			<-removed
+			require.NoError(t, pool.Close())
+			t.Fatal("removal waited for the sync that triggered it")
+		}
+		require.ErrorIs(t, owner.Sync(t.Context()), context.Canceled)
+		require.ErrorIs(t, <-queued, context.Canceled)
+
+		closed := make(chan error, 1)
+		go func() { closed <- pool.Close() }()
+		synctest.Wait()
+		select {
+		case <-closed:
+			close(r.release)
+			t.Fatal("the pool closed before the removed client's sync finished")
+		default:
+		}
+		close(r.release)
+		require.NoError(t, <-running)
+		require.NoError(t, <-closed)
+		require.EqualValues(t, 1, r.syncs.Load())
 	})
 }
 

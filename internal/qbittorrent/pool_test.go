@@ -537,6 +537,7 @@ func TestClientPoolStreamAndPollTogether(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("removed client kept its stream open")
 	}
+	live.SyncOwner().Wait()
 	updated, ok := live.SyncOwner().SnapshotUnchecked().Torrent(hash)
 	require.True(t, ok)
 	require.Zero(t, updated.AmountLeft)

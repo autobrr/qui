@@ -434,7 +434,12 @@ func (cp *ClientPool) RemoveClient(instanceID int) {
 	instanceLock.Lock()
 
 	cp.mu.Lock()
-	client := cp.clients[instanceID]
+	if client := cp.clients[instanceID]; client != nil {
+		if owner := client.SyncOwner(); owner != nil {
+			owner.Stop()
+			cp.background.Go(owner.Wait)
+		}
+	}
 	delete(cp.clients, instanceID)
 	sm := cp.syncManager
 	cp.mu.Unlock()
@@ -450,11 +455,6 @@ func (cp *ClientPool) RemoveClient(instanceID int) {
 	delete(cp.creationLocks, instanceID)
 	cp.creationMu.Unlock()
 
-	if client != nil {
-		if owner := client.SyncOwner(); owner != nil {
-			owner.Close()
-		}
-	}
 	log.Info().Int("instanceID", instanceID).Msg("Removed client from pool")
 }
 
