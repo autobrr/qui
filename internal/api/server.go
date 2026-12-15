@@ -5,6 +5,7 @@ package api
 
 import (
 	"cmp"
+	"compress/flate"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/CAFxX/httpcompression"
+	httpgzip "github.com/CAFxX/httpcompression/contrib/klauspost/gzip"
 	httpzstd "github.com/CAFxX/httpcompression/contrib/klauspost/zstd"
 	"github.com/alexedwards/scs/v2"
 	"github.com/go-chi/chi/v5"
@@ -413,15 +415,44 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	return s.server.Shutdown(ctx)
 }
 
+var incompressibleContentTypes = []string{
+	"application/zip",
+	"application/gzip",
+	"application/x-gzip",
+	"application/zstd",
+	"application/x-brotli",
+	"application/x-xz",
+	"application/x-bzip2",
+	"application/octet-stream",
+	"image/png",
+	"image/jpeg",
+	"image/gif",
+	"image/webp",
+	"image/avif",
+	"font/woff",
+	"font/woff2",
+}
+
 func newCompressionMiddleware() (func(http.Handler) http.Handler, error) {
-	zstdCompressor, err := httpzstd.New(zstd.WithWindowSize(1<<20), zstd.WithLowerEncoderMem(true))
+	zstdCompressor, err := httpzstd.New(
+		zstd.WithWindowSize(1<<20),
+		zstd.WithLowerEncoderMem(true),
+		zstd.WithEncoderConcurrency(1),
+	)
 	if err != nil {
 		return nil, err
 	}
-	return httpcompression.DefaultAdapter(
+	gzipCompressor, err := httpgzip.New(httpgzip.Options{Level: 2})
+	if err != nil {
+		return nil, err
+	}
+	return httpcompression.Adapter(
 		httpcompression.MinSize(1024),
-		httpcompression.GzipCompressionLevel(2),
-		httpcompression.ZstandardCompressor(zstdCompressor),
+		httpcompression.Compressor(httpzstd.Encoding, -50, zstdCompressor),
+		httpcompression.Compressor(httpgzip.Encoding, -75, gzipCompressor),
+		httpcompression.BrotliCompressionLevel(2),
+		httpcompression.DeflateCompressionLevel(flate.DefaultCompression),
+		httpcompression.ContentTypes(incompressibleContentTypes, true),
 		httpcompression.Prefer(httpcompression.PreferServer),
 	)
 }
