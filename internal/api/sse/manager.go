@@ -137,13 +137,12 @@ func streamOptionsKey(opts StreamOptions) string {
 }
 
 type groupKey struct {
-	view              string
-	audience          secrets.Audience
-	allowLocalCreator bool
+	view     string
+	audience secrets.Audience
 }
 
 func streamGroupKey(opts StreamOptions) groupKey {
-	return groupKey{view: streamOptionsKey(opts), audience: opts.View.Audience, allowLocalCreator: opts.View.AllowLocalCreator}
+	return groupKey{view: streamOptionsKey(opts), audience: opts.View.Audience}
 }
 
 type syncProvider interface {
@@ -151,6 +150,7 @@ type syncProvider interface {
 	GetSyncOwner(ctx context.Context, instanceID int) (*syncowner.Owner, error)
 	ReadCachedConnectionStatus(ctx context.Context, instanceID int) string
 	GetActiveTaskCount(ctx context.Context, instanceID int, allowLocal bool) int
+	GetActiveLocalTaskCount(instanceID int) int
 }
 
 type versionWatcher interface {
@@ -503,6 +503,7 @@ func (m *StreamManager) registerSubscription(opts StreamOptions, clientKey strin
 	group, ok := m.groups[state.groupKey]
 	if !ok {
 		m.nextStreamMajor++
+		opts.View.AllowLocalCreator = false
 		group = &subscriptionGroup{
 			key:       state.groupKey,
 			options:   opts,
@@ -1101,7 +1102,7 @@ func (m *StreamManager) writeInitToSession(w http.ResponseWriter, sub *subscript
 		return false
 	}
 
-	return m.writePayloadToSession(w, group.options.View.Audience, clonePayloadForSubscriber(payload, sub))
+	return m.writePayloadToSession(w, group.options.View.Audience, m.groupPayloads(payload, group.options.View.InstanceID)(sub))
 }
 
 func (m *StreamManager) writeKeepaliveToSession(w http.ResponseWriter) bool {
@@ -1346,7 +1347,7 @@ func (m *StreamManager) processGroup(group *subscriptionGroup) {
 		case (meta.serverState != nil || meta.idle) && !opts.isMultiInstance():
 			ctx, cancel := context.WithTimeout(m.ctx, 10*time.Second)
 			view := opts.View
-			count := m.syncManager.GetActiveTaskCount(ctx, view.InstanceID, view.AllowLocalCreator)
+			count := m.syncManager.GetActiveTaskCount(ctx, view.InstanceID, false)
 			payload = group.buildServerStatePayload(meta.serverState, m.buildInstanceMeta(ctx, view.InstanceID), count, meta)
 			cancel()
 		case meta.idle:
@@ -1363,14 +1364,15 @@ func (m *StreamManager) processGroup(group *subscriptionGroup) {
 			return
 		}
 
+		forSubscriber := m.groupPayloads(payload, opts.View.InstanceID)
 		for _, sub := range subs {
-			m.publish(sub, opts.View.Audience, clonePayloadForSubscriber(payload, sub), false)
+			m.publish(sub, opts.View.Audience, forSubscriber(sub), false)
 		}
 	}
 }
 
 func (m *StreamManager) publishJoinInits(group *subscriptionGroup) {
-	var payload *StreamPayload
+	var forSubscriber func(*subscriptionState) *StreamPayload
 	for _, sub := range group.snapshotSubscribers() {
 		sub.conn.mu.Lock()
 		joining := sub.joining
@@ -1378,12 +1380,14 @@ func (m *StreamManager) publishJoinInits(group *subscriptionGroup) {
 		if !joining {
 			continue
 		}
-		if payload == nil {
-			if payload = m.buildGroupInitPayload(group, group.options, initMeta(group)); payload == nil {
+		if forSubscriber == nil {
+			payload := m.buildGroupInitPayload(group, group.options, initMeta(group))
+			if payload == nil {
 				return
 			}
+			forSubscriber = m.groupPayloads(payload, group.options.View.InstanceID)
 		}
-		m.publish(sub, group.options.View.Audience, clonePayloadForSubscriber(payload, sub), true)
+		m.publish(sub, group.options.View.Audience, forSubscriber(sub), true)
 	}
 }
 
@@ -1441,6 +1445,7 @@ func (m *StreamManager) materializeGroupResponse(opts StreamOptions, metaCopy *S
 	view := opts.View
 	view.CacheOnly = true
 	view.SidebarCounts = metaCopy != nil && metaCopy.IncludeCounts
+	view.AllowLocalCreator = false
 
 	retryInstanceID := view.InstanceID
 	if retryInstanceID <= 0 && len(view.InstanceIDs) > 0 {
@@ -1778,6 +1783,21 @@ func cloneMeta(meta *StreamMeta) *StreamMeta {
 	}
 	clone := *meta
 	return &clone
+}
+
+func (m *StreamManager) groupPayloads(payload *StreamPayload, instanceID int) func(*subscriptionState) *StreamPayload {
+	localCount := sync.OnceValue(func() int { return m.syncManager.GetActiveLocalTaskCount(instanceID) })
+	return func(sub *subscriptionState) *StreamPayload {
+		clone := clonePayloadForSubscriber(payload, sub)
+		if clone.Data != nil && sub.options.View.AllowLocalCreator {
+			if count := localCount(); count != 0 {
+				data := *clone.Data
+				data.ActiveTaskCount += count
+				clone.Data = &data
+			}
+		}
+		return clone
+	}
 }
 
 func clonePayloadForSubscriber(payload *StreamPayload, sub *subscriptionState) *StreamPayload {

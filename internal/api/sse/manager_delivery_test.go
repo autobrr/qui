@@ -43,6 +43,7 @@ type fakeSyncProvider struct {
 	crossView             qbittorrent.TorrentListView
 	connectionStatus      string
 	taskCountDeadline     bool
+	activeLocalTasks      int
 	webAPIVersions        map[int]string
 }
 
@@ -112,6 +113,10 @@ func (f *fakeSyncProvider) GetActiveTaskCount(ctx context.Context, _ int, _ bool
 	defer f.mu.Unlock()
 	_, f.taskCountDeadline = ctx.Deadline()
 	return f.torrentsResponse.ActiveTaskCount
+}
+
+func (f *fakeSyncProvider) GetActiveLocalTaskCount(int) int {
+	return f.activeLocalTasks
 }
 
 func (f *fakeSyncProvider) torrentsCallCount() int {

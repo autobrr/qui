@@ -81,23 +81,26 @@ type creatorFile struct {
 
 func readCreatorContent(ctx context.Context, p CreatorParams) (creatorContent, error) {
 	path := p.SourcePath
-	root, err := os.Stat(path)
+	root, err := os.Lstat(path)
 	if err != nil {
 		return creatorContent{}, err
+	}
+	mode := root.Mode()
+	if mode&(os.ModeSymlink|os.ModeIrregular) != 0 {
+		root, err = os.Stat(path)
+		if err != nil {
+			return creatorContent{}, err
+		}
+		if root.Mode().IsRegular() && mode&os.ModeSymlink != 0 {
+			if _, err := readCreatorSymlink(p, path, filepath.Base(path)); err != nil {
+				return creatorContent{}, err
+			}
+		}
 	}
 	content := creatorContent{root: root, canReuse: norm.NFC.IsNormalString(path), latest: root.ModTime()}
 	if !root.IsDir() {
 		if !root.Mode().IsRegular() {
 			return creatorContent{}, errors.New("source is not a regular file")
-		}
-		entry, err := os.Lstat(path)
-		if err != nil {
-			return creatorContent{}, err
-		}
-		if entry.Mode()&os.ModeSymlink != 0 {
-			if _, err := readCreatorSymlink(p, path, filepath.Base(path)); err != nil {
-				return creatorContent{}, err
-			}
 		}
 		content.files = []creatorFile{{info: root}}
 		return content, nil

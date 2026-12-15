@@ -448,18 +448,24 @@ func (sm *SyncManager) remoteCreations(ctx context.Context, instanceID int, task
 func (sm *SyncManager) GetActiveTaskCount(ctx context.Context, instanceID int, allowLocal bool) int {
 	count := 0
 	if allowLocal {
-		c := &sm.torrentCreator
-		c.mu.Lock()
-		for _, job := range c.jobs {
-			if job.instanceID == instanceID && (job.status.Status == qbt.TorrentCreationStatusQueued ||
-				job.status.Status == qbt.TorrentCreationStatusRunning) {
-				count++
-			}
-		}
-		c.mu.Unlock()
+		count = sm.GetActiveLocalTaskCount(instanceID)
 	}
 	if client, err := sm.clientPool.GetClient(ctx, instanceID); err == nil {
 		count += client.GetActiveTaskCount(ctx)
+	}
+	return count
+}
+
+func (sm *SyncManager) GetActiveLocalTaskCount(instanceID int) int {
+	c := &sm.torrentCreator
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	count := 0
+	for _, job := range c.jobs {
+		if job.instanceID == instanceID && (job.status.Status == qbt.TorrentCreationStatusQueued ||
+			job.status.Status == qbt.TorrentCreationStatusRunning) {
+			count++
+		}
 	}
 	return count
 }

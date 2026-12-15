@@ -120,6 +120,7 @@ func TestTorrentCreatorCountsRespectAPIKeyVisibility(t *testing.T) {
 		viewer.body = resp.Body
 	}
 
+	var sharedMajor uint64
 	for _, viewer := range viewers {
 		nextEvent := "init"
 		for event, err := range ssewire.Read(viewer.body, nil) {
@@ -130,6 +131,11 @@ func TestTorrentCreatorCountsRespectAPIKeyVisibility(t *testing.T) {
 			var payload sse.StreamPayload
 			require.NoError(t, json.Unmarshal([]byte(event.Data), &payload))
 			require.NotNil(t, payload.Data)
+			require.NotNil(t, payload.Version)
+			if sharedMajor == 0 {
+				sharedMajor = payload.Version.Major
+			}
+			assert.Equal(t, sharedMajor, payload.Version.Major, "equivalent views share a row baseline")
 			assert.Equal(t, viewer.count, payload.Data.ActiveTaskCount, "%s count", event.Type)
 			if nextEvent == "delta" {
 				nextEvent = ""

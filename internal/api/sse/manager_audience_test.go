@@ -39,6 +39,7 @@ type audienceReader struct {
 	key    *models.APIKey
 	stream string
 	hidden bool
+	local  int
 	open   *changeStream
 }
 
@@ -47,6 +48,7 @@ func (r *audienceReader) requireValues(t *testing.T, data, streamKey string) {
 	payload := decodeStreamPayloadData(t, data)
 	require.Equal(t, streamKey, payload.Meta.StreamKey, r.name)
 	require.NotNil(t, payload.Data, r.name)
+	require.Equal(t, r.local, payload.Data.ActiveTaskCount, r.name)
 	require.Len(t, payload.Data.Torrents, 1, r.name)
 	if r.hidden {
 		require.NotContains(t, data, audienceTestPasskey, r.name)
@@ -77,12 +79,12 @@ func (r *audienceReader) nextFrame(t *testing.T, event, streamKey string) string
 
 func TestStreamGivesEachReaderTheValuesOfItsAudience(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		provider := &fakeSyncProvider{torrentsResponse: audienceTestResponse(1)}
+		provider := &fakeSyncProvider{torrentsResponse: audienceTestResponse(1), activeLocalTasks: 2}
 		manager := newIdleTestManager(t, provider)
 		readers := []*audienceReader{
 			{name: "a key with Torrents: read", key: &models.APIKey{ID: 8, Permissions: []models.Permission{{Area: models.AreaTorrents, Level: models.LevelRead}}}, stream: "read-main", hidden: true},
 			{name: "a key with Torrents: write", key: &models.APIKey{ID: 9, Permissions: []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}}, stream: "write-main"},
-			{name: "a browser session", stream: "session-main"},
+			{name: "a browser session", stream: "session-main", local: 2},
 		}
 
 		for _, r := range readers {
