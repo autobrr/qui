@@ -65,6 +65,9 @@ func TestAutobrrApplyAnnouncementHeldMatchesFullScan(t *testing.T) {
 		"Sousou no Frieren S02E10 1080p WEB-DL AAC2.0 H.264-KiraSubs": {
 			IDs: &models.ExternalIDs{TVDbID: 100}, Titles: frierenAliases,
 		},
+		untitledSource.Name: {
+			IDs: &models.ExternalIDs{TVDbID: 102}, Titles: []string{"Harbor Signal"},
+		},
 		episodeMapSeasonedName: {
 			IDs: &models.ExternalIDs{TVDbID: 101}, EpisodeMap: episodeMapS04E15,
 		},
@@ -117,7 +120,7 @@ func TestAutobrrApplyAnnouncementHeldMatchesFullScan(t *testing.T) {
 		{name: "episode map non-exact", announce: episodeMapSeasonedName, size: episodeMapSize + 500, indiv: true, skipRecheck: true, wantCount: 1},
 		{name: "season folder waiting then cached", announce: localReadsPack, size: folderSource.Size, wantCount: 1},
 		{name: "season folder second pass from index", announce: localReadsPack, size: folderSource.Size, wantCount: 1},
-		{name: "untitled name within tolerance", announce: untitledSource.Name, size: untitledSource.Size + 500, wantCount: 1},
+		{name: "untitled name with ARR titles within tolerance", announce: untitledSource.Name, size: untitledSource.Size + 500, wantCount: 1},
 		{name: "excluded category filtered", announce: excludedSource.Name, size: excludedSource.Size, wantCount: 0},
 		{name: "miss", announce: "Nobody.Home.2026.1080p.WEB-DL.H.264-NOPE", size: 9_876_543, wantCount: 0},
 	}
