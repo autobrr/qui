@@ -71,7 +71,7 @@ async function openDialog(sender: string) {
   openProblemReport()
   await screen.findByRole("button", { name: sender })
   await screen.findByRole("button", { name: "Details" })
-  return screen.getByRole("textbox", { name: "Your report" })
+  return screen.getByRole("textbox", { name: "What happened?" })
 }
 
 function image(size: number, type: string, name = "screen") {
@@ -111,6 +111,12 @@ describe("Report image", () => {
     expect(fireEvent.paste(textField, { clipboardData: { files: [original] } })).toBe(false)
     await screen.findByRole("img", { name: "The image to send" })
     fireEvent.change(textField, { target: { value: "The list is empty" } })
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }))
+    expect(screen.getByRole("img", { name: "The image to send" })).not.toBeNull()
+    expect(sent).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "Back to report" }))
+    expect(screen.getByDisplayValue("The list is empty")).not.toBeNull()
+    expect(screen.getByRole("img", { name: "The image to send" })).not.toBeNull()
     fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
 
     await waitFor(() => expect(sent).toHaveBeenCalledTimes(1))
@@ -201,7 +207,7 @@ describe("Report image", () => {
     await screen.findByRole("img", { name: "The image to send" })
 
     closeProblemReport()
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Your report" })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "What happened?" })).toBeNull())
     openProblemReport()
     await screen.findByRole("button", { name: "Pick an image" })
     expect(screen.queryByRole("img", { name: "The image to send" })).toBeNull()

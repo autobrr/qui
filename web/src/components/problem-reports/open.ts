@@ -10,7 +10,7 @@ import { updateProblemReportDraft } from "@/components/problem-reports/draft"
 import { recentBrowserErrors } from "@/lib/browser-errors"
 import type { BrowserErrorEntry, ProblemReportSubject } from "@/types"
 
-export type ProblemReportView = "compose" | "sent"
+export type ProblemReportView = "compose" | "preview" | "sent"
 
 export interface ProblemReportOpenState {
   open: boolean

@@ -114,13 +114,13 @@ function openSearchReport(withTrace = true, searchTrace = trace) {
 }
 
 async function send(text: string) {
-  fireEvent.change(await screen.findByRole("textbox", { name: "Your report" }), { target: { value: text } })
+  fireEvent.change(await screen.findByRole("textbox", { name: "What happened?" }), { target: { value: text } })
   fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
 }
 
 function placeholder() {
-  return screen.getByRole("textbox", { name: "Your report" }).getAttribute("placeholder")
+  return screen.getByRole("textbox", { name: "What happened?" }).getAttribute("placeholder")
 }
 
 beforeAll(() => {
@@ -145,6 +145,7 @@ describe("Report this on a System notice", () => {
     const dialog = await screen.findByRole("dialog")
     const kept = await screen.findByRole("checkbox", { name: "System notice" })
     expect(kept.getAttribute("aria-checked")).toBe("true")
+    fireEvent.click(screen.getByRole("button", { name: "View", description: "System notice" }))
     expect(dialog.textContent).toContain("disk full at <path>")
     expect(placeholder()).toBe("What were you doing when this happened?")
 
@@ -171,7 +172,7 @@ describe("Report this on a System notice", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "System notice" }))
 
     expect(placeholder()).toBe("What happened, and what did you expect?")
-    fireEvent.click(screen.getByRole("button", { name: "Details" }))
+    fireEvent.click(screen.getByRole("button", { name: "View", description: "Low disk" }))
     expect(screen.getByRole("dialog").textContent).toContain("5% free")
     expect(screen.getByRole("dialog").textContent).not.toContain("disk full at <path>")
     await send("Something else broke")
@@ -183,7 +184,7 @@ describe("Report this on a System notice", () => {
     mount(recording)
 
     fireEvent.click(await screen.findByRole("button", { name: "Report this" }))
-    fireEvent.change(await screen.findByRole("textbox", { name: "Your report" }), { target: { value: "Recording stops every night" } })
+    fireEvent.change(await screen.findByRole("textbox", { name: "What happened?" }), { target: { value: "Recording stops every night" } })
     fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
     await screen.findByText("brrbin cannot take reports right now. Try again later.")
     act(() => closeProblemReport())
@@ -191,6 +192,7 @@ describe("Report this on a System notice", () => {
     const later = { ...recording, cause: "disk full at /data2", openedAt: "2026-11-20T08:30:00Z" }
     server.use(http.get("*/api/problem-reports/facts", () => HttpResponse.json({ ...facts, notices: [lowDisk, { ...later, cause: "disk full at <path>2" }] })))
     act(() => openProblemReport({ startedFrom: "notice", notice: later }))
+    fireEvent.click(await screen.findByRole("button", { name: "View", description: "System notice" }))
     await screen.findByText("disk full at <path>2")
     await send("Recording stops every night")
 
@@ -203,7 +205,7 @@ describe("Report this on a System notice", () => {
     mount(recording)
 
     act(() => openProblemReport())
-    fireEvent.change(await screen.findByRole("textbox", { name: "Your report" }), { target: { value: "Something else broke" } })
+    fireEvent.change(await screen.findByRole("textbox", { name: "What happened?" }), { target: { value: "Something else broke" } })
     fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
     await screen.findByText("brrbin cannot take reports right now. Try again later.")
     act(() => closeProblemReport())
@@ -218,6 +220,35 @@ describe("Report this on a System notice", () => {
 })
 
 describe("Report this search", () => {
+  it("starts with identifying details off in incognito, including when a draft used Everything recent", async () => {
+    localStorage.setItem("qui-incognito-mode", "true")
+    const { reports } = serve(searchFacts)
+    mount()
+
+    openSearchReport()
+    const include = await screen.findByRole("checkbox", { name: "Search details" })
+    expect(screen.queryByText(/Example\.Show|Example Indexer|candidate rejected/)).toBeNull()
+    for (const option of screen.getAllByRole("checkbox")) expect(option.getAttribute("aria-checked")).toBe("false")
+    expect(screen.getByRole("combobox").textContent).toBe("Leave out")
+    fireEvent.click(screen.getByRole("button", { name: "View", description: "Search details" }))
+    fireEvent.click(screen.getByRole("button", { name: "View", description: "Server logs" }))
+    expect(screen.getByText(/Example\.Show/)).not.toBeNull()
+    expect(screen.getByText(/candidate rejected/)).not.toBeNull()
+    expect(include.getAttribute("aria-checked")).toBe("false")
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "No match" } })
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }))
+    expect(screen.queryByText(/Example\.Show|Example Indexer|candidate rejected/)).toBeNull()
+    expect(screen.getByText("System & browser")).not.toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Send" }))
+    await waitFor(() => expect(reports).toHaveLength(1))
+    expect(reports[0].notices).toEqual([])
+    expect(reports[0].logs).toEqual({ scope: "none", lines: [] })
+    expect(reports[0]).not.toHaveProperty("search")
+    expect(reports[0]).not.toHaveProperty("searchScope")
+    expect(reports[0]).not.toHaveProperty("matchPolicy")
+  })
+
   it("opens with Everything recent and the breakdown switch, and sends the search", async () => {
     const { factsQueries, reports } = serve(searchFacts)
     updateProblemReportDraft({ logScope: "warnings" })
@@ -229,7 +260,7 @@ describe("Report this search", () => {
     expect(screen.getByRole("combobox", { name: "Log lines to include" }).textContent).toBe("Everything recent")
     expect(screen.getByText("Cross-seed search for Example.Show.S01.1080p.WEB-DL-GRP")).not.toBeNull()
     expect(placeholder()).toBe("Which match did you expect, and on which indexer?")
-    fireEvent.click(screen.getByRole("button", { name: "Details" }))
+    fireEvent.click(screen.getByRole("button", { name: "View", description: "Search details" }))
     expect(screen.getByRole("dialog").textContent).toContain("Rescue title mismatches")
     expect(screen.getByRole("dialog").textContent).toContain("orpheus.network · not asked: no API key")
     expect(Object.fromEntries(factsQueries[0])).toEqual({
@@ -260,7 +291,7 @@ describe("Report this search", () => {
     mount()
 
     act(() => openProblemReport())
-    fireEvent.change(await screen.findByRole("textbox", { name: "Your report" }), { target: { value: "No match found" } })
+    fireEvent.change(await screen.findByRole("textbox", { name: "What happened?" }), { target: { value: "No match found" } })
     fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
     await screen.findByText("brrbin cannot take reports right now. Try again later.")
     act(() => closeProblemReport())
@@ -278,7 +309,7 @@ describe("Report this search", () => {
     mount()
 
     openSearchReport()
-    fireEvent.change(await screen.findByRole("textbox", { name: "Your report" }), { target: { value: "No match found" } })
+    fireEvent.change(await screen.findByRole("textbox", { name: "What happened?" }), { target: { value: "No match found" } })
     fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
     await screen.findByText("brrbin cannot take reports right now. Try again later.")
     act(() => closeProblemReport())
@@ -296,7 +327,7 @@ describe("Report this search", () => {
     mount()
 
     openSearchReport()
-    fireEvent.change(await screen.findByRole("textbox", { name: "Your report" }), { target: { value: "No match found" } })
+    fireEvent.change(await screen.findByRole("textbox", { name: "What happened?" }), { target: { value: "No match found" } })
     fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
     await screen.findByText("brrbin cannot take reports right now. Try again later.")
     act(() => closeProblemReport())
@@ -308,7 +339,7 @@ describe("Report this search", () => {
     expect(reports[1].submissionId).toBe(reports[0].submissionId)
   })
 
-  it("removes the search part from the request body when the user leaves the breakdown out", async () => {
+  it("leaves out the breakdown, policy and scope together without changing the selected logs", async () => {
     const { reports } = serve(searchFacts)
     mount()
 
@@ -318,7 +349,10 @@ describe("Report this search", () => {
 
     expect(reports[0].startedFrom).toBe("search")
     expect(reports[0]).not.toHaveProperty("search")
-    expect(reports[0].matchPolicy).toEqual(searchFacts.matchPolicy)
+    expect(reports[0]).not.toHaveProperty("matchPolicy")
+    expect(reports[0]).not.toHaveProperty("searchScope")
+    expect(JSON.stringify(reports[0])).not.toContain("Example Indexer")
+    expect(reports[0].logs.lines).toEqual(searchFacts.logs.all)
   })
 
   it("sends the RED/OPS lookups of a search with no trace", async () => {
@@ -339,6 +373,7 @@ describe("Report this search", () => {
 
     openSearchReport()
 
+    fireEvent.click(await screen.findByRole("button", { name: "View", description: "Server logs" }))
     expect(await screen.findByText(/Set Log level to DEBUG in Settings > Logs, search again, then report the search\./)).not.toBeNull()
   })
 })
@@ -350,8 +385,10 @@ describe("Report placeholder", () => {
 
     act(() => openProblemReport())
 
-    await screen.findByRole("textbox", { name: "Your report" })
+    await screen.findByRole("textbox", { name: "What happened?" })
     expect(placeholder()).toBe("What happened, and what did you expect?")
-    expect(screen.queryByRole("checkbox")).toBeNull()
+    await screen.findByRole("checkbox", { name: "Server logs" })
+    expect(screen.queryByRole("checkbox", { name: "System notice" })).toBeNull()
+    expect(screen.queryByRole("checkbox", { name: "Search details" })).toBeNull()
   })
 })
