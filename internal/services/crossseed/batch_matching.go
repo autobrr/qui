@@ -885,13 +885,26 @@ func inFolder(p, folder string) bool {
 	return found && folder != "" && strings.HasPrefix(rest, "/")
 }
 
+type candidateSelection struct {
+	sameInstance bool
+	eitherWay    bool
+	skip         func(candidateKey) bool
+}
+
 func (s *Service) selectCandidates(source *qbt.Torrent, sourceRead namedRelease, idx *matchIndex, sameInstance bool) []*candidatePick {
+	return s.selectCandidatesWith(source, sourceRead, idx, candidateSelection{sameInstance: sameInstance})
+}
+
+func (s *Service) selectCandidatesWith(source *qbt.Torrent, sourceRead namedRelease, idx *matchIndex, sel candidateSelection) []*candidatePick {
 	sourceHash := source.Hash
+	skipped := func(c candidateKey) bool {
+		return sel.sameInstance && c.hash == sourceHash || sel.skip != nil && sel.skip(c)
+	}
 
 	var picks []*candidatePick
 	picked := make(map[candidateKey]struct{})
 	add := func(c candidateEntry, nameOrRelease string) {
-		if sameInstance && c.hash == sourceHash {
+		if skipped(c.key()) {
 			return
 		}
 		if _, ok := picked[c.key()]; ok {
@@ -916,15 +929,14 @@ func (s *Service) selectCandidates(source *qbt.Torrent, sourceRead namedRelease,
 	evaluated := make(map[*releaseCandidate]struct{})
 	rejected := 0
 	evaluate := func(c *releaseCandidate) {
-		if _, done := evaluated[c]; done || (sameInstance && c.hash == sourceHash) {
+		if _, done := evaluated[c]; done || skipped(c.key()) {
 			return
 		}
 		if _, ok := picked[c.key()]; ok {
 			return
 		}
 		evaluated[c] = struct{}{}
-		verdict := s.matcher().matchVerdict(sourceRead, c.read,
-			matchEvidence{SourceSize: searchSourceSize(source), CandidateSize: searchSourceSize(c.view.Torrent)}, localMatchPolicy)
+		verdict := s.candidateVerdict(source, sourceRead, c, sel.eitherWay)
 		if verdict.Matched {
 			add(c.candidateEntry, matchTypeRelease)
 			return
@@ -949,6 +961,15 @@ func (s *Service) selectCandidates(source *qbt.Torrent, sourceRead namedRelease,
 			Msg("crossseed: release metadata rejections not logged")
 	}
 	return picks
+}
+
+func (s *Service) candidateVerdict(source *qbt.Torrent, sourceRead namedRelease, c *releaseCandidate, eitherWay bool) matchVerdict {
+	sourceSize, candidateSize := searchSourceSize(source), searchSourceSize(c.view.Torrent)
+	verdict := s.matcher().matchVerdict(sourceRead, c.read, matchEvidence{SourceSize: sourceSize, CandidateSize: candidateSize}, localMatchPolicy)
+	if !verdict.Matched && eitherWay {
+		verdict = s.matcher().matchVerdict(c.read, sourceRead, matchEvidence{SourceSize: candidateSize, CandidateSize: sourceSize}, localMatchPolicy)
+	}
+	return verdict
 }
 
 func (s *Service) classifyCandidates(

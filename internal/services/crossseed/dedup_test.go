@@ -119,15 +119,25 @@ func TestService_deduplicateSourceTorrents_FetchesFilesForGroupMembersOnly(t *te
 func TestService_deduplicateSourceTorrents_SeparatesSeasonsEpisodesAndDates(t *testing.T) {
 	svc := testService(t, Parts{})
 
+	const (
+		s01e01a = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+		s01e01b = "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+		s02e01  = "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
+		s01e02  = "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
+		s01Pack = "e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4"
+		daily1a = "f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5"
+		daily1b = "a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6"
+		daily2  = "b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7"
+	)
 	torrents := []qbt.Torrent{
-		{Hash: "s01e01-a", Name: "Harbor.Watch.S01E01.1080p.WEB-DL.H.264-GRP", AddedOn: 1},
-		{Hash: "s01e01-b", Name: "Harbor.Watch.S01E01.1080p.WEB-DL.H.264-GRP", AddedOn: 2},
-		{Hash: "s02e01", Name: "Harbor.Watch.S02E01.1080p.WEB-DL.H.264-GRP", AddedOn: 3},
-		{Hash: "s01e02", Name: "Harbor.Watch.S01E02.1080p.WEB-DL.H.264-GRP", AddedOn: 4},
-		{Hash: "s01-pack", Name: "Harbor.Watch.S01.1080p.WEB-DL.H.264-GRP", AddedOn: 5},
-		{Hash: "daily-1a", Name: "Harbor.Tonight.2025.03.10.1080p.WEB-DL.H.264-GRP", AddedOn: 6},
-		{Hash: "daily-1b", Name: "Harbor.Tonight.2025.03.10.1080p.WEB-DL.H.264-GRP", AddedOn: 7},
-		{Hash: "daily-2", Name: "Harbor.Tonight.2025.03.11.1080p.WEB-DL.H.264-GRP", AddedOn: 8},
+		{Hash: s01e01a, Name: "Harbor.Watch.S01E01.1080p.WEB-DL.H.264-GRP", AddedOn: 1},
+		{Hash: s01e01b, Name: "Harbor.Watch.S01E01.1080p.WEB-DL.H.264-GRP", AddedOn: 2},
+		{Hash: s02e01, Name: "Harbor.Watch.S02E01.1080p.WEB-DL.H.264-GRP", AddedOn: 3},
+		{Hash: s01e02, Name: "Harbor.Watch.S01E02.1080p.WEB-DL.H.264-GRP", AddedOn: 4},
+		{Hash: s01Pack, Name: "Harbor.Watch.S01.1080p.WEB-DL.H.264-GRP", AddedOn: 5},
+		{Hash: daily1a, Name: "Harbor.Tonight.2025.03.10.1080p.WEB-DL.H.264-GRP", AddedOn: 6},
+		{Hash: daily1b, Name: "Harbor.Tonight.2025.03.10.1080p.WEB-DL.H.264-GRP", AddedOn: 7},
+		{Hash: daily2, Name: "Harbor.Tonight.2025.03.11.1080p.WEB-DL.H.264-GRP", AddedOn: 8},
 	}
 
 	deduped, duplicates := svc.deduplicateSourceTorrents(t.Context(), 1, testTorrentRefs(torrents))
@@ -135,9 +145,61 @@ func TestService_deduplicateSourceTorrents_SeparatesSeasonsEpisodesAndDates(t *t
 	for _, tr := range deduped {
 		kept = append(kept, tr.Hash)
 	}
-	require.ElementsMatch(t, []string{"s01e01-a", "s02e01", "s01e02", "s01-pack", "daily-1a", "daily-2"}, kept)
+	require.ElementsMatch(t, []string{s01e01a, s02e01, s01e02, s01Pack, daily1a, daily2}, kept)
 	require.Equal(t, map[string][]string{
-		"s01e01-a": {"s01e01-b"},
-		"daily-1a": {"daily-1b"},
+		s01e01a: {s01e01b},
+		daily1a: {daily1b},
 	}, duplicates)
+}
+
+func TestService_deduplicateSourceTorrents_JoinsCopies(t *testing.T) {
+	const (
+		first  = "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+		second = "2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b"
+		third  = "3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
+	)
+	tests := []struct {
+		name       string
+		names      []string
+		duplicates map[string][]string
+	}{
+		{
+			name: "the third torrent matches only the alias of the second",
+			names: []string{
+				"Harbor.Watch.S01E01.1080p.WEB-DL.H.264-GRP",
+				"Harbor.Watch.AKA.Port.Guard.S01E01.1080p.WEB-DL.H.264-GRP",
+				"Port.Guard.S01E01.1080p.WEB-DL.H.264-GRP",
+			},
+			duplicates: map[string][]string{first: {second, third}},
+		},
+		{
+			name: "an episode without a date joins its dated copy",
+			names: []string{
+				"Harbor.Watch.S01E01.2025.03.10.1080p.WEB-DL.H.264-GRP",
+				"Harbor.Watch.S01E01.1080p.WEB-DL.H.264-GRP",
+			},
+			duplicates: map[string][]string{first: {second}},
+		},
+		{
+			name: "a dated episode joins its copy without a date",
+			names: []string{
+				"Harbor.Watch.S01E01.1080p.WEB-DL.H.264-GRP",
+				"Harbor.Watch.S01E01.2025.03.10.1080p.WEB-DL.H.264-GRP",
+			},
+			duplicates: map[string][]string{first: {second}},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			hashes := []string{first, second, third}
+			torrents := make([]qbt.Torrent, 0, len(tc.names))
+			for i, name := range tc.names {
+				torrents = append(torrents, qbt.Torrent{Hash: hashes[i], Name: name, AddedOn: int64(i + 1)})
+			}
+			deduped, duplicates := testService(t, Parts{}).deduplicateSourceTorrents(t.Context(), 1, testTorrentRefs(torrents))
+			require.Len(t, deduped, 1)
+			require.Equal(t, first, deduped[0].Hash)
+			require.Equal(t, tc.duplicates, duplicates)
+		})
+	}
 }

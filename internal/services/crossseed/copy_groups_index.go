@@ -9,28 +9,9 @@ import (
 	"maps"
 	"slices"
 
-	qbt "github.com/autobrr/go-qbittorrent"
-
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
-	"github.com/autobrr/qui/pkg/releases"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
-
-type copyGroupIndex struct {
-	byName      map[string][]candidateEntry
-	byTitleKey  map[titleEpisodeKey][]*releaseCandidate
-	bySize      map[int64][]*releaseCandidate
-	hasEpisodes bool
-}
-
-func newCopyGroupIndex(capHint int) *copyGroupIndex {
-	return &copyGroupIndex{
-		byName:     make(map[string][]candidateEntry, capHint),
-		byTitleKey: make(map[titleEpisodeKey][]*releaseCandidate, capHint),
-		bySize:     make(map[int64][]*releaseCandidate, capHint),
-	}
-}
 
 func (l *copyGroupSearch) buildSlices(allPathGroups [][][]int, size int) [][]int {
 	byName := func(a, b int) int {
@@ -117,7 +98,7 @@ func (l *copyGroupSearch) runSingleSlice(
 		return nil, nil, nil, err
 	}
 	l.recordSliceFileReads(sliceIdx, rules, reads)
-	var idx *copyGroupIndex
+	var idx *matchIndex
 	if l.last != nil && len(sliceIdx) < len(l.all)/4 {
 		idx = l.buildFilteredIndex(reads)
 	} else {
@@ -171,7 +152,9 @@ func (l *copyGroupSearch) runMultipleSlices(
 			return nil, nil, nil, err
 		}
 		l.recordSliceFileReads(sliceIdx, rules, reads)
-		l.indexDeferredSliceViews(idx, sliceIdx, reads, epByTitle)
+		if l.indexDeferredSliceViews(idx, sliceIdx, reads) {
+			epByTitle = nil
+		}
 
 		picks := l.selectSliceCandidates(ctx, idx, reads, sliceIdx, active, processed)
 		if err := ctx.Err(); err != nil {
@@ -220,286 +203,98 @@ func (l *copyGroupSearch) filterPathGroups(allPathGroups [][][]int, active []boo
 	return filtered
 }
 
-func (l *copyGroupSearch) indexDeferredSliceViews(idx *copyGroupIndex, sliceIdx []int, reads localReads, epByTitle map[string][]titleEpisodeKey) {
-	m := l.svc.matcher()
+func (l *copyGroupSearch) indexDeferredSliceViews(idx *matchIndex, sliceIdx []int, reads localReads) bool {
+	indexed := false
 	for _, i := range sliceIdx {
-		if !l.needsFiles[i] {
-			continue
+		if l.needsFiles[i] {
+			l.svc.indexView(idx, &l.all[i], false, reads)
+			indexed = true
 		}
-		l.indexCopyGroupView(m, idx, &l.all[i], reads, epByTitle)
 	}
+	return indexed
 }
 
-func (l *copyGroupSearch) buildFullIndex(reads localReads, skip func(int) bool) *copyGroupIndex {
-	idx := newCopyGroupIndex(len(l.all))
-	m := l.svc.matcher()
+func (l *copyGroupSearch) buildFullIndex(reads localReads, skip func(int) bool) *matchIndex {
+	idx := newMatchIndex()
 	for i := range l.all {
-		if skip != nil && skip(i) {
-			continue
+		if skip == nil || !skip(i) {
+			l.svc.indexView(idx, &l.all[i], false, reads)
 		}
-		l.indexCopyGroupView(m, idx, &l.all[i], reads, nil)
 	}
 	return idx
 }
 
-func (l *copyGroupSearch) buildFilteredIndex(reads localReads) *copyGroupIndex {
+func (l *copyGroupSearch) buildFilteredIndex(reads localReads) *matchIndex {
 	m := l.svc.matcher()
-	n := len(l.changedIdx)
-	wantNames := make(map[string]struct{}, n)
-	wantSizes := make(map[int64]struct{}, n)
-	wantTitles := make(map[string]struct{}, n)
+	names := make(map[string]struct{}, len(l.changedIdx))
+	sizes := make(map[int64]struct{}, len(l.changedIdx))
+	titles := make(map[string]struct{}, len(l.changedIdx))
 	for _, i := range l.changedIdx {
 		v := &l.all[i]
 		if name := normalizeLowerTrim(v.Name); name != "" {
-			wantNames[name] = struct{}{}
+			names[name] = struct{}{}
 		}
 		if size := searchSourceSize(v.Torrent); size > 0 {
-			wantSizes[size] = struct{}{}
+			sizes[size] = struct{}{}
 		}
-		read := readTorrent(m, reads, v.InstanceID, v.Torrent)
-		for _, title := range m.titleKeys(read) {
-			wantTitles[title] = struct{}{}
+		for _, title := range m.titleKeys(reads.read(m, v.InstanceID, v.Torrent)) {
+			titles[title] = struct{}{}
 		}
 	}
-
-	idx := newCopyGroupIndex(n)
-	var titleBuf [8]string
-	for i := range l.all {
-		v := &l.all[i]
-		if l.changed[i] {
-			l.indexCopyGroupView(m, idx, v, reads, nil)
-			continue
+	near := func(v *qbittorrent.CrossInstanceTorrentView) bool {
+		if _, ok := names[normalizeLowerTrim(v.Name)]; ok {
+			return true
 		}
-		l.indexMatchingUnchangedView(m, idx, v, reads, wantNames, wantSizes, wantTitles, titleBuf[:0])
+		if _, ok := sizes[searchSourceSize(v.Torrent)]; ok {
+			return true
+		}
+		return slices.ContainsFunc(m.titleKeys(reads.read(m, v.InstanceID, v.Torrent)), func(title string) bool {
+			_, ok := titles[title]
+			return ok
+		})
+	}
+	idx := newMatchIndex()
+	for i := range l.all {
+		if v := &l.all[i]; l.changed[i] || near(v) {
+			l.svc.indexView(idx, v, false, reads)
+		}
 	}
 	return idx
-}
-
-func (l *copyGroupSearch) indexMatchingUnchangedView(
-	m matcher,
-	idx *copyGroupIndex,
-	v *qbittorrent.CrossInstanceTorrentView,
-	reads localReads,
-	wantNames map[string]struct{},
-	wantSizes map[int64]struct{},
-	wantTitles map[string]struct{},
-	titleBuf []string,
-) {
-	name := normalizeLowerTrim(v.Name)
-	_, matchName := wantNames[name]
-	size := searchSourceSize(v.Torrent)
-	_, matchSize := wantSizes[size]
-	read := readTorrent(m, reads, v.InstanceID, v.Torrent)
-	matchedTitles := m.matchingTitleKeys(titleBuf, read, wantTitles)
-	if !matchName && !matchSize && len(matchedTitles) == 0 {
-		return
-	}
-	entry := newCandidateEntry(v, false)
-	if matchName {
-		idx.byName[name] = append(idx.byName[name], entry)
-	}
-	if !matchSize && len(matchedTitles) == 0 {
-		return
-	}
-	candidate := &releaseCandidate{candidateEntry: entry, read: read}
-	if matchSize {
-		idx.bySize[size] = append(idx.bySize[size], candidate)
-	}
-	if len(matchedTitles) == 0 {
-		return
-	}
-	date := releaseDate(read.release)
-	ep := read.release.Episode
-	if ep > 0 {
-		idx.hasEpisodes = true
-	}
-	for _, title := range matchedTitles {
-		key := titleEpisodeKey{title: title, episode: ep, date: date}
-		idx.byTitleKey[key] = append(idx.byTitleKey[key], candidate)
-		if date != 0 {
-			key.date = anyDate
-			idx.byTitleKey[key] = append(idx.byTitleKey[key], candidate)
-		}
-	}
-}
-
-func (l *copyGroupSearch) indexCopyGroupView(m matcher, idx *copyGroupIndex, view *qbittorrent.CrossInstanceTorrentView, reads localReads, epByTitle map[string][]titleEpisodeKey) {
-	entry := newCandidateEntry(view, false)
-	if name := normalizeLowerTrim(view.Name); name != "" {
-		idx.byName[name] = append(idx.byName[name], entry)
-	}
-	read := readTorrent(m, reads, view.InstanceID, view.Torrent)
-	candidate := &releaseCandidate{candidateEntry: entry, read: read}
-	date := releaseDate(read.release)
-	ep := read.release.Episode
-	if ep > 0 {
-		idx.hasEpisodes = true
-	}
-	for _, title := range m.titleKeys(read) {
-		key := titleEpisodeKey{title: title, episode: ep, date: date}
-		addTitleKeyEntry(idx, key, candidate, epByTitle)
-		if date != 0 {
-			key.date = anyDate
-			addTitleKeyEntry(idx, key, candidate, epByTitle)
-		}
-	}
-	if size := searchSourceSize(view.Torrent); size > 0 {
-		idx.bySize[size] = append(idx.bySize[size], candidate)
-	}
-}
-
-func addTitleKeyEntry(idx *copyGroupIndex, key titleEpisodeKey, candidate *releaseCandidate, epByTitle map[string][]titleEpisodeKey) {
-	existed := len(idx.byTitleKey[key]) > 0
-	idx.byTitleKey[key] = append(idx.byTitleKey[key], candidate)
-	if epByTitle != nil && key.episode != 0 && !existed {
-		epByTitle[key.title] = append(epByTitle[key.title], key)
-	}
-}
-
-func readTorrent(m matcher, reads localReads, instanceID int, torrent *qbt.Torrent) namedRelease {
-	if len(reads) == 0 {
-		return m.readName(torrent.Name)
-	}
-	return reads.read(m, instanceID, torrent)
-}
-
-func (m matcher) matchingTitleKeys(dst []string, read namedRelease, want map[string]struct{}) []string {
-	if len(want) == 0 {
-		return dst
-	}
-	var buf [8]string
-	titles := append(m.appendReleaseTitles(buf[:0], read.release, read.rawName), numeralFreeTitle(read.release))
-	if read.unresolvedSeason() {
-		titles = append(titles, releases.SeasonAsTitle(read.release).Title)
-	}
-	for _, title := range titles {
-		if title == "" {
-			continue
-		}
-		key := stringutils.NormalizeForMatching(title)
-		if key == "" {
-			continue
-		}
-		if _, ok := want[key]; ok && !slices.Contains(dst, key) {
-			dst = append(dst, key)
-		}
-	}
-	return dst
 }
 
 func (l *copyGroupSearch) selectSliceCandidates(
 	ctx context.Context,
-	idx *copyGroupIndex,
+	idx *matchIndex,
 	reads localReads,
 	sliceIdx []int,
 	active, processed []bool,
 ) [][]*candidatePick {
 	picks := make([][]*candidatePick, len(l.all))
 	m := l.svc.matcher()
-	picked := make(map[candidateKey]struct{})
-	evaluated := make(map[*releaseCandidate]struct{})
 	for _, i := range sliceIdx {
 		if ctx.Err() != nil {
 			break
 		}
-		clear(picked)
-		clear(evaluated)
-		picks[i] = l.selectOneCandidate(m, i, reads, idx, active, processed, picked, evaluated)
-	}
-	return picks
-}
-
-func (l *copyGroupSearch) selectOneCandidate(
-	m matcher,
-	i int,
-	reads localReads,
-	idx *copyGroupIndex,
-	active, processed []bool,
-	picked map[candidateKey]struct{},
-	evaluated map[*releaseCandidate]struct{},
-) []*candidatePick {
-	sourceView := &l.all[i]
-	source := sourceView.Torrent
-	sourceRead := readTorrent(m, reads, sourceView.InstanceID, source)
-	sourceSize := searchSourceSize(source)
-	needsFiles := l.needsFiles[i]
-
-	var picks []*candidatePick
-	skipCandidate := func(ci int) bool {
-		if ci == i {
-			return true
+		needsFiles := l.needsFiles[i]
+		skip := func(c candidateKey) bool {
+			ci := l.places[c]
+			return ci == i || active[ci] && ci < i || processed != nil && processed[ci] && !needsFiles
 		}
-		if active[ci] && ci < i {
-			return true
-		}
-		return processed != nil && processed[ci] && !needsFiles
-	}
-	add := func(c candidateEntry, nameOrRelease string) {
-		key := c.key()
-		if _, ok := picked[key]; ok {
-			return
-		}
-		if skipCandidate(l.places[key]) {
-			return
-		}
-		picked[key] = struct{}{}
-		picks = append(picks, &candidatePick{entry: c, nameOrRelease: nameOrRelease})
-	}
-
-	if name := normalizeLowerTrim(source.Name); name != "" {
-		for _, c := range idx.byName[name] {
-			add(c, matchTypeName)
-		}
-	}
-
-	sourceDate := releaseDate(sourceRead.release)
-	otherDate := 0
-	if sourceDate == 0 {
-		otherDate = anyDate
-	}
-	evaluate := func(c *releaseCandidate) {
-		if _, done := evaluated[c]; done {
-			return
-		}
-		evaluated[c] = struct{}{}
-		key := c.key()
-		if _, ok := picked[key]; ok {
-			return
-		}
-		if skipCandidate(l.places[key]) {
-			return
-		}
-		candidateSize := searchSourceSize(c.view.Torrent)
-		if m.matchVerdict(sourceRead, c.read, matchEvidence{SourceSize: sourceSize, CandidateSize: candidateSize}, localMatchPolicy).Matched ||
-			m.matchVerdict(c.read, sourceRead, matchEvidence{SourceSize: candidateSize, CandidateSize: sourceSize}, localMatchPolicy).Matched {
-			picked[key] = struct{}{}
-			picks = append(picks, &candidatePick{entry: c.candidateEntry, nameOrRelease: matchTypeRelease})
-		}
-	}
-	for _, title := range m.titleKeys(sourceRead) {
-		for _, date := range [2]int{sourceDate, otherDate} {
-			for _, c := range idx.byTitleKey[titleEpisodeKey{title: title, episode: sourceRead.release.Episode, date: date}] {
-				evaluate(c)
-			}
-		}
-	}
-	for _, c := range idx.bySize[sourceSize] {
-		evaluate(c)
+		source := l.all[i].Torrent
+		picks[i] = l.svc.selectCandidatesWith(source, reads.read(m, l.all[i].InstanceID, source), idx,
+			candidateSelection{eitherWay: true, skip: skip})
 	}
 	return picks
 }
 
 func (l *copyGroupSearch) addPackPicksForSlice(
-	idx *copyGroupIndex,
+	idx *matchIndex,
 	reads localReads,
 	sliceIdx []int,
 	active, processed []bool,
 	picks [][]*candidatePick,
 	epByTitlePtr *map[string][]titleEpisodeKey,
 ) {
-	if !idx.hasEpisodes {
-		return
-	}
 	m := l.svc.matcher()
 	policy := localMatchPolicy
 	policy.IndividualEpisodes = true
@@ -509,7 +304,7 @@ func (l *copyGroupSearch) addPackPicksForSlice(
 
 	for _, i := range sliceIdx {
 		v := &l.all[i]
-		read := readTorrent(m, reads, v.InstanceID, v.Torrent)
+		read := reads.read(m, v.InstanceID, v.Torrent)
 		switch {
 		case isTVEpisode(read.release):
 			l.addPacksForEpisode(m, idx, i, read, policy, processed, picked, picks)
@@ -535,7 +330,7 @@ func (l *copyGroupSearch) addPackPicksForSlice(
 
 func (l *copyGroupSearch) addPacksForEpisode(
 	m matcher,
-	idx *copyGroupIndex,
+	idx *matchIndex,
 	e int,
 	eRead namedRelease,
 	policy matchPolicy,
@@ -568,7 +363,7 @@ func (l *copyGroupSearch) addPacksForEpisode(
 	}
 }
 
-func buildEpisodeKeysByTitle(idx *copyGroupIndex) map[string][]titleEpisodeKey {
+func buildEpisodeKeysByTitle(idx *matchIndex) map[string][]titleEpisodeKey {
 	epByTitle := map[string][]titleEpisodeKey{}
 	for key := range idx.byTitleKey {
 		if key.episode != 0 {
@@ -580,7 +375,7 @@ func buildEpisodeKeysByTitle(idx *copyGroupIndex) map[string][]titleEpisodeKey {
 
 func (l *copyGroupSearch) addEpisodesForChangedPacksFromMap(
 	m matcher,
-	idx *copyGroupIndex,
+	idx *matchIndex,
 	reads localReads,
 	changedPacks []int,
 	active, processed []bool,
@@ -596,7 +391,7 @@ func (l *copyGroupSearch) addEpisodesForChangedPacksFromMap(
 
 func (l *copyGroupSearch) addEpisodesForPack(
 	m matcher,
-	idx *copyGroupIndex,
+	idx *matchIndex,
 	reads localReads,
 	p int,
 	active, processed []bool,
@@ -606,7 +401,7 @@ func (l *copyGroupSearch) addEpisodesForPack(
 	picks [][]*candidatePick,
 ) {
 	v := &l.all[p]
-	pRead := readTorrent(m, reads, v.InstanceID, v.Torrent)
+	pRead := reads.read(m, v.InstanceID, v.Torrent)
 	pDate := releaseDate(pRead.release)
 	needsFiles := l.needsFiles[p]
 	packEntry := newCandidateEntry(v, false)
@@ -649,7 +444,7 @@ func (l *copyGroupSearch) addPackEpisodes(
 
 func (l *copyGroupSearch) addEpisodesForChangedPacksScan(
 	m matcher,
-	idx *copyGroupIndex,
+	idx *matchIndex,
 	active, processed []bool,
 	changedPackTitles map[string]struct{},
 	policy matchPolicy,

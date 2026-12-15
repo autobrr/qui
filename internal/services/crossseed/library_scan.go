@@ -685,9 +685,10 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 	}
 
 	buckets := make(map[titleEpisodeKey][]int, len(parsed))
+	groupOf := make([]int, len(parsed))
 	groups := make([]*contentGroup, 0, len(parsed))
 	hasRootCache := make(map[string]bool)
-	var candidateGroups []int
+	var candidates []int
 
 	for i := range parsed {
 		current := &parsed[i]
@@ -699,50 +700,45 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 			otherDate = anyDate
 		}
 
-		candidateGroups = candidateGroups[:0]
-		bucketsHit := 0
+		candidates = candidates[:0]
 		for _, title := range current.titleKeys {
 			for _, date := range [2]int{curDate, otherDate} {
-				if list := buckets[titleEpisodeKey{title: title, episode: ep, date: date}]; len(list) > 0 {
-					candidateGroups = append(candidateGroups, list...)
-					bucketsHit++
-				}
+				candidates = append(candidates, buckets[titleEpisodeKey{title: title, episode: ep, date: date}]...)
 			}
 		}
-		if bucketsHit > 1 {
-			slices.Sort(candidateGroups)
-			candidateGroups = slices.Compact(candidateGroups)
-		}
+		slices.Sort(candidates)
+		candidates = slices.Compact(candidates)
 
 		foundGroup := -1
-		for _, groupIdx := range candidateGroups {
-			rep := &parsed[groups[groupIdx].representativeIdx]
-			if curSeries > 0 && rep.read.release.Series > 0 && curSeries != rep.read.release.Series {
+		for _, j := range candidates {
+			candidate := &parsed[j]
+			if curSeries > 0 && candidate.read.release.Series > 0 && curSeries != candidate.read.release.Series {
 				continue
 			}
-			if m.matchVerdict(current.read, rep.read, matchEvidence{}, matchPolicy{SkipSizeCheck: true}).Matched {
-				foundGroup = groupIdx
+			if m.matchVerdict(current.read, candidate.read, matchEvidence{}, matchPolicy{SkipSizeCheck: true}).Matched {
+				foundGroup = groupOf[j]
 				break
 			}
 		}
 
+		for _, title := range current.titleKeys {
+			key := titleEpisodeKey{title: title, episode: ep, date: curDate}
+			buckets[key] = append(buckets[key], i)
+			if curDate != 0 {
+				key.date = anyDate
+				buckets[key] = append(buckets[key], i)
+			}
+		}
 		if foundGroup == -1 {
-			groupIdx := len(groups)
+			groupOf[i] = len(groups)
 			groups = append(groups, &contentGroup{
 				representativeIdx: i,
 				members:           []int{i},
 			})
-			for _, title := range current.titleKeys {
-				key := titleEpisodeKey{title: title, episode: ep, date: curDate}
-				buckets[key] = append(buckets[key], groupIdx)
-				if curDate != 0 {
-					key.date = anyDate
-					buckets[key] = append(buckets[key], groupIdx)
-				}
-			}
 			continue
 		}
 
+		groupOf[i] = foundGroup
 		groups[foundGroup].members = append(groups[foundGroup].members, i)
 	}
 

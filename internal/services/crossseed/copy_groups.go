@@ -283,9 +283,7 @@ func (l *copyGroupSearch) addSliceSharedPathPicks(ctx context.Context, pathGroup
 		shared := make([][]*candidatePick, instance.hi-instance.lo)
 		l.held.addSharedPathPicks(ctx, instance.id, l.all[instance.lo:instance.hi], l.readable(instance, pathGroups[n]), shared, CrossMatchNeeds{})
 		for k := range shared {
-			if len(shared[k]) > 0 {
-				picks[instance.lo+k] = append(picks[instance.lo+k], shared[k]...)
-			}
+			picks[instance.lo+k] = append(picks[instance.lo+k], shared[k]...)
 		}
 	}
 }
@@ -397,6 +395,7 @@ func (l *copyGroupSearch) appendSliceLinks(
 		if !ok {
 			continue
 		}
+		captureSizes(sourceKey, sourceData.files)
 		for _, p := range picks[i] {
 			c := l.places[p.entry.key()]
 			candidateKey := l.keys[c]
@@ -404,17 +403,14 @@ func (l *copyGroupSearch) appendSliceLinks(
 			if !ok {
 				continue
 			}
+			captureSizes(candidateKey, candidateData.files)
 			pair := [2]string{sourceKey, candidateKey}
 			switch {
 			case slices.Equal(sourceData.data.sizes, candidateData.data.sizes) &&
 				localMatchTier(p.entry.instanceID == source.InstanceID, p.nameOrRelease, sourceData.data, candidateData.data, nil) != "":
 				*pairs = append(*pairs, pair)
-				captureSizes(sourceKey, sourceData.files)
-				captureSizes(candidateKey, candidateData.files)
 			case sharesFiles(sourceData, candidateData):
 				*shared = append(*shared, pair)
-				captureSizes(sourceKey, sourceData.files)
-				captureSizes(candidateKey, candidateData.files)
 			}
 		}
 	}
@@ -438,8 +434,9 @@ func (l *copyGroupSearch) finishLinks(newPairs, newShared [][2]string) ([]int, [
 		pairs = l.kept(l.last.pairs)
 		shared = l.kept(l.last.shared)
 	}
-	pairs = append(pairs, newPairs...)
-	shared = append(shared, newShared...)
+	unread := func(pair [2]string) bool { return l.failed[l.index[pair[0]]] || l.failed[l.index[pair[1]]] }
+	pairs = append(pairs, slices.DeleteFunc(newPairs, unread)...)
+	shared = append(shared, slices.DeleteFunc(newShared, unread)...)
 	for _, pair := range pairs {
 		parent[root(l.index[pair[1]])] = root(l.index[pair[0]])
 	}

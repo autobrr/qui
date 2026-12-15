@@ -420,25 +420,14 @@ func (j *copyGroupsJob) firstRead(ctx context.Context, instanceID int, known map
 }
 
 func linksForOtherInstances(known map[int][]qbittorrent.CrossInstanceTorrentView, instanceID int, links *CopyLinks) *CopyLinks {
-	otherCount := 0
-	for id, list := range known {
-		if id != instanceID {
-			otherCount += len(list)
-		}
-	}
-	if otherCount == 0 {
-		return nil
-	}
-	prints := make(map[string]copyGroupsPrint, otherCount)
+	prints := map[string]copyGroupsPrint{}
 	for id, list := range known {
 		if id == instanceID {
 			continue
 		}
 		prefix := strconv.Itoa(id) + "|"
 		for i := range list {
-			if h := list[i].Hash; h != "" {
-				prints[prefix+h] = newCopyGroupsPrint(list[i].Torrent)
-			}
+			prints[prefix+list[i].Hash] = newCopyGroupsPrint(list[i].Torrent)
 		}
 	}
 	var reads localReads
