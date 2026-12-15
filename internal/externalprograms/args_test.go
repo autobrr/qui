@@ -50,11 +50,15 @@ func TestBuildArguments_Substitution(t *testing.T) {
 func TestBuildArguments_ExpandsOnlyTemplatePlaceholders(t *testing.T) {
 	t.Parallel()
 
+	const template = `"{comment} / {name}" {unknown}`
+	if got := BuildArguments(template, nil); !slices.Equal(got, []string{"{comment} / {name}", "{unknown}"}) {
+		t.Fatalf("without torrent data, expected literal placeholders, got %q", got)
+	}
 	data := map[string]string{
 		"comment": "literal {name}",
 		"name":    "movie {comment}",
 	}
-	got := BuildArguments(`"{comment} / {name}" {unknown}`, data)
+	got := BuildArguments(template, data)
 	want := []string{"literal {name} / movie {comment}", "{unknown}"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("BuildArguments() = %q, want %q", got, want)
