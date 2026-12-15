@@ -333,3 +333,41 @@ it("shows no batch of an add that waited for the network while a reopened dialog
   await waitFor(() => ui.getByRole("button", { name: "addTorrentDialog.footer.adding" }))
   expect(ui.queryByRole("button", { name: "addTorrentDialog.footer.addingBatch 2/3" })).toBeNull()
 })
+
+it("keeps a reopened dialog open when the add of a closed and unmounted dialog ends", async () => {
+  vi.mocked(api.checkTorrentDuplicates).mockResolvedValue({ duplicates: [] })
+  vi.mocked(api.getInstancePreferenceView).mockReturnValue(new Promise(() => {}))
+  const files = ["Example.Show.S01E01.torrent", "Example.Show.S01E02.torrent"].map(name => new File(["x"], name))
+  const next = new File(["x"], "Other.Show.S02E01.torrent")
+  let finish: (response: AddTorrentResponse) => void = () => {}
+  vi.mocked(addFilesInBatches).mockImplementationOnce((_add, _base, _files, onBatch) => {
+    onBatch(1, 2)
+    return new Promise(resolve => { finish = resolve })
+  })
+  const onOpenChange = vi.fn()
+
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  client.setQueryData(["instance-preferences", 1], preferences)
+  const mountedWhileOpen = (open: boolean, dropPayload: AddTorrentDropPayload | null) => (
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        {open && <AddTorrentDialog instanceId={1} open onOpenChange={onOpenChange} dropPayload={dropPayload} />}
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+  const ui = render(mountedWhileOpen(true, { type: "file", files }))
+  ui.rerender(mountedWhileOpen(true, null))
+
+  fireEvent.click(await waitFor(() => ui.getByRole("button", { name: "addTorrentDialog.footer.addCount" })))
+  await waitFor(() => ui.getByRole("button", { name: "addTorrentDialog.footer.addingBatch 1/2" }))
+  ui.rerender(mountedWhileOpen(false, null))
+  ui.rerender(mountedWhileOpen(true, { type: "file", files: [next] }))
+  ui.rerender(mountedWhileOpen(true, null))
+  await waitFor(() => ui.getByText("Other.Show.S02E01.torrent"))
+
+  finish({ added: 2, failed: 0, message: "" })
+
+  await waitFor(() => expect(toast.success).toHaveBeenCalled())
+  expect(onOpenChange).not.toHaveBeenCalledWith(false)
+  expect(ui.getByText("Other.Show.S02E01.torrent")).not.toBeNull()
+})
