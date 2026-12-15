@@ -2614,9 +2614,11 @@ func TestEvaluateCondition_FreeSpaceWithProjectedFreedBytes(t *testing.T) {
 
 func TestTagConditionScansTagsWithoutAllocating(t *testing.T) {
 	cond := &RuleCondition{Field: FieldTags, Operator: OperatorEqual, Value: "keep"}
+	torrent := qbt.Torrent{Tags: "cross-seed, , racing,  KEEP , archived"}
+	ctx := &EvalContext{}
 	var matched bool
 	allocs := testing.AllocsPerRun(100, func() {
-		matched = compareTags("cross-seed, , racing,  KEEP , archived", cond)
+		matched = EvaluateConditionWithContext(cond, torrent, ctx, 0)
 	})
 	if !matched || allocs != 0 {
 		t.Fatalf("expected a match without allocations, got match %t and %.0f allocations", matched, allocs)

@@ -51,7 +51,7 @@ var (
 	RequiresFilesystemAccess = Requirement{Key: "read", Label: "filesystem access"}
 )
 
-type noValueTest func(*qbt.Torrent, *EvalContext) bool
+type noValueTest func(qbt.Torrent, *EvalContext) bool
 
 type FieldSpec struct {
 	Type      ValueType
@@ -291,7 +291,7 @@ var ConditionFields = map[ConditionField]FieldSpec{
 	models.FieldPriority:      numberField(ValueInteger, UnitNone),
 	models.FieldGroupSize:     numberField(ValueInteger, UnitNone).groupField(),
 
-	models.FieldPrivate:            booleanField().requires(RequiresListFieldsV5).noValue(func(t *qbt.Torrent, _ *EvalContext) bool { return qbittorrent.PrivateUnknown(t) }),
+	models.FieldPrivate:            booleanField().requires(RequiresListFieldsV5).noValue(func(t qbt.Torrent, _ *EvalContext) bool { return qbittorrent.PrivateUnknown(&t) }),
 	models.FieldAutoManaged:        booleanField(),
 	models.FieldFirstLastPiecePrio: booleanField(),
 	models.FieldForceStart:         booleanField(),
@@ -313,9 +313,9 @@ var ConditionFields = map[ConditionField]FieldSpec{
 	models.FieldCrossSeedTags: stringField().crossSeedFacts().needs(func(n *RuleNeeds) { n.CrossMatch.SameTags = true }).knownBy(sameInstanceCrossSeedKnown),
 
 	models.FieldSeasonPackStatus: enumField(seasonPackStatuses).needs(func(n *RuleNeeds) { n.SeasonPack = true }).
-		noValue(func(t *qbt.Torrent, ctx *EvalContext) bool { return ctx == nil || ctx.seasonPacks.unknown(t.Hash) }),
+		noValue(func(t qbt.Torrent, ctx *EvalContext) bool { return ctx == nil || ctx.seasonPacks.unknown(t.Hash) }),
 	models.FieldSeasonPackStatusAnyInstance: enumField(seasonPackStatuses).needs(func(n *RuleNeeds) { n.SeasonPackAnyInstance = true }).
-		noValue(func(t *qbt.Torrent, ctx *EvalContext) bool {
+		noValue(func(t qbt.Torrent, ctx *EvalContext) bool {
 			return ctx == nil || ctx.seasonPacksAnyInstance.unknown(t.Hash)
 		}),
 
@@ -350,7 +350,7 @@ var noValueFields = func() []noValueField {
 func fieldHasNoValue(field ConditionField, t *qbt.Torrent, ctx *EvalContext) bool {
 	for _, f := range noValueFields {
 		if f.field == field {
-			return f.noValue(t, ctx)
+			return f.noValue(*t, ctx)
 		}
 	}
 	return false
