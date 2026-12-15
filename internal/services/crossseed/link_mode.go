@@ -129,7 +129,7 @@ type singleAddTorrent struct {
 	trackerDomain, indexerName string
 }
 
-func (s *Service) planSingleAddTree(
+func (s *placement) planSingleAddTree(
 	ctx context.Context,
 	backend fsops.Backend,
 	instance *models.Instance,
@@ -318,7 +318,7 @@ func (s *Service) processLinkMode(
 	var backend fsops.Backend
 	if candidate.route != nil {
 		backend = candidate.route.backend
-	} else if backend, err = s.getBackendForInstance(ctx, candidate.InstanceID, models.CapabilityWrite); err != nil {
+	} else if backend, err = s.placement.getBackendForInstance(ctx, candidate.InstanceID, models.CapabilityWrite); err != nil {
 		return handleError(fmt.Sprintf("no filesystem backend: %v", err))
 	}
 	d := backend.Paths()
@@ -341,7 +341,7 @@ func (s *Service) processLinkMode(
 			Msg(logPrefix + what)
 	}
 
-	plan, err := s.planSingleAddTree(ctx, backend, instance, candidate, singleAddTorrent{
+	plan, err := s.placement.planSingleAddTree(ctx, backend, instance, candidate, singleAddTorrent{
 		hash:          torrentHash,
 		name:          torrentName,
 		files:         sourceFiles,
@@ -400,7 +400,7 @@ func (s *Service) processLinkMode(
 			logLinkError(zerolog.ErrorLevel, err, planFailed)
 			return handlePlanError(fmt.Sprintf("Failed to build %s plan: %v", mode.name, err))
 		}
-		if status, message, refused := s.checkVisible(ctx, candidate.route, d, tree.BaseDir, tree.Files[0].LinkPath); refused {
+		if status, message, refused := s.placement.checkVisible(ctx, candidate.route, d, tree.BaseDir, tree.Files[0].LinkPath); refused {
 			rollback()
 			log.Warn().
 				Int("instanceID", candidate.InstanceID).
@@ -415,7 +415,7 @@ func (s *Service) processLinkMode(
 	if crossCategory != "" {
 		categorySavePath := linkCategorySavePath(d, tree, candidate.route)
 		receiverID, _ := candidate.receiver()
-		if _, err := s.ensureCrossCategory(ctx, receiverID, crossCategory, categorySavePath, false); err != nil {
+		if _, err := s.placement.ensureCrossCategory(ctx, receiverID, crossCategory, categorySavePath, false); err != nil {
 			log.Warn().Err(err).
 				Str("category", crossCategory).
 				Str("savePath", categorySavePath).

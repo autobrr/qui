@@ -677,7 +677,7 @@ func (b *batchFiles) episodeTier(ctx context.Context, source *qbt.Torrent, sourc
 		return "", nil
 	}
 	matchCtx := b.linkContext(ctx, source, sourceInstanceID)
-	backend, err := b.svc.getBackendForInstance(ctx, c.instanceID, models.CapabilityTrustedIdentity)
+	backend, err := b.svc.placement.getBackendForInstance(ctx, c.instanceID, models.CapabilityTrustedIdentity)
 	if err != nil {
 		return "", fmt.Errorf("resolve filesystem backend for instance %d: %w", c.instanceID, err)
 	}

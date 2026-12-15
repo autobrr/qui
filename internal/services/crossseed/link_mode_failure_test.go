@@ -384,10 +384,11 @@ func TestProcessLinkMode_FailureKindRules(t *testing.T) {
 					HardlinkBaseDir:       e.linksA + "," + e.linksB,
 					FallbackToRegularMode: !tt.fallbackOff,
 				}
+				instanceStore := &mockInstanceStore{instances: map[int]*models.Instance{1: instance}}
 				s := testService(t, Parts{
-					Instances: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}},
+					Instances:   instanceStore,
+					BackendPool: fsops.NewPool(instanceStore, e.backend),
 				})
-				s.backendPool = fsops.NewPool(s.instanceStore, e.backend)
 				adds := withLinkAdder(s)
 				process := s.processHardlinkMode
 				if tt.mode == "reflink" {
@@ -411,7 +412,7 @@ func TestProcessLinkMode_FailureKindRules(t *testing.T) {
 					assert.Contains(t, result.Result.Message, "; a partial link tree can remain in "+filepath.Join(e.linksA, "Movie"))
 				}
 				assert.Empty(t, adds.added, "a failed link tree adds nothing")
-				_, categoryCreated := s.createdCategories.Load("1:category.cross")
+				_, categoryCreated := s.placement.createdCategories.Load("1:category.cross")
 				assert.False(t, categoryCreated, "a failed link tree creates no category")
 				for _, base := range []string{e.linksA, e.linksB} {
 					assert.NoFileExists(t, filepath.Join(base, "Movie", "movie.mkv"))
@@ -439,10 +440,11 @@ func newLostLinkEnv(t *testing.T) (*linkFailureEnv, *Service, *adderFake) {
 		ID: 1, Name: "qbt1", HasLocalFilesystemAccess: true, UseHardlinks: true,
 		HardlinkBaseDir: e.linksA + "," + e.linksB, FallbackToRegularMode: true,
 	}
+	instanceStore := &mockInstanceStore{instances: map[int]*models.Instance{1: instance}}
 	s := testService(t, Parts{
-		Instances: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}},
+		Instances:   instanceStore,
+		BackendPool: fsops.NewPool(instanceStore, e.backend),
 	})
-	s.backendPool = fsops.NewPool(s.instanceStore, e.backend)
 	return e, s, withLinkAdder(s)
 }
 

@@ -103,8 +103,9 @@ func newBlockedPackFixture(t *testing.T, blocked bool, programID *int) *blockedP
 		torrentData: torrentData,
 		linkDir:     inst.HardlinkBaseDir,
 	}
+	instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 	f.svc = testService(t, Parts{
-		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Instances:      instanceStore,
 		Sync:           f.sm,
 		SeasonPackRuns: f.runs,
 		Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{
@@ -113,12 +114,12 @@ func newBlockedPackFixture(t *testing.T, blocked bool, programID *int) *blockedP
 			SeasonPackCoverageThreshold: 0.75,
 			RunExternalProgramID:        programID,
 		}},
+		BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 	})
 	if blocked {
 		f.svc.blocklistStore = blocklistWithPack(t, torrentData)
 	}
 	f.adds = withLinkAdder(f.svc)
-	f.svc.backendPool = fsops.NewPool(f.svc.instanceStore, local.NewBackend())
 	return f
 }
 

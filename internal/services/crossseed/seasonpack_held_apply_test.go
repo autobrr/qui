@@ -28,11 +28,28 @@ type packApplyService struct {
 	adds *adderFake
 }
 
-func (r *packRig) applying(svc packService) *packApplyService {
-	apply := &packApplyService{packService: svc}
-	apply.backendPool = fsops.NewPool(r.store, local.NewBackend())
-	apply.adds = withLinkAdder(apply.Service)
-	return apply
+func (r *packRig) applying(backend fsops.Backend) *packApplyService {
+	r.t.Helper()
+	if backend == nil {
+		backend = local.NewBackend()
+	}
+	spy := &spyARRLookupService{}
+	svc := testService(r.t, Parts{
+		Instances:   r.store,
+		Sync:        r.syncs,
+		Settings:    r,
+		Arr:         spy,
+		BackendPool: fsops.NewPool(r.store, backend),
+	})
+	return &packApplyService{packService: newPackService(svc, spy), adds: withLinkAdder(svc)}
+}
+
+func (r *packRig) applyingHeld(backend fsops.Backend, sources ...AlternateTitleSource) *packApplyService {
+	r.t.Helper()
+	svc := r.applying(backend)
+	svc.StartHeldTitles(r.t.Context(), r.syncs, r.sinks, sources)
+	r.waitReady(svc.Service)
+	return svc
 }
 
 func (p *packApplyService) apply(t *testing.T, name, torrentData string) *SeasonPackApplyResponse {
@@ -93,6 +110,7 @@ func TestSeasonPackApplyEndsAsWithTheFullScan(t *testing.T) {
 		name    string
 		held    []qbt.Torrent
 		torrent string
+		backend fsops.Backend
 		set     func(*testing.T, *packRig, *packApplyService)
 		reason  string
 		applied bool
@@ -116,9 +134,7 @@ func TestSeasonPackApplyEndsAsWithTheFullScan(t *testing.T) {
 			require.NoError(t, os.WriteFile(r.links, nil, 0o600))
 			r.linkTo(1)
 		}},
-		{name: "link failed", held: torrents, reason: "link_failed", set: func(_ *testing.T, r *packRig, svc *packApplyService) {
-			svc.backendPool = fsops.NewPool(r.store, &faultyLinkBackend{Backend: local.NewBackend(), createErr: errors.New("no space left")})
-		}},
+		{name: "link failed", held: torrents, reason: "link_failed", backend: &faultyLinkBackend{Backend: local.NewBackend(), createErr: errors.New("no space left")}},
 		{name: "skipped recheck", held: torrents[:3], reason: "skipped_recheck", set: func(_ *testing.T, r *packRig, _ *packApplyService) {
 			r.settings.SkipRecheck = true
 		}},
@@ -126,7 +142,7 @@ func TestSeasonPackApplyEndsAsWithTheFullScan(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
 			rig := newPackRig(t, root, packLibraryOnDisk(t, root, append(packTorrents('2', packNotHeldFile, 1), tt.held...)))
-			full, held := rig.applying(rig.full()), rig.applying(rig.held())
+			full, held := rig.applying(tt.backend), rig.applyingHeld(tt.backend)
 			torrent := pack
 			if tt.torrent != "" {
 				torrent = tt.torrent
@@ -179,7 +195,7 @@ func TestSeasonPackApplyLinksWhatTheCheckCountsThroughAnAlternateTitle(t *testin
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
 			rig := newPackRig(t, root, packLibraryOnDisk(t, root, packTorrents('4', packAliasedLocal, 1, 2, 3, 4)))
-			held := rig.applying(rig.held(packAliasSource()))
+			held := rig.applyingHeld(nil, packAliasSource())
 			requireAlternateTitles(t, held.Service, packAliasedKey)
 			set(held.sonarr)
 
@@ -218,7 +234,7 @@ func TestSeasonPackApplySurvivesARebuildBetweenCoverageAndAssembly(t *testing.T)
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
 			rig := newPackRig(t, root, packLibraryOnDisk(t, root, packTorrents('4', tt.local, 1, 2, 3, 4)))
-			held := rig.applying(rig.held(packAliasSource()))
+			held := rig.applyingHeld(nil, packAliasSource())
 			if tt.local == packAliasedLocal {
 				requireAlternateTitles(t, held.Service, packAliasedKey)
 			}
@@ -239,7 +255,7 @@ func TestSeasonPackApplyAssemblesWhileABlockedInstanceRebuilds(t *testing.T) {
 	rig := newPackRig(t, root,
 		packLibraryOnDisk(t, root, packTorrents('4', packAliasedLocal, 1, 2, 3, 4)),
 		packLibraryOnDisk(t, root, packTorrents('2', packNotHeldFile, 1)))
-	held := rig.applying(rig.held(packAliasSource()))
+	held := rig.applyingHeld(nil, packAliasSource())
 	requireAlternateTitles(t, held.Service, packAliasedKey)
 	held.sonarr.err = errors.New("Sonarr does not answer")
 	pack := packOf(t, packAliased, packAliasedFile, 1, 2, 3, 4)

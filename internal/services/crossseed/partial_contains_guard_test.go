@@ -65,10 +65,10 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessRequiresLinkMode
 	pool := fsops.NewPool(instanceStore, local.NewBackend())
 
 	service := testService(t, Parts{
-		Sync:      sync,
-		Instances: instanceStore,
+		Sync:        sync,
+		Instances:   instanceStore,
+		BackendPool: pool,
 	})
-	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -141,10 +141,10 @@ func TestProcessCrossSeedCandidate_SizeFallbackExtrasRootlessRequiresLinkMode(t 
 	pool := fsops.NewPool(instanceStore, local.NewBackend())
 
 	service := testService(t, Parts{
-		Sync:      sync,
-		Instances: instanceStore,
+		Sync:        sync,
+		Instances:   instanceStore,
+		BackendPool: pool,
 	})
-	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -228,11 +228,11 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessHardlinkModeBypa
 	pool := fsops.NewPool(instanceStore, local.NewBackend())
 
 	service := testService(t, Parts{
-		Sync:      sync,
-		Instances: instanceStore,
-		Settler:   idleSettler(sync),
+		Sync:        sync,
+		Instances:   instanceStore,
+		Settler:     idleSettler(sync),
+		BackendPool: pool,
 	})
-	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -307,10 +307,10 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessReflinkModeBypas
 	pool := fsops.NewPool(instanceStore, local.NewBackend())
 
 	service := testService(t, Parts{
-		Sync:      sync,
-		Instances: instanceStore,
+		Sync:        sync,
+		Instances:   instanceStore,
+		BackendPool: pool,
 	})
-	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,

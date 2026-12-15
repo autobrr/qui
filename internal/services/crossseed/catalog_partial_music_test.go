@@ -379,9 +379,10 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.GazelleEnabled = true
 	settings.OrpheusAPIKey = "test-key"
-	svc := renameService(t, instance, Parts{Sync: sync, Settings: fixedSettings{settings: settings}})
+	parts := renameParts(instance, Parts{Sync: sync, Settings: fixedSettings{settings: settings}})
 	backend := &catalogReplayBackend{Backend: local.NewBackend()}
-	svc.backendPool = fsops.NewPool(svc.instanceStore, &partialMusicDiskBackend{catalogReplayBackend: backend, lstatErr: cfg.lstatErr})
+	parts.BackendPool = fsops.NewPool(parts.Instances, &partialMusicDiskBackend{catalogReplayBackend: backend, lstatErr: cfg.lstatErr})
+	svc := testService(t, parts)
 
 	fileList := gazelleFileListString(cfg.targetSpecs)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

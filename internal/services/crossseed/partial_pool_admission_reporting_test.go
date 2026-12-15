@@ -216,11 +216,13 @@ func TestLinkModePartialPoolAdmissionLeavesInitialRecheckToCoordinator(t *testin
 			} else {
 				instance.UseReflinks = true
 			}
+			instanceStore := &mockInstanceStore{instances: map[int]*models.Instance{instanceID: instance}}
 			service := testService(t, Parts{
-				Instances:      &mockInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				Instances:      instanceStore,
 				CrossSeedStore: store,
 				Sync:           sync,
 				Settings:       fixedSettings{settings: &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: true}},
+				BackendPool:    fsops.NewPool(instanceStore, reflinkCapableBackend{local.NewBackend()}),
 			})
 			service.partialPool = &partialPoolCoordinator{
 				automationStore: store,
@@ -228,7 +230,6 @@ func TestLinkModePartialPoolAdmissionLeavesInitialRecheckToCoordinator(t *testin
 				settings:        service.GetAutomationSettings,
 				partialPoolWake: make(chan partialPoolWake, 1),
 			}
-			service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
 
 			candidate := CrossSeedCandidate{InstanceID: instanceID, InstanceName: "partial-pool"}
 			req := &CrossSeedRequest{}
@@ -438,14 +439,15 @@ func TestLinkModesReportTerminalPartialPoolRegistrationFailure(t *testing.T) {
 			} else {
 				instance.UseReflinks = true
 			}
+			instanceStore := &mockInstanceStore{instances: map[int]*models.Instance{instanceID: instance}}
 			service := testService(t, Parts{
-				Instances:      &mockInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				Instances:      instanceStore,
 				CrossSeedStore: store,
 				Sync:           sync,
 				Settings:       fixedSettings{settings: &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: true, RunExternalProgramID: new(testProgramID)}},
+				BackendPool:    fsops.NewPool(instanceStore, reflinkCapableBackend{local.NewBackend()}),
 			})
 			service.partialPool = &partialPoolCoordinator{automationStore: store, syncManager: sync, settings: service.GetAutomationSettings}
-			service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
 
 			previousLogger := log.Logger
 			var logs bytes.Buffer

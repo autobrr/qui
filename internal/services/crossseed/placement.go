@@ -5,12 +5,16 @@ package crossseed
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"strings"
+	"sync"
+	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
@@ -19,6 +23,33 @@ import (
 	"github.com/autobrr/qui/pkg/hardlinktree"
 	"github.com/autobrr/qui/pkg/pathcmp"
 )
+
+type placementSync interface {
+	GetCategories(ctx context.Context, instanceID int) (map[string]qbt.Category, error)
+	CreateCategory(ctx context.Context, instanceID int, name string, path string) error
+	AwaitDirectoryContent(ctx context.Context, instanceID int, dirPath string, mode qbt.DirectoryContentMode) (any, error)
+}
+
+type placement struct {
+	*sourceReader
+	syncManager               placementSync
+	crossSeedRoutes           *crossseedroute.Service
+	trackerCustomizationStore trackerCustomizationProvider
+	backendPool               *fsops.Pool
+	visibleRetryDelay         time.Duration
+
+	categoryCreationGroup singleflight.Group
+	createdCategories     sync.Map
+}
+
+func (s *placement) getBackendForInstance(ctx context.Context, instanceID int, capability models.FilesystemCapability) (fsops.Backend, error) {
+	pool := s.backendPool
+	if pool == nil {
+		return nil, errors.New("backend pool not configured")
+	}
+	backend, _, err := pool.Require(ctx, instanceID, capability)
+	return backend, err
+}
 
 type autoTMMDecision struct {
 	Enabled            bool
@@ -105,7 +136,17 @@ func applyCategoryAffix(category, affixMode, affix string) string {
 	}
 }
 
-func (s *Service) ensureCrossCategory(
+func (s *placement) baseCategorySavePath(ctx context.Context, instanceID int, category string) string {
+	categories, err := s.syncManager.GetCategories(ctx, instanceID)
+	if err != nil {
+		log.Debug().Err(err).Int("instanceID", instanceID).
+			Msg("[CROSSSEED] Failed to fetch categories, falling back to torrent SavePath")
+		return ""
+	}
+	return categories[category].SavePath
+}
+
+func (s *placement) ensureCrossCategory(
 	ctx context.Context,
 	instanceID int,
 	crossCategory,
@@ -228,7 +269,7 @@ func shouldWarnOnCategorySavePathMismatch(compareExistingSavePath bool, requeste
 	return normalizePathForComparison(existingSavePath) != requestedSavePath
 }
 
-func (s *Service) determineCrossSeedCategory(ctx context.Context, req *CrossSeedRequest, matchedTorrent *qbt.Torrent, settings *models.CrossSeedAutomationSettings) (baseCategory, crossCategory string) {
+func (s *placement) determineCrossSeedCategory(ctx context.Context, req *CrossSeedRequest, matchedTorrent *qbt.Torrent, settings *models.CrossSeedAutomationSettings) (baseCategory, crossCategory string) {
 	var matchedCategory string
 	if matchedTorrent != nil {
 		matchedCategory = matchedTorrent.Category
