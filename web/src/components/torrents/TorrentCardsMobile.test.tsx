@@ -21,6 +21,7 @@ import {
   pickDisplayProfile
 } from "@/lib/client-settings"
 import { DEFAULT_DISPLAY_PROFILE_ID } from "@/lib/display-profiles"
+import { formatSpeedWithUnit } from "@/lib/speedUnits"
 import { formatBytes } from "@/lib/utils"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import type { Torrent, TorrentFilters } from "@/types"
@@ -585,6 +586,19 @@ describe("TorrentCardsMobile Compact card", () => {
     expect(text).not.toContain("%")
   })
 
+  it("moves the added time of an unchanged idle torrent on while other torrents update", () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] })
+    vi.setSystemTime(NOW * 1000)
+    const idle = makeTorrent({ hash: "a".repeat(40), name: "Foxtrot Release", progress: 1, size: 2 * GIB, downloaded: 2 * GIB, state: "stoppedUP", added_on: ADDED_ON })
+    const busy = makeTorrent({ hash: "b".repeat(40), name: "India Release", progress: 0.5, dlspeed: 1024, state: "downloading", added_on: ADDED_ON })
+    const view = renderCards([idle, busy])
+
+    act(() => { vi.advanceTimersByTime(2 * 60 * 60 * 1000) })
+    view.showRows([idle, { ...busy, dlspeed: 2048 }])
+
+    expect(cardText(view.container, "Foxtrot Release")).toContain("mobileCards.added {\"time\":\"23 hours ago\"}")
+  })
+
   it("shows the upload speed on a complete seeding torrent, and no percent and no added time", () => {
     const { container } = renderCards([
       makeTorrent({ name: "Hotel Release", progress: 1, size: 2 * GIB, downloaded: 2 * GIB, upspeed: 1024, state: "uploading", added_on: ADDED_ON }),
@@ -863,5 +877,6 @@ describe("TorrentCardsMobile early mid-scroll page loading", () => {
     act(() => { vi.advanceTimersByTime(200) })
 
     expect(virtualizerHook.measure).not.toHaveBeenCalled()
+    expect(view.container.textContent).toContain(formatSpeedWithUnit(2048, "bytes"))
   })
 })

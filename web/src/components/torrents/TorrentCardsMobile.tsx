@@ -87,6 +87,7 @@ import { usePersistedCompactViewState, type ViewMode } from "@/hooks/usePersiste
 import { useSubcategoriesEnabled } from "@/hooks/usePreferenceValues"
 import { withSortedField } from "@/lib/copy-groups"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
+import { useNow } from "@/hooks/useNow"
 import { type IncognitoView, useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { formatSpeedWithUnit, useSpeedUnits, type SpeedUnit } from "@/lib/speedUnits"
 import { unitLabel } from "@/lib/unit-format"
@@ -299,6 +300,12 @@ function areSwipeableCardPropsEqual(prev: SwipeableCardProps, next: SwipeableCar
     prev.trackerCustomizationLookup === next.trackerCustomizationLookup &&
     prev.canHover === next.canHover
   )
+}
+
+function AddedAgo({ addedOn }: { addedOn: number }) {
+  const { t } = useTranslation("torrents")
+  useNow()
+  return t("mobileCards.added", { time: formatRelativeTime(addedOn) })
 }
 
 const SwipeableCard = memo(function SwipeableCard({
@@ -682,7 +689,7 @@ const SwipeableCard = memo(function SwipeableCard({
 
           {isComplete && !hasSpeeds ? (
             <span className="text-muted-foreground flex-shrink-0">
-              {t("mobileCards.added", { time: formatRelativeTime(torrent.added_on) })}
+              <AddedAgo addedOn={torrent.added_on} />
             </span>
           ) : (
             <div className="flex items-center gap-2 flex-shrink-0">
