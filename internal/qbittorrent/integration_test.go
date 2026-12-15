@@ -6,6 +6,7 @@ package qbittorrent
 import (
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -831,6 +832,8 @@ func TestSyncManager_ValidatedTrackerMapping_DeepCopy(t *testing.T) {
 
 	domains := sm.trackerDomainsForFilter(1)
 	require.Equal(t, []string{"tracker.com"}, domains[hashA])
+	require.Equal(t, reflect.ValueOf(domains).Pointer(), reflect.ValueOf(sm.trackerDomainsForFilter(1)).Pointer(),
+		"the same generation must share one filter snapshot instead of rebuilding")
 
 	sm.updateTrackerMappingForEdit(1, hashA, "tracker.com", "modified.com")
 

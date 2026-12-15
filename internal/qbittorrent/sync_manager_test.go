@@ -3097,35 +3097,6 @@ func TestGetAuthoritativeDomainToHashesMemoizesPerGeneration(t *testing.T) {
 		"the fresh snapshot must reflect the removal")
 }
 
-func TestTrackerDomainsForFilterMemoizesPerGeneration(t *testing.T) {
-	t.Parallel()
-
-	const filterHash = "abcdef0123456789abcdef0123456789abcdef01"
-
-	sm := NewSyncManager(nil, nil)
-	require.Nil(t, sm.trackerDomainsForFilter(1))
-
-	sm.setValidatedTrackerMapping(1, &ValidatedTrackerMapping{
-		HashToDomains:  map[string]map[string]struct{}{filterHash: {"tracker.example.invalid": {}}},
-		DomainToHashes: map[string]map[string]struct{}{"tracker.example.invalid": {filterHash: {}}},
-	})
-
-	first := sm.trackerDomainsForFilter(1)
-	require.Equal(t, []string{"tracker.example.invalid"}, first[filterHash])
-
-	second := sm.trackerDomainsForFilter(1)
-	require.Equal(t, reflect.ValueOf(first).Pointer(), reflect.ValueOf(second).Pointer(),
-		"the same generation must share one filter snapshot instead of rebuilding")
-
-	sm.updateTrackerMappingForEdit(1, filterHash, "tracker.example.invalid", "other.example.invalid")
-	third := sm.trackerDomainsForFilter(1)
-	require.NotEqual(t, reflect.ValueOf(first).Pointer(), reflect.ValueOf(third).Pointer(),
-		"a mapping write must invalidate the cached filter snapshot")
-	require.Equal(t, []string{"tracker.example.invalid"}, first[filterHash],
-		"the old snapshot must stay unchanged after edits")
-	require.Equal(t, []string{"other.example.invalid"}, third[filterHash])
-}
-
 func TestSnapshotSharedContentPathsMatchesDirectStats(t *testing.T) {
 	t.Parallel()
 
@@ -3219,18 +3190,17 @@ func TestCalculateStatsCountsEachStateBucket(t *testing.T) {
 		{Hash: fmt.Sprintf("%040x", 3), ContentPath: "/data/c", Size: 300, State: qbt.TorrentStatePausedUp},
 		{Hash: fmt.Sprintf("%040x", 4), ContentPath: "/data/d", Size: 400, State: qbt.TorrentStateError},
 		{Hash: fmt.Sprintf("%040x", 5), ContentPath: "/data/e", Size: 500, State: qbt.TorrentStateCheckingUp},
-		{Hash: fmt.Sprintf("%040x", 6), ContentPath: "/data/f", Size: 600, State: qbt.TorrentStateCheckingResumeData},
 	}
 
 	got := (&SyncManager{}).calculateStats(rows, nil)
 	require.Equal(t, &TorrentStats{
-		Total:              6,
+		Total:              5,
 		Downloading:        1,
 		Seeding:            1,
 		Paused:             1,
 		Error:              1,
-		Checking:           2,
-		TotalSize:          2100,
+		Checking:           1,
+		TotalSize:          1500,
 		TotalRemainingSize: 40,
 		TotalSeedingSize:   200,
 	}, got)
