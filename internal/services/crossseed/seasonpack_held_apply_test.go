@@ -36,12 +36,13 @@ func (r *packRig) applying(backend fsops.Backend) *packApplyService {
 	spy := &spyARRLookupService{}
 	adds := &adderFake{serviceSync: r.syncs}
 	svc := testService(r.t, Parts{
-		Instances:   r.store,
-		Sync:        adds,
-		Blocklist:   r.blocklist,
-		Settings:    r,
-		Arr:         spy,
-		BackendPool: fsops.NewPool(r.store, backend),
+		Instances:      r.store,
+		Sync:           adds,
+		Blocklist:      r.blocklist,
+		CrossSeedStore: r.crossSeedStore,
+		Settings:       r,
+		Arr:            spy,
+		BackendPool:    fsops.NewPool(r.store, backend),
 	})
 	return &packApplyService{packService: newPackService(svc, spy), adds: adds}
 }

@@ -58,7 +58,7 @@ func (s *Service) AutobrrApply(ctx context.Context, req *AutobrrApplyRequest) (*
 
 	var resp *CrossSeedResponse
 	if req.TorrentName == "" {
-		resp, err = s.injection.CrossSeed(ctx, crossReq)
+		resp, err = s.injection.inject(ctx, crossReq)
 		if err == nil && !resp.seasonPackTried && foundNoDirectMatch(resp) {
 			err = s.applyNamelessSeasonPack(ctx, crossReq, settings, resp)
 		}
@@ -96,7 +96,7 @@ func (s *Service) AutobrrApply(ctx context.Context, req *AutobrrApplyRequest) (*
 }
 
 func (s *Service) applyAutobrrAnnouncement(ctx context.Context, announcedName string, baseRequest *CrossSeedRequest, settings *models.CrossSeedAutomationSettings) (*CrossSeedResponse, error) {
-	torrentBytes, err := s.decodeTorrentData(baseRequest.TorrentData)
+	torrentBytes, err := decodeTorrentData(baseRequest.TorrentData)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode autobrr torrent data: %w", err)
 	}

@@ -107,7 +107,7 @@ func newUsableEpisodeRig(t *testing.T, tc usableEpisodeCase, torznab *jackett.Se
 		Torznab:  torznab,
 		Settings: fixedSettings{settings: settings},
 	})
-	svc.seasonPackAdd = add
+	realInjection(svc).seasonPackAdd = add
 	packName := cmp.Or(tc.pack, usablePackName)
 	return &usableEpisodeRig{
 		svc:      svc,

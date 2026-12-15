@@ -82,7 +82,7 @@ func TestLinkModeFallbackPieceBoundarySkipsUnsafeDespiteRegularToggle(t *testing
 	service := testService(t, linkFallbackBoundaryParts(sync, instanceStore))
 
 	req := &CrossSeedRequest{SkipPieceBoundarySafetyCheck: true}
-	result := service.singleAdd.process(ctx, CrossSeedCandidate{
+	result := realInjection(service).singleAdd.process(ctx, CrossSeedCandidate{
 		InstanceID:   instanceID,
 		InstanceName: "test-instance",
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
@@ -121,7 +121,7 @@ func TestRegularAddPieceBoundaryCheckRefusesUnsafePieces(t *testing.T) {
 	}
 	service := testService(t, linkFallbackBoundaryParts(sync, instanceStore))
 
-	result := service.singleAdd.process(t.Context(), CrossSeedCandidate{
+	result := realInjection(service).singleAdd.process(t.Context(), CrossSeedCandidate{
 		InstanceID:   instanceID,
 		InstanceName: "test-instance",
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
@@ -178,7 +178,7 @@ func TestLinkModeFallbackPieceBoundaryAllowsSafeFullRecheck(t *testing.T) {
 		service := testService(t, parts)
 
 		req := &CrossSeedRequest{SkipPieceBoundarySafetyCheck: true}
-		result := service.singleAdd.process(ctx, CrossSeedCandidate{
+		result := realInjection(service).singleAdd.process(ctx, CrossSeedCandidate{
 			InstanceID:   instanceID,
 			InstanceName: "test-instance",
 			Torrents:     []*qbt.Torrent{&matchedTorrent},

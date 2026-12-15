@@ -219,7 +219,7 @@ func applyCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 	}
 	req.TargetRelease = svc.readApplyTarget(row.candidate,
 		corpusFiles(row.candidate, row.candidateSize, row.candidateFiles), req.SearchDecision.admitted())
-	resp, err := svc.FindCandidates(t.Context(), req)
+	resp, err := svc.candidates.find(t.Context(), req, nil)
 	require.NoError(t, err)
 	if resp.seasonPackUsableEpisodes > 0 {
 		return corpusMatch

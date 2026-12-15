@@ -62,7 +62,7 @@ type seasonPackRunCreator interface {
 }
 
 type injector interface {
-	CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error)
+	inject(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error)
 }
 
 type completionSearcher interface {
@@ -135,11 +135,24 @@ type sourceReader struct {
 	torrentFilesCache *ttlcache.Cache[string, qbt.TorrentFiles]
 }
 
+func newSourceReader(instances instanceProvider, settings settingsSource, recoverErrored bool) sourceReader {
+	return sourceReader{
+		instanceStore:    instances,
+		settingsSource:   settings,
+		gate:             sourceGate{recoverErrored: recoverErrored},
+		releaseCache:     NewReleaseCache(),
+		stringNormalizer: stringutils.NewDefaultNormalizer(),
+		metrics:          NewServiceMetrics(),
+		torrentFilesCache: ttlcache.New[string, qbt.TorrentFiles](
+			ttlcache.SetDefaultTTL(5 * time.Minute)),
+	}
+}
+
 type Service struct {
 	sourceReader
 	candidates          candidateLookup
 	placement           placement
-	singleAdd           singleAdd
+	cooldowns           seasonPackCooldowns
 	syncManager         qbittorrentSync
 	torrentLabels       torrentLabels
 	helpers             helperTorrents
@@ -202,7 +215,6 @@ type Service struct {
 
 	injection            injector
 	completionSearch     completionSearcher
-	seasonPackAdd        seasonPackAdder
 	filesShareAllocation func(sourcePath, candidatePath string) (bool, error)
 
 	settler *Settler
@@ -275,13 +287,12 @@ type Parts struct {
 
 func NewService(p Parts) *Service {
 	svc := &Service{
-		instanceStore:     p.Instances,
+		sourceReader:      newSourceReader(p.Instances, p.Settings, p.RecoverErroredTorrents),
 		syncManager:       p.Sync,
 		torrentLabels:     p.Sync,
 		helpers:           p.HelperTorrents,
 		filesManager:      p.FilesManager,
 		mediaIDCacheStore: p.MediaIDCache,
-		releaseCache:      NewReleaseCache(),
 		searchResultCache: ttlcache.New[string, cachedTorrentSearchResults](
 			ttlcache.SetDefaultTTL(searchResultCacheTTL)),
 		asyncFilteringCache: ttlcache.New[string, *AsyncIndexerFilteringState](
@@ -292,10 +303,8 @@ func NewService(p Parts) *Service {
 			ttlcache.DisableUpdateTime(true)),
 		indexerDomainCache: ttlcache.New[string, string](
 			ttlcache.SetDefaultTTL(indexerDomainCacheTTL)),
-		stringNormalizer:     stringutils.NewDefaultNormalizer(),
 		automationStore:      p.CrossSeedStore,
 		runHistory:           p.RunHistory,
-		settingsSource:       p.Settings,
 		blocklistStore:       p.Blocklist,
 		jackettService:       p.Torznab,
 		arrService:           p.Arr,
@@ -304,16 +313,12 @@ func NewService(p Parts) *Service {
 		externalProgramStore: p.ExternalProgramStore,
 		programRunner:        p.ProgramRunner,
 		completionStore:      p.CompletionStore,
-		gate:                 sourceGate{recoverErrored: p.RecoverErroredTorrents},
 		seasonPackRunStore:   p.SeasonPackRuns,
 		automationWake:       make(chan struct{}, 1),
 		scheduleWake:         make(chan struct{}, 1),
 		domainMappings:       initializeDomainMappings(),
-		torrentFilesCache: ttlcache.New[string, qbt.TorrentFiles](
-			ttlcache.SetDefaultTTL(5 * time.Minute)),
 		dedupCache: ttlcache.New[string, *dedupCacheEntry](
 			ttlcache.SetDefaultTTL(5 * time.Minute)),
-		metrics:                     NewServiceMetrics(),
 		completionLanes:             make(map[int]*completionLane),
 		completionPollInterval:      defaultCompletionCheckingPollInterval,
 		completionTimeout:           defaultCompletionCheckingTimeout,
@@ -340,27 +345,19 @@ func NewService(p Parts) *Service {
 		trackerCustomizationStore: p.TrackerCustomizations,
 		backendPool:               p.BackendPool,
 	}
-	svc.injection = svc
 	svc.completionSearch = svc
-	svc.seasonPackAdd = svc
 	svc.adder = NewAdder(p.Sync, p.Blocklist, p.Settler, p.CrossSeedRoutes, svc.ResumeBudgetBytes, svc.RunExternalProgram)
 	p.Sync.SetFilesChangedHandler(svc.forgetLocalRead)
 	svc.copyGroups = newCopyGroupsJob(svc, p.Sync)
-	svc.partialPool = &partialPoolCoordinator{
-		automationStore: p.CrossSeedStore,
-		instanceStore:   p.Instances,
-		syncManager:     p.Sync,
-		settings:        svc.GetAutomationSettings,
-		partialPoolWake: make(chan partialPoolWake, 100),
+	svc.partialPool = newPartialPoolCoordinator(&svc.sourceReader, p.CrossSeedStore, p.Sync)
+	svc.cooldowns = seasonPackCooldowns{
+		candidates: &svc.candidates,
+		placement:  &svc.placement,
+		store:      p.CrossSeedStore,
+		blocklist:  p.Blocklist,
 	}
-	svc.singleAdd = singleAdd{
-		sourceReader: &svc.sourceReader,
-		placement:    &svc.placement,
-		syncManager:  p.Sync,
-		adder:        svc.adder,
-		aligner:      NewAligner(p.Sync),
-		partialPool:  svc.partialPool,
-	}
+	svc.injection = newInjection(&svc.candidates, &svc.placement, &svc.cooldowns,
+		p.Sync, svc.adder, NewAligner(p.Sync), svc.partialPool, svc)
 
 	return svc
 }
@@ -683,7 +680,7 @@ func (s *sourceReader) getTorrentFilesCached(ctx context.Context, reader fileLis
 	return files, nil
 }
 
-func (s *Service) decodeTorrentData(data string) ([]byte, error) {
+func decodeTorrentData(data string) ([]byte, error) {
 	data = strings.TrimSpace(data)
 	if data == "" {
 		return []byte{}, nil

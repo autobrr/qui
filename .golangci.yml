@@ -224,9 +224,12 @@ linters:
         - pattern: ^fsops\.Backend\.(HardlinkTree|ReflinkTree|RemoveTree)$
           pkg: ^github\.com/autobrr/qui/internal/fsops$
           msg: build and remove link trees through the link tree module in internal/services/linktree
-        - pattern: ^\(?\*?crossseed\.Service\)?\.CrossSeed$
+        - pattern: ^\(?\*?crossseed\.(Service\)?\.CrossSeed|injection\)?\.inject)$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
           msg: a Trigger reaches the Injection through the required part Service.injection, which the constructor fills (ADR 0099)
+        - pattern: ^\(?\*?crossseed\.singleAdd\)?\.process$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
+          msg: only the Injection processes a candidate directly, use Service.injection (ADR 0099)
         - pattern: ^models\.(NewTransferHistoryStore|TransferHistoryStore\.\w+)$
           pkg: ^github\.com/autobrr/qui/internal/models$
           msg: only the Transfer history module in internal/services/transferhistory calls the history store
@@ -481,6 +484,10 @@ linters:
         linters:
           - forbidigo
         text: a Trigger reaches the Injection through the required part
+      - path: ^internal/services/crossseed/injection\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: only the Injection processes a candidate directly
 
       - path: ^internal/services/linktree/|^internal/services/transfer/local\.go$
         linters:

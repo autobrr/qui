@@ -356,7 +356,7 @@ func (s *Service) ensembleListingSkip(ctx context.Context, instanceID int, res j
 			return "season pack already in qBittorrent"
 		}
 	}
-	if hold, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, res.Title, res.InfoHashV1, res.InfoHashV2, []int{instanceID})); waits {
+	if hold, waits := s.cooldowns.wait(ctx, s.listingSeasonPack(ctx, res.Title, res.InfoHashV1, res.InfoHashV2, []int{instanceID})); waits {
 		if hold.scope == models.SeasonPackCooldownRelease {
 			attemptedNames[normName] = struct{}{}
 		}

@@ -155,7 +155,7 @@ func TestFindCandidatesEpisodeMapReachesFileValidation(t *testing.T) {
 				Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, files),
 			})
 
-			response, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+			response, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 				TorrentName:            tt.targetName,
 				TargetInstanceIDs:      []int{instanceID},
 				FindIndividualEpisodes: true,
@@ -166,7 +166,7 @@ func TestFindCandidatesEpisodeMapReachesFileValidation(t *testing.T) {
 					SourceHash:          mustParseHash(t, sourceHash),
 					EpisodeMap:          episodeMapS04E15,
 				},
-			})
+			}, nil)
 			require.NoError(t, err)
 			require.Len(t, response.Candidates, 1, "a mapped pair must survive the name-derived match gate")
 			require.Equal(t, sourceHash, response.Candidates[0].Torrents[0].Hash)

@@ -729,7 +729,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *rssRun, s
 	var boundMatches []boundAnnouncementMatch
 	seasonPackDivertible := candidatesResp.seasonPackUsableEpisodes > 0 && settings.SeasonPackAutomationEnabled
 	if candidateCount == 0 && seasonPackDivertible {
-		if hold, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, result.Title, result.InfoHashV1, result.InfoHashV2, settings.TargetInstanceIDs)); waits {
+		if hold, waits := s.cooldowns.wait(ctx, s.listingSeasonPack(ctx, result.Title, result.InfoHashV1, result.InfoHashV2, settings.TargetInstanceIDs)); waits {
 			run.CandidatesSkipped++
 			run.Results = append(run.Results, rssResult(result, runresult.SeasonPackCooldown, ""))
 			if hold.forGood {
@@ -885,7 +885,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *rssRun, s
 		invokeErr error
 	)
 	if len(boundMatches) == 0 {
-		resp, invokeErr = s.injection.CrossSeed(ctx, s.newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer, settings))
+		resp, invokeErr = s.injection.inject(ctx, s.newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer, settings))
 		if invokeErr != nil {
 			return failRSSItem(ctx, run, result, runresult.RequestFailed, fmt.Errorf("cross-seed request: %w", invokeErr))
 		}

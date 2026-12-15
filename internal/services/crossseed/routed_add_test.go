@@ -239,7 +239,7 @@ func (r *routedRig) add(req *CrossSeedRequest, addedTo map[int]struct{}, sourceF
 	if req == nil {
 		req = &CrossSeedRequest{}
 	}
-	return r.svc.singleAdd.process(r.ctx, r.candidate(), []byte("torrent"), mustParseHash(r.t, adderV1), infohash.Hash{}, routedName,
+	return realInjection(r.svc).singleAdd.process(r.ctx, r.candidate(), []byte("torrent"), mustParseHash(r.t, adderV1), infohash.Hash{}, routedName,
 		req, r.svc.releaseCache.Parse(routedName), sourceFiles, nil, addedTo)
 }
 
@@ -671,7 +671,7 @@ func TestRoutedAddMatchOnTheCrossSeedInstanceStaysThere(t *testing.T) {
 			candidate := r.candidate()
 			candidate.InstanceID, candidate.InstanceName = r.crossSeed.ID, r.crossSeed.Name
 
-			result := r.svc.singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, adderV1), infohash.Hash{}, routedName,
+			result := realInjection(r.svc).singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, adderV1), infohash.Hash{}, routedName,
 				&CrossSeedRequest{}, r.svc.releaseCache.Parse(routedName), r.files, nil, nil)
 
 			assert.Equal(t, tt.wantStatus, result.Status.String(), result.Message)

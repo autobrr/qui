@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -92,6 +93,29 @@ func (r *filesCacheRig) fileRequests(t *testing.T, read qbittorrent.FileListRead
 	require.NoError(t, err)
 	require.Len(t, files, len(hashes))
 	return r.stub.Calls("torrents/files") - before
+}
+
+func TestCachedTorrentFilesRefreshAfterFiveIdleMinutes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client := newFakeSyncManager(&models.Instance{ID: 1}, nil, map[string]qbt.TorrentFiles{
+			cacheModeHashA: {{Name: "original.mkv"}},
+		})
+		svc := testService(t, Parts{Sync: client})
+		read := func() string {
+			t.Helper()
+			files, err := svc.getTorrentFilesCached(t.Context(), svc.syncManager, 1, cacheModeHashA)
+			require.NoError(t, err)
+			require.Len(t, files, 1)
+			return files[0].Name
+		}
+
+		require.Equal(t, "original.mkv", read())
+		client.files[cacheModeHashA][0].Name = "renamed.mkv"
+		time.Sleep(4 * time.Minute)
+		require.Equal(t, "original.mkv", read())
+		time.Sleep(5 * time.Minute)
+		require.Equal(t, "renamed.mkv", read())
+	})
 }
 
 func TestCopyGroupsFileReadFetchesOnlyAMovedPrint(t *testing.T) {

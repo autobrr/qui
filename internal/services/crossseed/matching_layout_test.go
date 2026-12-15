@@ -226,7 +226,7 @@ func singleAddWithFiles(t *testing.T, files map[string]qbt.TorrentFiles) (*singl
 	}
 	rig := newFilesCacheRig(t, torrents...)
 	svc := testService(t, Parts{Sync: rig.sm})
-	return &svc.singleAdd, rig.instanceID
+	return &realInjection(svc).singleAdd, rig.instanceID
 }
 
 func TestGetMatchTypeFromTitle_FallbackWhenReleaseKeysMissing(t *testing.T) {

@@ -195,7 +195,7 @@ func TestPathDialect_LinkModePlan(t *testing.T) {
 			s := testService(t, parts)
 
 			files := qbt.TorrentFiles{{Name: tt.file, Size: 5}}
-			result := s.singleAdd.processHardlinkMode(
+			result := realInjection(s).singleAdd.processHardlinkMode(
 				t.Context(),
 				linkCheck(t, 1, hash123),
 				CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},

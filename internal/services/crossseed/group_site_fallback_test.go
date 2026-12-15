@@ -360,7 +360,7 @@ func TestFindCandidatesGroupFallbackBindsToSearchSource(t *testing.T) {
 			Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
 			Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, files),
 		})
-		response, err := svc.FindCandidates(context.Background(), req)
+		response, err := svc.candidates.find(context.Background(), req, nil)
 		require.NoError(t, err)
 		return response
 	}
@@ -431,7 +431,7 @@ func TestFindCandidatesKeepsStoredRelaxations(t *testing.T) {
 			Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
 			Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, files),
 		})
-		response, err := svc.FindCandidates(context.Background(), req)
+		response, err := svc.candidates.find(context.Background(), req, nil)
 		require.NoError(t, err)
 		return response
 	}
@@ -492,7 +492,7 @@ func TestFindCandidates_KeepsFileDerivedStrictEpisodeIdentity(t *testing.T) {
 		Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, files),
 	})
 
-	response, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       taggedEpisode,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision: searchDecisionProvenance{
@@ -501,7 +501,7 @@ func TestFindCandidates_KeepsFileDerivedStrictEpisodeIdentity(t *testing.T) {
 			SourceInstanceID:    instanceID,
 			SourceHash:          mustParseHash(t, sourceHash),
 		},
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1)
 	require.Equal(t, sourceHash, response.Candidates[0].Torrents[0].Hash)
@@ -542,19 +542,19 @@ func TestFindCandidates_DerivesBoundPackBeforeEpisodeShapeGate(t *testing.T) {
 	require.True(t, decision.Accepted)
 	require.Equal(t, searchCandidateClassStrict, decision.Class)
 
-	response, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:            packName,
 		TargetInstanceIDs:      []int{instanceID},
 		FindIndividualEpisodes: true,
 		SearchDecision:         decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1,
 		"apply must derive the bound pack before it rejects pack-from-episode pairings")
 	require.Zero(t, response.seasonPackUsableEpisodes,
 		"the derived pack must not trigger the episode-based assembly diversion")
 
-	result := svc.singleAdd.process(
+	result := realInjection(svc).singleAdd.process(
 		context.Background(),
 		response.Candidates[0],
 		nil,
@@ -599,7 +599,7 @@ func TestFindCandidates_KeepsFileStructureWithoutReplacingExplicitGroup(t *testi
 	require.Equal(t, 2, view.release.Series)
 	require.Equal(t, "KIRI", view.release.Group)
 
-	response, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       incomingName,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision: searchDecisionProvenance{
@@ -608,7 +608,7 @@ func TestFindCandidates_KeepsFileStructureWithoutReplacingExplicitGroup(t *testi
 			SourceInstanceID:    instanceID,
 			SourceHash:          mustParseHash(t, sourceHash),
 		},
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1)
 }
@@ -645,7 +645,7 @@ func TestFindCandidates_KeepsRelaxedStructureWhenRawNamesMatch(t *testing.T) {
 	require.Equal(t, searchCandidateClassExactSizeFallback, decision.Class)
 	require.Equal(t, seasonMismatchReason, decision.StrictMismatchReason)
 
-	response, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       rawS01,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision: searchDecisionProvenance{
@@ -655,7 +655,7 @@ func TestFindCandidates_KeepsRelaxedStructureWhenRawNamesMatch(t *testing.T) {
 			SourceHash:          mustParseHash(t, sourceHash),
 			Relaxed:             decision.Relaxed,
 		},
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1,
 		"raw S01 equality must not hide the bound source's file-derived S02 relaxation")
@@ -945,7 +945,7 @@ func TestFindCandidates_GroupFallbackPreservesSelectedFileProvenance(t *testing.
 				require.NotNil(t, target.tagOrigin)
 				require.True(t, releaseHasGroupTag(target.tagOrigin, tt.fileGroup))
 
-				response, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+				response, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 					TorrentName:       fansubBracketPack,
 					TargetRelease:     target,
 					TargetInstanceIDs: []int{instanceID},
@@ -957,7 +957,7 @@ func TestFindCandidates_GroupFallbackPreservesSelectedFileProvenance(t *testing.
 						Relaxed:               differencesOf(differenceGroup),
 						GroupFallbackIdentity: "kiri",
 					},
-				})
+				}, nil)
 				require.NoError(t, err)
 				require.Len(t, response.Candidates, tt.wantMatches)
 			})
@@ -995,7 +995,7 @@ func TestFindCandidates_GroupFallbackPreservesSelectedFileProvenance(t *testing.
 					true,
 				)
 
-				response, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+				response, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 					TorrentName:       fansubBracketPack,
 					TargetRelease:     target,
 					TargetInstanceIDs: []int{instanceID},
@@ -1007,7 +1007,7 @@ func TestFindCandidates_GroupFallbackPreservesSelectedFileProvenance(t *testing.
 						Relaxed:               differencesOf(differenceGroup),
 						GroupFallbackIdentity: "kiri",
 					},
-				})
+				}, nil)
 				require.NoError(t, err)
 				require.Len(t, response.Candidates, tt.wantMatches)
 			})
@@ -1046,7 +1046,7 @@ func TestFindCandidates_GroupFallbackPreservesSelectedFileProvenance(t *testing.
 				require.Equal(t, "KIRI", target.release.Group)
 				require.True(t, releaseHasGroupTag(target.tagOrigin, tt.fileGroup))
 
-				response, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+				response, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 					TorrentName:       targetName,
 					TargetRelease:     target,
 					TargetInstanceIDs: []int{instanceID},
@@ -1057,7 +1057,7 @@ func TestFindCandidates_GroupFallbackPreservesSelectedFileProvenance(t *testing.
 						SourceHash:          mustParseHash(t, sourceHash),
 						Relaxed:             differencesOf(differenceSource),
 					},
-				})
+				}, nil)
 				require.NoError(t, err)
 				require.Len(t, response.Candidates, tt.wantMatches)
 			})

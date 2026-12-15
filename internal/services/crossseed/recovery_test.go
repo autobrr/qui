@@ -56,7 +56,7 @@ func TestHardlinkRecheckEstimatesEveryAffectedFile(t *testing.T) {
 		Settler:     NewSettler(sync, nil),
 		BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 	})
-	result := service.singleAdd.processHardlinkMode(withRecheckReporting(t.Context()), linkCheck(t, 1, hash1),
+	result := realInjection(service).singleAdd.processHardlinkMode(withRecheckReporting(t.Context()), linkCheck(t, 1, hash1),
 		CrossSeedCandidate{InstanceID: 1, titleRescue: true}, data, hash1, "Daybreak", &CrossSeedRequest{},
 		&qbt.Torrent{Hash: v1hash, ContentPath: filepath.Join(dir, "Daybreak")}, "size", meta.Files, meta.Files[:2],
 		&qbt.TorrentProperties{SavePath: dir}, "", "")
