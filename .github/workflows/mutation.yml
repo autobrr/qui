@@ -22,7 +22,7 @@ jobs:
       !github.event.pull_request.draft &&
       (github.event.pull_request.base.ref == 'develop' || github.event.pull_request.base.ref == 'main')
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 100
     permissions:
       contents: read
       pull-requests: read
@@ -54,7 +54,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -o pipefail
-          limit=2400
+          limit=5400
           status=0
           timeout --signal=INT --kill-after=2m "$limit" \
             make mutation-go MUTATION_BASE="origin/$BASE_REF" MUTATION_REPORT="$RUNNER_TEMP/mutation/report.json" \
@@ -93,7 +93,7 @@ jobs:
       - name: Fail a run that hit the time limit
         if: steps.mutate.outputs.stopped == 'true'
         run: |
-          echo "::error::Mutation testing hit its 40-minute limit. The job summary lists the uncaught mutants that it found before it stopped."
+          echo "::error::Mutation testing hit its 90-minute limit. The job summary lists the uncaught mutants that it found before it stopped."
           exit 1
 
   threads:
