@@ -48,7 +48,7 @@ func TestProcessCrossSeedCandidate_WindowsUNCSavePath(t *testing.T) {
 					ContentPath: tc.contentPath,
 				}},
 			}
-			result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, "feedfacefeedfacefeedfacefeedfacefeedface"), infohash.Hash{}, name,
+			result := service.singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, "feedfacefeedfacefeedfacefeedfacefeedface"), infohash.Hash{}, name,
 				&CrossSeedRequest{StartPaused: new(true)}, service.releaseCache.Parse(name), tc.files, nil, nil)
 			require.True(t, result.Success, "candidate must reach AddTorrent: %+v", result)
 			require.NotNil(t, sync.addedOptions)

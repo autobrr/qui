@@ -993,12 +993,12 @@ type settleScript struct {
 	actions         []string
 }
 
-func startSettleScript(t *testing.T, service *Service, torrents ...*qbt.Torrent) *settleScript {
+func startSettleScript(t *testing.T, sync qbittorrentSync, runs seasonPackRunCreator, polls ...*qbt.Torrent) (*settleScript, *Settler) {
 	t.Helper()
-	script := &settleScript{qbittorrentSync: service.syncManager, polls: torrents}
-	service.settler = NewSettler(script, service.seasonPackRunStore)
-	service.settler.Start(t.Context())
-	return script
+	script := &settleScript{qbittorrentSync: sync, polls: polls}
+	settler := NewSettler(script, runs)
+	settler.Start(t.Context())
+	return script, settler
 }
 
 func (s *settleScript) GetTorrentRefs(_ context.Context, _ int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {

@@ -196,7 +196,7 @@ func TestPartialInPackMovieCollectionIntegration(t *testing.T) {
 		"movie matched against collection should produce partial-in-pack match type")
 }
 
-func TestFindBestCandidateMatch_SingleFileSourceVsPackWithSample(t *testing.T) {
+func TestSelectBestCandidateAddPlan_SingleFileSourceVsPackWithSample(t *testing.T) {
 	t.Parallel()
 
 	svc := testService(t, Parts{})
@@ -228,18 +228,21 @@ func TestFindBestCandidateMatch_SingleFileSourceVsPackWithSample(t *testing.T) {
 		"abc123": candidateFiles,
 	}
 
-	matchedTorrent, _, matchType, _ := svc.findBestCandidateMatch(
-		context.Background(),
+	plan, _ := svc.singleAdd.selectBestCandidateAddPlan(
+		t.Context(),
 		candidate,
 		sourceRelease,
 		sourceFiles,
 		filesByHash,
 		5.0,
+		&CrossSeedRequest{},
 	)
 
-	require.NotNil(t, matchedTorrent,
+	require.NotNil(t, plan,
 		"single-file source should match candidate pack containing same episode with extra files")
-	require.Equal(t, "partial-contains", matchType,
+	require.Equal(t, "abc123", plan.torrent.Hash)
+	require.Equal(t, candidateFiles, plan.files)
+	require.Equal(t, "partial-contains", plan.matchType,
 		"single-file source matched against pack with extras should produce partial-contains match")
 }
 

@@ -196,7 +196,7 @@ func (s *candidateLookup) find(ctx context.Context, req *FindCandidatesRequest, 
 		for _, t := range torrentByHash {
 			candidates = append(candidates, t)
 		}
-		filesByHash := s.batchLoadCandidateFiles(ctx, instanceID, candidates, qbittorrent.FileListRead{})
+		filesByHash := batchLoadCandidateFiles(ctx, s.syncManager, instanceID, candidates, qbittorrent.FileListRead{})
 
 		var matchedTorrents []*qbt.Torrent
 		var titleRescueTorrent *qbt.Torrent
@@ -286,7 +286,7 @@ func (s *candidateLookup) find(ctx context.Context, req *FindCandidatesRequest, 
 	return response, nil
 }
 
-func (s *candidateLookup) batchLoadCandidateFiles(ctx context.Context, instanceID int, torrents []*qbt.Torrent, read qbittorrent.FileListRead) map[string]qbt.TorrentFiles {
+func batchLoadCandidateFiles(ctx context.Context, syncManager fileListReader, instanceID int, torrents []*qbt.Torrent, read qbittorrent.FileListRead) map[string]qbt.TorrentFiles {
 	if len(torrents) == 0 {
 		return nil
 	}
@@ -312,7 +312,7 @@ func (s *candidateLookup) batchLoadCandidateFiles(ctx context.Context, instanceI
 		return nil
 	}
 
-	filesByHash, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
+	filesByHash, err := syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 	if err != nil {
 		log.Warn().
 			Int("instanceID", instanceID).

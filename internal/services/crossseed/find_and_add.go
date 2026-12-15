@@ -15,7 +15,6 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/go-torrent/metainfo"
 	"github.com/autobrr/rls"
-	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
@@ -31,13 +30,6 @@ type boundAnnouncementMatch struct {
 	instanceName string
 	torrent      *qbt.Torrent
 	decision     searchDecisionProvenance
-}
-
-func (s *Service) sizeMismatchLogLevel(sourceHash, matchedHash string) zerolog.Level {
-	if _, seen := s.sizeMismatchWarned.LoadOrStore(sourceHash+"|"+matchedHash, struct{}{}); seen {
-		return zerolog.TraceLevel
-	}
-	return zerolog.DebugLevel
 }
 
 func (s *Service) invokeBoundAnnouncementMatches(ctx context.Context, matches []boundAnnouncementMatch, requestBuilder func(boundAnnouncementMatch) *CrossSeedRequest) (*CrossSeedResponse, error) {
@@ -233,7 +225,7 @@ func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossS
 	addedTo := map[int]struct{}{}
 	s.placement.sortSourceInstancesFirst(ctx, candidatesResp.Candidates)
 	for _, candidate := range candidatesResp.Candidates {
-		result := s.processCrossSeedCandidate(ctx, candidate, torrentBytes, torrentHash, meta.HashV2, meta.Name, req, sourceRelease, meta.Files, meta.Info, addedTo)
+		result := s.singleAdd.process(ctx, candidate, torrentBytes, torrentHash, meta.HashV2, meta.Name, req, sourceRelease, meta.Files, meta.Info, addedTo)
 		response.Results = append(response.Results, result)
 		if result.Success {
 			addedTo[cmp.Or(result.CrossSeedInstanceID, result.InstanceID)] = struct{}{}
@@ -383,7 +375,7 @@ func filterRecheckBlockedSource(candidate CrossSeedCandidate, req *CrossSeedRequ
 	return filtered, len(filtered.Torrents) != len(candidate.Torrents)
 }
 
-func (s *Service) processCrossSeedCandidate(
+func (s *singleAdd) process(
 	ctx context.Context,
 	candidate CrossSeedCandidate,
 	torrentBytes []byte,
@@ -455,7 +447,7 @@ func (s *Service) processCrossSeedCandidate(
 	if req.SearchDecision.catalog() {
 		candidateRead.Freshness = qbittorrent.FilesFresh()
 	}
-	candidateFilesByHash := s.candidates.batchLoadCandidateFiles(ctx, candidate.InstanceID, candidate.Torrents, candidateRead)
+	candidateFilesByHash := batchLoadCandidateFiles(ctx, s.syncManager, candidate.InstanceID, candidate.Torrents, candidateRead)
 	tolerancePercent := defaultSizeMismatchTolerancePercent
 	planCandidate, verificationSourceExcluded := filterRecheckBlockedSource(candidate, req)
 	addPlan, rejectReason := s.selectBestCandidateAddPlan(ctx, planCandidate, sourceRelease, sourceFiles, candidateFilesByHash, tolerancePercent, req)
@@ -1007,7 +999,7 @@ func matchTypePriority(matchType string) int {
 	}
 }
 
-func (s *Service) selectBestCandidateAddPlan(
+func (s *singleAdd) selectBestCandidateAddPlan(
 	ctx context.Context,
 	candidate CrossSeedCandidate,
 	sourceRelease *rls.Release,
@@ -1066,7 +1058,7 @@ func (s *Service) selectBestCandidateAddPlan(
 
 		actualMatchType := "size"
 		if candidate.titleRescue {
-			if !exactUsableFilePairing(sourceFiles, files, normalizerForService(s)) {
+			if !exactUsableFilePairing(sourceFiles, files, s.matcher().normalizer()) {
 				bestRejectReason = "Title rescue requires one exact-size partner for every usable file"
 				continue
 			}
@@ -1111,19 +1103,4 @@ func (s *Service) selectBestCandidateAddPlan(
 	}
 
 	return &bestPlan, bestRejectReason
-}
-
-func (s *Service) findBestCandidateMatch(
-	ctx context.Context,
-	candidate CrossSeedCandidate,
-	sourceRelease *rls.Release,
-	sourceFiles qbt.TorrentFiles,
-	filesByHash map[string]qbt.TorrentFiles,
-	tolerancePercent float64,
-) (*qbt.Torrent, qbt.TorrentFiles, string, string) {
-	plan, rejectReason := s.selectBestCandidateAddPlan(ctx, candidate, sourceRelease, sourceFiles, filesByHash, tolerancePercent, nil)
-	if plan == nil {
-		return nil, nil, "", rejectReason
-	}
-	return &plan.torrent, plan.files, plan.matchType, ""
 }

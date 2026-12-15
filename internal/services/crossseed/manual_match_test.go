@@ -41,7 +41,9 @@ func manualMatchServiceOn(tb testing.TB, instance *models.Instance, p Parts) *Se
 
 func manualMatchParts(instance *models.Instance, p Parts) Parts {
 	p.Instances = &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}}
-	p.Settler = idleSettler(p.Sync)
+	if p.Settler == nil {
+		p.Settler = idleSettler(p.Sync)
+	}
 	return p
 }
 
@@ -602,6 +604,8 @@ func TestManualMatchPreviewShowsTheSavePathOfTheSingleAdd(t *testing.T) {
 			target := qbt.Torrent{Hash: "9999999999999999999999999999999999999999", Name: name, SavePath: downloads, Progress: 1, Size: meta.Info.TotalLength()}
 			parts := manualMatchTestParts(instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{target.Hash: meta.Files})
 			parts.BackendPool = fsops.NewPool(parts.Instances, local.NewBackend())
+			adds := &adderFake{serviceSync: parts.Sync}
+			parts.Sync = adds
 			svc := testService(t, parts)
 
 			resp, err := svc.ManualMatchProposals(t.Context(), instance.ID, torrentBytes, mustParseHash(t, target.Hash))
@@ -610,8 +614,7 @@ func TestManualMatchPreviewShowsTheSavePathOfTheSingleAdd(t *testing.T) {
 			preview := resp.Proposals[0].EffectiveSavePath
 			require.NoDirExists(t, linksParent, "the preview writes nothing")
 
-			adds := withLinkAdder(svc)
-			result := svc.processHardlinkMode(t.Context(), linkCheck(t, instance.ID, meta.HashV1.String()),
+			result := svc.singleAdd.processHardlinkMode(t.Context(), linkCheck(t, instance.ID, meta.HashV1.String()),
 				CrossSeedCandidate{InstanceID: instance.ID, InstanceName: instance.Name},
 				torrentBytes, meta.HashV1.String(), meta.Name, &CrossSeedRequest{},
 				&target, "exact", meta.Files, meta.Files, &qbt.TorrentProperties{SavePath: downloads}, "", "")

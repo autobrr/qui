@@ -133,9 +133,9 @@ func (b *slashBackend) Mkdir(_ context.Context, p string, _ fs.FileMode) error {
 	return nil
 }
 
-func slashBackendService(tb testing.TB, instance *models.Instance, backend fsops.Backend) *Service {
+func slashBackendParts(instance *models.Instance, backend fsops.Backend) Parts {
 	instances := &mockInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}}
-	return testService(tb, Parts{Instances: instances, Sync: &rootlessSavePathSyncManager{}, BackendPool: fsops.NewPool(instances, backend)})
+	return Parts{Instances: instances, Sync: &rootlessSavePathSyncManager{}, BackendPool: fsops.NewPool(instances, backend)}
 }
 
 func TestPathDialect_LinkModePlan(t *testing.T) {
@@ -189,11 +189,13 @@ func TestPathDialect_LinkModePlan(t *testing.T) {
 				ID: 1, Name: "qbt1", HasLocalFilesystemAccess: true, UseHardlinks: true,
 				HardlinkBaseDir: tt.baseDir, HardlinkDirPreset: tt.preset,
 			}
-			s := slashBackendService(t, instance, backend)
+			parts := slashBackendParts(instance, backend)
+			adds := &adderFake{serviceSync: parts.Sync}
+			parts.Sync = adds
+			s := testService(t, parts)
 
 			files := qbt.TorrentFiles{{Name: tt.file, Size: 5}}
-			adds := withLinkAdder(s)
-			result := s.processHardlinkMode(
+			result := s.singleAdd.processHardlinkMode(
 				t.Context(),
 				linkCheck(t, 1, hash123),
 				CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -285,7 +287,7 @@ func TestPathDialect_ManualMatchPreview(t *testing.T) {
 		ID: 1, Name: "qbt1", HasLocalFilesystemAccess: true, UseHardlinks: true,
 		HardlinkBaseDir: "/links", HardlinkDirPreset: "by-tracker",
 	}
-	s := slashBackendService(t, instance, backend)
+	s := testService(t, slashBackendParts(instance, backend))
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
 	got, ok := s.placement.linkSavePathPreview(t.Context(), backend, instance, nil,
@@ -303,7 +305,7 @@ func TestPathDialect_ManualMatchPreviewMapsTheRoute(t *testing.T) {
 		ID: 1, Name: "lib", HasLocalFilesystemAccess: true, UseHardlinks: true,
 		HardlinkBaseDir: "/links", HardlinkDirPreset: "by-instance",
 	}
-	s := slashBackendService(t, instance, backend)
+	s := testService(t, slashBackendParts(instance, backend))
 	route := &candidateRoute{
 		rows:      []models.CrossSeedRouteRow{{BaseDir: "/links", MappedPath: "/seeds-data"}},
 		crossSeed: &models.Instance{ID: 2, Name: "seeds"},
@@ -354,15 +356,15 @@ func TestApplySeasonPackWebhook_RetriesNextBaseDirAfterCrossDeviceError(t *testi
 			}
 			sync := &seasonPackSyncManager{fakeSyncManager: baseSM}
 			instances := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
+			adds := &adderFake{serviceSync: sync}
 			s := testService(t, Parts{
 				Instances:      instances,
-				Sync:           sync,
+				Sync:           adds,
 				SeasonPackRuns: &stubSeasonPackRunStore{},
 				Settler:        idleSettler(sync),
 				BackendPool:    fsops.NewPool(instances, &faultyLinkBackend{Backend: local.NewBackend(), crossDevice: crossDevice}),
 				Settings:       defaultSettings(true, 0.75),
 			})
-			adds := withLinkAdder(s)
 
 			if tt.manual {
 				resp, err := s.ApplyManualAssemble(t.Context(), &ManualAssembleRequest{
@@ -429,9 +431,13 @@ func TestPathDialect_SeasonPackPlan(t *testing.T) {
 			baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, hashes...)
 			sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 			instances := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
-			s := testService(t, Parts{Instances: instances, Sync: sm, BackendPool: fsops.NewPool(instances, backend), Settings: defaultSettings(true, 0.75)})
+			adds := &adderFake{serviceSync: sm}
+			s := testService(t, Parts{
+				Instances:   instances,
+				Sync:        adds,
+				BackendPool: fsops.NewPool(instances, backend), Settings: defaultSettings(true, 0.75),
+			})
 
-			adds := withLinkAdder(s)
 			resp, err := s.ApplySeasonPackWebhook(t.Context(), &SeasonPackApplyRequest{
 				TorrentName: fix.packName,
 				TorrentData: fix.torrentData,

@@ -53,11 +53,10 @@ func TestHardlinkRecheckEstimatesEveryAffectedFile(t *testing.T) {
 	service := testService(t, Parts{
 		Instances:   instanceStore,
 		Sync:        &rootlessSavePathSyncManager{},
+		Settler:     NewSettler(sync, nil),
 		BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 	})
-	service.settler = NewSettler(sync, nil)
-	withLinkAdder(service)
-	result := service.processHardlinkMode(withRecheckReporting(t.Context()), linkCheck(t, 1, hash1),
+	result := service.singleAdd.processHardlinkMode(withRecheckReporting(t.Context()), linkCheck(t, 1, hash1),
 		CrossSeedCandidate{InstanceID: 1, titleRescue: true}, data, hash1, "Daybreak", &CrossSeedRequest{},
 		&qbt.Torrent{Hash: v1hash, ContentPath: filepath.Join(dir, "Daybreak")}, "size", meta.Files, meta.Files[:2],
 		&qbt.TorrentProperties{SavePath: dir}, "", "")

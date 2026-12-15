@@ -4,7 +4,6 @@
 package crossseed
 
 import (
-	"context"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -127,10 +126,10 @@ func TestGetMatchTypeWithReason_SizeContainment(t *testing.T) {
 	}
 }
 
-func TestFindBestCandidateMatch_SizeContainmentAgainstRenamedPack(t *testing.T) {
+func TestSelectBestCandidateAddPlan_SizeContainmentAgainstRenamedPack(t *testing.T) {
 	t.Parallel()
 
-	svc, instanceID := candidateFilesService(t, map[string]qbt.TorrentFiles{
+	add, instanceID := singleAddWithFiles(t, map[string]qbt.TorrentFiles{
 		fakeHash("pack"): {
 			{Name: "pack/first_renamed.mkv", Size: 1 << 30},
 			{Name: "pack/second_renamed.mkv", Size: 2 << 30},
@@ -146,15 +145,16 @@ func TestFindBestCandidateMatch_SizeContainmentAgainstRenamedPack(t *testing.T) 
 		},
 	}
 
-	filesByHash := svc.candidates.batchLoadCandidateFiles(t.Context(), instanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	filesByHash := batchLoadCandidateFiles(t.Context(), add.syncManager, instanceID, candidate.Torrents, qbittorrent.FileListRead{})
 	require.NotEmpty(t, filesByHash)
 
-	matched, matchedFiles, matchType, rejectReason := svc.findBestCandidateMatch(
-		context.Background(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0,
+	plan, rejectReason := add.selectBestCandidateAddPlan(
+		t.Context(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0, &CrossSeedRequest{},
 	)
-	require.NotNil(t, matched, "expected a match, got reject reason: %s", rejectReason)
-	require.Len(t, matchedFiles, 2)
-	require.Equal(t, "size-partial-in-pack", matchType)
+	require.NotNil(t, plan, "expected a match, got reject reason: %s", rejectReason)
+	require.Equal(t, fakeHash("pack"), plan.torrent.Hash)
+	require.Equal(t, filesByHash[fakeHash("pack")], plan.files)
+	require.Equal(t, "size-partial-in-pack", plan.matchType)
 }
 
 func TestGetMatchTypeFromTitle_RenamedPackFallback(t *testing.T) {

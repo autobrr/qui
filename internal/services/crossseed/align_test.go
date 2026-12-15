@@ -1129,7 +1129,7 @@ func TestAlignCrossSeed_RootlessSourceIntoMatchedFolderRenamesBasenameOnly(t *te
 		service.releaseCache.Parse(candidateDir),
 		sourceFiles,
 	)
-	ok, activeHash := service.alignCrossSeed(
+	ok, activeHash := service.singleAdd.alignCrossSeed(
 		t.Context(),
 		1,
 		mustParseHash(t, hash),
