@@ -65,7 +65,7 @@ type fileRename struct {
 	oldPath, newPath string
 }
 
-type pendingRenames map[string]string
+type pendingRenames map[string]bool
 
 func (f *filesInvalidations) expectRename(key filesInvalidationKey, rename fileRename) {
 	if f.renames == nil {
@@ -76,24 +76,19 @@ func (f *filesInvalidations) expectRename(key filesInvalidationKey, rename fileR
 	if pending == nil {
 		pending = make(pendingRenames)
 	} else if rename.kind == ChangeRenameFolder {
-		move := func(name string) string {
-			if name == oldPath {
-				return newPath
-			}
+		moved := make(pendingRenames, len(pending)+2)
+		for name, old := range pending {
 			if child, ok := strings.CutPrefix(name, oldPath+"/"); ok {
-				return newPath + "/" + child
+				moved[newPath+"/"+child] = old
+			} else if !strings.HasPrefix(name, newPath+"/") {
+				moved[name] = old
 			}
-			return name
-		}
-		moved := make(pendingRenames, len(pending)+1)
-		for from, to := range pending {
-			moved[move(from)] = move(to)
 		}
 		pending = moved
 	}
 	f.renames[key] = pending
-	pending[oldPath] = newPath
-	delete(pending, newPath)
+	pending[oldPath] = true
+	pending[newPath] = false
 }
 
 func (f *filesInvalidations) HandleSyncUpdate(instanceID int, update qbt.SyncUpdate) {
@@ -132,8 +127,11 @@ func (p pendingRenames) stillOld(files qbt.TorrentFiles) bool {
 	for _, file := range files {
 		name := file.Name
 		for {
-			if dest, found := p[name]; found && (!strings.HasPrefix(dest, name+"/") || !strings.HasPrefix(file.Name, dest+"/")) {
-				return true
+			if old, found := p[name]; found {
+				if old {
+					return true
+				}
+				break
 			}
 			parent, _, ok := strings.CutLast(name, "/")
 			if !ok {
@@ -180,8 +178,7 @@ func (f *filesInvalidations) mark(instanceID int, hashes []string) fileFetch {
 	return fileFetch{instanceID: instanceID, hashes: hashes, mark: f.seq}
 }
 
-func (sm *SyncManager) finishFileFetch(fetch *fileFetch) {
-	f := &sm.filesInvalidations
+func (f *filesInvalidations) finishFileFetch(fetch *fileFetch, read FileListRead) {
 	f.mu.Lock()
 	f.fetches--
 	for _, key := range fetch.confirmed {
@@ -193,8 +190,10 @@ func (sm *SyncManager) finishFileFetch(fetch *fileFetch) {
 		clear(f.dropped)
 	}
 	f.mu.Unlock()
-	for _, key := range fetch.stale {
-		sm.notifyFilesChanged(key.instanceID, key.hash)
+	if read.OnStale != nil {
+		for _, key := range fetch.stale {
+			read.OnStale(key.instanceID, key.hash)
+		}
 	}
 }
 

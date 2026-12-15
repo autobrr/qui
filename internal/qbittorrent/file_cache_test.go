@@ -28,11 +28,11 @@ func TestOldFileListArrivingAfterRenameConfirmationCannotReplaceIt(t *testing.T)
 	defer unblock()
 	var filling atomic.Bool
 	filling.Store(true)
-	rig.sm.SetFilesChangedHandler(func(_ int, hash string) {
+	read.OnStale = func(_ int, hash string) {
 		if hash == longHash {
 			filling.Store(false)
 		}
-	})
+	}
 	rig.client.onFetch = func() {
 		if rig.client.requests() == 1 {
 			close(started)
@@ -70,8 +70,8 @@ func TestOldRenameReadWithoutMaindataStillInvalidatesDerivedCaches(t *testing.T)
 	rig.sm.NoteFileRename(ctx, 1, testHash(longHash), ChangeRenameFile, seededFiles()[0].Name, "Show.S01/pilot.mkv")
 	require.Empty(t, rig.fm.cached, "a completed rename must clear the cache even when the caller has disconnected")
 	var forgotten []string
-	rig.sm.SetFilesChangedHandler(func(_ int, hash string) { forgotten = append(forgotten, hash) })
-	require.Equal(t, seededFiles(), rig.read(t, FileListRead{}, longHash)[longHash])
+	read := FileListRead{OnStale: func(_ int, hash string) { forgotten = append(forgotten, hash) }}
+	require.Equal(t, seededFiles(), rig.read(t, read, longHash)[longHash])
 	require.Equal(t, []string{longHash}, forgotten)
 	require.Empty(t, rig.fm.cached)
 }

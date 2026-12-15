@@ -4,7 +4,10 @@
 package crossseed
 
 import (
+	"net/http"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,6 +18,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/filesmanager"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -159,6 +163,68 @@ func TestLocalReadAfterUndoingFileAndFolderRenames(t *testing.T) {
 
 	require.Equal(t, "Northern Sky", rig.localTitle(t, svc, folder))
 	require.Zero(t, rig.fileRequests(t, copyGroupsFileRead, folder.Hash))
+}
+
+func TestLocalReadAfterMovingAFileBackToItsOriginalFolder(t *testing.T) {
+	t.Parallel()
+	const file = "sub/Northern.Sky.S02E01.1080p.WEB.H264-GRP.mkv"
+	folder := qbtstub.Torrent{Hash: cacheModeHashA, Name: "Season 2", Layout: qbtstub.NoRootFolder, Files: []string{"A/" + file, "A/sub/info.nfo"}}
+	rig := newFilesCacheRig(t, folder)
+	rig.stub.StaleFileLists = 1
+	svc := rig.localReadService(t)
+	actor := qbittorrent.Actor{Kind: qbittorrent.ActorUser}
+	require.NoError(t, rig.sm.RenameTorrentFolder(t.Context(), rig.instanceID, folder.Hash, "A", "B", actor))
+	require.NoError(t, rig.sm.RenameTorrentFile(t.Context(), rig.instanceID, folder.Hash, "B/"+file, "A/"+file, actor))
+
+	require.Empty(t, rig.localTitle(t, svc, folder), "the sibling has not moved yet")
+	require.Equal(t, "Northern Sky", rig.localTitle(t, svc, folder))
+	require.Zero(t, rig.fileRequests(t, copyGroupsFileRead, folder.Hash))
+}
+
+func TestLateFileListPreservesConfirmedLocalTitle(t *testing.T) {
+	t.Parallel()
+	const oldName = "Season 2/Northern.Sky.S02E01.1080p.WEB.H264-GRP.mkv"
+	const newName = "Season 2/Southern.Sky.S02E01.1080p.WEB.H264-GRP.mkv"
+	folder := qbtstub.Torrent{Hash: cacheModeHashA, Name: "Season 2", Layout: qbtstub.NoRootFolder, Files: []string{oldName}}
+	rig := newFilesCacheRig(t, folder)
+	rig.stub.StaleFileLists = 1
+	svc := rig.localReadService(t)
+	require.NoError(t, rig.sm.RenameTorrentFile(t.Context(), rig.instanceID, folder.Hash, oldName, newName, qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
+
+	client, err := rig.clients.GetClient(t.Context(), rig.instanceID)
+	require.NoError(t, err)
+	started, release := make(chan struct{}), make(chan struct{})
+	unblock := sync.OnceFunc(func() { close(release) })
+	defer unblock()
+	var paused atomic.Bool
+	transport := client.HTTPClient().Transport
+	client.HTTPClient().Transport = testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		response, err := transport.RoundTrip(r)
+		if r.URL.Path == "/api/v2/torrents/files" && !paused.Swap(true) {
+			close(started)
+			<-release
+		}
+		return response, err
+	})
+	torrent := &qbt.Torrent{Hash: folder.Hash, Name: folder.Name, ContentPath: rig.stub.DefaultSavePath()}
+	done := make(chan error, 1)
+	go func() {
+		views := []qbittorrent.CrossInstanceTorrentView{{TorrentView: &qbittorrent.TorrentView{Torrent: torrent}}}
+		_, _, err := svc.copyGroups.readFiles(t.Context(), rig.instanceID, views)
+		done <- err
+	}()
+	select {
+	case <-started:
+	case err := <-done:
+		t.Fatalf("copy groups finished before reading the old files: %v", err)
+	}
+	require.Equal(t, "Southern Sky", rig.localTitle(t, svc, folder))
+	pending := svc.requestLocalReads(t.Context(), rig.instanceID, slices.Values([]*qbt.Torrent{torrent}))
+	mark := svc.copyGroups.marks
+	unblock()
+	require.NoError(t, <-done)
+	require.Greater(t, svc.copyGroups.marks, mark, "copy groups must retry the old read")
+	require.Equal(t, "Southern Sky", pending.wait(t.Context()).read(svc.matcher(), rig.instanceID, torrent).release.Title)
 }
 
 func TestLocalReadAfterConsecutiveNestedFolderMoves(t *testing.T) {

@@ -2489,7 +2489,7 @@ func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int,
 	}
 
 	fetch := sm.filesInvalidations.mark(instanceID, hashesToFetch)
-	defer sm.finishFileFetch(&fetch)
+	defer sm.filesInvalidations.finishFileFetch(&fetch, read)
 	g, gctx := errgroup.WithContext(ctx)
 	limit := fileFetchConcurrency(len(hashesToFetch))
 	if read.FetchLimit > 0 {
