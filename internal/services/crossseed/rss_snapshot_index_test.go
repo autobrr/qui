@@ -26,12 +26,12 @@ func TestRSSAutomationSnapshotIndexMatchesFullScan(t *testing.T) {
 	seasonPack := qbt.Torrent{Hash: fakeHash("rss-pack"), Name: "Copper.Fjord.S01.1080p.WEB-DL.H.264-KIRI", Size: 12_000_000, TotalSize: 12_000_000, Progress: 1, Category: "tv"}
 	akaTorrent := qbt.Torrent{Hash: fakeHash("rss-aka"), Name: "Quiet Harbor AKA Stiller Hafen 2023 1080p BluRay x264-KIRI", Size: 3_400_000, TotalSize: 3_400_000, Progress: 1, Category: "movies"}
 	numeralPack := qbt.Torrent{Hash: fakeHash("rss-numeral"), Name: "Kaiju.Squad.100.III.1080p.WEB.H.264-KIRI", Size: 8_000_000, TotalSize: 8_000_000, Progress: 1, Category: "tv"}
-	emptyTitle := qbt.Torrent{Hash: fakeHash("rss-empty"), Name: "1080p.WEB-DL.H.264-KIRI", Size: 900_000, TotalSize: 900_000, Progress: 1, Category: "tv"}
+	stillerOnly := qbt.Torrent{Hash: fakeHash("rss-aka-alt"), Name: "Stiller.Hafen.2023.1080p.BluRay.x264-KIRI", Size: 3_500_000, TotalSize: 3_500_000, Progress: 1, Category: "movies"}
 	rescueSource := qbt.Torrent{Hash: fakeHash("rss-rescue"), Name: "Quiet.Meadow.S01E05.1080p.WEB-DL.H.264-VOLT", Size: 5_555_555, TotalSize: 5_555_555, Progress: 1, Category: "tv"}
 	inst2Copy := qbt.Torrent{Hash: fakeHash("rss-inst2-ep"), Name: exactEp.Name, Size: exactEp.Size, TotalSize: exactEp.TotalSize, Progress: 1, Category: "tv"}
 
 	inst1Torrents := make([]qbt.Torrent, 0, 33)
-	inst1Torrents = append(inst1Torrents, exactEp, packEp1, packEp2, seasonPack, akaTorrent, numeralPack, emptyTitle, rescueSource)
+	inst1Torrents = append(inst1Torrents, exactEp, packEp1, packEp2, seasonPack, stillerOnly, akaTorrent, numeralPack, rescueSource)
 	for i := range 25 {
 		inst1Torrents = append(inst1Torrents, qbt.Torrent{
 			Hash: fakeHash(fmt.Sprintf("rss-noise-%d", i)), Name: fmt.Sprintf("Other.Show.%02d.S01E01.1080p.WEB-DL.H.264-NOISE", i),
@@ -47,7 +47,7 @@ func TestRSSAutomationSnapshotIndexMatchesFullScan(t *testing.T) {
 		seasonPack.Hash:   {{Name: seasonPack.Name + "/Copper.Fjord.S01E01.1080p.WEB-DL.H.264-KIRI.mkv", Size: 6_000_000}, {Name: seasonPack.Name + "/Copper.Fjord.S01E02.1080p.WEB-DL.H.264-KIRI.mkv", Size: 6_000_000}},
 		akaTorrent.Hash:   {{Name: "Stiller.Hafen.2023.1080p.BluRay.x264-KIRI.mkv", Size: akaTorrent.Size}},
 		numeralPack.Hash:  {{Name: numeralPack.Name + "/Kaiju.Squad.100.S03E01.1080p.WEB.H.264-KIRI.mkv", Size: 4_000_000}, {Name: numeralPack.Name + "/Kaiju.Squad.100.S03E02.1080p.WEB.H.264-KIRI.mkv", Size: 4_000_000}},
-		emptyTitle.Hash:   {{Name: emptyTitle.Name + ".mkv", Size: emptyTitle.Size}},
+		stillerOnly.Hash:  {{Name: stillerOnly.Name + ".mkv", Size: stillerOnly.Size}},
 		rescueSource.Hash: {{Name: rescueSource.Name + ".mkv", Size: rescueSource.Size}},
 		inst2Copy.Hash:    {{Name: inst2Copy.Name + ".mkv", Size: inst2Copy.Size}},
 	}
@@ -108,8 +108,8 @@ func TestRSSAutomationSnapshotIndexMatchesFullScan(t *testing.T) {
 			wantCandidates: 1,
 		},
 		{
-			name:           "empty title pointer equality",
-			req:            FindCandidatesRequest{TorrentName: emptyTitle.Name, TargetInstanceIDs: []int{1, 2}},
+			name:           "AKA name keeps library order across its titles",
+			req:            FindCandidatesRequest{TorrentName: akaTorrent.Name, TargetInstanceIDs: []int{1, 2}},
 			wantCandidates: 1,
 		},
 		{
@@ -203,7 +203,6 @@ func TestRSSIndexFindsEmptyTitleAfterParserCacheExpiry(t *testing.T) {
 	snapshots := svc.buildAutomationSnapshots(t.Context(), settings.TargetInstanceIDs, settings)
 	require.NotNil(t, snapshots.instanceIndex(instance.ID))
 
-	// A new parser stands in for the expiry of the parse that the snapshot took, as in an RSS run longer than its TTL.
 	svc.releaseCache = NewReleaseCache()
 
 	got, err := svc.candidates.find(t.Context(), &FindCandidatesRequest{TorrentName: held.Name, TargetInstanceIDs: []int{instance.ID}}, snapshots)

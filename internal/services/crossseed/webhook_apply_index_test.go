@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
@@ -36,10 +37,11 @@ func TestAutobrrApplyAnnouncementHeldMatchesFullScan(t *testing.T) {
 	folderSource.Size = sourceFilesTotalSize(folderFiles)
 	folderSource.TotalSize = folderSource.Size
 	excludedSource := qbt.Torrent{Hash: fakeHash("ab-excluded"), Name: "Excluded.Show.S01E01.1080p.WEB-DL.H.264-KIRI", Size: 4_000_000, TotalSize: 4_000_000, Progress: 1, Category: "blocked"}
+	untitledSource := qbt.Torrent{Hash: fakeHash("ab-untitled"), Name: "S01E05.1080p.WEB-DL.H.264-KIRI", Size: 2_200_000, TotalSize: 2_200_000, Progress: 1, Category: "tv"}
 	inst2Strict := qbt.Torrent{Hash: fakeHash("ab-inst2-strict"), Name: strictSource.Name, Size: strictSource.Size, TotalSize: strictSource.Size, Progress: 1, Category: "tv"}
 
 	inst1Torrents := make([]qbt.Torrent, 0, 26)
-	inst1Torrents = append(inst1Torrents, strictSource, rescueSource, aliasSource, absSource, folderSource, excludedSource)
+	inst1Torrents = append(inst1Torrents, strictSource, rescueSource, aliasSource, absSource, folderSource, excludedSource, untitledSource)
 	for i := range 20 {
 		inst1Torrents = append(inst1Torrents, qbt.Torrent{
 			Hash: fakeHash(fmt.Sprintf("ab-noise-%d", i)), Name: fmt.Sprintf("Unrelated.Title.%02d.2024.1080p.WEB-DL.H.264-NOISE", i),
@@ -56,6 +58,7 @@ func TestAutobrrApplyAnnouncementHeldMatchesFullScan(t *testing.T) {
 		folderSource.Hash:   folderFiles,
 		excludedSource.Hash: {{Name: excludedSource.Name + ".mkv", Size: excludedSource.Size}},
 		inst2Strict.Hash:    {{Name: inst2Strict.Name + ".mkv", Size: inst2Strict.Size}},
+		untitledSource.Hash: {{Name: untitledSource.Name + ".mkv", Size: untitledSource.Size}},
 	}
 
 	arrStub := &namedArr{results: map[string]*arr.ExternalIDsResult{
@@ -114,6 +117,7 @@ func TestAutobrrApplyAnnouncementHeldMatchesFullScan(t *testing.T) {
 		{name: "episode map non-exact", announce: episodeMapSeasonedName, size: episodeMapSize + 500, indiv: true, skipRecheck: true, wantCount: 1},
 		{name: "season folder waiting then cached", announce: localReadsPack, size: folderSource.Size, wantCount: 1},
 		{name: "season folder second pass from index", announce: localReadsPack, size: folderSource.Size, wantCount: 1},
+		{name: "untitled name within tolerance", announce: untitledSource.Name, size: untitledSource.Size + 500, wantCount: 1},
 		{name: "excluded category filtered", announce: excludedSource.Name, size: excludedSource.Size, wantCount: 0},
 		{name: "miss", announce: "Nobody.Home.2026.1080p.WEB-DL.H.264-NOPE", size: 9_876_543, wantCount: 0},
 	}
@@ -196,4 +200,21 @@ func webhookApplyUnsyncedOwner() *syncowner.Owner {
 			return nil, errHeldUnreachable
 		})})
 	return syncowner.New(client, qbt.DefaultSyncOptions())
+}
+
+func TestAutobrrApplyFindsATorrentInTheSyncThatIsDue(t *testing.T) {
+	freshCase(t, false, 1, func(rig *freshRig) {
+		instance := rig.instances[0]
+		require.NoError(t, instance.owner.Sync(rig.t.Context()))
+		pass(500 * time.Millisecond)
+		instance.hold(freshName, 1)
+		instance.owner.SyncAfterAdd()
+		pass(time.Second)
+		targets := []*models.Instance{{ID: 1, Name: "instance1", IsActive: true}}
+
+		matches := rig.svc.findAutobrrAnnouncementMatches(rig.t.Context(), rig.svc.matcher().readName(freshName), heldSingleSize, targets, &CrossSeedRequest{}, &models.CrossSeedAutomationSettings{})
+
+		require.Len(t, matches, 1)
+		require.Equal(t, freshName, matches[0].torrent.Name)
+	})
 }

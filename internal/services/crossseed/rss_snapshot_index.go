@@ -28,7 +28,7 @@ type snapshotInstanceIndex struct {
 }
 
 func (s *automationSnapshots) instanceIndex(instanceID int) *snapshotInstanceIndex {
-	if s == nil || s.index == nil {
+	if s == nil {
 		return nil
 	}
 	return s.index[instanceID]
@@ -49,7 +49,9 @@ func buildSnapshotInstanceIndex(m matcher, torrents []*qbt.Torrent) *snapshotIns
 		if torrent == nil {
 			continue
 		}
-		keys := appendSnapshotTitleKeys(keyBuf[:0], m, m.readName(torrent.Name))
+		read := m.readName(torrent.Name)
+		size := searchSourceSize(torrent)
+		keys := appendSnapshotTitleKeys(keyBuf[:0], m, read)
 		if len(keys) == 0 {
 			idx.emptyTitle = append(idx.emptyTitle, i)
 		} else {
@@ -58,7 +60,7 @@ func buildSnapshotInstanceIndex(m matcher, torrents []*qbt.Torrent) *snapshotIns
 				idx.keyHead[key] = len(idx.keyLinks)
 			}
 		}
-		if size := searchSourceSize(torrent); size > 0 {
+		if size > 0 {
 			idx.sizeNext[i] = idx.sizeHead[size]
 			idx.sizeHead[size] = i + 1
 		}

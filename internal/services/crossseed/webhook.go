@@ -161,16 +161,10 @@ func (s *Service) findAutobrrAnnouncementMatches(ctx context.Context, candidate 
 }
 
 func (s *Service) autobrrHeldLookup(ctx context.Context, candidate namedRelease, actualSize int64, instances []*models.Instance, aliasTitles []string) *heldLookup {
-	if s.heldTitles == nil {
-		return nil
-	}
 	if len(s.matcher().titleKeys(candidate)) == 0 && len(aliasTitles) == 0 {
 		return nil
 	}
 	lookup := s.heldTitles.lookup(ctx, heldTitlesQuery{announced: candidate, size: actualSize, everyInstance: true}, instances)
-	if lookup == nil {
-		return nil
-	}
 	lookup.addTitles(aliasTitles)
 	return lookup
 }

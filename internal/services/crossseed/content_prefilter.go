@@ -187,11 +187,7 @@ func (s *Service) prepareContentPrefilterSource(
 		titleKeys:       readKeys,
 		allowEmptyTitle: len(readKeys) == 0,
 	}
-	if sourceTorrent != nil {
-		prepared.sourceHashes = parseHashes(sourceHash, sourceTorrent.Hash, sourceTorrent.InfohashV1, sourceTorrent.InfohashV2)
-	} else {
-		prepared.sourceHashes = parseHashes(sourceHash)
-	}
+	prepared.sourceHashes = parseHashes(sourceHash, sourceTorrent.Hash, sourceTorrent.InfohashV1, sourceTorrent.InfohashV2)
 	if sourceFileName := contentPrefilterLargestUsableFileName(sourceFiles, normalizer); sourceFileName != "" {
 		baseName := fileBaseName(sourceFileName)
 		prepared.sourceFile = namedRelease{release: m.parseFileRelease(baseName), rawName: baseName}
