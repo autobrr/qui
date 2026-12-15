@@ -52,11 +52,13 @@ func BuildArguments(template string, torrentData map[string]string) []string {
 	}
 
 	args := SplitArgs(template)
+	pairs := make([]string, 0, 2*len(torrentData))
+	for key, value := range torrentData {
+		pairs = append(pairs, "{"+key+"}", value)
+	}
+	replacer := strings.NewReplacer(pairs...)
 	for i := range args {
-		for key, value := range torrentData {
-			placeholder := "{" + key + "}"
-			args[i] = strings.ReplaceAll(args[i], placeholder, value)
-		}
+		args[i] = replacer.Replace(args[i])
 	}
 
 	return args

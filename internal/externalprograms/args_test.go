@@ -5,6 +5,7 @@ package externalprograms
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/autobrr/qui/internal/models"
@@ -43,6 +44,20 @@ func TestBuildArguments_Substitution(t *testing.T) {
 	got := BuildArguments(template, data)
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("BuildArguments() mismatch\nwant: %#v\ngot:  %#v", want, got)
+	}
+}
+
+func TestBuildArguments_ExpandsOnlyTemplatePlaceholders(t *testing.T) {
+	t.Parallel()
+
+	data := map[string]string{
+		"comment": "literal {name}",
+		"name":    "movie {comment}",
+	}
+	got := BuildArguments(`"{comment} / {name}" {unknown}`, data)
+	want := []string{"literal {name} / movie {comment}", "{unknown}"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("BuildArguments() = %q, want %q", got, want)
 	}
 }
 
