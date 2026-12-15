@@ -74,6 +74,16 @@
     "reportProblem": "문제 신고",
     "reportThis": "신고",
     "subtitle": "신고 내용은 qui 관리자에게 전달됩니다.",
+    "whatHappened": "무슨 일이 일어났나요?",
+    "systemBrowser": "시스템 및 브라우저",
+    "selected": "{{total}}개 중 {{selected}}개 선택됨",
+    "preview": "미리 보기",
+    "previewTitle": "신고 미리 보기",
+    "previewNote": "선택한 세부 정보만",
+    "overlap": "로그에는 제외한 섹션의 정보가 포함될 수 있습니다.",
+    "nothingSent": "신고를 보내기 전에는 아무것도 qui 밖으로 나가지 않습니다.",
+    "lines_other": "{{count}}줄",
+    "entries_other": "{{count}}건",
     "textLabel": "신고 내용",
     "browserError": "브라우저 오류",
     "recentErrors": "최근 브라우저 경고 및 오류",
@@ -94,7 +104,6 @@
     },
     "subject": {
       "notice": "시스템 알림",
-      "noticeNote": "위의 알림입니다. 다른 내용을 신고하려면 제외하세요.",
       "search": "{{name}}의 크로스 시드 검색",
       "searchSummary": "결과: {{results}}, 일치: {{matches}}",
       "lookupSummary": "RED/OPS 조회: {{lookups}}"
@@ -108,12 +117,9 @@
       "notice": "이 문제가 생겼을 때 무엇을 하고 있었나요?",
       "search": "어떤 인덱서에서 어떤 일치를 기대했나요?"
     },
-    "sentWithIt": "함께 전송되는 정보",
-    "summary_other": "qui {{version}} 및 인스턴스 {{count}}개",
     "details": "세부 정보",
     "view": "보기",
     "whatGetsSent": "전송되는 내용",
-    "whatGetsSentNote": "qui가 이 항목을 채웁니다. 신고를 보내기 전에는 아무것도 qui 밖으로 나가지 않습니다.",
     "factsFailed": "세부 정보를 불러오지 못했습니다: {{message}}",
     "facts": {
       "version": "버전",
@@ -132,8 +138,6 @@
         "disabled": "비활성화됨"
       },
       "torrentCount_other": "토렌트 {{count}}개",
-      "notices": "시스템 알림",
-      "openCount_other": "{{count}}개 열림",
       "matchPolicy": "일치 규칙",
       "sizeTolerance": "크기 허용 오차 {{percent}}%",
       "searchScope": "검색 범위",
@@ -169,8 +173,7 @@
       },
       "notes": {
         "warnings_other": "최근 경고 및 오류 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
-        "all_other": "로그 수준 {{level}}의 최근 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
-        "none": "신고에 서버 로그를 포함하지 않습니다."
+        "all_other": "로그 수준 {{level}}의 최근 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다."
       },
       "empty": "로그 줄이 없습니다.",
       "debugMissing": "로그 수준이 {{level}}이므로 qui가 디버그 줄을 기록하지 않습니다. 포함하려면 설정 > 로그에서 로그 수준을 DEBUG로 바꾼 뒤 문제를 재현하고 다시 신고하세요.",

@@ -22,6 +22,7 @@ type FileListRead struct {
 	FetchLimit int
 	AfterAdd   bool
 	Failures   bool
+	OnStale    func(instanceID int, hash string)
 }
 
 type FileListFreshness struct {
