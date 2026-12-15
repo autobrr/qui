@@ -477,16 +477,18 @@ func (sm *SyncManager) getSyncEventSink() SyncEventSink {
 }
 
 func (sm *SyncManager) SetFilesManager(fm FilesManager) {
-	sm.filesManager.Store(fm)
+	if sm.filesManager.Swap(fm) == nil && sm.clientPool != nil {
+		sm.clientPool.AddSyncEventSink(&sm.filesInvalidations)
+	}
 }
 
 func (sm *SyncManager) SetFilesChangedHandler(handler func(instanceID int, hash string)) {
 	sm.filesChangedHandler.Store(&handler)
 }
 
-func (sm *SyncManager) notifyFilesChanged(instanceID int, hash infohash.Hash) {
+func (sm *SyncManager) notifyFilesChanged(instanceID int, hash string) {
 	if handler := sm.filesChangedHandler.Load(); handler != nil {
-		(*handler)(instanceID, hash.String())
+		(*handler)(instanceID, hash)
 	}
 }
 
@@ -1072,74 +1074,6 @@ func (sm *SyncManager) SetTorrentAddedHandler(handler TorrentAddedHandler) {
 		return
 	}
 	sm.clientPool.SetTorrentAddedHandler(sm.skipHelperAdds(handler))
-}
-
-func (sm *SyncManager) InvalidateFileCache(ctx context.Context, instanceID int, hash infohash.Hash) error {
-	defer sm.notifyFilesChanged(instanceID, hash)
-	return sm.dropCachedFiles(ctx, instanceID, hash)
-}
-
-func (sm *SyncManager) dropCachedFiles(ctx context.Context, instanceID int, hash infohash.Hash) error {
-	fm := sm.getFilesManager()
-	if fm == nil {
-		return nil
-	}
-	return sm.filesInvalidations.invalidate(instanceID, hash, func() error {
-		return fm.InvalidateCache(ctx, instanceID, hash.String())
-	})
-}
-
-type filesInvalidations struct {
-	mu      sync.RWMutex
-	seq     uint64
-	fetches int
-	dropped map[filesInvalidationKey]uint64
-}
-
-type filesInvalidationKey struct {
-	instanceID int
-	hash       string
-}
-
-func (f *filesInvalidations) mark() uint64 {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.fetches++
-	return f.seq
-}
-
-func (f *filesInvalidations) release() {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.fetches--
-	if f.fetches == 0 {
-		clear(f.dropped)
-	}
-}
-
-func (f *filesInvalidations) invalidate(instanceID int, hash infohash.Hash, drop func() error) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.seq++
-	if f.fetches > 0 {
-		if f.dropped == nil {
-			f.dropped = make(map[filesInvalidationKey]uint64)
-		}
-		f.dropped[filesInvalidationKey{instanceID, hash.String()}] = f.seq
-	}
-	return drop()
-}
-
-func (f *filesInvalidations) save(instanceID int, mark uint64, writes map[string]CachedFilesWrite, store func(map[string]CachedFilesWrite) error) error {
-	f.mu.RLock()
-	defer f.mu.RUnlock()
-	maps.DeleteFunc(writes, func(hash string, _ CachedFilesWrite) bool {
-		return f.dropped[filesInvalidationKey{instanceID, hash}] > mark
-	})
-	if len(writes) == 0 {
-		return nil
-	}
-	return store(writes)
 }
 
 func (sm *SyncManager) GetErrorStore() *models.InstanceErrorStore {
@@ -2537,12 +2471,12 @@ func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int,
 				Int("hashes", len(canonical)).
 				Msg("Failed to load cached torrent files in batch")
 		} else {
+			hashesToFetch = sm.filesInvalidations.skipPendingRenames(instanceID, cached, missing)
 			for hash, files := range cached {
 				cloned := make(qbt.TorrentFiles, len(files))
 				copy(cloned, files)
 				filesByHash[hash] = cloned
 			}
-			hashesToFetch = missing
 			cacheHits = len(filesByHash)
 		}
 	}
@@ -2554,8 +2488,8 @@ func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int,
 		prints = readFilesPrints(client, hashesToFetch)
 	}
 
-	fetchMark := sm.filesInvalidations.mark()
-	defer sm.filesInvalidations.release()
+	fetch := sm.filesInvalidations.mark(instanceID, hashesToFetch)
+	defer sm.finishFileFetch(&fetch)
 	g, gctx := errgroup.WithContext(ctx)
 	limit := fileFetchConcurrency(len(hashesToFetch))
 	if read.FetchLimit > 0 {
@@ -2603,26 +2537,7 @@ func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int,
 	waitErr := g.Wait()
 
 	if fm != nil {
-		fetchedFiles := make(map[string]CachedFilesWrite)
-		for _, canonicalHash := range hashesToFetch {
-			files, fetched := filesByHash[canonicalHash]
-			filesPrint, printed := prints[canonicalHash]
-			if fetched && printed {
-				fetchedFiles[canonicalHash] = CachedFilesWrite{Files: files, Print: new(filesPrint)}
-			}
-		}
-		if len(fetchedFiles) > 0 {
-			store := func(writes map[string]CachedFilesWrite) error {
-				return fm.CacheFilesBatch(context.WithoutCancel(ctx), instanceID, writes)
-			}
-			if err := sm.filesInvalidations.save(instanceID, fetchMark, fetchedFiles, store); err != nil {
-				log.Warn().
-					Err(err).
-					Int("instanceID", instanceID).
-					Int("cached", len(fetchedFiles)).
-					Msg("Failed to cache torrent files batch after fetch")
-			}
-		}
+		sm.saveFetchedFiles(ctx, fm, &fetch, filesByHash, prints)
 	}
 	if waitErr != nil {
 		return filesByHash, waitErr
@@ -4425,7 +4340,7 @@ func (sm *SyncManager) SetLocation(ctx context.Context, instanceID int, hashes [
 			if hash.IsZero() {
 				continue
 			}
-			if err := sm.dropCachedFiles(ctx, instanceID, hash); err != nil {
+			if err := sm.dropCachedFiles(ctx, instanceID, hash, fileRename{}); err != nil {
 				log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", hash.String()).
 					Msg("Failed to invalidate file cache after location change")
 			}
@@ -4476,7 +4391,7 @@ func (sm *SyncManager) SetTorrentFilePriority(ctx context.Context, instanceID in
 		}
 
 		id, _ := infohash.Parse(hash)
-		if err := sm.dropCachedFiles(ctx, instanceID, id); err != nil {
+		if err := sm.dropCachedFiles(ctx, instanceID, id, fileRename{}); err != nil {
 			log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", hash).
 				Msg("Failed to invalidate file cache after priority change")
 		}
@@ -4532,12 +4447,7 @@ func (sm *SyncManager) RenameTorrentFile(ctx context.Context, instanceID int, ha
 		}
 
 		id, _ := infohash.Parse(hash)
-		if err := sm.dropCachedFiles(ctx, instanceID, id); err != nil {
-			log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", hash).
-				Msg("Failed to invalidate file cache after file rename")
-		}
-
-		sm.notifyFilesChanged(instanceID, id)
+		sm.NoteFileRename(ctx, instanceID, id, oldPath, newPath)
 		return nil
 	})
 }
@@ -4566,12 +4476,7 @@ func (sm *SyncManager) RenameTorrentFolder(ctx context.Context, instanceID int, 
 		}
 
 		id, _ := infohash.Parse(hash)
-		if err := sm.dropCachedFiles(ctx, instanceID, id); err != nil {
-			log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", hash).
-				Msg("Failed to invalidate file cache after folder rename")
-		}
-
-		sm.notifyFilesChanged(instanceID, id)
+		sm.NoteFileRename(ctx, instanceID, id, oldPath, newPath)
 		return nil
 	})
 }

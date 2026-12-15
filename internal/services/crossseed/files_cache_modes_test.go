@@ -4,9 +4,11 @@
 package crossseed
 
 import (
+	"slices"
 	"testing"
 	"time"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
@@ -114,6 +116,31 @@ func TestCopyGroupsFileReadFetchesAListWithNoPrintOnce(t *testing.T) {
 
 	require.Equal(t, 1, rig.fileRequests(t, copyGroupsFileRead, cacheModeHashA), "a list with no print cannot show a change")
 	require.Zero(t, rig.fileRequests(t, copyGroupsFileRead, cacheModeHashA), "the fetch stored a print")
+}
+
+func TestLocalReadDuringRenameDoesNotRememberTheOldTitle(t *testing.T) {
+	t.Parallel()
+	const oldName = "Season 2/Northern.Sky.S02E01.1080p.WEB.H264-GRP.mkv"
+	const newName = "Season 2/Southern.Sky.S02E01.1080p.WEB.H264-GRP.mkv"
+	folder := qbtstub.Torrent{Hash: cacheModeHashA, Name: "Season 2", Layout: qbtstub.NoRootFolder, Files: []string{oldName}}
+	rig := newFilesCacheRig(t, folder)
+	rig.stub.StaleFileLists = 1
+	svc := rig.localReadService(t)
+	torrent := &qbt.Torrent{Hash: folder.Hash, Name: folder.Name}
+	title := func() string {
+		pending := svc.requestLocalReads(t.Context(), rig.instanceID, slices.Values([]*qbt.Torrent{torrent}))
+		for done := range pending.fills {
+			<-done
+		}
+		return pending.wait(t.Context()).read(svc.matcher(), rig.instanceID, torrent).release.Title
+	}
+
+	require.Equal(t, "Northern Sky", title())
+	require.NoError(t, rig.sm.RenameTorrentFile(t.Context(), rig.instanceID, folder.Hash, oldName, newName, qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
+	require.Empty(t, title(), "an old file list cannot fill the memo during a rename")
+	require.Equal(t, "Southern Sky", title())
+	require.Equal(t, "Southern Sky", title())
+	require.Equal(t, 3, rig.stub.FileListReads(folder.Hash))
 }
 
 func TestLocalReadsKeepTheirFilesAge(t *testing.T) {

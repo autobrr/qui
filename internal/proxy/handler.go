@@ -1850,119 +1850,55 @@ func (h *Handler) handleReannounce(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleRenameFile(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	instanceID := GetInstanceIDFromContext(ctx)
-	clientAPIKey := GetClientAPIKeyFromContext(ctx)
-
-	bodyBytes, err := bufferRequestBody(r)
-	if err != nil {
-		log.Warn().Err(err).Int("instanceId", instanceID).Msg("Failed to read renameFile body")
-		http.Error(w, "Failed to read request body", http.StatusInternalServerError)
-		return
-	}
-
-	if err := r.ParseForm(); err != nil {
-		log.Warn().Err(err).Int("instanceId", instanceID).Msg("Failed to parse renameFile form")
-		http.Error(w, "Invalid form data", http.StatusBadRequest)
-		return
-	}
-	write, ok := h.admitWrite(w, r, bodyBytes, hashChange(qbittorrent.ChangeRenameFile))
-	if !ok {
-		return
-	}
-	defer write.release()
-
-	hash := r.Form.Get("hash")
-
-	log.Debug().
-		Int("instanceId", instanceID).
-		Str("client", clientAPIKey.ClientName).
-		Str("hash", hash).
-		Msg("Intercepting renameFile request for cache invalidation")
-
-	defer func() {
-		panicValue := recover()
-		if panicValue != nil {
-			log.Error().Interface("panic", panicValue).Int("instanceId", instanceID).
-				Msg("Recovered from panic during renameFile cache invalidation")
-		}
-
-		if id, err := infohash.Parse(hash); err == nil {
-			invalidateCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-
-			if err := h.syncManager.InvalidateFileCache(invalidateCtx, instanceID, id); err != nil {
-				log.Error().Err(err).Int("instanceId", instanceID).Str("hash", hash).
-					Msg("CRITICAL: Failed to invalidate file cache after renameFile - cache is now stale")
-			}
-		}
-
-		if panicValue != nil {
-			panic(panicValue)
-		}
-	}()
-
-	r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
-
-	h.proxy.ServeHTTP(w, r)
+	h.handleRenamePath(w, r, qbittorrent.ChangeRenameFile)
 }
 
 func (h *Handler) handleRenameFolder(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	instanceID := GetInstanceIDFromContext(ctx)
-	clientAPIKey := GetClientAPIKeyFromContext(ctx)
+	h.handleRenamePath(w, r, qbittorrent.ChangeRenameFolder)
+}
 
-	bodyBytes, err := bufferRequestBody(r)
+func (h *Handler) handleRenamePath(w http.ResponseWriter, r *http.Request, kind qbittorrent.ChangeKind) {
+	instanceID := GetInstanceIDFromContext(r.Context())
+	body, err := bufferRequestBody(r)
 	if err != nil {
-		log.Warn().Err(err).Int("instanceId", instanceID).Msg("Failed to read renameFolder body")
+		log.Warn().Err(err).Int("instanceId", instanceID).Msg("Failed to read rename body")
 		http.Error(w, "Failed to read request body", http.StatusInternalServerError)
 		return
 	}
-
 	if err := r.ParseForm(); err != nil {
-		log.Warn().Err(err).Int("instanceId", instanceID).Msg("Failed to parse renameFolder form")
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return
 	}
-	write, ok := h.admitWrite(w, r, bodyBytes, hashChange(qbittorrent.ChangeRenameFolder))
+	write, ok := h.admitWrite(w, r, body, hashChange(kind))
 	if !ok {
 		return
 	}
 	defer write.release()
 
-	hash := r.Form.Get("hash")
-
-	log.Debug().
-		Int("instanceId", instanceID).
-		Str("client", clientAPIKey.ClientName).
-		Str("hash", hash).
-		Msg("Intercepting renameFolder request for cache invalidation")
-
+	form := write.form
+	if len(form) == 0 {
+		form = qbtForm(r.Form)
+	}
+	rec := &statusRecorder{ResponseWriter: w}
 	defer func() {
-		panicValue := recover()
-		if panicValue != nil {
-			log.Error().Interface("panic", panicValue).Int("instanceId", instanceID).
-				Msg("Recovered from panic during renameFolder cache invalidation")
+		id, err := infohash.Parse(form.get("hash"))
+		if err != nil {
+			return
 		}
-
-		if id, err := infohash.Parse(hash); err == nil {
-			invalidateCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-
-			if err := h.syncManager.InvalidateFileCache(invalidateCtx, instanceID, id); err != nil {
-				log.Error().Err(err).Int("instanceId", instanceID).Str("hash", hash).
-					Msg("CRITICAL: Failed to invalidate file cache after renameFolder - cache is now stale")
-			}
+		if rec.status == http.StatusOK {
+			h.syncManager.NoteFileRename(r.Context(), instanceID, id, form.get("oldPath"), form.get("newPath"))
+			return
 		}
-
-		if panicValue != nil {
-			panic(panicValue)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
+		defer cancel()
+		if err := h.syncManager.InvalidateFileCache(ctx, instanceID, id); err != nil {
+			log.Error().Err(err).Int("instanceId", instanceID).Str("hash", id.String()).
+				Msg("Failed to invalidate file cache after rename")
 		}
 	}()
 
-	r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
-
-	h.proxy.ServeHTTP(w, r)
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	h.proxy.ServeHTTP(rec, r)
 }
 
 func deleteHashes(r *http.Request, body []byte) ([]string, bool) {

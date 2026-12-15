@@ -1,0 +1,174 @@
+// Copyright (c) 2025-2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package qbittorrent
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/stretchr/testify/require"
+)
+
+func TestOldFileListArrivingAfterRenameConfirmationCannotReplaceIt(t *testing.T) {
+	t.Parallel()
+	rig := newFilesModeRig(longHash)
+	newFiles := qbt.TorrentFiles{{Name: "Show.S01/pilot.mkv", Size: 2048}}
+	rig.sm.NoteFileRename(t.Context(), 1, testHash(longHash), seededFiles()[0].Name, newFiles[0].Name)
+
+	read := FileListRead{Freshness: FilesUntilChanged()}
+	started, release := make(chan struct{}), make(chan struct{})
+	unblock := sync.OnceFunc(func() { close(release) })
+	defer unblock()
+	var filling atomic.Bool
+	filling.Store(true)
+	rig.sm.SetFilesChangedHandler(func(_ int, hash string) {
+		if hash == longHash {
+			filling.Store(false)
+		}
+	})
+	rig.client.onFetch = func() {
+		if rig.client.requests() == 1 {
+			close(started)
+			<-release
+		}
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := rig.sm.GetTorrentFilesBatch(t.Context(), 1, []string{longHash}, read)
+		done <- err
+	}()
+	<-started
+	rig.client.mu.Lock()
+	rig.client.files[longHash] = newFiles
+	rig.client.mu.Unlock()
+
+	require.Equal(t, newFiles, rig.read(t, read, longHash)[longHash])
+	unblock()
+	require.NoError(t, <-done)
+	require.False(t, filling.Load(), "a cross-seed fill started during a rename must also discard a late response")
+	require.Equal(t, newFiles, rig.read(t, read, longHash)[longHash])
+	require.Equal(t, 2, rig.client.requests())
+}
+
+func TestOldRenameReadWithoutMaindataStillInvalidatesDerivedCaches(t *testing.T) {
+	t.Parallel()
+	rig := newFilesModeRig(longHash)
+	delete(rig.client.maindata, longHash)
+	rig.sm.NoteFileRename(t.Context(), 1, testHash(longHash), seededFiles()[0].Name, "Show.S01/pilot.mkv")
+	var forgotten []string
+	rig.sm.SetFilesChangedHandler(func(_ int, hash string) { forgotten = append(forgotten, hash) })
+	require.Equal(t, seededFiles(), rig.read(t, FileListRead{}, longHash)[longHash])
+	require.Equal(t, []string{longHash}, forgotten)
+	require.Empty(t, rig.fm.cached)
+}
+
+func TestPendingRenamesKeepOnlyUnchangedTorrentsInTheCache(t *testing.T) {
+	t.Parallel()
+	rig := newFilesModeRig(longHash, shortHash)
+	hash := testHash(longHash)
+	rig.sm.NoteFileRename(t.Context(), 1, hash, "Show.S01/CD1", "Show.S01/CD1/archive")
+	rig.sm.NoteFileRename(t.Context(), 1, hash, "Show.S01/b.mkv", "Show.S01/c.mkv")
+
+	rig.client.files[longHash] = qbt.TorrentFiles{{Name: "Show.S01/CD1/archive/one.mkv"}, {Name: "Show.S01/CD1/two.mkv"}, {Name: "Show.S01/c.mkv"}}
+	read := FileListRead{Freshness: FilesByAge(24 * time.Hour)}
+	rig.read(t, read, longHash, shortHash)
+	require.Equal(t, seededFiles(), rig.fm.cached[shortHash])
+	require.NotContains(t, rig.fm.cached, longHash, "only one file of the folder has moved")
+
+	rig.client.files[longHash][1].Name = "Show.S01/CD1/archive/two.mkv"
+	rig.read(t, read, longHash, shortHash)
+	require.Equal(t, rig.client.files[longHash], rig.fm.cached[longHash])
+	require.Equal(t, 3, rig.client.requests())
+}
+
+func TestRenameBackCanCacheTheOriginalPath(t *testing.T) {
+	t.Parallel()
+	rig := newFilesModeRig(longHash)
+	original := seededFiles()[0].Name
+	const intermediate = "Show.S01/pilot.mkv"
+	rig.sm.NoteFileRename(t.Context(), 1, testHash(longHash), original, intermediate)
+	rig.sm.NoteFileRename(t.Context(), 1, testHash(longHash), intermediate, original)
+	rig.client.files[longHash] = qbt.TorrentFiles{{Name: intermediate}}
+	rig.read(t, FileListRead{}, longHash)
+	rig.client.files[longHash] = seededFiles()
+	require.Equal(t, seededFiles(), rig.read(t, FileListRead{}, longHash)[longHash])
+	require.Equal(t, seededFiles(), rig.fm.cached[longHash])
+}
+
+func TestSlowRenameDoesNotExpireBeforeTheNewPathAppears(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		rig := newFilesModeRig(longHash)
+		renamed := qbt.TorrentFiles{{Name: "Show.S01/pilot.mkv", Size: 2048}}
+		rig.sm.NoteFileRename(t.Context(), 1, testHash(longHash), seededFiles()[0].Name, renamed[0].Name)
+		read := FileListRead{Freshness: FilesUntilChanged()}
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		require.Equal(t, seededFiles(), rig.read(t, read, longHash)[longHash])
+		rig.client.files[longHash] = renamed
+		require.Equal(t, renamed, rig.read(t, read, longHash)[longHash])
+		require.Empty(t, rig.sm.filesInvalidations.renames)
+	})
+}
+
+func TestRemovalClearsOnlyTheAffectedPendingRenames(t *testing.T) {
+	t.Parallel()
+	pool := setupTestPool(t)
+	defer pool.Close()
+	client := &Client{instanceID: 1}
+	pool.mu.Lock()
+	pool.clients[1] = client
+	pool.mu.Unlock()
+	sm := NewSyncManager(pool, nil)
+	sm.SetFilesManager(&stubFilesManager{})
+	for _, key := range []filesInvalidationKey{{1, longHash}, {1, shortHash}, {2, longHash}} {
+		sm.NoteFileRename(t.Context(), key.instanceID, testHash(key.hash), "old.mkv", "new.mkv")
+	}
+
+	client.dispatchSyncUpdate(qbt.SyncUpdate{Changes: qbt.MainDataChanges{TorrentsRemoved: []string{longHash}}})
+	require.NotContains(t, sm.filesInvalidations.renames, filesInvalidationKey{1, longHash})
+	require.Contains(t, sm.filesInvalidations.renames, filesInvalidationKey{1, shortHash})
+	pool.RemoveClient(1)
+	require.Len(t, sm.filesInvalidations.renames, 1)
+	require.Contains(t, sm.filesInvalidations.renames, filesInvalidationKey{2, longHash})
+}
+
+type failingRenameCache struct {
+	*stubFilesManager
+	failWrite bool
+}
+
+func (fm *failingRenameCache) InvalidateCache(context.Context, int, string) error {
+	return errors.New("delete failed")
+}
+
+func (fm *failingRenameCache) CacheFilesBatch(ctx context.Context, instanceID int, writes map[string]CachedFilesWrite) error {
+	if fm.failWrite {
+		return errors.New("write failed")
+	}
+	return fm.stubFilesManager.CacheFilesBatch(ctx, instanceID, writes)
+}
+
+func TestOldCacheRowAfterFailedRenameInvalidation(t *testing.T) {
+	t.Parallel()
+	rig := newFilesModeRig(longHash)
+	cache := &failingRenameCache{stubFilesManager: rig.fm, failWrite: true}
+	rig.useFilesManager(cache)
+	rig.store(longHash, new(FilesPrint(seededTorrent(longHash))), 0)
+	newFiles := qbt.TorrentFiles{{Name: "Show.S01/pilot.mkv", Size: 2048}}
+	rig.sm.NoteFileRename(t.Context(), 1, testHash(longHash), seededFiles()[0].Name, newFiles[0].Name)
+	rig.client.files[longHash] = newFiles
+
+	require.Equal(t, newFiles, rig.read(t, FileListRead{Freshness: FilesFresh()}, longHash)[longHash])
+	cache.failWrite = false
+	require.Equal(t, newFiles, rig.read(t, FileListRead{Freshness: FilesUntilChanged()}, longHash)[longHash])
+	require.Equal(t, newFiles, rig.read(t, FileListRead{}, longHash)[longHash])
+	require.Equal(t, 2, rig.client.requests())
+}
