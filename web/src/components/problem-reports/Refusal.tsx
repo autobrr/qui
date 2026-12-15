@@ -33,7 +33,7 @@ export function ReportsOffNotice() {
   )
 }
 
-function refusalMessage(t: TFunction<"common">, error: Error): { title?: string; body: ReactNode } {
+function refusalMessage(t: TFunction<"common">, error: Error): { title?: string; body: string } {
   const reason = error instanceof APIError ? error.message : undefined
   switch (reason) {
     case "anonymous_full":
