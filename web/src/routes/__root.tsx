@@ -4,6 +4,7 @@
  */
 
 import { createRootRouteWithContext, redirect } from "@tanstack/react-router"
+import { ProblemReportHost } from "@/components/problem-reports/LazyProblemReportDialogRoot"
 import type { RouterContext } from "@/lib/query-client"
 import { RootLayout } from "@/layouts/RootLayout"
 import { ShellNotFound } from "@/pages/NotFound"
@@ -15,6 +16,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       throw redirect({ to: "/", search: location.search })
     }
   },
+  shellComponent: ProblemReportHost,
   component: RootLayout,
   notFoundComponent: ShellNotFound,
 })

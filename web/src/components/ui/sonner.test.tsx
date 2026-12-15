@@ -4,6 +4,7 @@
  */
 
 import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
+import { closeProblemReport, readProblemReportOpenState } from "@/components/problem-reports/open"
 import { Toaster } from "@/components/ui/sonner"
 import { closeRecentToasts, forgetToasts, openRecentToasts } from "@/lib/toast-center"
 import { act, fireEvent, render, screen, within } from "@testing-library/react"
@@ -11,7 +12,9 @@ import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const incognito = vi.hoisted(() => ({ on: false }))
+const reports = vi.hoisted(() => ({ available: false }))
 vi.mock("@/lib/incognito", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
+vi.mock("@/hooks/useProblemReportsAvailable", () => ({ useProblemReportsAvailable: () => reports.available }))
 
 const STEP_MS = 100
 
@@ -32,10 +35,12 @@ describe("Toaster", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "requestAnimationFrame", "cancelAnimationFrame"] })
     incognito.on = false
+    reports.available = false
   })
 
   afterEach(async () => {
     act(() => {
+      closeProblemReport()
       closeRecentToasts()
       forgetToasts()
     })
@@ -89,11 +94,29 @@ describe("Toaster", () => {
     expect(recent.getByText("Delete failed")).toBeTruthy()
     expect(recent.getByText("qBittorrent answered 409")).toBeTruthy()
     expect(recent.getByText("Tags saved")).toBeTruthy()
+    expect(recent.queryByRole("button", { name: "Report this" })).toBeNull()
 
     fireEvent.click(recent.getByRole("button", { name: "Close" }))
     await pass(1000)
     expect(screen.queryByRole("dialog", { name: "Recent messages" })).toBeNull()
     expect(screen.queryByRole("button", { name: "1 failed" })).toBeNull()
+  })
+
+  it("reports one failed action from Recent messages with the message and its details", async () => {
+    reports.available = true
+    render(<Toaster />)
+    await show(() => toast.error("Save failed", { description: "Storage full" }))
+    await show(() => toast.success("Tags saved"))
+    act(() => openRecentToasts())
+    await pass(0)
+
+    fireEvent.click(screen.getByRole("button", { name: "Report this" }))
+    await pass(1000)
+
+    expect(screen.queryByRole("dialog", { name: "Recent messages" })).toBeNull()
+    expect(readProblemReportOpenState()).toMatchObject({
+      open: true, subject: { startedFrom: "menu", error: "Save failed\nStorage full" },
+    })
   })
 
   it("leaves no badge for a failure that the user closed", async () => {

@@ -75,6 +75,8 @@
     "reportThis": "报告此问题",
     "subtitle": "你的报告会发送给 qui 维护者。",
     "textLabel": "你的报告",
+    "browserError": "浏览器错误",
+    "recentErrors": "最近的浏览器警告和错误",
     "image": {
       "hint": "粘贴、拖放或选择一张 PNG、JPEG 或 WebP 图片。",
       "pick": "选择图片",
@@ -158,7 +160,7 @@
       "none": "无"
     },
     "logs": {
-      "title": "日志",
+      "title": "服务器日志",
       "scopeLabel": "要包含的日志行",
       "scopes": {
         "warnings": "警告和错误",
@@ -168,7 +170,7 @@
       "notes": {
         "warnings_other": "最近 {{count}} 条警告和错误。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
         "all_other": "日志级别 {{level}} 下最近的 {{count}} 行。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
-        "none": "报告中不包含日志行。"
+        "none": "报告中不包含服务器日志。"
       },
       "empty": "没有日志行。",
       "debugMissing": "当前日志级别为 {{level}}，因此 qui 不会记录调试日志。如需包含，请在 设置 > 日志 中将日志级别设为 DEBUG，复现问题后再重新报告。",
@@ -219,6 +221,7 @@
       "unavailable": "brrbin 现在无法接收报告。请稍后再试。",
       "secretFound": "qui 没有发送此报告，因为移除密钥后其中仍有机密信息。这是 qui 的错误。",
       "reportsOff": "问题报告已关闭。请在<settings>设置 → 应用</settings>中开启。",
+      "openFailed": "无法打开问题报告。请重新加载页面后重试。",
       "sendFailed": "无法发送报告：{{message}}"
     },
     "sentReports": {

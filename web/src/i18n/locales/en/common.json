@@ -76,6 +76,8 @@
     "reportThis": "Report this",
     "subtitle": "Your report goes to the qui maintainers.",
     "textLabel": "Your report",
+    "browserError": "Browser error",
+    "recentErrors": "Recent browser warnings and errors",
     "image": {
       "hint": "Paste, drop, or pick a PNG, JPEG, or WebP image.",
       "pick": "Pick an image",
@@ -163,7 +165,7 @@
       "none": "None"
     },
     "logs": {
-      "title": "Logs",
+      "title": "Server logs",
       "scopeLabel": "Log lines to include",
       "scopes": {
         "warnings": "Warnings and errors",
@@ -175,7 +177,7 @@
         "warnings_other": "{{count}} recent warnings and errors. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
         "all_one": "{{count}} recent line at log level {{level}}. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
         "all_other": "{{count}} recent lines at log level {{level}}. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
-        "none": "No log lines go with your report."
+        "none": "No server logs go with your report."
       },
       "empty": "No log lines.",
       "debugMissing": "Log level is {{level}}, so qui does not record debug lines. To include them, set Log level to DEBUG in Settings > Logs, reproduce the problem, then report again.",
@@ -226,6 +228,7 @@
       "unavailable": "brrbin cannot take reports right now. Try again later.",
       "secretFound": "qui did not send this report, because a secret was still in it after qui removed keys. This is a bug in qui.",
       "reportsOff": "Problem reports are off. Turn them on in <settings>Settings → Application</settings>.",
+      "openFailed": "Could not open Problem reports. Reload the page and try again.",
       "sendFailed": "Could not send the report: {{message}}"
     },
     "sentReports": {

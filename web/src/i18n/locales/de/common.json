@@ -76,6 +76,8 @@
     "reportThis": "Melden",
     "subtitle": "Deine Meldung geht an die qui-Maintainer.",
     "textLabel": "Deine Meldung",
+    "browserError": "Browserfehler",
+    "recentErrors": "Letzte Warnungen und Fehler im Browser",
     "image": {
       "hint": "Füge ein PNG-, JPEG- oder WebP-Bild ein, zieh es hierher oder wähle es aus.",
       "pick": "Bild auswählen",
@@ -163,7 +165,7 @@
       "none": "Keine"
     },
     "logs": {
-      "title": "Protokolle",
+      "title": "Serverprotokolle",
       "scopeLabel": "Einzuschließende Logzeilen",
       "scopes": {
         "warnings": "Warnungen und Fehler",
@@ -175,7 +177,7 @@
         "warnings_other": "{{count}} aktuelle Warnungen und Fehler. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
         "all_one": "{{count}} aktuelle Zeile auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
         "all_other": "{{count}} aktuelle Zeilen auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
-        "none": "Es werden keine Logzeilen mit deiner Meldung gesendet."
+        "none": "Mit deiner Meldung werden keine Serverprotokolle gesendet."
       },
       "empty": "Keine Logzeilen.",
       "debugMissing": "Das Log-Level ist {{level}}, daher zeichnet qui keine Debug-Zeilen auf. Um sie einzuschließen, setze Log-Level unter Einstellungen > Protokolle auf DEBUG, stelle das Problem nach und melde es erneut.",
@@ -226,6 +228,7 @@
       "unavailable": "brrbin kann gerade keine Meldungen annehmen. Versuche es später erneut.",
       "secretFound": "qui hat diese Meldung nicht gesendet, weil nach dem Entfernen der Schlüssel noch ein Geheimnis darin stand. Das ist ein Fehler in qui.",
       "reportsOff": "Problemmeldungen sind aus. Schalte sie unter <settings>Einstellungen → Anwendung</settings> ein.",
+      "openFailed": "Problemmeldungen konnten nicht geöffnet werden. Lade die Seite neu und versuche es noch einmal.",
       "sendFailed": "Die Meldung konnte nicht gesendet werden: {{message}}"
     },
     "sentReports": {

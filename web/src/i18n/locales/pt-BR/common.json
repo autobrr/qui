@@ -76,6 +76,8 @@
     "reportThis": "Relatar",
     "subtitle": "Seu relato vai para os mantenedores do qui.",
     "textLabel": "Seu relato",
+    "browserError": "Erro do navegador",
+    "recentErrors": "Avisos e erros recentes do navegador",
     "image": {
       "hint": "Cole, solte ou escolha uma imagem PNG, JPEG ou WebP.",
       "pick": "Escolher uma imagem",
@@ -163,7 +165,7 @@
       "none": "Nenhum"
     },
     "logs": {
-      "title": "Logs",
+      "title": "Logs do servidor",
       "scopeLabel": "Linhas de log a incluir",
       "scopes": {
         "warnings": "Avisos e erros",
@@ -175,7 +177,7 @@
         "warnings_other": "{{count}} avisos e erros recentes. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
         "all_one": "{{count}} linha recente no nível de log {{level}}. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
         "all_other": "{{count}} linhas recentes no nível de log {{level}}. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
-        "none": "Nenhuma linha de log vai com o seu relato."
+        "none": "Seu relato não inclui logs do servidor."
       },
       "empty": "Nenhuma linha de log.",
       "debugMissing": "O nível de log é {{level}}, então o qui não registra linhas de depuração. Para incluí-las, defina Nível de log como DEBUG em Configurações > Logs, reproduza o problema e relate de novo.",
@@ -226,6 +228,7 @@
       "unavailable": "O brrbin não pode receber relatos agora. Tente de novo mais tarde.",
       "secretFound": "O qui não enviou este relato, porque ainda havia um segredo nele depois que o qui removeu as chaves. Isso é um bug do qui.",
       "reportsOff": "Os relatos de problemas estão desativados. Ative-os em <settings>Configurações → Aplicativo</settings>.",
+      "openFailed": "Não foi possível abrir os relatos de problemas. Recarregue a página e tente novamente.",
       "sendFailed": "Não foi possível enviar o relato: {{message}}"
     },
     "sentReports": {

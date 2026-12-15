@@ -16,7 +16,6 @@ import { RouteProgress } from "@/components/layout/RouteProgress"
 import type { DockedSidebar } from "@/components/layout/HeaderBrand"
 import { PageHeaderSlotProvider } from "@/components/layout/PageHeaderSlotProvider"
 import { Sidebar } from "@/components/layout/Sidebar"
-import { LazyProblemReportDialogRoot } from "@/components/problem-reports/LazyProblemReportDialogRoot"
 import { LazySupportDialogRoot } from "@/components/support/LazySupportDialogRoot"
 import { TransferBatchToasts } from "@/components/transfers/TransferBatchToasts"
 import { ReminderBar } from "@/components/support/SupportReminder"
@@ -149,7 +148,6 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
       <CommandPalette />
       <TransferBatchToasts />
       <LazySupportDialogRoot />
-      <LazyProblemReportDialogRoot />
       <KonamiEasterEgg />
     </div>
   )

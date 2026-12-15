@@ -81,6 +81,8 @@
     "reportThis": "Nahlásit",
     "subtitle": "Vaše hlášení dostanou správci qui.",
     "textLabel": "Vaše hlášení",
+    "browserError": "Chyba v prohlížeči",
+    "recentErrors": "Nedávná varování a chyby v prohlížeči",
     "image": {
       "hint": "Vložte, přetáhněte nebo vyberte obrázek PNG, JPEG nebo WebP.",
       "pick": "Vybrat obrázek",
@@ -172,7 +174,7 @@
       "none": "Žádné"
     },
     "logs": {
-      "title": "Logy",
+      "title": "Logy serveru",
       "scopeLabel": "Řádky logu k přiložení",
       "scopes": {
         "warnings": "Varování a chyby",
@@ -186,7 +188,7 @@
         "all_one": "{{count}} nedávný řádek na úrovni logu {{level}}. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
         "all_few": "{{count}} nedávné řádky na úrovni logu {{level}}. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
         "all_other": "{{count}} nedávných řádků na úrovni logu {{level}}. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
-        "none": "K hlášení se nepřiloží žádné řádky logu."
+        "none": "K hlášení se nepřiloží žádné logy serveru."
       },
       "empty": "Žádné řádky logu.",
       "debugMissing": "Úroveň logu je {{level}}, takže qui nezapisuje ladicí řádky. Chcete-li je přiložit, nastavte Úroveň logu na DEBUG v Nastavení > Logy, zopakujte problém a nahlaste ho znovu.",
@@ -237,6 +239,7 @@
       "unavailable": "brrbin teď nemůže přijímat hlášení. Zkuste to později.",
       "secretFound": "qui toto hlášení neodeslal, protože v něm po odstranění klíčů zůstal tajný údaj. Jde o chybu v qui.",
       "reportsOff": "Hlášení problémů jsou vypnutá. Zapněte je v <settings>Nastavení → Aplikace</settings>.",
+      "openFailed": "Hlášení problémů se nepodařilo otevřít. Načtěte stránku znovu a opakujte akci.",
       "sendFailed": "Hlášení se nepodařilo odeslat: {{message}}"
     },
     "sentReports": {
