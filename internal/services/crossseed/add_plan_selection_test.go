@@ -126,7 +126,7 @@ func TestProcessCrossSeedCandidate_AlignmentFailureBeatsLinkFallbackRecheckSucce
 	}
 
 	synctest.Test(t, func(t *testing.T) {
-		result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, torrentName, &CrossSeedRequest{}, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
+		result := service.singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, torrentName, &CrossSeedRequest{}, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
 		require.False(t, result.Success)
 		require.Equal(t, runresult.AlignmentFailed, result.Status)
 		require.Contains(t, result.Message, "alignment failed")
@@ -187,7 +187,7 @@ func TestProcessCrossSeedCandidate_AlignmentFailureReturnsPauseError(t *testing.
 	}
 
 	synctest.Test(t, func(t *testing.T) {
-		result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, torrentName, req, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
+		result := service.singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, torrentName, req, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
 		require.False(t, result.Success)
 		require.Equal(t, runresult.PauseFailed, result.Status)
 		require.Contains(t, result.Message, "failed to pause torrent")

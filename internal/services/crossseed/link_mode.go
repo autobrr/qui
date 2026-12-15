@@ -40,7 +40,7 @@ type linkMode struct {
 	regularFallbackOnCreateError  bool
 }
 
-func (s *Service) processHardlinkMode(
+func (s *singleAdd) processHardlinkMode(
 	ctx context.Context,
 	check PreAddCheck,
 	candidate CrossSeedCandidate,
@@ -67,7 +67,7 @@ func (s *Service) processHardlinkMode(
 		})
 }
 
-func (s *Service) processReflinkMode(
+func (s *singleAdd) processReflinkMode(
 	ctx context.Context,
 	check PreAddCheck,
 	candidate CrossSeedCandidate,
@@ -173,7 +173,7 @@ func (s *placement) planSingleAddTree(
 	})
 }
 
-func (s *Service) processLinkMode(
+func (s *singleAdd) processLinkMode(
 	ctx context.Context,
 	check PreAddCheck,
 	candidate CrossSeedCandidate,

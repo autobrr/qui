@@ -75,16 +75,16 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 			settings.settings.SkipRecheck = tt.skipRecheck
 			settings.settings.SeasonPackSkipRepackCompare = true
 			instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
+			settler := NewSettler(&settleFake{}, store)
+			adds := &adderFake{serviceSync: &seasonPackSyncManager{fakeSyncManager: sm}}
 			svc := testService(t, Parts{
+				Settler:        settler,
 				Settings:       settings,
 				Instances:      instanceStore,
-				Sync:           &seasonPackSyncManager{fakeSyncManager: sm},
+				Sync:           adds,
 				SeasonPackRuns: store,
 				BackendPool:    fsops.NewPool(instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), reflink: tt.reflink}),
 			})
-			settler := NewSettler(&settleFake{}, store)
-			svc.settler = settler
-			adds := withLinkAdder(svc)
 
 			resp, err := svc.applySeasonPack(t.Context(), seasonPackRequest{name: fix.packName, torrentData: fix.torrentData})
 			require.NoError(t, err)

@@ -134,7 +134,7 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 	pack := s.manualPackScope(instance, meta, source)
 	shortlist, requestedTorrent := s.manualShortlist(instanceID, views, requested, sourceTotal, source.release)
 
-	filesByHash := s.candidates.batchLoadCandidateFiles(ctx, instanceID, shortlist, qbittorrent.FileListRead{})
+	filesByHash := batchLoadCandidateFiles(ctx, s.syncManager, instanceID, shortlist, qbittorrent.FileListRead{})
 	trackerDomain := ParseTorrentAnnounceDomain(torrentBytes)
 
 	linkMode := instance != nil && (instance.UseReflinks || instance.UseHardlinks)

@@ -385,14 +385,15 @@ func TestProcessLinkMode_FailureKindRules(t *testing.T) {
 					FallbackToRegularMode: !tt.fallbackOff,
 				}
 				instanceStore := &mockInstanceStore{instances: map[int]*models.Instance{1: instance}}
+				adds := &adderFake{serviceSync: emptySync{}}
 				s := testService(t, Parts{
+					Sync:        adds,
 					Instances:   instanceStore,
 					BackendPool: fsops.NewPool(instanceStore, e.backend),
 				})
-				adds := withLinkAdder(s)
-				process := s.processHardlinkMode
+				process := s.singleAdd.processHardlinkMode
 				if tt.mode == "reflink" {
-					process = s.processReflinkMode
+					process = s.singleAdd.processReflinkMode
 				}
 
 				result := process(t.Context(), linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -441,11 +442,13 @@ func newLostLinkEnv(t *testing.T) (*linkFailureEnv, *Service, *adderFake) {
 		HardlinkBaseDir: e.linksA + "," + e.linksB, FallbackToRegularMode: true,
 	}
 	instanceStore := &mockInstanceStore{instances: map[int]*models.Instance{1: instance}}
+	adds := &adderFake{serviceSync: emptySync{}}
 	s := testService(t, Parts{
+		Sync:        adds,
 		Instances:   instanceStore,
 		BackendPool: fsops.NewPool(instanceStore, e.backend),
 	})
-	return e, s, withLinkAdder(s)
+	return e, s, adds
 }
 
 func TestProcessLinkMode_LostCheckOnOneLinkBaseDirectoryLinksInTheNext(t *testing.T) {
@@ -453,7 +456,7 @@ func TestProcessLinkMode_LostCheckOnOneLinkBaseDirectoryLinksInTheNext(t *testin
 
 	e, s, adds := newLostLinkEnv(t)
 
-	result := s.processHardlinkMode(t.Context(), linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
+	result := s.singleAdd.processHardlinkMode(t.Context(), linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"), hash123, "TorrentName", &CrossSeedRequest{},
 		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(e.downloads, "Movie")},
 		"exact", e.files, e.matchedFiles, &qbt.TorrentProperties{SavePath: e.downloads}, "", "")
@@ -472,7 +475,7 @@ func TestProcessLinkMode_SkipRecheckRefusesPendingFilesBeforeTheFilesystem(t *te
 	e.backend.Backend = nil
 	sourceFiles := append(slices.Clone(e.files), qbt.TorrentFile{Name: "Movie/extra.nfo", Size: 3})
 
-	result := s.processHardlinkMode(t.Context(), linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
+	result := s.singleAdd.processHardlinkMode(t.Context(), linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"), hash123, "TorrentName", &CrossSeedRequest{SkipRecheck: true},
 		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(e.downloads, "Movie")},
 		"exact", sourceFiles, e.matchedFiles, &qbt.TorrentProperties{SavePath: e.downloads}, "", "")
@@ -491,10 +494,11 @@ func TestProcessLinkMode_RouteWithoutRowLeavesNoTree(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(downloads, "Movie"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(downloads, "Movie", "movie.mkv"), []byte("movie"), 0o600))
 	instance := &models.Instance{ID: 1, Name: "lib", HasLocalFilesystemAccess: true, UseHardlinks: true, HardlinkBaseDir: links}
+	adds := &adderFake{serviceSync: emptySync{}}
 	s := testService(t, Parts{
+		Sync:      adds,
 		Instances: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}},
 	})
-	adds := withLinkAdder(s)
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
 	candidate := CrossSeedCandidate{InstanceID: 1, InstanceName: "lib", route: &candidateRoute{
 		rows:      []models.CrossSeedRouteRow{{BaseDir: filepath.Join(root, "other"), MappedPath: "/seeds"}},
@@ -503,7 +507,7 @@ func TestProcessLinkMode_RouteWithoutRowLeavesNoTree(t *testing.T) {
 		backend:   local.NewBackend(),
 	}}
 
-	result := s.processHardlinkMode(t.Context(), linkCheck(t, 1, hash123), candidate,
+	result := s.singleAdd.processHardlinkMode(t.Context(), linkCheck(t, 1, hash123), candidate,
 		[]byte("torrent"), hash123, "TorrentName", &CrossSeedRequest{},
 		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloads, "Movie")},
 		"exact", files, files, &qbt.TorrentProperties{SavePath: downloads}, "category", "category.cross")

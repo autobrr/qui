@@ -2010,7 +2010,7 @@ func TestTitleRescueSkipRecheckStopsBeforeFileLoading(t *testing.T) {
 		Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, nil),
 	})
 
-	result := service.processCrossSeedCandidate(
+	result := service.singleAdd.process(
 		context.Background(),
 		CrossSeedCandidate{InstanceID: instanceID, InstanceName: instance.Name, Torrents: []*qbt.Torrent{&existing}, titleRescue: true},
 		nil,

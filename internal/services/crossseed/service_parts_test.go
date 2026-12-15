@@ -43,37 +43,34 @@ func programRun(programID, instanceID int, hash string) string {
 	return fmt.Sprintf("program %d on instance %d for %s", programID, instanceID, hash)
 }
 
-type listsAddedTorrent struct {
-	qbittorrentSync
-	svc     *Service
-	torrent qbt.Torrent
+type listsTorrentAfterAttempt struct {
+	serviceSync
+	torrent   qbt.Torrent
+	attempted bool
 }
 
-func (l *listsAddedTorrent) listed(hashes []infohash.Hash) bool {
-	adds := l.svc.adder.sync.(*adderFake)
-	return len(adds.added) > 0 && slices.ContainsFunc(hashes, func(h infohash.Hash) bool { return h.Is(l.torrent.Hash) })
+func (l *listsTorrentAfterAttempt) AddTorrent(ctx context.Context, instanceID int, data []byte, options map[string]string) (*qbt.TorrentAddResponse, error) {
+	l.attempted = true
+	return l.serviceSync.AddTorrent(ctx, instanceID, data, options)
 }
 
-func (l *listsAddedTorrent) GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
+func (l *listsTorrentAfterAttempt) listed(hashes []infohash.Hash) bool {
+	return l.attempted && slices.ContainsFunc(hashes, func(h infohash.Hash) bool { return h.Is(l.torrent.Hash) })
+}
+
+func (l *listsTorrentAfterAttempt) GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
 	if l.listed(filter.Hashes) {
 		return testTorrentRefs([]qbt.Torrent{l.torrent}), nil
 	}
-	return l.qbittorrentSync.GetTorrentRefs(ctx, instanceID, filter)
+	return l.serviceSync.GetTorrentRefs(ctx, instanceID, filter)
 }
 
-func (l *listsAddedTorrent) HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error) {
+func (l *listsTorrentAfterAttempt) HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error) {
 	if l.listed(hashes) {
 		torrent := l.torrent
 		return &torrent, true, nil
 	}
-	return l.qbittorrentSync.HasTorrentByAnyHash(ctx, instanceID, hashes)
-}
-
-func runProgramAfterAdd(svc *Service, added qbt.Torrent) *programRecorder {
-	recorder := &programRecorder{}
-	svc.programRunner = recorder
-	svc.syncManager = &listsAddedTorrent{qbittorrentSync: svc.syncManager, svc: svc, torrent: added}
-	return recorder
+	return l.serviceSync.HasTorrentByAnyHash(ctx, instanceID, hashes)
 }
 
 func TestNewServiceFillsMediaInfoReadAndPlatformReflinkCheck(t *testing.T) {

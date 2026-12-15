@@ -98,7 +98,7 @@ func TestProcessCrossSeedCandidate_DivergentCrossCategoryPinsSavePath(t *testing
 			service := testService(t, Parts{Sync: sync, Instances: instanceStore})
 			req := &CrossSeedRequest{StartPaused: new(true)}
 
-			result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
+			result := service.singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 			require.True(t, result.Success, result.Message)
 			require.Equal(t, runresult.Added, result.Status)
 			require.Equal(t, tt.wantCreated, sync.created)

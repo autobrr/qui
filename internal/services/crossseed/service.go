@@ -81,11 +81,9 @@ type qbittorrentSync interface {
 	candidateSync
 	ExportTorrent(ctx context.Context, instanceID int, hash string) ([]byte, string, string, error)
 	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error)
-	GetTorrentProperties(ctx context.Context, instanceID int, hash string) (*qbt.TorrentProperties, error)
 	GetCachedInstanceTorrents(ctx context.Context, instanceID int) ([]qbittorrent.CrossInstanceTorrentView, error)
 	ExtractDomainFromURL(urlStr string) string
 	GetSyncOwner(ctx context.Context, instanceID int) (*syncowner.Owner, error)
-	RenameTorrent(ctx context.Context, instanceID int, hash, name string, actor qbittorrent.Actor) error
 }
 
 const (
@@ -141,6 +139,7 @@ type Service struct {
 	sourceReader
 	candidates          candidateLookup
 	placement           placement
+	singleAdd           singleAdd
 	syncManager         qbittorrentSync
 	torrentLabels       torrentLabels
 	helpers             helperTorrents
@@ -151,8 +150,6 @@ type Service struct {
 	asyncFilteringCache *ttlcache.Cache[string, *AsyncIndexerFilteringState]
 	gazelleLocalCache   *ttlcache.Cache[string, gazelleLocalResult]
 	indexerDomainCache  *ttlcache.Cache[string, string]
-
-	sizeMismatchWarned sync.Map
 
 	automationStore *models.CrossSeedStore
 	runHistory      *runhistory.History
@@ -210,7 +207,6 @@ type Service struct {
 
 	settler *Settler
 	adder   *Adder
-	aligner *Aligner
 
 	partialPool *partialPoolCoordinator
 
@@ -232,6 +228,7 @@ type Service struct {
 type serviceSync interface {
 	qbittorrentSync
 	placementSync
+	singleAddSync
 	adderSync
 	partialPoolSync
 	alignerSync
@@ -347,7 +344,6 @@ func NewService(p Parts) *Service {
 	svc.completionSearch = svc
 	svc.seasonPackAdd = svc
 	svc.adder = NewAdder(p.Sync, p.Blocklist, p.Settler, p.CrossSeedRoutes, svc.ResumeBudgetBytes, svc.RunExternalProgram)
-	svc.aligner = NewAligner(p.Sync)
 	p.Sync.SetFilesChangedHandler(svc.forgetLocalRead)
 	svc.copyGroups = newCopyGroupsJob(svc, p.Sync)
 	svc.partialPool = &partialPoolCoordinator{
@@ -356,6 +352,14 @@ func NewService(p Parts) *Service {
 		syncManager:     p.Sync,
 		settings:        svc.GetAutomationSettings,
 		partialPoolWake: make(chan partialPoolWake, 100),
+	}
+	svc.singleAdd = singleAdd{
+		sourceReader: &svc.sourceReader,
+		placement:    &svc.placement,
+		syncManager:  p.Sync,
+		adder:        svc.adder,
+		aligner:      NewAligner(p.Sync),
+		partialPool:  svc.partialPool,
 	}
 
 	return svc
