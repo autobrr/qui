@@ -51,3 +51,7 @@ If the dashboard and torrent list do not update in real time behind your proxy, 
 - **Caddy**: `reverse_proxy` streams responses without buffering by default. Caddy needs no extra configuration.
 
 Set any idle or read timeout on the proxy to more than a few seconds. qui sends a heartbeat every 5 seconds, and the client reconnects automatically. If the proxy timeout is too short, the proxy triggers unnecessary reconnects. Do not apply compression middleware to `text/event-stream` responses.
+
+If a proxy sits between qui and qBittorrent, disable buffering for `GET /api/v2/sync/events` on instances that support streaming.
+
+Check the `transport` field next to `instanceID` in the debug log to see whether qui uses streaming (`sse`) or polling (`poll`).

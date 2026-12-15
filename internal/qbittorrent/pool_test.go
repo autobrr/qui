@@ -472,3 +472,78 @@ func poolGoroutinesLabeled(t *testing.T, value string) []string {
 	}
 	return stacks
 }
+
+func TestClientPoolStreamAndPollTogether(t *testing.T) {
+	const hash = "abcdef0123456789abcdef0123456789abcdef01"
+	complete := make(chan struct{})
+	disconnected := make(chan struct{}, 1)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{instance}/api/v2/app/webapiVersion", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("2.11.4"))
+	})
+	mux.HandleFunc("GET /stream/api/v2/sync/events", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprintf(w, "event: maindata\nid: 1\ndata: "+`{"rid":1,"full_update":true,"torrents":{"%s":{"name":"Example","amount_left":100,"state":"downloading"}}}`+"\n\n", hash)
+		w.(http.Flusher).Flush()
+		select {
+		case <-complete:
+		case <-r.Context().Done():
+			return
+		}
+		_, _ = fmt.Fprintf(w, "event: maindata\nid: 2\ndata: "+`{"rid":2,"torrents":{"%s":{"amount_left":0,"completion_on":1700000000,"state":"uploading"}}}`+"\n\n", hash)
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+		disconnected <- struct{}{}
+	})
+	mux.HandleFunc("GET /poll/api/v2/sync/maindata", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"rid":1,"full_update":true,"tags":["poll"]}`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	pool := setupTestPool(t)
+	defer pool.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	sink := &recordingSyncEventSink{}
+	pool.AddSyncEventSink(sink)
+	notifications := make(chan string, 2)
+	pool.SetTorrentCompletionHandler(func(_ context.Context, id int, torrent qbt.Torrent) {
+		notifications <- fmt.Sprintf("%d:%s", id, torrent.Hash)
+	}, nil)
+	get := func(name string) *Client {
+		t.Helper()
+		instance, err := pool.instanceStore.Create(ctx, name, srv.URL+"/"+name, "", "", nil, nil, false, nil)
+		require.NoError(t, err)
+		client, err := pool.GetClient(ctx, instance.ID)
+		require.NoError(t, err)
+		return client
+	}
+	live := get("stream")
+	regular := get("poll")
+	before := live.SyncOwner().SnapshotUnchecked()
+	require.NotNil(t, before)
+	require.Equal(t, 1, before.Len())
+	require.Equal(t, []string{"poll"}, regular.SyncOwner().GetTagsUnchecked())
+	close(complete)
+	select {
+	case got := <-notifications:
+		require.Equal(t, fmt.Sprintf("%d:%s", live.instanceID, hash), got)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	pool.RemoveClient(live.instanceID)
+	select {
+	case <-disconnected:
+	case <-ctx.Done():
+		t.Fatal("removed client kept its stream open")
+	}
+	updated, ok := live.SyncOwner().SnapshotUnchecked().Torrent(hash)
+	require.True(t, ok)
+	require.Zero(t, updated.AmountLeft)
+	original, ok := before.Torrent(hash)
+	require.True(t, ok)
+	require.EqualValues(t, 100, original.AmountLeft)
+	require.Equal(t, []string{fmt.Sprintf("update:%d", live.instanceID), fmt.Sprintf("update:%d", regular.instanceID), fmt.Sprintf("update:%d", live.instanceID)}, sink.events)
+	require.NoError(t, regular.SyncOwner().Poll(ctx))
+	require.EqualValues(t, 2, regular.SyncOwner().SnapshotUnchecked().Number())
+}

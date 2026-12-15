@@ -10,6 +10,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -3627,6 +3628,12 @@ func TestResumeWhenCompletePollersShareSync(t *testing.T) {
 
 func TestResumeWhenCompleteNeedsTwoSyncs(t *testing.T) {
 	t.Parallel()
+	t.Run("polling", func(t *testing.T) { checkResumeAfterTwoSyncs(t, false) })
+	t.Run("quiet stream", func(t *testing.T) { checkResumeAfterTwoSyncs(t, true) })
+}
+
+func checkResumeAfterTwoSyncs(t *testing.T, streaming bool) {
+	t.Helper()
 
 	const hash = "0000000000000000000000000000000000000001"
 	maindata := `{"rid":1,"full_update":true,"torrents":{"` + hash + `": {"name":"t", "state":"stoppedUP", "amount_left": 0}}}`
@@ -3664,7 +3671,23 @@ func TestResumeWhenCompleteNeedsTwoSyncs(t *testing.T) {
 			}
 		}))
 
-		require.NoError(t, client.syncManager.Sync(t.Context()))
+		if streaming {
+			fallback := qbtClient.GetHTTPClient().Transport
+			qbtClient.GetHTTPClient().Transport = peerSyncTestTransport(func(r *http.Request) (*http.Response, error) {
+				if r.URL.Path != "/api/v2/sync/events" {
+					return fallback.RoundTrip(r)
+				}
+				reader, writer := io.Pipe()
+				context.AfterFunc(r.Context(), func() { _ = writer.CloseWithError(r.Context().Err()) })
+				go func() { _, _ = io.WriteString(writer, "event: maindata\nid: 1\ndata: "+maindata+"\n\n") }()
+				return &http.Response{Header: http.Header{"Content-Type": {"text/event-stream"}}, StatusCode: http.StatusOK, Body: reader}, nil
+			})
+			t.Cleanup(client.syncManager.Close)
+			require.NoError(t, client.StartSyncManager(t.Context()))
+			require.True(t, client.syncManager.Streaming())
+		} else {
+			require.NoError(t, client.syncManager.Sync(t.Context()))
+		}
 		callsBefore := int(maindataCalls.Load())
 
 		sm.ResumeWhenComplete(1, []string{hash}, ResumeWhenCompleteOptions{CheckInterval: 100 * time.Millisecond, Timeout: timeout})

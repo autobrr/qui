@@ -568,7 +568,7 @@ func (c *Client) StartSyncManager(ctx context.Context) error {
 		return errors.New("sync manager not initialized")
 	}
 
-	return syncManager.Sync(ctx)
+	return syncManager.Start(ctx, c.instanceID)
 }
 
 const torrentAddedGraceWindow = 60 * time.Second

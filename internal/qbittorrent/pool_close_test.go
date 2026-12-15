@@ -82,6 +82,9 @@ func TestClosingThePoolCancelsTheSyncsThatWait(t *testing.T) {
 
 func TestClosingThePoolWaitsForARunningSync(t *testing.T) {
 	for name, start := range map[string]func(r *closeRig){
+		"a background refresh of a stale snapshot": func(r *closeRig) {
+			r.client.SyncOwner().RefreshStale()
+		},
 		"a sync of a client in the pool": func(r *closeRig) {
 			go func() { _ = r.client.SyncOwner().Sync(context.Background()) }()
 		},

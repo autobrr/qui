@@ -3205,7 +3205,7 @@ func (sm *SyncManager) runDebouncedSync(instanceID int, client *Client, operatio
 		}
 	}
 
-	if syncManager := c.SyncOwner(); syncManager != nil {
+	if syncManager := c.SyncOwner(); syncManager != nil && !syncManager.Streaming() {
 		jitter := sm.syncDebounceMinJitter
 		if jitter <= 0 {
 			jitter = 10 * time.Millisecond

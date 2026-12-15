@@ -379,6 +379,10 @@ func (cp *ClientPool) createClientWithTimeout(ctx context.Context, instanceID in
 	}
 
 	cp.mu.Lock()
+	if cp.closed {
+		cp.mu.Unlock()
+		return nil, ErrPoolClosed
+	}
 	if len(cp.syncEventSinks) > 0 {
 		client.SetSyncEventSink(cp.syncEventSinks)
 	}
@@ -430,6 +434,7 @@ func (cp *ClientPool) RemoveClient(instanceID int) {
 	instanceLock.Lock()
 
 	cp.mu.Lock()
+	client := cp.clients[instanceID]
 	delete(cp.clients, instanceID)
 	sm := cp.syncManager
 	cp.mu.Unlock()
@@ -445,6 +450,11 @@ func (cp *ClientPool) RemoveClient(instanceID int) {
 	delete(cp.creationLocks, instanceID)
 	cp.creationMu.Unlock()
 
+	if client != nil {
+		if owner := client.SyncOwner(); owner != nil {
+			owner.Close()
+		}
+	}
 	log.Info().Int("instanceID", instanceID).Msg("Removed client from pool")
 }
 

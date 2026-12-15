@@ -22,9 +22,12 @@ type Owner struct {
 	interval      time.Duration
 	firstSyncWait time.Duration
 	background    context.Context
+	stop          context.CancelFunc
 	leftOutAt     atomic.Uint64
+	connecting    atomic.Pointer[streamLoop]
 
 	mu         sync.Mutex
+	stream     *streamLoop
 	running    *syncRun
 	next       *syncRun
 	nextCtx    context.Context
@@ -35,11 +38,13 @@ type Owner struct {
 
 func New(client *qbt.Client, options qbt.SyncOptions) *Owner {
 	options.SealSnapshots = options.SealSnapshots || testing.Testing() || !buildinfo.IsRelease(buildinfo.Version)
+	background, stop := context.WithCancel(context.Background())
 	o := &Owner{
 		readsSync:     options.DynamicSync,
 		interval:      options.SyncInterval,
 		firstSyncWait: cmp.Or(client.GetHTTPClient().Timeout, qbt.DefaultTimeout),
-		background:    context.Background(),
+		background:    background,
+		stop:          stop,
 	}
 	onLeftOut := options.OnTorrentsLeftOut
 	options.OnTorrentsLeftOut = func(hashes []string) {
@@ -48,6 +53,7 @@ func New(client *qbt.Client, options qbt.SyncOptions) *Owner {
 			onLeftOut(hashes)
 		}
 	}
+	options.OnSyncUpdate = o.onUpdate(options.OnSyncUpdate)
 	o.sync = qbt.NewSyncManager(client, options)
 	return o
 }
