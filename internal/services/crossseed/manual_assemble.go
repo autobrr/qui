@@ -128,7 +128,7 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	if req.InstanceID <= 0 {
 		return nil, fmt.Errorf("%w: instance_id must be a positive integer", ErrInvalidRequest)
 	}
-	torrentBytes, err := s.decodeTorrentData(req.TorrentData)
+	torrentBytes, err := decodeTorrentData(req.TorrentData)
 	if err != nil {
 		return nil, fmt.Errorf("%w: invalid torrent data: %w", ErrInvalidRequest, err)
 	}

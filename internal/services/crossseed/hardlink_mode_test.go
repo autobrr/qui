@@ -80,7 +80,7 @@ func TestProcessHardlinkMode_CrossDeviceTriesNextBaseDir(t *testing.T) {
 	})
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
-	result := s.singleAdd.processHardlinkMode(
+	result := realInjection(s).singleAdd.processHardlinkMode(
 		t.Context(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -122,7 +122,7 @@ func TestProcessHardlinkMode_ByTrackerUsesTrackerCustomization(t *testing.T) {
 	})
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
-	result := s.singleAdd.processHardlinkMode(
+	result := realInjection(s).singleAdd.processHardlinkMode(
 		t.Context(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -186,9 +186,9 @@ func TestProcessLinkMode_RejectsUnsafeCandidatePathsWithoutFallback(t *testing.T
 							1: {ID: 1, UseHardlinks: true, UseReflinks: true, FallbackToRegularMode: true},
 						}},
 					})
-					process := service.singleAdd.processHardlinkMode
+					process := realInjection(service).singleAdd.processHardlinkMode
 					if mode == "reflink" {
-						process = service.singleAdd.processReflinkMode
+						process = realInjection(service).singleAdd.processReflinkMode
 					}
 					result := process(t.Context(), linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1},
 						nil, hash123, "Synthetic.Release", &CrossSeedRequest{}, &qbt.Torrent{}, "exact",
@@ -224,7 +224,7 @@ func TestProcessHardlinkMode_NotUsedWhenDisabled(t *testing.T) {
 		Instances: mockInstances,
 	})
 
-	result := s.singleAdd.processHardlinkMode(
+	result := realInjection(s).singleAdd.processHardlinkMode(
 		context.Background(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -261,7 +261,7 @@ func TestProcessHardlinkMode_FailsWhenBaseDirEmpty(t *testing.T) {
 		Instances: mockInstances,
 	})
 
-	result := s.singleAdd.processHardlinkMode(
+	result := realInjection(s).singleAdd.processHardlinkMode(
 		context.Background(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -331,7 +331,7 @@ func TestProcessHardlinkMode_ExecutesExternalProgramAfterSuccessfulAdd(t *testin
 			ProgramRunner: programs,
 			BackendPool:   fsops.NewPool(instanceStore, local.NewBackend()),
 		})
-		result := s.singleAdd.processHardlinkMode(
+		result := realInjection(s).singleAdd.processHardlinkMode(
 			context.Background(),
 			linkCheck(t, 1, hash123),
 			CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -385,7 +385,7 @@ func TestProcessHardlinkMode_TitleRescueWaitsForFullRecheck(t *testing.T) {
 			BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 		})
 
-		result := service.singleAdd.processHardlinkMode(
+		result := realInjection(service).singleAdd.processHardlinkMode(
 			context.Background(),
 			linkCheck(t, 1, hash123),
 			CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1", titleRescue: true},
@@ -443,7 +443,7 @@ func TestProcessHardlinkMode_FailedRecheckIsQueued(t *testing.T) {
 					BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 				})
 
-				result := service.singleAdd.processHardlinkMode(
+				result := realInjection(service).singleAdd.processHardlinkMode(
 					t.Context(),
 					linkCheck(t, 1, hash123),
 					CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1", titleRescue: true},
@@ -504,7 +504,7 @@ func TestProcessHardlinkMode_RelaxedMatchWaitsForFullRecheck(t *testing.T) {
 					BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 				})
 
-				result := service.singleAdd.processHardlinkMode(
+				result := realInjection(service).singleAdd.processHardlinkMode(
 					context.Background(),
 					linkCheck(t, 1, hash123),
 					CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -560,7 +560,7 @@ func TestProcessHardlinkMode_UnboundRelaxationKeepsFastPath(t *testing.T) {
 		BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 	})
 
-	result := service.singleAdd.processHardlinkMode(
+	result := realInjection(service).singleAdd.processHardlinkMode(
 		context.Background(),
 		linkCheck(t, 1, "feedfacefeedfacefeedfacefeedfacefeedface"),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -608,7 +608,7 @@ func TestProcessReflinkMode_RelaxedGroupSkipRecheck(t *testing.T) {
 	})
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 1000}}
-	result := s.singleAdd.processReflinkMode(
+	result := realInjection(s).singleAdd.processReflinkMode(
 		context.Background(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -665,7 +665,7 @@ func TestProcessReflinkMode_RelaxedGroupWaitsForFullRecheck(t *testing.T) {
 			BackendPool: fsops.NewPool(instanceStore, reflinkCapableBackend{local.NewBackend()}),
 		})
 
-		result := service.singleAdd.processReflinkMode(
+		result := realInjection(service).singleAdd.processReflinkMode(
 			context.Background(),
 			linkCheck(t, 1, hash123),
 			CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -720,7 +720,7 @@ func TestProcessReflinkMode_UnboundRelaxationKeepsFastPath(t *testing.T) {
 		BackendPool: fsops.NewPool(instanceStore, reflinkCapableBackend{local.NewBackend()}),
 	})
 
-	result := service.singleAdd.processReflinkMode(
+	result := realInjection(service).singleAdd.processReflinkMode(
 		context.Background(),
 		linkCheck(t, 1, "feedfacefeedfacefeedfacefeedfacefeedface"),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -768,7 +768,7 @@ func TestProcessHardlinkMode_FailsWhenNoLocalAccess(t *testing.T) {
 		Instances: mockInstances,
 	})
 
-	result := s.singleAdd.processHardlinkMode(
+	result := realInjection(s).singleAdd.processHardlinkMode(
 		context.Background(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -808,7 +808,7 @@ func TestProcessHardlinkMode_FailsOnInfrastructureError(t *testing.T) {
 		Instances: mockInstances,
 	})
 
-	result := s.singleAdd.processHardlinkMode(
+	result := realInjection(s).singleAdd.processHardlinkMode(
 		context.Background(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -859,7 +859,7 @@ func TestProcessHardlinkMode_SkipsWhenExtrasAndSkipRecheckEnabled(t *testing.T) 
 		{Name: "Movie/movie.mkv", Size: 1000},
 	}
 
-	result := s.singleAdd.processHardlinkMode(
+	result := realInjection(s).singleAdd.processHardlinkMode(
 		context.Background(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -909,7 +909,7 @@ func TestProcessReflinkMode_SkipsWhenExtrasAndSkipRecheckEnabled(t *testing.T) {
 		{Name: "Movie/movie.mkv", Size: 1000},
 	}
 
-	result := s.singleAdd.processReflinkMode(
+	result := realInjection(s).singleAdd.processReflinkMode(
 		context.Background(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -988,7 +988,7 @@ func TestProcessHardlinkMode_SkipsBelowMaterializedCoverageThreshold(t *testing.
 		Sync: sync,
 	})
 
-	result := s.singleAdd.processHardlinkMode(
+	result := realInjection(s).singleAdd.processHardlinkMode(
 		context.Background(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -1038,7 +1038,7 @@ func TestProcessReflinkMode_SkipsBelowMaterializedCoverageThreshold(t *testing.T
 		Sync: sync,
 	})
 
-	result := s.singleAdd.processReflinkMode(
+	result := realInjection(s).singleAdd.processReflinkMode(
 		context.Background(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -1167,7 +1167,7 @@ func TestProcessHardlinkMode_FallbackEnabled(t *testing.T) {
 		Instances: mockInstances,
 	})
 
-	result := s.singleAdd.processHardlinkMode(
+	result := realInjection(s).singleAdd.processHardlinkMode(
 		context.Background(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -1205,7 +1205,7 @@ func TestProcessHardlinkMode_FallbackDisabled(t *testing.T) {
 		Instances: mockInstances,
 	})
 
-	result := s.singleAdd.processHardlinkMode(
+	result := realInjection(s).singleAdd.processHardlinkMode(
 		context.Background(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -1246,7 +1246,7 @@ func TestProcessReflinkMode_FallbackEnabled(t *testing.T) {
 		Instances: mockInstances,
 	})
 
-	result := s.singleAdd.processReflinkMode(
+	result := realInjection(s).singleAdd.processReflinkMode(
 		context.Background(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -1284,7 +1284,7 @@ func TestProcessReflinkMode_FallbackDisabled(t *testing.T) {
 		Instances: mockInstances,
 	})
 
-	result := s.singleAdd.processReflinkMode(
+	result := realInjection(s).singleAdd.processReflinkMode(
 		context.Background(),
 		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -1348,7 +1348,7 @@ func TestProcessLinkMode_RollsBackPartialTreeUnderCancelledContext(t *testing.T)
 			configure: func(i *models.Instance) { i.UseHardlinks = true },
 			backend:   local.NewBackend(),
 			process: func(s *Service, ctx context.Context, matched *qbt.Torrent, files qbt.TorrentFiles, props *qbt.TorrentProperties) (bool, bool) {
-				result := s.singleAdd.processHardlinkMode(ctx, linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
+				result := realInjection(s).singleAdd.processHardlinkMode(ctx, linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 					[]byte("torrent"), hash123, "TorrentName", &CrossSeedRequest{},
 					matched, "exact", files, files, props, "category", "category.cross")
 				return result.Used, result.Success
@@ -1359,7 +1359,7 @@ func TestProcessLinkMode_RollsBackPartialTreeUnderCancelledContext(t *testing.T)
 			configure: func(i *models.Instance) { i.UseReflinks = true },
 			backend:   reflinkCapableBackend{local.NewBackend()},
 			process: func(s *Service, ctx context.Context, matched *qbt.Torrent, files qbt.TorrentFiles, props *qbt.TorrentProperties) (bool, bool) {
-				result := s.singleAdd.processReflinkMode(ctx, linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
+				result := realInjection(s).singleAdd.processReflinkMode(ctx, linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 					[]byte("torrent"), hash123, "TorrentName", &CrossSeedRequest{},
 					matched, "exact", files, files, props, "category", "category.cross")
 				return result.Used, result.Success

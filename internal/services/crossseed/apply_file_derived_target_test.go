@@ -362,7 +362,7 @@ func TestProcessCrossSeedCandidate_FileDerivedMatchedPackUsesContentPath(t *test
 		Settler: idleSettler(sync),
 	})
 	startPaused := true
-	result := service.singleAdd.process(
+	result := realInjection(service).singleAdd.process(
 		context.Background(),
 		CrossSeedCandidate{InstanceID: instanceID, InstanceName: "main", Torrents: []*qbt.Torrent{&matched}},
 		[]byte("torrent"), mustParseHash(t, incomingHash), infohash.Hash{}, episodeName,
@@ -447,7 +447,7 @@ func TestProcessCrossSeedCandidate_FileDerivedIncomingPackStillAlignsPackRoots(t
 	require.True(t, isTVSeasonPack(incomingView.release), "fixture must derive the incoming pack from its files")
 
 	startPaused := true
-	result := service.singleAdd.process(
+	result := realInjection(service).singleAdd.process(
 		context.Background(),
 		CrossSeedCandidate{InstanceID: instanceID, InstanceName: "main", Torrents: []*qbt.Torrent{&matched}},
 		[]byte("torrent"), mustParseHash(t, incomingHash), infohash.Hash{}, rawEpisode,

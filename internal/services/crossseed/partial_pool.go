@@ -95,6 +95,16 @@ type partialPoolCoordinator struct {
 	partialPoolTorrentRefresher    func(context.Context, map[int64]*partialPoolMemberSnapshot, ...*models.CrossSeedPartialPoolMember) bool
 }
 
+func newPartialPoolCoordinator(reader *sourceReader, store *models.CrossSeedStore, syncManager partialPoolSync) *partialPoolCoordinator {
+	return &partialPoolCoordinator{
+		automationStore: store,
+		instanceStore:   reader.instanceStore,
+		syncManager:     syncManager,
+		settings:        reader.GetAutomationSettings,
+		partialPoolWake: make(chan partialPoolWake, 100),
+	}
+}
+
 type partialPoolWake struct {
 	poolID     int64
 	instanceID int

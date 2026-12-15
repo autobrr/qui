@@ -69,7 +69,7 @@ func (s *sourceReader) usableEpisodes(instanceID int, pack namedRelease, held []
 	return len(matched)
 }
 
-func (s *Service) heldUsableEpisodes(ctx context.Context, name string, eligible []*models.Instance) int {
+func (s *candidateLookup) heldUsableEpisodes(ctx context.Context, name string, eligible []*models.Instance) int {
 	m := s.matcher()
 	pack := namedRelease{release: m.parseSeasonPackName(name), rawName: name}
 	if len(eligible) == 0 || !isTVSeasonPack(pack.release) {

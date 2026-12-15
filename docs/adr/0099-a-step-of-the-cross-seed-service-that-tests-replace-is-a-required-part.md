@@ -23,5 +23,5 @@ Production code now has no branch on a field that only test code sets. A step th
 - A `forbidigo` rule blocks a direct call of the Injection inside the cross-seed package. Manual match and Transfer reach it from their own packages.
 - One table test has a row for each Trigger and fails when a Trigger has none.
 - A test Service that is built by hand without a required part crashes at first use.
-- The Service holds a reference to itself until #4639.
+- NewService builds one Injection. A Trigger reaches it through the required one-method part. The Service cannot fill that part itself. Manual match and Transfer enter through Service.CrossSeed, which passes the call straight to the same part. The Injection can ask for a season pack add through its own required part. It has no access to the searches or the Triggers.
 - A change that adds a nil-checked field that only tests set, or that removes a row of the table test, reverses this decision and needs a new ADR.

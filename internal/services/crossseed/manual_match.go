@@ -103,7 +103,7 @@ type ManualMatchProposalsResponse struct {
 }
 
 func (s *Service) ManualMatchProposalsFromBase64(ctx context.Context, instanceID int, torrentData string, requested infohash.Hash) (*ManualMatchProposalsResponse, error) {
-	torrentBytes, err := s.decodeTorrentData(torrentData)
+	torrentBytes, err := decodeTorrentData(torrentData)
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to decode torrent data: %w", ErrInvalidRequest, err)
 	}

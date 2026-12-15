@@ -57,7 +57,7 @@
     "internal/services/crossseed/align.go": 3,
     "internal/services/crossseed/batch_matching.go": 2,
     "internal/services/crossseed/candidate_lookup.go": 1,
-    "internal/services/crossseed/find_and_add.go": 3,
+    "internal/services/crossseed/find_and_add.go": 2,
     "internal/services/crossseed/indexer_domain.go": 2,
     "internal/services/crossseed/library_scan.go": 4,
     "internal/services/crossseed/link_mode.go": 1,

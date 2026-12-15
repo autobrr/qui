@@ -232,7 +232,7 @@ func TestProcessCrossSeedCandidate_FixTagAddsStoppedAndChecks(t *testing.T) {
 			startPaused := false
 			req := &CrossSeedRequest{SkipRecheck: tt.skipRecheck, StartPaused: &startPaused}
 
-			result := service.singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, tt.incoming, req, service.releaseCache.Parse(tt.incoming), sourceFiles, nil, nil)
+			result := realInjection(service).singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, tt.incoming, req, service.releaseCache.Parse(tt.incoming), sourceFiles, nil, nil)
 
 			require.Equal(t, tt.wantStatus, result.Status, "message: %s", result.Message)
 			if tt.wantStatus != runresult.Added {

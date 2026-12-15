@@ -391,9 +391,9 @@ func TestProcessLinkMode_FailureKindRules(t *testing.T) {
 					Instances:   instanceStore,
 					BackendPool: fsops.NewPool(instanceStore, e.backend),
 				})
-				process := s.singleAdd.processHardlinkMode
+				process := realInjection(s).singleAdd.processHardlinkMode
 				if tt.mode == "reflink" {
-					process = s.singleAdd.processReflinkMode
+					process = realInjection(s).singleAdd.processReflinkMode
 				}
 
 				result := process(t.Context(), linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
@@ -456,7 +456,7 @@ func TestProcessLinkMode_LostCheckOnOneLinkBaseDirectoryLinksInTheNext(t *testin
 
 	e, s, adds := newLostLinkEnv(t)
 
-	result := s.singleAdd.processHardlinkMode(t.Context(), linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
+	result := realInjection(s).singleAdd.processHardlinkMode(t.Context(), linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"), hash123, "TorrentName", &CrossSeedRequest{},
 		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(e.downloads, "Movie")},
 		"exact", e.files, e.matchedFiles, &qbt.TorrentProperties{SavePath: e.downloads}, "", "")
@@ -475,7 +475,7 @@ func TestProcessLinkMode_SkipRecheckRefusesPendingFilesBeforeTheFilesystem(t *te
 	e.backend.Backend = nil
 	sourceFiles := append(slices.Clone(e.files), qbt.TorrentFile{Name: "Movie/extra.nfo", Size: 3})
 
-	result := s.singleAdd.processHardlinkMode(t.Context(), linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
+	result := realInjection(s).singleAdd.processHardlinkMode(t.Context(), linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"), hash123, "TorrentName", &CrossSeedRequest{SkipRecheck: true},
 		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(e.downloads, "Movie")},
 		"exact", sourceFiles, e.matchedFiles, &qbt.TorrentProperties{SavePath: e.downloads}, "", "")
@@ -507,7 +507,7 @@ func TestProcessLinkMode_RouteWithoutRowLeavesNoTree(t *testing.T) {
 		backend:   local.NewBackend(),
 	}}
 
-	result := s.singleAdd.processHardlinkMode(t.Context(), linkCheck(t, 1, hash123), candidate,
+	result := realInjection(s).singleAdd.processHardlinkMode(t.Context(), linkCheck(t, 1, hash123), candidate,
 		[]byte("torrent"), hash123, "TorrentName", &CrossSeedRequest{},
 		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloads, "Movie")},
 		"exact", files, files, &qbt.TorrentProperties{SavePath: downloads}, "category", "category.cross")

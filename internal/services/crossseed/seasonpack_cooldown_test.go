@@ -44,6 +44,11 @@ type cooldownRig struct {
 
 func newCooldownRig(t *testing.T) *cooldownRig {
 	t.Helper()
+	return newCooldownRigWithBlocklist(t, nil)
+}
+
+func newCooldownRigWithBlocklist(t *testing.T, blocklist *models.CrossSeedBlocklistStore) *cooldownRig {
+	t.Helper()
 	instance := &models.Instance{ID: 1, Name: "main", IsActive: true, HasLocalFilesystemAccess: true, UseHardlinks: true, HardlinkBaseDir: t.TempDir()}
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.SeasonPackAutomationEnabled = true
@@ -64,23 +69,30 @@ func newCooldownRig(t *testing.T) *cooldownRig {
 		Sync:           newFakeSyncManager(instance, nil, nil),
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 		CrossSeedStore: store,
+		Blocklist:      blocklist,
 		Torznab:        r.torznab.jackett,
 		Settings:       fixedSettings{settings: settings},
 	})
-	r.svc.seasonPackAdd = r.add
+	realInjection(r.svc).seasonPackAdd = r.add
 	r.hold(cooldownEpisode, "Harbor.Lights.S02E03.1080p.WEB.DDP5.1.H264-KESTREL")
 	return r
 }
 
 func (r *cooldownRig) hold(names ...string) {
+	r.held = r.holdOn(r.instance, names...)
+}
+
+func (r *cooldownRig) holdOn(instance *models.Instance, names ...string) []qbt.Torrent {
 	sm := r.svc.syncManager.(*fakeSyncManager)
+	held := sm.all[instance.ID]
 	for _, name := range names {
 		torrent := qbt.Torrent{Hash: fakeHash(name), Name: name, Progress: 1, Size: 1 << 30}
-		r.held = append(r.held, torrent)
+		held = append(held, torrent)
 		sm.files[torrent.Hash] = qbt.TorrentFiles{{Name: name + ".mkv", Size: torrent.Size}}
 	}
-	sm.all[r.instance.ID] = r.held
-	sm.cached[r.instance.ID] = buildCrossInstanceViews(r.instance, r.held)
+	sm.all[instance.ID] = held
+	sm.cached[instance.ID] = buildCrossInstanceViews(instance, held)
+	return held
 }
 
 func (r *cooldownRig) failWith(outcome seasonPackApplyResult) {
@@ -218,6 +230,40 @@ func TestRSS_AfterADriftedPackOnlyTheSameReleaseWaits(t *testing.T) {
 			require.Equal(t, 1, out.skipped, "the run counts the waiting pack as skipped")
 		})
 	}
+}
+
+func TestRSS_AReleaseCooldownTracksTheMostEpisodesOnOneInstance(t *testing.T) {
+	t.Parallel()
+	r := newCooldownRig(t)
+	other := cloneFakeInstance(r.instance)
+	other.ID, other.Name = 2, "second"
+	r.svc.instanceStore.(*fakeInstanceStore).instances[other.ID] = other
+	r.settings.TargetInstanceIDs = append(r.settings.TargetInstanceIDs, other.ID)
+	r.holdOn(other, "Harbor.Lights.S02E06.1080p.WEB.DDP5.1.H264-LUMA")
+	r.add.script = func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
+		if r.tries() == 1 {
+			r.holdOn(other, "Harbor.Lights.S02E07.1080p.WEB.DDP5.1.H264-LUMA")
+		}
+		return &seasonPackApplyResult{reason: "drifted", instanceID: r.instance.ID}, nil
+	}
+
+	pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+	r.rss(t, cooldownPack, pack, "")
+	release := r.svc.listingSeasonPack(t.Context(), cooldownPack, "", "", r.settings.TargetInstanceIDs).release
+	saved, found, err := r.store.GetSeasonPackCooldown(t.Context(), models.SeasonPackCooldownRelease, release)
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, 2, saved.UsableEpisodes, "one episode arrived while assembly was running")
+
+	r.hold("Harbor.Lights.S02E04.1080p.WEB.DDP5.1.H264-LUMA")
+	requireWaitedOut(t, r.rss(t, cooldownPack, pack, ""), cooldownPack)
+	require.Equal(t, 1, r.tries(), "two instances tied at two episodes")
+	require.Equal(t, 1, r.downloads())
+
+	r.hold("Harbor.Lights.S02E05.1080p.WEB.DDP5.1.H264-LUMA")
+	r.rss(t, cooldownPack, pack, "")
+	require.Equal(t, 2, r.tries(), "one instance now has three episodes")
+	require.Equal(t, 2, r.downloads())
 }
 
 func TestRSS_AnotherFailedPackKeepsAWaitingPackWaiting(t *testing.T) {

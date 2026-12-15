@@ -1516,7 +1516,7 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 	request := defaults.request(base64.StdEncoding.EncodeToString(data), match.Indexer)
 	request.TargetInstanceIDs = []int{instanceID}
 	request.SearchDecision = match.SearchDecision.bindSource(instanceID, parseHash(torrent.Hash))
-	resp, err := s.injection.CrossSeed(ctx, request)
+	resp, err := s.injection.inject(ctx, request)
 	if err != nil {
 		setSearchResultReason(result, runresult.RequestFailed, fmt.Sprintf("cross-seed failed: %v", err))
 		return attempt, fmt.Errorf("cross-seed failed: %w", err)
