@@ -18,7 +18,7 @@ import (
 
 func TestOldFileListArrivingAfterRenameConfirmationCannotReplaceIt(t *testing.T) {
 	t.Parallel()
-	rig := newFilesModeRig(longHash)
+	rig := newFilesModeRig(longHash, shortHash)
 	newFiles := qbt.TorrentFiles{{Name: "Show.S01/pilot.mkv", Size: 2048}}
 	rig.sm.NoteFileRename(t.Context(), 1, testHash(longHash), ChangeRenameFile, seededFiles()[0].Name, newFiles[0].Name)
 
@@ -45,23 +45,30 @@ func TestOldFileListArrivingAfterRenameConfirmationCannotReplaceIt(t *testing.T)
 		done <- err
 	}()
 	<-started
+	rig.sm.NoteFileRename(t.Context(), 1, testHash(shortHash), ChangeRenameFile, seededFiles()[0].Name, newFiles[0].Name)
 	rig.client.mu.Lock()
 	rig.client.files[longHash] = newFiles
+	rig.client.files[shortHash] = newFiles
 	rig.client.mu.Unlock()
 
-	require.Equal(t, newFiles, rig.read(t, read, longHash)[longHash])
+	expected := map[string]qbt.TorrentFiles{longHash: newFiles, shortHash: newFiles}
+	require.Equal(t, expected, rig.read(t, read, longHash, shortHash))
 	unblock()
 	require.NoError(t, <-done)
 	require.False(t, filling.Load(), "a cross-seed fill started during a rename must also discard a late response")
-	require.Equal(t, newFiles, rig.read(t, read, longHash)[longHash])
-	require.Equal(t, 2, rig.client.requests())
+	require.Equal(t, expected, rig.read(t, read, longHash, shortHash))
+	require.Equal(t, 3, rig.client.requests(), "the rename during the first read must also be confirmed")
 }
 
 func TestOldRenameReadWithoutMaindataStillInvalidatesDerivedCaches(t *testing.T) {
 	t.Parallel()
 	rig := newFilesModeRig(longHash)
+	rig.store(longHash, new(FilesPrint(seededTorrent(longHash))), 0)
 	delete(rig.client.maindata, longHash)
-	rig.sm.NoteFileRename(t.Context(), 1, testHash(longHash), ChangeRenameFile, seededFiles()[0].Name, "Show.S01/pilot.mkv")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	rig.sm.NoteFileRename(ctx, 1, testHash(longHash), ChangeRenameFile, seededFiles()[0].Name, "Show.S01/pilot.mkv")
+	require.Empty(t, rig.fm.cached, "a completed rename must clear the cache even when the caller has disconnected")
 	var forgotten []string
 	rig.sm.SetFilesChangedHandler(func(_ int, hash string) { forgotten = append(forgotten, hash) })
 	require.Equal(t, seededFiles(), rig.read(t, FileListRead{}, longHash)[longHash])
