@@ -22,6 +22,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -482,9 +483,10 @@ func TestSelectPartialPoolDownloaderWaitsForAvailablePoolFilePropagation(t *test
 	sourceSnapshot.fileByIndex[0] = sourceSnapshot.files[0]
 	require.Same(t, target, service.selectPartialPoolDownloader(t.Context(), pool, snapshots, now), "stale durable availability must not strand the deferred member")
 
-	sourceSnapshot.torrent.State = qbt.TorrentStateCheckingUp
+	sourceSnapshot.torrent.State = qbt.TorrentStateUploading
 	sourceSnapshot.files[0].Progress = 1
 	sourceSnapshot.fileByIndex[0] = sourceSnapshot.files[0]
+	require.Nil(t, service.selectPartialPoolDownloader(t.Context(), pool, snapshots, now), "a complete source must supply the file before the target starts downloading")
 	delete(snapshots, source.ID)
 	require.Same(t, target, service.selectPartialPoolDownloader(t.Context(), pool, snapshots, now), "an unavailable source instance must not strand the deferred member")
 
@@ -1736,6 +1738,12 @@ func TestPartialPoolCoordinatorPausesExternalTransferWhenFileRefreshFails(t *tes
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusComplete, partialPoolMemberByTorrentKey(reloaded, staleComplete.TorrentKey).Status)
 	require.Equal(t, 1, syncManager.filesCalls)
 	require.Equal(t, []string{"pause:" + external.TorrentKey, "pause:" + staleComplete.TorrentKey}, syncManager.recordedActions())
+
+	syncManager.bulkActionErr = errors.New("synthetic pause failure")
+	lines := logbudget.Count(t, func() {
+		service.reconcilePartialPoolsScheduled(t.Context(), now.Add(partialPoolActiveRecoveryInterval), partialPoolWake{}, false)
+	})
+	require.Positive(t, lines.Message("Failed to pause unowned partial pool transfer"))
 }
 
 func TestPartialPoolExpiredCooldownSurvivesTransientFileRefreshFailure(t *testing.T) {
@@ -2603,6 +2611,20 @@ func TestPartialPoolExceptionalStateRecovery(t *testing.T) {
 	handled, _ = service.reconcilePartialPoolExceptionalState(ctx, time.Now(), hardlinkMember, hardlinkSnapshot)
 	require.True(t, handled)
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, hardlinkMember.Status)
+
+	service.syncManager = &failingPartialPoolRecheckSyncManager{}
+	rejected := register("rejected", models.CrossSeedPartialPoolModeReflink)
+	rejectedSnapshot := partialPoolTestSnapshot(rejected, 100)
+	rejectedSnapshot.torrent.State = qbt.TorrentStateError
+	for range partialPoolRecoveryLimit {
+		handled, _ = service.reconcilePartialPoolExceptionalState(ctx, rejected.UpdatedAt.Add(partialPoolRecheckGrace), rejected, rejectedSnapshot)
+		require.True(t, handled)
+	}
+	reloaded, err := store.GetPartialPool(ctx, rejected.PoolID)
+	require.NoError(t, err)
+	rejected = partialPoolMemberByTorrentKey(reloaded, rejected.TorrentKey)
+	require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, rejected.Status)
+	require.Contains(t, rejected.LastError, "synthetic recheck failure")
 }
 
 type partialPoolTestFile struct {
