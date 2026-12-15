@@ -15,6 +15,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type candidateSync interface {
@@ -46,13 +47,13 @@ func (s *candidateLookup) find(ctx context.Context, req *FindCandidatesRequest, 
 	if targetSide.release == nil {
 		targetSide = s.matcher().readName(req.TorrentName)
 	}
-	targetRelease := targetSide.release
 	seasonedSide := targetSide.seasoned()
 	seasonedTarget := seasonedSide.release
 	searchDecision := req.SearchDecision
 
 	packTitles := m.appendNormalizedReleaseTitles(nil, seasonedTarget, targetSide.rawName)
 	packAliasTitles := slices.Concat(searchDecision.SourceTitles, searchDecision.CandidateTitles)
+	queryKeys, emptyTarget := candidateQueryTitleKeys(m, targetSide, packTitles, packAliasTitles)
 	var packSettings *models.CrossSeedAutomationSettings
 	if isTVSeasonPack(seasonedTarget) && !seasonedSide.unresolvedSeason() {
 		var err error
@@ -84,113 +85,38 @@ func (s *candidateLookup) find(ctx context.Context, req *FindCandidatesRequest, 
 
 	totalCandidates := 0
 
+	scan := candidateInstanceScan{
+		req:             req,
+		matcher:         m,
+		targetSide:      targetSide,
+		seasonedSide:    seasonedSide,
+		packTitles:      packTitles,
+		packAliasTitles: packAliasTitles,
+		packSettings:    packSettings,
+		queryKeys:       queryKeys,
+		emptyTarget:     emptyTarget,
+	}
+
 	for _, instance := range instances {
 		instanceID := instance.ID
-		var torrents []*qbt.Torrent
-		if snapshots != nil {
-			torrents = snapshots.torrents[instanceID]
+		result, ok := s.scanInstanceCandidates(ctx, instance, scan, snapshots)
+		if !ok {
+			continue
 		}
 
-		if torrents == nil {
-			var err error
-			torrents, err = s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{})
-			if err != nil {
-				log.Warn().
-					Int("instanceID", instanceID).
-					Str("instanceName", instance.Name).
-					Err(err).
-					Msg("Failed to get torrents from instance, skipping")
-				continue
-			}
-
-			if s.gate.recoverErrored {
-				if recoverErr := recoverErroredTorrents(ctx, s.syncManager, instanceID, torrents); recoverErr != nil {
-					log.Warn().Err(recoverErr).Int("instanceID", instanceID).Msg("Failed to recover errored torrents")
-				}
-
-				torrents, err = s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{Completed: true})
-				if err != nil {
-					log.Warn().
-						Int("instanceID", instanceID).
-						Str("instanceName", instance.Name).
-						Err(err).
-						Msg("Failed to re-get torrents from instance after recovery, skipping")
-					continue
-				}
-			}
-		}
-
-		torrentByHash := make(map[string]*qbt.Torrent, len(torrents))
-		candidateHashes := make([]string, 0, len(torrents))
-		titleRescueHash := ""
-
-		structureRelaxedHash := ""
-
-		var sourceTitleBuf [16]string
-		var sameSeason []*qbt.Torrent
-		for _, torrent := range torrents {
-			if s.sourceGate().check(instanceID, torrent, req.sourceFilter) != sourcePass {
-				continue
-			}
-
-			hashKey := torrent.Hash
-			if hashKey == "" {
-				continue
-			}
-			isSearchSource := searchDecision.admitted() &&
-				searchDecision.SourceInstanceID == instanceID &&
-				searchDecision.SourceHash.Is(hashKey)
-			var sourceSide namedRelease
-			if isSearchSource {
-				sourceSide = s.deriveSearchSourceRelease(ctx, s.syncManager, instanceID, torrent)
-			} else {
-				sourceSide = s.matcher().readName(torrent.Name)
-			}
-
-			if packSettings != nil && m.heldEpisodeOfSeason(sourceSide, seasonedTarget.Series, packTitles, packAliasTitles, sourceTitleBuf[:0]) {
-				sameSeason = append(sameSeason, torrent)
-			}
-
-			if reject, _ := rejectSeasonPackFromEpisode(targetRelease, sourceSide.release); reject {
-				continue
-			}
-
-			if isSearchSource {
-				if !m.downloadReadsAsListing(searchDecision, sourceSide, seasonedSide, req.FindIndividualEpisodes) {
-					log.Debug().
-						Str("targetTitle", req.TorrentName).
-						Str("listing", searchDecision.SearchCandidateName).
-						Str("existingTorrent", torrent.Name).
-						Msg("[CROSSSEED] Downloaded torrent does not read as the listing that search judged")
-					continue
-				}
-				_, _, mappedEpisode := applyEpisodeMap(sourceSide, targetSide, searchDecision.EpisodeMap)
-				if mappedEpisode != "" || searchDecision.Relaxed.has(differenceSeason) || searchDecision.Relaxed.has(differenceEpisode) {
-					structureRelaxedHash = hashKey
-				}
-				if searchDecision.Class == searchCandidateClassTitleRescue {
-					titleRescueHash = hashKey
-				}
-			} else if !m.matchVerdict(sourceSide, targetSide, matchEvidence{}, matchPolicy{IndividualEpisodes: req.FindIndividualEpisodes}).Matched {
-				continue
-			}
-
-			if _, exists := torrentByHash[hashKey]; exists {
-				continue
-			}
-
-			torrentByHash[hashKey] = torrent
-			candidateHashes = append(candidateHashes, hashKey)
-		}
-
-		if len(sameSeason) > 0 {
-			usable := s.usableEpisodes(instanceID, seasonedSide, sameSeason, packSettings, packAliasTitles)
+		if len(result.sameSeason) > 0 {
+			usable := s.usableEpisodes(instanceID, seasonedSide, result.sameSeason, packSettings, packAliasTitles)
 			response.seasonPackUsableEpisodes = max(response.seasonPackUsableEpisodes, usable)
 		}
 
-		if len(candidateHashes) == 0 {
+		if len(result.candidateHashes) == 0 {
 			continue
 		}
+
+		torrentByHash := result.torrentByHash
+		candidateHashes := result.candidateHashes
+		titleRescueHash := result.titleRescueHash
+		structureRelaxedHash := result.structureRelaxedHash
 
 		candidates := make([]*qbt.Torrent, 0, len(torrentByHash))
 		for _, t := range torrentByHash {
@@ -284,6 +210,168 @@ func (s *candidateLookup) find(ctx context.Context, req *FindCandidatesRequest, 
 	}
 
 	return response, nil
+}
+
+type candidateInstanceScan struct {
+	req             *FindCandidatesRequest
+	matcher         matcher
+	targetSide      namedRelease
+	seasonedSide    namedRelease
+	packTitles      []string
+	packAliasTitles []string
+	packSettings    *models.CrossSeedAutomationSettings
+	queryKeys       []string
+	emptyTarget     bool
+}
+
+type candidateInstanceScanResult struct {
+	torrentByHash        map[string]*qbt.Torrent
+	candidateHashes      []string
+	sameSeason           []*qbt.Torrent
+	titleRescueHash      string
+	structureRelaxedHash string
+}
+
+func (s *candidateLookup) scanInstanceCandidates(
+	ctx context.Context,
+	instance *models.Instance,
+	scan candidateInstanceScan,
+	snapshots *automationSnapshots,
+) (candidateInstanceScanResult, bool) {
+	var result candidateInstanceScanResult
+	var sourceTitleBuf [16]string
+	instanceID := instance.ID
+
+	if idx := snapshots.instanceIndex(instanceID); idx != nil {
+		var searchSourceHash infohash.Hash
+		if scan.req.SearchDecision.admitted() && scan.req.SearchDecision.SourceInstanceID == instanceID {
+			searchSourceHash = scan.req.SearchDecision.SourceHash
+		}
+		var indexBuf [16]int
+		indices := idx.appendCandidateIndices(indexBuf[:0], scan.queryKeys, scan.emptyTarget, searchSourceHash)
+		for _, entryIdx := range indices {
+			s.considerCandidateTorrent(ctx, instanceID, idx.torrents[entryIdx], scan, &result, sourceTitleBuf[:0])
+		}
+		return result, true
+	}
+
+	torrents, ok := s.loadInstanceTorrents(ctx, instance, snapshots)
+	if !ok {
+		return result, false
+	}
+
+	for _, torrent := range torrents {
+		s.considerCandidateTorrent(ctx, instanceID, torrent, scan, &result, sourceTitleBuf[:0])
+	}
+	return result, true
+}
+
+func (s *candidateLookup) loadInstanceTorrents(ctx context.Context, instance *models.Instance, snapshots *automationSnapshots) ([]*qbt.Torrent, bool) {
+	instanceID := instance.ID
+	var torrents []*qbt.Torrent
+	if snapshots != nil {
+		torrents = snapshots.torrents[instanceID]
+	}
+	if torrents != nil {
+		return torrents, true
+	}
+
+	var err error
+	torrents, err = s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{})
+	if err != nil {
+		log.Warn().
+			Int("instanceID", instanceID).
+			Str("instanceName", instance.Name).
+			Err(err).
+			Msg("Failed to get torrents from instance, skipping")
+		return nil, false
+	}
+
+	if !s.gate.recoverErrored {
+		return torrents, true
+	}
+
+	if recoverErr := recoverErroredTorrents(ctx, s.syncManager, instanceID, torrents); recoverErr != nil {
+		log.Warn().Err(recoverErr).Int("instanceID", instanceID).Msg("Failed to recover errored torrents")
+	}
+
+	torrents, err = s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{Completed: true})
+	if err != nil {
+		log.Warn().
+			Int("instanceID", instanceID).
+			Str("instanceName", instance.Name).
+			Err(err).
+			Msg("Failed to re-get torrents from instance after recovery, skipping")
+		return nil, false
+	}
+	return torrents, true
+}
+
+func (s *candidateLookup) considerCandidateTorrent(
+	ctx context.Context,
+	instanceID int,
+	torrent *qbt.Torrent,
+	scan candidateInstanceScan,
+	result *candidateInstanceScanResult,
+	sourceTitleBuf []string,
+) {
+	if s.sourceGate().check(instanceID, torrent, scan.req.sourceFilter) != sourcePass {
+		return
+	}
+
+	hashKey := torrent.Hash
+	if hashKey == "" {
+		return
+	}
+	searchDecision := scan.req.SearchDecision
+	isSearchSource := searchDecision.admitted() &&
+		searchDecision.SourceInstanceID == instanceID &&
+		searchDecision.SourceHash.Is(hashKey)
+
+	var sourceSide namedRelease
+	if isSearchSource {
+		sourceSide = s.deriveSearchSourceRelease(ctx, s.syncManager, instanceID, torrent)
+	} else {
+		sourceSide = scan.matcher.readName(torrent.Name)
+	}
+
+	if scan.packSettings != nil && scan.matcher.heldEpisodeOfSeason(sourceSide, scan.seasonedSide.release.Series, scan.packTitles, scan.packAliasTitles, sourceTitleBuf) {
+		result.sameSeason = append(result.sameSeason, torrent)
+	}
+
+	if reject, _ := rejectSeasonPackFromEpisode(scan.targetSide.release, sourceSide.release); reject {
+		return
+	}
+
+	if isSearchSource {
+		if !scan.matcher.downloadReadsAsListing(searchDecision, sourceSide, scan.seasonedSide, scan.req.FindIndividualEpisodes) {
+			log.Debug().
+				Str("targetTitle", scan.req.TorrentName).
+				Str("listing", searchDecision.SearchCandidateName).
+				Str("existingTorrent", torrent.Name).
+				Msg("[CROSSSEED] Downloaded torrent does not read as the listing that search judged")
+			return
+		}
+		_, _, mappedEpisode := applyEpisodeMap(sourceSide, scan.targetSide, searchDecision.EpisodeMap)
+		if mappedEpisode != "" || searchDecision.Relaxed.has(differenceSeason) || searchDecision.Relaxed.has(differenceEpisode) {
+			result.structureRelaxedHash = hashKey
+		}
+		if searchDecision.Class == searchCandidateClassTitleRescue {
+			result.titleRescueHash = hashKey
+		}
+	} else if !scan.matcher.matchVerdict(sourceSide, scan.targetSide, matchEvidence{}, matchPolicy{IndividualEpisodes: scan.req.FindIndividualEpisodes}).Matched {
+		return
+	}
+
+	if _, exists := result.torrentByHash[hashKey]; exists {
+		return
+	}
+	if result.torrentByHash == nil {
+		result.torrentByHash = make(map[string]*qbt.Torrent)
+	}
+
+	result.torrentByHash[hashKey] = torrent
+	result.candidateHashes = append(result.candidateHashes, hashKey)
 }
 
 func batchLoadCandidateFiles(ctx context.Context, syncManager fileListReader, instanceID int, torrents []*qbt.Torrent, read qbittorrent.FileListRead) map[string]qbt.TorrentFiles {
