@@ -132,7 +132,7 @@ func (p pendingRenames) stillOld(files qbt.TorrentFiles) bool {
 	for _, file := range files {
 		name := file.Name
 		for {
-			if dest, found := p[name]; found && (name == file.Name || !strings.HasPrefix(file.Name, dest+"/")) {
+			if dest, found := p[name]; found && (!strings.HasPrefix(dest, name+"/") || !strings.HasPrefix(file.Name, dest+"/")) {
 				return true
 			}
 			parent, _, ok := strings.CutLast(name, "/")

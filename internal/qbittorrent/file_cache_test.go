@@ -116,18 +116,28 @@ func TestFolderMoveStillWaitsForItsFileRename(t *testing.T) {
 	require.Equal(t, rig.client.files[longHash], rig.fm.cached[longHash])
 }
 
-func TestNestedFolderMovesSkipBothEarlierPaths(t *testing.T) {
+func TestNestedFolderMovesCacheOnlyTheFinalList(t *testing.T) {
 	t.Parallel()
-	rig := newFilesModeRig(longHash)
-	hash := testHash(longHash)
-	rig.sm.NoteFileRename(t.Context(), 1, hash, ChangeRenameFolder, "A", "A/archive")
-	rig.sm.NoteFileRename(t.Context(), 1, hash, ChangeRenameFolder, "A/archive", "A/other")
-	read := FileListRead{Freshness: FilesUntilChanged()}
-	for _, name := range []string{"A/old.mkv", "A/archive/old.mkv", "A/other/old.mkv"} {
-		rig.client.files[longHash] = qbt.TorrentFiles{{Name: name}, {Name: "A/other/moved.mkv"}}
-		require.Equal(t, rig.client.files[longHash], rig.read(t, read, longHash)[longHash])
+	for _, tt := range []struct {
+		dest  string
+		reads []string
+	}{
+		{"A/other", []string{"A", "A/archive", "A/other"}},
+		{"A", []string{"A/archive", "A"}},
+	} {
+		t.Run(tt.dest, func(t *testing.T) {
+			rig := newFilesModeRig(longHash)
+			hash := testHash(longHash)
+			rig.sm.NoteFileRename(t.Context(), 1, hash, ChangeRenameFolder, "A", "A/archive")
+			rig.sm.NoteFileRename(t.Context(), 1, hash, ChangeRenameFolder, "A/archive", tt.dest)
+			read := FileListRead{Freshness: FilesUntilChanged()}
+			for _, folder := range tt.reads {
+				rig.client.files[longHash] = qbt.TorrentFiles{{Name: folder + "/old.mkv"}, {Name: tt.dest + "/moved.mkv"}}
+				require.Equal(t, rig.client.files[longHash], rig.read(t, read, longHash)[longHash])
+			}
+			require.Equal(t, rig.client.files[longHash], rig.fm.cached[longHash])
+		})
 	}
-	require.Equal(t, rig.client.files[longHash], rig.fm.cached[longHash])
 }
 
 func TestSlowRenameDoesNotExpireBeforeTheNewPathAppears(t *testing.T) {
