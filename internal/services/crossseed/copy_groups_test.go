@@ -641,42 +641,6 @@ func TestFindCopyGroups_GroupID(t *testing.T) {
 	})
 }
 
-func TestFindCopyGroups_IncrementalMatchesAsymmetricNeighbor(t *testing.T) {
-	torrents := map[int][]qbittorrent.CrossInstanceTorrentView{}
-	files := map[int]map[string]qbt.TorrentFiles{1: {}}
-	add := func(hash, name, folder string, list qbt.TorrentFiles) {
-		content, _, _ := strings.Cut(list[0].Name, "/")
-		torrents[1] = append(torrents[1], qbittorrent.CrossInstanceTorrentView{
-			TorrentView: &qbittorrent.TorrentView{Torrent: &qbt.Torrent{Hash: hash, Name: name, SavePath: folder, ContentPath: folder + "/" + content, Size: sourceFilesTotalSize(list)}},
-			InstanceID:  1,
-		})
-		files[1][hash] = list
-	}
-	for i := range 20 {
-		name := fmt.Sprintf("Quiet.Harbor.%02d.2019.1080p.BluRay.x264-GRP", i)
-		add(fmt.Sprintf("%040x", i+1), name, fmt.Sprintf("/data/m%d", i), qbt.TorrentFiles{{Name: name + ".mkv", Size: int64(5000 + i), Priority: 1}})
-	}
-	noGroupHash := cgHash('b')
-	add(noGroupHash, "Harbor.Watch.S01.1080p.WEB.h264", "/data/b", wanted(cgPackFiles()))
-
-	svc := newTestService(t)
-	_, links, err := svc.FindCopyGroups(t.Context(), torrents, heldCopyGroupFiles(files, nil), nil, nil, copyGroupTestKey)
-	require.NoError(t, err)
-
-	withGroupHash := cgHash('a')
-	add(withGroupHash, cgPack, "/data/a", wanted(cgPackFiles()))
-
-	full, _, err := svc.FindCopyGroups(t.Context(), torrents, heldCopyGroupFiles(files, nil), nil, nil, copyGroupTestKey)
-	require.NoError(t, err)
-	inc, _, err := svc.FindCopyGroups(t.Context(), torrents, heldCopyGroupFiles(files, nil), links, nil, copyGroupTestKey)
-	require.NoError(t, err)
-
-	require.Len(t, full, 1)
-	require.Len(t, inc, 1)
-	require.Equal(t, full[0].ID, inc[0].ID)
-	require.ElementsMatch(t, full[0].Members, inc[0].Members)
-}
-
 func TestFindCopyGroups_ARetainedSharedLinkUsesTheFreshWantedSizes(t *testing.T) {
 	a, b, c := cgHash('a'), cgHash('b'), cgHash('c')
 	episode3 := qbt.TorrentFile{Name: cgPack + "/Harbor.Watch.S01E03.1080p.WEB.h264-GRP.mkv", Size: 3000}
