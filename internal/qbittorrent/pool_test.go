@@ -389,11 +389,15 @@ func (o *orderSyncEventSink) HandleTrackerHealthUpdated(int) { *o.calls = append
 func (o *orderSyncEventSink) HandleSyncError(int, error)     { *o.calls = append(*o.calls, o.name) }
 
 type recordingSyncEventSink struct {
-	events []string
+	events  []string
+	updates chan struct{}
 }
 
 func (r *recordingSyncEventSink) HandleSyncUpdate(instanceID int, _ qbt.SyncUpdate) {
 	r.events = append(r.events, fmt.Sprintf("update:%d", instanceID))
+	if r.updates != nil {
+		r.updates <- struct{}{}
+	}
 }
 
 func (r *recordingSyncEventSink) HandleTrackerHealthUpdated(instanceID int) {
@@ -504,7 +508,7 @@ func TestClientPoolStreamAndPollTogether(t *testing.T) {
 	defer pool.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	sink := &recordingSyncEventSink{}
+	sink := &recordingSyncEventSink{updates: make(chan struct{}, 4)}
 	pool.AddSyncEventSink(sink)
 	notifications := make(chan string, 2)
 	pool.SetTorrentCompletionHandler(func(_ context.Context, id int, torrent qbt.Torrent) {
@@ -530,6 +534,13 @@ func TestClientPoolStreamAndPollTogether(t *testing.T) {
 		require.Equal(t, fmt.Sprintf("%d:%s", live.instanceID, hash), got)
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
+	}
+	for range 3 {
+		select {
+		case <-sink.updates:
+		case <-ctx.Done():
+			t.Fatal("missing sync update before client removal")
+		}
 	}
 	pool.RemoveClient(live.instanceID)
 	select {

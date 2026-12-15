@@ -439,7 +439,9 @@ func (cp *ClientPool) RemoveClient(instanceID int) {
 	instanceLock.Lock()
 
 	cp.mu.Lock()
-	if client := cp.clients[instanceID]; client != nil {
+	client := cp.clients[instanceID]
+	if client != nil {
+		client.SetSyncEventSink(nil)
 		if owner := client.SyncOwner(); owner != nil {
 			owner.Stop()
 			cp.background.Go(owner.Wait)
@@ -449,6 +451,9 @@ func (cp *ClientPool) RemoveClient(instanceID int) {
 	sm := cp.syncManager
 	cp.mu.Unlock()
 
+	if client != nil {
+		client.syncEvents.Wait()
+	}
 	if sm != nil {
 		sm.StopTrackerHealthRefresh(instanceID)
 		sm.filesInvalidations.forgetInstance(instanceID)

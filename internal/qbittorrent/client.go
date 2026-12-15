@@ -72,6 +72,7 @@ type Client struct {
 	preferencesFetchedAt time.Time
 	preferencesMu        sync.RWMutex
 	syncEventSink        SyncEventSink
+	syncEvents           sync.WaitGroup
 
 	countsGen   atomic.Uint64
 	countsCache atomic.Pointer[cachedInstanceCounts]
@@ -523,22 +524,32 @@ func (c *Client) invalidateTrackerCache(hashes ...string) {
 	}
 }
 
-func (c *Client) getSyncEventSink() SyncEventSink {
+func (c *Client) dispatchSyncEvent(send func(SyncEventSink)) {
 	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.syncEventSink
+	sink := c.syncEventSink
+	if sink == nil {
+		c.mu.RUnlock()
+		return
+	}
+	c.syncEvents.Add(1)
+	c.mu.RUnlock()
+
+	defer c.syncEvents.Done()
+	send(sink)
 }
 
 func (c *Client) dispatchSyncUpdate(update qbt.SyncUpdate) {
-	if sink := c.getSyncEventSink(); sink != nil {
+	c.dispatchSyncEvent(func(sink SyncEventSink) {
 		sink.HandleSyncUpdate(c.instanceID, update)
-	}
+	})
 }
 
 func (c *Client) dispatchTorrentsRemoved(hashes []string) {
-	if sink, ok := c.getSyncEventSink().(TorrentRemovalSink); ok {
-		sink.HandleTorrentsRemoved(c.instanceID, hashes)
-	}
+	c.dispatchSyncEvent(func(sink SyncEventSink) {
+		if removals, ok := sink.(TorrentRemovalSink); ok {
+			removals.HandleTorrentsRemoved(c.instanceID, hashes)
+		}
+	})
 }
 
 func (c *Client) dispatchSyncError(err error) {
@@ -546,9 +557,9 @@ func (c *Client) dispatchSyncError(err error) {
 		return
 	}
 
-	if sink := c.getSyncEventSink(); sink != nil {
+	c.dispatchSyncEvent(func(sink SyncEventSink) {
 		sink.HandleSyncError(c.instanceID, err)
-	}
+	})
 }
 
 func (c *Client) SetTorrentCompletionHandler(notify, handler TorrentCompletionHandler) {

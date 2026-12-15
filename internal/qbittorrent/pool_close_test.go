@@ -196,3 +196,31 @@ func TestClosingThePoolWaitsForARunningSync(t *testing.T) {
 		})
 	}
 }
+
+func TestRemovalWaitsForListenersAlreadyHandlingAnUpdate(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client := &Client{instanceID: 1}
+		pool := &ClientPool{clients: map[int]*Client{1: client}, creationLocks: make(map[int]instanceLock)}
+		first := &recordingSyncEventSink{updates: make(chan struct{})}
+		second := &recordingSyncEventSink{}
+		pool.AddSyncEventSink(first)
+		pool.AddSyncEventSink(second)
+
+		go client.dispatchSyncUpdate(qbt.SyncUpdate{})
+		synctest.Wait()
+		var removed atomic.Bool
+		go func() {
+			pool.RemoveClient(1)
+			removed.Store(true)
+		}()
+		synctest.Wait()
+		early := removed.Load()
+		<-first.updates
+		synctest.Wait()
+
+		require.False(t, early, "a replacement can start while the second listener still has the old update pending")
+		require.True(t, removed.Load())
+		client.dispatchSyncError(context.DeadlineExceeded)
+		require.Equal(t, []string{"update:1"}, second.events)
+	})
+}
