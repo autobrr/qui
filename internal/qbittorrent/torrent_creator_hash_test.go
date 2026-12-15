@@ -235,7 +235,6 @@ func TestCreatorArtifactCapacity(t *testing.T) {
 	c.ready = make(chan struct{})
 	waitForIdle := func(ctx context.Context) {
 		t.Helper()
-		// The worker reads all queued jobs before listening on ready again.
 		select {
 		case c.ready <- struct{}{}:
 		case <-ctx.Done():
@@ -272,7 +271,6 @@ func TestCreatorArtifactCapacity(t *testing.T) {
 	require.Equal(t, qbt.TorrentCreationStatusFinished, kept.Status, kept.ErrorMessage)
 	firstBytes := bytes.Clone(download(first.ID, kept, 0))
 	secondBytes := bytes.Clone(download(first.ID, kept, 1))
-	// Simulate earlier downloads that leave enough room for exactly one more variant.
 	c.artifactBytes += creatorArtifactBudget - (2*len(firstBytes) + len(secondBytes))
 	withSideEffects := params
 	withSideEffects.StartSeeding = new(true)
@@ -349,8 +347,6 @@ func TestCreatorArtifactCapacity(t *testing.T) {
 	require.False(t, queuedPresent, "queued task survived instance deletion")
 	require.Zero(t, pending)
 
-	// Both variants fit only if deletion refunds the retained bytes and the late
-	// completion at the add gate leaves that capacity available.
 	next, err := sm.CreateTorrent(t.Context(), second.ID, params, nil)
 	require.NoError(t, err)
 	unblock()

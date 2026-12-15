@@ -269,7 +269,6 @@ func (sm *SyncManager) enqueueCreation(ctx context.Context, instance *models.Ins
 	if c.stopped {
 		return nil, ErrPoolClosed
 	}
-	// The instance may have been deleted since the first lookup and source check.
 	if _, err := sm.creatorInstance(ctx, instance.ID); err != nil {
 		return nil, err
 	}

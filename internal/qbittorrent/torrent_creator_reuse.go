@@ -53,7 +53,6 @@ type creatorExportTransport struct{ http.RoundTripper }
 func (t creatorExportTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := t.RoundTripper.RoundTrip(req)
 	if err == nil {
-		// Keep the bound in force when go-qbittorrent drains the body on close.
 		resp.Body = struct {
 			io.Reader
 			io.Closer
@@ -232,18 +231,7 @@ func (sm *SyncManager) creatorReuse(ctx context.Context, instanceID int, allowIn
 	}
 	lookupCtx, cancel := context.WithTimeout(ctx, creatorReuseTimeout)
 	defer cancel()
-	sidecar := make(chan *metainfo.MetaInfo, 1)
-	select {
-	case creatorSidecarSlot <- struct{}{}:
-		go func() {
-			defer func() { <-creatorSidecarSlot }()
-			if lookupCtx.Err() == nil {
-				sidecar <- readCreatorSidecar(sourcePath+".torrent", content.latest)
-			}
-		}()
-	default:
-		close(sidecar)
-	}
+	sidecar := startCreatorSidecarLookup(lookupCtx, sourcePath+".torrent", content.latest)
 	var wg sync.WaitGroup
 
 	eligible := sm.creatorReusePeers(lookupCtx, instanceID, allowInstance)
@@ -386,8 +374,6 @@ func (c creatorContent) matchesLiveFiles(info metainfo.Info, files []qbt.Torrent
 		if info.IsDir() {
 			name = filepath.ToSlash(c.files[i].path)
 		}
-		// The client may remove or rename the top folder. The inner paths must
-		// still match the exported layout, with the same prefix at every index.
 		prefix := ""
 		if file.Name != name {
 			var ok bool
@@ -496,6 +482,22 @@ func creatorAliasMatches(ctx context.Context, statPath func(string) (os.FileInfo
 		}
 	}
 	return false
+}
+
+func startCreatorSidecarLookup(ctx context.Context, path string, notBefore time.Time) <-chan *metainfo.MetaInfo {
+	sidecar := make(chan *metainfo.MetaInfo, 1)
+	select {
+	case creatorSidecarSlot <- struct{}{}:
+		go func() {
+			defer func() { <-creatorSidecarSlot }()
+			if ctx.Err() == nil {
+				sidecar <- readCreatorSidecar(path, notBefore)
+			}
+		}()
+	default:
+		close(sidecar)
+	}
+	return sidecar
 }
 
 func readCreatorSidecar(path string, notBefore time.Time) *metainfo.MetaInfo {

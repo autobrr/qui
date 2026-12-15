@@ -406,18 +406,17 @@ func (sm *SyncManager) createLocalTorrent(ctx context.Context, job *localCreatio
 		return fail(err)
 	}
 
-	// Piece hashes give a lower bound even when the plan's metadata or final piece length differs.
-	var minimum int64
+	var minimumPieceBytes int64
 	for _, plan := range plans {
 		pieceSize := int64(1) << *plan.options.PieceLengthExp
 		pieces := (plan.contentSize-1)/pieceSize + 1
-		minimum += pieces * metainfo.HashSize
-		if minimum > creatorArtifactBudget {
+		minimumPieceBytes += pieces * metainfo.HashSize
+		if minimumPieceBytes > creatorArtifactBudget {
 			return fail(errCreatorTaskTooLarge)
 		}
 	}
 	c := &sm.torrentCreator
-	if minimum > int64(c.availableArtifactBytes()) {
+	if minimumPieceBytes > int64(c.availableArtifactBytes()) {
 		return fail(errCreatorStorageFull)
 	}
 
@@ -432,8 +431,6 @@ func (sm *SyncManager) createLocalTorrent(ctx context.Context, job *localCreatio
 	}
 	passes := len(unread)
 	bases := make(map[uint]*metainfo.MetaInfo)
-	// ponytail: one worker owns the in-progress bytes and only deletions can change
-	// retained bytes while it runs. Parallel workers would need shared reservations.
 	encoded := 0
 	for i, plan := range plans {
 		opts := plan.options
@@ -452,21 +449,10 @@ func (sm *SyncManager) createLocalTorrent(ctx context.Context, job *localCreatio
 			}
 		} else if base == nil {
 			phase("hashing")
-			pass := passes - len(unread)
-			opts.ProgressCallback = func(completed, total int, _ float64) {
-				if total > 0 {
-					sm.torrentCreator.mu.Lock()
-					job.status.Progress = min(99, (float64(pass)+float64(completed)/float64(total))*100/float64(passes))
-					sm.torrentCreator.mu.Unlock()
-				}
-			}
-			fresh := opts
-			fresh.TrackerURLs = creatorRuleURLs(opts.TrackerURLs)
-			created, err := mkbrr.CreateTorrentContext(ctx, fresh)
+			base, err = c.hashContent(ctx, job, opts, passes-len(unread), passes)
 			if err != nil {
-				return fail(fmt.Errorf("could not hash the source files on the qui host: %w", err))
+				return fail(err)
 			}
-			base = created.MetaInfo
 			delete(unread, exp)
 		}
 		bases[exp] = base
@@ -493,6 +479,22 @@ func (sm *SyncManager) createLocalTorrent(ctx context.Context, job *localCreatio
 	}
 	warnings := sm.publishCreatorResults(ctx, job, content.root.IsDir(), artifacts, files, hashes)
 	return artifacts, files, warnings, nil
+}
+
+func (c *torrentCreator) hashContent(ctx context.Context, job *localCreation, opts mkbrr.CreateOptions, pass, passes int) (*metainfo.MetaInfo, error) {
+	opts.ProgressCallback = func(completed, total int, _ float64) {
+		if total > 0 {
+			c.mu.Lock()
+			job.status.Progress = min(99, (float64(pass)+float64(completed)/float64(total))*100/float64(passes))
+			c.mu.Unlock()
+		}
+	}
+	opts.TrackerURLs = creatorRuleURLs(opts.TrackerURLs)
+	created, err := mkbrr.CreateTorrentContext(ctx, opts)
+	if err != nil {
+		return nil, fmt.Errorf("could not hash the source files on the qui host: %w", err)
+	}
+	return created.MetaInfo, nil
 }
 
 func creatorMetainfo(info metainfo.Info, opts mkbrr.CreateOptions) (*metainfo.MetaInfo, error) {
@@ -569,7 +571,6 @@ func (space *creatorEncodingSpace) Write(p []byte) (int, error) {
 }
 
 func marshalCreatorArtifact(value any, taskSpace, available int) ([]byte, error) {
-	// Measure before allocating so the retained slice has exactly the charged capacity.
 	space := creatorEncodingSpace(taskSpace)
 	if err := bencode.NewEncoder(&space).Encode(value); err != nil {
 		return nil, err
