@@ -55,7 +55,7 @@ func (s *Service) lookupMediaFileIDs(ctx context.Context, instance *models.Insta
 		return nil
 	}
 
-	backend, err := s.getBackendForInstance(ctx, instance.ID, models.CapabilityContent)
+	backend, err := s.placement.getBackendForInstance(ctx, instance.ID, models.CapabilityContent)
 	if err != nil {
 		log.Debug().Err(err).Str("torrentName", torrent.Name).Msg("[CROSSSEED-SEARCH] no filesystem backend for media ID lookup; not caching")
 		return nil

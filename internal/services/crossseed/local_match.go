@@ -110,7 +110,7 @@ func (m *localMatchContext) getSourceFileIDs() map[fsops.FileKey]struct{} {
 		return nil
 	}
 
-	backend, err := m.svc.getBackendForInstance(m.ctx, m.sourceInstanceID, m.identity())
+	backend, err := m.svc.placement.getBackendForInstance(m.ctx, m.sourceInstanceID, m.identity())
 	if err != nil {
 		m.sourceIDsErr = fmt.Errorf("resolve filesystem backend for instance %d: %w", m.sourceInstanceID, err)
 		if m.verificationErr == nil {
@@ -196,7 +196,7 @@ func (s *Service) localLinkedMatchType(
 	}
 	candidateFiles = contentFiles(candidateFiles, normalizerForService(s))
 
-	candidateBackend, err := s.getBackendForInstance(matchCtx.ctx, candidateInstance.ID, matchCtx.identity())
+	candidateBackend, err := s.placement.getBackendForInstance(matchCtx.ctx, candidateInstance.ID, matchCtx.identity())
 	if err != nil {
 		if matchCtx.verificationErr == nil {
 			matchCtx.verificationErr = fmt.Errorf("resolve filesystem backend for instance %d: %w", candidateInstance.ID, err)
@@ -215,7 +215,7 @@ func (s *Service) localLinkedMatchType(
 	if filesShareAllocation == nil {
 		return ""
 	}
-	sourceBackend, err := s.getBackendForInstance(matchCtx.ctx, matchCtx.sourceInstanceID, matchCtx.identity())
+	sourceBackend, err := s.placement.getBackendForInstance(matchCtx.ctx, matchCtx.sourceInstanceID, matchCtx.identity())
 	if err != nil {
 		if matchCtx.verificationErr == nil {
 			matchCtx.verificationErr = fmt.Errorf("resolve filesystem backend for instance %d: %w", matchCtx.sourceInstanceID, err)

@@ -469,10 +469,10 @@ func TestLinkModeFilesystemFallback_ResumeOnlyAfterFullRecheck(t *testing.T) {
 
 	synctest.Test(t, func(t *testing.T) {
 		service := testService(t, Parts{
-			Sync:      mockSync,
-			Instances: mockInstances,
+			Sync:        mockSync,
+			Instances:   mockInstances,
+			BackendPool: fsops.NewPool(mockInstances, local.NewBackend()),
 		})
-		service.backendPool = fsops.NewPool(mockInstances, local.NewBackend())
 
 		candidate := CrossSeedCandidate{
 			InstanceID:   instanceID,

@@ -522,11 +522,13 @@ func TestFixC_CRCollection_CheckAndApplyBothReject(t *testing.T) {
 		map[int]*models.Instance{inst.ID: inst},
 	)
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
+	poolStore := &fakeInstanceStore{}
 	svc := testService(t, Parts{
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:           sm,
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 		Settings:       defaultSettings(true, 0.75),
+		BackendPool:    fsops.NewPool(poolStore, local.NewBackend()),
 	})
 
 	checkResp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
@@ -535,7 +537,7 @@ func TestFixC_CRCollection_CheckAndApplyBothReject(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, checkResp.Ready, "check must reject: pack has CR collection, locals have AMZN")
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
+	poolStore.instances = map[int]*models.Instance{inst.ID: inst}
 	adds := withLinkAdder(svc)
 	applyResp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -576,11 +578,13 @@ func TestFixC_CRCollection_CheckAndApplyBothAccept(t *testing.T) {
 	)
 	baseSM.files = seasonPackEpisodeFiles(t, torrentData, "e25", "e26", "e27", "e28")
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
+	poolStore := &fakeInstanceStore{}
 	svc := testService(t, Parts{
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:           sm,
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 		Settings:       defaultSettings(true, 0.75),
+		BackendPool:    fsops.NewPool(poolStore, local.NewBackend()),
 	})
 
 	checkResp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
@@ -589,7 +593,7 @@ func TestFixC_CRCollection_CheckAndApplyBothAccept(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, checkResp.Ready, "check must accept when collections agree")
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
+	poolStore.instances = map[int]*models.Instance{inst.ID: inst}
 	withLinkAdder(svc)
 	applyResp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -1261,14 +1265,15 @@ func testApplySeasonPackAlreadyExists(t *testing.T, linked bool, wantMessage str
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
+	instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 	svc := testService(t, Parts{
-		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Instances:      instanceStore,
 		Sync:           sm,
 		SeasonPackRuns: store,
 		Settings:       defaultSettings(true, 0.75),
+		BackendPool:    fsops.NewPool(instanceStore, local.NewBackend()),
 	})
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	sync := withLinkAdder(svc)
 	sync.existing = &qbt.Torrent{Hash: meta.HashV1.String(), Name: fix.packName, Progress: 1.0}
 	if linked {
@@ -1375,14 +1380,15 @@ func TestApplySeasonPackWebhook_SelectsDeterministicWinner(t *testing.T) {
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
 	instances := map[int]*models.Instance{inst1.ID: inst1, inst2.ID: inst2}
+	instanceStore := &fakeInstanceStore{instances: instances}
 	svc := testService(t, Parts{
-		Instances:      &fakeInstanceStore{instances: instances},
+		Instances:      instanceStore,
 		Sync:           sm,
 		SeasonPackRuns: store,
 		Settings:       defaultSettings(true, 0.75),
+		BackendPool:    fsops.NewPool(instanceStore, local.NewBackend()),
 	})
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -1426,14 +1432,15 @@ func TestApplySeasonPackWebhook_HardFailsWhenCoverageDrifts(t *testing.T) {
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
+	instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 	svc := testService(t, Parts{
-		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Instances:      instanceStore,
 		Sync:           sm,
 		SeasonPackRuns: store,
 		Settings:       defaultSettings(true, 0.75),
+		BackendPool:    fsops.NewPool(instanceStore, local.NewBackend()),
 	})
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -1483,14 +1490,15 @@ func TestApplySeasonPackWebhook_UsesHardlinkMode(t *testing.T) {
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 	writeEpisodeSources(t, episodeTorrents)
 
+	instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 	svc := testService(t, Parts{
-		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Instances:      instanceStore,
 		Sync:           sm,
 		SeasonPackRuns: store,
 		Settings:       defaultSettings(true, 0.75),
+		BackendPool:    fsops.NewPool(instanceStore, local.NewBackend()),
 	})
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -1564,13 +1572,14 @@ func TestApplySeasonPackWebhook_SavePathHonorsDirPreset(t *testing.T) {
 			sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 			writeEpisodeSources(t, episodeTorrents)
 
+			instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 			svc := testService(t, Parts{
-				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-				Sync:      sm,
-				Settings:  defaultSettings(true, 0.75),
+				Instances:   instanceStore,
+				Sync:        sm,
+				Settings:    defaultSettings(true, 0.75),
+				BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 			})
 
-			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 			adds := withLinkAdder(svc)
 			resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 				TorrentName: fix.packName,
@@ -1616,14 +1625,15 @@ func TestApplySeasonPackWebhook_UsesReflinkMode(t *testing.T) {
 	baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
+	instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 	svc := testService(t, Parts{
-		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Instances:      instanceStore,
 		Sync:           sm,
 		SeasonPackRuns: store,
 		Settings:       defaultSettings(true, 0.75),
+		BackendPool:    fsops.NewPool(instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), reflink: true}),
 	})
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), reflink: true})
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -1750,13 +1760,14 @@ func TestApplySeasonPackWebhook_UsesResolvedCategory(t *testing.T) {
 			baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
 			sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
+			instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 			svc := testService(t, Parts{
-				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-				Sync:      sm,
-				Settings:  fixedSettings{settings: tt.settings},
+				Instances:   instanceStore,
+				Sync:        sm,
+				Settings:    fixedSettings{settings: tt.settings},
+				BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 			})
 
-			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 			adds := withLinkAdder(svc)
 			resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 				TorrentName: fix.packName,
@@ -1802,14 +1813,15 @@ func TestApplySeasonPackWebhook_DemotesSizeMismatchedEpisodeToMissing(t *testing
 	sm.files["e03"][0].Size++
 	writeEpisodeSources(t, episodeTorrents)
 
+	instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 	svc := testService(t, Parts{
-		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		Sync:      sm,
-		Settings:  defaultSettings(true, 0.75),
+		Instances:   instanceStore,
+		Sync:        sm,
+		Settings:    defaultSettings(true, 0.75),
+		BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 	})
 	svc.settler = idleSettler(svc.syncManager)
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -1863,13 +1875,14 @@ func TestApplySeasonPackWebhook_PieceBoundaryVetoesDemotionOnUnalignedPack(t *te
 	sm.files = seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
 	sm.files["e03"][0].Size++
 
+	instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 	svc := testService(t, Parts{
-		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		Sync:      sm,
-		Settings:  defaultSettings(true, 0.75),
+		Instances:   instanceStore,
+		Sync:        sm,
+		Settings:    defaultSettings(true, 0.75),
+		BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 	})
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -1911,13 +1924,14 @@ func TestApplySeasonPackWebhook_DriftsWhenDemotionDropsCoverageBelowThreshold(t 
 	sm.files = seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
 	sm.files["e03"][0].Size++
 
+	instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 	svc := testService(t, Parts{
-		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		Sync:      sm,
-		Settings:  defaultSettings(true, 1.0),
+		Instances:   instanceStore,
+		Sync:        sm,
+		Settings:    defaultSettings(true, 1.0),
+		BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 	})
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -1969,13 +1983,14 @@ func TestApplySeasonPackWebhook_TriesNextEpisodeCandidateAfterValidationFailure(
 	baseSM.files = files
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
+	instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 	svc := testService(t, Parts{
-		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		Sync:      sm,
-		Settings:  defaultSettings(true, 1.0),
+		Instances:   instanceStore,
+		Sync:        sm,
+		Settings:    defaultSettings(true, 1.0),
+		BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 	})
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -2033,17 +2048,18 @@ func TestApplySeasonPackWebhook_RejectsUnsafePieceBoundariesInHardlinkMode(t *te
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 			svc := testService(t, Parts{
-				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+				Instances: instanceStore,
 				Sync:      sm,
 				Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{
 					SeasonPackEnabled:           true,
 					SeasonPackCoverageThreshold: 0.75,
 					SkipRecheck:                 tt.skipRecheck,
 				}},
+				BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 			})
 
-			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 			adds := withLinkAdder(svc)
 			resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 				TorrentName: packName,
@@ -2095,17 +2111,18 @@ func TestApplySeasonPackWebhook_RespectsSkipPieceBoundarySafetyCheck(t *testing.
 	}
 
 	synctest.Test(t, func(t *testing.T) {
+		instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 		svc := testService(t, Parts{
-			Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+			Instances: instanceStore,
 			Sync:      sm,
 			Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{
 				SeasonPackEnabled:            true,
 				SeasonPackCoverageThreshold:  0.75,
 				SkipPieceBoundarySafetyCheck: true,
 			}},
+			BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 		})
 
-		svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 		script := startSettleScript(t, svc,
 			&qbt.Torrent{State: qbt.TorrentStateCheckingDl},
 			&qbt.Torrent{State: qbt.TorrentStatePausedDl, Progress: 53.0 / 64.0 * seasonPackResumeSlack},
@@ -2152,14 +2169,15 @@ func TestApplySeasonPackWebhook_RejectsInstanceWithoutLinkMode(t *testing.T) {
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
+	instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 	svc := testService(t, Parts{
-		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Instances:      instanceStore,
 		Sync:           sm,
 		SeasonPackRuns: store,
 		Settings:       defaultSettings(true, 0.75),
+		BackendPool:    fsops.NewPool(instanceStore, local.NewBackend()),
 	})
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -2218,14 +2236,15 @@ func TestApplySeasonPackWebhook_AllowsPartialPackAndQueuesRecheck(t *testing.T) 
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
 	synctest.Test(t, func(t *testing.T) {
+		instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 		svc := testService(t, Parts{
-			Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+			Instances:      instanceStore,
 			Sync:           sm,
 			SeasonPackRuns: store,
 			Settings:       defaultSettings(true, 0.75),
+			BackendPool:    fsops.NewPool(instanceStore, local.NewBackend()),
 		})
 
-		svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 		script := startSettleScript(t, svc,
 			&qbt.Torrent{State: qbt.TorrentStateCheckingDl},
 			&qbt.Torrent{State: qbt.TorrentStatePausedDl, Progress: 0.75 * seasonPackResumeSlack},
@@ -2329,12 +2348,13 @@ func TestApplySeasonPackWebhook_PausesForSafeExtrasAndQueuesRecheck(t *testing.T
 				},
 			}
 			synctest.Test(t, func(t *testing.T) {
+				instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 				svc := testService(t, Parts{
-					Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-					Sync:      sm,
-					Settings:  defaultSettings(true, 0.75),
+					Instances:   instanceStore,
+					Sync:        sm,
+					Settings:    defaultSettings(true, 0.75),
+					BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 				})
-				svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 				script := startSettleScript(t, svc, tt.polls...)
 				script.recheckFailures = tt.recheckFailures
@@ -2394,13 +2414,14 @@ func TestApplySeasonPackWebhook_ResolvesEpisodeFileFromDirectoryContentPath(t *t
 	source := filepath.Join(contentDir, "Cool.Show.S01E01.1080p.WEB.x264-GRP.mkv")
 	writeEpisodeSources(t, []qbt.Torrent{{ContentPath: source}})
 
+	instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 	svc := testService(t, Parts{
-		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		Sync:      sm,
-		Settings:  defaultSettings(true, 1.0),
+		Instances:   instanceStore,
+		Sync:        sm,
+		Settings:    defaultSettings(true, 1.0),
+		BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 	})
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: packName,
@@ -2816,12 +2837,14 @@ func TestApplySeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles(t *testing.
 		TotalEpisodes: 4,
 		Titles:        []string{"Jidou Hanbaiki", "Reborn Vending Machine"},
 	}}
+	poolStore := &fakeInstanceStore{}
 	svc := testService(t, Parts{
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:           sm,
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 		Arr:            spy,
 		Settings:       defaultSettings(true, 0.75),
+		BackendPool:    fsops.NewPool(poolStore, local.NewBackend()),
 	})
 
 	checkResp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
@@ -2831,7 +2854,7 @@ func TestApplySeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles(t *testing.
 	require.True(t, checkResp.Ready, "check must accept via ARR alternate titles")
 	require.Equal(t, 1, spy.seasonCalls, "check must make exactly one season lookup")
 
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
+	poolStore.instances = map[int]*models.Instance{inst.ID: inst}
 	withLinkAdder(svc)
 	applyResp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},

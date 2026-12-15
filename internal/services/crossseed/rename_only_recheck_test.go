@@ -72,9 +72,13 @@ func renameCandidate(instance *models.Instance, source *qbt.Torrent) CrossSeedCa
 
 func renameService(t *testing.T, instance *models.Instance, p Parts) *Service {
 	t.Helper()
+	return testService(t, renameParts(instance, p))
+}
+
+func renameParts(instance *models.Instance, p Parts) Parts {
 	p.Instances = &reflinkFallbackSafetyInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}}
 	p.Settler = idleSettler(p.Sync)
-	return testService(t, p)
+	return p
 }
 
 func renameOnlySource(matchedHash, matchedName string, candidateFiles qbt.TorrentFiles, newHash string, sourceFiles qbt.TorrentFiles) (*renameOnlySyncManager, *qbt.Torrent) {
@@ -184,8 +188,11 @@ func TestProcessCrossSeedCandidate_ExactLinkFullRecheckFallback(t *testing.T) {
 			}
 			candidateFiles := qbt.TorrentFiles{{Name: renameOnlyCandidateFile, Size: renameOnlySize}}
 			newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
-			service, sync, candidate := newRenameOnlyService(t, instance, "matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
-			service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
+			sync, source := renameOnlySource("matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
+			candidate := renameCandidate(instance, source)
+			parts := renameParts(instance, Parts{Sync: sync})
+			parts.BackendPool = fsops.NewPool(parts.Instances, local.NewBackend())
+			service := testService(t, parts)
 
 			req := &CrossSeedRequest{SkipRecheck: tt.skipRecheck}
 

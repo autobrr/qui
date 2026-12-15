@@ -116,7 +116,7 @@ func TestWebhookAssemblesAPackWhileAnotherInstanceDoesNotAnswer(t *testing.T) {
 		packLibraryOnDisk(t, root, packTorrents('1', packShowEpisode, 1, 2, 3, 4)),
 		serveHeldLibrary(t, packTorrents('2', packShowEpisode, 1, 2, 3, 4), nil),
 	)
-	held := rig.applying(rig.held())
+	held := rig.applyingHeld(nil)
 	held.syncManager = unreachableInstance{qbittorrentSync: held.syncManager, id: 2}
 	require.NoError(t, os.MkdirAll(rig.links, 0o755))
 
@@ -156,7 +156,7 @@ func TestWebhookApplyAssemblesNothingWhileADirectMatchIsStillDownloading(t *test
 			t.Run(name+" named "+torrentName, func(t *testing.T) {
 				root := t.TempDir()
 				rig := newPackRig(t, root, packLibraryOnDisk(t, root, slices.Concat(packTorrents('1', packShowEpisode, 1, 2, 3, 4), pending)))
-				held := rig.applying(rig.held())
+				held := rig.applyingHeld(nil)
 				require.NoError(t, os.MkdirAll(rig.links, 0o755))
 
 				resp, err := held.AutobrrApply(t.Context(), &AutobrrApplyRequest{TorrentName: torrentName, TorrentData: torrent})
@@ -183,7 +183,7 @@ func TestNamelessWebhookAssemblesAPackWithASeasonWordBeforeTheYear(t *testing.T)
 	}
 	root := t.TempDir()
 	rig := newPackRig(t, root, packLibraryOnDisk(t, root, episodes))
-	held := rig.applying(rig.held())
+	held := rig.applyingHeld(nil)
 	require.NoError(t, os.MkdirAll(rig.links, 0o755))
 
 	resp, err := held.AutobrrApply(t.Context(), &AutobrrApplyRequest{TorrentData: base64.StdEncoding.EncodeToString(data)})

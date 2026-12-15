@@ -74,7 +74,7 @@ func TestEnsureCrossCategory_RevalidatesWhenRequestedSavePathChanges(t *testing.
 
 	ctx := context.Background()
 	ensure := func(path string) error {
-		_, err := service.ensureCrossCategory(ctx, instanceID, categoryName, path, true)
+		_, err := service.placement.ensureCrossCategory(ctx, instanceID, categoryName, path, true)
 		return err
 	}
 
@@ -118,7 +118,7 @@ func TestEnsureCrossCategory_CacheMatchesPathCaseInsensitively(t *testing.T) {
 
 	ctx := context.Background()
 	ensure := func(path string) error {
-		_, err := service.ensureCrossCategory(ctx, instanceID, categoryName, path, true)
+		_, err := service.placement.ensureCrossCategory(ctx, instanceID, categoryName, path, true)
 		return err
 	}
 
@@ -155,7 +155,7 @@ func TestEnsureCrossCategory_ConcurrentDifferentRequestedPathsCreateOnce(t *test
 	ctx := context.Background()
 	errs := make(chan error, 2)
 	ensure := func(path string) error {
-		_, err := service.ensureCrossCategory(ctx, instanceID, categoryName, path, true)
+		_, err := service.placement.ensureCrossCategory(ctx, instanceID, categoryName, path, true)
 		return err
 	}
 

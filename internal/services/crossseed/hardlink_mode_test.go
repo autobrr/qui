@@ -60,22 +60,23 @@ func TestProcessHardlinkMode_CrossDeviceTriesNextBaseDir(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(downloadsDir, "Movie"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Movie", "movie.mkv"), []byte("movie"), 0o600))
 
-	s := testService(t, Parts{
-		Instances: &mockInstanceStore{
-			instances: map[int]*models.Instance{
-				1: {
-					ID:                       1,
-					Name:                     "qbt1",
-					HasLocalFilesystemAccess: true,
-					UseHardlinks:             true,
-					HardlinkBaseDir:          dirA + "," + dirB,
-					FallbackToRegularMode:    true,
-				},
+	instanceStore := &mockInstanceStore{
+		instances: map[int]*models.Instance{
+			1: {
+				ID:                       1,
+				Name:                     "qbt1",
+				HasLocalFilesystemAccess: true,
+				UseHardlinks:             true,
+				HardlinkBaseDir:          dirA + "," + dirB,
+				FallbackToRegularMode:    true,
 			},
 		},
-		Sync: &rootlessSavePathSyncManager{},
+	}
+	s := testService(t, Parts{
+		Instances:   instanceStore,
+		Sync:        &rootlessSavePathSyncManager{},
+		BackendPool: fsops.NewPool(instanceStore, crossDeviceBackend{local.NewBackend(), []string{dirA}}),
 	})
-	s.backendPool = fsops.NewPool(s.instanceStore, crossDeviceBackend{local.NewBackend(), []string{dirA}})
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
 	adds := withLinkAdder(s)
@@ -95,7 +96,7 @@ func TestProcessHardlinkMode_CrossDeviceTriesNextBaseDir(t *testing.T) {
 	require.Len(t, adds.added, 1)
 	assert.Equal(t, dirB, adds.added[0]["savepath"])
 	assert.NoDirExists(t, filepath.Join(dirA, "Movie"))
-	categorySavePath, categoryCreated := s.createdCategories.Load("1:category.cross")
+	categorySavePath, categoryCreated := s.placement.createdCategories.Load("1:category.cross")
 	require.True(t, categoryCreated)
 	assert.Equal(t, normalizePathForComparison(dirB), categorySavePath)
 }
@@ -106,17 +107,18 @@ func TestProcessHardlinkMode_ByTrackerUsesTrackerCustomization(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(downloadsDir, "Movie"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Movie", "movie.mkv"), []byte("movie"), 0o600))
 
+	instanceStore := &mockInstanceStore{instances: map[int]*models.Instance{1: {
+		ID: 1, Name: "qbt1", HasLocalFilesystemAccess: true, UseHardlinks: true,
+		HardlinkBaseDir: linksDir, HardlinkDirPreset: "by-tracker",
+	}}}
 	s := testService(t, Parts{
-		Instances: &mockInstanceStore{instances: map[int]*models.Instance{1: {
-			ID: 1, Name: "qbt1", HasLocalFilesystemAccess: true, UseHardlinks: true,
-			HardlinkBaseDir: linksDir, HardlinkDirPreset: "by-tracker",
-		}}},
+		Instances: instanceStore,
 		TrackerCustomizations: &mockTrackerCustomizationStore{customizations: []*models.TrackerCustomization{
 			{DisplayName: "Custom", Domains: []string{"tracker.example.invalid"}},
 		}},
-		Sync: &rootlessSavePathSyncManager{},
+		Sync:        &rootlessSavePathSyncManager{},
+		BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 	})
-	s.backendPool = fsops.NewPool(s.instanceStore, local.NewBackend())
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
 	adds := withLinkAdder(s)
@@ -312,22 +314,23 @@ func TestProcessHardlinkMode_ExecutesExternalProgramAfterSuccessfulAdd(t *testin
 	synctest.Test(t, func(t *testing.T) {
 		settings := models.DefaultCrossSeedAutomationSettings()
 		settings.RunExternalProgramID = new(testProgramID)
-		s := testService(t, Parts{
-			Settings: fixedSettings{settings: settings},
-			Instances: &mockInstanceStore{
-				instances: map[int]*models.Instance{
-					1: {
-						ID:                       1,
-						Name:                     "qbt1",
-						HasLocalFilesystemAccess: true,
-						UseHardlinks:             true,
-						HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
-					},
+		instanceStore := &mockInstanceStore{
+			instances: map[int]*models.Instance{
+				1: {
+					ID:                       1,
+					Name:                     "qbt1",
+					HasLocalFilesystemAccess: true,
+					UseHardlinks:             true,
+					HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
 				},
 			},
-			Sync: &rootlessSavePathSyncManager{},
+		}
+		s := testService(t, Parts{
+			Settings:    fixedSettings{settings: settings},
+			Instances:   instanceStore,
+			Sync:        &rootlessSavePathSyncManager{},
+			BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 		})
-		s.backendPool = fsops.NewPool(s.instanceStore, local.NewBackend())
 		withLinkAdder(s)
 		programs := runProgramAfterAdd(s, qbt.Torrent{Hash: hash123})
 		result := s.processHardlinkMode(
@@ -362,21 +365,22 @@ func TestProcessHardlinkMode_TitleRescueWaitsForFullRecheck(t *testing.T) {
 
 	syncManager := &rootlessSavePathSyncManager{}
 	synctest.Test(t, func(t *testing.T) {
-		service := testService(t, Parts{
-			Instances: &mockInstanceStore{
-				instances: map[int]*models.Instance{
-					1: {
-						ID:                       1,
-						Name:                     "qbt1",
-						HasLocalFilesystemAccess: true,
-						UseHardlinks:             true,
-						HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
-					},
+		instanceStore := &mockInstanceStore{
+			instances: map[int]*models.Instance{
+				1: {
+					ID:                       1,
+					Name:                     "qbt1",
+					HasLocalFilesystemAccess: true,
+					UseHardlinks:             true,
+					HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
 				},
 			},
-			Sync: syncManager,
+		}
+		service := testService(t, Parts{
+			Instances:   instanceStore,
+			Sync:        syncManager,
+			BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 		})
-		service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 		script := startSettleScript(t, service,
 			scripted(hash123, qbt.TorrentStateCheckingUp, 0.5, 0),
 			scripted(hash123, qbt.TorrentStatePausedUp, 1, 0),
@@ -417,24 +421,25 @@ func TestProcessHardlinkMode_FailedRecheckIsQueued(t *testing.T) {
 			require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Original", "old.mkv"), []byte("movie"), 0o600))
 
 			synctest.Test(t, func(t *testing.T) {
-				service := testService(t, Parts{
-					Instances: &mockInstanceStore{
-						instances: map[int]*models.Instance{
-							1: {
-								ID:                       1,
-								Name:                     "qbt1",
-								HasLocalFilesystemAccess: true,
-								UseHardlinks:             true,
-								HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
-							},
+				instanceStore := &mockInstanceStore{
+					instances: map[int]*models.Instance{
+						1: {
+							ID:                       1,
+							Name:                     "qbt1",
+							HasLocalFilesystemAccess: true,
+							UseHardlinks:             true,
+							HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
 						},
 					},
+				}
+				service := testService(t, Parts{
+					Instances: instanceStore,
 					Sync: &failingRecheckSyncManager{
 						serviceSync: &rootlessSavePathSyncManager{},
 						recheckErr:  context.DeadlineExceeded,
 					},
+					BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 				})
-				service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 				stopped := scripted(hash123, qbt.TorrentStateStoppedUp, 1, 0)
 				script := startSettleScript(t, service, stopped, stopped)
 
@@ -481,22 +486,23 @@ func TestProcessHardlinkMode_RelaxedMatchWaitsForFullRecheck(t *testing.T) {
 
 			syncManager := &rootlessSavePathSyncManager{}
 			synctest.Test(t, func(t *testing.T) {
-				service := testService(t, Parts{
-					Instances: &mockInstanceStore{
-						instances: map[int]*models.Instance{
-							1: {
-								ID:                       1,
-								Name:                     "qbt1",
-								HasLocalFilesystemAccess: true,
-								UseHardlinks:             true,
-								HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
-							},
+				instanceStore := &mockInstanceStore{
+					instances: map[int]*models.Instance{
+						1: {
+							ID:                       1,
+							Name:                     "qbt1",
+							HasLocalFilesystemAccess: true,
+							UseHardlinks:             true,
+							HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
 						},
 					},
-					Sync: syncManager,
+				}
+				service := testService(t, Parts{
+					Instances:   instanceStore,
+					Sync:        syncManager,
+					BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 				})
 
-				service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 				script := startSettleScript(t, service, verifyScript(hash123)...)
 
 				withLinkAdder(service)
@@ -540,20 +546,20 @@ func TestProcessHardlinkMode_UnboundRelaxationKeepsFastPath(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Original", "old.mkv"), []byte("movie"), 0o600))
 
 	syncManager := &rootlessSavePathSyncManager{}
+	instanceStore := &mockInstanceStore{instances: map[int]*models.Instance{
+		1: {
+			ID:                       1,
+			Name:                     "qbt1",
+			HasLocalFilesystemAccess: true,
+			UseHardlinks:             true,
+			HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
+		},
+	}}
 	service := testService(t, Parts{
-		Instances: &mockInstanceStore{instances: map[int]*models.Instance{
-			1: {
-				ID:                       1,
-				Name:                     "qbt1",
-				HasLocalFilesystemAccess: true,
-				UseHardlinks:             true,
-				HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
-			},
-		}},
-		Sync: syncManager,
+		Instances:   instanceStore,
+		Sync:        syncManager,
+		BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 	})
-
-	service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 
 	adds := withLinkAdder(service)
 	result := service.processHardlinkMode(
@@ -643,22 +649,23 @@ func TestProcessReflinkMode_RelaxedGroupWaitsForFullRecheck(t *testing.T) {
 
 	syncManager := &rootlessSavePathSyncManager{}
 	synctest.Test(t, func(t *testing.T) {
-		service := testService(t, Parts{
-			Instances: &mockInstanceStore{
-				instances: map[int]*models.Instance{
-					1: {
-						ID:                       1,
-						Name:                     "qbt1",
-						HasLocalFilesystemAccess: true,
-						UseReflinks:              true,
-						HardlinkBaseDir:          filepath.Join(tempDir, "reflinks"),
-					},
+		instanceStore := &mockInstanceStore{
+			instances: map[int]*models.Instance{
+				1: {
+					ID:                       1,
+					Name:                     "qbt1",
+					HasLocalFilesystemAccess: true,
+					UseReflinks:              true,
+					HardlinkBaseDir:          filepath.Join(tempDir, "reflinks"),
 				},
 			},
-			Sync: syncManager,
+		}
+		service := testService(t, Parts{
+			Instances:   instanceStore,
+			Sync:        syncManager,
+			BackendPool: fsops.NewPool(instanceStore, reflinkCapableBackend{local.NewBackend()}),
 		})
 
-		service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
 		script := startSettleScript(t, service, verifyScript(hash123)...)
 
 		withLinkAdder(service)
@@ -701,20 +708,20 @@ func TestProcessReflinkMode_UnboundRelaxationKeepsFastPath(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Original", "old.mkv"), []byte("movie"), 0o600))
 
 	syncManager := &rootlessSavePathSyncManager{}
+	instanceStore := &mockInstanceStore{instances: map[int]*models.Instance{
+		1: {
+			ID:                       1,
+			Name:                     "qbt1",
+			HasLocalFilesystemAccess: true,
+			UseReflinks:              true,
+			HardlinkBaseDir:          filepath.Join(tempDir, "reflinks"),
+		},
+	}}
 	service := testService(t, Parts{
-		Instances: &mockInstanceStore{instances: map[int]*models.Instance{
-			1: {
-				ID:                       1,
-				Name:                     "qbt1",
-				HasLocalFilesystemAccess: true,
-				UseReflinks:              true,
-				HardlinkBaseDir:          filepath.Join(tempDir, "reflinks"),
-			},
-		}},
-		Sync: syncManager,
+		Instances:   instanceStore,
+		Sync:        syncManager,
+		BackendPool: fsops.NewPool(instanceStore, reflinkCapableBackend{local.NewBackend()}),
 	})
-
-	service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
 
 	adds := withLinkAdder(service)
 	result := service.processReflinkMode(
@@ -1398,12 +1405,13 @@ func TestProcessLinkMode_RollsBackPartialTreeUnderCancelledContext(t *testing.T)
 				HardlinkBaseDir:          linkBase,
 			}
 			tt.configure(instance)
+			instanceStore := &mockInstanceStore{instances: map[int]*models.Instance{1: instance}}
 			s := testService(t, Parts{
-				Instances: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}},
-				Sync:      &rootlessSavePathSyncManager{},
+				Instances:   instanceStore,
+				Sync:        &rootlessSavePathSyncManager{},
+				BackendPool: fsops.NewPool(instanceStore, tt.backend),
 			})
 			s.adder = NewAdder(sync, nil, nil, nil, s.ResumeBudgetBytes, s.RunExternalProgram)
-			s.backendPool = fsops.NewPool(s.instanceStore, tt.backend)
 
 			files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
 			used, success := tt.process(s, ctx,

@@ -140,9 +140,10 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 	} else {
 		settings.OrpheusAPIKey = "test-key"
 	}
-	svc := renameService(t, instance, Parts{Sync: sync, Settings: fixedSettings{settings: settings}})
+	parts := renameParts(instance, Parts{Sync: sync, Settings: fixedSettings{settings: settings}})
 	backend := &catalogReplayBackend{Backend: local.NewBackend()}
-	svc.backendPool = fsops.NewPool(svc.instanceStore, backend)
+	parts.BackendPool = fsops.NewPool(parts.Instances, backend)
+	svc := testService(t, parts)
 	words := regexp.MustCompile(`[\p{L}\p{Nd}]+`)
 	var query string
 	var downloads int

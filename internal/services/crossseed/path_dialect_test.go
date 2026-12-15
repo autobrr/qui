@@ -213,7 +213,7 @@ func TestPathDialect_LinkModePlan(t *testing.T) {
 			require.Len(t, adds.added, 1)
 			require.Equal(t, tt.wantRoot, adds.added[0]["savepath"])
 			if tt.wantCategory != "" {
-				categorySavePath, ok := s.createdCategories.Load("1:category.cross")
+				categorySavePath, ok := s.placement.createdCategories.Load("1:category.cross")
 				require.True(t, ok)
 				require.Equal(t, tt.wantCategory, categorySavePath)
 			}
@@ -288,7 +288,7 @@ func TestPathDialect_ManualMatchPreview(t *testing.T) {
 	s := slashBackendService(t, instance, backend)
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
-	got, ok := s.linkSavePathPreview(t.Context(), backend, instance, nil,
+	got, ok := s.placement.linkSavePathPreview(t.Context(), backend, instance, nil,
 		singleAddTorrent{name: "Movie", files: files, trackerDomain: "tracker.example"},
 		&qbt.Torrent{SavePath: "/data/torrents"}, files)
 	require.True(t, ok)
@@ -310,7 +310,7 @@ func TestPathDialect_ManualMatchPreviewMapsTheRoute(t *testing.T) {
 	}
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
-	got, ok := s.linkSavePathPreview(t.Context(), backend, instance, route,
+	got, ok := s.placement.linkSavePathPreview(t.Context(), backend, instance, route,
 		singleAddTorrent{name: "Movie", files: files, trackerDomain: "tracker.example"},
 		&qbt.Torrent{SavePath: "/data/torrents"}, files)
 	require.True(t, ok)

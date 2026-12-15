@@ -444,22 +444,27 @@ func (s *Service) validateSearchRunOptions(ctx context.Context, opts *SearchRunO
 		return fmt.Errorf("%w: instance %d not found", ErrInvalidRequest, opts.InstanceID)
 	}
 
-	if s.crossSeedRoutes != nil {
-		route, err := s.crossSeedRoutes.CrossSeedRouteStore.Get(ctx, instance.ID)
-		if err != nil {
-			return fmt.Errorf("read cross-seed route: %w", err)
-		}
-		if route != nil {
-			err := s.crossSeedRoutes.CheckAvailable(ctx, route.CrossSeedInstanceID, true)
-			if errors.Is(err, crossseedroute.ErrUnavailable) {
-				return fmt.Errorf("%w: %w", ErrInvalidRequest, crossseedroute.CrossSeedUnavailable(err))
-			}
-			if err != nil {
-				return fmt.Errorf("check Cross-seed instance: %w", err)
-			}
-		}
-	}
+	return s.placement.checkScanRoute(ctx, instance.ID)
+}
 
+func (s *placement) checkScanRoute(ctx context.Context, instanceID int) error {
+	if s.crossSeedRoutes == nil {
+		return nil
+	}
+	route, err := s.crossSeedRoutes.CrossSeedRouteStore.Get(ctx, instanceID)
+	if err != nil {
+		return fmt.Errorf("read cross-seed route: %w", err)
+	}
+	if route == nil {
+		return nil
+	}
+	err = s.crossSeedRoutes.CheckAvailable(ctx, route.CrossSeedInstanceID, true)
+	if errors.Is(err, crossseedroute.ErrUnavailable) {
+		return fmt.Errorf("%w: %w", ErrInvalidRequest, crossseedroute.CrossSeedUnavailable(err))
+	}
+	if err != nil {
+		return fmt.Errorf("check Cross-seed instance: %w", err)
+	}
 	return nil
 }
 

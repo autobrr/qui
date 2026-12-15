@@ -231,7 +231,7 @@ func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossS
 	}
 
 	addedTo := map[int]struct{}{}
-	s.sortSourceInstancesFirst(ctx, candidatesResp.Candidates)
+	s.placement.sortSourceInstancesFirst(ctx, candidatesResp.Candidates)
 	for _, candidate := range candidatesResp.Candidates {
 		result := s.processCrossSeedCandidate(ctx, candidate, torrentBytes, torrentHash, meta.HashV2, meta.Name, req, sourceRelease, meta.Files, meta.Info, addedTo)
 		response.Results = append(response.Results, result)
@@ -396,7 +396,7 @@ func (s *Service) processCrossSeedCandidate(
 	torrentInfo *metainfo.Info,
 	addedTo map[int]struct{},
 ) InstanceCrossSeedResult {
-	route, routeErr := s.routeOf(ctx, candidate.InstanceID)
+	route, routeErr := s.placement.routeOf(ctx, candidate.InstanceID)
 	candidate.route = route
 	result := candidate.newResult(runresult.Error, "")
 	if routeErr != nil {
@@ -546,7 +546,7 @@ func (s *Service) processCrossSeedCandidate(
 			result.Message = "A routed cross-seed needs hardlink or reflink mode, and an unvalidated Manual match cannot use it"
 			return result
 		}
-		if status, message, refused := s.loadSource(ctx, candidate.route, candidate.InstanceID); refused {
+		if status, message, refused := s.placement.loadSource(ctx, candidate.route, candidate.InstanceID); refused {
 			return candidate.newResult(status, message)
 		}
 		instance = candidate.route.source
@@ -655,31 +655,21 @@ func (s *Service) processCrossSeedCandidate(
 		rootlessContentDir = ""
 	}
 
-	baseCategory, crossCategory := s.determineCrossSeedCategory(ctx, req, matchedTorrent, nil)
+	baseCategory, crossCategory := s.placement.determineCrossSeedCategory(ctx, req, matchedTorrent, nil)
 
 	var categorySavePath string
 	var actualCategorySavePath string
 	var crossCategoryActualSavePath string
 	var categoryCreationFailed bool
 	if crossCategory != "" {
-		categories, catErr := s.syncManager.GetCategories(ctx, candidate.InstanceID)
-		if catErr != nil {
-			log.Debug().Err(catErr).Int("instanceID", candidate.InstanceID).
-				Msg("[CROSSSEED] Failed to fetch categories, falling back to torrent SavePath")
-		}
-		if catErr == nil && categories != nil {
-			if cat, exists := categories[baseCategory]; exists && cat.SavePath != "" {
-				categorySavePath = cat.SavePath
-				actualCategorySavePath = cat.SavePath
-			}
-		}
-
+		actualCategorySavePath = s.placement.baseCategorySavePath(ctx, candidate.InstanceID, baseCategory)
+		categorySavePath = actualCategorySavePath
 		if categorySavePath == "" {
 			categorySavePath = props.SavePath
 		}
 
 		if !useReflinkMode && !useHardlinkMode {
-			actualPath, err := s.ensureCrossCategory(ctx, candidate.InstanceID, crossCategory, categorySavePath, true)
+			actualPath, err := s.placement.ensureCrossCategory(ctx, candidate.InstanceID, crossCategory, categorySavePath, true)
 			if err != nil {
 				log.Warn().Err(err).
 					Str("category", crossCategory).

@@ -142,7 +142,7 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 	proposalsTruncated := len(proposals) > pack.proposalLimit || (pack.packMode && pack.packEpisodeCount > manualMatchCoarseLimit)
 	proposals = trimManualProposals(proposals, pack.proposalLimit, requestedTorrent)
 	if len(linkTargets) > 0 {
-		s.previewLinkSavePaths(ctx, instance, meta, trackerDomain, proposals, linkTargets, filesByHash)
+		s.placement.previewLinkSavePaths(ctx, instance, meta, trackerDomain, proposals, linkTargets, filesByHash)
 	}
 
 	defaultTags, pinnedCategory := s.manualDefaultTags(ctx)
@@ -344,7 +344,7 @@ func overlapBytesBySize(sourceSizes map[int64]int, candidateFiles qbt.TorrentFil
 
 const linkPreviewPlans = 4
 
-func (s *Service) previewLinkSavePaths(
+func (s *placement) previewLinkSavePaths(
 	ctx context.Context,
 	instance *models.Instance,
 	meta TorrentMetadata,
@@ -434,7 +434,7 @@ func (c *cachedFilesystemChecks) Stat(ctx context.Context, path string) (*fsops.
 	return info, err
 }
 
-func (s *Service) linkSavePathPreview(
+func (s *placement) linkSavePathPreview(
 	ctx context.Context,
 	backend fsops.Backend,
 	instance *models.Instance,

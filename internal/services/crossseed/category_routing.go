@@ -110,7 +110,7 @@ func (s *automationSettingsReader) applyCategoryMappingRule(ctx context.Context,
 	return ruleInfo
 }
 
-func (s *Service) resolveSeasonPackCategory(
+func (s *placement) resolveSeasonPackCategory(
 	ctx context.Context,
 	prep *seasonPackPrep,
 	indexer string,

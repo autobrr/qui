@@ -58,13 +58,14 @@ func TestApplySeasonPack_TakenFolderNameGivesTheHashedFolder(t *testing.T) {
 		t.Helper()
 		baseSM := newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: torrents}, map[int]*models.Instance{inst.ID: inst})
 		baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, hashes...)
+		instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 		svc := testService(t, Parts{
-			Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+			Instances:      instanceStore,
 			Sync:           &seasonPackSyncManager{fakeSyncManager: baseSM},
 			SeasonPackRuns: &stubSeasonPackRunStore{},
 			Settings:       defaultSettings(true, 1.0),
+			BackendPool:    fsops.NewPool(instanceStore, local.NewBackend()),
 		})
-		svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 		adds := withLinkAdder(svc)
 		result, err := svc.applySeasonPack(t.Context(), seasonPackRequest{
 			name: fix.packName, torrentData: fix.torrentData, instanceIDs: []int{inst.ID},
@@ -129,13 +130,14 @@ func TestSeasonPackAddFailureLogsOnlyAFailedRollback(t *testing.T) {
 
 			baseSM := newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: torrents}, map[int]*models.Instance{inst.ID: inst})
 			baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, hashes...)
+			instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 			svc := testService(t, Parts{
-				Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+				Instances:      instanceStore,
 				Sync:           &seasonPackSyncManager{fakeSyncManager: baseSM},
 				SeasonPackRuns: &stubSeasonPackRunStore{},
 				Settings:       defaultSettings(true, 1.0),
+				BackendPool:    fsops.NewPool(instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), removeTreeErr: tt.removeTreeErr}),
 			})
-			svc.backendPool = fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), removeTreeErr: tt.removeTreeErr})
 			withLinkAdder(svc).addErr = errors.New("add rejected")
 			previousLogger := log.Logger
 			var logs bytes.Buffer

@@ -74,13 +74,14 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 			settings := defaultSettings(true, 0.75)
 			settings.settings.SkipRecheck = tt.skipRecheck
 			settings.settings.SeasonPackSkipRepackCompare = true
+			instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 			svc := testService(t, Parts{
 				Settings:       settings,
-				Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+				Instances:      instanceStore,
 				Sync:           &seasonPackSyncManager{fakeSyncManager: sm},
 				SeasonPackRuns: store,
+				BackendPool:    fsops.NewPool(instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), reflink: tt.reflink}),
 			})
-			svc.backendPool = fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), reflink: tt.reflink})
 			settler := NewSettler(&settleFake{}, store)
 			svc.settler = settler
 			adds := withLinkAdder(svc)

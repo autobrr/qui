@@ -19,10 +19,10 @@ import (
 
 func findCrossSeedsForFiles(t *testing.T, files, onDisk qbt.TorrentFiles) (*LocalMatchesResponse, error) {
 	t.Helper()
-	return localMatchesServiceForFiles(t, files, onDisk).FindCrossSeeds(t.Context(), 1, mustParseHash(t, hlSourceHash))
+	return testService(t, localMatchesPartsForFiles(t, files, onDisk)).FindCrossSeeds(t.Context(), 1, mustParseHash(t, hlSourceHash))
 }
 
-func localMatchesServiceForFiles(t *testing.T, files, onDisk qbt.TorrentFiles) *Service {
+func localMatchesPartsForFiles(t *testing.T, files, onDisk qbt.TorrentFiles) Parts {
 	t.Helper()
 
 	sourceDir, candidateDir := writeIndependentLocalMatchFiles(t, onDisk, onDisk)
@@ -34,7 +34,7 @@ func localMatchesServiceForFiles(t *testing.T, files, onDisk qbt.TorrentFiles) *
 	}
 	candidate := *hardlinkTestCandidate(candidateDir)
 	candidate.ContentPath = candidateDir
-	return pairService(t, map[string]qbt.TorrentFiles{
+	return pairParts(map[string]qbt.TorrentFiles{
 		hlSourceHash:    files,
 		hlCandidateHash: files,
 	}, source, candidate)
@@ -117,8 +117,9 @@ func TestFindCrossSeeds_LstatError(t *testing.T) {
 		{name: "not a directory is skipped", err: syscall.ENOTDIR},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			service := localMatchesServiceForFiles(t, files, nil)
-			service.backendPool = fsops.NewPool(service.instanceStore, lstatErrorBackend{Backend: local.NewBackend(), err: tc.err})
+			parts := localMatchesPartsForFiles(t, files, nil)
+			parts.BackendPool = fsops.NewPool(parts.Instances, lstatErrorBackend{Backend: local.NewBackend(), err: tc.err})
+			service := testService(t, parts)
 
 			response, err := service.FindCrossSeeds(t.Context(), 1, mustParseHash(t, hlSourceHash))
 			if tc.wantErr {

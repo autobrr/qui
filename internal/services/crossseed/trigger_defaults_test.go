@@ -237,7 +237,7 @@ func TestRequestKeepsGazellePlacementName(t *testing.T) {
 	svc := testService(t, Parts{})
 	for indexer, want := range map[string]string{"Redacted (API)": "Gazelle (RED)", "Orpheus (API)": "Gazelle (OPS)", "Music Indexer": "Music Indexer"} {
 		req := defaultsFor(triggerSeededSearch, settings).request("", indexer)
-		category, _ := svc.determineCrossSeedCategory(t.Context(), req, nil, settings)
+		category, _ := svc.placement.determineCrossSeedCategory(t.Context(), req, nil, settings)
 		require.Equal(t, want, category, indexer)
 	}
 }
