@@ -28,7 +28,7 @@
       "ref": "main",
       "templates": ["quiExtension", "quiExtensionCrossSeed"],
       "files": {
-        "lib/api.ts": "2ed95627b34ab28dc21d1f36dfeed0524020452e"
+        "lib/api.ts": "e2786c30261c85c436215affc35ddc6ca50016c2"
       }
     }
   ]
