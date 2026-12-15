@@ -3097,6 +3097,116 @@ func TestGetAuthoritativeDomainToHashesMemoizesPerGeneration(t *testing.T) {
 		"the fresh snapshot must reflect the removal")
 }
 
+func TestTrackerDomainsForFilterMemoizesPerGeneration(t *testing.T) {
+	t.Parallel()
+
+	sm := NewSyncManager(nil, nil)
+	require.Nil(t, sm.trackerDomainsForFilter(1))
+
+	sm.setValidatedTrackerMapping(1, &ValidatedTrackerMapping{
+		HashToDomains:  map[string]map[string]struct{}{"h1": {"tracker.example.invalid": {}}},
+		DomainToHashes: map[string]map[string]struct{}{"tracker.example.invalid": {"h1": {}}},
+	})
+
+	first := sm.trackerDomainsForFilter(1)
+	require.Equal(t, []string{"tracker.example.invalid"}, first["h1"])
+
+	second := sm.trackerDomainsForFilter(1)
+	require.Equal(t, reflect.ValueOf(first).Pointer(), reflect.ValueOf(second).Pointer(),
+		"the same generation must share one filter snapshot instead of rebuilding")
+
+	sm.updateTrackerMappingForEdit(1, "h1", "tracker.example.invalid", "other.example.invalid")
+	third := sm.trackerDomainsForFilter(1)
+	require.NotEqual(t, reflect.ValueOf(first).Pointer(), reflect.ValueOf(third).Pointer(),
+		"a mapping write must invalidate the cached filter snapshot")
+	require.Equal(t, []string{"tracker.example.invalid"}, first["h1"],
+		"the old snapshot must stay unchanged after edits")
+	require.Equal(t, []string{"other.example.invalid"}, third["h1"])
+}
+
+func TestSnapshotSharedContentPathsMatchesDirectStats(t *testing.T) {
+	t.Parallel()
+
+	torrents := make([]qbt.Torrent, 0, 80)
+	for i := range 80 {
+		hash := fmt.Sprintf("%040x", i+1)
+		path := fmt.Sprintf("/data/unique/%d", i)
+		size := int64(1000 + i*10)
+		state := qbt.TorrentStateUploading
+		if i%3 == 0 {
+			state = qbt.TorrentStatePausedUp
+		}
+		switch {
+		case i < 6:
+			path = fmt.Sprintf("/data/shared/%d", i/2)
+			size = int64(5000 + (i%2)*1000)
+		case i == 6 || i == 7:
+			path = ""
+			size = int64(300 + i)
+		}
+		torrents = append(torrents, qbt.Torrent{
+			Hash:        hash,
+			Name:        fmt.Sprintf("Item.%d", i),
+			ContentPath: path,
+			Size:        size,
+			State:       state,
+			Category:    fmt.Sprintf("cat%d", i%2),
+		})
+	}
+
+	client := newListTestClient(t, 1, torrents, func(int) []qbt.TorrentTracker { return nil })
+	sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
+	snap := client.SyncOwner().Snapshot()
+	shared := client.sharedContentPaths(snap)
+	require.NotNil(t, shared)
+	require.Equal(t, 4, shared.numGroups)
+
+	all := snap.Torrents()
+	oneFromEachShared := make([]*qbt.Torrent, 0, 10)
+	seenPath := make(map[string]bool)
+	for _, tr := range all {
+		if !seenPath[tr.ContentPath] {
+			seenPath[tr.ContentPath] = true
+			oneFromEachShared = append(oneFromEachShared, tr)
+		}
+	}
+
+	groups := NewCopyGroups(
+		map[int]map[string]uint64{1: {all[0].Hash: 1, all[10].Hash: 1}},
+		nil,
+		[]int{1},
+	)
+
+	subsets := []struct {
+		name string
+		rows []*qbt.Torrent
+	}{
+		{"empty", nil},
+		{"single", all[:1]},
+		{"small_mixed", all[:10]},
+		{"one_per_shared_path", oneFromEachShared},
+		{"large_subset", all[:70]},
+		{"full", all},
+	}
+
+	for _, tc := range subsets {
+		want := sm.calculateStats(tc.rows, nil)
+		got := sm.calculateStatsWithSharedPaths(tc.rows, nil, shared)
+		require.Equal(t, want, got, "subset %s without unique sizes", tc.name)
+
+		wantUnique := sm.calculateStats(tc.rows, groups.uniqueSizes(1))
+		gotUnique := sm.calculateStatsWithSharedPaths(tc.rows, groups.uniqueSizes(1), shared)
+		require.Equal(t, wantUnique, gotUnique, "subset %s with unique sizes", tc.name)
+	}
+
+	negTorrents := []qbt.Torrent{
+		{Hash: fmt.Sprintf("%040x", 1), ContentPath: "", Size: -1, State: qbt.TorrentStateMetaDl},
+		{Hash: fmt.Sprintf("%040x", 2), ContentPath: "", Size: 100, State: qbt.TorrentStateUploading},
+	}
+	negClient := newListTestClient(t, 2, negTorrents, func(int) []qbt.TorrentTracker { return nil })
+	require.Nil(t, negClient.sharedContentPaths(negClient.SyncOwner().Snapshot()), "negative size must disable shared-set shortcut")
+}
+
 const (
 	libraryHybridV1 = "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11"
 	libraryHybridV2 = "bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22"

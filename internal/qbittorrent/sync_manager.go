@@ -310,7 +310,7 @@ func newTrackerHealthSnapshot(byHash map[string]TrackerHealth, unregisteredBy ma
 }
 
 func (s *TrackerHealthSnapshot) Health(hash string) TrackerHealth {
-	if s == nil {
+	if s == nil || len(s.byHash) == 0 {
 		return ""
 	}
 	return s.byHash[hash]
@@ -336,6 +336,9 @@ type ValidatedTrackerMapping struct {
 
 	domainSnapshot    map[string]map[string]struct{}
 	domainSnapshotGen uint64
+
+	filterSnapshot    map[string][]string
+	filterSnapshotGen uint64
 }
 
 type TrackerCustomizationLister interface {
@@ -766,9 +769,32 @@ func (sm *SyncManager) clearTrackerHealthAndRefetch(ctx context.Context, instanc
 
 func (sm *SyncManager) trackerDomainsForFilter(instanceID int) map[string][]string {
 	sm.validatedTrackerMu.RLock()
-	defer sm.validatedTrackerMu.RUnlock()
+	original := sm.validatedTrackerMapping[instanceID]
+	gen := sm.trackerMappingGen.Load()
+	if original != nil && original.filterSnapshot != nil && original.filterSnapshotGen == gen {
+		snapshot := original.filterSnapshot
+		sm.validatedTrackerMu.RUnlock()
+		return snapshot
+	}
+	sm.validatedTrackerMu.RUnlock()
 
-	return sm.validatedTrackerMapping[instanceID].filterDomains()
+	sm.validatedTrackerMu.Lock()
+	defer sm.validatedTrackerMu.Unlock()
+
+	original = sm.validatedTrackerMapping[instanceID]
+	if original == nil {
+		return nil
+	}
+
+	gen = sm.trackerMappingGen.Load()
+	if original.filterSnapshot != nil && original.filterSnapshotGen == gen {
+		return original.filterSnapshot
+	}
+
+	byHash := original.filterDomains()
+	original.filterSnapshot = byHash
+	original.filterSnapshotGen = gen
+	return byHash
 }
 
 func (m *ValidatedTrackerMapping) filterDomains() map[string][]string {
@@ -1384,16 +1410,6 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 		filteredTorrents = searchTorrents(filteredTorrents, view.Search)
 	}
 
-	if view.Sort != "" && !view.NoRows {
-		sm.sortTorrents(filteredTorrents, view.Sort, view.Order == "desc", trackerHealthSupported, cachedHealth)
-	}
-
-	var unique *uniqueSizes
-	if view.UniqueSize {
-		unique = sm.copyGroups.Load().uniqueSizes(instanceID)
-	}
-	stats := sm.calculateStats(filteredTorrents, unique)
-
 	totalTorrents := len(filteredTorrents)
 	start := min(max(view.Offset, 0), totalTorrents)
 
@@ -1402,7 +1418,28 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 		end = min(start+view.Limit, totalTorrents)
 	}
 
-	paginatedTorrents := filteredTorrents[start:end]
+	var paginatedTorrents []*qbt.Torrent
+	if !view.NoRows {
+		if view.Sort != "" {
+			paginatedTorrents = sm.sortPageTorrents(filteredTorrents, view.Sort, view.Order == "desc", trackerHealthSupported, cachedHealth, view.CopyGroups, view.Limit, start, end)
+		} else {
+			paginatedTorrents = filteredTorrents[start:end]
+		}
+	}
+
+	var unique *uniqueSizes
+	if view.UniqueSize {
+		unique = sm.copyGroups.Load().uniqueSizes(instanceID)
+	}
+	var shared *snapshotSharedPaths
+	if syncSnapshot != nil && len(filteredTorrents) > 1 {
+		if len(filteredTorrents) >= 64 {
+			shared = client.sharedContentPaths(syncSnapshot)
+		} else {
+			shared = client.cachedSharedContentPaths(syncSnapshot)
+		}
+	}
+	stats := sm.calculateStatsWithSharedPaths(filteredTorrents, unique, shared)
 
 	hasMore := view.Limit > 0 && end < totalTorrents
 	if view.NoRows {
@@ -3615,29 +3652,6 @@ func resolveUseSubcategories(supports bool, alwaysEnabled bool, mainData *qbt.Ma
 	return false
 }
 
-var torrentStateSortOrder = map[qbt.TorrentState]int{
-	qbt.TorrentStateDownloading:        20,
-	qbt.TorrentStateMetaDl:             21,
-	qbt.TorrentStateForcedDl:           22,
-	qbt.TorrentStateAllocating:         23,
-	qbt.TorrentStateCheckingDl:         24,
-	qbt.TorrentStateQueuedDl:           25,
-	qbt.TorrentStateStalledDl:          30,
-	qbt.TorrentStateUploading:          40,
-	qbt.TorrentStateForcedUp:           41,
-	qbt.TorrentStateStoppedDl:          42,
-	qbt.TorrentStateStoppedUp:          43,
-	qbt.TorrentStateQueuedUp:           44,
-	qbt.TorrentStateStalledUp:          45,
-	qbt.TorrentStatePausedDl:           50,
-	qbt.TorrentStatePausedUp:           51,
-	qbt.TorrentStateCheckingUp:         60,
-	qbt.TorrentStateCheckingResumeData: 61,
-	qbt.TorrentStateMoving:             70,
-	qbt.TorrentStateError:              80,
-	qbt.TorrentStateMissingFiles:       81,
-}
-
 var actionSuccessCategories = map[string]string{
 	"resume":       "active",
 	"force_resume": "active",
@@ -3678,15 +3692,57 @@ func (sm *SyncManager) shouldClearOptimisticUpdate(currentState qbt.TorrentState
 }
 
 func stateSortPriority(state qbt.TorrentState) int {
-	if priority, ok := torrentStateSortOrder[state]; ok {
-		return priority
+	switch state {
+	case qbt.TorrentStateDownloading:
+		return 20
+	case qbt.TorrentStateMetaDl:
+		return 21
+	case qbt.TorrentStateForcedDl:
+		return 22
+	case qbt.TorrentStateAllocating:
+		return 23
+	case qbt.TorrentStateCheckingDl:
+		return 24
+	case qbt.TorrentStateQueuedDl:
+		return 25
+	case qbt.TorrentStateStalledDl:
+		return 30
+	case qbt.TorrentStateUploading:
+		return 40
+	case qbt.TorrentStateForcedUp:
+		return 41
+	case qbt.TorrentStateStoppedDl:
+		return 42
+	case qbt.TorrentStateStoppedUp:
+		return 43
+	case qbt.TorrentStateQueuedUp:
+		return 44
+	case qbt.TorrentStateStalledUp:
+		return 45
+	case qbt.TorrentStatePausedDl:
+		return 50
+	case qbt.TorrentStatePausedUp:
+		return 51
+	case qbt.TorrentStateCheckingUp:
+		return 60
+	case qbt.TorrentStateCheckingResumeData:
+		return 61
+	case qbt.TorrentStateMoving:
+		return 70
+	case qbt.TorrentStateError:
+		return 80
+	case qbt.TorrentStateMissingFiles:
+		return 81
+	default:
+		return 1000
 	}
-
-	return 1000
 }
 
 func findSharedContentPaths(torrents []*qbt.Torrent) []bool {
 	shared := make([]bool, len(torrents))
+	if len(torrents) <= 1 {
+		return shared
+	}
 	firstAt := make(map[string]int, len(torrents))
 	for i := range torrents {
 		if first, seen := firstAt[torrents[i].ContentPath]; seen {
@@ -3778,16 +3834,99 @@ func (t *trackerDomainStats) totals() TrackerTransferStats {
 }
 
 func (sm *SyncManager) calculateStats(torrents []*qbt.Torrent, unique *uniqueSizes) *TorrentStats {
+	return sm.calculateStatsWithSharedPaths(torrents, unique, nil)
+}
+
+func applyTorrentStateStats(stats *TorrentStats, torrent *qbt.Torrent) bool {
+	switch torrent.State {
+	case qbt.TorrentStateDownloading, qbt.TorrentStateForcedDl:
+		stats.Downloading++
+		stats.TotalRemainingSize += torrent.AmountLeft
+	case qbt.TorrentStateUploading, qbt.TorrentStateForcedUp:
+		stats.Seeding++
+		return true
+	case qbt.TorrentStatePausedDl, qbt.TorrentStatePausedUp, qbt.TorrentStateStoppedDl, qbt.TorrentStateStoppedUp:
+		stats.Paused++
+	case qbt.TorrentStateError, qbt.TorrentStateMissingFiles:
+		stats.Error++
+	case qbt.TorrentStateCheckingDl, qbt.TorrentStateCheckingUp, qbt.TorrentStateCheckingResumeData:
+		stats.Checking++
+	default:
+	}
+	return false
+}
+
+func calculateStatsWithGroups(torrents []*qbt.Torrent, unique *uniqueSizes, shared *snapshotSharedPaths) *TorrentStats {
+	stats := &TorrentStats{Total: len(torrents)}
+	totalGroupMax := make([]int64, shared.numGroups)
+	seedingGroupMax := make([]int64, shared.numGroups)
+
+	for _, torrent := range torrents {
+		stats.TotalDownloadSpeed += int(torrent.DlSpeed)
+		stats.TotalUploadSpeed += int(torrent.UpSpeed)
+		stats.TotalDownloadData += torrent.DownloadedSession
+		stats.TotalUploadData += torrent.UploadedSession
+
+		group := shared.byTorrent[torrent]
+		if group > 0 {
+			idx := group - 1
+			if torrent.Size > totalGroupMax[idx] {
+				totalGroupMax[idx] = torrent.Size
+			}
+		} else {
+			stats.TotalSize += torrent.Size
+		}
+
+		seeding := applyTorrentStateStats(stats, torrent)
+		if seeding {
+			if group > 0 {
+				idx := group - 1
+				if torrent.Size > seedingGroupMax[idx] {
+					seedingGroupMax[idx] = torrent.Size
+				}
+			} else {
+				stats.TotalSeedingSize += torrent.Size
+			}
+		}
+		unique.add(torrent, group > 0, seeding)
+	}
+
+	for _, size := range totalGroupMax {
+		stats.TotalSize += size
+	}
+	for _, size := range seedingGroupMax {
+		stats.TotalSeedingSize += size
+	}
+	if unique != nil {
+		total, seeding := unique.totals()
+		stats.UniqueSize, stats.UniqueSeedingSize = new(total), new(seeding)
+	}
+	return stats
+}
+
+func (sm *SyncManager) calculateStatsWithSharedPaths(torrents []*qbt.Torrent, unique *uniqueSizes, shared *snapshotSharedPaths) *TorrentStats {
+	if shared != nil && len(torrents) > 1 && shared.numGroups > 0 && shared.numGroups <= len(torrents) {
+		return calculateStatsWithGroups(torrents, unique, shared)
+	}
+
 	stats := &TorrentStats{
 		Total: len(torrents),
 	}
 
 	var totalSize, seedingSize dedupedSize
-	sharedContentPaths := findSharedContentPaths(torrents)
+	var sharedContentPaths []bool
+	useSharedMap := shared != nil && len(torrents) > 1 && shared.numGroups > 0
+	if shared == nil && len(torrents) > 1 {
+		sharedContentPaths = findSharedContentPaths(torrents)
+	}
 
-	for i := range torrents {
-		torrent := torrents[i]
-		sharedPath := sharedContentPaths[i]
+	for i, torrent := range torrents {
+		sharedPath := false
+		if useSharedMap {
+			sharedPath = shared.byTorrent[torrent] > 0
+		} else if sharedContentPaths != nil {
+			sharedPath = sharedContentPaths[i]
+		}
 
 		stats.TotalDownloadSpeed += int(torrent.DlSpeed)
 		stats.TotalUploadSpeed += int(torrent.UpSpeed)
@@ -3795,28 +3934,9 @@ func (sm *SyncManager) calculateStats(torrents []*qbt.Torrent, unique *uniqueSiz
 		stats.TotalUploadData += torrent.UploadedSession
 
 		totalSize.add(torrent, sharedPath)
-
-		seeding := false
-		switch torrent.State {
-		case qbt.TorrentStateDownloading:
-			stats.Downloading++
-			stats.TotalRemainingSize += torrent.AmountLeft
-		case qbt.TorrentStateForcedDl:
-			stats.Downloading++
-			stats.TotalRemainingSize += torrent.AmountLeft
-		case qbt.TorrentStateStalledDl, qbt.TorrentStateMetaDl, qbt.TorrentStateQueuedDl, qbt.TorrentStateAllocating:
-		case qbt.TorrentStateUploading, qbt.TorrentStateForcedUp:
-			stats.Seeding++
-			seeding = true
+		seeding := applyTorrentStateStats(stats, torrent)
+		if seeding {
 			seedingSize.add(torrent, sharedPath)
-		case qbt.TorrentStateStalledUp, qbt.TorrentStateQueuedUp:
-		case qbt.TorrentStatePausedDl, qbt.TorrentStatePausedUp, qbt.TorrentStateStoppedDl, qbt.TorrentStateStoppedUp:
-			stats.Paused++
-		case qbt.TorrentStateError, qbt.TorrentStateMissingFiles:
-			stats.Error++
-		case qbt.TorrentStateCheckingDl, qbt.TorrentStateCheckingUp, qbt.TorrentStateCheckingResumeData:
-			stats.Checking++
-		default:
 		}
 		unique.add(torrent, sharedPath, seeding)
 	}
