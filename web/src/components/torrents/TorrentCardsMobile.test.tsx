@@ -295,6 +295,20 @@ beforeEach(() => {
   picks.length = 0
 })
 
+describe("TorrentCardsMobile Add torrent dialog", () => {
+  it("opens again on the tab that it showed when it closed", async () => {
+    const view = renderCards(flatRows(1), { addTorrentModalOpen: true, onAddTorrentModalChange: vi.fn() })
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: /addTorrentDialog\.url/ }))
+    await waitFor(() => expect(screen.getByRole("tab", { name: /addTorrentDialog\.url/ }).getAttribute("aria-selected")).toBe("true"))
+
+    view.rerender(<TorrentCardsMobile instanceId={1} addTorrentModalOpen={false} onAddTorrentModalChange={vi.fn()} filters={makeFilters()} />)
+    await waitFor(() => expect(screen.queryByRole("tab", { name: /addTorrentDialog\.url/ })).toBeNull())
+    view.rerender(<TorrentCardsMobile instanceId={1} addTorrentModalOpen onAddTorrentModalChange={vi.fn()} filters={makeFilters()} />)
+
+    expect((await screen.findByRole("tab", { name: /addTorrentDialog\.url/ })).getAttribute("aria-selected")).toBe("true")
+  })
+})
+
 describe("TorrentCardsMobile Group copies switch", () => {
   it("holds the switch in the sort menu and asks for groups while it is on", async () => {
     const view = renderCards(flatRows(3))

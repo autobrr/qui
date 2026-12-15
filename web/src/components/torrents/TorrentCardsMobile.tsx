@@ -1476,7 +1476,7 @@ export function TorrentCardsMobile({
 
       <DisplayProfileSheet open={showProfileSheet} onOpenChange={setShowProfileSheet} returnFocusRef={sortButtonRef} />
 
-      {instanceId > 0 && addTorrentModalOpen !== false && (
+      {instanceId > 0 && (
         <AddTorrentDialog
           instanceId={instanceId}
           open={addTorrentModalOpen}

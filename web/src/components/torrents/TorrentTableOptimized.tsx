@@ -997,7 +997,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                 return container ? createPortal(actions, container) : actions
               })()}
 
-              {instanceId > 0 && (addTorrentModalOpen !== false || dropPayload !== null) && (
+              {instanceId > 0 && (
                 <AddTorrentDialog
                   instanceId={instanceId}
                   open={addTorrentModalOpen}
