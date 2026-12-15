@@ -33,17 +33,6 @@ import (
 	"github.com/autobrr/qui/pkg/releases"
 )
 
-var videoExtensions = map[string]struct{}{
-	".mkv":  {},
-	".mp4":  {},
-	".avi":  {},
-	".ts":   {},
-	".m2ts": {},
-	".wmv":  {},
-	".flv":  {},
-	".mov":  {},
-}
-
 var errLayoutMismatch = errors.New("layout_mismatch")
 
 var errUnsafePieceBoundary = fmt.Errorf("%w: unsafe piece boundary with pending files", errLayoutMismatch)
@@ -150,6 +139,8 @@ type seasonPackPrep struct {
 
 const seasonPackNoEligibleInstances = "no instances with hardlink/reflink mode and filesystem write access (Local Filesystem Access, or SSH access, in instance settings)"
 
+const seasonPackUnconfirmed = "files do not confirm a season pack"
+
 const seasonPackNoEpisodeFiles = "no playable episode files found in torrent"
 
 func (s *Service) prepareSeasonPackLocally(ctx context.Context, torrentName, torrentData string, instanceIDs []int, autonomous, needsTorrent bool) (*seasonPackPrep, string, string, error) {
@@ -171,14 +162,16 @@ func (s *Service) prepareSeasonPackLocally(ctx context.Context, torrentName, tor
 		return nil, "invalid_payload", "torrentName is required", nil
 	}
 
-	prep := s.newSeasonPackPrep(torrentName, settings)
-	if prep == nil {
+	prep := newSeasonPackPrep(torrentName, s.matcher().parseSeasonPackName(torrentName), settings)
+	var problem string
+	if prep != nil && needsTorrent {
+		problem = s.readSeasonPackTorrent(prep, torrentData)
+	}
+	if prep == nil || problem == seasonPackUnconfirmed || !needsTorrent && releases.SeasonNeedsFiles(prep.packRelease) {
 		return nil, "not_season_pack", fmt.Sprintf("release %q is not a season pack", torrentName), nil
 	}
-	if needsTorrent {
-		if message := s.readSeasonPackTorrent(prep, torrentData); message != "" {
-			return nil, "invalid_torrent", message, nil
-		}
+	if problem != "" {
+		return nil, "invalid_torrent", problem, nil
 	}
 
 	instances, resolveErr := s.resolveInstances(ctx, instanceIDs)
@@ -193,8 +186,7 @@ func (s *Service) prepareSeasonPackLocally(ctx context.Context, torrentName, tor
 	return prep, "", "", nil
 }
 
-func (s *Service) newSeasonPackPrep(name string, settings *models.CrossSeedAutomationSettings) *seasonPackPrep {
-	packRelease := s.matcher().parseSeasonPackName(name)
+func newSeasonPackPrep(name string, packRelease *rls.Release, settings *models.CrossSeedAutomationSettings) *seasonPackPrep {
 	if !isTVSeasonPack(packRelease) {
 		return nil
 	}
@@ -221,6 +213,9 @@ func (s *Service) readSeasonPackTorrent(prep *seasonPackPrep, torrentData string
 	meta, err := ParseTorrentMetadataWithInfo(torrentBytes)
 	if err != nil {
 		return "failed to parse torrent metadata"
+	}
+	if releases.SeasonNeedsFiles(prep.packRelease) && !isTVSeasonPack(s.readSeason(prep.packName, meta.Files).seasonPack()) {
+		return seasonPackUnconfirmed
 	}
 	prep.torrentBytes, prep.meta = torrentBytes, meta
 	prep.packEpisodes = s.matcher().extractPackEpisodes(meta.Files, prep.packRelease)
@@ -758,7 +753,7 @@ func (m matcher) parseSeasonPackEpisodePayload(
 	torrentRelease *rls.Release,
 ) (release *rls.Release, seasonlessOrigin, ok bool) {
 	ext := strings.ToLower(path.Ext(fileName))
-	if _, known := videoExtensions[ext]; !known {
+	if !releases.IsVideoExtension(ext) {
 		return nil, false, false
 	}
 	if shouldIgnoreFile(fileName, m.normalizer()) {
@@ -801,11 +796,21 @@ type packEpisodeOrigin struct {
 }
 
 func seasonlessFilesPerSeason(pack *rls.Release, lowestEpisode int) bool {
-	return pack != nil && cmp.Or(pack.Series, inferredSeasonNumeral(pack)) >= 2 && lowestEpisode <= 1
+	return pack != nil && releases.SeasonlessFilesPerSeason(cmp.Or(pack.Series, inferredSeasonNumeral(pack)), lowestEpisode)
+}
+
+func (read namedRelease) seasonPack() *rls.Release {
+	if read.unresolvedSeason() {
+		return nil
+	}
+	return withInferredSeason(read.release)
 }
 
 func (m matcher) parseSeasonPackName(name string) *rls.Release {
-	release := m.parseReleaseName(name)
+	return withInferredSeason(m.parseReleaseName(name))
+}
+
+func withInferredSeason(release *rls.Release) *rls.Release {
 	season := inferredSeasonNumeral(release)
 	if season == 0 {
 		return release
@@ -1348,7 +1353,7 @@ func (m matcher) resolveSeasonPackLocalFileCandidate(
 
 	for i := range files {
 		file := &files[i]
-		if _, playable := videoExtensions[strings.ToLower(path.Ext(file.Name))]; playable && !shouldIgnoreFile(file.Name, m.normalizer()) {
+		if releases.IsVideoExtension(strings.ToLower(path.Ext(file.Name))) && !shouldIgnoreFile(file.Name, m.normalizer()) {
 			playableCount++
 		}
 		parsed, _, ok := m.parseSeasonPackEpisodePayload(file.Name, episode.release)

@@ -14,6 +14,7 @@ import (
 	"github.com/autobrr/rls"
 
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/releases"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
@@ -93,7 +94,7 @@ func nameNeedsFiles(release *rls.Release) bool {
 	}
 	seasonFolder := release.Title == "" && release.Series > 0
 	seasonlessBatch := release.Type == rls.Movie && release.Series == 0 && release.Year == 0
-	return seasonFolder || seasonlessBatch
+	return seasonFolder || seasonlessBatch || releases.SeasonNeedsFiles(release)
 }
 
 func viewTorrents(views []qbittorrent.CrossInstanceTorrentView) iter.Seq[*qbt.Torrent] {
@@ -125,8 +126,44 @@ type readPolicy struct {
 	replaySearch bool
 }
 
-func (s *sourceReader) readRelease(name string, files qbt.TorrentFiles, policy readPolicy) (namedRelease, ContentTypeInfo) {
+func (s *sourceReader) readSeason(name string, files qbt.TorrentFiles) namedRelease {
 	read := s.matcher().readName(name)
+	if releases.SeasonNeedsFiles(read.release) {
+		season := s.releaseCache.ResolveSeason(read.release, qbittorrent.FileNames(files))
+		read.season = &season
+		if season.Release != nil {
+			read.release = season.Release
+		}
+	}
+	return read
+}
+
+func (read namedRelease) unresolvedSeason() bool {
+	if read.season != nil {
+		return read.season.Release == nil
+	}
+	return releases.SeasonNeedsFiles(read.release)
+}
+
+func (read namedRelease) withMovieTitle(other *rls.Release) namedRelease {
+	if read.season == nil && isYearBearingMovieRelease(other) && read.release != nil && read.release.Year == other.Year && releases.SeasonNeedsFiles(read.release) {
+		movie := releases.SeasonAsTitle(read.release)
+		if stringutils.NormalizeForMatching(movie.Title) == stringutils.NormalizeForMatching(other.Title) {
+			read.release = movie
+		}
+	}
+	return read
+}
+
+func (s *sourceReader) readRelease(name string, files qbt.TorrentFiles, policy readPolicy) (namedRelease, ContentTypeInfo) {
+	read := s.readSeason(name, files)
+	if read.season != nil {
+		content := DetermineContentTypeWithFiles(read.release, files)
+		if policy.mapContent != nil {
+			content = policy.mapContent(content)
+		}
+		return read, content
+	}
 	read.release = s.seasonFolderRelease(read.release, files)
 	parsed := read.release
 	if policy.applyTarget && isTVRelease(parsed) && !policy.replaySearch {
@@ -195,6 +232,9 @@ func (m matcher) readName(name string) namedRelease {
 func (m matcher) titleKeys(read namedRelease) []string {
 	var buf [8]string
 	titles := append(m.appendReleaseTitles(buf[:0], read.release, read.rawName), numeralFreeTitle(read.release))
+	if read.unresolvedSeason() {
+		titles = append(titles, releases.SeasonAsTitle(read.release).Title)
+	}
 	keys := make([]string, 0, len(titles))
 	for _, title := range titles {
 		if title == "" {

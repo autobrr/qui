@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"context"
+	"encoding/base64"
 	"os"
 	"slices"
 	"testing"
@@ -168,6 +169,27 @@ func TestWebhookApplyAssemblesNothingWhileADirectMatchIsStillDownloading(t *test
 			})
 		}
 	}
+}
+
+func TestNamelessWebhookAssemblesAPackWithASeasonWordBeforeTheYear(t *testing.T) {
+	const name = "Amber.Quay.Season.1.2008.1080p.WEB.x264-GRP9"
+	episodes := packTorrents('1', packShowEpisode, 1, 2)
+	data := createTestTorrent(t, name, []string{episodes[0].Name + ".mkv", episodes[1].Name + ".mkv"}, 262144)
+	meta, err := ParseTorrentMetadataWithInfo(data)
+	require.NoError(t, err)
+	for i := range episodes {
+		episodes[i].Size = meta.Files[i].Size
+		episodes[i].TotalSize = meta.Files[i].Size
+	}
+	root := t.TempDir()
+	rig := newPackRig(t, root, packLibraryOnDisk(t, root, episodes))
+	held := rig.applying(rig.held())
+	require.NoError(t, os.MkdirAll(rig.links, 0o755))
+
+	resp, err := held.AutobrrApply(t.Context(), &AutobrrApplyRequest{TorrentData: base64.StdEncoding.EncodeToString(data)})
+	require.NoError(t, err)
+	require.True(t, resp.Success, "%+v", resp.Results)
+	require.Len(t, rig.takeLinked(t), len(episodes))
 }
 
 func TestSeasonPackAppliesGiveOnePackOneTurn(t *testing.T) {

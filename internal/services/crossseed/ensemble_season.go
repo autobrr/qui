@@ -79,9 +79,9 @@ type ensembleGroup struct {
 	addedOn      int64
 }
 
-func (s *Service) buildEnsembleSeasonCandidates(instanceID int, torrents, packSource []*qbt.Torrent, copyAddedOn map[string]int64) []*qbt.Torrent {
-	packs := s.seededSeasonPacks(packSource)
+func (s *Service) buildEnsembleSeasonCandidates(ctx context.Context, instanceID int, torrents, packSource []*qbt.Torrent, copyAddedOn map[string]int64) []*qbt.Torrent {
 	groups := s.ensembleEpisodeGroups(instanceID, torrents, copyAddedOn)
+	packs := s.seededSeasonPacks(ctx, instanceID, packSource, groups)
 
 	virtual := make([]*qbt.Torrent, 0, len(groups))
 	for key, group := range groups {
@@ -109,7 +109,8 @@ func (s *Service) buildEnsembleSeasonCandidates(instanceID int, torrents, packSo
 	return virtual
 }
 
-func (s *Service) seededSeasonPacks(packSource []*qbt.Torrent) map[ensembleGroupKey]struct{} {
+func (s *Service) seededSeasonPacks(ctx context.Context, instanceID int, packSource []*qbt.Torrent, groups map[ensembleGroupKey]*ensembleGroup) map[ensembleGroupKey]struct{} {
+	var ambiguous []*qbt.Torrent
 	packs := make(map[ensembleGroupKey]struct{})
 	for _, pack := range packSource {
 		release := s.releaseCache.Parse(pack.Name)
@@ -123,11 +124,39 @@ func (s *Service) seededSeasonPacks(packSource []*qbt.Torrent) map[ensembleGroup
 			normalizedTitle: s.stringNormalizer.Normalize(release.Title),
 			season:          release.Series,
 		}
-		if key.normalizedTitle != "" {
+		if group := groups[key]; group == nil || len(group.episodes) < ensembleMinEpisodes {
+			continue
+		}
+		if releases.SeasonNeedsFiles(release) {
+			ambiguous = append(ambiguous, pack)
+			continue
+		}
+		packs[key] = struct{}{}
+	}
+	if len(ambiguous) == 0 {
+		return packs
+	}
+	reads := s.readLocalTorrents(ctx, instanceID, slices.Values(ambiguous))
+	for _, pack := range ambiguous {
+		read := reads.read(s.matcher(), instanceID, pack)
+		if read.season == nil || !read.season.ConfirmedPack() {
+			continue
+		}
+		key := ensembleGroupKey{normalizedTitle: s.stringNormalizer.Normalize(read.release.Title), season: read.release.Series}
+		if group := groups[key]; group != nil && group.coveredBy(read.season) {
 			packs[key] = struct{}{}
 		}
 	}
 	return packs
+}
+
+func (g *ensembleGroup) coveredBy(episodes *releases.SeasonRead) bool {
+	for ep := range g.episodes {
+		if !episodes.Contains(ep) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Service) ensembleEpisodeGroups(instanceID int, torrents []*qbt.Torrent, copyAddedOn map[string]int64) map[ensembleGroupKey]*ensembleGroup {
@@ -348,11 +377,11 @@ func ensembleHoldReason(forGood, blocked bool) string {
 }
 
 func (s *Service) ensemblePackAdmissible(title string, key ensembleGroupKey) bool {
-	candidate := s.releaseCache.Parse(title)
-	return isTVSeasonPack(candidate) &&
+	candidate := s.matcher().readName(title)
+	return isTVSeasonPack(candidate.release) && !candidate.unresolvedSeason() &&
 		!isSeasonRangePack(title) &&
-		s.stringNormalizer.Normalize(candidate.Title) == key.normalizedTitle &&
-		(key.season == 0 || candidate.Series == key.season)
+		s.stringNormalizer.Normalize(candidate.release.Title) == key.normalizedTitle &&
+		(key.season == 0 || candidate.release.Series == key.season)
 }
 
 func (s *Service) recordEnsembleOutcome(ctx context.Context, state *searchRunState, torrent *qbt.Torrent, processedAt time.Time, reason runresult.Reason, detail string) {

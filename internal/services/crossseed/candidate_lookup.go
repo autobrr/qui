@@ -54,7 +54,7 @@ func (s *candidateLookup) find(ctx context.Context, req *FindCandidatesRequest, 
 	packTitles := m.appendNormalizedReleaseTitles(nil, seasonedTarget, targetSide.rawName)
 	packAliasTitles := slices.Concat(searchDecision.SourceTitles, searchDecision.CandidateTitles)
 	var packSettings *models.CrossSeedAutomationSettings
-	if isTVSeasonPack(seasonedTarget) {
+	if isTVSeasonPack(seasonedTarget) && !seasonedSide.unresolvedSeason() {
 		var err error
 		if packSettings, err = s.savedAutomationSettings(ctx); err != nil {
 			log.Warn().Err(err).Str("targetTitle", req.TorrentName).Msg("[CROSSSEED] Season pack usable episodes not counted")
@@ -209,9 +209,10 @@ func (s *candidateLookup) find(ctx context.Context, req *FindCandidatesRequest, 
 				continue
 			}
 
-			candidateRead := s.matcher().readName(torrent.Name)
-			candidateRelease := withTitleNumeralSeason(candidateRead.release, seasonedTarget)
-			matchType := m.getMatchTypeFromTitle(seasonedTarget, candidateRelease, candidateFiles)
+			candidateRead := s.readSeason(torrent.Name, candidateFiles)
+			target := seasonedSide.withMovieTitle(candidateRead.release)
+			candidateRelease := withTitleNumeralSeason(candidateRead.release, target.release)
+			matchType := m.getMatchTypeFromTitle(target.release, candidateRelease, candidateFiles)
 			if matchType == "" && hashKey == structureRelaxedHash {
 				matchType = "size"
 			}
