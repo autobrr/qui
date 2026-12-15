@@ -4,6 +4,7 @@
 package releases
 
 import (
+	"math"
 	"path"
 	"slices"
 	"strings"
@@ -15,11 +16,12 @@ import (
 
 type SeasonRead struct {
 	Release  *rls.Release
+	Absolute bool
 	episodes []int
 }
 
 func (r SeasonRead) ConfirmedPack() bool {
-	return len(r.episodes) > 0
+	return r.Absolute || len(r.episodes) > 0
 }
 
 func (r SeasonRead) Contains(number int) bool {
@@ -61,11 +63,17 @@ func writtenSeason(tag rls.Tag) bool {
 	return len(text) > len("season") && strings.EqualFold(text[:len("season")], "season")
 }
 
+func SeasonlessFilesPerSeason(season, lowestEpisode int) bool {
+	return season >= 2 && lowestEpisode == 1
+}
+
 func (p *Parser) ResolveSeason(r *rls.Release, names []string) SeasonRead {
 	if !SeasonNeedsFiles(r) {
 		return SeasonRead{Release: r}
 	}
 	var episodes []int
+	lowestSeasonless := math.MaxInt
+	explicitSeason := false
 	videos := 0
 	feature := false
 	for _, name := range names {
@@ -80,26 +88,40 @@ func (p *Parser) ResolveSeason(r *rls.Release, names []string) SeasonRead {
 			feature = true
 			continue
 		}
-		if file.Series != r.Series || file.Title != "" && stringutils.NormalizeForMatching(file.Title) != stringutils.NormalizeForMatching(r.Title) {
+		if file.Title != "" && stringutils.NormalizeForMatching(file.Title) != stringutils.NormalizeForMatching(r.Title) {
+			return SeasonRead{}
+		}
+		hasSeason := file.HasSeason()
+		if hasSeason && file.Series != r.Series {
 			return SeasonRead{}
 		}
 		for _, pair := range file.SeriesEpisodes() {
-			if pair[0] != r.Series {
+			switch {
+			case !hasSeason:
+				lowestSeasonless = min(lowestSeasonless, pair[1])
+			case pair[0] != r.Series:
 				return SeasonRead{}
+			default:
+				explicitSeason = true
 			}
 			episodes = append(episodes, pair[1])
 		}
 	}
 	slices.Sort(episodes)
 	episodes = slices.Compact(episodes)
-	switch {
-	case videos == 1 && feature:
+	if videos == 1 && feature {
 		return SeasonRead{Release: SeasonAsTitle(r)}
-	case !feature && videos >= 2 && len(episodes) >= 2:
-		return SeasonRead{Release: r, episodes: episodes}
-	default:
+	}
+	if feature || videos < 2 || len(episodes) < 2 {
 		return SeasonRead{}
 	}
+	if lowestSeasonless != math.MaxInt && !SeasonlessFilesPerSeason(r.Series, lowestSeasonless) {
+		if explicitSeason {
+			return SeasonRead{}
+		}
+		return SeasonRead{Release: r, Absolute: true}
+	}
+	return SeasonRead{Release: r, episodes: episodes}
 }
 
 func SeasonAsTitle(r *rls.Release) *rls.Release {

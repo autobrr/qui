@@ -77,7 +77,7 @@ func (packs seasonPackSet) add(r *rls.Release, read releases.SeasonRead) {
 	key := releases.SeasonPackKey(r)
 	coverage := packs[key]
 	switch {
-	case read.Release == nil:
+	case read.Release == nil || read.Absolute:
 		coverage.unknown = true
 	case read.ConfirmedPack():
 		coverage.partial = append(coverage.partial, read)

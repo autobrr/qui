@@ -58,6 +58,13 @@ func TestResolveSeasonUsesFilesWithoutChangingTheNameCache(t *testing.T) {
 	require.True(t, tv.Contains(2))
 	require.True(t, tv.Contains(5))
 	require.False(t, tv.Contains(4))
+	inherited := parser.ResolveSeason(raw, []string{"Copper.E03.mkv", "Copper.E01.mkv"})
+	require.True(t, inherited.ConfirmedPack())
+	require.True(t, inherited.Covers(parser.Parse("Copper.S02E03")))
+	require.False(t, inherited.Covers(parser.Parse("Copper.S02E01-E03.1080p.WEB-DL-MOCK")))
+	absolute := parser.ResolveSeason(raw, []string{"Copper - 25.mkv", "Copper - 26.mkv"})
+	require.True(t, absolute.ConfirmedPack())
+	require.False(t, absolute.Contains(25))
 	for _, files := range [][]string{
 		nil,
 		{"sample.mkv", "Extras/feature.mkv"},
@@ -65,6 +72,9 @@ func TestResolveSeasonUsesFilesWithoutChangingTheNameCache(t *testing.T) {
 		{"Copper.S02E01-E03.1080p.WEB-DL-MOCK.mkv"},
 		{"Copper.S02E01.mkv", "Copper.S02E01.mp4"},
 		{"Copper.S02E01.mkv", "Copper.S03E02.mkv"},
+		{"Copper.E01.mkv", "Copper.S00E02.mkv"},
+		{"Copper.E01.mkv", "Copper.S02E02.S00E03.mkv"},
+		{"Copper.S02E01.mkv", "Copper - 26.mkv"},
 		{"River.S02E01.mkv", "River.S02E02.mkv"},
 		{"Copper.S02E01E02.mkv", "feature.mkv"},
 		{"feature.mkv", "feature.avi"},

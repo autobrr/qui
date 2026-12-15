@@ -1150,6 +1150,8 @@ The `SEASON_PACK_STATUS` field tells you whether a torrent is a season pack, an 
 
 For ambiguous names such as `Copper.Season.2.2008`, qui reads the qBittorrent file list and counts only the episodes it finds there. If the list is missing or inconclusive, qui skips the affected torrents for that rule, even with `is not` or `NOT`.
 
+In this example, `Copper.E01.mkv` and `Copper.E02.mkv` count as `S02E01` and `S02E02`. If the files use [absolute numbering](./cross-seed/season-packs.md#anime-absolute-numbering), qui can still identify the pack but skips episodes whose coverage it cannot verify.
+
 | Value | Meaning |
 | --- | --- |
 | `pack` | The name has one season and no episode, for example `Show.S01.1080p.WEB-DL-GRP`. |

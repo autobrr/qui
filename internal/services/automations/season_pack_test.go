@@ -249,6 +249,24 @@ func TestSeasonPackStatusUsesOnlyConfirmedEpisodes(t *testing.T) {
 	require.ElementsMatch(t, []string{sessionA, sessionB}, files.asked)
 }
 
+func TestSeasonPackStatusDoesNotTranslateAbsoluteNumbers(t *testing.T) {
+	parser := releases.NewDefaultParser()
+	t.Cleanup(parser.Close)
+	files := staticFilesReader{sessionA: {{Name: "Copper.E01.mkv"}, {Name: "Copper.E02.mkv"}}}
+	svc := &Service{releaseParser: parser, filesReader: files}
+	torrents := []*qbt.Torrent{
+		{Hash: sessionA, Name: "Copper.Season.1.2008.1080p.WEB-DL-MOCK"},
+		{Hash: sessionB, Name: "Copper.S01E01.1080p.WEB-DL-MOCK"},
+		{Hash: sessionC, Name: "Copper.S01E03.1080p.WEB-DL-MOCK"},
+	}
+	statuses, _ := svc.buildSeasonPackStatuses(t.Context(), 1, torrents, RuleNeeds{SeasonPack: true})
+	status, known := statuses.lookup(sessionA)
+	require.True(t, known)
+	require.Equal(t, SeasonPackStatusPack, status)
+	require.True(t, statuses.unknown(sessionB))
+	require.True(t, statuses.unknown(sessionC))
+}
+
 func TestSeasonPackStatusMissingFilesStayUnknown(t *testing.T) {
 	torrents := []qbt.Torrent{
 		{Hash: sessionA, Name: "Copper Season 2 (2008) 1080p WEB-DL-MOCK"},

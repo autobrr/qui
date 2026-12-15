@@ -796,7 +796,7 @@ type packEpisodeOrigin struct {
 }
 
 func seasonlessFilesPerSeason(pack *rls.Release, lowestEpisode int) bool {
-	return pack != nil && cmp.Or(pack.Series, inferredSeasonNumeral(pack)) >= 2 && lowestEpisode <= 1
+	return pack != nil && releases.SeasonlessFilesPerSeason(cmp.Or(pack.Series, inferredSeasonNumeral(pack)), lowestEpisode)
 }
 
 func (read namedRelease) seasonPack() *rls.Release {

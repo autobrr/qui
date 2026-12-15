@@ -119,14 +119,15 @@ func TestSeasonTitlePackCheckRequiresEpisodes(t *testing.T) {
 	instance := &models.Instance{ID: 1, Name: "main", IsActive: true, HasLocalFilesystemAccess: true, UseHardlinks: true, HardlinkBaseDir: t.TempDir()}
 	svc := testService(t, Parts{Instances: &fakeInstanceStore{instances: map[int]*models.Instance{1: instance}}, Sync: newFakeSyncManager(instance, nil, nil), Settings: defaultSettings(true, 0.75)})
 	for _, tc := range []struct {
-		name  string
-		files []string
-		pack  bool
+		name   string
+		files  []string
+		reason string
 	}{
-		{"listing", nil, false},
-		{"movie", []string{name + ".mkv"}, false},
-		{"mixed", []string{"Copper.S02E01.mkv", name + ".mkv"}, false},
-		{"pack", []string{"Copper.S02E01.mkv", "Copper.S02E02.mkv"}, true},
+		{"listing", nil, "not_season_pack"},
+		{"movie", []string{name + ".mkv"}, "not_season_pack"},
+		{"mixed", []string{"Copper.S02E01.mkv", name + ".mkv"}, "not_season_pack"},
+		{"pack", []string{"Copper.S02E01.mkv", "Copper.S02E02.mkv"}, seasonPackNoMatchesReason},
+		{"season from pack", []string{"Copper.E01.mkv", "Copper.E02.mkv"}, seasonPackNoMatchesReason},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			data := ""
@@ -135,7 +136,7 @@ func TestSeasonTitlePackCheckRequiresEpisodes(t *testing.T) {
 			}
 			resp, err := svc.checkSeasonPack(t.Context(), seasonPackRequest{name: name, torrentData: data, instanceIDs: []int{1}})
 			require.NoError(t, err)
-			require.Equal(t, tc.pack, resp.reason != "not_season_pack", resp.reason)
+			require.Equal(t, tc.reason, resp.reason)
 		})
 	}
 }
