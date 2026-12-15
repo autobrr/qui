@@ -60,6 +60,36 @@ func TestCreatorSourceSnapshotIgnoresFilesOutsideTorrent(t *testing.T) {
 	})
 }
 
+func TestCreatorSourceSnapshotRejectsExcludedDirectorySymlink(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "source")
+	extras := filepath.Join(parent, "extras")
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	require.NoError(t, os.Mkdir(extras, 0o700))
+	for _, name := range []string{"0.mkv", "z.mkv"} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(name), 0o600))
+	}
+
+	for _, tc := range []struct{ name, target string }{
+		{"absolute target", extras},
+		{"relative target with missing parent segment", filepath.FromSlash("../old/../extras")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			link := filepath.Join(dir, "a-link")
+			testutil.SymlinkOrSkip(t, tc.target, link)
+			t.Cleanup(func() { require.NoError(t, os.Remove(link)) })
+			p := CreatorParams{SourcePath: dir}
+			content, err := readCreatorContent(t.Context(), p)
+			require.NoError(t, err)
+			require.Len(t, content.files, 2)
+
+			p.ExcludePatterns = []string{"**/a-link/**"}
+			_, err = readCreatorContent(t.Context(), p)
+			require.ErrorContains(t, err, "cannot exclude directory symlink")
+		})
+	}
+}
+
 func TestCreatorCandidateTorrent(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join(dir, "feature.mkv")
@@ -321,6 +351,8 @@ func TestCreatorReuseRejectsSwappedLiveFilePaths(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = pool.Close() })
 	sm := NewSyncManager(pool, nil)
+	fm := &stubFilesManager{cached: make(map[string]qbt.TorrentFiles)}
+	sm.SetFilesManager(fm)
 	create := func() (CreatorArtifact, metainfo.Info) {
 		t.Helper()
 		artifacts, files, _, err := sm.createLocalTorrent(t.Context(), &localCreation{instanceID: instance.ID, params: CreatorParams{
@@ -336,6 +368,7 @@ func TestCreatorReuseRejectsSwappedLiveFilePaths(t *testing.T) {
 	}
 	artifact, original := create()
 	require.True(t, artifact.Reused)
+	require.Empty(t, fm.cacheCalls, "reuse discovery must avoid synchronous cache writes")
 
 	temp := filepath.Join(filepath.Dir(firstPath), "swap.mkv")
 	require.NoError(t, os.Rename(firstPath, temp))

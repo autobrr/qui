@@ -108,22 +108,9 @@ func readCreatorContent(ctx context.Context, p CreatorParams) (creatorContent, e
 		if err != nil || rel == "." {
 			return err
 		}
-		if creatorIgnoresEntry(p, rel, entry.IsDir()) {
-			content.canReuse = false
-			if entry.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if entry.IsDir() {
-			return nil
-		}
-		info, err := content.readFile(path, entry)
-		if err != nil {
+		info, err := content.readEntry(p, path, rel, entry)
+		if err != nil || info == nil {
 			return err
-		}
-		if info == nil || info.IsDir() {
-			return nil
 		}
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("source path %q is not a regular file", path)
@@ -141,13 +128,53 @@ func readCreatorContent(ctx context.Context, p CreatorParams) (creatorContent, e
 	return content, err
 }
 
-func (c *creatorContent) readFile(path string, entry fs.DirEntry) (os.FileInfo, error) {
+func (c *creatorContent) readEntry(p CreatorParams, path, rel string, entry fs.DirEntry) (os.FileInfo, error) {
+	var info os.FileInfo
 	if entry.Type()&os.ModeSymlink != 0 {
 		c.canReuse = false
-		info, _ := os.Stat(path)
+		var err error
+		info, err = readCreatorSymlink(p, path, rel)
+		if err != nil || info == nil {
+			return nil, err
+		}
+	}
+	if creatorIgnoresEntry(p, rel, entry.IsDir()) {
+		c.canReuse = false
+		if entry.IsDir() {
+			return nil, filepath.SkipDir
+		}
+		return nil, nil
+	}
+	if entry.IsDir() {
+		return nil, nil
+	}
+	if info != nil {
 		return info, nil
 	}
 	return entry.Info()
+}
+
+func readCreatorSymlink(p CreatorParams, path, rel string) (os.FileInfo, error) {
+	target, err := os.Readlink(path)
+	if err != nil {
+		return nil, err
+	}
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(filepath.Dir(path), target)
+	}
+	target = filepath.Clean(target)
+	info, _ := os.Stat(target)
+	if info == nil || !info.IsDir() {
+		return info, nil
+	}
+	if creatorIgnoresEntry(p, rel, true) || creatorIgnoredDirectory(path) || creatorIgnoredDirectory(target) {
+		return nil, fmt.Errorf("cannot exclude directory symlink %q: remove the link or choose a different source", rel)
+	}
+	return nil, nil
+}
+
+func creatorIgnoredDirectory(path string) bool {
+	return slices.Contains(strings.FieldsFunc(strings.ToLower(path), func(r rune) bool { return r == '/' || r == '\\' }), "@eadir")
 }
 
 func creatorIgnoresEntry(p CreatorParams, rel string, isDir bool) bool {
@@ -349,7 +376,12 @@ func (sm *SyncManager) creatorReuseFromInstance(
 		if err != nil || !content.matchesTorrent(sourceName, overrideName, sameSource, info) {
 			continue
 		}
-		files, err := sm.GetTorrentFiles(ctx, instanceID, torrent.Hash, FileListRead{Freshness: FilesFresh()})
+		release, err := sm.acquireFileFetchSlot(ctx, instanceID)
+		if err != nil {
+			break
+		}
+		files, err := client.api.GetFilesInformationCtx(ctx, torrent.Hash)
+		release()
 		if err != nil || files == nil || !content.matchesLiveFiles(info, *files) {
 			continue
 		}

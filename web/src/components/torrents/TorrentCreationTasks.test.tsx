@@ -111,15 +111,23 @@ it.each<[TorrentCreationStatus, string]>([
   client.clear()
 })
 
-it("hides a deleted task at once and brings it back when the delete fails", async () => {
-  mockTasks([{
+it("restores a failed deletion and keeps the other engine's latest result", async () => {
+  const remote: TorrentCreationTask = {
     taskID: "synthetic-task",
     sourcePath: "/synthetic/sample.iso",
     pieceSize: 16384,
     private: false,
     status: "Finished",
     timeAdded: "2024-06-15T14:30:45Z",
-  }])
+  }
+  const local: TorrentCreationTask = {
+    ...remote,
+    taskID: "local-task",
+    sourcePath: "/synthetic/local.iso",
+    status: "Running",
+    engine: "mkbrr",
+  }
+  mockTasks([remote, local])
   let failDelete: (error: Error) => void = () => {}
   vi.mocked(api.deleteTorrentCreationTask).mockImplementation(() => new Promise((_resolve, reject) => {
     failDelete = reject
@@ -138,8 +146,18 @@ it("hides a deleted task at once and brings it back when the delete fails", asyn
   await userEvent.click(deleteButton)
   await waitFor(() => expect(screen.queryAllByText("sample.iso")).toHaveLength(0))
 
+  const localKey = ["torrent-creation-tasks", 1, "mkbrr"]
+  const finished = { ...local, status: "Finished" } as const
+  mockTasks([remote, finished])
+  await act(() => client.refetchQueries({ queryKey: localKey }))
+  vi.mocked(api.getTorrentCreationTasks).mockImplementation(async (_instanceId, engine) => {
+    if (engine === "mkbrr") throw new Error("task status is temporarily unavailable")
+    return [remote]
+  })
+
   await act(async () => failDelete(new Error("boom")))
   expect(await screen.findByText("sample.iso")).toBeTruthy()
+  expect(client.getQueryData(localKey)).toEqual([finished])
   client.clear()
 })
 

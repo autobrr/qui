@@ -24,7 +24,7 @@ import { BELOW_LG_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { EmptyTile } from "@/components/kit/EmptyTile"
 import { ListPlaceholder } from "@/components/kit/Placeholder"
 import { useIncognito } from "@/lib/incognito"
-import { patchCache, patchCaches, type Rollback } from "@/lib/optimistic"
+import { patchCache, type Rollback } from "@/lib/optimistic"
 import { formatBytes } from "@/lib/utils"
 import type { TorrentCreationEngine, TorrentCreationOption, TorrentCreationPhase, TorrentCreationStatus, TorrentCreationTask, TorrentCreationWarning } from "@/types"
 import { useMutation, useQueries, useQueryClient, type Query } from "@tanstack/react-query"
@@ -125,18 +125,18 @@ export function TorrentCreationTasks({ instanceId, onCreateTorrent }: TorrentCre
     },
   })
 
-  const deleteMutation = useMutation<unknown, Error, string, Rollback>({
-    mutationFn: (taskID) => api.deleteTorrentCreationTask(instanceId, taskID),
-    onMutate: async (taskID) => {
-      const wasActive = tasks.some(task => task.taskID === taskID && ACTIVE_STATUSES.includes(task.status))
-      const rollbackTasks = await patchCaches<TorrentCreationTask[]>(queryClient, tasksKey, current => current.filter(task => task.taskID !== taskID))
+  const deleteMutation = useMutation<unknown, Error, TorrentCreationTask, Rollback>({
+    mutationFn: (task) => api.deleteTorrentCreationTask(instanceId, task.taskID),
+    onMutate: async ({ taskID, engine = "qbittorrent", status }) => {
+      const rollbackTasks = await patchCache<TorrentCreationTask[]>(queryClient, [...tasksKey, engine], current => current.filter(task => task.taskID !== taskID))
+      const wasActive = ACTIVE_STATUSES.includes(status)
       const rollbackCount = wasActive ? await patchCache<number>(queryClient, countKey, count => Math.max(0, count - 1)) : () => {}
       return () => {
         rollbackTasks()
         rollbackCount()
       }
     },
-    onError: (error, _taskID, rollback) => {
+    onError: (error, _task, rollback) => {
       rollback?.()
       toast.error(error.message || t("creationTasks.toast.taskDeleteFailed"))
     },
@@ -233,7 +233,7 @@ export function TorrentCreationTasks({ instanceId, onCreateTorrent }: TorrentCre
           <Button
             size="sm"
             variant="outline"
-            onClick={() => deleteMutation.mutate(task.taskID)}
+            onClick={() => deleteMutation.mutate(task)}
             aria-label={t("creationTasks.deleteTask")}
           >
             <Trash2 className="h-4 w-4" />
