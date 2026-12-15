@@ -1086,4 +1086,8 @@ func TestSharedContentPathsCarriedAcrossVolatileSyncAndClearedOnStructuralSync(t
 	cached4 := client.sharedContentPaths(u4.Snapshot)
 	require.NotNil(t, cached4)
 	require.Equal(t, 0, cached4.numGroups)
+
+	older := client.sharedContentPaths(u3.Snapshot)
+	require.NotNil(t, older)
+	require.Equal(t, 1, older.numGroups, "a request that loaded u3 before the sync must not get the groups of u4")
 }

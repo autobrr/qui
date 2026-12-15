@@ -6,7 +6,9 @@ package qbittorrent
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -54,6 +56,7 @@ func TestTopKTorrentsMatchesFullSort(t *testing.T) {
 
 	sm := NewSyncManager(nil, stubTrackerCustomizations{
 		{DisplayName: "Zeta Custom", Domains: []string{"tracker.example.invalid"}},
+		{DisplayName: "Aardvark Custom", Domains: []string{"other.example.invalid"}},
 	})
 	base := sortGoldenTorrents()
 	base[0].Tracker = "  HTTPS://TRACKER.example.invalid/announce  "
@@ -161,8 +164,29 @@ func TestListTorrentsPaginatedMatchesFullSort(t *testing.T) {
 	require.NotEmpty(t, grouped.Torrents)
 }
 
+func TestNameSortFoldsCaseOfEveryName(t *testing.T) {
+	t.Parallel()
+
+	long := strings.Repeat("B", 300)
+	names := []string{"\u00d6", "Zb", long, "\u00e4", "za", "Ab", "aa"}
+	torrents := make([]*qbt.Torrent, len(names))
+	for i, name := range names {
+		torrents[i] = &qbt.Torrent{Hash: fmt.Sprintf("%040x", i+1), Name: name}
+	}
+
+	(&SyncManager{}).sortTorrents(torrents, "name", false, false, nil)
+
+	got := make([]string, len(torrents))
+	for i, torrent := range torrents {
+		got[i] = torrent.Name
+	}
+	require.Equal(t, []string{"aa", "Ab", long, "za", "Zb", "\u00e4", "\u00d6"}, got)
+}
+
 func TestTypedFieldGettersCoverAllSortableFields(t *testing.T) {
 	t.Parallel()
+
+	require.Contains(t, torrentSortFields, "size", "the field list must hold the sortable json fields")
 
 	special := map[string]struct{}{
 		"name":          {},

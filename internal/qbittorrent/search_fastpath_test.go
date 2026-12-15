@@ -170,6 +170,16 @@ func TestSearchTorrentsASCIIFastPathMatchesReference(t *testing.T) {
 		{Name: "Some.Release.Amélie.2160p.WEB-DL.DDP5.1.HDR-GRPA", Category: "movies", Tags: "hd"},
 		{Name: "web-web-dl", Category: "foo\u00a0bar", Tags: "a.b"},
 		{Name: "a.b.c", Category: "x", Tags: "y"},
+		{Name: "Amelie"},
+		{Name: "ZEBRA.Zone"},
+		{Name: "q...r"},
+		{Name: "q..r.."},
+		{Name: ".a123456789z"},
+		{Name: "a.12345678.z"},
+		{Name: "a1b.c1d"},
+		{Name: "a\U00020000\U00020000\U00020000\U00020000\U00020000c"},
+		{Name: "aééééééééééc"},
+		{Name: "a1234567890c"},
 	}
 
 	queries := []string{
@@ -200,6 +210,17 @@ func TestSearchTorrentsASCIIFastPathMatchesReference(t *testing.T) {
 		"été",
 		"grpa -nonexistent",
 		"leading trailing",
+		"zebra",
+		"sonarr",
+		"-a_b",
+		"-q.r.s",
+		"-q.rs",
+		"-q_r",
+		"-r_s",
+		"az",
+		"ab cd",
+		"ac",
+		"ác",
 	}
 
 	refs := torrentRefs(torrents)
