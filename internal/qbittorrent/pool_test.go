@@ -22,6 +22,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -514,16 +515,18 @@ func TestClientPoolStreamAndPollTogether(t *testing.T) {
 	pool.SetTorrentCompletionHandler(func(_ context.Context, id int, torrent qbt.Torrent) {
 		notifications <- fmt.Sprintf("%d:%s", id, torrent.Hash)
 	}, nil)
-	get := func(name string) *Client {
+	get := func(name string, failures int) *Client {
 		t.Helper()
 		instance, err := pool.instanceStore.Create(ctx, name, srv.URL+"/"+name, "", "", nil, nil, false, nil)
 		require.NoError(t, err)
-		client, err := pool.GetClient(ctx, instance.ID)
+		var client *Client
+		lines := logbudget.Count(t, func() { client, err = pool.GetClient(ctx, instance.ID) })
 		require.NoError(t, err)
+		require.Equal(t, failures, lines.Message("Failed to start sync manager"), name)
 		return client
 	}
-	live := get("stream")
-	regular := get("poll")
+	live := get("stream", 0)
+	regular := get("poll", 0)
 	before := live.SyncOwner().SnapshotUnchecked()
 	require.NotNil(t, before)
 	require.Equal(t, 1, before.Len())
@@ -558,4 +561,6 @@ func TestClientPoolStreamAndPollTogether(t *testing.T) {
 	require.Equal(t, []string{fmt.Sprintf("update:%d", live.instanceID), fmt.Sprintf("update:%d", regular.instanceID), fmt.Sprintf("update:%d", live.instanceID)}, sink.events)
 	require.NoError(t, regular.SyncOwner().Poll(ctx))
 	require.EqualValues(t, 2, regular.SyncOwner().SnapshotUnchecked().Number())
+	missing := get("missing", 1)
+	require.Nil(t, missing.SyncOwner().SnapshotUnchecked(), "neither endpoint returned an initial snapshot")
 }

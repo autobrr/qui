@@ -25,6 +25,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 type fakeSyncProvider struct {
@@ -1052,7 +1053,11 @@ func TestServeForwardsStreamUpdatesAcrossBrowserRefreshes(t *testing.T) {
 	reader, _ := connectStream(t, srv, streamPayload(instanceID, "stream-source"))
 	reader.waitForEvent(t, streamEventInit, 5*time.Second)
 	receive(t, subscribed, "the session to subscribe")
-	manager.forceSync(ctx, instanceID)
+	pollFailures := func() int {
+		lines := logbudget.Count(t, func() { manager.forceSync(ctx, instanceID) })
+		return lines.Message("Failed to force sync during SSE loop")
+	}
+	require.Zero(t, pollFailures(), "a healthy stream should not report a failed refresh")
 	require.True(t, provider.owner.Streaming())
 	close(next)
 	frame := reader.waitForTick(t, 5*time.Second)
@@ -1060,4 +1065,6 @@ func TestServeForwardsStreamUpdatesAcrossBrowserRefreshes(t *testing.T) {
 	require.Equal(t, streamEventDelta, got.Type)
 	require.NotNil(t, got.Data.ServerState)
 	require.EqualValues(t, 9876, got.Data.ServerState.DlInfoSpeed)
+	provider.owner.Close()
+	require.Equal(t, 1, pollFailures(), "a refresh after shutdown reports the cancelled poll")
 }
