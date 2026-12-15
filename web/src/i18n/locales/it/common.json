@@ -76,6 +76,8 @@
     "reportThis": "Segnala",
     "subtitle": "La tua segnalazione va ai maintainer di qui.",
     "textLabel": "La tua segnalazione",
+    "browserError": "Errore del browser",
+    "recentErrors": "Avvisi ed errori recenti del browser",
     "image": {
       "hint": "Incolla, trascina o scegli un'immagine PNG, JPEG o WebP.",
       "pick": "Scegli un'immagine",
@@ -163,7 +165,7 @@
       "none": "Nessuno"
     },
     "logs": {
-      "title": "Log",
+      "title": "Log del server",
       "scopeLabel": "Righe di log da includere",
       "scopes": {
         "warnings": "Avvisi ed errori",
@@ -175,7 +177,7 @@
         "warnings_other": "{{count}} avvisi ed errori recenti. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
         "all_one": "{{count}} riga recente al livello di log {{level}}. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
         "all_other": "{{count}} righe recenti al livello di log {{level}}. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
-        "none": "Nessuna riga di log accompagna la tua segnalazione."
+        "none": "La segnalazione non include i log del server."
       },
       "empty": "Nessuna riga di log.",
       "debugMissing": "Il livello di log è {{level}}, quindi qui non registra le righe di debug. Per includerle, imposta Livello di log su DEBUG in Impostazioni > Log, riproduci il problema e invia di nuovo.",
@@ -226,6 +228,7 @@
       "unavailable": "brrbin non può ricevere segnalazioni in questo momento. Riprova più tardi.",
       "secretFound": "qui non ha inviato questa segnalazione, perché dopo la rimozione delle chiavi conteneva ancora un segreto. È un bug di qui.",
       "reportsOff": "Le segnalazioni di problemi sono disattivate. Attivale in <settings>Impostazioni → Applicazione</settings>.",
+      "openFailed": "Impossibile aprire le segnalazioni di problemi. Ricarica la pagina e riprova.",
       "sendFailed": "Impossibile inviare la segnalazione: {{message}}"
     },
     "sentReports": {

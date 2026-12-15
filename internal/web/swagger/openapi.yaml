@@ -9351,7 +9351,11 @@ paths:
               properties:
                 report:
                   type: string
-                  description: The report as JSON, with submissionId, text, startedFrom, the facts, browser, failedRequests, logs, and for a search search, matchPolicy, and searchScope.
+                  description: >-
+                    The report as JSON, with submissionId, text, startedFrom, the facts, browser, failedRequests,
+                    and logs. The optional browser.error holds the selected error and its stack when available.
+                    The optional browser.recentErrors lists recent warnings and errors with time, source, and message.
+                    Search reports can also include search, matchPolicy, and searchScope.
                 image:
                   type: string
                   format: binary

@@ -76,6 +76,8 @@
     "reportThis": "Signaler",
     "subtitle": "Votre rapport est envoyé aux mainteneurs de qui.",
     "textLabel": "Votre rapport",
+    "browserError": "Erreur du navigateur",
+    "recentErrors": "Avertissements et erreurs récents du navigateur",
     "image": {
       "hint": "Collez, déposez ou choisissez une image PNG, JPEG ou WebP.",
       "pick": "Choisir une image",
@@ -163,7 +165,7 @@
       "none": "Aucun"
     },
     "logs": {
-      "title": "Journaux",
+      "title": "Journaux du serveur",
       "scopeLabel": "Lignes de journal à inclure",
       "scopes": {
         "warnings": "Avertissements et erreurs",
@@ -175,7 +177,7 @@
         "warnings_other": "{{count}} avertissements et erreurs récents. qui retire les mots de passe, les clés et les adresses qu'il enregistre, ainsi que le texte qui ressemble à une clé.",
         "all_one": "{{count}} ligne récente au niveau de log {{level}}. qui retire les mots de passe, les clés et les adresses qu'il enregistre, ainsi que le texte qui ressemble à une clé.",
         "all_other": "{{count}} lignes récentes au niveau de log {{level}}. qui retire les mots de passe, les clés et les adresses qu'il enregistre, ainsi que le texte qui ressemble à une clé.",
-        "none": "Aucune ligne de journal n'accompagne votre rapport."
+        "none": "Votre rapport ne contient aucun journal du serveur."
       },
       "empty": "Aucune ligne de journal.",
       "debugMissing": "Le niveau de log est {{level}}, donc qui n'enregistre pas les lignes de débogage. Pour les inclure, réglez Niveau de log sur DEBUG dans Paramètres > Logs, reproduisez le problème, puis signalez-le à nouveau.",
@@ -226,6 +228,7 @@
       "unavailable": "brrbin ne peut pas recevoir de rapports pour le moment. Réessayez plus tard.",
       "secretFound": "qui n'a pas envoyé ce rapport, car un secret y restait après le retrait des clés. C'est un bug de qui.",
       "reportsOff": "Les rapports de problème sont désactivés. Activez-les dans <settings>Paramètres → Application</settings>.",
+      "openFailed": "Impossible d’ouvrir les rapports de problèmes. Rechargez la page et réessayez.",
       "sendFailed": "Impossible d'envoyer le rapport : {{message}}"
     },
     "sentReports": {

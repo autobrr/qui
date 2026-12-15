@@ -6,7 +6,7 @@
 import type { TFunction } from "i18next"
 
 import { gazelleLookupTextKey } from "@/lib/gazelle-lookup"
-import type { ProblemReportFacts, ProblemReportMatchPolicy, ProblemReportNoticeFacts, ProblemReportPayload, ProblemReportSearchScope, ProblemReportSubject, SystemNotice } from "@/types"
+import type { ProblemReportBrowserErrors, ProblemReportFacts, ProblemReportMatchPolicy, ProblemReportNoticeFacts, ProblemReportPayload, ProblemReportSearchScope, ProblemReportSubject, SystemNotice } from "@/types"
 
 // i18n-namespace: common
 
@@ -44,7 +44,7 @@ function subjectFirst(notices: ProblemReportNoticeFacts[], subject: SystemNotice
   return [open ?? subject, ...notices.filter((notice) => notice !== open)]
 }
 
-export function reportKey(report: SubjectReport): string {
+export function reportKey(report: SubjectReport & ProblemReportBrowserErrors): string {
   const text = JSON.stringify(report)
   let sum = 0x811c9dc5
   for (let i = 0; i < text.length; i++) {

@@ -7,6 +7,7 @@ import { Page } from "@/components/layout/Page"
 import { openProblemReport } from "@/components/problem-reports/open"
 import { Button } from "@/components/ui/button"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
+import { browserErrorText } from "@/lib/browser-errors"
 import { useBuildRepairInProgress } from "@/pwa"
 import type { ErrorComponentProps } from "@tanstack/react-router"
 import { MessageSquareWarning, RotateCw } from "lucide-react"
@@ -18,11 +19,12 @@ export function RouteError({ error }: ErrorComponentProps) {
   const repairingBuild = useBuildRepairInProgress()
 
   if (repairingBuild) return null
+  const message = (error instanceof Error ? error.message : typeof error === "string" ? error : "") || t("errors.unknown")
 
   return (
     <Page title={t("routeError.title")} description={t("routeError.description")}>
       <pre role="alert" className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-muted/40 p-3 font-mono text-xs text-destructive">
-        {(error instanceof Error && error.message) || t("errors.unknown")}
+        {message}
       </pre>
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => window.location.reload()}>
@@ -30,7 +32,11 @@ export function RouteError({ error }: ErrorComponentProps) {
           {t("routeError.reload")}
         </Button>
         {canReport && (
-          <Button variant="outline" aria-haspopup="dialog" onClick={() => openProblemReport()}>
+          <Button
+            variant="outline"
+            aria-haspopup="dialog"
+            onClick={() => openProblemReport({ startedFrom: "menu", error: browserErrorText(error) || t("errors.unknown") })}
+          >
             <MessageSquareWarning aria-hidden="true" />
             {t("routeError.report")}
           </Button>
