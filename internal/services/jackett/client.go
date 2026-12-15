@@ -412,7 +412,6 @@ func (c *Client) Download(ctx context.Context, downloadURL string) ([]byte, erro
 		req.SetBasicAuth(c.basicUser, c.basicPass)
 	}
 
-	// Native feeds can sign the download URL independently of the search key.
 	query := req.URL.Query()
 	signed := c.backend == models.TorznabBackendNative && query.Get("token") != ""
 	if c.apiKey != "" && !query.Has("apikey") && !signed {

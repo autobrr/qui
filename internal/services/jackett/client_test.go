@@ -255,9 +255,10 @@ func TestNativeTorznabSignedEnclosure(t *testing.T) {
 
 func TestNativeDownloadPreservesSignedQuery(t *testing.T) {
 	t.Parallel()
+	const signedQuery = "token=a%2bb%3d&expires=123&auth=example"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/signed" {
-			assert.Equal(t, "token=a%2Bb%3D", r.URL.RawQuery)
+			assert.Equal(t, signedQuery, r.URL.RawQuery)
 		} else {
 			assert.Equal(t, "sample_key", r.URL.Query().Get("apikey"))
 		}
@@ -265,7 +266,7 @@ func TestNativeDownloadPreservesSignedQuery(t *testing.T) {
 	}))
 	defer server.Close()
 	client := NewClient(server.URL, "sample_key", nil, nil, models.TorznabBackendNative, 10)
-	for _, path := range []string{"/signed?token=a%2Bb%3D", "/regular?id=1"} {
+	for _, path := range []string{"/signed?" + signedQuery, "/regular?id=1", "/regular?token="} {
 		_, err := client.Download(t.Context(), server.URL+path)
 		require.NoError(t, err)
 	}
