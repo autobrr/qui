@@ -19,19 +19,25 @@ type streamLoop struct {
 }
 
 func (o *Owner) Start(ctx context.Context, instanceID int) error {
-	o.mu.Lock()
-	if o.background.Err() != nil {
-		o.mu.Unlock()
+	initial := o.startStream(instanceID)
+	if initial == nil {
 		return context.Canceled
+	}
+	return wait(ctx, initial)
+}
+
+func (o *Owner) startStream(instanceID int) *syncRun {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.background.Err() != nil {
+		return nil
 	}
 	if o.stream == nil {
 		o.stream = &streamLoop{instanceID: instanceID, initial: newRun(), done: make(chan struct{})}
 		o.connecting.Store(o.stream)
-		go o.runStream(o.stream)
+		go o.runStream(o.background, o.stream)
 	}
-	initial := o.stream.initial
-	o.mu.Unlock()
-	return wait(ctx, initial)
+	return o.stream.initial
 }
 
 func (s *streamLoop) finishStart(err error) {
@@ -51,8 +57,7 @@ func (o *Owner) receiving() bool {
 	return o.connecting.Load() != nil || o.sync.Streaming()
 }
 
-func (o *Owner) runStream(s *streamLoop) {
-	ctx := o.background
+func (o *Owner) runStream(ctx context.Context, s *streamLoop) {
 	defer close(s.done)
 	defer o.connecting.Store(nil)
 	defer s.finishStart(context.Canceled)
