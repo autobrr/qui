@@ -143,6 +143,7 @@ func TestHandleSyncMainData(t *testing.T) {
 		return buf.Bytes()
 	}
 	gzFull := compress(full)
+	fullOverCopyBuffer := `{"rid":2,"full_update":true,"server_state":{"pad":"` + strings.Repeat("x", 40<<10) + `"}}`
 	outer, err := httpcompression.DefaultAdapter(httpcompression.MinSize(1))
 	require.NoError(t, err)
 	instanceURL, err := url.Parse("http://qbittorrent.example")
@@ -160,6 +161,7 @@ func TestHandleSyncMainData(t *testing.T) {
 		wantLog        string
 	}{
 		{"plain incremental", "", []byte(incremental), skip},
+		{"plain full over several writes", "", []byte(fullOverCopyBuffer), refresh},
 		{"gzip full", "gzip", gzFull, refresh},
 		{"gzip incremental", "gzip", compress(incremental), skip},
 		{"gzip zero rid with torrents", "GZip", compress(`{"rid":0,"torrents":{"` + proxyHashA + `":{}}}`), refresh},
