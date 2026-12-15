@@ -1201,30 +1201,33 @@ func TestEvaluateCondition_NestedGroups(t *testing.T) {
 }
 
 func TestEvaluateCondition_MaxDepth(t *testing.T) {
-	cond := &RuleCondition{
-		Operator: OperatorAnd,
-		Conditions: []*RuleCondition{
-			{Field: FieldCategory, Operator: OperatorEqual, Value: "movies"},
-		},
-	}
-
-	current := cond
-	for range 25 {
-		nested := &RuleCondition{
-			Operator: OperatorAnd,
-			Conditions: []*RuleCondition{
-				{Field: FieldRatio, Operator: OperatorGreaterThan, Value: "1.0"},
-			},
-		}
-		current.Conditions = append(current.Conditions, nested)
-		current = nested
-	}
-
 	torrent := qbt.Torrent{Category: "movies", Ratio: 2.0}
+	siblings := map[models.ConditionOperator]*RuleCondition{
+		OperatorAnd: {Field: FieldCategory, Operator: OperatorEqual, Value: "movies"},
+		OperatorOr:  {Field: FieldCategory, Operator: OperatorEqual, Value: "tv"},
+	}
+	tests := []struct {
+		name     string
+		operator models.ConditionOperator
+		levels   int
+		expected bool
+	}{
+		{"and within the limit", OperatorAnd, maxConditionDepth, true},
+		{"and past the limit", OperatorAnd, maxConditionDepth + 5, false},
+		{"or within the limit", OperatorOr, maxConditionDepth, true},
+		{"or past the limit", OperatorOr, maxConditionDepth + 5, false},
+	}
 
-	result := EvaluateConditionWithContext(cond, torrent, nil, 0)
-	if result {
-		t.Error("expected false due to max depth, got true")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cond := &RuleCondition{Field: FieldRatio, Operator: OperatorGreaterThan, Value: "1.0"}
+			for range tt.levels {
+				cond = &RuleCondition{Operator: tt.operator, Conditions: []*RuleCondition{siblings[tt.operator], cond}}
+			}
+			if got := EvaluateConditionWithContext(cond, torrent, nil, 0); got != tt.expected {
+				t.Errorf("expected %v, got %v", tt.expected, got)
+			}
+		})
 	}
 }
 

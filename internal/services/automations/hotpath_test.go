@@ -86,6 +86,34 @@ func TestContainsInCategory_IndexedDeduplicationAndSelfExclusion(t *testing.T) {
 	require.True(t, EvaluateConditionWithContext(cond, renamed, evalCtx, 0))
 }
 
+func TestContainsInCategory_NameAtMinimumLength(t *testing.T) {
+	t.Parallel()
+
+	torrents := torrentRefs([]qbt.Torrent{
+		{Hash: "abcdef0123456789abcdef0123456789abcdef01", Name: "Harbor.Run", Category: "imported"},
+		{Hash: "abcdef0123456789abcdef0123456789abcdef02", Name: "Harbor.Run.2025.1080p", Category: "imported"},
+	})
+	require.Len(t, normalizeName(torrents[0].Name), minContainsNameLength)
+
+	indexed, _, err := (&Service{}).buildEvalContext(t.Context(), 1, nil, torrents, RuleNeeds{CategoryContainsIn: true}, nil)
+	require.NoError(t, err)
+	categoryIndex, categoryNames := BuildCategoryIndex(torrents)
+	contexts := map[string]*EvalContext{
+		"contains index": indexed,
+		"category names": {CategoryIndex: categoryIndex, CategoryNames: categoryNames},
+	}
+	cond := &RuleCondition{Field: FieldName, Operator: OperatorContainsIn, Value: "imported"}
+
+	for name, evalCtx := range contexts {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for _, torrent := range torrents {
+				require.True(t, EvaluateConditionWithContext(cond, *torrent, evalCtx, 0), torrent.Name)
+			}
+		})
+	}
+}
+
 func TestCheckMove_ConditionBeforeTemplateAndCaching(t *testing.T) {
 	var logs bytes.Buffer
 	previous := log.Logger
@@ -137,12 +165,19 @@ func TestCheckMove_ConditionBeforeTemplateAndCaching(t *testing.T) {
 func TestCategoryGroupsAddMembers_DeterministicAndFiltered(t *testing.T) {
 	t.Parallel()
 
+	const (
+		h1 = "1111111111111111111111111111111111111111"
+		h2 = "2222222222222222222222222222222222222222"
+		h3 = "3333333333333333333333333333333333333333"
+		h4 = "4444444444444444444444444444444444444444"
+		h5 = "5555555555555555555555555555555555555555"
+	)
 	torrents := torrentRefs([]qbt.Torrent{
-		{Hash: "h1", Category: "tv"},
-		{Hash: "h2", Category: "tv"},
-		{Hash: "h3", Category: "archive"},
-		{Hash: "h4", Category: "tv"},
-		{Hash: "h5", Category: "tv"},
+		{Hash: h1, Category: "tv"},
+		{Hash: h2, Category: "tv"},
+		{Hash: h3, Category: "archive"},
+		{Hash: h4, Category: "tv"},
+		{Hash: h5, Category: "tv"},
 	})
 	torrentByHash := make(map[string]*qbt.Torrent, len(torrents))
 	for _, tr := range torrents {
@@ -154,7 +189,7 @@ func TestCategoryGroupsAddMembers_DeterministicAndFiltered(t *testing.T) {
 		indexes: map[groupExpandKey]*groupIndex{
 			k: {
 				groupID:     "g",
-				hashesByKey: map[string][]string{"k1": {"h1", "h2", "h3", "h4", "h5"}},
+				hashesByKey: map[string][]string{"k1": {h1, h2, h3, h4, h5}},
 			},
 		},
 		expand: map[groupExpandKey]map[string]struct{}{k: {"k1": {}}},
@@ -163,15 +198,15 @@ func TestCategoryGroupsAddMembers_DeterministicAndFiltered(t *testing.T) {
 	in := runPlanInput{
 		torrents:      torrents,
 		torrentByHash: torrentByHash,
-		deletions:     &deletionSelection{byHash: map[string]selectedDeletion{"h4": {hash: "h4"}}},
-		states:        map[string]*torrentDesiredState{"h5": {category: &otherCategory}},
+		deletions:     &deletionSelection{byHash: map[string]selectedDeletion{h4: {hash: h4}}},
+		states:        map[string]*torrentDesiredState{h5: {category: &otherCategory}},
 	}
-	ruleByHash := map[string]ruleRef{"h1": {id: 1, name: "trigger-rule"}}
+	ruleByHash := map[string]ruleRef{h1: {id: 1, name: "trigger-rule"}}
 
-	got := groups.addMembers(in, "archive", []string{"h1"}, ruleByHash)
-	require.Equal(t, []string{"h1", "h2"}, got)
-	require.Equal(t, ruleRef{id: 1, name: "trigger-rule"}, ruleByHash["h1"])
-	require.Equal(t, ruleRef{id: 2, name: "group-rule"}, ruleByHash["h2"])
+	got := groups.addMembers(in, "archive", []string{h1}, ruleByHash)
+	require.Equal(t, []string{h1, h2}, got)
+	require.Equal(t, ruleRef{id: 1, name: "trigger-rule"}, ruleByHash[h1])
+	require.Equal(t, ruleRef{id: 2, name: "group-rule"}, ruleByHash[h2])
 }
 
 func TestRunSessionAddGroups_SurvivesInPlaceTorrentSort(t *testing.T) {
