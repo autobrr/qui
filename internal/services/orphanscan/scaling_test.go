@@ -14,6 +14,7 @@ import (
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
+	"github.com/autobrr/qui/internal/testutil"
 )
 
 type countingLstatBackend struct {
@@ -84,6 +85,7 @@ func TestScanRootMatcher_MatchesLongestPrefixAndOrder(t *testing.T) {
 	slashMatcher := newScanRootMatcher(fsops.SlashPaths, roots[:4])
 	require.Equal(t, "/data/movies/", slashMatcher.find("/data/movies/film.mkv"))
 	require.Equal(t, "/data", slashMatcher.find("/data/tv/ep.mkv"))
+	require.Equal(t, "/data/movies/", slashMatcher.find("/data/movies"), "an exact match beats a shorter root listed first")
 	require.Equal(t, "/", slashMatcher.find("/"))
 	require.Empty(t, slashMatcher.find("/other/file.mkv"))
 
@@ -91,8 +93,24 @@ func TestScanRootMatcher_MatchesLongestPrefixAndOrder(t *testing.T) {
 	require.Equal(t, `\\server\share\library`, winMatcher.find(`\\server\share\library\a.mkv`))
 	require.Empty(t, winMatcher.find(`\\server\share\a.mkv`))
 
+	caseVariants := newScanRootMatcher(fsops.WindowsPaths, []string{`C:\Data`, `c:\data`})
+	require.Equal(t, `C:\Data`, caseVariants.find(`c:\DATA`), "the first of two equally long roots wins an exact match")
+	require.Equal(t, `C:\Data`, caseVariants.find(`c:\data\a.mkv`), "the first of two equally long roots wins as an ancestor")
+
 	ties := []string{"/data/a///", "/data/a/bb"}
 	tieMatcher := newScanRootMatcher(fsops.SlashPaths, ties)
 	require.Equal(t, "/data/a///", tieMatcher.find("/data/a/bb/file.mkv"))
 	require.True(t, slices.Equal([]string{"/data/a///"}, []string{findScanRoot(fsops.SlashPaths, "/data/a/bb/file.mkv", ties)}))
+}
+
+func TestPruneNestedScanRoots_KeepsANestedRootThatIsASymlink(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	outside := mkdirs(t, t.TempDir(), "downloads")
+	link := filepath.Join(root, "link")
+	testutil.SymlinkOrSkip(t, outside, link)
+
+	roots := []string{root, link}
+	require.Equal(t, roots, pruneNestedScanRoots(t.Context(), roots, newTestBackend()))
 }

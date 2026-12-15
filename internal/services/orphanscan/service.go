@@ -2383,10 +2383,9 @@ type scanRootEntry struct {
 }
 
 type scanRootMatcher struct {
-	d                   fsops.PathDialect
-	exact               map[string]scanRootEntry
-	ancestors           map[string]scanRootEntry
-	ancestorEndsWithSep bool
+	d         fsops.PathDialect
+	exact     map[string]scanRootEntry
+	ancestors map[string]scanRootEntry
 }
 
 func newScanRootMatcher(d fsops.PathDialect, scanRoots []string) *scanRootMatcher {
@@ -2395,7 +2394,6 @@ func newScanRootMatcher(d fsops.PathDialect, scanRoots []string) *scanRootMatche
 		exact:     make(map[string]scanRootEntry, len(scanRoots)),
 		ancestors: make(map[string]scanRootEntry, len(scanRoots)),
 	}
-	sep := d.Separator()
 	for i, root := range scanRoots {
 		nRoot := fsops.NormalizePath(d, root)
 		entry := scanRootEntry{root: root, order: i}
@@ -2406,7 +2404,6 @@ func newScanRootMatcher(d fsops.PathDialect, scanRoots []string) *scanRootMatche
 			if cur, ok := m.ancestors[nRoot]; !ok || len(root) > len(cur.root) {
 				m.ancestors[nRoot] = entry
 			}
-			m.ancestorEndsWithSep = m.ancestorEndsWithSep || strings.HasSuffix(nRoot, sep)
 		}
 	}
 	return m
@@ -2435,11 +2432,6 @@ func (m *scanRootMatcher) find(path string) string {
 		i += next
 		if cand, ok := m.ancestors[nPath[:i]]; ok {
 			consider(cand)
-		}
-		if m.ancestorEndsWithSep && i+len(sep) < len(nPath) {
-			if cand, ok := m.ancestors[nPath[:i+len(sep)]]; ok {
-				consider(cand)
-			}
 		}
 	}
 	if !hasBest {
