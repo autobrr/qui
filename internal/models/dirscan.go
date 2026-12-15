@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -1343,6 +1344,259 @@ func (s *DirScanStore) UpsertFile(ctx context.Context, file *DirScanFile) error 
 	}
 
 	return nil
+}
+
+const (
+	dirScanFileTouchChunkSize  = 900
+	dirScanFileUpsertChunkSize = 100
+)
+
+func (s *DirScanStore) TouchFilesLastProcessed(ctx context.Context, directoryID int, ids []int64) error {
+	if s == nil || s.db == nil || directoryID <= 0 || len(ids) == 0 {
+		return nil
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin touch files tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	args := make([]any, 0, min(len(ids), dirScanFileTouchChunkSize)+1)
+	for chunk := range slices.Chunk(ids, dirScanFileTouchChunkSize) {
+		args = args[:0]
+		args = append(args, directoryID)
+		for _, id := range chunk {
+			args = append(args, id)
+		}
+		query := `
+			UPDATE dir_scan_files
+			SET last_processed_at = CURRENT_TIMESTAMP
+			WHERE directory_id = ? AND id IN (` + buildPlaceholders(len(chunk)) + `)`
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return fmt.Errorf("touch files last_processed_at: %w", err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit touch files tx: %w", err)
+	}
+	return nil
+}
+
+func (s *DirScanStore) UpsertFilesBatch(ctx context.Context, files []*DirScanFile) error {
+	if s == nil || s.db == nil || len(files) == 0 {
+		return nil
+	}
+
+	for _, file := range files {
+		if file == nil {
+			return errors.New("file is nil")
+		}
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin upsert files tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	capSize := min(len(files), dirScanFileUpsertChunkSize)
+	chunk := make([]*DirScanFile, 0, capSize)
+	seenPaths := make(map[string]struct{}, capSize)
+	seenFileIDs := make(map[string]struct{}, capSize)
+
+	flush := func() error {
+		if len(chunk) == 0 {
+			return nil
+		}
+		if err := upsertDirScanFileChunk(ctx, tx, chunk); err != nil {
+			return err
+		}
+		chunk = chunk[:0]
+		clear(seenPaths)
+		clear(seenFileIDs)
+		return nil
+	}
+
+	for _, file := range files {
+		if shouldFlushDirScanChunk(chunk, seenPaths, seenFileIDs, file) {
+			if err := flush(); err != nil {
+				return err
+			}
+		}
+
+		chunk = append(chunk, file)
+		seenPaths[file.FilePath] = struct{}{}
+		if len(file.FileID) > 0 {
+			seenFileIDs[string(file.FileID)] = struct{}{}
+		}
+	}
+
+	if err := flush(); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit upsert files tx: %w", err)
+	}
+	return nil
+}
+
+func shouldFlushDirScanChunk(
+	chunk []*DirScanFile,
+	seenPaths, seenFileIDs map[string]struct{},
+	file *DirScanFile,
+) bool {
+	if len(chunk) == 0 {
+		return false
+	}
+	if len(chunk) >= dirScanFileUpsertChunkSize || chunk[0].DirectoryID != file.DirectoryID {
+		return true
+	}
+	if _, dupPath := seenPaths[file.FilePath]; dupPath {
+		return true
+	}
+	if len(file.FileID) > 0 {
+		_, dupID := seenFileIDs[string(file.FileID)]
+		return dupID
+	}
+	return false
+}
+
+func upsertDirScanFileChunk(ctx context.Context, tx dbinterface.TxQuerier, chunk []*DirScanFile) error {
+	directoryID := chunk[0].DirectoryID
+
+	expectedPathByFileID := make(map[string]string, len(chunk))
+	fileIDArgs := make([]any, 0, len(chunk)+1)
+	fileIDArgs = append(fileIDArgs, directoryID)
+	for _, file := range chunk {
+		if len(file.FileID) == 0 {
+			continue
+		}
+		expectedPathByFileID[string(file.FileID)] = file.FilePath
+		fileIDArgs = append(fileIDArgs, file.FileID)
+	}
+
+	if len(fileIDArgs) > 1 {
+		staleIDs, err := findStaleFileIDRowIDs(ctx, tx, fileIDArgs, expectedPathByFileID)
+		if err != nil {
+			return err
+		}
+		if err := deleteDirScanFileRowsByID(ctx, tx, staleIDs); err != nil {
+			return err
+		}
+	}
+
+	args := make([]any, 0, len(chunk)*9)
+	for _, file := range chunk {
+		var matchedIndexerID any
+		if file.MatchedIndexerID != nil {
+			matchedIndexerID = *file.MatchedIndexerID
+		}
+		var matchedTorrentHash any
+		if file.MatchedTorrentHash != "" {
+			matchedTorrentHash = file.MatchedTorrentHash
+		}
+		args = append(args,
+			file.DirectoryID,
+			file.FilePath,
+			file.FileSize,
+			file.FileModTime.UTC(),
+			file.FileID,
+			file.Status,
+			matchedTorrentHash,
+			matchedIndexerID,
+			marshalSearchedIndexerIDs(file.SearchedIndexerIDs),
+		)
+	}
+
+	query := `
+		INSERT INTO dir_scan_files
+			(directory_id, file_path, file_size, file_mod_time, file_id, status,
+			 matched_torrent_hash, matched_indexer_id, searched_indexer_ids, last_processed_at)
+		VALUES ` + buildDirScanFileValuesPlaceholders(len(chunk)) + `
+		ON CONFLICT(directory_id, file_path) DO UPDATE SET
+			file_size = excluded.file_size,
+			file_mod_time = excluded.file_mod_time,
+			file_id = excluded.file_id,
+			status = excluded.status,
+			matched_torrent_hash = excluded.matched_torrent_hash,
+			matched_indexer_id = excluded.matched_indexer_id,
+			searched_indexer_ids = excluded.searched_indexer_ids,
+			last_processed_at = CURRENT_TIMESTAMP`
+	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+		return fmt.Errorf("upsert files batch: %w", err)
+	}
+	return nil
+}
+
+func findStaleFileIDRowIDs(
+	ctx context.Context,
+	tx dbinterface.TxQuerier,
+	fileIDArgs []any,
+	expectedPathByFileID map[string]string,
+) ([]int64, error) {
+	query := `
+		SELECT id, file_path, file_id
+		FROM dir_scan_files
+		WHERE directory_id = ? AND file_id IN (` + buildPlaceholders(len(fileIDArgs)-1) + `)`
+	rows, err := tx.QueryContext(ctx, query, fileIDArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("query existing file_id rows: %w", err)
+	}
+	defer rows.Close()
+
+	var staleIDs []int64
+	for rows.Next() {
+		var id int64
+		var filePath string
+		var fileID []byte
+		if err := rows.Scan(&id, &filePath, &fileID); err != nil {
+			return nil, fmt.Errorf("scan existing file_id row: %w", err)
+		}
+		if expectedPath, ok := expectedPathByFileID[string(fileID)]; ok && filePath != expectedPath {
+			staleIDs = append(staleIDs, id)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate existing file_id rows: %w", err)
+	}
+	return staleIDs, nil
+}
+
+func deleteDirScanFileRowsByID(ctx context.Context, tx dbinterface.TxQuerier, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	args := make([]any, 0, min(len(ids), dirScanFileTouchChunkSize))
+	for chunk := range slices.Chunk(ids, dirScanFileTouchChunkSize) {
+		args = args[:0]
+		for _, id := range chunk {
+			args = append(args, id)
+		}
+		query := `DELETE FROM dir_scan_files WHERE id IN (` + buildPlaceholders(len(chunk)) + `)`
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return fmt.Errorf("delete duplicate file_id rows: %w", err)
+		}
+	}
+	return nil
+}
+
+func buildDirScanFileValuesPlaceholders(count int) string {
+	const rowTuple = "(?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)"
+	if count <= 0 {
+		return ""
+	}
+	var sb strings.Builder
+	sb.Grow(count*len(rowTuple) + (count-1)*2)
+	for i := range count {
+		if i > 0 {
+			sb.WriteString(", ")
+		}
+		sb.WriteString(rowTuple)
+	}
+	return sb.String()
 }
 
 func scanFileFromScanner(scanner sqlScanner) (*DirScanFile, error) {

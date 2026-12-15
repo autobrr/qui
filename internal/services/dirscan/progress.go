@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/rs/zerolog"
 
@@ -104,6 +105,10 @@ func (s *Service) refreshTrackedFilesFromScan(
 		return nil, err
 	}
 
+	var touchIDs []int64
+	touchedSet := make(map[int64]struct{})
+	var toUpsert []*models.DirScanFile
+
 	for _, searchee := range scanResult.Searchees {
 		if searchee == nil {
 			continue
@@ -113,15 +118,22 @@ func (s *Service) refreshTrackedFilesFromScan(
 				continue
 			}
 
-			fileModel, err := buildTrackedFileUpsert(directoryID, scanned, idx, fileIDIndex, l)
+			fileModel, existing, err := planTrackedFileUpsert(directoryID, scanned, idx, fileIDIndex, l)
 			if err != nil {
 				return nil, err
 			}
 			if fileModel == nil {
 				continue
 			}
-			if err := s.store.UpsertFile(ctx, fileModel); err != nil {
-				return nil, fmt.Errorf("upsert tracked file: %w", err)
+
+			if trackedFileNeedsWrite(existing, fileModel) {
+				toUpsert = append(toUpsert, fileModel)
+			} else {
+				fileModel.ID = existing.ID
+				if _, seen := touchedSet[existing.ID]; !seen {
+					touchedSet[existing.ID] = struct{}{}
+					touchIDs = append(touchIDs, existing.ID)
+				}
 			}
 
 			idx.byPath[fileModel.FilePath] = fileModel
@@ -131,7 +143,40 @@ func (s *Service) refreshTrackedFilesFromScan(
 		}
 	}
 
+	if err := s.store.TouchFilesLastProcessed(ctx, directoryID, touchIDs); err != nil {
+		return nil, fmt.Errorf("touch tracked files: %w", err)
+	}
+	if err := s.store.UpsertFilesBatch(ctx, toUpsert); err != nil {
+		return nil, fmt.Errorf("upsert tracked files: %w", err)
+	}
+
 	return idx, nil
+}
+
+func trackedFileNeedsWrite(existing, fileModel *models.DirScanFile) bool {
+	if existing == nil || existing.ID <= 0 {
+		return true
+	}
+	if existing.DirectoryID != fileModel.DirectoryID ||
+		existing.FilePath != fileModel.FilePath ||
+		existing.FileSize != fileModel.FileSize ||
+		existing.FileModTime.Unix() != fileModel.FileModTime.Unix() ||
+		existing.Status != fileModel.Status ||
+		existing.MatchedTorrentHash != fileModel.MatchedTorrentHash ||
+		!bytes.Equal(existing.FileID, fileModel.FileID) ||
+		!equalIntPtr(existing.MatchedIndexerID, fileModel.MatchedIndexerID) ||
+		(existing.SearchedIndexerIDs == nil) != (fileModel.SearchedIndexerIDs == nil) ||
+		!slices.Equal(existing.SearchedIndexerIDs, fileModel.SearchedIndexerIDs) {
+		return true
+	}
+	return false
+}
+
+func equalIntPtr(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 func isFileAlreadySeedingByFileID(scanned *ScannedFile, index *seedingIndex) bool {
@@ -149,8 +194,19 @@ func buildTrackedFileUpsert(
 	seeding *seedingIndex,
 	l *zerolog.Logger,
 ) (*models.DirScanFile, error) {
+	fileModel, _, err := planTrackedFileUpsert(directoryID, scanned, idx, seeding, l)
+	return fileModel, err
+}
+
+func planTrackedFileUpsert(
+	directoryID int,
+	scanned *ScannedFile,
+	idx *trackedFilesIndex,
+	seeding *seedingIndex,
+	l *zerolog.Logger,
+) (*models.DirScanFile, *models.DirScanFile, error) {
 	if directoryID <= 0 || scanned == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	alreadySeeding := isFileAlreadySeedingByFileID(scanned, seeding)
 
@@ -209,7 +265,7 @@ func buildTrackedFileUpsert(
 
 	logTrackedFileDecision(l, scanned, existing, fileModel, matchedBy, unchanged, alreadySeeding)
 
-	return fileModel, nil
+	return fileModel, existing, nil
 }
 
 func lookupTrackedFile(scanned *ScannedFile, idx *trackedFilesIndex) (*models.DirScanFile, string) {
