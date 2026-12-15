@@ -23,6 +23,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -195,6 +196,77 @@ func TestCreatorMetainfoWebSeeds(t *testing.T) {
 	}
 }
 
+func TestCreatorHashesSelectedSymlinkContent(t *testing.T) {
+	db := testdb.NewMigratedSQLite(t, "creator-symlink")
+	store, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
+	require.NoError(t, err)
+	instance, err := store.Create(t.Context(), "selected", "http://127.0.0.1:1", "user", "pass", nil, nil, false, nil)
+	require.NoError(t, err)
+	pool, err := NewClientPool(store, models.NewInstanceErrorStore(db), 0)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = pool.Close() })
+	sm := NewSyncManager(pool, nil)
+
+	for _, tc := range []struct {
+		name, target string
+		directory    bool
+		ambiguous    bool
+	}{
+		{"single direct", "../target/feature.mkv", false, false},
+		{"nested direct", "../target/feature.mkv", true, false},
+		{"single ambiguous", "../alias/../feature.mkv", false, true},
+		{"nested ambiguous", "../alias/../feature.mkv", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			folder := filepath.Join(dir, "source")
+			deep := filepath.Join(dir, "target", "deep")
+			require.NoError(t, os.Mkdir(folder, 0o700))
+			require.NoError(t, os.MkdirAll(deep, 0o700))
+			require.NoError(t, os.WriteFile(filepath.Join(filepath.Dir(deep), "feature.mkv"), []byte("selected"), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "feature.mkv"), []byte("different"), 0o600))
+			testutil.SymlinkOrSkip(t, deep, filepath.Join(dir, "alias"))
+			link := filepath.Join(folder, "selected.mkv")
+			testutil.SymlinkOrSkip(t, filepath.FromSlash(tc.target), link)
+			data, err := os.ReadFile(link)
+			require.NoError(t, err)
+			if tc.ambiguous && string(data) == "different" {
+				t.Skip("filesystem resolves this link to the same file as lexical cleaning")
+			}
+			require.Equal(t, "selected", string(data))
+			source := link
+			if tc.directory {
+				source = folder
+			}
+			output := filepath.Join(dir, "result.torrent")
+			artifacts, files, _, err := sm.createLocalTorrent(t.Context(), &localCreation{instanceID: instance.ID, params: CreatorParams{
+				ForceNewHash: true,
+				TorrentCreationParams: qbt.TorrentCreationParams{
+					SourcePath: source, TorrentFilePath: output, StartSeeding: new(false),
+				},
+			}})
+			if tc.ambiguous {
+				require.ErrorContains(t, err, "resolves to a different file")
+				require.Empty(t, artifacts)
+				require.NoFileExists(t, output)
+				return
+			}
+			require.NoError(t, err)
+			require.Len(t, files, 1)
+			mi, err := metainfo.Load(bytes.NewReader(files[0]))
+			require.NoError(t, err)
+			info, err := mi.UnmarshalInfo()
+			require.NoError(t, err)
+			require.Equal(t, metainfo.HashBytes(data).Bytes(), info.Pieces)
+			require.Equal(t, filepath.Base(source), info.Name)
+			if tc.directory {
+				require.Len(t, info.Files, 1)
+				require.Equal(t, []string{"selected.mkv"}, info.Files[0].Path)
+			}
+		})
+	}
+}
+
 func TestCreatorProgressCountsNewHashesOnly(t *testing.T) {
 	const existing = 128 << 20
 	source := filepath.Join(t.TempDir(), "feature.mkv")
@@ -276,7 +348,7 @@ func TestCreatorArtifactCapacity(t *testing.T) {
 	}
 	create := func(instanceID int, p CreatorParams) CreatorTask {
 		t.Helper()
-		res, err := sm.CreateTorrent(t.Context(), instanceID, p, nil)
+		res, err := sm.CreateTorrent(t.Context(), instanceID, p, true, nil)
 		require.NoError(t, err)
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer func() {
@@ -285,13 +357,13 @@ func TestCreatorArtifactCapacity(t *testing.T) {
 		}()
 		c.worker.Go(func() { sm.runCreations(ctx) })
 		waitForIdle(ctx)
-		tasks, err := sm.GetTorrentCreationStatus(t.Context(), instanceID, res.TaskID, "mkbrr")
+		tasks, err := sm.GetTorrentCreationStatus(t.Context(), instanceID, res.TaskID, "mkbrr", true)
 		require.NoError(t, err)
 		return tasks[0]
 	}
 	download := func(instanceID int, task CreatorTask, index int) []byte {
 		t.Helper()
-		data, err := sm.GetTorrentCreationFile(t.Context(), instanceID, task.TaskID, index)
+		data, err := sm.GetTorrentCreationFile(t.Context(), instanceID, task.TaskID, index, true)
 		require.NoError(t, err)
 		return data
 	}
@@ -326,8 +398,8 @@ func TestCreatorArtifactCapacity(t *testing.T) {
 	singleParams.Trackers = params.Trackers[:1]
 	single := create(second.ID, singleParams)
 	require.Equal(t, firstBytes, download(second.ID, single, 0))
-	require.NoError(t, sm.DeleteTorrentCreationTask(t.Context(), first.ID, kept.TaskID))
-	_, err = sm.GetTorrentCreationFile(t.Context(), first.ID, kept.TaskID, 0)
+	require.NoError(t, sm.DeleteTorrentCreationTask(t.Context(), first.ID, kept.TaskID, true))
+	_, err = sm.GetTorrentCreationFile(t.Context(), first.ID, kept.TaskID, 0, true)
 	require.ErrorIs(t, err, qbt.ErrTorrentCreationTaskNotFound)
 	completed := create(second.ID, withSideEffects)
 	require.Equal(t, qbt.TorrentCreationStatusFinished, completed.Status, completed.ErrorMessage)
@@ -337,7 +409,7 @@ func TestCreatorArtifactCapacity(t *testing.T) {
 	require.FileExists(t, filepath.Join(dir, "result-2.torrent"))
 	require.NotEmpty(t, secondClient.LastParams("torrents/add"))
 
-	require.NoError(t, sm.DeleteTorrentCreationTask(t.Context(), second.ID, completed.TaskID))
+	require.NoError(t, sm.DeleteTorrentCreationTask(t.Context(), second.ID, completed.TaskID, true))
 	kept = create(first.ID, singleParams)
 	require.Equal(t, firstBytes, download(first.ID, kept, 0))
 	started, release := make(chan struct{}), make(chan struct{})
@@ -349,7 +421,7 @@ func TestCreatorArtifactCapacity(t *testing.T) {
 	firstClient.SetOnAdd(func(string) { gate() })
 	running := singleParams
 	running.StartSeeding = new(true)
-	active, err := sm.CreateTorrent(t.Context(), first.ID, running, nil)
+	active, err := sm.CreateTorrent(t.Context(), first.ID, running, true, nil)
 	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer func() {
@@ -363,7 +435,7 @@ func TestCreatorArtifactCapacity(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("creator did not reach publication")
 	}
-	queued, err := sm.CreateTorrent(t.Context(), first.ID, singleParams, nil)
+	queued, err := sm.CreateTorrent(t.Context(), first.ID, singleParams, true, nil)
 	require.NoError(t, err)
 
 	require.NoError(t, pool.DeleteInstance(t.Context(), first.ID))
@@ -380,11 +452,11 @@ func TestCreatorArtifactCapacity(t *testing.T) {
 	require.False(t, queuedPresent, "queued task survived instance deletion")
 	require.Zero(t, pending)
 
-	next, err := sm.CreateTorrent(t.Context(), second.ID, params, nil)
+	next, err := sm.CreateTorrent(t.Context(), second.ID, params, true, nil)
 	require.NoError(t, err)
 	unblock()
 	waitForIdle(ctx)
-	tasks, err := sm.GetTorrentCreationStatus(t.Context(), second.ID, next.TaskID, "mkbrr")
+	tasks, err := sm.GetTorrentCreationStatus(t.Context(), second.ID, next.TaskID, "mkbrr", true)
 	require.NoError(t, err)
 	require.Equal(t, qbt.TorrentCreationStatusFinished, tasks[0].Status, tasks[0].ErrorMessage)
 	require.Equal(t, firstBytes, download(second.ID, tasks[0], 0))

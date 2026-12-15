@@ -1561,7 +1561,7 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 	response := &TorrentResponse{
 		Torrents:               paginatedViews,
 		Total:                  len(filteredTorrents),
-		ActiveTaskCount:        sm.GetActiveTaskCount(ctx, instanceID),
+		ActiveTaskCount:        sm.GetActiveTaskCount(ctx, instanceID, view.AllowLocalCreator),
 		Stats:                  stats,
 		Counts:                 counts,
 		Categories:             categories,

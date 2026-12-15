@@ -107,7 +107,7 @@ func (f *fakeSyncProvider) WebAPIVersionsChanged(_ context.Context, versions map
 	return false
 }
 
-func (f *fakeSyncProvider) GetActiveTaskCount(ctx context.Context, _ int) int {
+func (f *fakeSyncProvider) GetActiveTaskCount(ctx context.Context, _ int, _ bool) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	_, f.taskCountDeadline = ctx.Deadline()

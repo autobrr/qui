@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sync"
@@ -24,6 +25,100 @@ import (
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
+func TestTorrentCreatorAPIKeyUsesOnlyQBittorrentHost(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join(dir, "feature.mkv")
+	output := filepath.Join(dir, "output.torrent")
+	require.NoError(t, os.WriteFile(source, []byte("feature"), 0o600))
+	requests := make(chan url.Values, 2)
+	client := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/auth/login":
+			_, _ = io.WriteString(w, "Ok.")
+		case "/api/v2/app/webapiVersion":
+			_, _ = io.WriteString(w, "2.16.0")
+		case "/api/v2/app/version":
+			_, _ = io.WriteString(w, "v5.2.0")
+		case "/api/v2/sync/maindata":
+			_, _ = io.WriteString(w, `{"rid":1,"full_update":true}`)
+		case "/api/v2/torrentcreator/addTask":
+			if err := r.ParseForm(); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			requests <- r.PostForm
+			_, _ = io.WriteString(w, `{"taskID":"remote"}`)
+		case "/api/v2/torrentcreator/status":
+			_, _ = io.WriteString(w, `[{"taskID":"remote","status":"Finished"}]`)
+		case "/api/v2/torrentcreator/torrentFile":
+			_, _ = io.WriteString(w, "remote artifact")
+		default:
+			_, _ = io.WriteString(w, `{}`)
+		}
+	}))
+	t.Cleanup(client.Close)
+	rig := newPermissionRig(t)
+	instance := creatorAddInstance(t, rig, "allowed", client.URL, true)
+	other := creatorAddInstance(t, rig, "outside scope", client.URL, true)
+	path := fmt.Sprintf("/api/instances/%d/torrent-creator", instance.ID)
+	key := newUsedAPIKey(t, rig.authDB, "restricted", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []int{instance.ID})
+
+	for _, tc := range []struct {
+		host string
+		code int
+	}{
+		{"qui", http.StatusForbidden},
+		{"", http.StatusCreated},
+		{"qbittorrent", http.StatusCreated},
+	} {
+		body, err := json.Marshal(qbittorrent.CreatorParams{
+			SourceHost: tc.host,
+			SourcePath: source, TorrentFilePath: output, StartSeeding: new(false),
+		})
+		require.NoError(t, err)
+		code, raw := rig.sendBody(t, http.MethodPost, path, key, nil, string(body))
+		require.Equal(t, tc.code, code, raw)
+		if code == http.StatusCreated {
+			require.JSONEq(t, `{"taskID":"remote"}`, raw)
+			require.Len(t, requests, 1)
+			form := <-requests
+			require.Equal(t, source, form.Get("sourcePath"))
+			require.Equal(t, output, form.Get("torrentFilePath"))
+		} else {
+			require.Empty(t, requests)
+			require.Contains(t, raw, "requires the web UI")
+		}
+	}
+	require.NoFileExists(t, output)
+	code, _ := rig.send(t, http.MethodGet, fmt.Sprintf("/api/instances/%d/torrent-creator/status", other.ID), key, nil)
+	require.Equal(t, http.StatusForbidden, code)
+
+	browser := rig.sessionCookie(t)
+	localID := creatorSubmit(t, rig, path, browser, map[string]any{"sourcePath": source, "startSeeding": false})
+	require.Equal(t, "mkbrr", creatorFinished(t, rig, path, browser, localID).Engine)
+
+	code, raw := rig.send(t, http.MethodGet, path+"/status", key, nil)
+	require.Equal(t, http.StatusOK, code, raw)
+	require.Contains(t, raw, `"taskID":"remote"`)
+	require.NotContains(t, raw, localID)
+	code, raw = rig.send(t, http.MethodGet, path+"/status?engine=mkbrr", key, nil)
+	require.Equal(t, http.StatusOK, code, raw)
+	require.JSONEq(t, `[]`, raw)
+	for _, tc := range []struct{ method, target string }{
+		{http.MethodGet, "/status?taskID=" + localID},
+		{http.MethodGet, "/" + localID + "/file"},
+		{http.MethodDelete, "/" + localID},
+	} {
+		code, raw = rig.send(t, tc.method, path+tc.target, key, nil)
+		require.Equal(t, http.StatusNotFound, code, raw)
+	}
+	_, info, _ := creatorDownload(t, rig, path+"/"+localID+"/file", browser)
+	require.Equal(t, "feature.mkv", info.Name)
+	code, raw = rig.send(t, http.MethodGet, path+"/remote/file", key, nil)
+	require.Equal(t, http.StatusOK, code, raw)
+	require.Equal(t, "remote artifact", raw)
+}
+
 func TestTorrentCreatorKeepsDownloadsAcrossEndpointChangesAndDisablement(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join(dir, "feature.mkv")
@@ -33,7 +128,7 @@ func TestTorrentCreatorKeepsDownloadsAcrossEndpointChangesAndDisablement(t *test
 	rig := newPermissionRig(t)
 	instance := creatorAddInstance(t, rig, "selected", original.URL, false)
 	path := fmt.Sprintf("/api/instances/%d/torrent-creator", instance.ID)
-	key := rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite}, models.Permission{Area: models.AreaInstances, Level: models.LevelWrite})
+	browser := rig.sessionCookie(t)
 
 	started, release := make(chan struct{}), make(chan struct{})
 	unblock := sync.OnceFunc(func() { close(release) })
@@ -43,7 +138,7 @@ func TestTorrentCreatorKeepsDownloadsAcrossEndpointChangesAndDisablement(t *test
 		<-release
 	})
 	original.SetOnAdd(func(string) { gate() })
-	first := creatorSubmit(t, rig, path, key, map[string]any{"sourcePath": source, "sourceHost": "qui"})
+	first := creatorSubmit(t, rig, path, browser, map[string]any{"sourcePath": source, "sourceHost": "qui"})
 	select {
 	case <-started:
 	case <-time.After(10 * time.Second):
@@ -51,30 +146,30 @@ func TestTorrentCreatorKeepsDownloadsAcrossEndpointChangesAndDisablement(t *test
 	}
 
 	const announce = "https://tracker.example.invalid/test-credential/announce"
-	second := creatorSubmit(t, rig, path, key, map[string]any{
+	second := creatorSubmit(t, rig, path, browser, map[string]any{
 		"sourcePath": source, "sourceHost": "qui", "trackers": []string{announce},
 	})
-	require.Equal(t, "Queued", creatorStatus(t, rig, path, key, second).Status)
+	require.Equal(t, "Queued", creatorStatus(t, rig, path, browser, second).Status)
 	_, err := rig.deps.InstanceStore.Update(t.Context(), instance.ID, instance.Name, replacement.URL, "user", "pass", nil, nil, nil)
 	require.NoError(t, err)
 	rig.deps.ClientPool.RemoveClient(instance.ID)
 	unblock()
 
-	require.Empty(t, creatorFinished(t, rig, path, key, first).Warnings)
-	result := creatorFinished(t, rig, path, key, second)
+	require.Empty(t, creatorFinished(t, rig, path, browser, first).Warnings)
+	result := creatorFinished(t, rig, path, browser, second)
 	require.Equal(t, []qbittorrent.CreatorWarning{{Code: "endpointChanged"}}, result.Warnings)
 	require.Empty(t, replacement.LastParams("torrents/add"))
-	mi, _, _ := creatorDownload(t, rig, path+"/"+second+"/file", key)
+	mi, _, _ := creatorDownload(t, rig, path+"/"+second+"/file", browser)
 	require.Equal(t, announce, mi.Announce)
 
 	statusPath := fmt.Sprintf("/api/instances/%d/status", instance.ID)
-	status, body := rig.sendBody(t, http.MethodPut, statusPath, key, nil, `{"isActive":false}`)
+	status, body := rig.sendBody(t, http.MethodPut, statusPath, "", browser, `{"isActive":false}`)
 	require.Equal(t, http.StatusOK, status, body)
-	_, err = rig.deps.SyncManager.GetTorrentCreationFile(t.Context(), instance.ID, second, 0)
+	_, err = rig.deps.SyncManager.GetTorrentCreationFile(t.Context(), instance.ID, second, 0, true)
 	require.ErrorIs(t, err, qbittorrent.ErrInstanceDisabled)
-	status, body = rig.sendBody(t, http.MethodPut, statusPath, key, nil, `{"isActive":true}`)
+	status, body = rig.sendBody(t, http.MethodPut, statusPath, "", browser, `{"isActive":true}`)
 	require.Equal(t, http.StatusOK, status, body)
-	mi, _, _ = creatorDownload(t, rig, path+"/"+second+"/file", key)
+	mi, _, _ = creatorDownload(t, rig, path+"/"+second+"/file", browser)
 	require.Equal(t, announce, mi.Announce)
 }
 
@@ -83,13 +178,13 @@ func TestTorrentCreatorKeepsRenamedSingleFileTorrentForDownload(t *testing.T) {
 	source := filepath.Join(dir, "feature.mkv")
 	require.NoError(t, os.WriteFile(source, []byte("source contents"), 0o600))
 	client := qbtstub.New(t, dir)
-	rig, path, key := creatorTestRig(t, client.URL, false)
-	id := creatorSubmit(t, rig, path, key, map[string]any{
+	rig, path, browser := creatorTestRig(t, client.URL, false)
+	id := creatorSubmit(t, rig, path, browser, map[string]any{
 		"sourcePath": source, "sourceHost": "qui", "name": "renamed.mkv",
 	})
-	require.Equal(t, []qbittorrent.CreatorWarning{{Code: "renamedFile"}}, creatorFinished(t, rig, path, key, id).Warnings)
+	require.Equal(t, []qbittorrent.CreatorWarning{{Code: "renamedFile"}}, creatorFinished(t, rig, path, browser, id).Warnings)
 	require.Empty(t, client.LastParams("torrents/add"))
-	_, info, _ := creatorDownload(t, rig, path+"/"+id+"/file", key)
+	_, info, _ := creatorDownload(t, rig, path+"/"+id+"/file", browser)
 	require.Equal(t, "renamed.mkv", info.Name)
 }
 
@@ -103,8 +198,6 @@ func TestTorrentCreatorPerJobAuthorizationAndQueueIsolation(t *testing.T) {
 		Name: "feature.mkv", PieceLength: 32 << 10, Length: int64(len(payload)), Pieces: expectedPieces,
 	})
 
-	perms := []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}
-
 	runQueuedPair := func(t *testing.T, firstUnrestricted, secondUnrestricted bool) {
 		t.Helper()
 		selectedStub := qbtstub.New(t, dir)
@@ -117,14 +210,15 @@ func TestTorrentCreatorPerJobAuthorizationAndQueueIsolation(t *testing.T) {
 		selected := creatorAddInstance(t, rig, "selected", selectedStub.URL, false)
 		creatorAddInstance(t, rig, "peer", peerStub.URL, true)
 		path := fmt.Sprintf("/api/instances/%d/torrent-creator", selected.ID)
-		unrestricted := rig.key(t, perms...)
-		restricted := newUsedAPIKey(t, rig.authDB, "restricted", perms, []int{selected.ID})
-		firstKey, secondKey := restricted, restricted
-		if firstUnrestricted {
-			firstKey = unrestricted
-		}
-		if secondUnrestricted {
-			secondKey = unrestricted
+		browser := rig.sessionCookie(t)
+		submit := func(unrestricted, seed bool) string {
+			t.Helper()
+			job, err := rig.deps.SyncManager.CreateTorrent(t.Context(), selected.ID, qbittorrent.CreatorParams{
+				SourceHost: "qui", Entropy: seed,
+				SourcePath: source, StartSeeding: &seed,
+			}, true, func(id int) bool { return unrestricted || id == selected.ID })
+			require.NoError(t, err)
+			return job.TaskID
 		}
 
 		started := make(chan struct{})
@@ -137,29 +231,25 @@ func TestTorrentCreatorPerJobAuthorizationAndQueueIsolation(t *testing.T) {
 		selectedStub.OnAdd = func(string) { gate() }
 		t.Cleanup(unblock)
 
-		firstID := creatorSubmit(t, rig, path, firstKey, map[string]any{
-			"sourcePath": source, "sourceHost": "qui", "entropy": true,
-		})
+		firstID := submit(firstUnrestricted, true)
 		select {
 		case <-started:
 		case <-time.After(10 * time.Second):
 			unblock()
-			t.Fatalf("first job did not reach add gate: %+v", creatorStatus(t, rig, path, firstKey, firstID))
+			t.Fatalf("first job did not reach add gate: %+v", creatorStatus(t, rig, path, browser, firstID))
 		}
-		secondID := creatorSubmit(t, rig, path, secondKey, map[string]any{
-			"sourcePath": source, "sourceHost": "qui", "startSeeding": false,
-		})
-		require.Equal(t, "Queued", creatorStatus(t, rig, path, secondKey, secondID).Status)
-		require.Equal(t, "finishing", creatorStatus(t, rig, path, firstKey, firstID).Phase)
+		secondID := submit(secondUnrestricted, false)
+		require.Equal(t, "Queued", creatorStatus(t, rig, path, browser, secondID).Status)
+		require.Equal(t, "finishing", creatorStatus(t, rig, path, browser, firstID).Phase)
 		unblock()
 
-		firstRes := creatorFinished(t, rig, path, firstKey, firstID)
-		secondRes := creatorFinished(t, rig, path, secondKey, secondID)
+		firstRes := creatorFinished(t, rig, path, browser, firstID)
+		secondRes := creatorFinished(t, rig, path, browser, secondID)
 		require.Empty(t, firstRes.Phase)
 		require.Equal(t, firstUnrestricted, firstRes.Artifacts[0].Reused)
 		require.Equal(t, secondUnrestricted, secondRes.Artifacts[0].Reused)
-		_, firstInfo, _ := creatorDownload(t, rig, path+"/"+firstID+"/file", firstKey)
-		_, secondInfo, _ := creatorDownload(t, rig, path+"/"+secondID+"/file", secondKey)
+		_, firstInfo, _ := creatorDownload(t, rig, path+"/"+firstID+"/file", browser)
+		_, secondInfo, _ := creatorDownload(t, rig, path+"/"+secondID+"/file", browser)
 		require.Equal(t, expectedPieces, firstInfo.Pieces)
 		require.Equal(t, expectedPieces, secondInfo.Pieces)
 	}
@@ -189,16 +279,18 @@ func TestTorrentCreatorPerJobAuthorizationAndQueueIsolation(t *testing.T) {
 		sel3 := creatorAddInstance(t, rig3, "selected", selStub.URL, true)
 		creatorAddInstance(t, rig3, "inaccessible-conflict", conflictStub.URL, true)
 		path3 := fmt.Sprintf("/api/instances/%d/torrent-creator", sel3.ID)
-		restricted3 := newUsedAPIKey(t, rig3.authDB, "restricted", perms, []int{sel3.ID})
-		unrestricted3 := rig3.key(t, perms...)
-
-		restrictedID := creatorSubmit(t, rig3, path3, restricted3, map[string]any{"sourcePath": source, "startSeeding": false})
-		require.True(t, creatorFinished(t, rig3, path3, restricted3, restrictedID).Artifacts[0].Reused)
+		browser := rig3.sessionCookie(t)
+		job, err := rig3.deps.SyncManager.CreateTorrent(t.Context(), sel3.ID, qbittorrent.CreatorParams{
+			SourcePath: source, StartSeeding: new(false),
+		}, true, func(id int) bool { return id == sel3.ID })
+		require.NoError(t, err)
+		restrictedID := job.TaskID
+		require.True(t, creatorFinished(t, rig3, path3, browser, restrictedID).Artifacts[0].Reused)
 		require.Zero(t, conflictSyncs.Load(), "inaccessible peer must not be queried")
 
-		unrestrictedID := creatorSubmit(t, rig3, path3, unrestricted3, map[string]any{"sourcePath": source, "startSeeding": false})
-		require.False(t, creatorFinished(t, rig3, path3, unrestricted3, unrestrictedID).Artifacts[0].Reused)
-		_, info, _ := creatorDownload(t, rig3, path3+"/"+unrestrictedID+"/file", unrestricted3)
+		unrestrictedID := creatorSubmit(t, rig3, path3, browser, map[string]any{"sourcePath": source, "startSeeding": false})
+		require.False(t, creatorFinished(t, rig3, path3, browser, unrestrictedID).Artifacts[0].Reused)
+		_, info, _ := creatorDownload(t, rig3, path3+"/"+unrestrictedID+"/file", browser)
 		require.Equal(t, expectedPieces, info.Pieces)
 	})
 }
@@ -228,14 +320,14 @@ func TestTorrentCreatorCrossPeerConflictsAndFailureIsolation(t *testing.T) {
 		rig := newPermissionRig(t)
 		instA := creatorAddInstance(t, rig, "a-stale", stubA.URL, true)
 		instB := creatorAddInstance(t, rig, "b-good", stubB.URL, true)
-		key := rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite})
+		browser := rig.sessionCookie(t)
 
 		for _, id := range []int{instA.ID, instB.ID} {
 			path := fmt.Sprintf("/api/instances/%d/torrent-creator", id)
-			taskID := creatorSubmit(t, rig, path, key, map[string]any{"sourcePath": source, "startSeeding": false})
-			res := creatorFinished(t, rig, path, key, taskID)
+			taskID := creatorSubmit(t, rig, path, browser, map[string]any{"sourcePath": source, "startSeeding": false})
+			res := creatorFinished(t, rig, path, browser, taskID)
 			require.False(t, res.Artifacts[0].Reused)
-			_, info, _ := creatorDownload(t, rig, path+"/"+taskID+"/file", key)
+			_, info, _ := creatorDownload(t, rig, path+"/"+taskID+"/file", browser)
 			require.Equal(t, goodPieces, info.Pieces)
 		}
 	})
@@ -302,13 +394,13 @@ func TestTorrentCreatorCrossPeerConflictsAndFailureIsolation(t *testing.T) {
 		creatorAddInstance(t, rig, "malformed", malformedSrv.URL, true)
 		creatorAddInstance(t, rig, "hanging", hangingSrv.URL, true)
 		creatorAddInstance(t, rig, "healthy", healthyStub.URL, true)
-		key := rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite})
+		browser := rig.sessionCookie(t)
 		path := fmt.Sprintf("/api/instances/%d/torrent-creator", selected.ID)
 
-		taskID := creatorSubmit(t, rig, path, key, map[string]any{"sourcePath": source, "startSeeding": false})
-		res := creatorFinished(t, rig, path, key, taskID)
+		taskID := creatorSubmit(t, rig, path, browser, map[string]any{"sourcePath": source, "startSeeding": false})
+		res := creatorFinished(t, rig, path, browser, taskID)
 		require.True(t, res.Artifacts[0].Reused)
-		_, info, _ := creatorDownload(t, rig, path+"/"+taskID+"/file", key)
+		_, info, _ := creatorDownload(t, rig, path+"/"+taskID+"/file", browser)
 		require.Equal(t, goodPieces, info.Pieces)
 	})
 }

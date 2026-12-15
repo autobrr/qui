@@ -85,11 +85,16 @@ func BrowserOnly(next http.Handler) http.Handler {
 }
 
 func PassesBrowserOnly(w http.ResponseWriter, r *http.Request) bool {
-	if _, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey); ok {
+	if IsAPIKey(r) {
 		http.Error(w, "API key not allowed; use the web UI", http.StatusForbidden)
 		return false
 	}
 	return true
+}
+
+func IsAPIKey(r *http.Request) bool {
+	_, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
+	return ok
 }
 
 const APIKeyOnlyBody = "This route needs an API key; a signed-in browser cannot use it"

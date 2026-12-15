@@ -90,6 +90,15 @@ func readCreatorContent(ctx context.Context, p CreatorParams) (creatorContent, e
 		if !root.Mode().IsRegular() {
 			return creatorContent{}, errors.New("source is not a regular file")
 		}
+		entry, err := os.Lstat(path)
+		if err != nil {
+			return creatorContent{}, err
+		}
+		if entry.Mode()&os.ModeSymlink != 0 {
+			if _, err := readCreatorSymlink(p, path, filepath.Base(path)); err != nil {
+				return creatorContent{}, err
+			}
+		}
 		content.files = []creatorFile{{info: root}}
 		return content, nil
 	}
@@ -129,14 +138,9 @@ func readCreatorContent(ctx context.Context, p CreatorParams) (creatorContent, e
 }
 
 func (c *creatorContent) readEntry(p CreatorParams, path, rel string, entry fs.DirEntry) (os.FileInfo, error) {
-	var info os.FileInfo
 	if entry.Type()&os.ModeSymlink != 0 {
 		c.canReuse = false
-		var err error
-		info, err = readCreatorSymlink(p, path, rel)
-		if err != nil || info == nil {
-			return nil, err
-		}
+		return readCreatorSymlink(p, path, rel)
 	}
 	if creatorIgnoresEntry(p, rel, entry.IsDir()) {
 		c.canReuse = false
@@ -147,9 +151,6 @@ func (c *creatorContent) readEntry(p CreatorParams, path, rel string, entry fs.D
 	}
 	if entry.IsDir() {
 		return nil, nil
-	}
-	if info != nil {
-		return info, nil
 	}
 	return entry.Info()
 }
@@ -164,11 +165,19 @@ func readCreatorSymlink(p CreatorParams, path, rel string) (os.FileInfo, error) 
 	}
 	target = filepath.Clean(target)
 	info, _ := os.Stat(target)
-	if info == nil || !info.IsDir() {
-		return info, nil
-	}
-	if creatorIgnoresEntry(p, rel, true) || creatorIgnoredDirectory(path) || creatorIgnoredDirectory(target) {
+	if info != nil && info.IsDir() &&
+		(creatorIgnoresEntry(p, rel, true) || creatorIgnoredDirectory(path) || creatorIgnoredDirectory(target)) {
 		return nil, fmt.Errorf("cannot exclude directory symlink %q: remove the link or choose a different source", rel)
+	}
+	if creatorIgnoresEntry(p, rel, false) {
+		return nil, nil
+	}
+	selected, _ := os.Stat(path)
+	if info != nil && !info.IsDir() || selected != nil && !selected.IsDir() {
+		if selected == nil || info == nil || !os.SameFile(selected, info) {
+			return nil, fmt.Errorf("symlink %q resolves to a different file when its target path is cleaned: use a direct target", rel)
+		}
+		return selected, nil
 	}
 	return nil, nil
 }

@@ -271,6 +271,7 @@ func (h *TorrentsHandler) ListTorrents(w http.ResponseWriter, r *http.Request) {
 		UniqueSize:         uniqueSizeParam(r),
 		CacheOnly:          preferCached,
 		Audience:           middleware.AudienceOf(r),
+		AllowLocalCreator:  !middleware.IsAPIKey(r),
 		WithHelperTorrents: true,
 	})
 	if err != nil {
@@ -2528,7 +2529,8 @@ func (h *TorrentsHandler) CreateTorrent(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	resp, err := h.syncManager.CreateTorrent(r.Context(), instanceID, req, middleware.InstanceAccess(r))
+	allowLocal := !middleware.IsAPIKey(r)
+	resp, err := h.syncManager.CreateTorrent(r.Context(), instanceID, req, allowLocal, middleware.InstanceAccess(r))
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, "torrents:create") {
 			return
@@ -2538,7 +2540,15 @@ func (h *TorrentsHandler) CreateTorrent(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		if errors.Is(err, qbt.ErrUnsupportedVersion) {
-			RespondError(w, http.StatusBadRequest, "Set sourceHost to qui and use a source path on the qui host with v1 format and no alignment options, or upgrade qBittorrent to use its creator.")
+			message := "Torrent creation with an API key requires qBittorrent v5.0.0 or later."
+			if allowLocal {
+				message = "Set sourceHost to qui and use a source path on the qui host with v1 format and no alignment options, or upgrade qBittorrent to use its creator."
+			}
+			RespondError(w, http.StatusBadRequest, message)
+			return
+		}
+		if errors.Is(err, qbittorrent.ErrCreatorLocalForbidden) {
+			RespondError(w, http.StatusForbidden, err.Error())
 			return
 		}
 		if errors.Is(err, qbittorrent.ErrInvalidCreatorParams) {
@@ -2562,7 +2572,7 @@ func (h *TorrentsHandler) GetTorrentCreationStatus(w http.ResponseWriter, r *htt
 
 	taskID := r.URL.Query().Get("taskID")
 
-	tasks, err := h.syncManager.GetTorrentCreationStatus(r.Context(), instanceID, taskID, r.URL.Query().Get("engine"))
+	tasks, err := h.syncManager.GetTorrentCreationStatus(r.Context(), instanceID, taskID, r.URL.Query().Get("engine"), !middleware.IsAPIKey(r))
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, "torrents:getCreationStatus") {
 			return
@@ -2590,7 +2600,7 @@ func (h *TorrentsHandler) GetActiveTaskCount(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	count := h.syncManager.GetActiveTaskCount(r.Context(), instanceID)
+	count := h.syncManager.GetActiveTaskCount(r.Context(), instanceID, !middleware.IsAPIKey(r))
 	RespondJSON(w, r, http.StatusOK, map[string]int{"count": count})
 }
 
@@ -2615,7 +2625,7 @@ func (h *TorrentsHandler) DownloadTorrentCreationFile(w http.ResponseWriter, r *
 			return
 		}
 	}
-	data, err := h.syncManager.GetTorrentCreationFile(r.Context(), instanceID, taskID, artifact)
+	data, err := h.syncManager.GetTorrentCreationFile(r.Context(), instanceID, taskID, artifact, !middleware.IsAPIKey(r))
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, "torrents:downloadCreationFile") {
 			return
@@ -2674,7 +2684,7 @@ func (h *TorrentsHandler) DeleteTorrentCreationTask(w http.ResponseWriter, r *ht
 		return
 	}
 
-	err = h.syncManager.DeleteTorrentCreationTask(r.Context(), instanceID, taskID)
+	err = h.syncManager.DeleteTorrentCreationTask(r.Context(), instanceID, taskID, !middleware.IsAPIKey(r))
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, "torrents:deleteCreationTask") {
 			return

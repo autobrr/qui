@@ -67,10 +67,11 @@ type CreatorTask struct {
 }
 
 var (
-	ErrInvalidCreatorParams = errors.New("invalid torrent creator parameters")
-	ErrCreatorActive        = errors.New("torrent creation is still in progress")
-	errCreatorStorageFull   = errors.New("torrent download storage is full. Download any files you need, delete completed local creation tasks, and try again")
-	errCreatorTaskTooLarge  = errors.New("this creation task exceeds the torrent download storage limit. Create fewer torrents at once or use a larger piece size")
+	ErrInvalidCreatorParams  = errors.New("invalid torrent creator parameters")
+	ErrCreatorActive         = errors.New("torrent creation is still in progress")
+	ErrCreatorLocalForbidden = errors.New("torrent creation on the qui host requires the web UI")
+	errCreatorStorageFull    = errors.New("torrent download storage is full. Download any files you need, delete completed local creation tasks, and try again")
+	errCreatorTaskTooLarge   = errors.New("this creation task exceeds the torrent download storage limit. Create fewer torrents at once or use a larger piece size")
 )
 
 const (
@@ -105,7 +106,10 @@ type torrentCreator struct {
 	stopped       bool
 }
 
-func (sm *SyncManager) CreateTorrent(ctx context.Context, instanceID int, params CreatorParams, allowInstance func(int) bool) (*qbt.TorrentCreationTaskResponse, error) {
+func (sm *SyncManager) CreateTorrent(ctx context.Context, instanceID int, params CreatorParams, allowLocal bool, allowInstance func(int) bool) (*qbt.TorrentCreationTaskResponse, error) {
+	if !allowLocal && params.SourceHost == "qui" {
+		return nil, ErrCreatorLocalForbidden
+	}
 	if err := params.checkTargets(); err != nil {
 		return nil, err
 	}
@@ -113,7 +117,7 @@ func (sm *SyncManager) CreateTorrent(ctx context.Context, instanceID int, params
 	if err != nil {
 		return nil, err
 	}
-	local := params.SourceHost == "qui" || (params.SourceHost == "" && instance.HasLocalFilesystemAccess)
+	local := allowLocal && (params.SourceHost == "qui" || (params.SourceHost == "" && instance.HasLocalFilesystemAccess))
 	if local && params.localCompatible() && creatorSourceReadable(params.SourcePath) {
 		if err := params.checkLocal(); err != nil {
 			return nil, err
@@ -387,19 +391,21 @@ func compareCreatorTasks(a, b CreatorTask) int {
 	return 0
 }
 
-func (sm *SyncManager) GetTorrentCreationStatus(ctx context.Context, instanceID int, taskID, engine string) ([]CreatorTask, error) {
+func (sm *SyncManager) GetTorrentCreationStatus(ctx context.Context, instanceID int, taskID, engine string, allowLocal bool) ([]CreatorTask, error) {
 	if _, err := sm.creatorInstance(ctx, instanceID); err != nil {
 		return nil, err
 	}
-	c := &sm.torrentCreator
 	tasks := make([]CreatorTask, 0)
-	c.mu.Lock()
-	for id, job := range c.jobs {
-		if engine != "qbittorrent" && job.instanceID == instanceID && (taskID == "" || id == taskID) {
-			tasks = append(tasks, job.status)
+	if allowLocal && engine != "qbittorrent" {
+		c := &sm.torrentCreator
+		c.mu.Lock()
+		for id, job := range c.jobs {
+			if job.instanceID == instanceID && (taskID == "" || id == taskID) {
+				tasks = append(tasks, job.status)
+			}
 		}
+		c.mu.Unlock()
 	}
-	c.mu.Unlock()
 	if engine == "mkbrr" || strings.HasPrefix(taskID, localCreatorPrefix) {
 		if taskID != "" && len(tasks) == 0 {
 			return nil, qbt.ErrTorrentCreationTaskNotFound
@@ -439,24 +445,26 @@ func (sm *SyncManager) remoteCreations(ctx context.Context, instanceID int, task
 	return tasks, nil
 }
 
-func (sm *SyncManager) GetActiveTaskCount(ctx context.Context, instanceID int) int {
-	c := &sm.torrentCreator
+func (sm *SyncManager) GetActiveTaskCount(ctx context.Context, instanceID int, allowLocal bool) int {
 	count := 0
-	c.mu.Lock()
-	for _, job := range c.jobs {
-		if job.instanceID == instanceID && (job.status.Status == qbt.TorrentCreationStatusQueued ||
-			job.status.Status == qbt.TorrentCreationStatusRunning) {
-			count++
+	if allowLocal {
+		c := &sm.torrentCreator
+		c.mu.Lock()
+		for _, job := range c.jobs {
+			if job.instanceID == instanceID && (job.status.Status == qbt.TorrentCreationStatusQueued ||
+				job.status.Status == qbt.TorrentCreationStatusRunning) {
+				count++
+			}
 		}
+		c.mu.Unlock()
 	}
-	c.mu.Unlock()
 	if client, err := sm.clientPool.GetClient(ctx, instanceID); err == nil {
 		count += client.GetActiveTaskCount(ctx)
 	}
 	return count
 }
 
-func (sm *SyncManager) GetTorrentCreationFile(ctx context.Context, instanceID int, taskID string, artifact int) ([]byte, error) {
+func (sm *SyncManager) GetTorrentCreationFile(ctx context.Context, instanceID int, taskID string, artifact int, allowLocal bool) ([]byte, error) {
 	if _, err := sm.creatorInstance(ctx, instanceID); err != nil {
 		return nil, err
 	}
@@ -469,6 +477,9 @@ func (sm *SyncManager) GetTorrentCreationFile(ctx context.Context, instanceID in
 			return nil, err
 		}
 		return client.api.GetTorrentFileCtx(ctx, taskID)
+	}
+	if !allowLocal {
+		return nil, qbt.ErrTorrentCreationTaskNotFound
 	}
 	c := &sm.torrentCreator
 	c.mu.Lock()
@@ -496,7 +507,7 @@ func (sm *SyncManager) GetTorrentCreationFile(ctx context.Context, instanceID in
 	}
 }
 
-func (sm *SyncManager) DeleteTorrentCreationTask(ctx context.Context, instanceID int, taskID string) error {
+func (sm *SyncManager) DeleteTorrentCreationTask(ctx context.Context, instanceID int, taskID string, allowLocal bool) error {
 	if _, err := sm.creatorInstance(ctx, instanceID); err != nil {
 		return err
 	}
@@ -513,6 +524,9 @@ func (sm *SyncManager) DeleteTorrentCreationTask(ctx context.Context, instanceID
 		delete(c.remote[instanceID], taskID)
 		c.mu.Unlock()
 		return nil
+	}
+	if !allowLocal {
+		return qbt.ErrTorrentCreationTaskNotFound
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()

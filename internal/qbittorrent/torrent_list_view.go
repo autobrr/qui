@@ -31,6 +31,7 @@ type TorrentListView struct {
 	Audience      secrets.Audience
 
 	WithHelperTorrents bool
+	AllowLocalCreator  bool
 }
 
 func (v *TorrentListView) Validate() error {

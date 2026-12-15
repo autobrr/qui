@@ -49,13 +49,13 @@ func TestTorrentCreatorQueuesLocalVariantsOnOlderQBittorrent(t *testing.T) {
 		<-release
 	})
 	client.OnAdd = func(string) { firstAdd() }
-	rig, path, key := creatorTestRig(t, client.URL, false)
+	rig, path, cookie := creatorTestRig(t, client.URL, false)
 	t.Cleanup(unblock)
 
 	const first = "https://one.example.invalid/passkey-one/announce"
 	const second = "https://two.example.invalid/announce?key=passkey-two"
 	output := filepath.Join(dir, "output.torrent")
-	taskID := creatorSubmit(t, rig, path, key, map[string]any{
+	taskID := creatorSubmit(t, rig, path, cookie, map[string]any{
 		"sourcePath": source, "sourceHost": "qui", "torrentFilePath": output, "private": true, "format": "v1",
 		"trackerTargets":  []map[string]string{{"announceURL": first, "source": "ONE"}, {"announceURL": second, "source": "TWO"}},
 		"excludePatterns": []string{"sample*", "*.txt"},
@@ -66,24 +66,24 @@ func TestTorrentCreatorQueuesLocalVariantsOnOlderQBittorrent(t *testing.T) {
 	case <-started:
 	case <-time.After(10 * time.Second):
 		unblock()
-		t.Fatalf("created torrent was not sent to qBittorrent: %+v", creatorStatus(t, rig, path, key, taskID))
+		t.Fatalf("created torrent was not sent to qBittorrent: %+v", creatorStatus(t, rig, path, cookie, taskID))
 	}
 
-	queuedID := creatorSubmit(t, rig, path, key, map[string]any{
+	queuedID := creatorSubmit(t, rig, path, cookie, map[string]any{
 		"sourcePath": source, "sourceHost": "qui", "startSeeding": false, "includePatterns": []string{"*.mkv"},
 	})
-	require.Equal(t, "Queued", creatorStatus(t, rig, path, key, queuedID).Status)
-	code, body := rig.send(t, http.MethodGet, path+"/count", key, nil)
+	require.Equal(t, "Queued", creatorStatus(t, rig, path, cookie, queuedID).Status)
+	code, body := rig.send(t, http.MethodGet, path+"/count", "", cookie)
 	require.Equal(t, http.StatusOK, code, body)
 	require.JSONEq(t, `{"count":2}`, body)
 	unblock()
-	result := creatorFinished(t, rig, path, key, taskID)
+	result := creatorFinished(t, rig, path, cookie, taskID)
 	require.Equal(t, "mkbrr", result.Engine)
 	require.Empty(t, result.Warnings)
 	require.Len(t, result.Artifacts, 2)
 	require.Equal(t, []string{"one.example.invalid"}, result.Artifacts[0].TrackerHosts)
 	require.Equal(t, []string{"two.example.invalid"}, result.Artifacts[1].TrackerHosts)
-	code, body = rig.send(t, http.MethodGet, path+"/status", key, nil)
+	code, body = rig.send(t, http.MethodGet, path+"/status", "", cookie)
 	require.Equal(t, http.StatusOK, code, body)
 	require.NotContains(t, body, "passkey-one")
 	require.NotContains(t, body, "passkey-two")
@@ -91,11 +91,11 @@ func TestTorrentCreatorQueuesLocalVariantsOnOlderQBittorrent(t *testing.T) {
 	require.Contains(t, body, queuedID)
 
 	query := path + "/" + taskID + "/file"
-	code, body = rig.send(t, http.MethodGet, query, key, nil)
+	code, body = rig.send(t, http.MethodGet, query, "", cookie)
 	require.Equal(t, http.StatusBadRequest, code, body)
 	var infos [2]metainfo.Info
 	for i, announce := range []string{first, second} {
-		mi, info, raw := creatorDownload(t, rig, query+fmt.Sprintf("?artifact=%d", i), key)
+		mi, info, raw := creatorDownload(t, rig, query+fmt.Sprintf("?artifact=%d", i), cookie)
 		require.Equal(t, announce, mi.Announce)
 		require.Empty(t, mi.AnnounceList)
 		require.Empty(t, mi.CreatedBy)
@@ -127,17 +127,17 @@ func TestTorrentCreatorQueuesLocalVariantsOnOlderQBittorrent(t *testing.T) {
 		require.NotEqual(t, "missingFiles", string(torrent.State))
 	}
 
-	creatorFinished(t, rig, path, key, queuedID)
-	_, queued, _ := creatorDownload(t, rig, path+"/"+queuedID+"/file", key)
+	creatorFinished(t, rig, path, cookie, queuedID)
+	_, queued, _ := creatorDownload(t, rig, path+"/"+queuedID+"/file", cookie)
 	require.EqualValues(t, 32768, queued.PieceLength)
 	require.Len(t, queued.Files, 2)
-	code, body = rig.send(t, http.MethodDelete, path+"/"+taskID, key, nil)
+	code, body = rig.send(t, http.MethodDelete, path+"/"+taskID, "", cookie)
 	require.Equal(t, http.StatusOK, code, body)
-	code, body = rig.send(t, http.MethodGet, query+"?artifact=0", key, nil)
+	code, body = rig.send(t, http.MethodGet, query+"?artifact=0", "", cookie)
 	require.Equal(t, http.StatusNotFound, code, body)
 	missing, err := json.Marshal(map[string]string{"sourcePath": filepath.Join(dir, "missing")})
 	require.NoError(t, err)
-	code, body = rig.sendBody(t, http.MethodPost, path, key, nil, string(missing))
+	code, body = rig.sendBody(t, http.MethodPost, path, "", cookie, string(missing))
 	require.Equal(t, http.StatusBadRequest, code, body)
 	require.Contains(t, body, "source path on the qui host")
 	require.Contains(t, body, "upgrade qBittorrent")
@@ -147,7 +147,7 @@ func TestTorrentCreatorQueuesLocalVariantsOnOlderQBittorrent(t *testing.T) {
 		"trackers": []string{first, second}, "trackerMode": "individual",
 	})
 	require.NoError(t, err)
-	code, body = rig.sendBody(t, http.MethodPost, path, key, nil, string(invalidPath))
+	code, body = rig.sendBody(t, http.MethodPost, path, "", cookie, string(invalidPath))
 	require.Equal(t, http.StatusBadRequest, code, body)
 	require.Contains(t, body, "must include a filename")
 }
@@ -158,7 +158,7 @@ func TestTorrentCreatorSharesPieceSizeAcrossSeparateTorrents(t *testing.T) {
 	require.NoError(t, os.WriteFile(source, []byte(strings.Repeat("feature\n", 50<<10)), 0o600))
 	earlier := time.Now().Add(-time.Minute)
 	require.NoError(t, os.Chtimes(source, earlier, earlier))
-	rig, path, key := creatorTestRig(t, qbtstub.New(t, dir).URL, false)
+	rig, path, cookie := creatorTestRig(t, qbtstub.New(t, dir).URL, false)
 
 	hosts := []string{"portugas.org", "hdbits.org", "onlyencodes.cc"}
 	for _, tc := range []struct {
@@ -185,20 +185,20 @@ func TestTorrentCreatorSharesPieceSizeAcrossSeparateTorrents(t *testing.T) {
 				request := map[string]any{"sourcePath": source, "sourceHost": "qui", "startSeeding": false}
 				if tc.existing != 0 {
 					request["pieceSize"], request["torrentFilePath"] = tc.existing, source+".torrent"
-					creatorFinished(t, rig, path, key, creatorSubmit(t, rig, path, key, request))
+					creatorFinished(t, rig, path, cookie, creatorSubmit(t, rig, path, cookie, request))
 					t.Cleanup(func() { _ = os.Remove(source + ".torrent") })
 					delete(request, "pieceSize")
 					delete(request, "torrentFilePath")
 				}
 				request["trackerTargets"], request["trackerMode"] = selected, mode
 				maps.Copy(request, tc.options)
-				taskID := creatorSubmit(t, rig, path, key, request)
-				result := creatorFinished(t, rig, path, key, taskID)
+				taskID := creatorSubmit(t, rig, path, cookie, request)
+				result := creatorFinished(t, rig, path, cookie, taskID)
 				require.Len(t, result.Artifacts, len(hosts))
 				for i, host := range hosts {
 					require.Equal(t, []string{host}, result.Artifacts[i].TrackerHosts)
 					require.Equal(t, tc.reused, result.Artifacts[i].Reused)
-					_, info, _ := creatorDownload(t, rig, fmt.Sprintf("%s/%s/file?artifact=%d", path, taskID, i), key)
+					_, info, _ := creatorDownload(t, rig, fmt.Sprintf("%s/%s/file?artifact=%d", path, taskID, i), cookie)
 					require.Equal(t, selected[i]["source"], info.Source)
 					require.Equal(t, tc.size, info.PieceLength)
 				}
@@ -219,18 +219,18 @@ func TestTorrentCreatorHashesFolderChangedAfterSidecar(t *testing.T) {
 	}
 	write("a.mkv", "a")
 	write("b.mkv", "b")
-	rig, path, key := creatorTestRig(t, qbtstub.New(t, dir).URL, false)
+	rig, path, cookie := creatorTestRig(t, qbtstub.New(t, dir).URL, false)
 	request := map[string]any{"sourcePath": source, "sourceHost": "qui", "startSeeding": false, "torrentFilePath": source + ".torrent"}
-	creatorFinished(t, rig, path, key, creatorSubmit(t, rig, path, key, request))
+	creatorFinished(t, rig, path, cookie, creatorSubmit(t, rig, path, cookie, request))
 	delete(request, "torrentFilePath")
-	require.True(t, creatorFinished(t, rig, path, key, creatorSubmit(t, rig, path, key, request)).Artifacts[0].Reused)
+	require.True(t, creatorFinished(t, rig, path, cookie, creatorSubmit(t, rig, path, cookie, request)).Artifacts[0].Reused)
 
 	write("b.mkv", "c")
 	later := time.Now().Add(time.Hour)
 	require.NoError(t, os.Chtimes(filepath.Join(source, "b.mkv"), later, later))
-	taskID := creatorSubmit(t, rig, path, key, request)
-	require.False(t, creatorFinished(t, rig, path, key, taskID).Artifacts[0].Reused)
-	_, info, _ := creatorDownload(t, rig, path+"/"+taskID+"/file", key)
+	taskID := creatorSubmit(t, rig, path, cookie, request)
+	require.False(t, creatorFinished(t, rig, path, cookie, taskID).Artifacts[0].Reused)
+	_, info, _ := creatorDownload(t, rig, path+"/"+taskID+"/file", cookie)
 	contents := []byte(strings.Repeat("a", 20<<10) + strings.Repeat("c", 20<<10))
 	require.Equal(t, append(metainfo.HashBytes(contents[:info.PieceLength]).Bytes(), metainfo.HashBytes(contents[info.PieceLength:]).Bytes()...), info.Pieces)
 }
@@ -276,17 +276,17 @@ func TestTorrentCreatorPreservesQBittorrentFallback(t *testing.T) {
 		_, _ = io.WriteString(w, body)
 	}))
 	t.Cleanup(client.Close)
-	rig, path, key := creatorTestRig(t, client.URL, false)
+	rig, path, cookie := creatorTestRig(t, client.URL, false)
 	request, err := json.Marshal(map[string]any{
 		"sourcePath": source, "format": "hybrid", "includePatterns": []string{"*.mkv"},
 	})
 	require.NoError(t, err)
-	code, raw := rig.sendBody(t, http.MethodPost, path, key, nil, string(request))
+	code, raw := rig.sendBody(t, http.MethodPost, path, "", cookie, string(request))
 	require.Equal(t, http.StatusBadRequest, code, raw)
 	require.Contains(t, raw, "file filters")
 	require.Empty(t, add)
 
-	taskID := creatorSubmit(t, rig, path, key, map[string]any{
+	taskID := creatorSubmit(t, rig, path, cookie, map[string]any{
 		"sourcePath": source, "format": "hybrid", "optimizeAlignment": true, "paddedFileSizeLimit": 1024,
 		"noDate": true, "includePatterns": []string{"*.mkv"}, "startSeeding": false,
 	})
@@ -296,7 +296,7 @@ func TestTorrentCreatorPreservesQBittorrentFallback(t *testing.T) {
 	require.Equal(t, "true", form.Get("optimizeAlignment"))
 	require.Equal(t, "1024", form.Get("paddedFileSizeLimit"))
 	require.Equal(t, "false", form.Get("startSeeding"))
-	status := creatorStatus(t, rig, path, key, taskID)
+	status := creatorStatus(t, rig, path, cookie, taskID)
 	require.Equal(t, "qbittorrent", status.Engine)
 	require.Contains(t, status.ErrorMessage, "Cannot write output")
 	require.NotContains(t, status.ErrorMessage, "test-credential")
@@ -304,16 +304,16 @@ func TestTorrentCreatorPreservesQBittorrentFallback(t *testing.T) {
 
 	request, err = json.Marshal(map[string]any{"sourcePath": source, "sourceHost": "qui", "format": "hybrid"})
 	require.NoError(t, err)
-	code, raw = rig.sendBody(t, http.MethodPost, path, key, nil, string(request))
+	code, raw = rig.sendBody(t, http.MethodPost, path, "", cookie, string(request))
 	require.Equal(t, http.StatusBadRequest, code, raw)
 	require.Empty(t, add)
 
-	creatorSubmit(t, rig, path, key, map[string]any{"sourcePath": source, "format": "v1"})
+	creatorSubmit(t, rig, path, cookie, map[string]any{"sourcePath": source, "format": "v1"})
 	require.Equal(t, source, (<-add).Get("sourcePath"))
 
-	localID := creatorSubmit(t, rig, path, key, map[string]any{"sourcePath": source, "sourceHost": "qui", "startSeeding": false})
-	creatorFinished(t, rig, path, key, localID)
-	code, raw = rig.send(t, http.MethodGet, path+"/status", key, nil)
+	localID := creatorSubmit(t, rig, path, cookie, map[string]any{"sourcePath": source, "sourceHost": "qui", "startSeeding": false})
+	creatorFinished(t, rig, path, cookie, localID)
+	code, raw = rig.send(t, http.MethodGet, path+"/status", "", cookie)
 	require.Equal(t, http.StatusOK, code, raw)
 	var tasks []struct{ TaskID, TimeAdded string }
 	require.NoError(t, json.Unmarshal([]byte(raw), &tasks))
@@ -326,11 +326,11 @@ func TestTorrentCreatorPreservesQBittorrentFallback(t *testing.T) {
 	require.Equal(t, "Tue Dec 1 08:00:00 2099", tasks[2].TimeAdded, "the zone of this time is unknown")
 
 	statusFails.Store(true)
-	code, raw = rig.send(t, http.MethodGet, path+"/status", key, nil)
+	code, raw = rig.send(t, http.MethodGet, path+"/status", "", cookie)
 	require.Equal(t, http.StatusInternalServerError, code, raw)
-	code, raw = rig.send(t, http.MethodGet, path+"/status?engine=qbittorrent", key, nil)
+	code, raw = rig.send(t, http.MethodGet, path+"/status?engine=qbittorrent", "", cookie)
 	require.Equal(t, http.StatusInternalServerError, code, raw)
-	code, raw = rig.send(t, http.MethodGet, path+"/status?engine=mkbrr", key, nil)
+	code, raw = rig.send(t, http.MethodGet, path+"/status?engine=mkbrr", "", cookie)
 	require.Equal(t, http.StatusOK, code, raw)
 	require.Contains(t, raw, localID)
 	require.NotContains(t, raw, `"remote"`)
@@ -340,18 +340,18 @@ func TestTorrentCreatorRequires32KiBWithoutTrackers(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join(dir, "feature.mkv")
 	require.NoError(t, os.WriteFile(source, []byte("feature"), 0o600))
-	rig, path, key := creatorTestRig(t, qbtstub.New(t, dir).URL, false)
+	rig, path, cookie := creatorTestRig(t, qbtstub.New(t, dir).URL, false)
 
 	for _, field := range []string{"pieceSize", "maxPieceLength"} {
-		code, body := rig.sendBody(t, http.MethodPost, path, key, nil, `{"sourcePath":`+strconv.Quote(source)+`,"sourceHost":"qui","`+field+`":16384}`)
+		code, body := rig.sendBody(t, http.MethodPost, path, "", cookie, `{"sourcePath":`+strconv.Quote(source)+`,"sourceHost":"qui","`+field+`":16384}`)
 		require.Equal(t, http.StatusBadRequest, code, body)
 		require.Contains(t, body, "32 KiB")
 	}
-	taskID := creatorSubmit(t, rig, path, key, map[string]any{
+	taskID := creatorSubmit(t, rig, path, cookie, map[string]any{
 		"sourcePath": source, "sourceHost": "qui", "startSeeding": false, "pieceSize": 1 << 14,
 		"trackers": []string{"https://portugas.org"},
 	})
-	result := creatorFinished(t, rig, path, key, taskID)
+	result := creatorFinished(t, rig, path, cookie, taskID)
 	require.Len(t, result.Artifacts, 1)
 	require.Equal(t, 1<<14, result.Artifacts[0].PieceSize)
 }
@@ -360,37 +360,35 @@ func TestTorrentCreatorFiltersFileWithComma(t *testing.T) {
 	source := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(source, "feature.mkv"), []byte("feature"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(source, "notes, private.txt"), []byte("notes"), 0o600))
-	rig, path, key := creatorTestRig(t, qbtstub.New(t, source).URL, false)
+	rig, path, cookie := creatorTestRig(t, qbtstub.New(t, source).URL, false)
 
-	code, body := rig.sendBody(t, http.MethodPost, path, key, nil, `{"sourcePath":`+strconv.Quote(source)+`,"sourceHost":"qui","excludePatterns":["notes, private.txt"]}`)
+	code, body := rig.sendBody(t, http.MethodPost, path, "", cookie, `{"sourcePath":`+strconv.Quote(source)+`,"sourceHost":"qui","excludePatterns":["notes, private.txt"]}`)
 	require.Equal(t, http.StatusBadRequest, code, body)
 	require.Contains(t, body, "use ? to match a comma")
 
 	for _, pattern := range []string{"notes? private.txt", "*.{txt,nfo}"} {
-		taskID := creatorSubmit(t, rig, path, key, map[string]any{
+		taskID := creatorSubmit(t, rig, path, cookie, map[string]any{
 			"sourcePath": source, "sourceHost": "qui", "startSeeding": false, "excludePatterns": []string{pattern},
 		})
-		creatorFinished(t, rig, path, key, taskID)
-		_, info, _ := creatorDownload(t, rig, path+"/"+taskID+"/file", key)
+		creatorFinished(t, rig, path, cookie, taskID)
+		_, info, _ := creatorDownload(t, rig, path+"/"+taskID+"/file", cookie)
 		require.Len(t, info.Files, 1)
 		require.Equal(t, []string{"feature.mkv"}, info.Files[0].Path)
 	}
 }
 
-func creatorTestRig(t *testing.T, clientURL string, localFilesystem bool) (*permissionRig, string, string) {
+func creatorTestRig(t *testing.T, clientURL string, localFilesystem bool) (*permissionRig, string, *http.Cookie) {
 	t.Helper()
 	rig := newPermissionRig(t)
-	instance, err := rig.deps.InstanceStore.Create(t.Context(), "stub", clientURL, "user", "pass", nil, nil, false, &localFilesystem)
-	require.NoError(t, err)
-	key := rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite})
-	return rig, fmt.Sprintf("/api/instances/%d/torrent-creator", instance.ID), key
+	instance := creatorAddInstance(t, rig, "stub", clientURL, localFilesystem)
+	return rig, fmt.Sprintf("/api/instances/%d/torrent-creator", instance.ID), rig.sessionCookie(t)
 }
 
-func creatorSubmit(t *testing.T, rig *permissionRig, path, key string, request map[string]any) string {
+func creatorSubmit(t *testing.T, rig *permissionRig, path string, cookie *http.Cookie, request map[string]any) string {
 	t.Helper()
 	body, err := json.Marshal(request)
 	require.NoError(t, err)
-	code, raw := rig.sendBody(t, http.MethodPost, path, key, nil, string(body))
+	code, raw := rig.sendBody(t, http.MethodPost, path, "", cookie, string(body))
 	require.Equal(t, http.StatusCreated, code, raw)
 	var result struct {
 		TaskID string `json:"taskID"`
@@ -409,9 +407,9 @@ type creatorTaskResponse struct {
 	Artifacts    []qbittorrent.CreatorArtifact
 }
 
-func creatorStatus(t *testing.T, rig *permissionRig, path, key, id string) creatorTaskResponse {
+func creatorStatus(t *testing.T, rig *permissionRig, path string, cookie *http.Cookie, id string) creatorTaskResponse {
 	t.Helper()
-	code, body := rig.send(t, http.MethodGet, path+"/status?taskID="+id, key, nil)
+	code, body := rig.send(t, http.MethodGet, path+"/status?taskID="+id, "", cookie)
 	require.Equal(t, http.StatusOK, code, body)
 	var tasks []creatorTaskResponse
 	require.NoError(t, json.Unmarshal([]byte(body), &tasks))
@@ -419,14 +417,14 @@ func creatorStatus(t *testing.T, rig *permissionRig, path, key, id string) creat
 	return tasks[0]
 }
 
-func creatorFinished(t *testing.T, rig *permissionRig, path, key, id string) creatorTaskResponse {
+func creatorFinished(t *testing.T, rig *permissionRig, path string, cookie *http.Cookie, id string) creatorTaskResponse {
 	t.Helper()
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	timeout := time.NewTimer(10 * time.Second)
 	defer timeout.Stop()
 	for {
-		task := creatorStatus(t, rig, path, key, id)
+		task := creatorStatus(t, rig, path, cookie, id)
 		switch task.Status {
 		case "Finished":
 			return task
@@ -441,9 +439,9 @@ func creatorFinished(t *testing.T, rig *permissionRig, path, key, id string) cre
 	}
 }
 
-func creatorDownload(t *testing.T, rig *permissionRig, path, key string) (*metainfo.MetaInfo, metainfo.Info, string) {
+func creatorDownload(t *testing.T, rig *permissionRig, path string, cookie *http.Cookie) (*metainfo.MetaInfo, metainfo.Info, string) {
 	t.Helper()
-	code, raw := rig.send(t, http.MethodGet, path, key, nil)
+	code, raw := rig.send(t, http.MethodGet, path, "", cookie)
 	require.Equal(t, http.StatusOK, code)
 	mi, err := metainfo.Load(strings.NewReader(raw))
 	require.NoError(t, err)

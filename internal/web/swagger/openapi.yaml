@@ -2352,6 +2352,7 @@ paths:
       description: |
         Subscribe to torrent views through Server-Sent Events. Each named event
         contains a JSON payload. `meta.streamKey` identifies the requested view.
+        For API keys, `data.activeTaskCount` includes only qBittorrent creation tasks.
 
         The first event of a connection is `connection`. Its `connectionId`
         names the connection for `POST /api/stream/subscriptions`.
@@ -2505,7 +2506,7 @@ paths:
       tags:
         - Torrents
       summary: List torrents
-      description: Get paginated list of torrents
+      description: Get a paginated list of torrents. For API keys, activeTaskCount includes only qBittorrent creation tasks.
       parameters:
         - $ref: '#/components/parameters/instanceID'
         - name: page
@@ -3981,7 +3982,7 @@ paths:
       tags:
         - Torrents
       summary: Create torrent
-      description: Create a torrent on the host that sourceHost selects. The qui host creates v1 torrents with mkbrr. The qBittorrent host uses qBittorrent's creator API, which requires qBittorrent 5.0 or later.
+      description: Create a torrent on the host that sourceHost selects. The web UI can create v1 torrents on the qui host with mkbrr. API keys use qBittorrent's creator API, which requires qBittorrent 5.0 or later.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       requestBody:
@@ -3999,7 +4000,7 @@ paths:
                 sourceHost:
                   type: string
                   enum: [qui, qbittorrent]
-                  description: Host that holds sourcePath and creates the torrent. If omitted, qui creates the torrent when the instance has local file access, qui can read the source, and the options allow it. Otherwise qBittorrent creates it.
+                  description: Host that holds sourcePath and creates the torrent. API keys must omit this field or use qbittorrent. In the web UI, omission selects qui when the instance has local file access, qui can read the source, and the options allow it. Otherwise qBittorrent creates it.
                 torrentFilePath:
                   type: string
                   description: Full filename on the creator host. Multiple local results receive numbered suffixes before the file extension.
@@ -4101,6 +4102,8 @@ paths:
                     type: string
         '400':
           description: Invalid request or unsupported qBittorrent version
+        '403':
+          description: An API key cannot use sourceHost qui, or the caller lacks access to the instance or route.
         '409':
           description: Too many active torrent creation tasks
 
@@ -4109,7 +4112,7 @@ paths:
       tags:
         - Torrents
       summary: Get torrent creation status
-      description: Get status of torrent creation tasks. Query parameter taskID can be used to filter by specific task. Local mkbrr results share 128 MiB of download storage across instances. A task that exceeds the available space fails before saving or seeding any result. Deleting completed local tasks frees their space.
+      description: Get status of torrent creation tasks. API keys see qBittorrent tasks only. Query parameter taskID can be used to filter by specific task. Local mkbrr results share 128 MiB of download storage across instances. A task that exceeds the available space fails before saving or seeding any result. Deleting completed local tasks frees their space.
       parameters:
         - $ref: '#/components/parameters/instanceID'
         - name: taskID
@@ -4222,7 +4225,7 @@ paths:
       tags:
         - Torrents
       summary: Get active torrent creation task count
-      description: Get the number of active (running or queued) torrent creation tasks.
+      description: Get the number of active (running or queued) torrent creation tasks. API keys count qBittorrent tasks only.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       responses:
@@ -4244,7 +4247,7 @@ paths:
       tags:
         - Torrents
       summary: Delete torrent creation task
-      description: Delete a torrent creation task. Local tasks can be deleted after they finish or fail.
+      description: Delete a torrent creation task. API keys can delete qBittorrent tasks only. Local tasks can be deleted in the web UI after they finish or fail.
       parameters:
         - $ref: '#/components/parameters/instanceID'
         - name: taskID
@@ -4268,7 +4271,7 @@ paths:
       tags:
         - Torrents
       summary: Download created torrent file
-      description: Download the torrent file for a completed torrent creation task
+      description: Download the torrent file for a completed torrent creation task. API keys can download results of qBittorrent tasks only.
       parameters:
         - $ref: '#/components/parameters/instanceID'
         - name: taskID

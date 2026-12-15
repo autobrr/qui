@@ -244,6 +244,8 @@ A large library makes the first update after qui connects slower. If none of the
 
 ## Torrent creator
 
+Creation on the qui host and access to its tasks require the web UI. API keys use the qBittorrent creator.
+
 Open **Create torrent** in the desktop header or **Create** in the phone's bottom bar. Enter the full path to a file or folder. When the instance has **Local file access**, qui uses mkbrr to create v1 torrents from paths that it can read. Without that access, the same path can hold different files on each host, so **Files are on** sets which host reads the path and creates the torrent. Path suggestions come from the qBittorrent host. On qBittorrent 4.x, qui always creates the torrent. The qBittorrent creator requires qBittorrent 5.0 or newer (WebUI API 2.11.2). Hybrid and v2 torrents also use the qBittorrent creator and require a build with libtorrent 2.
 
 | Field | Description | Default |

@@ -12,13 +12,16 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/models"
 )
 
 func TestActiveTrackersLeavesAmbiguousURLEmpty(t *testing.T) {
 	trackers := `"https://one.example.invalid/first":["` + listHashTV1 + `"],"https://one.example.invalid/second":["` + listHashTV2 + `"],` +
 		`"https://two.example.invalid/only":["` + listHashTV1 + `"]`
 	client := serveQBittorrent(t, listResponses("2.16.0", "", trackers), &qbitWrites{})
-	rig, path, key := creatorTestRig(t, client.URL, false)
+	rig, path, _ := creatorTestRig(t, client.URL, false)
+	key := rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite})
 
 	code, body := rig.send(t, http.MethodGet, strings.TrimSuffix(path, "torrent-creator")+"trackers", key, nil)
 	require.Equal(t, http.StatusOK, code, body)
@@ -51,7 +54,8 @@ func TestActiveTrackersRefreshWaitsForSync(t *testing.T) {
 		_, _ = io.WriteString(w, *current.Load())
 	}))
 	t.Cleanup(client.Close)
-	rig, path, key := creatorTestRig(t, client.URL, false)
+	rig, path, _ := creatorTestRig(t, client.URL, false)
+	key := rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite})
 	trackers := strings.TrimSuffix(path, "torrent-creator") + "trackers"
 
 	code, body := rig.send(t, http.MethodGet, trackers, key, nil)

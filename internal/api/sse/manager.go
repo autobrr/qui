@@ -137,19 +137,20 @@ func streamOptionsKey(opts StreamOptions) string {
 }
 
 type groupKey struct {
-	view     string
-	audience secrets.Audience
+	view              string
+	audience          secrets.Audience
+	allowLocalCreator bool
 }
 
 func streamGroupKey(opts StreamOptions) groupKey {
-	return groupKey{view: streamOptionsKey(opts), audience: opts.View.Audience}
+	return groupKey{view: streamOptionsKey(opts), audience: opts.View.Audience, allowLocalCreator: opts.View.AllowLocalCreator}
 }
 
 type syncProvider interface {
 	ListTorrents(ctx context.Context, view qbittorrent.TorrentListView) (*qbittorrent.TorrentResponse, error)
 	GetSyncOwner(ctx context.Context, instanceID int) (*syncowner.Owner, error)
 	ReadCachedConnectionStatus(ctx context.Context, instanceID int) string
-	GetActiveTaskCount(ctx context.Context, instanceID int) int
+	GetActiveTaskCount(ctx context.Context, instanceID int, allowLocal bool) int
 }
 
 type versionWatcher interface {
@@ -745,7 +746,7 @@ func (m *StreamManager) Serve(w http.ResponseWriter, r *http.Request) {
 	if !m.validateInstances(w, r, requests) {
 		return
 	}
-	setAudience(r, requests)
+	setViewPermissions(r, requests)
 
 	conn := m.openConnection(activityRequested, requestAPIKeyID(r))
 	defer m.closeConnection(conn)
@@ -826,10 +827,13 @@ func (m *StreamManager) validateInstances(w http.ResponseWriter, r *http.Request
 	return true
 }
 
-func setAudience(r *http.Request, requests []streamRequest) {
+func setViewPermissions(r *http.Request, requests []streamRequest) {
 	audience := middleware.AudienceOf(r)
+	allowLocal := !middleware.IsAPIKey(r)
 	for i := range requests {
-		requests[i].options.View.Audience = audience
+		view := &requests[i].options.View
+		view.Audience = audience
+		view.AllowLocalCreator = allowLocal && !view.Unified
 	}
 }
 
@@ -865,7 +869,7 @@ func (m *StreamManager) ChangeSubscriptions(w http.ResponseWriter, r *http.Reque
 	if !m.validateInstances(w, r, requests) {
 		return
 	}
-	setAudience(r, requests)
+	setViewPermissions(r, requests)
 
 	remove := make(map[string]struct{}, len(change.Remove)+len(requests))
 	for _, key := range change.Remove {
@@ -1341,7 +1345,9 @@ func (m *StreamManager) processGroup(group *subscriptionGroup) {
 		case m.versions.WebAPIVersionsChanged(m.ctx, group.baselineVersions()):
 		case (meta.serverState != nil || meta.idle) && !opts.isMultiInstance():
 			ctx, cancel := context.WithTimeout(m.ctx, 10*time.Second)
-			payload = group.buildServerStatePayload(meta.serverState, m.buildInstanceMeta(ctx, opts.View.InstanceID), m.syncManager.GetActiveTaskCount(ctx, opts.View.InstanceID), meta)
+			view := opts.View
+			count := m.syncManager.GetActiveTaskCount(ctx, view.InstanceID, view.AllowLocalCreator)
+			payload = group.buildServerStatePayload(meta.serverState, m.buildInstanceMeta(ctx, view.InstanceID), count, meta)
 			cancel()
 		case meta.idle:
 			payload = group.buildIdlePayload(meta)
