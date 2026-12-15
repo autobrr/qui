@@ -509,7 +509,10 @@ func creatorMetainfo(info metainfo.Info, opts mkbrr.CreateOptions) (*metainfo.Me
 	if err != nil {
 		return nil, err
 	}
-	mi := &metainfo.MetaInfo{InfoBytes: raw, Comment: opts.Comment, UrlList: opts.WebSeeds}
+	mi := &metainfo.MetaInfo{InfoBytes: raw, Comment: opts.Comment}
+	if len(opts.WebSeeds) > 0 {
+		mi.UrlList = opts.WebSeeds
+	}
 	if !opts.NoDate {
 		mi.CreationDate = time.Now().Unix()
 	}

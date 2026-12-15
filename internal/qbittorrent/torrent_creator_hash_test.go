@@ -17,6 +17,7 @@ import (
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/autobrr/go-torrent/bencode"
 	"github.com/autobrr/go-torrent/metainfo"
 	mkbrr "github.com/autobrr/mkbrr/torrent"
 	"github.com/stretchr/testify/require"
@@ -159,6 +160,38 @@ func TestCreatorStandInMatchesEveryTorrentSize(t *testing.T) {
 		standIn, err := creatorStandIn(source, false)
 		require.NoError(t, err, length)
 		require.NoError(t, os.Remove(standIn.Path))
+	}
+}
+
+func TestCreatorMetainfoWebSeeds(t *testing.T) {
+	info := metainfo.Info{
+		Name: "feature.mkv", PieceLength: 16 << 10, Length: 1,
+		Pieces: make([]byte, metainfo.HashSize), Private: new(false),
+	}
+	wantInfo, err := bencode.Marshal(&info)
+	require.NoError(t, err)
+	for name, seeds := range map[string][]string{
+		"empty":     {},
+		"populated": {"https://cdn.example.invalid/feature.mkv", "https://mirror.example.invalid/feature.mkv"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			opts := mkbrr.CreateOptions{Name: info.Name, WebSeeds: seeds, NoDate: true, NoCreator: true}
+			base, err := creatorMetainfo(info, opts)
+			require.NoError(t, err)
+			data, _, err := encodeCreatorVariant(base, opts, 0, creatorArtifactBudget, creatorArtifactBudget)
+			require.NoError(t, err)
+
+			var wire map[string]bencode.Bytes
+			require.NoError(t, bencode.Unmarshal(data, &wire))
+			require.Equal(t, bencode.Bytes(wantInfo), wire["info"])
+			if len(seeds) == 0 {
+				require.NotContains(t, wire, "url-list")
+				return
+			}
+			wantSeeds, err := bencode.Marshal(seeds)
+			require.NoError(t, err)
+			require.Equal(t, bencode.Bytes(wantSeeds), wire["url-list"])
+		})
 	}
 }
 
