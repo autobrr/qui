@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -15,7 +16,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/services/arr"
+	"github.com/autobrr/qui/internal/testutil"
 )
 
 func TestAutobrrApplyAnnouncementHeldMatchesFullScan(t *testing.T) {
@@ -138,6 +141,24 @@ func TestAutobrrApplyAnnouncementHeldMatchesFullScan(t *testing.T) {
 		})
 	}
 
+	t.Run("target in its first sync falls back to the full scan", func(t *testing.T) {
+		syncMgr := newFakeSyncManager(inst1, inst1Torrents, filesByHash)
+		syncMgr.cached[inst2.ID] = buildCrossInstanceViews(inst2, inst2Torrents)
+		syncMgr.all[inst2.ID] = inst2Torrents
+		store := &fakeInstanceStore{instances: map[int]*models.Instance{1: inst1}}
+		svc := testService(t, Parts{Instances: store, Sync: syncMgr})
+		startHeldTitlesOnFake(t, svc)
+		store.instances[inst2.ID] = inst2
+		svc.syncManager = webhookApplyFirstSyncTarget{qbittorrentSync: svc.syncManager, id: inst2.ID, owner: webhookApplyUnsyncedOwner()}
+
+		got := svc.findAutobrrAnnouncementMatches(context.Background(), svc.matcher().readName(strictSource.Name), strictSource.Size, instances, &CrossSeedRequest{}, &models.CrossSeedAutomationSettings{})
+
+		require.Equal(t, []string{
+			fmt.Sprintf("1:%s:strict:0:false", strictSource.Hash),
+			fmt.Sprintf("2:%s:strict:0:false", inst2Strict.Hash),
+		}, summarize(got))
+	})
+
 	t.Run("unreachable second instance falls back gracefully", func(t *testing.T) {
 		svcFullUnreachable := makeSvc(false)
 		svcHeldUnreachable := makeSvc(true)
@@ -153,4 +174,26 @@ func TestAutobrrApplyAnnouncementHeldMatchesFullScan(t *testing.T) {
 		require.Len(t, gotHeld, 1)
 		require.Equal(t, 1, gotHeld[0].instanceID)
 	})
+}
+
+type webhookApplyFirstSyncTarget struct {
+	qbittorrentSync
+
+	id    int
+	owner *syncowner.Owner
+}
+
+func (f webhookApplyFirstSyncTarget) GetSyncOwner(ctx context.Context, instanceID int) (*syncowner.Owner, error) {
+	if instanceID == f.id {
+		return f.owner, nil
+	}
+	return f.qbittorrentSync.GetSyncOwner(ctx, instanceID)
+}
+
+func webhookApplyUnsyncedOwner() *syncowner.Owner {
+	client := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"}).
+		WithHTTPClient(&http.Client{Transport: testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
+			return nil, errHeldUnreachable
+		})})
+	return syncowner.New(client, qbt.DefaultSyncOptions())
 }

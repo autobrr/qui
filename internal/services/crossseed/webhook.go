@@ -167,7 +167,7 @@ func (s *Service) autobrrHeldLookup(ctx context.Context, candidate namedRelease,
 	if len(s.matcher().titleKeys(candidate)) == 0 && len(aliasTitles) == 0 {
 		return nil
 	}
-	lookup := s.heldTitles.lookup(ctx, heldTitlesQuery{announced: candidate, size: actualSize}, instances)
+	lookup := s.heldTitles.lookup(ctx, heldTitlesQuery{announced: candidate, size: actualSize, everyInstance: true}, instances)
 	if lookup == nil {
 		return nil
 	}

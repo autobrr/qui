@@ -250,11 +250,7 @@ func (s *candidateLookup) scanInstanceCandidates(
 		var indexBuf [16]int
 		indices := idx.appendCandidateIndices(indexBuf[:0], scan.queryKeys, scan.emptyTarget, searchSourceHash)
 		for _, entryIdx := range indices {
-			entry := &idx.entries[entryIdx]
-			if entry.torrent == nil {
-				continue
-			}
-			s.considerCandidateTorrent(ctx, instanceID, entry.torrent, entry.read, scan, &result, sourceTitleBuf[:0])
+			s.considerCandidateTorrent(ctx, instanceID, idx.torrents[entryIdx], scan, &result, sourceTitleBuf[:0])
 		}
 		return result, true
 	}
@@ -265,7 +261,7 @@ func (s *candidateLookup) scanInstanceCandidates(
 	}
 
 	for _, torrent := range torrents {
-		s.considerCandidateTorrent(ctx, instanceID, torrent, namedRelease{}, scan, &result, sourceTitleBuf[:0])
+		s.considerCandidateTorrent(ctx, instanceID, torrent, scan, &result, sourceTitleBuf[:0])
 	}
 	return result, true
 }
@@ -315,7 +311,6 @@ func (s *candidateLookup) considerCandidateTorrent(
 	ctx context.Context,
 	instanceID int,
 	torrent *qbt.Torrent,
-	cachedRead namedRelease,
 	scan candidateInstanceScan,
 	result *candidateInstanceScanResult,
 	sourceTitleBuf []string,
@@ -334,12 +329,9 @@ func (s *candidateLookup) considerCandidateTorrent(
 		searchDecision.SourceHash.Is(hashKey)
 
 	var sourceSide namedRelease
-	switch {
-	case isSearchSource:
+	if isSearchSource {
 		sourceSide = s.deriveSearchSourceRelease(ctx, s.syncManager, instanceID, torrent)
-	case cachedRead.release != nil:
-		sourceSide = cachedRead
-	default:
+	} else {
 		sourceSide = scan.matcher.readName(torrent.Name)
 	}
 

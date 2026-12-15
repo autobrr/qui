@@ -188,3 +188,25 @@ func TestRSSAutomationSnapshotIndexMatchesFullScan(t *testing.T) {
 		})
 	}
 }
+
+func TestRSSIndexFindsEmptyTitleAfterParserCacheExpiry(t *testing.T) {
+	t.Parallel()
+
+	instance := &models.Instance{ID: 1, Name: "primary", IsActive: true}
+	held := qbt.Torrent{Hash: fakeHash("rss-index-empty"), Name: "S01E01.1080p.WEB-DL.H.264-KIRI", Size: 900_000, TotalSize: 900_000, Progress: 1, Category: "tv"}
+	settings := &models.CrossSeedAutomationSettings{TargetInstanceIDs: []int{instance.ID}}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{held}, map[string]qbt.TorrentFiles{held.Hash: {{Name: held.Name + ".mkv", Size: held.Size}}}),
+		Settings:  fixedSettings{settings: settings},
+	})
+	snapshots := svc.buildAutomationSnapshots(t.Context(), settings.TargetInstanceIDs, settings)
+	require.NotNil(t, snapshots.instanceIndex(instance.ID))
+
+	// A new parser stands in for the expiry of the parse that the snapshot took, as in an RSS run longer than its TTL.
+	svc.releaseCache = NewReleaseCache()
+
+	got, err := svc.candidates.find(t.Context(), &FindCandidatesRequest{TorrentName: held.Name, TargetInstanceIDs: []int{instance.ID}}, snapshots)
+	require.NoError(t, err)
+	require.Len(t, got.Candidates, 1)
+}

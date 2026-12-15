@@ -13,19 +13,13 @@ import (
 	"github.com/autobrr/qui/pkg/releases"
 )
 
-type snapshotTorrent struct {
-	torrent *qbt.Torrent
-	read    namedRelease
-	size    int64
-}
-
 type snapshotKeyLink struct {
 	entry int
 	next  int
 }
 
 type snapshotInstanceIndex struct {
-	entries    []snapshotTorrent
+	torrents   []*qbt.Torrent
 	keyHead    map[string]int
 	keyLinks   []snapshotKeyLink
 	sizeHead   map[int64]int
@@ -43,7 +37,7 @@ func (s *automationSnapshots) instanceIndex(instanceID int) *snapshotInstanceInd
 func buildSnapshotInstanceIndex(m matcher, torrents []*qbt.Torrent) *snapshotInstanceIndex {
 	capHint := len(torrents) / 2
 	idx := &snapshotInstanceIndex{
-		entries:  make([]snapshotTorrent, len(torrents)),
+		torrents: torrents,
 		keyHead:  make(map[string]int, capHint),
 		keyLinks: make([]snapshotKeyLink, 0, len(torrents)),
 		sizeHead: make(map[int64]int, capHint),
@@ -55,14 +49,7 @@ func buildSnapshotInstanceIndex(m matcher, torrents []*qbt.Torrent) *snapshotIns
 		if torrent == nil {
 			continue
 		}
-		read := m.readName(torrent.Name)
-		size := searchSourceSize(torrent)
-		idx.entries[i] = snapshotTorrent{
-			torrent: torrent,
-			read:    read,
-			size:    size,
-		}
-		keys := appendSnapshotTitleKeys(keyBuf[:0], m, read)
+		keys := appendSnapshotTitleKeys(keyBuf[:0], m, m.readName(torrent.Name))
 		if len(keys) == 0 {
 			idx.emptyTitle = append(idx.emptyTitle, i)
 		} else {
@@ -71,7 +58,7 @@ func buildSnapshotInstanceIndex(m matcher, torrents []*qbt.Torrent) *snapshotIns
 				idx.keyHead[key] = len(idx.keyLinks)
 			}
 		}
-		if size > 0 {
+		if size := searchSourceSize(torrent); size > 0 {
 			idx.sizeNext[i] = idx.sizeHead[size]
 			idx.sizeHead[size] = i + 1
 		}
@@ -122,8 +109,8 @@ func (idx *snapshotInstanceIndex) appendCandidateIndices(dst []int, queryKeys []
 		dst = append(dst, idx.emptyTitle...)
 	}
 	if !searchSourceHash.IsZero() {
-		for i := range idx.entries {
-			if idx.entries[i].torrent != nil && searchSourceHash.Is(idx.entries[i].torrent.Hash) {
+		for i, torrent := range idx.torrents {
+			if torrent != nil && searchSourceHash.Is(torrent.Hash) {
 				dst = append(dst, i)
 			}
 		}
@@ -138,7 +125,7 @@ func (idx *snapshotInstanceIndex) appendCandidateIndices(dst []int, queryKeys []
 func (idx *snapshotInstanceIndex) torrentsBySize(size int64) iter.Seq[*qbt.Torrent] {
 	return func(yield func(*qbt.Torrent) bool) {
 		for cur := idx.sizeHead[size]; cur > 0; cur = idx.sizeNext[cur-1] {
-			if torrent := idx.entries[cur-1].torrent; torrent != nil && !yield(torrent) {
+			if !yield(idx.torrents[cur-1]) {
 				return
 			}
 		}
