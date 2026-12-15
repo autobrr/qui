@@ -77,7 +77,7 @@ func (o *Owner) runStream(s *streamLoop) {
 		}
 		event.Msg("Using polling for qBittorrent library updates")
 		if !preempted || o.sync.SnapshotUnchecked() == nil {
-			s.finishStart(o.Sync(ctx))
+			s.finishStart(o.Sync(context.WithoutCancel(ctx)))
 		} else {
 			s.finishStart(nil)
 		}

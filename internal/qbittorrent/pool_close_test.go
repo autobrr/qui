@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
 type closeRig struct {
@@ -82,6 +83,28 @@ func TestClosingThePoolCancelsTheSyncsThatWait(t *testing.T) {
 
 		require.Zero(t, r.syncs.Load(), "a sync ran after the pool closed")
 	})
+}
+
+func TestRemovingAClientDuringItsFirstPoll(t *testing.T) {
+	server := qbtstub.New(t, t.TempDir())
+	pool := setupTestPool(t)
+	defer pool.Close()
+	pool.clientTimeout = time.Second
+	sm := NewSyncManager(pool, nil)
+	ctx := t.Context()
+	instance, err := pool.instanceStore.Create(ctx, "source", server.URL, "", "", nil, nil, false, nil)
+	require.NoError(t, err)
+	server.OnSync = func() { pool.RemoveClient(instance.ID) }
+
+	client, err := pool.GetClient(ctx, instance.ID)
+	require.NoError(t, err)
+	require.NotNil(t, client.SyncOwner().SnapshotUnchecked(), "the caller lost its first read when the client was removed")
+	_, err = pool.GetClientOffline(ctx, instance.ID)
+	require.ErrorIs(t, err, ErrClientNotFound)
+	sm.trackerHealthMu.RLock()
+	_, refreshing := sm.trackerHealthCancel[instance.ID]
+	sm.trackerHealthMu.RUnlock()
+	require.False(t, refreshing, "started a health loop for a removed client")
 }
 
 func TestRemovingAClientDuringASync(t *testing.T) {
