@@ -134,10 +134,11 @@ func TestPartialMusicCatalogPairingAndValidation(t *testing.T) {
 				require.NoError(t, err)
 				targetTotal := sourceFilesTotalSize(targetMeta.Files)
 
-				svc, base, candidate := newRenameOnlyService(t, &models.Instance{ID: 1}, sourceMeta.HashV1.String(), sourceMeta.Name, sourceMeta.Files, targetMeta.HashV1.String(), targetMeta.Files)
-				source := candidate.Torrents[0]
+				base, source := renameOnlySource(sourceMeta.HashV1.String(), sourceMeta.Name, sourceMeta.Files, targetMeta.HashV1.String(), targetMeta.Files)
 				sourceTotal := sourceFilesTotalSize(sourceMeta.Files)
 				source.Size, source.TotalSize = sourceTotal, sourceTotal
+				sync := &catalogReplaySync{renameOnlySyncManager: base, source: source, sourceBytes: sourceBytes}
+				svc := renameService(t, &models.Instance{ID: 1}, Parts{Sync: sync})
 				p, err := svc.gazelleDecision(1, source, sourceMeta.Files, &gazellemusic.Match{
 					Kind:      gazellemusic.MatchAudio,
 					Host:      "orpheus.network",
@@ -146,8 +147,6 @@ func TestPartialMusicCatalogPairingAndValidation(t *testing.T) {
 					Title:     "OPS Album",
 				})
 				require.NoError(t, err)
-				sync := &catalogReplaySync{renameOnlySyncManager: base, source: source, sourceBytes: sourceBytes}
-				useCatalogReplaySync(svc, sync)
 				resp, err := svc.CrossSeed(t.Context(), &CrossSeedRequest{
 					TorrentData:       base64.StdEncoding.EncodeToString(targetBytes),
 					TargetInstanceIDs: []int{1},
@@ -197,10 +196,10 @@ func TestPartialMusicCatalogPairingAndValidation(t *testing.T) {
 		tor.Size, tor.TotalSize = 150_000, 150_000
 		prov, err := svc.gazelleDecision(1, tor, localFiles, &gazellemusic.Match{Kind: gazellemusic.MatchAudio, Host: "orpheus.network", TorrentID: 1, Size: 100_000, Title: "Album"})
 		require.NoError(t, err)
-		exactPlan, reason := svc.catalogAddPlan(candidate, nil, exactIncoming, map[string]qbt.TorrentFiles{hash: localFiles}, &CrossSeedRequest{SearchDecision: prov})
+		exactPlan, reason := svc.singleAdd.catalogAddPlan(candidate, nil, exactIncoming, map[string]qbt.TorrentFiles{hash: localFiles}, &CrossSeedRequest{SearchDecision: prov})
 		require.Empty(t, reason)
 		require.Equal(t, "exact", exactPlan.matchType)
-		renamedPlan, reason := svc.catalogAddPlan(candidate, nil, renamedIncoming, map[string]qbt.TorrentFiles{hash: localFiles}, &CrossSeedRequest{SearchDecision: prov})
+		renamedPlan, reason := svc.singleAdd.catalogAddPlan(candidate, nil, renamedIncoming, map[string]qbt.TorrentFiles{hash: localFiles}, &CrossSeedRequest{SearchDecision: prov})
 		require.Empty(t, reason)
 		require.Equal(t, "size", renamedPlan.matchType)
 	})
@@ -312,8 +311,7 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 		UseHardlinks:             cfg.mode == "hardlink",
 		UseReflinks:              cfg.mode == "reflink",
 	}
-	svc, base, candidate := newRenameOnlyService(t, instance, sourceMeta.HashV1.String(), sourceMeta.Name, sourceMeta.Files, targetMeta.HashV1.String(), targetMeta.Files)
-	source := candidate.Torrents[0]
+	base, source := renameOnlySource(sourceMeta.HashV1.String(), sourceMeta.Name, sourceMeta.Files, targetMeta.HashV1.String(), targetMeta.Files)
 	source.Size, source.TotalSize = sourceTotal, sourceTotal
 	source.Tracker = "https://flacsfor.me/announce"
 	source.ContentPath = filepath.Join(temp, "data", filepath.FromSlash(sourceMeta.Files[0].Name))
@@ -378,16 +376,13 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 			sync.extra = []*qbt.Torrent{sibling}
 		}
 	}
-	svc.settler = idleSettler(sync)
-	svc.syncManager = sync
-	svc.adder = NewAdder(sync, svc.blocklistStore, svc.settler, svc.crossSeedRoutes, svc.ResumeBudgetBytes, svc.RunExternalProgram)
-	svc.aligner = testAligner(sync)
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.GazelleEnabled = true
 	settings.OrpheusAPIKey = "test-key"
-	svc.settingsSource = fixedSettings{settings: settings}
+	parts := renameParts(instance, Parts{Sync: sync, Settings: fixedSettings{settings: settings}})
 	backend := &catalogReplayBackend{Backend: local.NewBackend()}
-	svc.backendPool = fsops.NewPool(svc.instanceStore, &partialMusicDiskBackend{catalogReplayBackend: backend, lstatErr: cfg.lstatErr})
+	parts.BackendPool = fsops.NewPool(parts.Instances, &partialMusicDiskBackend{catalogReplayBackend: backend, lstatErr: cfg.lstatErr})
+	svc := testService(t, parts)
 
 	fileList := gazelleFileListString(cfg.targetSpecs)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -424,7 +419,7 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 		SearchDecision:    match.SearchDecision,
 		SkipRecheck:       cfg.skipRecheck,
 	}
-	resp, applyErr := svc.CrossSeed(t.Context(), crossReq)
+	resp, applyErr := svc.CrossSeed(withRecheckReporting(t.Context()), crossReq)
 	return partialMusicReplayResult{
 		resp:     resp,
 		applyErr: applyErr,

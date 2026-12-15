@@ -364,7 +364,11 @@ func TestProblemReportSendCleansEveryTextPart(t *testing.T) {
 		"\nRED/OPS is off, its key was " + reportREDKey +
 		"\nMy notification tokens are " + reportWebhookToken + ", " + reportGotifyToken + " and " + reportPushoverUser +
 		"\nPeers reach me at " + reportPeerAddress + ", my webhooks use " + reportHookToken + " and ntfy topic " + reportNtfyTopic
-	status, answer := rig.send(menuReport(text, facts, "warnings", facts.Logs.Warnings), nil)
+	draft := menuReport(text, facts, "warnings", facts.Logs.Warnings)
+	browser := draft["browser"].(map[string]any)
+	browser["error"] = "Page failed with " + rig.apiKey
+	browser["recentErrors"] = []map[string]any{{"source": "console.warn", "time": reportStartedAt, "message": "Lookup failed with " + reportIndexerKey}}
+	status, answer := rig.send(draft, nil)
 	require.Equal(t, http.StatusCreated, status, answer)
 	assert.Equal(t, "received", answer["status"])
 	assert.Equal(t, "Uploads stall.", answer["title"])
@@ -375,6 +379,8 @@ func TestProblemReportSendCleansEveryTextPart(t *testing.T) {
 	assert.NotEmpty(t, request.Header.Get("X-Install-Key"))
 	assert.Empty(t, request.Header.Get("Authorization"), "an anonymous report carries no token")
 	raw := string(request.Report)
+	assert.Contains(t, raw, "Page failed with")
+	assert.Contains(t, raw, "Lookup failed with")
 	for _, private := range []string{reportPasskey, rig.apiKey, reportInstanceUser, reportBasicUser, stubHost, "127.0.0.1", reportIndexerKey,
 		reportSSHHost, reportSSHUser, strings.TrimSpace(rig.sshKey), reportREDKey,
 		reportWebhookToken, reportGotifyToken, reportPushoverUser,

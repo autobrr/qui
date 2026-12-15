@@ -5,12 +5,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { isStartPageRequest, startPageFromServer } from "./start-page"
+import { isStartPageRequest, startPageFromCache } from "./start-page"
 
 const WORKER_FOLDER = new URL("./", self.location.href).href
 const SAVED_KEY = `${WORKER_FOLDER}?saved-start-page&__WB_REVISION__=4f1c9d`
 
-type StartPageHandler = typeof startPageFromServer
+type StartPageHandler = typeof startPageFromCache
 type StartPageMatcher = typeof isStartPageRequest
 
 function copiedIntoWorker<T>(fn: T): T {
@@ -29,96 +29,53 @@ function stubSavedPages(saved: Record<string, string>): void {
   })
 }
 
-function stubServer(answer: () => Promise<Response>): void {
-  vi.stubGlobal("fetch", answer)
-}
-
 const navigation = { mode: "navigate" } as Request
 const redirect = {
   status: 0,
   type: "opaqueredirect",
-  clone: () => ({ arrayBuffer: async () => new ArrayBuffer(0) }),
 } as Response
 
 describe.each<[string, (fn: StartPageHandler) => StartPageHandler]>([
   ["as written", (fn) => fn],
   ["as the build copies it into the service worker", copiedIntoWorker],
-])("startPageFromServer, %s", (_, prepare) => {
-  const handler = prepare(startPageFromServer)
+])("startPageFromCache, %s", (_, prepare) => {
+  const handler = prepare(startPageFromCache)
+  const fetchMock = vi.fn<() => Promise<Response>>()
 
   beforeEach(() => {
-    vi.useFakeTimers()
+    fetchMock.mockReset()
+    vi.stubGlobal("fetch", fetchMock)
     stubSavedPages({ [SAVED_KEY]: "saved page" })
   })
 
   afterEach(() => {
-    vi.useRealTimers()
+    vi.unstubAllGlobals()
   })
 
-  it("gives the page of the server when it answers in time", async () => {
-    stubServer(async () => new Response("new page"))
-
-    const response = await handler({ request: navigation })
-
-    expect(await response.text()).toBe("new page")
-  })
-
-  it("passes a redirect of the server through", async () => {
-    stubServer(async () => redirect)
-
-    expect(await handler({ request: navigation })).toBe(redirect)
-  })
-
-  it.each<[string, () => Promise<Response>]>([
-    ["answers with a server error", async () => new Response("bad gateway", { status: 500 })],
-    ["cannot be reached", async () => Promise.reject(new TypeError("Load failed"))],
-  ])("gives the saved start page when the server %s", async (_case, answer) => {
-    stubServer(answer)
+  it("serves the saved start page immediately without waiting for the network", async () => {
+    fetchMock.mockResolvedValue(new Response("new page"))
 
     const response = await handler({ request: navigation })
 
     expect(await response.text()).toBe("saved page")
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it("waits 1 second for the server, then gives the saved start page", async () => {
-    stubServer(() => new Promise<Response>(() => {}))
-    let body: string | undefined
-    void handler({ request: navigation })
-      .then((response) => response.text())
-      .then((text) => {
-        body = text
-      })
-
-    await vi.advanceTimersByTimeAsync(999)
-    expect(body).toBeUndefined()
-
-    await vi.advanceTimersByTimeAsync(1)
-    expect(body).toBe("saved page")
-  })
-
-  it("gives the saved start page when the page of the server stops after its headers", async () => {
-    const stalled = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(new TextEncoder().encode("<!doctype html>"))
-      },
-    })
-    stubServer(async () => new Response(stalled))
-    let body: string | undefined
-    void handler({ request: navigation })
-      .then((response) => response.text())
-      .then((text) => {
-        body = text
-      })
-
-    await vi.advanceTimersByTimeAsync(1000)
-    expect(body).toBe("saved page")
-  })
-
-  it("fails when the server cannot be reached and no start page is saved", async () => {
+  it("fetches from the server when no start page is saved", async () => {
     stubSavedPages({ [`${WORKER_FOLDER}assets/index-4f1c9d.js`]: "script" })
-    stubServer(async () => Promise.reject(new TypeError("Load failed")))
+    fetchMock.mockResolvedValue(new Response("new page"))
 
-    await expect(handler({ request: navigation })).rejects.toThrow("Load failed")
+    const response = await handler({ request: navigation })
+
+    expect(await response.text()).toBe("new page")
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("passes a redirect from the server through when uncached", async () => {
+    stubSavedPages({})
+    fetchMock.mockResolvedValue(redirect)
+
+    expect(await handler({ request: navigation })).toBe(redirect)
   })
 })
 
@@ -127,20 +84,53 @@ describe.each<[string, (fn: StartPageMatcher) => StartPageMatcher]>([
   ["as the build copies it into the service worker", copiedIntoWorker],
 ])("isStartPageRequest, %s", (_, prepare) => {
   const matches = prepare(isStartPageRequest)
+  const originalHref = self.location.href
+
+  afterEach(() => {
+    vi.stubGlobal("location", new URL(originalHref))
+  })
 
   it.each<[string, RequestMode, boolean]>([
     ["/", "navigate", true],
+    ["/dashboard", "navigate", true],
     ["/instances/1?tab=trackers", "navigate", true],
-    ["/qui/dashboard", "navigate", true],
+    ["/settings?tab=instances", "navigate", true],
+    ["/automations", "navigate", true],
+    ["/add?url=magnet%3A%3Fxt%3Durn%3Abtih%3Aabc", "navigate", true],
+    ["/?qui-sw-bypass=1", "navigate", false],
+    ["/dashboard?qui-sw-bypass=1", "navigate", false],
+    ["/login", "navigate", false],
+    ["/setup", "navigate", false],
+    ["/oauth2/callback?code=abc", "navigate", false],
+    ["/oauth2/sign_out", "navigate", false],
+    ["/outpost.goauthentik.io/start", "navigate", false],
+    ["/other-app/page", "navigate", false],
     ["/", "cors", false],
     ["/api/auth/oidc/callback?code=abc", "navigate", false],
-    ["/qui/api", "navigate", false],
     ["/proxy/abc/sync/maindata", "navigate", false],
     ["/cdn-cgi/access/logout", "navigate", false],
     ["/.well-known/change-password", "navigate", false],
-  ])("%s as a %s request: %s", (path, mode, expected) => {
+  ])("at root scope, %s as a %s request: %s", (path, mode, expected) => {
+    vi.stubGlobal("location", new URL("https://qui.test/sw.js"))
     const url = new URL(path, "https://qui.test")
 
     expect(matches({ request: { mode } as Request, url })).toBe(expected)
+  })
+
+  it.each<[string, boolean]>([
+    ["/qui/", true],
+    ["/qui/dashboard", true],
+    ["/qui/instances/1", true],
+    ["/qui/?qui-sw-bypass=1", false],
+    ["/qui/login", false],
+    ["/qui/setup", false],
+    ["/qui/api", false],
+    ["/oauth2/callback", false],
+    ["/dashboard", false],
+  ])("at base-URL scope /qui/, %s: %s", (path, expected) => {
+    vi.stubGlobal("location", new URL("https://qui.test/qui/sw.js"))
+    const url = new URL(path, "https://qui.test")
+
+    expect(matches({ request: { mode: "navigate" } as Request, url })).toBe(expected)
   })
 })

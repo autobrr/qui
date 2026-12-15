@@ -231,7 +231,6 @@ func TestCompletionSearchAndLibraryScanTakeTurnsAtTheSiteSlot(t *testing.T) {
 	settings := orpheusOnly()
 	_, err := svc.automationStore.UpsertSettings(t.Context(), settings)
 	require.NoError(t, err)
-	svc.settingsSource = fixedSettings{settings: settings}
 	svc.gazelleSlots = gazellemusic.NewRequestSlotsEvery(pace)
 	svc.gazelleRoute = fakeGazelleRoute(server.URL, http.DefaultTransport)
 	state.gazelleClients = &gazelleClientSet{byHost: map[string]*gazellemusic.Client{"orpheus.network": svc.newGazelleClient(mustGazelleSite(t, "orpheus.network"), "ops-key")}}

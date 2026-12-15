@@ -112,9 +112,9 @@ func (s *Service) applyAutobrrAnnouncement(ctx context.Context, announcedName st
 	if err != nil {
 		return nil, err
 	}
-	matches := s.findAutobrrAnnouncementMatches(ctx, announcedName, meta.Info.TotalLength(), instances, baseRequest, settings)
+	announced := s.readSeason(announcedName, meta.Files)
+	matches := s.findAutobrrAnnouncementMatches(ctx, announced, meta.Info.TotalLength(), instances, baseRequest, settings)
 	if len(matches) == 0 {
-		announced := namedRelease{release: s.releaseCache.Parse(announcedName), rawName: announcedName}
 		input := newWebhookCheckInput(announced, uint64(meta.Info.TotalLength()), baseRequest.FindIndividualEpisodes, settings, instances)
 		return s.webhookSeasonPackApply(ctx, input, baseRequest)
 	}
@@ -127,9 +127,8 @@ func (s *Service) applyAutobrrAnnouncement(ctx context.Context, announcedName st
 	})
 }
 
-func (s *Service) findAutobrrAnnouncementMatches(ctx context.Context, announcedName string, actualSize int64, instances []*models.Instance, request *CrossSeedRequest, settings *models.CrossSeedAutomationSettings) []boundAnnouncementMatch {
-	candidate := namedRelease{release: s.releaseCache.Parse(announcedName), rawName: announcedName}
-	aliasTitles, episodeMap := s.announceAliasTitles(ctx, announcedName, DetermineContentType(candidate.release).ContentType)
+func (s *Service) findAutobrrAnnouncementMatches(ctx context.Context, candidate namedRelease, actualSize int64, instances []*models.Instance, request *CrossSeedRequest, settings *models.CrossSeedAutomationSettings) []boundAnnouncementMatch {
+	aliasTitles, episodeMap := s.announceAliasTitles(ctx, candidate.rawName, DetermineContentType(candidate.release).ContentType)
 	matches := make([]boundAnnouncementMatch, 0, len(instances))
 	for _, instance := range instances {
 		torrents, err := s.syncManager.GetCachedInstanceTorrents(ctx, instance.ID)

@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
@@ -35,12 +37,19 @@ type seasonPackRig struct {
 
 func newSeasonPackRig(t *testing.T, crossSeedDown bool) *seasonPackRig {
 	t.Helper()
-	r := &seasonPackRig{routedRig: newRoutedRig(t, crossSeedDown), runs: &stubSeasonPackRunStore{}}
+	route, parts := routedParts(t, crossSeedDown)
+	return startSeasonPackRig(t, route, parts)
+}
+
+func startSeasonPackRig(t *testing.T, route *routedRig, parts Parts) *seasonPackRig {
+	t.Helper()
+	r := &seasonPackRig{routedRig: route, runs: &stubSeasonPackRunStore{}}
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.SeasonPackEnabled = true
 	settings.SeasonPackCoverageThreshold = 1
-	r.svc.settingsSource = fixedSettings{settings: settings}
-	r.svc.seasonPackRunStore = r.runs
+	parts.Settings = fixedSettings{settings: settings}
+	parts.SeasonPackRuns = r.runs
+	r.start(parts)
 	r.settler.runs = r.runs
 
 	contents := map[string][]byte{}
@@ -120,6 +129,43 @@ func TestRoutedSeasonPackLandsOnTheCrossSeedInstance(t *testing.T) {
 	}
 }
 
+type refusingSeasonPackCategory struct{ *routedSync }
+
+func (refusingSeasonPackCategory) CreateCategory(context.Context, int, string, string) error {
+	return errors.New("category creation refused")
+}
+
+func TestRoutedSeasonPackStillAddsWhenCategoryCreationFails(t *testing.T) {
+	tests := []struct {
+		name   string
+		refuse bool
+	}{
+		{name: "category created"},
+		{name: "category refused", refuse: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			route, parts := routedParts(t, false)
+			if tt.refuse {
+				parts.Sync = refusingSeasonPackCategory{route.sync}
+			}
+			r := startSeasonPackRig(t, route, parts)
+
+			var resp *SeasonPackApplyResponse
+			warnings := logbudget.CountWhere(t, func(text string) bool {
+				return strings.Contains(text, `"level":"warn"`) && strings.Contains(text, `"category":"tv.cross"`) &&
+					strings.Contains(text, seasonPackFixtureName)
+			}, func() { resp = r.apply() })
+
+			require.True(t, resp.Applied, resp.Reason+": "+resp.Message)
+			adds := r.sync.adds[r.crossSeed.ID]
+			require.Len(t, adds, 1)
+			require.Equal(t, "tv.cross", adds[0]["category"])
+			require.Equal(t, tt.refuse, len(warnings) > 0, "category warnings: %v", warnings)
+		})
+	}
+}
+
 func TestSeasonPackWithoutARouteAddsToTheSourceInstance(t *testing.T) {
 	r := newSeasonPackRig(t, false)
 	require.NoError(t, r.routes.Delete(t.Context(), r.source.ID))
@@ -136,10 +182,11 @@ func TestSeasonPackWithoutARouteAddsToTheSourceInstance(t *testing.T) {
 }
 
 func TestRoutedSeasonPackUsesTheBaseFolderOfTheRetry(t *testing.T) {
-	r := newSeasonPackRig(t, false)
-	first := filepath.Join(filepath.Dir(r.links), "first")
-	r.updateSource(&models.InstanceUpdateParams{HardlinkBaseDir: new(first + "," + r.links)})
-	r.svc.backendPool = fsops.NewPool(r.instances, &faultyLinkBackend{Backend: local.NewBackend(), crossDevice: []string{first}})
+	route, parts := routedParts(t, false)
+	first := filepath.Join(filepath.Dir(route.links), "first")
+	route.updateSource(&models.InstanceUpdateParams{HardlinkBaseDir: new(first + "," + route.links)})
+	parts.BackendPool = fsops.NewPool(route.instances, &faultyLinkBackend{Backend: local.NewBackend(), crossDevice: []string{first}})
+	r := startSeasonPackRig(t, route, parts)
 
 	resp := r.apply()
 
@@ -259,8 +306,9 @@ func TestRoutedSeasonPackStopsWhenTheCrossSeedInstanceIsUnavailable(t *testing.T
 }
 
 func TestRoutedSeasonPackLinkErrorFailsWithItsStatus(t *testing.T) {
-	r := newSeasonPackRig(t, false)
-	r.svc.backendPool = fsops.NewPool(r.instances, &faultyLinkBackend{Backend: local.NewBackend(), createErr: errors.New("link refused")})
+	route, parts := routedParts(t, false)
+	parts.BackendPool = fsops.NewPool(route.instances, &faultyLinkBackend{Backend: local.NewBackend(), createErr: errors.New("link refused")})
+	r := startSeasonPackRig(t, route, parts)
 
 	resp := r.apply()
 

@@ -174,7 +174,7 @@ func (s *Service) seasonPackBlockedEverywhere(ctx context.Context, eligible []*m
 		return false
 	}
 	for _, instance := range eligible {
-		route, _, err := s.savedRouteOf(ctx, instance.ID)
+		route, _, err := s.placement.savedRouteOf(ctx, instance.ID)
 		if err != nil {
 			return false
 		}

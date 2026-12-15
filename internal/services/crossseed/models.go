@@ -12,6 +12,8 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/services/runhistory"
+	"github.com/autobrr/qui/pkg/releases"
 )
 
 const (
@@ -53,6 +55,7 @@ type CrossSeedResponse struct {
 }
 
 type InstanceCrossSeedResult struct {
+	recheck               *runhistory.Recheck
 	InstanceID            int              `json:"instance_id"`
 	InstanceName          string           `json:"instance_name"`
 	Success               bool             `json:"success"`
@@ -72,6 +75,7 @@ type MatchedTorrent struct {
 }
 
 type TorrentInfo struct {
+	season            *releases.SeasonRead
 	InstanceID        int             `json:"instance_id,omitempty"`
 	InstanceName      string          `json:"instance_name,omitempty"`
 	Hash              string          `json:"hash,omitempty"`
@@ -115,6 +119,7 @@ type FindCandidatesRequest struct {
 }
 
 type FindCandidatesResponse struct {
+	searched                 []*models.Instance
 	SourceTorrent            *TorrentInfo         `json:"source_torrent"`
 	Candidates               []CrossSeedCandidate `json:"candidates"`
 	seasonPackUsableEpisodes int

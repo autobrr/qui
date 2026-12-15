@@ -8,12 +8,15 @@ import { useRef, useState, useSyncExternalStore, type PointerEvent as ReactPoint
 import { useTranslation } from "react-i18next"
 import { useSonner, type ToastT } from "sonner"
 
+import { openProblemReport } from "@/components/problem-reports/open"
 import { badgeVariants } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { BELOW_LG_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { useNow } from "@/hooks/useNow"
+import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { useToastCenter } from "@/hooks/useToastCenter"
+import { toastErrorText } from "@/lib/browser-errors"
 import { formatNarrowAge } from "@/lib/dateTimeUtils"
 import { useIncognitoMode } from "@/lib/incognito"
 import {
@@ -228,6 +231,27 @@ function Notice({ toast, phase, lead, held, more, opensRecent, onRelease }: Noti
 function RecentList({ entries }: { entries: readonly RecentToast[] }) {
   const { t } = useTranslation("common")
   const now = useNow()
+  const canReport = useProblemReportsAvailable()
+
+  function reportAction(entry: RecentToast) {
+    const error = toastErrorText(entry)
+    if (!error) return null
+    return (
+      <Button
+        size="xs"
+        variant="ghost"
+        className="-ml-2 justify-self-start"
+        aria-haspopup="dialog"
+        onClick={() => {
+          closeRecentToasts()
+          openProblemReport({ startedFrom: "menu", error })
+        }}
+      >
+        {t("problemReports.reportThis")}
+      </Button>
+    )
+  }
+
   return (
     <>
       <div className="sticky top-0 flex items-center justify-between border-b bg-popover py-1.5 pr-1.5 pl-3">
@@ -253,6 +277,7 @@ function RecentList({ entries }: { entries: readonly RecentToast[] }) {
               <div className="grid min-w-0 gap-0.5">
                 <div className="text-sm leading-5 font-medium break-words">{entry.title}</div>
                 {entry.description ? <div className="text-xs leading-4 break-words whitespace-pre-wrap text-muted-foreground">{entry.description}</div> : null}
+                {canReport && reportAction(entry)}
               </div>
               <time className="text-xs leading-5 whitespace-nowrap text-muted-foreground tabular-nums">
                 {now - entry.at < 60_000 ? t("toasts.recent.now") : formatNarrowAge(now - entry.at)}

@@ -10,6 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
+	"sync/atomic"
+
+	"golang.org/x/sync/singleflight"
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
@@ -34,7 +38,14 @@ type SearchSettingsPatch struct {
 	ScheduleMaxAgeDays     *int
 }
 
-func (s *Service) GetAutomationSettings(ctx context.Context) (*models.CrossSeedAutomationSettings, error) {
+type automationSettingsReader struct {
+	settingsSource         settingsSource
+	automationSettings     atomic.Pointer[models.CrossSeedAutomationSettings]
+	automationSettingsLoad singleflight.Group
+	settingsMu             sync.Mutex
+}
+
+func (s *automationSettingsReader) GetAutomationSettings(ctx context.Context) (*models.CrossSeedAutomationSettings, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	} else {
@@ -56,7 +67,7 @@ func (s *Service) GetAutomationSettings(ctx context.Context) (*models.CrossSeedA
 	return settings, nil
 }
 
-func (s *Service) savedAutomationSettings(ctx context.Context) (*models.CrossSeedAutomationSettings, error) {
+func (s *automationSettingsReader) savedAutomationSettings(ctx context.Context) (*models.CrossSeedAutomationSettings, error) {
 	if settings := s.automationSettings.Load(); settings != nil {
 		return settings, nil
 	}

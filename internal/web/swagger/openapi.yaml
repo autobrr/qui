@@ -9351,7 +9351,11 @@ paths:
               properties:
                 report:
                   type: string
-                  description: The report as JSON, with submissionId, text, startedFrom, the facts, browser, failedRequests, logs, and for a search search, matchPolicy, and searchScope.
+                  description: >-
+                    The report as JSON, with submissionId, text, startedFrom, the facts, browser, failedRequests,
+                    and logs. The optional browser.error holds the selected error and its stack when available.
+                    The optional browser.recentErrors lists recent warnings and errors with time, source, and message.
+                    Search reports can also include search, matchPolicy, and searchScope.
                 image:
                   type: string
                   format: binary
@@ -14543,6 +14547,40 @@ components:
         detail:
           type: string
           description: The detail of the result, such as the error of a failed result. A URL in it keeps only its host.
+        recheck:
+          type: string
+          enum: [checking, seeding, resumed, incomplete, over_budget, mismatch, auto_resume_disabled, unavailable]
+          description: Outcome of the post-add check for a Library Scan or RSS copy. Seeding means qBittorrent confirmed a complete, active seed. A mismatch means a missing piece inside a hardlinked file did not overlap an unlinked file. Omitted when qui did not track a recheck.
+        missingBytes:
+          type: integer
+          format: int64
+          description: Bytes qBittorrent reported missing for the whole copy at the end of the check. Omitted for zero or unknown.
+        recovery:
+          type: object
+          description: Read-only estimate at the end of a stopped local hardlink recheck. Extra disk space is copyBytes plus pendingBytes. The estimated download is missingBytes. Omitted without a complete file and piece map.
+          required: [keptFiles, keptBytes, copyFiles, copyBytes, pendingBytes]
+          properties:
+            keptFiles:
+              type: integer
+              description: Hardlinked files with all pieces verified.
+            keptBytes:
+              type: integer
+              format: int64
+              description: Bytes that can stay hardlinked.
+            copyFiles:
+              type: integer
+              description: Hardlinked files touched by a missing piece, including pieces shared with unlinked files.
+            copyBytes:
+              type: integer
+              format: int64
+              description: Full size of those files counted once each.
+            pendingBytes:
+              type: integer
+              format: int64
+              description: Full size of incomplete files that were not hardlinked.
+            sharedPiece:
+              type: boolean
+              description: A missing piece touches both a hardlink and an unlinked file. Omitted when false.
         at:
           type: string
           format: date-time
@@ -14602,17 +14640,25 @@ components:
             - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
           description: The results that match the filter and arrived after upTo, per Result class and Result reason.
 
+    CrossSeedRunCounts:
+      type: object
+      properties:
+        counts:
+          $ref: '#/components/schemas/CrossSeedResultClassCounts'
+        recheckCounts:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Number of added copies by recheck outcome. These copies still count as added. Omitted if no copy has a tracked recheck.
+        reasonCounts:
+          allOf:
+            - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
+          description: Results by class and reason, for example skipped.would_add in a dry run. Empty for runs that predate run history.
+
     CrossSeedRunListItem:
       allOf:
         - $ref: '#/components/schemas/CrossSeedRun'
-        - type: object
-          properties:
-            counts:
-              $ref: '#/components/schemas/CrossSeedResultClassCounts'
-            reasonCounts:
-              allOf:
-                - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
-              description: The results of the run per Result class and Result reason, for example skipped.would_add in a dry run. Empty for a run from before the run history.
+        - $ref: '#/components/schemas/CrossSeedRunCounts'
 
     CrossSeedRunList:
       type: object
@@ -14650,14 +14696,7 @@ components:
     LibraryRunListItem:
       allOf:
         - $ref: '#/components/schemas/CrossSeedSearchRun'
-        - type: object
-          properties:
-            counts:
-              $ref: '#/components/schemas/CrossSeedResultClassCounts'
-            reasonCounts:
-              allOf:
-                - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
-              description: The results of the run per Result class and Result reason. Empty for a run from before the run history.
+        - $ref: '#/components/schemas/CrossSeedRunCounts'
 
     LibraryRunList:
       type: object

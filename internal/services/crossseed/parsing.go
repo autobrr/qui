@@ -35,7 +35,7 @@ func dominantFileContent(files qbt.TorrentFiles) rls.Type {
 		ext := strings.ToLower(path.Ext(file.Name))
 		if gazellemusic.IsAudioExtension(ext) {
 			audioBytes += file.Size
-		} else if _, ok := videoExtensions[ext]; ok {
+		} else if releases.IsVideoExtension(ext) {
 			videoBytes += file.Size
 		}
 		totalBytes += file.Size

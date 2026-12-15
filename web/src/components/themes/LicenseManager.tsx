@@ -24,11 +24,12 @@ import { QUI_DISCORD_URL, SUPPORT_CRYPTOCURRENCY_URL } from "@/lib/support-const
 import { copyTextToClipboard } from "@/lib/utils"
 import { useForm } from "@tanstack/react-form"
 import { AlertTriangle, Bitcoin, ChevronRight, Copy, ExternalLink, Heart, Key, RefreshCw, Sparkles, Trash2 } from "lucide-react"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { LICENSE_PORTAL_URL, SUPPORTER_PRODUCT_NAME } from "@/lib/dodo-constants"
 import { LicenseError, LicensePortalLink } from "./LicenseError"
+import { useCheckoutReturn } from "./useCheckoutReturn"
 
 function maskLicenseKey(key: string): string {
   if (key.length <= 8) {
@@ -100,24 +101,12 @@ export function LicenseManager({
     setAddLicenseOpen(true)
   }, [setAddLicenseOpen])
 
-  useEffect(() => {
-    if (checkoutStatus !== "success") {
-      return
-    }
-
-    const normalizedPaymentStatus = checkoutPaymentStatus?.toLowerCase()
-
-    if (normalizedPaymentStatus === "succeeded" || normalizedPaymentStatus === "success") {
-      openAddLicenseDialog()
-      toast.success(t("themes.license.toasts.paymentCompleted"))
-    } else if (normalizedPaymentStatus) {
-      toast.error(t("themes.license.toasts.paymentNotCompleted"))
-    } else {
-      toast.success(t("themes.license.toasts.returnedFromCheckout"))
-    }
-
-    onCheckoutConsumed?.()
-  }, [checkoutPaymentStatus, checkoutStatus, onCheckoutConsumed, openAddLicenseDialog, t])
+  useCheckoutReturn({
+    checkoutStatus,
+    paymentStatus: checkoutPaymentStatus,
+    onPaid: openAddLicenseDialog,
+    onConsumed: onCheckoutConsumed,
+  })
 
   const form = useForm({
     defaultValues: {

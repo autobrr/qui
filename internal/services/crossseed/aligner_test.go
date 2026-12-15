@@ -127,12 +127,6 @@ func (f *alignerFake) names() []string {
 	return names
 }
 
-func testAligner(sync alignerSync) *Aligner {
-	a := NewAligner(sync)
-	shortenAlignerWaits(a)
-	return a
-}
-
 func TestAligner_Align_RenamesFilesThenFolder(t *testing.T) {
 	t.Parallel()
 

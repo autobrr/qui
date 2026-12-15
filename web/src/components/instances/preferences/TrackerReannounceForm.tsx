@@ -8,6 +8,8 @@ import { ReannounceEnableWarningAlert, ReannounceEnableWarningDialog } from "@/c
 import { ReannounceOutcomeFilter } from "@/components/instances/preferences/ReannounceOutcomeFilter"
 import { useReannounceOutcomeFilter } from "@/components/instances/preferences/use-reannounce-outcome-filter"
 import { reannounceCategoriesQueryOptions, reannounceTagsQueryOptions, useSaveReannounceSettings } from "@/components/instances/preferences/use-reannounce-settings"
+import { FormPlaceholder } from "@/components/kit/Placeholder"
+import { SectionError } from "@/components/kit/Section"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -60,7 +62,7 @@ interface PersistSettingsCallbacks {
 
 export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess, variant = "card", formId }: TrackerReannounceFormProps) {
   const { t } = useTranslation("instances")
-  const { instances } = useInstances()
+  const { instances, isBootSnapshot, error, refetch } = useInstances()
   const saveMutation = useSaveReannounceSettings()
   const { formatISOTimestamp } = useDateTimeFormatters()
 
@@ -79,7 +81,10 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
 
     return reason
   }
-  const instance = useMemo(() => instances?.find((item) => item.id === instanceId), [instances, instanceId])
+  const instance = useMemo(
+    () => (isBootSnapshot ? undefined : instances?.find((item) => item.id === instanceId)),
+    [instances, instanceId, isBootSnapshot]
+  )
   const activeInstances = useMemo(
     () => (instances ?? []).filter((inst) => inst.isActive),
     [instances]
@@ -302,6 +307,12 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
     queryFn: () => api.getInstanceReannounceActivity(instanceId, 100),
     enabled: variant !== "embedded" && Boolean(instance && settings.enabled),
   })
+
+  if (isBootSnapshot) {
+    return error
+      ? <SectionError queries={[{ isLoading: false, isLoadingError: true, error, refetch }]} />
+      : <FormPlaceholder fields={4} />
+  }
 
   if (!instance) {
     return <p className="text-sm text-muted-foreground">{t("preferences.dialog.instanceNotAvailable")}</p>

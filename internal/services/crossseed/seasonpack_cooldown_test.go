@@ -61,26 +61,26 @@ func newCooldownRig(t *testing.T) *cooldownRig {
 		return &outcome, nil
 	})
 	r.svc = testService(t, Parts{
+		Sync:           newFakeSyncManager(instance, nil, nil),
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 		CrossSeedStore: store,
 		Torznab:        r.torznab.jackett,
+		Settings:       fixedSettings{settings: settings},
 	})
-	r.svc.settingsSource = fixedSettings{settings: settings}
 	r.svc.seasonPackAdd = r.add
 	r.hold(cooldownEpisode, "Harbor.Lights.S02E03.1080p.WEB.DDP5.1.H264-KESTREL")
 	return r
 }
 
 func (r *cooldownRig) hold(names ...string) {
-	files := map[string]qbt.TorrentFiles{}
+	sm := r.svc.syncManager.(*fakeSyncManager)
 	for _, name := range names {
 		torrent := qbt.Torrent{Hash: fakeHash(name), Name: name, Progress: 1, Size: 1 << 30}
 		r.held = append(r.held, torrent)
+		sm.files[torrent.Hash] = qbt.TorrentFiles{{Name: name + ".mkv", Size: torrent.Size}}
 	}
-	for _, torrent := range r.held {
-		files[torrent.Hash] = qbt.TorrentFiles{{Name: torrent.Name + ".mkv", Size: torrent.Size}}
-	}
-	r.svc.syncManager = newFakeSyncManager(r.instance, r.held, files)
+	sm.all[r.instance.ID] = r.held
+	sm.cached[r.instance.ID] = buildCrossInstanceViews(r.instance, r.held)
 }
 
 func (r *cooldownRig) failWith(outcome seasonPackApplyResult) {
@@ -143,7 +143,7 @@ func (r *cooldownRig) rss(t *testing.T, title string, torrent []byte, listingHas
 	require.NoError(t, err)
 	out := rssOutcome{status: status, skipped: run.CandidatesSkipped}
 	if len(run.Results) > 0 {
-		out.reason = run.Results[len(run.Results)-1].Reason
+		out.reason = run.Results[len(run.Results)-1].Reason.Code()
 	}
 	return out
 }
@@ -360,11 +360,7 @@ func TestProcessAutomationCandidate_InvalidTorrentMarksFeedItemProcessed(t *test
 			packTorrent := createTestTorrent(t, packTitle, []string{"Show.Title.S01E01.1080p.WEB.H264-GRP.mkv"}, 16384)
 			packURL := torznab.serve("pack.torrent", packTorrent)
 			service := testService(t, Parts{
-				Instances: &episodeInstanceStore{
-					instances: map[int]*models.Instance{
-						instanceID: {ID: instanceID, Name: "Test"},
-					},
-				},
+				Instances:      newOrderedInstanceStore(&models.Instance{ID: instanceID, Name: "Test", IsActive: true}),
 				Sync:           rig.sm,
 				CrossSeedStore: store,
 				Torznab:        torznab.jackett,

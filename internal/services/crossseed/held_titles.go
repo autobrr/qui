@@ -90,13 +90,13 @@ func (s *Service) StartHeldTitles(ctx context.Context, reader heldTitlesSync, si
 	s.heldTitles = h
 	sinks.AddSyncEventSink(h)
 	listCtx, cancelList := context.WithTimeout(ctx, 30*time.Second)
-	instances, err := s.instanceStore.List(listCtx)
+	instances, err := s.resolveInstances(listCtx, nil)
 	cancelList()
 	if err != nil {
 		log.Warn().Err(err).Msg("crossseed: Held titles waits for the first sync of each instance, because the instances could not be listed")
 	}
 	h.mu.Lock()
-	for _, instance := range activeInstancesOnly(instances) {
+	for _, instance := range instances {
 		if snapshot := reader.InstanceSnapshot(ctx, instance.ID); snapshot != nil {
 			h.instances[instance.ID] = &heldInstance{snapshot: snapshot, needsBuild: true}
 		}

@@ -163,4 +163,36 @@ describe("boot-cache", () => {
 
     expect(consumeBootPrefetch("/api/instances")).toBeNull()
   })
+
+  it("trims host, credentials, SSH, and peer fields from cached instances", () => {
+    const full: InstanceResponse = {
+      ...sampleInstance(1, "Alpha"),
+      basicUsername: "basic-user",
+      sshHost: "10.0.0.60",
+      sshPort: 2222,
+      sshUsername: "media",
+      hardlinkBaseDir: "/mnt/storage",
+      publicPeerAddress: "1.2.3.4:51413",
+      resolvedPublicPeerAddress: "1.2.3.4:51413",
+      recentErrors: [{ id: 1, instanceId: 1, errorType: "conn", errorMessage: "secret detail", occurredAt: "2026-12-05T12:00:00Z" }],
+    }
+
+    saveCachedInstances([full])
+    const cached = readCachedInstances()?.[0]
+
+    expect(cached?.id).toBe(1)
+    expect(cached?.name).toBe("Alpha")
+    expect(cached?.isActive).toBe(true)
+    expect(cached?.connected).toBe(true)
+    expect(cached?.host).toBe("")
+    expect(cached?.username).toBe("")
+    expect(cached?.basicUsername).toBeUndefined()
+    expect(cached?.sshHost).toBeUndefined()
+    expect(cached?.sshPort).toBeUndefined()
+    expect(cached?.sshUsername).toBeUndefined()
+    expect(cached?.hardlinkBaseDir).toBe("")
+    expect(cached?.publicPeerAddress).toBeUndefined()
+    expect(cached?.resolvedPublicPeerAddress).toBeUndefined()
+    expect(cached?.recentErrors).toBeUndefined()
+  })
 })

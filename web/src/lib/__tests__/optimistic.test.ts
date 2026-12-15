@@ -30,6 +30,16 @@ describe("patchCache", () => {
 
     expect(queryClient.getQueryData(["rules", 2])).toBeUndefined()
   })
+
+  it("leaves a key that holds null alone", async () => {
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(["rules", 3], null)
+
+    const rollback = await patchCache<number[]>(queryClient, ["rules", 3], (rules) => [...rules, 1])
+    rollback()
+
+    expect(queryClient.getQueryData(["rules", 3])).toBeNull()
+  })
 })
 
 describe("patchCaches", () => {
@@ -44,5 +54,19 @@ describe("patchCaches", () => {
     expect(queryClient.getQueryData(["transfers", "list", 1])).toEqual([3])
     rollback()
     expect(queryClient.getQueryData(["transfers", "list", 0])).toEqual([1, 2])
+  })
+
+  it("skips a page that holds null and keeps what a refetch puts there when the others roll back", async () => {
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(["transfers", "list", 0], null)
+    queryClient.setQueryData(["transfers", "list", 1], [2, 3])
+
+    const rollback = await patchCaches<number[]>(queryClient, ["transfers", "list"], (rows) => rows.filter((row) => row !== 2))
+    expect(queryClient.getQueryData(["transfers", "list", 1])).toEqual([3])
+
+    queryClient.setQueryData(["transfers", "list", 0], [1])
+    rollback()
+    expect(queryClient.getQueryData(["transfers", "list", 0])).toEqual([1])
+    expect(queryClient.getQueryData(["transfers", "list", 1])).toEqual([2, 3])
   })
 })

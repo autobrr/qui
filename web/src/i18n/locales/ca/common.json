@@ -75,7 +75,21 @@
     "reportProblem": "Informa d'un problema",
     "reportThis": "Informa d'això",
     "subtitle": "El teu informe va als mantenidors de qui.",
+    "whatHappened": "Què ha passat?",
+    "systemBrowser": "Sistema i navegador",
+    "selected": "{{selected}} de {{total}} seleccionats",
+    "preview": "Previsualitza",
+    "previewTitle": "Previsualització de l'informe",
+    "previewNote": "Només els detalls seleccionats",
+    "overlap": "Els registres poden contenir informació de les seccions que ometis.",
+    "nothingSent": "Res surt de qui fins que enviïs l'informe.",
+    "lines_one": "{{count}} línia",
+    "lines_other": "{{count}} línies",
+    "entries_one": "{{count}} entrada",
+    "entries_other": "{{count}} entrades",
     "textLabel": "El teu informe",
+    "browserError": "Error del navegador",
+    "recentErrors": "Avisos i errors recents del navegador",
     "image": {
       "hint": "Enganxa, deixa anar o tria una imatge PNG, JPEG o WebP.",
       "pick": "Tria una imatge",
@@ -93,7 +107,6 @@
     },
     "subject": {
       "notice": "Avís del sistema",
-      "noticeNote": "L'avís de dalt. Deixa'l fora per informar d'una altra cosa.",
       "search": "Cerca de cross-seed per a {{name}}",
       "searchSummary": "Resultats: {{results}}, coincidències: {{matches}}",
       "lookupSummary": "Consultes a RED/OPS: {{lookups}}"
@@ -107,13 +120,9 @@
       "notice": "Què estaves fent quan ha passat això?",
       "search": "Quina coincidència esperaves i en quin indexador?"
     },
-    "sentWithIt": "Inclòs amb l'informe",
-    "summary_one": "qui {{version}} i {{count}} instància",
-    "summary_other": "qui {{version}} i {{count}} instàncies",
     "details": "Detalls",
     "view": "Mostra",
     "whatGetsSent": "Què s'envia",
-    "whatGetsSentNote": "qui omple això. Res surt de qui fins que enviïs l'informe.",
     "factsFailed": "No s'han pogut carregar els detalls: {{message}}",
     "facts": {
       "version": "Versió",
@@ -133,9 +142,6 @@
       },
       "torrentCount_one": "{{count}} torrent",
       "torrentCount_other": "{{count}} torrents",
-      "notices": "Avisos del sistema",
-      "openCount_one": "{{count}} obert",
-      "openCount_other": "{{count}} oberts",
       "matchPolicy": "Política de coincidència",
       "sizeTolerance": "Tolerància de mida {{percent}}%",
       "searchScope": "Abast de la cerca",
@@ -163,7 +169,7 @@
       "none": "Cap"
     },
     "logs": {
-      "title": "Registres",
+      "title": "Registres del servidor",
       "scopeLabel": "Línies de registre a incloure",
       "scopes": {
         "warnings": "Avisos i errors",
@@ -174,8 +180,7 @@
         "warnings_one": "{{count}} avís o error recent. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
         "warnings_other": "{{count}} avisos i errors recents. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
         "all_one": "{{count}} línia recent al nivell de registre {{level}}. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
-        "all_other": "{{count}} línies recents al nivell de registre {{level}}. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
-        "none": "No s'inclou cap línia de registre a l'informe."
+        "all_other": "{{count}} línies recents al nivell de registre {{level}}. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau."
       },
       "empty": "No hi ha línies de registre.",
       "debugMissing": "El nivell de registre és {{level}}, així que qui no desa línies de depuració. Per incloure-les, posa Nivell de registre a DEBUG a Configuració > Registres, reprodueix el problema i torna a informar.",
@@ -226,6 +231,7 @@
       "unavailable": "brrbin no pot rebre informes ara mateix. Torna-ho a provar més tard.",
       "secretFound": "qui no ha enviat aquest informe, perquè encara hi quedava un secret després que qui eliminés les claus. És un error de qui.",
       "reportsOff": "Els informes de problemes estan desactivats. Activa'ls a <settings>Configuració → Aplicació</settings>.",
+      "openFailed": "No s'han pogut obrir els informes de problemes. Torna a carregar la pàgina i torna-ho a provar.",
       "sendFailed": "No s'ha pogut enviar l'informe: {{message}}"
     },
     "sentReports": {

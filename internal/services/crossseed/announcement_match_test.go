@@ -132,6 +132,34 @@ func TestClassifyAnnouncementSourceKnownSizeUsesFileDerivedTVStructure(t *testin
 	require.Equal(t, want.RelaxedDifferences, got.decision.RelaxedDifferences)
 }
 
+func TestWebhookSeasonPackAgainstEpisodeRangeFolder(t *testing.T) {
+	const folder = "[KiraSubs] Aoi no Rashinban! (13-14) (1080p)"
+	const announce = "The Azure Compass! S02 1080p CR WEB-DL AAC 2.0 H.264-KiraSubs"
+	files := qbt.TorrentFiles{
+		{Name: folder + "/[KiraSubs] Aoi no Rashinban! - 13 (1080p) [11111111].mkv", Size: 1 << 20},
+		{Name: folder + "/[KiraSubs] Aoi no Rashinban! - 14 (1080p) [22222222].mkv", Size: 1 << 20},
+	}
+	for _, tt := range []struct {
+		name       string
+		files      qbt.TorrentFiles
+		wantReason string
+	}{
+		{name: "multiple episodes", files: files},
+		{name: "single episode", files: files[:1], wantReason: rejectReasonSeasonPackFromEpisode},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			row := corpusRow{source: folder, sourceFiles: tt.files, sourceSize: sourceFilesTotalSize(tt.files)}
+			svc := row.corpusService(t, false)
+			source := row.sourceTorrent()
+			policy := announcementMatchPolicy{findIndividualEpisodes: true, rescueTitleMismatches: true}
+			candidate := svc.matcher().readName(announce)
+			got := svc.classifyWebhookAnnouncementSource(t.Context(), corpusInstanceID, &source, candidate, source.Size, policy)
+			require.Equal(t, tt.wantReason, got.decision.RejectReason)
+			require.Equal(t, tt.wantReason == "", got.decision.Accepted)
+		})
+	}
+}
+
 func TestClassifyAnnouncementSourceRejectsNegativeCandidateSize(t *testing.T) {
 	const sourceName = "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI"
 

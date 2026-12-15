@@ -125,15 +125,14 @@ func TestTitleRescueForcesPausedFullRecheck(t *testing.T) {
 		matchedTorrent: &matchedTorrent,
 	}
 	synctest.Test(t, func(t *testing.T) {
+		script, settler := startSettleScript(t, mockSync, nil, verifyScript(newHash)...)
 		service := testService(t, Parts{
 			Sync:      mockSync,
+			Settler:   settler,
 			Instances: &discPolicyInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID}}},
 		})
-		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
-		script := startSettleScript(t, service, verifyScript(newHash)...)
 		startPaused := false
-		service.adder = NewAdder(mockSync, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
-		result := service.processCrossSeedCandidate(
+		result := service.singleAdd.process(
 			context.Background(),
 			CrossSeedCandidate{
 				InstanceID: instanceID, InstanceName: "main", Torrents: []*qbt.Torrent{&matchedTorrent}, titleRescue: true,
@@ -222,11 +221,12 @@ func TestDiscLayoutPolicy_ForcePausedEvenWhenStartPausedFalse(t *testing.T) {
 	}
 
 	synctest.Test(t, func(t *testing.T) {
+		script, settler := startSettleScript(t, mockSync, nil, completeScript(newHash)...)
 		service := testService(t, Parts{
 			Sync:      mockSync,
+			Settler:   settler,
 			Instances: mockInstances,
 		})
-		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 		candidate := CrossSeedCandidate{
 			InstanceID:   instanceID,
@@ -238,9 +238,7 @@ func TestDiscLayoutPolicy_ForcePausedEvenWhenStartPausedFalse(t *testing.T) {
 		req := &CrossSeedRequest{
 			StartPaused: &startPausedFalse,
 		}
-		script := startSettleScript(t, service, completeScript(newHash)...)
-		service.adder = NewAdder(mockSync, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
-		result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
+		result := service.singleAdd.process(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 
 		require.True(t, result.Success, "Expected success, got: %s", result.Message)
 		require.Equal(t, runresult.Added, result.Status)
@@ -301,11 +299,12 @@ func TestDiscLayoutPolicy_ResumeOnlyAfterFullRecheck(t *testing.T) {
 	}
 
 	synctest.Test(t, func(t *testing.T) {
+		script, settler := startSettleScript(t, mockSync, nil, completeScript(newHash)...)
 		service := testService(t, Parts{
 			Sync:      mockSync,
+			Settler:   settler,
 			Instances: mockInstances,
 		})
-		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 		candidate := CrossSeedCandidate{
 			InstanceID:   instanceID,
@@ -318,9 +317,7 @@ func TestDiscLayoutPolicy_ResumeOnlyAfterFullRecheck(t *testing.T) {
 			StartPaused:    &startPausedTrue,
 			SkipAutoResume: false,
 		}
-		script := startSettleScript(t, service, completeScript(newHash)...)
-		service.adder = NewAdder(mockSync, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
-		result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
+		result := service.singleAdd.process(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 
 		require.True(t, result.Success, "Expected success, got: %s", result.Message)
 
@@ -385,7 +382,6 @@ func TestDiscLayoutPolicy_NonDiscTorrentAllowsAutoResume(t *testing.T) {
 		Sync:      mockSync,
 		Instances: mockInstances,
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -399,7 +395,7 @@ func TestDiscLayoutPolicy_NonDiscTorrentAllowsAutoResume(t *testing.T) {
 		SkipAutoResume: false,
 	}
 
-	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
+	result := service.singleAdd.process(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 
 	require.True(t, result.Success, "Expected success, got: %s", result.Message)
 
@@ -472,11 +468,13 @@ func TestLinkModeFilesystemFallback_ResumeOnlyAfterFullRecheck(t *testing.T) {
 	}
 
 	synctest.Test(t, func(t *testing.T) {
+		script, settler := startSettleScript(t, mockSync, nil, completeScript(newHash)...)
 		service := testService(t, Parts{
-			Sync:      mockSync,
-			Instances: mockInstances,
+			Sync:        mockSync,
+			Settler:     settler,
+			Instances:   mockInstances,
+			BackendPool: fsops.NewPool(mockInstances, local.NewBackend()),
 		})
-		service.backendPool = fsops.NewPool(mockInstances, local.NewBackend())
 
 		candidate := CrossSeedCandidate{
 			InstanceID:   instanceID,
@@ -488,9 +486,7 @@ func TestLinkModeFilesystemFallback_ResumeOnlyAfterFullRecheck(t *testing.T) {
 		req := &CrossSeedRequest{
 			StartPaused: &startPausedFalse,
 		}
-		script := startSettleScript(t, service, completeScript(newHash)...)
-		service.adder = NewAdder(mockSync, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
-		result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
+		result := service.singleAdd.process(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 
 		require.True(t, result.Success, "Expected success, got: %s", result.Message)
 		require.Equal(t, runresult.Added, result.Status)
@@ -509,7 +505,6 @@ func TestLinkModeFilesystemFallback_ResumeOnlyAfterFullRecheck(t *testing.T) {
 func TestLinkModeFilesystemFallback_DoesNotRecheckWhenAlignmentFails(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
 	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
@@ -580,10 +575,12 @@ func TestLinkModeFilesystemFallback_DoesNotRecheckWhenAlignmentFails(t *testing.
 		StartPaused: &startPausedFalse,
 	}
 
-	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, sourceName, req, service.releaseCache.Parse(sourceName), sourceFiles, nil, nil)
+	synctest.Test(t, func(t *testing.T) {
+		result := service.singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, sourceName, req, service.releaseCache.Parse(sourceName), sourceFiles, nil, nil)
 
-	require.False(t, result.Success)
-	require.Equal(t, runresult.AlignmentFailed, result.Status)
-	require.Contains(t, result.Message, "alignment failed")
-	require.Empty(t, mockSync.bulkActions)
+		require.False(t, result.Success)
+		require.Equal(t, runresult.AlignmentFailed, result.Status)
+		require.Contains(t, result.Message, "alignment failed")
+		require.Empty(t, mockSync.bulkActions)
+	})
 }

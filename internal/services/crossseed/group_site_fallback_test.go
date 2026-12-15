@@ -554,7 +554,7 @@ func TestFindCandidates_DerivesBoundPackBeforeEpisodeShapeGate(t *testing.T) {
 	require.Zero(t, response.seasonPackUsableEpisodes,
 		"the derived pack must not trigger the episode-based assembly diversion")
 
-	result := svc.processCrossSeedCandidate(
+	result := svc.singleAdd.process(
 		context.Background(),
 		response.Candidates[0],
 		nil,

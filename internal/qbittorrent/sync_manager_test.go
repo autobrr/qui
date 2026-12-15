@@ -1541,7 +1541,10 @@ func (fm *stubFilesManager) CacheFilesBatch(_ context.Context, _ int, writes map
 	return nil
 }
 
-func (fm *stubFilesManager) InvalidateCache(_ context.Context, _ int, hash string) error {
+func (fm *stubFilesManager) InvalidateCache(ctx context.Context, _ int, hash string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	delete(fm.cached, hash)
 	return nil
 }

@@ -122,8 +122,8 @@ func TestSearchTorrentMatches_GameRuleAsksConsoleAndPCCategories(t *testing.T) {
 				Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 					sourceHash: {{Name: sourceName + "/game.nsp", Size: 1000}},
 				}),
+				Settings: fixedSettings{settings: settings},
 			})
-			svc.settingsSource = fixedSettings{settings: settings}
 
 			_, err := svc.SearchTorrentMatches(t.Context(), instanceID, mustParseHash(t, sourceHash), TorrentSearchOptions{})
 			require.NoError(t, err)

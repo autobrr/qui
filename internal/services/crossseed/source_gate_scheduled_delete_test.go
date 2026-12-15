@@ -60,21 +60,22 @@ func TestSourceGateRefusesATorrentWithAScheduledDelete(t *testing.T) {
 	torrent := qbt.Torrent{Hash: "5ced00000000000000000000000000000000a001", Name: "Quiet.Harbor.2025.1080p.WEB-DL.H.264-LUMA", Progress: 1, State: qbt.TorrentStateUploading, AddedOn: 100}
 
 	service := testService(t, Parts{})
+	gate := service.sourceGate()
 	service.SetScheduledDeletes(rig.module)
 
-	assert.Equal(t, sourcePass, service.sourceGate().check(scheduledOn, &torrent, sourceFilter{}), "no schedule yet")
+	assert.Equal(t, sourcePass, gate.check(scheduledOn, &torrent, sourceFilter{}), "no schedule yet")
 
 	rig.schedule(t, scheduledOn, torrent)
-	answer := service.sourceGate().check(scheduledOn, &torrent, sourceFilter{})
+	answer := gate.check(scheduledOn, &torrent, sourceFilter{})
 	assert.Equal(t, sourceScheduledDelete, answer)
 	assert.True(t, answer.lasting(), "a Scheduled delete is a lasting refusal")
-	assert.Equal(t, sourcePass, service.sourceGate().check(other, &torrent, sourceFilter{}), "the same hash on another instance")
+	assert.Equal(t, sourcePass, gate.check(other, &torrent, sourceFilter{}), "the same hash on another instance")
 	addedAgain := torrent
 	addedAgain.AddedOn = 200
-	assert.Equal(t, sourcePass, service.sourceGate().check(scheduledOn, &addedAgain, sourceFilter{}), "the torrent was added again with the same hash")
+	assert.Equal(t, sourcePass, gate.check(scheduledOn, &addedAgain, sourceFilter{}), "the torrent was added again with the same hash")
 
 	rig.cancel(t, scheduledOn, torrent)
-	assert.Equal(t, sourcePass, service.sourceGate().check(scheduledOn, &torrent, sourceFilter{}), "right after a cancel")
+	assert.Equal(t, sourcePass, gate.check(scheduledOn, &torrent, sourceFilter{}), "right after a cancel")
 }
 
 func TestWebhookCheckFindsNoMatchInATorrentWithAScheduledDelete(t *testing.T) {
@@ -89,8 +90,8 @@ func TestWebhookCheckFindsNoMatchInATorrentWithAScheduledDelete(t *testing.T) {
 	svc := testService(t, Parts{
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 		Sync:      newFakeSyncManager(instance, []qbt.Torrent{torrent}, nil),
+		Settings:  fixedSettings{settings: &models.CrossSeedAutomationSettings{}},
 	})
-	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	svc.SetScheduledDeletes(rig.module)
 	check := func() *WebhookCheckResponse {
 		t.Helper()
@@ -144,7 +145,7 @@ func TestManualMatchRefusesATargetWithAScheduledDelete(t *testing.T) {
 			instance := rig.instances[0]
 			recording := &recordingApplySyncManager{applyFakeSyncManager: &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{target.Hash: {{Name: name + ".mkv", Size: size}}})}}
 			sync := &schedulesWhileAddWaits{recordingApplySyncManager: recording, whileWaiting: func() {}}
-			svc := manualMatchServiceOn(t, instance, sync)
+			svc := manualMatchServiceOn(t, instance, Parts{Sync: sync})
 			svc.SetScheduledDeletes(rig.module)
 			if tt.scheduledBefore {
 				rig.schedule(t, instance.ID, target)

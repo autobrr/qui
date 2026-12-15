@@ -5,29 +5,29 @@
 
 export function isStartPageRequest({ request, url }: { request: Request; url: URL }): boolean {
   if (request.mode !== "navigate") return false
-  const notThePage = [/\/api(?:\/|$)/, /\/proxy(?:\/|$)/, /\/cdn-cgi(?:\/|$)/, /\/\.well-known(?:\/|$)/]
-  return !notThePage.some((pattern) => pattern.test(url.pathname + url.search))
+  if (url.searchParams.has("qui-sw-bypass")) return false
+  const scopePath = new URL("./", self.location.href).pathname
+  if (!url.pathname.startsWith(scopePath)) return false
+  const rel = url.pathname.slice(scopePath.length).replace(/\/+$/, "")
+  if (rel === "") return true
+  const first = rel.split("/")[0]
+  return [
+    "dashboard",
+    "instances",
+    "automations",
+    "backups",
+    "cross-seed",
+    "rss",
+    "search",
+    "settings",
+    "statistics",
+    "transfers",
+    "add",
+  ].includes(first)
 }
 
-export async function startPageFromServer({ request }: { request: Request }): Promise<Response> {
-  const serverWaitMs = 1000
-  let waited: ReturnType<typeof setTimeout> | undefined
-  const fromServer = fetch(request).then(async (response) => {
-    if (response.status >= 500) throw new Error(`The server answered ${response.status} for the start page`)
-    await response.clone().arrayBuffer()
-    return response
-  })
-  fromServer.catch(() => {})
-  const tooLate = new Promise<never>((_, reject) => {
-    waited = setTimeout(() => reject(new Error("The server did not answer for the start page in time")), serverWaitMs)
-  })
-  try {
-    return await Promise.race([fromServer, tooLate])
-  } catch (error) {
-    const saved = await caches.match(new URL("./", self.location.href).href, { ignoreSearch: true })
-    if (!saved) throw error
-    return saved
-  } finally {
-    clearTimeout(waited)
-  }
+export async function startPageFromCache({ request }: { request: Request }): Promise<Response> {
+  const saved = await caches.match(new URL("./", self.location.href).href, { ignoreSearch: true })
+  if (saved) return saved
+  return fetch(request)
 }

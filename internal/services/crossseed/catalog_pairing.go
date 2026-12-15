@@ -287,7 +287,7 @@ func hasPendingCatalogCollision(pendingPaths []string, existing ...placedTorrent
 	return false
 }
 
-func (s *Service) checkPendingCatalogCollision(ctx context.Context, instanceID int, matchedHash, savePath string, plan *crossSeedAddPlan) (bool, error) {
+func (s *singleAdd) checkPendingCatalogCollision(ctx context.Context, instanceID int, matchedHash, savePath string, plan *crossSeedAddPlan) (bool, error) {
 	pendingPaths, pendingRelPaths, err := pendingCatalogPaths(plan, savePath)
 	if err != nil {
 		return false, err
@@ -310,10 +310,10 @@ func (s *Service) checkPendingCatalogCollision(ctx context.Context, instanceID i
 	if !hasSavePath {
 		return false, nil
 	}
-	return s.pendingDiskCollision(ctx, instanceID, savePath, pendingRelPaths)
+	return s.placement.pendingDiskCollision(ctx, instanceID, savePath, pendingRelPaths)
 }
 
-func (s *Service) pendingDiskCollision(ctx context.Context, instanceID int, savePath string, relPaths []string) (bool, error) {
+func (s *placement) pendingDiskCollision(ctx context.Context, instanceID int, savePath string, relPaths []string) (bool, error) {
 	if s.backendPool == nil {
 		return false, nil
 	}
@@ -366,7 +366,7 @@ func pendingRelDiskCollision(ctx context.Context, backend fsops.Backend, d fsops
 	return true, nil
 }
 
-func (s *Service) siblingSavePathFiles(ctx context.Context, instanceID int, matchedHash string, pendingPaths []string) ([]placedTorrentFiles, error) {
+func (s *singleAdd) siblingSavePathFiles(ctx context.Context, instanceID int, matchedHash string, pendingPaths []string) ([]placedTorrentFiles, error) {
 	readRefs := s.syncManager.GetTorrentRefs
 	if fresh, ok := s.syncManager.(freshTorrentReader); ok {
 		readRefs = fresh.GetTorrentRefsFresh

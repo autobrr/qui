@@ -295,9 +295,7 @@ func TestFindCrossSeeds_HardlinkWithExtraFile(t *testing.T) {
 		source:     source,
 		candidates: map[int][]qbittorrent.CrossInstanceTorrentView{1: {candidate}},
 	}
-	svc := hardlinkTestService(t, nil)
-	svc.instanceStore = newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true})
-	svc.syncManager = sm
+	svc := testService(t, localMatchParts(sm))
 
 	response, err := svc.FindCrossSeeds(t.Context(), 1, mustParseHash(t, tierSourceHash))
 	require.NoError(t, err)

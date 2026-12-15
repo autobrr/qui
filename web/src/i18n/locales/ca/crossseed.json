@@ -814,6 +814,27 @@
       "exists": "Ja hi són",
       "skipped": "Omesos"
     },
+    "recheck": {
+      "checking": "S’està tornant a comprovar",
+      "seeding": "En sembra",
+      "resumed": "Reprès",
+      "incomplete": "Incomplet",
+      "overBudget": "Incomplet · Supera el límit de baixada",
+      "mismatch": "El contingut no coincideix",
+      "autoResumeDisabled": "Represa automàtica desactivada",
+      "unavailable": "Resultat de la comprovació no disponible",
+      "missing": "Falten {{size}}"
+    },
+    "recovery": {
+      "heading": "Estimació de recuperació en tornar a verificar",
+      "space": "Uns {{size}} d’espai addicional",
+      "kept": "Fitxers que poden continuar enllaçats ({{count}})",
+      "copy": "Fitxers per copiar ({{count}})",
+      "pending": "Fitxers que falten",
+      "download": "Baixada estimada",
+      "shared": "Un fitxer que falta comparteix una peça amb un fitxer amb enllaç dur.",
+      "warning": "Mantén aquest torrent en pausa. Si el reprens, es poden sobreescriure els fitxers originals."
+    },
     "reasons": {
       "added": "Afegit",
       "addedHardlink": "Afegit amb enllaços durs",
@@ -931,6 +952,14 @@
       "canceled": "Cancel·lat",
       "added_one": "{{count, number}} afegit",
       "added_other": "{{count, number}} afegits",
+      "seeding_one": "{{count, number}} en sembra",
+      "seeding_other": "{{count, number}} en sembra",
+      "incomplete_one": "{{count, number}} incomplet",
+      "incomplete_other": "{{count, number}} incomplets",
+      "checking_one": "{{count, number}} en comprovació",
+      "checking_other": "{{count, number}} en comprovació",
+      "unavailable_one": "{{count, number}} sense resultat de la comprovació",
+      "unavailable_other": "{{count, number}} sense resultat de la comprovació",
       "wouldAdd_one": "{{count, number}} s'afegiria",
       "wouldAdd_other": "{{count, number}} s'afegirien",
       "failedCount_one": "{{count, number}} fallit",

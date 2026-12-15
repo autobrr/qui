@@ -64,7 +64,7 @@ Pick **Stable** or **Nightly** in **Settings → Application → Updates → Upd
 
 Nightly builds get the same update notice, signature check, self-update, and **What's new** with **Highlights** as stable releases. An AI writes nightly **Highlights** without review.
 
-Until you pick a channel, a nightly binary or the `:nightly` image checks **Nightly**, and every other build checks **Stable**.
+If you have not chosen a channel, qui checks **Stable** until you start a nightly binary or the `:nightly` image. It then saves **Nightly** and keeps offering nightlies after a stable update until you choose **Stable**.
 
 Switching to **Stable** never downgrades, because a nightly can change the database in ways older releases cannot read. qui stays on that build until a newer stable release ships (`v1.38.0` after `v1.38.0-nightly.20261201`), then offers it. Before a nightly migrates a SQLite database, qui saves a copy of the database that the stable release can open. To return to **Stable** without waiting, follow [Roll back an update](#roll-back-an-update).
 

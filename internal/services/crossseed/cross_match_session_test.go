@@ -17,14 +17,12 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/fsops"
-	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
 type countingSync struct {
-	qbittorrentSync
+	serviceSync
 	mu    sync.Mutex
 	calls []string
 }
@@ -35,7 +33,7 @@ func (c *countingSync) GetTorrentFilesBatch(ctx context.Context, instanceID int,
 		c.calls = append(c.calls, fmt.Sprintf("%d:%s", instanceID, h))
 	}
 	c.mu.Unlock()
-	return c.qbittorrentSync.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
+	return c.serviceSync.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func (c *countingSync) take() []string {
@@ -103,7 +101,7 @@ func sessionFixtures(t *testing.T, offline bool) (*Service, *countingSync, []str
 	add(2, "ff02", shared, dir("shared"), dir("shared", shared+".mkv"), sharedFiles, 0)
 	add(1, "gg01", "Lone.Pier.2024.1080p.BluRay.x264-GRP", dir("lone"), dir("lone", "pier.mkv"), qbt.TorrentFiles{{Name: "pier.mkv", Size: 77}}, 0)
 
-	svc, sm := deleteMatchService(t, lib...)
+	sm := deleteMatchLibrary(lib...)
 	for _, f := range lib {
 		if f.files == nil {
 			delete(sm.files, f.view.Hash)
@@ -116,10 +114,8 @@ func sessionFixtures(t *testing.T, offline bool) (*Service, *countingSync, []str
 	if offline {
 		instances = append(instances, &models.Instance{ID: 3, Name: "third", IsActive: true, HasLocalFilesystemAccess: true})
 	}
-	svc.instanceStore = newOrderedInstanceStore(instances...)
-	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
-	counter := &countingSync{qbittorrentSync: &failingPeerSyncManager{tierSyncManager: sm, failInstanceID: 3}}
-	svc.syncManager = counter
+	counter := &countingSync{serviceSync: &failingPeerSyncManager{tierSyncManager: sm, failInstanceID: 3}}
+	svc := testService(t, localMatchParts(counter, instances...))
 
 	var hashes []string
 	for _, f := range lib {
@@ -300,14 +296,15 @@ func TestCrossMatchSession_FactAskReadsNoClosure(t *testing.T) {
 
 func TestCrossMatchSession_LocalReadsFillTheLibrary(t *testing.T) {
 	t.Parallel()
-	svc, sm := deleteMatchService(t,
+	sm := deleteMatchLibrary(
 		crossMatchTorrent(1, "aaaa", "Lone.Pier.2024.1080p.BluRay.x264-GRP", "/d/a", "/d/a/a.mkv", qbt.TorrentFiles{{Name: "a.mkv", Size: 1}}),
 		crossMatchTorrent(1, "bbbb", "Season 1", "/d/b", "/d/b/Season 1", qbt.TorrentFiles{{Name: "Season 1/Show.S01E01.mkv", Size: 2}}),
 		crossMatchTorrent(1, "cccc", "Season 2", "/d/c", "/d/c/Season 2", qbt.TorrentFiles{{Name: "Season 2/Show.S02E01.mkv", Size: 3}}),
 	)
-	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
-	counter := &countingSync{qbittorrentSync: sm}
-	svc.syncManager = counter
+	counter := &countingSync{serviceSync: sm}
+	parts := localMatchParts(counter)
+	parts.Settings = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
+	svc := testService(t, parts)
 	require.True(t, nameNeedsFiles(svc.matcher().readName("Season 1").release))
 
 	sess := openTestSession(t, svc)
@@ -319,7 +316,7 @@ func TestCrossMatchSession_LocalReadsFillTheLibrary(t *testing.T) {
 func TestCrossMatchSession_InstanceListFailureIsUnknown(t *testing.T) {
 	t.Parallel()
 	svc, _, library := sessionFixtures(t, false)
-	svc.instanceStore = &orderedInstanceStore{listErr: errors.New("instance list unavailable")}
+	svc.instanceStore.(*orderedInstanceStore).listErr = errors.New("instance list unavailable")
 
 	result := openTestSession(t, svc).Resolve(t.Context(), ResolveRequest{Hashes: []string{"aa01"}, Groups: true, OtherShared: true})
 	require.Equal(t, []string{"aa01", "aa02", "aa03"}, componentOf(result.SameInstanceContentByHash, "aa01"), "the groups stay")

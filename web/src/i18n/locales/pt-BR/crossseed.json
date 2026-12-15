@@ -814,6 +814,27 @@
       "exists": "Já existem",
       "skipped": "Ignorados"
     },
+    "recheck": {
+      "checking": "Verificando novamente",
+      "seeding": "Semeando",
+      "resumed": "Retomado",
+      "incomplete": "Incompleto",
+      "overBudget": "Incompleto · Limite de download excedido",
+      "mismatch": "O conteúdo não corresponde",
+      "autoResumeDisabled": "Retomada automática desativada",
+      "unavailable": "Resultado da verificação indisponível",
+      "missing": "Faltam {{size}}"
+    },
+    "recovery": {
+      "heading": "Estimativa de recuperação na reverificação",
+      "space": "Cerca de {{size}} de espaço extra",
+      "kept": "Arquivos que podem manter o vínculo ({{count}})",
+      "copy": "Arquivos a copiar ({{count}})",
+      "pending": "Arquivos ausentes",
+      "download": "Download estimado",
+      "shared": "Um arquivo ausente compartilha uma parte com um arquivo com hardlink.",
+      "warning": "Mantenha este torrent pausado. Retomá-lo pode sobrescrever os arquivos originais."
+    },
     "reasons": {
       "added": "Adicionado",
       "addedHardlink": "Adicionado com hardlinks",
@@ -931,6 +952,14 @@
       "canceled": "Cancelado",
       "added_one": "{{count, number}} adicionado",
       "added_other": "{{count, number}} adicionados",
+      "seeding_one": "{{count, number}} semeando",
+      "seeding_other": "{{count, number}} semeando",
+      "incomplete_one": "{{count, number}} incompleto",
+      "incomplete_other": "{{count, number}} incompletos",
+      "checking_one": "{{count, number}} em verificação",
+      "checking_other": "{{count, number}} em verificação",
+      "unavailable_one": "{{count, number}} sem resultado da verificação",
+      "unavailable_other": "{{count, number}} sem resultado da verificação",
       "wouldAdd_one": "{{count, number}} seria adicionado",
       "wouldAdd_other": "{{count, number}} seriam adicionados",
       "failedCount_one": "{{count, number}} com falha",

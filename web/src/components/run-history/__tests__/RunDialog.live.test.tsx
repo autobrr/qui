@@ -10,7 +10,7 @@ import { HttpResponse, http } from "msw"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
-import { invalidateForActivity } from "@/lib/activity-invalidation"
+import { invalidateAllActivity, invalidateForActivity } from "@/lib/activity-invalidation"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 import { server } from "@/test/msw/server"
 import type { CrossSeedResultClassCounts, CrossSeedResultReasonCounts, CrossSeedRunList, CrossSeedRunListItem, CrossSeedRunResult, CrossSeedRunResultsPage } from "@/types"
@@ -85,6 +85,48 @@ beforeEach(() => {
   resultRequests.length = 0
   runRequests.length = 0
   runList = list([run(1)])
+})
+
+it("updates individual RSS copies after the run closes, including a recheck missed while offline", async () => {
+  const counts = { ...noCounts, added: 3 }
+  const reasonCounts = { added: { added_hardlink: 2, added: 1 } }
+  const row = run(7, { counts, reasonCounts, recheckCounts: { checking: 2 } })
+  runList = list([row])
+  const first: ResultInput = { class: "added", reason: "added_hardlink", title: "Lantern", instanceName: "East", recheck: "checking" }
+  const second: ResultInput = { ...first, instanceName: "West" }
+  serveRuns()
+  serveResults(() => page([first, second, { class: "added", reason: "added", title: "Harbor" }], { classCounts: counts, reasonCounts }))
+  const client = renderHistory(Infinity)
+  fireEvent.click(await screen.findByRole("button", { name: /Recent RSS runs/ }))
+  fireEvent.click(await within(await screen.findByRole("list")).findByRole("button", { name: /3 added/ }))
+  const dialog = within(await screen.findByRole("dialog"))
+  expect(await dialog.findAllByText("Rechecking")).toHaveLength(2)
+
+  second.recheck = "mismatch"
+  second.missingBytes = 4096
+  second.recovery = { keptFiles: 10, keptBytes: 128 * 1024 * 1024, copyFiles: 2, copyBytes: 65536, pendingBytes: 0 }
+  row.recheckCounts = { checking: 1, mismatch: 1 }
+  act(() => invalidateForActivity(client, { kind: "runhistory.results", resourceId: "rss:7:recheck", timestamp: "" }))
+  expect(await dialog.findByText("1 incomplete")).toBeTruthy()
+  expect((await dialog.findByText(/Content mismatch/)).textContent).toMatch(/4.*KiB missing/)
+  expect(dialog.getAllByText("Rechecking")).toHaveLength(1)
+  fireEvent.click(dialog.getByRole("button", { name: /West.*About 64.*KiB extra space/ }))
+  expect(dialog.getByText("Files to copy (2)").nextElementSibling?.textContent).toMatch(/64.*KiB/)
+  expect(dialog.getByText("Files that can stay linked (10)").nextElementSibling?.textContent).toMatch(/128.*MiB/)
+  expect(dialog.getByText("Estimated download").nextElementSibling?.textContent).toMatch(/4.*KiB/)
+  expect(dialog.getByText(/^Keep this torrent paused/)).toBeTruthy()
+  expect(dialog.queryByText("Missing files")).toBeNull()
+  fireEvent.click(dialog.getByRole("button", { name: /West.*About 64.*KiB extra space/ }))
+  fireEvent.click(dialog.getByRole("button", { name: /Harbor/ }))
+  expect(dialog.queryByText("Estimated download")).toBeNull()
+
+  first.recheck = "seeding"
+  row.recheckCounts = { seeding: 1, mismatch: 1 }
+  act(() => invalidateAllActivity(client))
+  expect(await dialog.findByText("1 seeding")).toBeTruthy()
+  expect(await dialog.findByText("Seeding")).toBeTruthy()
+  expect(dialog.queryByText("Rechecking")).toBeNull()
+  expect(dialog.getByText("3 added")).toBeTruthy()
 })
 
 describe("The dialog of a running run", () => {

@@ -31,15 +31,14 @@ func buildLinkFallbackBoundaryTorrent(t *testing.T, mainSize int) ([]byte, Torre
 	return torrentBytes, meta
 }
 
-func newLinkFallbackBoundaryService(tb testing.TB, sync *discPolicySyncManager, instanceStore *discPolicyInstanceStore) *Service {
-	svc := testService(tb, Parts{
-		Sync:      sync,
-		Instances: instanceStore,
-	})
+func linkFallbackBoundaryParts(sync *discPolicySyncManager, instanceStore *discPolicyInstanceStore) Parts {
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.SkipPieceBoundarySafetyCheck = true
-	svc.settingsSource = fixedSettings{settings: settings}
-	return svc
+	return Parts{
+		Settings:  fixedSettings{settings: settings},
+		Sync:      sync,
+		Instances: instanceStore,
+	}
 }
 
 func TestLinkModeFallbackPieceBoundarySkipsUnsafeDespiteRegularToggle(t *testing.T) {
@@ -80,10 +79,10 @@ func TestLinkModeFallbackPieceBoundarySkipsUnsafeDespiteRegularToggle(t *testing
 			},
 		},
 	}
-	service := newLinkFallbackBoundaryService(t, sync, instanceStore)
+	service := testService(t, linkFallbackBoundaryParts(sync, instanceStore))
 
 	req := &CrossSeedRequest{SkipPieceBoundarySafetyCheck: true}
-	result := service.processCrossSeedCandidate(ctx, CrossSeedCandidate{
+	result := service.singleAdd.process(ctx, CrossSeedCandidate{
 		InstanceID:   instanceID,
 		InstanceName: "test-instance",
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
@@ -120,9 +119,9 @@ func TestRegularAddPieceBoundaryCheckRefusesUnsafePieces(t *testing.T) {
 	instanceStore := &discPolicyInstanceStore{
 		instances: map[int]*models.Instance{instanceID: {ID: instanceID}},
 	}
-	service := newLinkFallbackBoundaryService(t, sync, instanceStore)
+	service := testService(t, linkFallbackBoundaryParts(sync, instanceStore))
 
-	result := service.processCrossSeedCandidate(t.Context(), CrossSeedCandidate{
+	result := service.singleAdd.process(t.Context(), CrossSeedCandidate{
 		InstanceID:   instanceID,
 		InstanceName: "test-instance",
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
@@ -173,12 +172,13 @@ func TestLinkModeFallbackPieceBoundaryAllowsSafeFullRecheck(t *testing.T) {
 		},
 	}
 	synctest.Test(t, func(t *testing.T) {
-		service := newLinkFallbackBoundaryService(t, sync, instanceStore)
-		script := startSettleScript(t, service, completeScript(newHash)...)
-		service.adder = NewAdder(sync, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
+		script, settler := startSettleScript(t, sync, nil, completeScript(newHash)...)
+		parts := linkFallbackBoundaryParts(sync, instanceStore)
+		parts.Settler = settler
+		service := testService(t, parts)
 
 		req := &CrossSeedRequest{SkipPieceBoundarySafetyCheck: true}
-		result := service.processCrossSeedCandidate(ctx, CrossSeedCandidate{
+		result := service.singleAdd.process(ctx, CrossSeedCandidate{
 			InstanceID:   instanceID,
 			InstanceName: "test-instance",
 			Torrents:     []*qbt.Torrent{&matchedTorrent},

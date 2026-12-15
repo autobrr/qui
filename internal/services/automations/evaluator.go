@@ -71,8 +71,8 @@ type EvalContext struct {
 	CrossInstanceSharedUnknown          map[string]struct{}
 	OfflineLocalInstances               []string
 
-	SeasonPackSet            map[string]struct{}
-	SeasonPackSetAnyInstance map[string]struct{}
+	seasonPacks            seasonStatuses
+	seasonPacksAnyInstance seasonStatuses
 
 	TrackerDisplayNameByDomain map[string]string
 
@@ -268,7 +268,7 @@ func evaluateCondition(cond *RuleCondition, torrent qbt.Torrent, ctx *EvalContex
 		if cond.Field == models.FieldInstance && (ctx == nil || ctx.instanceKey == "") {
 			return false, false
 		}
-		if !conditionDataKnown(cond.Field, torrent.Hash, ctx) || fieldHasNoValue(cond.Field, &torrent) {
+		if !conditionDataKnown(cond.Field, torrent.Hash, ctx) || fieldHasNoValue(cond.Field, &torrent, ctx) {
 			return false, false
 		}
 		result = evaluateLeaf(cond, torrent, ctx)
@@ -547,9 +547,11 @@ func evaluateLeaf(cond *RuleCondition, torrent qbt.Torrent, ctx *EvalContext) bo
 		return compareTags(strings.Join(parts, ","), cond)
 
 	case FieldSeasonPackStatus:
-		return compareString(seasonPackStatus(parsedTorrentRelease(torrent, ctx), ctx.SeasonPackSet), cond)
+		status, _ := ctx.seasonPacks.lookup(torrent.Hash)
+		return compareString(status, cond)
 	case FieldSeasonPackStatusAnyInstance:
-		return compareString(seasonPackStatus(parsedTorrentRelease(torrent, ctx), ctx.SeasonPackSetAnyInstance), cond)
+		status, _ := ctx.seasonPacksAnyInstance.lookup(torrent.Hash)
+		return compareString(status, cond)
 	}
 	return false
 }

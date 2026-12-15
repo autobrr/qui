@@ -398,7 +398,7 @@ func (s *Service) collectGazellePlan(ctx context.Context, instanceID int, torren
 func (s *Service) collectGazelleFacts(ctx context.Context, instanceID int, torrent *qbt.Torrent, f *searchScopeFacts) error {
 	f.sourceSite, _ = s.detectGazelleSourceSite(torrent)
 	if f.sourceSite == "" && len(f.duplicateSourceSites) == 0 && !f.skipGazelle && len(f.gazelleKeys) > 0 {
-		files, err := s.getTorrentFilesCached(ctx, instanceID, torrent.Hash)
+		files, err := s.getTorrentFilesCached(ctx, s.syncManager, instanceID, torrent.Hash)
 		if err != nil {
 			return fmt.Errorf("failed to get torrent files: %w", err)
 		}

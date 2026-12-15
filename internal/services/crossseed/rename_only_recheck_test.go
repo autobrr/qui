@@ -57,6 +57,33 @@ const (
 func newRenameOnlyService(t *testing.T, instance *models.Instance, matchedHash, matchedName string, candidateFiles qbt.TorrentFiles, newHash string, sourceFiles qbt.TorrentFiles) (*Service, *renameOnlySyncManager, CrossSeedCandidate) {
 	t.Helper()
 
+	sync, source := renameOnlySource(matchedHash, matchedName, candidateFiles, newHash, sourceFiles)
+	service := renameService(t, instance, Parts{Sync: sync})
+	return service, sync, renameCandidate(instance, source)
+}
+
+func renameCandidate(instance *models.Instance, source *qbt.Torrent) CrossSeedCandidate {
+	return CrossSeedCandidate{
+		InstanceID:   instance.ID,
+		InstanceName: "Test",
+		Torrents:     []*qbt.Torrent{source},
+	}
+}
+
+func renameService(t *testing.T, instance *models.Instance, p Parts) *Service {
+	t.Helper()
+	return testService(t, renameParts(instance, p))
+}
+
+func renameParts(instance *models.Instance, p Parts) Parts {
+	p.Instances = &reflinkFallbackSafetyInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}}
+	if p.Settler == nil {
+		p.Settler = idleSettler(p.Sync)
+	}
+	return p
+}
+
+func renameOnlySource(matchedHash, matchedName string, candidateFiles qbt.TorrentFiles, newHash string, sourceFiles qbt.TorrentFiles) (*renameOnlySyncManager, *qbt.Torrent) {
 	matchedTorrent := qbt.Torrent{
 		Hash:        matchedHash,
 		Name:        matchedName,
@@ -77,20 +104,7 @@ func newRenameOnlyService(t *testing.T, instance *models.Instance, matchedHash, 
 		},
 	}
 
-	service := testService(t, Parts{
-		Sync:      sync,
-		Instances: &reflinkFallbackSafetyInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		Settler:   idleSettler(sync),
-	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
-
-	candidate := CrossSeedCandidate{
-		InstanceID:   instance.ID,
-		InstanceName: "Test",
-		Torrents:     []*qbt.Torrent{&matchedTorrent},
-	}
-
-	return service, sync, candidate
+	return sync, &matchedTorrent
 }
 
 func TestProcessCrossSeedCandidate_RenameOnlySingleFileSkipsRecheckSkip(t *testing.T) {
@@ -105,7 +119,7 @@ func TestProcessCrossSeedCandidate_RenameOnlySingleFileSkipsRecheckSkip(t *testi
 	startPaused := false
 	req := &CrossSeedRequest{SkipRecheck: true, StartPaused: &startPaused}
 
-	result := service.processCrossSeedCandidate(context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), sourceFiles, nil, nil)
+	result := service.singleAdd.process(context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), sourceFiles, nil, nil)
 
 	require.True(t, result.Success, "message: %s", result.Message)
 	require.Equal(t, runresult.Added, result.Status)
@@ -133,7 +147,7 @@ func TestProcessCrossSeedCandidate_RenameOnlyLinkFallbackSkipsRecheckSkip(t *tes
 
 	req := &CrossSeedRequest{SkipRecheck: true}
 
-	result := service.processCrossSeedCandidate(context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), sourceFiles, nil, nil)
+	result := service.singleAdd.process(context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), sourceFiles, nil, nil)
 
 	require.True(t, result.Success, "message: %s", result.Message)
 	require.Equal(t, runresult.Added, result.Status)
@@ -176,12 +190,15 @@ func TestProcessCrossSeedCandidate_ExactLinkFullRecheckFallback(t *testing.T) {
 			}
 			candidateFiles := qbt.TorrentFiles{{Name: renameOnlyCandidateFile, Size: renameOnlySize}}
 			newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
-			service, sync, candidate := newRenameOnlyService(t, instance, "matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
-			service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
+			sync, source := renameOnlySource("matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
+			candidate := renameCandidate(instance, source)
+			parts := renameParts(instance, Parts{Sync: sync})
+			parts.BackendPool = fsops.NewPool(parts.Instances, local.NewBackend())
+			service := testService(t, parts)
 
 			req := &CrossSeedRequest{SkipRecheck: tt.skipRecheck}
 
-			result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlyCandidateFile, req, service.releaseCache.Parse(renameOnlyCandidateFile), sourceFiles, nil, nil)
+			result := service.singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlyCandidateFile, req, service.releaseCache.Parse(renameOnlyCandidateFile), sourceFiles, nil, nil)
 
 			require.Equal(t, tt.wantStatus, result.Status.String(), "message: %s", result.Message)
 			if tt.wantAction == "" {
@@ -204,7 +221,7 @@ func TestProcessCrossSeedCandidate_RenameOnlyStillRechecksWithoutSkipRecheck(t *
 
 	req := &CrossSeedRequest{SkipRecheck: false, SkipAutoResume: true}
 
-	result := service.processCrossSeedCandidate(context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), sourceFiles, nil, nil)
+	result := service.singleAdd.process(context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), sourceFiles, nil, nil)
 
 	require.True(t, result.Success, "message: %s", result.Message)
 	require.Equal(t, runresult.Added, result.Status)
@@ -274,7 +291,7 @@ func TestProcessCrossSeedCandidate_SkipRecheckStillSkipsNonRenameOnly(t *testing
 
 			req := &CrossSeedRequest{SkipRecheck: true}
 
-			result := service.processCrossSeedCandidate(context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, tt.sourceFiles[0].Name, req, service.releaseCache.Parse(tt.sourceFiles[0].Name), tt.sourceFiles, nil, nil)
+			result := service.singleAdd.process(context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, tt.sourceFiles[0].Name, req, service.releaseCache.Parse(tt.sourceFiles[0].Name), tt.sourceFiles, nil, nil)
 
 			require.False(t, result.Success)
 			require.Equal(t, tt.wantStatus, result.Status.String(), "message: %s", result.Message)
@@ -309,15 +326,15 @@ func TestProcessCrossSeedCandidate_FailedRecheckIsQueued(t *testing.T) {
 			candidateFiles := qbt.TorrentFiles{{Name: renameOnlyCandidateFile, Size: renameOnlySize}}
 			newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 			synctest.Test(t, func(t *testing.T) {
-				service, renameSync, candidate := newRenameOnlyService(t, instance, "matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
+				renameSync, source := renameOnlySource("matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
 				failing := &failingRecheckSyncManager{serviceSync: renameSync, recheckErr: recheckErr}
-				service.syncManager = failing
 				stopped := scripted(newHash, qbt.TorrentStateStoppedUp, 1, 0)
-				script := startSettleScript(t, service, stopped, stopped)
-				service.adder = NewAdder(failing, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
+				script, settler := startSettleScript(t, failing, nil, stopped, stopped)
+				service := renameService(t, instance, Parts{Sync: failing, Settler: settler})
+				candidate := renameCandidate(instance, source)
 
 				req := &CrossSeedRequest{}
-				result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), sourceFiles, nil, nil)
+				result := service.singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), sourceFiles, nil, nil)
 
 				require.True(t, result.Success, "message: %s", result.Message)
 				require.NotContains(t, result.Message, "manual intervention required")
@@ -335,15 +352,15 @@ func TestProcessCrossSeedCandidate_FailedRecheckWithSkipAutoResumeIsRecheckedNot
 	candidateFiles := qbt.TorrentFiles{{Name: renameOnlyCandidateFile, Size: renameOnlySize}}
 	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	synctest.Test(t, func(t *testing.T) {
-		service, renameSync, candidate := newRenameOnlyService(t, instance, "matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
+		renameSync, source := renameOnlySource("matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
 		failing := &failingRecheckSyncManager{serviceSync: renameSync, recheckErr: context.DeadlineExceeded}
-		service.syncManager = failing
 		stopped := scripted(newHash, qbt.TorrentStateStoppedUp, 1, 0)
-		script := startSettleScript(t, service, stopped, stopped)
-		service.adder = NewAdder(failing, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
+		script, settler := startSettleScript(t, failing, nil, stopped, stopped)
+		service := renameService(t, instance, Parts{Sync: failing, Settler: settler})
+		candidate := renameCandidate(instance, source)
 
 		req := &CrossSeedRequest{SkipAutoResume: true}
-		result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), sourceFiles, nil, nil)
+		result := service.singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), sourceFiles, nil, nil)
 
 		require.True(t, result.Success, "message: %s", result.Message)
 		require.NotContains(t, result.Message, "manual intervention required")

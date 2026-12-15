@@ -34,8 +34,9 @@ const (
 
 type packRig struct {
 	*heldRig
-	links string
-	media string
+	blocklist *models.CrossSeedBlocklistStore
+	links     string
+	media     string
 }
 
 type packService struct {

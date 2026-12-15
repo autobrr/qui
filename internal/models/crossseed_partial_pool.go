@@ -1176,6 +1176,28 @@ func (s *CrossSeedStore) TransitionPartialPoolFile(ctx context.Context, fileID i
 	return changed == 1, err
 }
 
+func (s *CrossSeedStore) GetRemovedPartialPoolHardlinkSource(ctx context.Context, poolID int64, target *CrossSeedPartialPoolMemberFile) (*CrossSeedPartialPoolMember, *CrossSeedPartialPoolMemberFile, error) {
+	var member CrossSeedPartialPoolMember
+	var file CrossSeedPartialPoolMemberFile
+	err := s.db.QueryRowContext(ctx, `
+		SELECT m.id, m.root_path, m.last_error, m.created_at, src.id, src.relative_path, src.created_at
+		FROM cross_seed_partial_pool_member_files dst
+		JOIN cross_seed_partial_pool_member_files src ON src.id = dst.source_file_id
+		JOIN cross_seed_partial_pool_members m ON m.id = src.member_id
+		WHERE dst.id = ? AND dst.created_at = ? AND dst.status = ?
+		  AND src.id = ? AND m.pool_id = ? AND m.status = ?
+	`, target.ID, target.CreatedAt, CrossSeedPartialPoolFileStatusVerifying,
+		target.SourceFileID, poolID, CrossSeedPartialPoolMemberStatusRemoved,
+	).Scan(&member.ID, &member.RootPath, &member.LastError, &member.CreatedAt, &file.ID, &file.RelativePath, &file.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("load removed partial pool hardlink source: %w", err)
+	}
+	return &member, &file, nil
+}
+
 func (s *CrossSeedStore) TransitionPartialPoolHardlinkRollback(ctx context.Context, memberID, fileID int64, memberAdmittedAt, fileAdmittedAt time.Time, memberStatus string) (bool, error) {
 	if memberID == 0 || fileID == 0 || (memberStatus != CrossSeedPartialPoolMemberStatusVerifying && memberStatus != CrossSeedPartialPoolMemberStatusRechecking) {
 		return false, errors.New("partial pool hardlink rollback requires valid member and file state")

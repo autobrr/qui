@@ -126,7 +126,7 @@
     "tags": [],
     "added": "2000-01-01T00:00:00Z",
     "ratings": {
-      "votes": 2709592,
+      "votes": 2713171,
       "value": 9.5
     },
     "statistics": {
@@ -752,6 +752,252 @@
     "languageProfileId": 1
   },
   {
+    "title": "Now, We Are Breaking Up",
+    "sortTitle": "now we are breaking up",
+    "status": "ended",
+    "ended": true,
+    "overview": "Successful but pragmatic to a fault, a fashion designer becomes entangled with a charming photographer — forcing her to challenge her entire worldview.",
+    "network": "SBS",
+    "airTime": "22:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/ff783aebb9b38ace18d446252fa9be39006bac77e1ab08186df3c3033fb4b0c8/627e8f50e58c4.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/398219/banners/627e8f50e58c4.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/b3b42b8354db30e4485de5ed7418e4c05c413a93133bf73e0747086ff562f3f4/6182cedd04097.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/398219/posters/6182cedd04097.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/fd17f13adac930a0da746681a43a78b48d8e366809a359ec282cb67b9ee2d828/6453bf4ac3186.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/398219/backgrounds/6453bf4ac3186.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 21,
+      "name": "Korean"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/398219/posters/6182cedd04097.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 16
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 21,
+          "name": "Korean"
+        },
+        "title": "지금 헤어지는 중입니다",
+        "overview": "이별이라 쓰고 사랑이라 읽는 달고 짜고 맵고 시고 쓴 진짜 이별 이야기를 다룬 로맨틱 코미디 드라마."
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Now, We Are Breaking Up",
+        "overview": "Successful but pragmatic to a fault, a fashion designer becomes entangled with a charming photographer — forcing her to challenge her entire worldview."
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Now, We Are Breaking Up",
+        "overview": "Plusieurs histoires d’amour et de rupture émotionnelles, impliquant le monde de la mode, de la photographie et des relations publiques."
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "title": "現正分手中",
+        "overview": "此劇講述寫作「離別」、讀成「愛情」的酸甜苦辣離別真實故事。"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Agora Terminamos",
+        "overview": "A série é uma história de amor e separações no mundo romântico.  Ele ilustra o cenário atual no contexto da indústria da moda.  Ha Yeong-eun (Song Hye-kyo) é uma linda e moderna líder do departamento de design de uma empresa de moda chamada 'The One'.  Yoon Jae-gook (Jang Ki-yong) é um fotógrafo freelance de sucesso."
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Agora Terminamos",
+        "overview": "A série é uma história de amor e separações no mundo romântico. Ele ilustra o cenário atual no contexto da indústria da moda. Ha Yeong-eun (Song Hye-kyo) é uma linda e moderna líder do departamento de design de uma empresa de moda chamada 'The One'. Yoon Jae-gook (Jang Ki-yong) é um fotógrafo freelance de sucesso."
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "title": "А теперь мы расстаёмся",
+        "overview": "Дорама о любви и расставании руководительницы модной дизайнерской компании и обаятельного внештатного фотографа. Начальнице придется расставить приоритеты и разобраться, действительно ли карьера — единственная цель в ее жизни."
+      },
+      {
+        "language": {
+          "id": 32,
+          "name": "Thai"
+        },
+        "title": "เลิกรา แต่ไม่เลิกรัก",
+        "overview": "แม้ว่าแฟชั่นดีไซเนอร์จะหวังอยากสร้างผลงานคลาสสิกที่จะคงอยู่ตลอดกาล พวกเขาก็ยังต้องตามเทรนด์ที่เปลี่ยนอยู่เรื่อย ๆ ความรักก็เหมือนกัน คนเรานัดพบและออกเดตหลายครั้งเพื่อตามหารักยั่งยืนหนึ่งครั้ง แต่ทั้งโชคชะตาและความรักกลับไม่มีอะไรคงอยู่ตลอดไป ข้ออ้างอย่างเช่น \"ไม่ได้เกิดมาคู่กัน\" หรือ \"เวลาของเราหมดแล้ว\" มักจะถูกยกมาใช้บอกเลิกอีกฝ่ายเสมอ และนี่ก็อาจจะแค่เป็นวิถีชีวิตก็ได้ แฟชั่นดีไซเนอร์ฮายองอึนคือผู้ที่อยู่กับความเป็นจริงและเย็นชา เธอหน้าตาสะสวยและมีหน้าที่การงานดี สำหรับเธอแล้ว ผู้ชายก็แค่แรงกระตุ้น ในอดีตเธอเคยทุ่มเทให้กับความรัก แต่ตอนนี้เธอตั้งใจจะไม่ทำแบบนั้นอีกแล้ว อย่างไรก็ตาม ยุนแจกุก ช่างภาพแฟชั่นชื่อดังผู้ซื่อตรงและซื่อสัตย์กับความรัก กลับมาปรากฏตัวอยู่ต่อหน้ายองอึน ละครเรื่องนี้จะเล่าว่ายองอึนและแจกุกส่งผลต่อคำนิยามของความรักของแต่อีกฝ่ายอย่างไร ทุกคนต่างก็มีคำนิยามของใครของมัน ทั้งแจกุก ยองอึน และเพื่อน ๆ ของเธอจะมาบอกเล่าถึงคำนิยามนั้นด้วยเรื่องราวของตัวเอง"
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "title": "现在正在分手中",
+        "overview": "该剧是通过写“离别”，呈现出既是离别又可以理解为是爱的夹杂着酸甜苦辣的离别故事。"
+      },
+      {
+        "language": {
+          "id": 26,
+          "name": "Arabic"
+        },
+        "title": "الآن نحن نفترق",
+        "overview": "مسلسل درامي رومانسي يدور حول قصص الحب والانفصال في عالم رومانسي، حيث تأتي أحداث السيناريو الحالي في سياق صناعة الأزياء."
+      }
+    ],
+    "year": 2021,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 64,
+    "tvdbId": 398219,
+    "tvRageId": 0,
+    "tvMazeId": 54178,
+    "tmdbId": 129887,
+    "firstAired": "2021-11-12T00:00:00Z",
+    "lastAired": "2022-01-08T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "nowwearebreakingup",
+    "originalTitle": "지금 헤어지는 중입니다",
+    "cleanOriginalTitle": "지금헤어지는중입니다",
+    "imdbId": "tt14408016",
+    "titleSlug": "398219-",
+    "folder": "Now, We Are Breaking Up",
+    "folders": [
+      {
+        "language": {
+          "id": 21,
+          "name": "Korean"
+        },
+        "folder": "지금 헤어지는 중입니다"
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Now, We Are Breaking Up"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Now, We Are Breaking Up"
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "folder": "現正分手中"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Agora Terminamos"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Agora Terminamos"
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "folder": "А теперь мы расстаёмся"
+      },
+      {
+        "language": {
+          "id": 32,
+          "name": "Thai"
+        },
+        "folder": "เลิกรา แต่ไม่เลิกรัก"
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "folder": "现在正在分手中"
+      },
+      {
+        "language": {
+          "id": 26,
+          "name": "Arabic"
+        },
+        "folder": "الآن نحن نفترق"
+      }
+    ],
+    "certification": "14",
+    "genres": [
+      "Drama",
+      "Romance"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 1955,
+      "value": 6.4
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
     "title": "Breaking In",
     "sortTitle": "breaking in",
     "status": "ended",
@@ -1009,252 +1255,6 @@
     },
     "statistics": {
       "seasonCount": 2,
-      "episodeFileCount": 0,
-      "episodeCount": 0,
-      "totalEpisodeCount": 0,
-      "sizeOnDisk": 0,
-      "percentOfEpisodes": 0
-    },
-    "languageProfileId": 1
-  },
-  {
-    "title": "Now, We Are Breaking Up",
-    "sortTitle": "now we are breaking up",
-    "status": "ended",
-    "ended": true,
-    "overview": "Successful but pragmatic to a fault, a fashion designer becomes entangled with a charming photographer — forcing her to challenge her entire worldview.",
-    "network": "SBS",
-    "airTime": "22:00",
-    "images": [
-      {
-        "coverType": "banner",
-        "url": "/MediaCoverProxy/ff783aebb9b38ace18d446252fa9be39006bac77e1ab08186df3c3033fb4b0c8/627e8f50e58c4.jpg",
-        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/398219/banners/627e8f50e58c4.jpg"
-      },
-      {
-        "coverType": "poster",
-        "url": "/MediaCoverProxy/b3b42b8354db30e4485de5ed7418e4c05c413a93133bf73e0747086ff562f3f4/6182cedd04097.jpg",
-        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/398219/posters/6182cedd04097.jpg"
-      },
-      {
-        "coverType": "fanart",
-        "url": "/MediaCoverProxy/fd17f13adac930a0da746681a43a78b48d8e366809a359ec282cb67b9ee2d828/6453bf4ac3186.jpg",
-        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/398219/backgrounds/6453bf4ac3186.jpg"
-      }
-    ],
-    "originalLanguage": {
-      "id": 21,
-      "name": "Korean"
-    },
-    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/398219/posters/6182cedd04097.jpg",
-    "seasons": [
-      {
-        "seasonNumber": 0,
-        "monitored": false
-      },
-      {
-        "seasonNumber": 1,
-        "monitored": true
-      }
-    ],
-    "seasonTypes": [
-      {
-        "name": "Aired Order",
-        "type": "official",
-        "seasonNumbers": [
-          0,
-          1
-        ],
-        "episodeCount": 16
-      }
-    ],
-    "translations": [
-      {
-        "language": {
-          "id": 21,
-          "name": "Korean"
-        },
-        "title": "지금 헤어지는 중입니다",
-        "overview": "이별이라 쓰고 사랑이라 읽는 달고 짜고 맵고 시고 쓴 진짜 이별 이야기를 다룬 로맨틱 코미디 드라마."
-      },
-      {
-        "language": {
-          "id": 1,
-          "name": "English"
-        },
-        "title": "Now, We Are Breaking Up",
-        "overview": "Successful but pragmatic to a fault, a fashion designer becomes entangled with a charming photographer — forcing her to challenge her entire worldview."
-      },
-      {
-        "language": {
-          "id": 2,
-          "name": "French"
-        },
-        "title": "Now, We Are Breaking Up",
-        "overview": "Plusieurs histoires d’amour et de rupture émotionnelles, impliquant le monde de la mode, de la photographie et des relations publiques."
-      },
-      {
-        "language": {
-          "id": 10,
-          "name": "Chinese"
-        },
-        "title": "現正分手中",
-        "overview": "此劇講述寫作「離別」、讀成「愛情」的酸甜苦辣離別真實故事。"
-      },
-      {
-        "language": {
-          "id": 18,
-          "name": "Portuguese"
-        },
-        "title": "Agora Terminamos",
-        "overview": "A série é uma história de amor e separações no mundo romântico.  Ele ilustra o cenário atual no contexto da indústria da moda.  Ha Yeong-eun (Song Hye-kyo) é uma linda e moderna líder do departamento de design de uma empresa de moda chamada 'The One'.  Yoon Jae-gook (Jang Ki-yong) é um fotógrafo freelance de sucesso."
-      },
-      {
-        "language": {
-          "id": 18,
-          "name": "Portuguese"
-        },
-        "title": "Agora Terminamos",
-        "overview": "A série é uma história de amor e separações no mundo romântico. Ele ilustra o cenário atual no contexto da indústria da moda. Ha Yeong-eun (Song Hye-kyo) é uma linda e moderna líder do departamento de design de uma empresa de moda chamada 'The One'. Yoon Jae-gook (Jang Ki-yong) é um fotógrafo freelance de sucesso."
-      },
-      {
-        "language": {
-          "id": 11,
-          "name": "Russian"
-        },
-        "title": "А теперь мы расстаёмся",
-        "overview": "Дорама о любви и расставании руководительницы модной дизайнерской компании и обаятельного внештатного фотографа. Начальнице придется расставить приоритеты и разобраться, действительно ли карьера — единственная цель в ее жизни."
-      },
-      {
-        "language": {
-          "id": 32,
-          "name": "Thai"
-        },
-        "title": "เลิกรา แต่ไม่เลิกรัก",
-        "overview": "แม้ว่าแฟชั่นดีไซเนอร์จะหวังอยากสร้างผลงานคลาสสิกที่จะคงอยู่ตลอดกาล พวกเขาก็ยังต้องตามเทรนด์ที่เปลี่ยนอยู่เรื่อย ๆ ความรักก็เหมือนกัน คนเรานัดพบและออกเดตหลายครั้งเพื่อตามหารักยั่งยืนหนึ่งครั้ง แต่ทั้งโชคชะตาและความรักกลับไม่มีอะไรคงอยู่ตลอดไป ข้ออ้างอย่างเช่น \"ไม่ได้เกิดมาคู่กัน\" หรือ \"เวลาของเราหมดแล้ว\" มักจะถูกยกมาใช้บอกเลิกอีกฝ่ายเสมอ และนี่ก็อาจจะแค่เป็นวิถีชีวิตก็ได้ แฟชั่นดีไซเนอร์ฮายองอึนคือผู้ที่อยู่กับความเป็นจริงและเย็นชา เธอหน้าตาสะสวยและมีหน้าที่การงานดี สำหรับเธอแล้ว ผู้ชายก็แค่แรงกระตุ้น ในอดีตเธอเคยทุ่มเทให้กับความรัก แต่ตอนนี้เธอตั้งใจจะไม่ทำแบบนั้นอีกแล้ว อย่างไรก็ตาม ยุนแจกุก ช่างภาพแฟชั่นชื่อดังผู้ซื่อตรงและซื่อสัตย์กับความรัก กลับมาปรากฏตัวอยู่ต่อหน้ายองอึน ละครเรื่องนี้จะเล่าว่ายองอึนและแจกุกส่งผลต่อคำนิยามของความรักของแต่อีกฝ่ายอย่างไร ทุกคนต่างก็มีคำนิยามของใครของมัน ทั้งแจกุก ยองอึน และเพื่อน ๆ ของเธอจะมาบอกเล่าถึงคำนิยามนั้นด้วยเรื่องราวของตัวเอง"
-      },
-      {
-        "language": {
-          "id": 10,
-          "name": "Chinese"
-        },
-        "title": "现在正在分手中",
-        "overview": "该剧是通过写“离别”，呈现出既是离别又可以理解为是爱的夹杂着酸甜苦辣的离别故事。"
-      },
-      {
-        "language": {
-          "id": 26,
-          "name": "Arabic"
-        },
-        "title": "الآن نحن نفترق",
-        "overview": "مسلسل درامي رومانسي يدور حول قصص الحب والانفصال في عالم رومانسي، حيث تأتي أحداث السيناريو الحالي في سياق صناعة الأزياء."
-      }
-    ],
-    "year": 2021,
-    "qualityProfileId": 0,
-    "seasonFolder": false,
-    "monitored": true,
-    "monitorNewItems": "all",
-    "useSceneNumbering": false,
-    "runtime": 64,
-    "tvdbId": 398219,
-    "tvRageId": 0,
-    "tvMazeId": 54178,
-    "tmdbId": 129887,
-    "firstAired": "2021-11-12T00:00:00Z",
-    "lastAired": "2022-01-08T00:00:00Z",
-    "seriesType": "standard",
-    "cleanTitle": "nowwearebreakingup",
-    "originalTitle": "지금 헤어지는 중입니다",
-    "cleanOriginalTitle": "지금헤어지는중입니다",
-    "imdbId": "tt14408016",
-    "titleSlug": "398219-",
-    "folder": "Now, We Are Breaking Up",
-    "folders": [
-      {
-        "language": {
-          "id": 21,
-          "name": "Korean"
-        },
-        "folder": "지금 헤어지는 중입니다"
-      },
-      {
-        "language": {
-          "id": 1,
-          "name": "English"
-        },
-        "folder": "Now, We Are Breaking Up"
-      },
-      {
-        "language": {
-          "id": 2,
-          "name": "French"
-        },
-        "folder": "Now, We Are Breaking Up"
-      },
-      {
-        "language": {
-          "id": 10,
-          "name": "Chinese"
-        },
-        "folder": "現正分手中"
-      },
-      {
-        "language": {
-          "id": 18,
-          "name": "Portuguese"
-        },
-        "folder": "Agora Terminamos"
-      },
-      {
-        "language": {
-          "id": 18,
-          "name": "Portuguese"
-        },
-        "folder": "Agora Terminamos"
-      },
-      {
-        "language": {
-          "id": 11,
-          "name": "Russian"
-        },
-        "folder": "А теперь мы расстаёмся"
-      },
-      {
-        "language": {
-          "id": 32,
-          "name": "Thai"
-        },
-        "folder": "เลิกรา แต่ไม่เลิกรัก"
-      },
-      {
-        "language": {
-          "id": 10,
-          "name": "Chinese"
-        },
-        "folder": "现在正在分手中"
-      },
-      {
-        "language": {
-          "id": 26,
-          "name": "Arabic"
-        },
-        "folder": "الآن نحن نفترق"
-      }
-    ],
-    "certification": "14",
-    "genres": [
-      "Drama",
-      "Romance"
-    ],
-    "tags": [],
-    "added": "0001-01-01T00:00:00Z",
-    "ratings": {
-      "votes": 1955,
-      "value": 6.4
-    },
-    "statistics": {
-      "seasonCount": 1,
       "episodeFileCount": 0,
       "episodeCount": 0,
       "totalEpisodeCount": 0,
@@ -1902,7 +1902,7 @@
     "tvMazeId": 45575,
     "tmdbId": 0,
     "firstAired": "2019-03-01T00:00:00Z",
-    "lastAired": "2000-01-01T00:00:00Z",
+    "lastAired": "2026-12-11T00:00:00Z",
     "seriesType": "standard",
     "cleanTitle": "breakingnews2018",
     "originalTitle": "Breaking the News (2018)",
@@ -2059,98 +2059,6 @@
     "sortTitle": "break it down",
     "status": "ended",
     "ended": true,
-    "overview": "Featuring legendary skater Danny Way and the youngest X Games gold medalist Tom Schaar, the special shows a behind-the-scenes look at the X Games.",
-    "network": "Disney XD",
-    "airTime": "00:00",
-    "images": [],
-    "originalLanguage": {
-      "id": 1,
-      "name": "English"
-    },
-    "seasons": [
-      {
-        "seasonNumber": 0,
-        "monitored": false
-      },
-      {
-        "seasonNumber": 1,
-        "monitored": true
-      }
-    ],
-    "seasonTypes": [
-      {
-        "name": "Aired Order",
-        "type": "official",
-        "seasonNumbers": [
-          0,
-          1
-        ],
-        "episodeCount": 1
-      }
-    ],
-    "translations": [
-      {
-        "language": {
-          "id": 1,
-          "name": "English"
-        },
-        "title": "Break It Down",
-        "overview": "Featuring legendary skater Danny Way and the youngest X Games gold medalist Tom Schaar, the special shows a behind-the-scenes look at the X Games."
-      }
-    ],
-    "year": 2013,
-    "qualityProfileId": 0,
-    "seasonFolder": false,
-    "monitored": true,
-    "monitorNewItems": "all",
-    "useSceneNumbering": false,
-    "runtime": 0,
-    "tvdbId": 404253,
-    "tvRageId": 0,
-    "tvMazeId": 0,
-    "tmdbId": 0,
-    "firstAired": "2013-01-01T00:00:00Z",
-    "lastAired": "2013-01-01T00:00:00Z",
-    "seriesType": "standard",
-    "cleanTitle": "breakitdown",
-    "originalTitle": "Break It Down",
-    "cleanOriginalTitle": "breakitdown",
-    "imdbId": "tt3150080",
-    "titleSlug": "404253-break-it-down",
-    "folder": "Break It Down",
-    "folders": [
-      {
-        "language": {
-          "id": 1,
-          "name": "English"
-        },
-        "folder": "Break It Down"
-      }
-    ],
-    "genres": [
-      "Family"
-    ],
-    "tags": [],
-    "added": "0001-01-01T00:00:00Z",
-    "ratings": {
-      "votes": 0,
-      "value": 0
-    },
-    "statistics": {
-      "seasonCount": 1,
-      "episodeFileCount": 0,
-      "episodeCount": 0,
-      "totalEpisodeCount": 0,
-      "sizeOnDisk": 0,
-      "percentOfEpisodes": 0
-    },
-    "languageProfileId": 1
-  },
-  {
-    "title": "Break It Down",
-    "sortTitle": "break it down",
-    "status": "ended",
-    "ended": true,
     "overview": "Mankind has created monuments of engineering that have withstood the tests of time. This series is about the monuments that weren’t so lucky. It’s an all-new season of precision demolitions featuring highly skilled salvage teams that put as much care into tearing down manmade marvels as the architects did building them up.",
     "network": "National Geographic",
     "images": [
@@ -2265,6 +2173,98 @@
     },
     "statistics": {
       "seasonCount": 2,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Break It Down",
+    "sortTitle": "break it down",
+    "status": "ended",
+    "ended": true,
+    "overview": "Featuring legendary skater Danny Way and the youngest X Games gold medalist Tom Schaar, the special shows a behind-the-scenes look at the X Games.",
+    "network": "Disney XD",
+    "airTime": "00:00",
+    "images": [],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 1
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Break It Down",
+        "overview": "Featuring legendary skater Danny Way and the youngest X Games gold medalist Tom Schaar, the special shows a behind-the-scenes look at the X Games."
+      }
+    ],
+    "year": 2013,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 0,
+    "tvdbId": 404253,
+    "tvRageId": 0,
+    "tvMazeId": 0,
+    "tmdbId": 0,
+    "firstAired": "2013-01-01T00:00:00Z",
+    "lastAired": "2013-01-01T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakitdown",
+    "originalTitle": "Break It Down",
+    "cleanOriginalTitle": "breakitdown",
+    "imdbId": "tt3150080",
+    "titleSlug": "404253-break-it-down",
+    "folder": "Break It Down",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Break It Down"
+      }
+    ],
+    "genres": [
+      "Family"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 1,
       "episodeFileCount": 0,
       "episodeCount": 0,
       "totalEpisodeCount": 0,
@@ -3501,7 +3501,7 @@
     "tags": [],
     "added": "0001-01-01T00:00:00Z",
     "ratings": {
-      "votes": 685380,
+      "votes": 685904,
       "value": 8.3
     },
     "statistics": {

@@ -154,6 +154,9 @@ linters:
         - pattern: ^gazellemusic\.(siteTable|KnownTrackers|TrackerToSite)$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed/gazellemusic$
           msg: read the RED/OPS sites through the site table in internal/services/crossseed/gazellemusic/sites.go
+        - pattern: ^crossseed\.instanceProvider\.List$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
+          msg: select active cross-seed instances with sourceReader.resolveInstances in internal/services/crossseed/service.go
         - pattern: ^crossseed\.(isSourceMovingOrChecking|isSourceErrored)$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
           msg: ask the Source gate in internal/services/crossseed/source_gate.go
@@ -230,6 +233,9 @@ linters:
         - pattern: ^models\.CrossSeedStore\.\w*PartialPool\w*$
           pkg: ^github\.com/autobrr/qui/internal/models$
           msg: ask the partial pool coordinator in internal/services/crossseed/partial_pool.go
+        - pattern: ^crossseed\.partialPoolSync\.BulkAction$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
+          msg: send pool commands through partial_pool_control.go and use reviewPartialPoolMember for admission changes
         - pattern: ^(sql\.(Open|OpenDB)|pgxpool\.(New|NewWithConfig)|(pgx|pgconn)\.(Connect|ConnectConfig|ConnectWithOptions)|stdlib\.(OpenDB|OpenDBFromPool|GetConnector|GetPoolConnector)|sqlite\.NewConnector)$
           pkg: ^(database/sql|github\.com/jackc/pgx/v5(/pgconn|/pgxpool|/stdlib)?|modernc\.org/sqlite)$
           msg: open SQLite and Postgres connections through internal/database, which sets the UTC time-zone handling
@@ -622,6 +628,11 @@ linters:
           - forbidigo
         text: torrent search module
 
+      - path: ^internal/services/crossseed/(service|batch_matching|delete_matches)\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: select active cross-seed instances
+
       # Only the Source gate reads the moving and errored helpers. The rule cannot
       # catch an inline read of progress, because the package has many valid reads.
       - path: internal/services/crossseed/source_gate\.go$|_test\.go$
@@ -721,6 +732,10 @@ linters:
         linters:
           - forbidigo
         text: partial pool coordinator
+      - path: ^internal/services/crossseed/partial_pool_control\.go$
+        linters:
+          - forbidigo
+        text: send pool commands through partial_pool_control
 
       # Only the Transfer history module and the store itself call the history store.
       - path: ^internal/services/transferhistory/|^internal/models/transfer_history\.go$

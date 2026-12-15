@@ -23,11 +23,10 @@ type freshPackRig struct {
 
 func freshPackCase(t *testing.T, count int, run func(*freshPackRig)) {
 	t.Helper()
-	freshCase(t, false, count, func(rig *freshRig) {
+	freshCaseWithSettings(t, false, count, defaultSettings(true, 1), func(rig *freshRig) {
 		for _, instance := range rig.svc.instanceStore.(*fakeInstanceStore).instances {
 			instance.HasLocalFilesystemAccess, instance.UseHardlinks, instance.HardlinkBaseDir = true, true, "/links"
 		}
-		rig.svc.settingsSource = defaultSettings(true, 1)
 		sonarr := &spyARRLookupService{}
 		rig.svc.arrService = sonarr
 		run(&freshPackRig{freshRig: rig, packService: newPackService(rig.svc, sonarr)})

@@ -814,6 +814,27 @@
       "exists": "Already there",
       "skipped": "Skipped"
     },
+    "recheck": {
+      "checking": "Rechecking",
+      "seeding": "Seeding",
+      "resumed": "Resumed",
+      "incomplete": "Incomplete",
+      "overBudget": "Incomplete · Above the download limit",
+      "mismatch": "Content mismatch",
+      "autoResumeDisabled": "Auto-resume off",
+      "unavailable": "Recheck result unavailable",
+      "missing": "{{size}} missing"
+    },
+    "recovery": {
+      "heading": "Recovery estimate at recheck",
+      "space": "About {{size}} extra space",
+      "kept": "Files that can stay linked ({{count}})",
+      "copy": "Files to copy ({{count}})",
+      "pending": "Missing files",
+      "download": "Estimated download",
+      "shared": "A missing file shares a piece with a hardlinked file.",
+      "warning": "Keep this torrent paused. Resuming can overwrite the original files."
+    },
     "reasons": {
       "added": "Added",
       "addedHardlink": "Added with hardlinks",
@@ -931,6 +952,14 @@
       "canceled": "Canceled",
       "added_one": "{{count, number}} added",
       "added_other": "{{count, number}} added",
+      "seeding_one": "{{count, number}} seeding",
+      "seeding_other": "{{count, number}} seeding",
+      "incomplete_one": "{{count, number}} incomplete",
+      "incomplete_other": "{{count, number}} incomplete",
+      "checking_one": "{{count, number}} rechecking",
+      "checking_other": "{{count, number}} rechecking",
+      "unavailable_one": "{{count, number}} without a result",
+      "unavailable_other": "{{count, number}} without a result",
       "wouldAdd_one": "{{count, number}} would be added",
       "wouldAdd_other": "{{count, number}} would be added",
       "failedCount_one": "{{count, number}} failed",

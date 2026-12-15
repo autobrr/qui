@@ -23,6 +23,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/releases"
 )
 
 type CrossMatchNeeds struct {
@@ -274,7 +275,7 @@ func (b *batchFiles) get(ctx context.Context, instanceID int, hash, savePath str
 	files, ok := b.fetched[key]
 	var err error
 	if !ok {
-		files, err = b.svc.getTorrentFilesCached(ctx, instanceID, hash)
+		files, err = b.svc.getTorrentFilesCached(ctx, b.svc.syncManager, instanceID, hash)
 		if err != nil {
 			log.Debug().Err(err).Int("instanceID", instanceID).Str("hash", hash).
 				Msg("crossseed: could not read the file list of a cross-match candidate")
@@ -677,7 +678,7 @@ func (b *batchFiles) episodeTier(ctx context.Context, source *qbt.Torrent, sourc
 		return "", nil
 	}
 	matchCtx := b.linkContext(ctx, source, sourceInstanceID)
-	backend, err := b.svc.getBackendForInstance(ctx, c.instanceID, models.CapabilityTrustedIdentity)
+	backend, err := b.svc.placement.getBackendForInstance(ctx, c.instanceID, models.CapabilityTrustedIdentity)
 	if err != nil {
 		return "", fmt.Errorf("resolve filesystem backend for instance %d: %w", c.instanceID, err)
 	}
@@ -811,8 +812,7 @@ func (s *Service) indexView(idx *matchIndex, view *qbittorrent.CrossInstanceTorr
 	read := reads.read(s.matcher(), view.InstanceID, view.Torrent)
 	candidate := &releaseCandidate{candidateEntry: entry, read: read}
 	date := releaseDate(read.release)
-	_, episodeFile := videoExtensions[strings.ToLower(path.Ext(view.Name))]
-	episodeFile = episodeFile && read.release.Series > 0 && read.release.Episode > 0
+	episodeFile := read.release.Series > 0 && read.release.Episode > 0 && releases.IsVideoExtension(strings.ToLower(path.Ext(view.Name)))
 	for _, title := range s.matcher().titleKeys(read) {
 		key := titleEpisodeKey{title: title, episode: read.release.Episode, date: date}
 		idx.byTitleKey[key] = append(idx.byTitleKey[key], candidate)

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -26,6 +27,7 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
@@ -194,7 +196,7 @@ func TestPartialInPackMovieCollectionIntegration(t *testing.T) {
 		"movie matched against collection should produce partial-in-pack match type")
 }
 
-func TestFindBestCandidateMatch_SingleFileSourceVsPackWithSample(t *testing.T) {
+func TestSelectBestCandidateAddPlan_SingleFileSourceVsPackWithSample(t *testing.T) {
 	t.Parallel()
 
 	svc := testService(t, Parts{})
@@ -226,18 +228,21 @@ func TestFindBestCandidateMatch_SingleFileSourceVsPackWithSample(t *testing.T) {
 		"abc123": candidateFiles,
 	}
 
-	matchedTorrent, _, matchType, _ := svc.findBestCandidateMatch(
-		context.Background(),
+	plan, _ := svc.singleAdd.selectBestCandidateAddPlan(
+		t.Context(),
 		candidate,
 		sourceRelease,
 		sourceFiles,
 		filesByHash,
 		5.0,
+		&CrossSeedRequest{},
 	)
 
-	require.NotNil(t, matchedTorrent,
+	require.NotNil(t, plan,
 		"single-file source should match candidate pack containing same episode with extra files")
-	require.Equal(t, "partial-contains", matchType,
+	require.Equal(t, "abc123", plan.torrent.Hash)
+	require.Equal(t, candidateFiles, plan.files)
+	require.Equal(t, "partial-contains", plan.matchType,
 		"single-file source matched against pack with extras should produce partial-contains match")
 }
 
@@ -487,7 +492,7 @@ func TestCrossSeed_CategoryAndTagPreservation(t *testing.T) {
 				settings = defaultSettings
 			}
 
-			baseCategory, crossCategory := svc.determineCrossSeedCategory(context.Background(), tt.request, &tt.matched, settings)
+			baseCategory, crossCategory := svc.placement.determineCrossSeedCategory(context.Background(), tt.request, &tt.matched, settings)
 			assert.Equal(t, tt.expectedBaseCategory, baseCategory)
 			assert.Equal(t, tt.expectedCrossCategory, crossCategory)
 
@@ -1283,6 +1288,35 @@ func TestFindCandidates_NonTVDoesNotMatchUnrelatedTorrents(t *testing.T) {
 	require.Empty(t, resp.Candidates, "unrelated non-TV torrents should not be treated as matches")
 }
 
+func TestFindCandidatesSkipsSeasonPackUntilFilesArrive(t *testing.T) {
+	instance := &models.Instance{ID: 1, Name: "main", IsActive: true}
+	pack := qbt.Torrent{Hash: fakeHash("pack"), Name: "Quiet.Harbor.S02.1080p.WEB-DL.H.264-LUMA", Progress: 1}
+	sync := &fileRequestRecorder{fakeSyncManager: newFakeSyncManager(instance, []qbt.Torrent{pack}, nil)}
+	svc := testService(t, Parts{Instances: newOrderedInstanceStore(instance), Sync: sync})
+
+	synctest.Test(t, func(t *testing.T) {
+		var files qbt.TorrentFiles
+		sync.serve = func(context.Context, []string) (map[string]qbt.TorrentFiles, error) {
+			time.Sleep(200 * time.Millisecond)
+			return map[string]qbt.TorrentFiles{pack.Hash: files}, nil
+		}
+		req := &FindCandidatesRequest{TorrentName: pack.Name}
+		logbudget.AssertSilent(t, func() {
+			resp, err := svc.FindCandidates(t.Context(), req)
+			require.NoError(t, err)
+			require.Empty(t, resp.Candidates)
+		}, pack.Name)
+
+		files = qbt.TorrentFiles{{Name: "Quiet.Harbor.S02E01.mkv", Size: 1024}, {Name: "Quiet.Harbor.S02E02.mkv", Size: 1024}}
+		resp, err := svc.FindCandidates(t.Context(), req)
+		require.NoError(t, err)
+		require.Len(t, resp.Candidates, 1)
+		require.Equal(t, "partial-contains", resp.Candidates[0].MatchType)
+		require.Len(t, resp.Candidates[0].Torrents, 1)
+		require.Equal(t, pack.Hash, resp.Candidates[0].Torrents[0].Hash)
+	})
+}
+
 func TestFindCandidates_MatchesHDR10PlusAliasAcrossNameFormats(t *testing.T) {
 	instance := &models.Instance{
 		ID:   1,
@@ -1591,7 +1625,6 @@ func TestWrapCrossSeedSearchErrorDoesNotClassifyText(t *testing.T) {
 }
 
 type mockRecoverSyncManager struct {
-	emptySync
 	torrents                    map[string]*qbt.Torrent
 	calls                       []string
 	recheckCompletes            bool
@@ -1693,10 +1726,6 @@ func (m *mockRecoverSyncManager) BulkAction(_ context.Context, instanceID int, h
 	return nil
 }
 
-func (m *mockRecoverSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
-	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
-}
-
 func (m *mockRecoverSyncManager) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {
 	return qbt.AppPreferences{
 		DiskCacheTTL: 1,
@@ -1712,11 +1741,8 @@ func TestRecoverErroredTorrents_NoErroredTorrents(t *testing.T) {
 	}
 
 	mockSync := newMockRecoverSyncManager([]qbt.Torrent{normalTorrent})
-	svc := testService(t, Parts{
-		Sync: mockSync,
-	})
 
-	err := svc.recoverErroredTorrents(context.Background(), 1, []*qbt.Torrent{&normalTorrent})
+	err := recoverErroredTorrents(t.Context(), mockSync, 1, []*qbt.Torrent{&normalTorrent})
 	require.NoError(t, err)
 
 	assert.Empty(t, mockSync.calls)
@@ -1736,15 +1762,12 @@ func TestRecoverErroredTorrents_ContextCancelled(t *testing.T) {
 		Progress: 0.0,
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	mockSync := newMockRecoverSyncManager([]qbt.Torrent{erroredTorrent1, erroredTorrent2})
-	svc := testService(t, Parts{
-		Sync: mockSync,
-	})
 
 	cancel()
 
-	err := svc.recoverErroredTorrents(ctx, 1, []*qbt.Torrent{&erroredTorrent1, &erroredTorrent2})
+	err := recoverErroredTorrents(ctx, mockSync, 1, []*qbt.Torrent{&erroredTorrent1, &erroredTorrent2})
 	require.Error(t, err)
 	assert.Equal(t, context.Canceled, err)
 }
@@ -1782,12 +1805,11 @@ func TestRecoverErroredTorrents_MixedStates(t *testing.T) {
 	}
 
 	mockSync := newMockRecoverSyncManager([]qbt.Torrent{erroredTorrent, missingFilesTorrent, downloadingTorrent, completedTorrent})
-	svc := testService(t, Parts{
-		Sync: mockSync,
-	})
 
-	err := svc.recoverErroredTorrents(context.Background(), 1, []*qbt.Torrent{&erroredTorrent, &missingFilesTorrent, &downloadingTorrent, &completedTorrent})
-	require.NoError(t, err)
+	logbudget.AssertSilent(t, func() {
+		err := recoverErroredTorrents(t.Context(), mockSync, 1, []*qbt.Torrent{&erroredTorrent, &missingFilesTorrent, &downloadingTorrent, &completedTorrent})
+		require.NoError(t, err)
+	}, "failed to resume")
 
 	var hasPauseBatch, hasRecheckBatch, hasResumeBatch bool
 	for _, call := range mockSync.calls {
@@ -1960,26 +1982,6 @@ func (f *infohashTestSyncManager) GetCachedInstanceTorrents(_ context.Context, i
 	return nil, nil
 }
 
-type infohashTestInstanceStore struct {
-	instances map[int]*models.Instance
-}
-
-func (f *infohashTestInstanceStore) Get(_ context.Context, id int) (*models.Instance, error) {
-	inst, ok := f.instances[id]
-	if !ok {
-		return nil, fmt.Errorf("instance %d not found", id)
-	}
-	return inst, nil
-}
-
-func (f *infohashTestInstanceStore) List(_ context.Context) ([]*models.Instance, error) {
-	list := make([]*models.Instance, 0, len(f.instances))
-	for _, inst := range f.instances {
-		list = append(list, inst)
-	}
-	return list, nil
-}
-
 func TestProcessAutomationCandidate_SkipsWhenInfohashExistsOnAllInstances(t *testing.T) {
 	t.Parallel()
 
@@ -2025,12 +2027,10 @@ func TestProcessAutomationCandidate_SkipsWhenInfohashExistsOnAllInstances(t *tes
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
-		Instances: &infohashTestInstanceStore{
-			instances: map[int]*models.Instance{
-				instance1ID: {ID: instance1ID, Name: "Instance1"},
-				instance2ID: {ID: instance2ID, Name: "Instance2"},
-			},
-		},
+		Instances: newOrderedInstanceStore(
+			&models.Instance{ID: instance1ID, Name: "Instance1", IsActive: true},
+			&models.Instance{ID: instance2ID, Name: "Instance2", IsActive: true},
+		),
 		Sync:    sync,
 		Torznab: torznab.jackett,
 	})
@@ -2057,7 +2057,7 @@ func TestProcessAutomationCandidate_SkipsWhenInfohashExistsOnAllInstances(t *tes
 
 	require.NoError(t, err)
 	assert.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
-	assert.NotNil(t, returnedHash)
+	require.NotNil(t, returnedHash)
 	assert.Equal(t, testHash, *returnedHash)
 	assert.Equal(t, 1, run.CandidatesSkipped, "one candidate skipped, whatever the instance count")
 	assert.Len(t, run.Results, 2, "one exists result per instance")
@@ -2109,12 +2109,10 @@ func TestProcessAutomationCandidate_ProceedsWhenInfohashExistsOnSomeInstances(t 
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
-		Instances: &infohashTestInstanceStore{
-			instances: map[int]*models.Instance{
-				instance1ID: {ID: instance1ID, Name: "Instance1"},
-				instance2ID: {ID: instance2ID, Name: "Instance2"},
-			},
-		},
+		Instances: newOrderedInstanceStore(
+			&models.Instance{ID: instance1ID, Name: "Instance1", IsActive: true},
+			&models.Instance{ID: instance2ID, Name: "Instance2", IsActive: true},
+		),
 		Sync:    sync,
 		Torznab: torznab.jackett,
 	})
@@ -2185,13 +2183,9 @@ func TestProcessAutomationCandidate_ProceedsOnHashCheckError(t *testing.T) {
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
-		Instances: &infohashTestInstanceStore{
-			instances: map[int]*models.Instance{
-				instance1ID: {ID: instance1ID, Name: "Instance1"},
-			},
-		},
-		Sync:    sync,
-		Torznab: torznab.jackett,
+		Instances: newOrderedInstanceStore(&models.Instance{ID: instance1ID, Name: "Instance1", IsActive: true}),
+		Sync:      sync,
+		Torznab:   torznab.jackett,
 	})
 
 	service.injection = newInjectionStandIn(func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
@@ -2281,13 +2275,9 @@ func TestProcessAutomationCandidate_PropagatesContextCancellation(t *testing.T) 
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
-		Instances: &infohashTestInstanceStore{
-			instances: map[int]*models.Instance{
-				instance1ID: {ID: instance1ID, Name: "Instance1"},
-			},
-		},
-		Sync:    sync,
-		Torznab: torznab.jackett,
+		Instances: newOrderedInstanceStore(&models.Instance{ID: instance1ID, Name: "Instance1", IsActive: true}),
+		Sync:      sync,
+		Torznab:   torznab.jackett,
 	})
 
 	settings := &models.CrossSeedAutomationSettings{
@@ -2350,13 +2340,9 @@ func TestProcessAutomationCandidate_PropagatesContextDeadlineExceeded(t *testing
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
-		Instances: &infohashTestInstanceStore{
-			instances: map[int]*models.Instance{
-				instance1ID: {ID: instance1ID, Name: "Instance1"},
-			},
-		},
-		Sync:    sync,
-		Torznab: torznab.jackett,
+		Instances: newOrderedInstanceStore(&models.Instance{ID: instance1ID, Name: "Instance1", IsActive: true}),
+		Sync:      sync,
+		Torznab:   torznab.jackett,
 	})
 
 	settings := &models.CrossSeedAutomationSettings{
@@ -2415,13 +2401,9 @@ func TestProcessAutomationCandidate_SkipsWhenCommentURLMatches(t *testing.T) {
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
-		Instances: &infohashTestInstanceStore{
-			instances: map[int]*models.Instance{
-				instance1ID: {ID: instance1ID, Name: "Instance1"},
-			},
-		},
-		Sync:    sync,
-		Torznab: torznab.jackett,
+		Instances: newOrderedInstanceStore(&models.Instance{ID: instance1ID, Name: "Instance1", IsActive: true}),
+		Sync:      sync,
+		Torznab:   torznab.jackett,
 	})
 
 	settings := &models.CrossSeedAutomationSettings{
@@ -2567,8 +2549,8 @@ func TestCheckWebhook_WebhookSourceFilters(t *testing.T) {
 			svc := testService(t, Parts{
 				Instances: store,
 				Sync:      newFakeSyncManager(instance, tt.existingTorrents, nil),
+				Settings:  fixedSettings{settings: tt.settings},
 			})
-			svc.settingsSource = fixedSettings{settings: tt.settings}
 
 			resp, err := checkOnHeld(t, svc, tt.request)
 			require.NoError(t, err)

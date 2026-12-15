@@ -814,6 +814,27 @@
       "exists": "Schon vorhanden",
       "skipped": "Übersprungen"
     },
+    "recheck": {
+      "checking": "Erneute Prüfung läuft",
+      "seeding": "Seeding",
+      "resumed": "Fortgesetzt",
+      "incomplete": "Unvollständig",
+      "overBudget": "Unvollständig · Download-Limit überschritten",
+      "mismatch": "Inhalt stimmt nicht überein",
+      "autoResumeDisabled": "Automatisches Fortsetzen aus",
+      "unavailable": "Prüfergebnis nicht verfügbar",
+      "missing": "{{size}} fehlen"
+    },
+    "recovery": {
+      "heading": "Geschätzter Aufwand bei der erneuten Prüfung",
+      "space": "Etwa {{size}} zusätzlicher Speicherplatz",
+      "kept": "Dateien, die verknüpft bleiben können ({{count}})",
+      "copy": "Zu kopierende Dateien ({{count}})",
+      "pending": "Fehlende Dateien",
+      "download": "Geschätzter Download",
+      "shared": "Eine fehlende Datei teilt sich ein Stück mit einer per Hardlink verknüpften Datei.",
+      "warning": "Lass diesen Torrent pausiert. Beim Fortsetzen können die Originaldateien überschrieben werden."
+    },
     "reasons": {
       "added": "Hinzugefügt",
       "addedHardlink": "Mit Hardlinks hinzugefügt",
@@ -931,6 +952,14 @@
       "canceled": "Abgebrochen",
       "added_one": "{{count, number}} hinzugefügt",
       "added_other": "{{count, number}} hinzugefügt",
+      "seeding_one": "{{count, number}} im Seeding",
+      "seeding_other": "{{count, number}} im Seeding",
+      "incomplete_one": "{{count, number}} unvollständig",
+      "incomplete_other": "{{count, number}} unvollständig",
+      "checking_one": "{{count, number}} in Prüfung",
+      "checking_other": "{{count, number}} in Prüfung",
+      "unavailable_one": "{{count, number}} ohne Prüfergebnis",
+      "unavailable_other": "{{count, number}} ohne Prüfergebnis",
       "wouldAdd_one": "{{count, number}} würde hinzugefügt werden",
       "wouldAdd_other": "{{count, number}} würden hinzugefügt werden",
       "failedCount_one": "{{count, number}} fehlgeschlagen",

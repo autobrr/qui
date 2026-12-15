@@ -66,7 +66,7 @@ func TestAlignCrossSeedReportsTheDisplayRenameAndAlignsTheFilesEitherWay(t *test
 			var ok bool
 			var activeHash string
 			lines := logbudget.Count(t, func() {
-				ok, activeHash = service.alignCrossSeed(t.Context(), 1, mustParseHash(t, hash), infohash.Hash{}, sourceName, &plan)
+				ok, activeHash = service.singleAdd.alignCrossSeed(t.Context(), 1, mustParseHash(t, hash), infohash.Hash{}, sourceName, &plan)
 			})
 
 			require.True(t, ok)

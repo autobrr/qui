@@ -296,12 +296,12 @@ func TestMatchCategoryMappingRule(t *testing.T) {
 }
 
 func TestContentTypeFromCategoryRule(t *testing.T) {
-	svc := testService(t, Parts{})
-	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+	svc := testService(t, Parts{Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{
 		CategoryMappingRules: []models.CategoryMappingRule{
 			{Categories: []string{"music"}, ContentType: "music"},
 		},
-	}}
+	}},
+	})
 
 	info, ok := svc.contentTypeFromCategoryRule(context.Background(), "music")
 	if !ok {
@@ -315,8 +315,7 @@ func TestContentTypeFromCategoryRule(t *testing.T) {
 		t.Error("expected no match for an unmapped category")
 	}
 
-	errSvc := testService(t, Parts{})
-	errSvc.settingsSource = fixedSettings{err: errors.New("settings unavailable")}
+	errSvc := testService(t, Parts{Settings: fixedSettings{err: errors.New("settings unavailable")}})
 	if _, ok := errSvc.contentTypeFromCategoryRule(context.Background(), "music"); ok {
 		t.Error("expected no match when settings fail to load")
 	}

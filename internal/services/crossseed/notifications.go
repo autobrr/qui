@@ -14,9 +14,10 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/internal/services/runhistory"
 )
 
-func (s *Service) notifyAutomationRun(ctx context.Context, run *models.CrossSeedRun, results []models.CrossSeedRunResult, runErr error) {
+func (s *Service) notifyAutomationRun(ctx context.Context, run *models.CrossSeedRun, results []runhistory.Result, runErr error) {
 	if s == nil || run == nil {
 		return
 	}
@@ -177,7 +178,7 @@ func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, ca
 	})
 }
 
-func collectCrossSeedRunSamples(results []models.CrossSeedRunResult, limit int) []string {
+func collectCrossSeedRunSamples(results []runhistory.Result, limit int) []string {
 	if len(results) == 0 {
 		return nil
 	}
@@ -191,14 +192,12 @@ func collectCrossSeedRunSamples(results []models.CrossSeedRunResult, limit int) 
 	seen := make(map[string]struct{}, capHint)
 	samples := make([]string, 0, capHint)
 	for _, result := range results {
-		if !result.Success {
+		if result.Reason.Class() != ClassAdded {
 			continue
 		}
-		label := ""
-		if result.MatchedTorrentName != nil && strings.TrimSpace(*result.MatchedTorrentName) != "" {
-			label = strings.TrimSpace(*result.MatchedTorrentName)
-		} else if result.MatchedTorrentHash != nil && strings.TrimSpace(*result.MatchedTorrentHash) != "" {
-			label = strings.TrimSpace(*result.MatchedTorrentHash)
+		label := strings.TrimSpace(result.TorrentName)
+		if label == "" {
+			label = strings.TrimSpace(result.TorrentHash)
 		}
 		if label == "" {
 			continue

@@ -70,7 +70,7 @@ type scheduledDeletes interface {
 }
 
 func (s *Service) SetScheduledDeletes(module scheduledDeletes) {
-	s.scheduledDeletes = module
+	s.gate.scheduledDeletes = module
 }
 
 type sourceGate struct {
@@ -78,8 +78,8 @@ type sourceGate struct {
 	scheduledDeletes scheduledDeletes
 }
 
-func (s *Service) sourceGate() sourceGate {
-	return sourceGate{recoverErrored: s.recoverErroredTorrentsEnabled, scheduledDeletes: s.scheduledDeletes}
+func (s *sourceReader) sourceGate() *sourceGate {
+	return &s.gate
 }
 
 func (g sourceGate) scheduledForDelete(instanceID int, torrent *qbt.Torrent) bool {
@@ -107,7 +107,7 @@ func (g sourceGate) check(instanceID int, torrent *qbt.Torrent, filter sourceFil
 	}
 }
 
-func (s *Service) requireSource(instanceID int, torrent *qbt.Torrent) error {
+func (s *sourceReader) requireSource(instanceID int, torrent *qbt.Torrent) error {
 	switch s.sourceGate().check(instanceID, torrent, sourceFilter{}) {
 	case sourceScheduledDelete:
 		return ErrSourceScheduledDelete

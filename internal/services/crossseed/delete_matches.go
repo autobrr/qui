@@ -506,7 +506,7 @@ func (b *batchFiles) sharedFile(ctx context.Context, sourceInstanceID int, sourc
 }
 
 func (b *batchFiles) folderEntries(ctx context.Context, instanceID int, savePath string, files qbt.TorrentFiles) (map[string][]fsops.FileKey, error) {
-	backend, err := b.svc.getBackendForInstance(ctx, instanceID, models.CapabilityTrustedIdentity)
+	backend, err := b.svc.placement.getBackendForInstance(ctx, instanceID, models.CapabilityTrustedIdentity)
 	if err != nil {
 		return nil, fmt.Errorf("resolve filesystem backend for instance %d: %w", instanceID, err)
 	}

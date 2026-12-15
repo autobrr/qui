@@ -87,6 +87,7 @@ type AddFacts struct {
 	LinkTree             bool
 	PoolMember           bool
 	LinkedPaths          map[string]struct{}
+	recovery             recoveryLayout
 	RecoverMissingFiles  bool
 	ManualAssembly       bool
 	SeasonPackLinked     float64
@@ -374,6 +375,7 @@ func (a *Adder) Add(ctx context.Context, req AddRequest) AddResult {
 			InstanceID:          instanceID,
 			Hashes:              infohash.NewSet(append(infohash.ParseAll([]string{hash}), req.Check.hashes...)...).Hashes(),
 			LinkedPaths:         req.Facts.LinkedPaths,
+			recovery:            req.Facts.recovery,
 			Gate:                v.gate,
 			Verify:              v.verify,
 			SkipAutoResume:      req.Facts.SkipAutoResume,

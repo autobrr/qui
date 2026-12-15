@@ -136,7 +136,7 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	if err != nil {
 		return nil, fmt.Errorf("%w: invalid torrent: %w", ErrInvalidRequest, err)
 	}
-	packRelease := s.matcher().parseSeasonPackName(meta.Name)
+	packRelease := s.readSeason(meta.Name, meta.Files).seasonPack()
 	if !isTVSeasonPack(packRelease) {
 		return nil, fmt.Errorf("%w: upload is not a season pack", ErrInvalidRequest)
 	}
@@ -151,7 +151,7 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	if err != nil {
 		return nil, err
 	}
-	route, inst, routeStatus, routeMessage, routeRefused, err := s.manualAssembleRoute(ctx, inst)
+	route, inst, routeStatus, routeMessage, routeRefused, err := s.placement.manualAssembleRoute(ctx, inst)
 	if err != nil {
 		return nil, err
 	}
@@ -214,13 +214,13 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	resp.Targets = appendManualAssembleTargets(resp.Targets, hashes, prep.rejected, torrents, episodes)
 	resp.MatchedEpisodes = len(episodes)
 	resp.Coverage = float64(len(episodes)) / float64(prep.totalEpisodes)
-	resp.DefaultCategory = s.resolveSeasonPackCategory(ctx, prep, "", episodes)
+	resp.DefaultCategory = s.placement.resolveSeasonPackCategory(ctx, prep, "", episodes)
 	setManualAssemblePlanResult(resp, route, plan, planErr)
 	planned.build, planned.episodes = plan, episodes
 	return planned, nil
 }
 
-func (s *Service) manualAssembleRoute(ctx context.Context, inst *models.Instance) (route *candidateRoute, source *models.Instance, status runresult.Reason, message string, refused bool, err error) {
+func (s *placement) manualAssembleRoute(ctx context.Context, inst *models.Instance) (route *candidateRoute, source *models.Instance, status runresult.Reason, message string, refused bool, err error) {
 	route, routeErr := s.routeOf(ctx, inst.ID)
 	switch {
 	case routeErr != nil && route == nil:

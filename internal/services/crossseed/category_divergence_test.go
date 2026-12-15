@@ -16,7 +16,7 @@ import (
 )
 
 type divergentCategorySyncManager struct {
-	*rootlessSavePathSyncManager
+	rootlessSavePathSyncManager
 	categories map[string]qbt.Category
 	created    map[string]string
 }
@@ -40,9 +40,8 @@ func (m *divergentCategorySyncManager) CreateCategory(_ context.Context, _ int, 
 func TestProcessCrossSeedCandidate_DivergentCrossCategoryPinsSavePath(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
 	instanceID := 1
-	matchedHash := "matchedhash"
+	matchedHash := "abcdef0123456789abcdef0123456789abcdef01"
 	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	matchedName := "Show.S01E01.1080p.WEB-DL-GROUP"
 
@@ -62,37 +61,11 @@ func TestProcessCrossSeedCandidate_DivergentCrossCategoryPinsSavePath(t *testing
 		ContentPath: "/downloads/tv/Show.S01E01/Show.S01E01.mkv",
 	}
 
-	base := &rootlessSavePathSyncManager{
-		files: map[string]qbt.TorrentFiles{
-			matchedHash: candidateFiles,
-			newHash:     sourceFiles,
-		},
-		props: map[string]*qbt.TorrentProperties{
-			matchedHash: {SavePath: "/downloads/tv/Show.S01E01"},
-		},
-	}
-
-	sync := &divergentCategorySyncManager{
-		rootlessSavePathSyncManager: base,
-		categories: map[string]qbt.Category{
-			"tv.cross": {Name: "tv.cross", SavePath: "/downloads/tv.cross"},
-		},
-	}
-
 	instanceStore := &rootlessSavePathInstanceStore{
 		instances: map[int]*models.Instance{
 			instanceID: {ID: instanceID, UseHardlinks: false},
 		},
 	}
-
-	service := testService(t, Parts{
-		Sync:      sync,
-		Instances: instanceStore,
-	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
-
-	startPaused := true
-	req := &CrossSeedRequest{StartPaused: &startPaused}
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -100,12 +73,39 @@ func TestProcessCrossSeedCandidate_DivergentCrossCategoryPinsSavePath(t *testing
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
-	require.True(t, result.Success)
-	require.Equal(t, runresult.Added, result.Status)
+	tests := []struct {
+		name        string
+		existing    qbt.Category
+		wantCreated map[string]string
+	}{
+		{
+			name:     "existing cross category keeps its own folder",
+			existing: qbt.Category{Name: "tv.cross", SavePath: "/downloads/tv.cross"},
+		},
+		{
+			name:        "new cross category inherits the base category folder",
+			existing:    qbt.Category{Name: "tv", SavePath: "/downloads/tv"},
+			wantCreated: map[string]string{"tv.cross": "/downloads/tv"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sync := &divergentCategorySyncManager{
+				files:      map[string]qbt.TorrentFiles{matchedHash: candidateFiles, newHash: sourceFiles},
+				props:      map[string]*qbt.TorrentProperties{matchedHash: {SavePath: "/downloads/tv/Show.S01E01"}},
+				categories: map[string]qbt.Category{tt.existing.Name: tt.existing},
+			}
+			service := testService(t, Parts{Sync: sync, Instances: instanceStore})
+			req := &CrossSeedRequest{StartPaused: new(true)}
 
-	require.NotNil(t, base.addedOptions)
-	require.Equal(t, "tv.cross", base.addedOptions["category"])
-	require.Equal(t, "false", base.addedOptions["autoTMM"], "autoTMM must be disabled when the cross category save path diverges")
-	require.Equal(t, "/downloads/tv/Show.S01E01", base.addedOptions["savepath"])
+			result := service.singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
+			require.True(t, result.Success, result.Message)
+			require.Equal(t, runresult.Added, result.Status)
+			require.Equal(t, tt.wantCreated, sync.created)
+			require.NotNil(t, sync.addedOptions)
+			require.Equal(t, "tv.cross", sync.addedOptions["category"])
+			require.Equal(t, "false", sync.addedOptions["autoTMM"])
+			require.Equal(t, "/downloads/tv/Show.S01E01", sync.addedOptions["savepath"])
+		})
+	}
 }

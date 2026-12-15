@@ -139,10 +139,11 @@ type cgHarness struct {
 
 func cgTest(t *testing.T, instanceIDs []int, body func(t *testing.T, h *cgHarness)) {
 	t.Helper()
-	svc := newTestService(t)
-	updates := syncsnap.NewSource()
+	h := newCGHarness(t, syncsnap.NewSource(), instanceIDs...)
 	synctest.Test(t, func(t *testing.T) {
-		h := newCGHarness(t, svc, updates, instanceIDs...)
+		h.t = t
+		h.job = newCopyGroupsJob(h.svc, h.sync)
+		h.svc.copyGroups = h.job
 		defer h.svc.StopCopyGroups()
 		body(t, h)
 	})
@@ -154,7 +155,7 @@ func (h *cgHarness) GetSettings(context.Context) (*models.CrossSeedAutomationSet
 	return models.DefaultCrossSeedAutomationSettings(), h.settingsErr
 }
 
-func newCGHarness(t *testing.T, svc *Service, updates *syncsnap.Source, instanceIDs ...int) *cgHarness {
+func newCGHarness(t *testing.T, updates *syncsnap.Source, instanceIDs ...int) *cgHarness {
 	t.Helper()
 	h := &cgHarness{
 		t:       t,
@@ -170,11 +171,7 @@ func newCGHarness(t *testing.T, svc *Service, updates *syncsnap.Source, instance
 		h.sync.synced[id] = true
 		h.sync.files[id] = map[string]qbt.TorrentFiles{}
 	}
-	h.svc = svc
-	h.svc.instanceStore = h.instances
-	h.svc.settingsSource = h
-	h.job = newCopyGroupsJob(h.svc, h.sync)
-	h.svc.copyGroups = h.job
+	h.svc = testService(t, Parts{Instances: h.instances, Settings: h})
 	return h
 }
 

@@ -156,8 +156,8 @@ func TestSearchRunLoop_SkipsSourceThatCannotGiveFilesAtItsTurn(t *testing.T) {
 			base := &hashFilteringSyncManager{}
 			base.torrents = []qbt.Torrent{tt.atQueue, duplicate}
 			base.filesByHash = map[string]qbt.TorrentFiles{picked.Hash: files, duplicate.Hash: files}
-			svc, state := newSearchRunLoopFixture(t, "crossseed-source-gate-turn", base)
-			svc.syncManager = &turnStateSyncManager{base, map[string]qbt.Torrent{picked.Hash: tt.atTurn}}
+			sync := &turnStateSyncManager{base, map[string]qbt.Torrent{picked.Hash: tt.atTurn}}
+			svc, state := newSearchRunLoopFixture(t, "crossseed-source-gate-turn", sync)
 
 			runSearchLoopToCompletion(t, svc, state)
 			svc.finalizeSearchRun(state, false)
@@ -293,8 +293,8 @@ func TestSearchRunLoop_SourceThatSettledBeforeItsTurnGetsItsSearch(t *testing.T)
 	base := &hashFilteringSyncManager{}
 	base.torrents = []qbt.Torrent{checking}
 	base.filesByHash = map[string]qbt.TorrentFiles{checking.Hash: {{Name: name + "/01 - Track.flac", Size: 1_000}}}
-	svc, state := newSearchRunLoopFixture(t, "crossseed-source-gate-settled", base)
-	svc.syncManager = &turnStateSyncManager{base, map[string]qbt.Torrent{checking.Hash: settled}}
+	sync := &turnStateSyncManager{base, map[string]qbt.Torrent{checking.Hash: settled}}
+	svc, state := newSearchRunLoopFixture(t, "crossseed-source-gate-settled", sync)
 	var lookups atomic.Int32
 	findGazelleMatch = func(context.Context, *gazellemusic.Client, []byte, map[string]int64, int64, gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 		lookups.Add(1)
@@ -385,7 +385,6 @@ func TestExecuteCompletionSearch_StopsForErroredSource(t *testing.T) {
 		}}),
 		Sync: newFakeSyncManager(instance, []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{torrent.Hash: {{Name: torrent.Name + ".mkv", Size: 1_000}}}),
 	})
-	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	err := svc.executeCompletionSearch(jackett.WithSearchPriority(t.Context(), jackett.RateLimitPriorityCompletion), instance.ID, &torrent, models.DefaultCrossSeedAutomationSettings(), &models.InstanceCrossSeedCompletionSettings{
 		InstanceID: instance.ID, Enabled: true, IndexerIDs: []int{indexerID},

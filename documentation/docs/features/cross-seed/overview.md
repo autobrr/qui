@@ -55,6 +55,8 @@ qui keeps each RSS run for 7 days, and always keeps the 10 newest runs. Open a r
 
 **Recent RSS runs** lists the runs newest first, and each row shows the trigger, what the run added or failed on, and how many feed items it checked. Open a run to filter its results by class, search them by release or torrent name, or click the skipped line to see why releases were skipped.
 
+If RSS adds the same release on several instances, each copy has its own result. **Added** means qBittorrent accepted the copy. If qui requested a recheck, the result updates even after the RSS run ends. Open the run to see which copies are seeding and how much data is missing from an incomplete copy.
+
 **Run now** adds a **Running** row at once, and its counts grow while the run goes. In an open running run, new results wait behind a bar such as **12 new results · Show**, so the lines that you read stay in place.
 
 - **Run interval**: How often qui polls the feeds (minimum 30 minutes)
@@ -85,6 +87,10 @@ qui keeps each Library Scan run for 7 days, and always keeps the 10 newest runs 
 **Recent Library Scan runs** lists the runs of the picked **Source instance** newest first, with **All**, **Added**, and **Failed** filters; each row shows the time, the trigger (**Scheduled** or **Manual**), the outcome (for example "2 added · 1 failed", "Canceled", or "Running"), and how many search candidates it searched of the total (for example "240 of 1,200 searched"). Click a row to open its dialog, see any run error, filter results by class, search them, or click the skipped line to see why torrents were skipped. Each result leads with the release it is about, with "for" and the torrent you seed on the second line; a torrent with nothing found leads with its own name and "No match".
 
 A running run updates its row and open dialog while it goes, and new results in the dialog wait behind a bar such as "12 new results · Show".
+
+**Added** counts torrents that qBittorrent accepted, even if the recheck later shows missing data. **Content mismatch** means that a piece failed the recheck inside a linked file and did not overlap an unlinked file.
+
+For a stopped copy with new local hardlinks, expand the Library Scan or RSS result to see the estimate at recheck time. Extra space includes missing files and whole copies of every hardlinked file that shares a missing piece, even if only the cover art is missing.
 
 The run dialog shows a Skipped result with the reason "Torrent not ready" and records no cooldown if qBittorrent moves or checks a torrent at its turn. The same applies to a torrent that is not complete, and to a torrent with an error or missing files when error recovery is off.
 

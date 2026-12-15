@@ -55,7 +55,7 @@ func (s *Service) classifyAnnouncementSource(
 		return announcementCandidateDecision{decision: decision}
 	}
 
-	sourceView := s.deriveSearchSourceRelease(ctx, instanceID, source)
+	sourceView := s.deriveSearchSourceRelease(ctx, s.syncManager, instanceID, source)
 	rawInput.Source = sourceView
 	decision := s.matcher().classifySearchCandidate(policy.withEpisodeMap(rawInput))
 	return announcementCandidateDecision{decision: decision, replayable: true}

@@ -17,6 +17,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -153,11 +154,10 @@ func TestCrossSeed_DivertsSeasonPackToAssembly(t *testing.T) {
 			svc := testService(t, Parts{
 				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{1: instance}},
 				Sync:      newFakeSyncManager(instance, tt.libraryTorrents, tt.libraryFiles),
+				Settings:  fixedSettings{settings: settings},
 			})
-			svc.settingsSource = fixedSettings{settings: settings}
 			svc.seasonPackAdd = seasonPackAdd
 
-			withLinkAdder(svc)
 			resp, err := svc.CrossSeed(context.Background(), &CrossSeedRequest{
 				TorrentData:            packB64,
 				TargetInstanceIDs:      []int{instance.ID},
@@ -206,8 +206,8 @@ func TestMaybeDivertSeasonPack_ResolvesInstanceNameOnAppend(t *testing.T) {
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{
 			1: {ID: 1, Name: "main"},
 		}},
+		Settings: fixedSettings{settings: settings},
 	})
-	svc.settingsSource = fixedSettings{settings: settings}
 	svc.seasonPackAdd = seasonPackAdd
 
 	response := &CrossSeedResponse{
@@ -242,16 +242,17 @@ func TestMaybeDivertSeasonPack_NamesTheCrossSeedInstance(t *testing.T) {
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.SeasonPackAutomationEnabled = true
 
+	check := new(runhistory.Recheck)
 	seasonPackAdd := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
-		return &seasonPackApplyResult{applied: true, instanceID: 1, addedInstanceID: 2, matched: 3, total: 3}, nil
+		return &seasonPackApplyResult{applied: true, instanceID: 1, addedInstanceID: 2, matched: 3, total: 3, recheck: check}, nil
 	})
 	svc := testService(t, Parts{
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{
 			1: {ID: 1, Name: "main"},
 			2: {ID: 2, Name: "seedbox"},
 		}},
+		Settings: fixedSettings{settings: settings},
 	})
-	svc.settingsSource = fixedSettings{settings: settings}
 	svc.seasonPackAdd = seasonPackAdd
 
 	response := &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, InstanceName: "main", Status: runresult.NoMatch}}}
@@ -274,6 +275,7 @@ func TestMaybeDivertSeasonPack_NamesTheCrossSeedInstance(t *testing.T) {
 	require.Equal(t, "main", result.InstanceName)
 	require.Equal(t, 2, result.CrossSeedInstanceID)
 	require.Equal(t, "seedbox", result.CrossSeedInstanceName)
+	require.Same(t, check, result.recheck)
 }
 
 func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
@@ -311,13 +313,9 @@ func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
 			packTorrent := createTestTorrent(t, "Show.Title.S01.1080p.WEB.H264-GRP", []string{"Show.Title.S01E01.1080p.WEB.H264-GRP.mkv"}, 16384)
 			packURL := torznab.serve("pack.torrent", packTorrent)
 			service := testService(t, Parts{
-				Instances: &episodeInstanceStore{
-					instances: map[int]*models.Instance{
-						instanceID: {ID: instanceID, Name: "Test"},
-					},
-				},
-				Sync:    rig.sm,
-				Torznab: torznab.jackett,
+				Instances: newOrderedInstanceStore(&models.Instance{ID: instanceID, Name: "Test", IsActive: true}),
+				Sync:      rig.sm,
+				Torznab:   torznab.jackett,
 			})
 			injection := newInjectionStandIn(func(_ context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
 				return &CrossSeedResponse{Success: false}, nil
@@ -356,7 +354,7 @@ func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
 			require.Len(t, torznab.downloads(), tt.wantDownloads, "torrent download count mismatch")
 			if tt.wantLastReason != "" {
 				require.NotEmpty(t, run.Results)
-				require.Equal(t, tt.wantLastReason, run.Results[len(run.Results)-1].Reason)
+				require.Equal(t, tt.wantLastReason, run.Results[len(run.Results)-1].Reason.Code())
 			}
 		})
 	}
@@ -386,8 +384,7 @@ func TestPrepareSeasonPack_AutonomousGating(t *testing.T) {
 			settings.SeasonPackEnabled = tt.webhookEnabled
 			settings.SeasonPackAutomationEnabled = tt.automationEnabled
 
-			svc := testService(t, Parts{})
-			svc.settingsSource = fixedSettings{settings: settings}
+			svc := testService(t, Parts{Settings: fixedSettings{settings: settings}})
 
 			prep, reason, _, err := svc.prepareSeasonPackLocally(context.Background(), "", "", nil, tt.autonomous, true)
 			require.NoError(t, err)

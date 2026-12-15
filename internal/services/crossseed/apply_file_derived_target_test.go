@@ -361,9 +361,8 @@ func TestProcessCrossSeedCandidate_FileDerivedMatchedPackUsesContentPath(t *test
 		Sync:    sync,
 		Settler: idleSettler(sync),
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	startPaused := true
-	result := service.processCrossSeedCandidate(
+	result := service.singleAdd.process(
 		context.Background(),
 		CrossSeedCandidate{InstanceID: instanceID, InstanceName: "main", Torrents: []*qbt.Torrent{&matched}},
 		[]byte("torrent"), mustParseHash(t, incomingHash), infohash.Hash{}, episodeName,
@@ -444,12 +443,11 @@ func TestProcessCrossSeedCandidate_FileDerivedIncomingPackStillAlignsPackRoots(t
 		Sync:    sync,
 		Settler: idleSettler(sync),
 	})
-	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	incomingView := service.readApplyTarget(rawEpisode, incomingFiles, true)
 	require.True(t, isTVSeasonPack(incomingView.release), "fixture must derive the incoming pack from its files")
 
 	startPaused := true
-	result := service.processCrossSeedCandidate(
+	result := service.singleAdd.process(
 		context.Background(),
 		CrossSeedCandidate{InstanceID: instanceID, InstanceName: "main", Torrents: []*qbt.Torrent{&matched}},
 		[]byte("torrent"), mustParseHash(t, incomingHash), infohash.Hash{}, rawEpisode,

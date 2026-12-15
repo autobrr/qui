@@ -806,6 +806,27 @@
       "exists": "已存在",
       "skipped": "已跳过"
     },
+    "recheck": {
+      "checking": "正在重新校验",
+      "seeding": "做种中",
+      "resumed": "已恢复",
+      "incomplete": "未完成",
+      "overBudget": "未完成 · 超出下载上限",
+      "mismatch": "内容不匹配",
+      "autoResumeDisabled": "已关闭自动恢复",
+      "unavailable": "无法获取校验结果",
+      "missing": "缺少 {{size}}"
+    },
+    "recovery": {
+      "heading": "重新校验时的恢复估算",
+      "space": "约需 {{size}} 额外空间",
+      "kept": "可保留硬链接的文件（{{count}}）",
+      "copy": "需复制的文件（{{count}}）",
+      "pending": "缺失的文件",
+      "download": "预计下载量",
+      "shared": "缺失的文件与硬链接文件共用一个分片。",
+      "warning": "请保持此种子暂停。继续下载可能会覆盖原始文件。"
+    },
     "reasons": {
       "added": "已添加",
       "addedHardlink": "已通过硬链接添加",
@@ -921,6 +942,10 @@
       "running": "运行中",
       "canceled": "已取消",
       "added_other": "已添加 {{count, number}} 个",
+      "seeding_other": "{{count, number}} 个做种中",
+      "incomplete_other": "{{count, number}} 个未完成",
+      "checking_other": "{{count, number}} 个正在重新校验",
+      "unavailable_other": "{{count, number}} 个无校验结果",
       "wouldAdd_other": "将添加 {{count, number}} 个",
       "failedCount_other": "{{count, number}} 个失败",
       "stranded_other": "{{count, number}} 个滞留"

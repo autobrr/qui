@@ -806,6 +806,27 @@
       "exists": "已存在",
       "skipped": "已跳過"
     },
+    "recheck": {
+      "checking": "正在重新檢查",
+      "seeding": "做種中",
+      "resumed": "已恢復",
+      "incomplete": "未完成",
+      "overBudget": "未完成 · 超過下載上限",
+      "mismatch": "內容不符",
+      "autoResumeDisabled": "已關閉自動恢復",
+      "unavailable": "無法取得檢查結果",
+      "missing": "缺少 {{size}}"
+    },
+    "recovery": {
+      "heading": "重新檢查時的復原估算",
+      "space": "約需 {{size}} 額外空間",
+      "kept": "可保留硬連結的檔案（{{count}}）",
+      "copy": "需複製的檔案（{{count}}）",
+      "pending": "缺少的檔案",
+      "download": "預估下載量",
+      "shared": "缺少的檔案與硬連結檔案共用一個區塊。",
+      "warning": "請讓此種子保持暫停。繼續下載可能會覆寫原始檔案。"
+    },
     "reasons": {
       "added": "已新增",
       "addedHardlink": "已透過硬連結新增",
@@ -921,6 +942,10 @@
       "running": "執行中",
       "canceled": "已取消",
       "added_other": "已新增 {{count, number}} 個",
+      "seeding_other": "{{count, number}} 個做種中",
+      "incomplete_other": "{{count, number}} 個未完成",
+      "checking_other": "{{count, number}} 個正在重新檢查",
+      "unavailable_other": "{{count, number}} 個無檢查結果",
       "wouldAdd_other": "將新增 {{count, number}} 個",
       "failedCount_other": "{{count, number}} 個失敗",
       "stranded_other": "{{count, number}} 個滯留"
