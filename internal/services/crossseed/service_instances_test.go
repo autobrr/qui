@@ -192,7 +192,7 @@ func TestRSSSkipsDisabledSources(t *testing.T) {
 			reserve.IsActive = tt.enabled
 			sync.reads = nil
 			snapshots := svc.buildAutomationSnapshots(t.Context(), tt.targets, nil)
-			resp, err := svc.findCandidates(t.Context(), &FindCandidatesRequest{TorrentName: name, TargetInstanceIDs: tt.targets}, snapshots)
+			resp, err := svc.candidates.find(t.Context(), &FindCandidatesRequest{TorrentName: name, TargetInstanceIDs: tt.targets}, snapshots)
 			require.NoError(t, err)
 			require.Equal(t, tt.want, sync.reads)
 			require.Len(t, resp.Candidates, len(tt.want))

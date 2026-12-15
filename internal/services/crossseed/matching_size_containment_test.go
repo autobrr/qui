@@ -146,7 +146,7 @@ func TestFindBestCandidateMatch_SizeContainmentAgainstRenamedPack(t *testing.T) 
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(t.Context(), instanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	filesByHash := svc.candidates.batchLoadCandidateFiles(t.Context(), instanceID, candidate.Torrents, qbittorrent.FileListRead{})
 	require.NotEmpty(t, filesByHash)
 
 	matched, matchedFiles, matchType, rejectReason := svc.findBestCandidateMatch(

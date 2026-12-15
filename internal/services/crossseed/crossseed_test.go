@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -26,6 +27,7 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
@@ -1283,6 +1285,35 @@ func TestFindCandidates_NonTVDoesNotMatchUnrelatedTorrents(t *testing.T) {
 	require.Empty(t, resp.Candidates, "unrelated non-TV torrents should not be treated as matches")
 }
 
+func TestFindCandidatesSkipsSeasonPackUntilFilesArrive(t *testing.T) {
+	instance := &models.Instance{ID: 1, Name: "main", IsActive: true}
+	pack := qbt.Torrent{Hash: fakeHash("pack"), Name: "Quiet.Harbor.S02.1080p.WEB-DL.H.264-LUMA", Progress: 1}
+	sync := &fileRequestRecorder{fakeSyncManager: newFakeSyncManager(instance, []qbt.Torrent{pack}, nil)}
+	svc := testService(t, Parts{Instances: newOrderedInstanceStore(instance), Sync: sync})
+
+	synctest.Test(t, func(t *testing.T) {
+		var files qbt.TorrentFiles
+		sync.serve = func(context.Context, []string) (map[string]qbt.TorrentFiles, error) {
+			time.Sleep(200 * time.Millisecond)
+			return map[string]qbt.TorrentFiles{pack.Hash: files}, nil
+		}
+		req := &FindCandidatesRequest{TorrentName: pack.Name}
+		logbudget.AssertSilent(t, func() {
+			resp, err := svc.FindCandidates(t.Context(), req)
+			require.NoError(t, err)
+			require.Empty(t, resp.Candidates)
+		}, pack.Name)
+
+		files = qbt.TorrentFiles{{Name: "Quiet.Harbor.S02E01.mkv", Size: 1024}, {Name: "Quiet.Harbor.S02E02.mkv", Size: 1024}}
+		resp, err := svc.FindCandidates(t.Context(), req)
+		require.NoError(t, err)
+		require.Len(t, resp.Candidates, 1)
+		require.Equal(t, "partial-contains", resp.Candidates[0].MatchType)
+		require.Len(t, resp.Candidates[0].Torrents, 1)
+		require.Equal(t, pack.Hash, resp.Candidates[0].Torrents[0].Hash)
+	})
+}
+
 func TestFindCandidates_MatchesHDR10PlusAliasAcrossNameFormats(t *testing.T) {
 	instance := &models.Instance{
 		ID:   1,
@@ -1591,7 +1622,6 @@ func TestWrapCrossSeedSearchErrorDoesNotClassifyText(t *testing.T) {
 }
 
 type mockRecoverSyncManager struct {
-	emptySync
 	torrents                    map[string]*qbt.Torrent
 	calls                       []string
 	recheckCompletes            bool
@@ -1693,10 +1723,6 @@ func (m *mockRecoverSyncManager) BulkAction(_ context.Context, instanceID int, h
 	return nil
 }
 
-func (m *mockRecoverSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
-	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
-}
-
 func (m *mockRecoverSyncManager) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {
 	return qbt.AppPreferences{
 		DiskCacheTTL: 1,
@@ -1712,11 +1738,8 @@ func TestRecoverErroredTorrents_NoErroredTorrents(t *testing.T) {
 	}
 
 	mockSync := newMockRecoverSyncManager([]qbt.Torrent{normalTorrent})
-	svc := testService(t, Parts{
-		Sync: mockSync,
-	})
 
-	err := svc.recoverErroredTorrents(context.Background(), 1, []*qbt.Torrent{&normalTorrent})
+	err := recoverErroredTorrents(t.Context(), mockSync, 1, []*qbt.Torrent{&normalTorrent})
 	require.NoError(t, err)
 
 	assert.Empty(t, mockSync.calls)
@@ -1736,15 +1759,12 @@ func TestRecoverErroredTorrents_ContextCancelled(t *testing.T) {
 		Progress: 0.0,
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	mockSync := newMockRecoverSyncManager([]qbt.Torrent{erroredTorrent1, erroredTorrent2})
-	svc := testService(t, Parts{
-		Sync: mockSync,
-	})
 
 	cancel()
 
-	err := svc.recoverErroredTorrents(ctx, 1, []*qbt.Torrent{&erroredTorrent1, &erroredTorrent2})
+	err := recoverErroredTorrents(ctx, mockSync, 1, []*qbt.Torrent{&erroredTorrent1, &erroredTorrent2})
 	require.Error(t, err)
 	assert.Equal(t, context.Canceled, err)
 }
@@ -1782,12 +1802,11 @@ func TestRecoverErroredTorrents_MixedStates(t *testing.T) {
 	}
 
 	mockSync := newMockRecoverSyncManager([]qbt.Torrent{erroredTorrent, missingFilesTorrent, downloadingTorrent, completedTorrent})
-	svc := testService(t, Parts{
-		Sync: mockSync,
-	})
 
-	err := svc.recoverErroredTorrents(context.Background(), 1, []*qbt.Torrent{&erroredTorrent, &missingFilesTorrent, &downloadingTorrent, &completedTorrent})
-	require.NoError(t, err)
+	logbudget.AssertSilent(t, func() {
+		err := recoverErroredTorrents(t.Context(), mockSync, 1, []*qbt.Torrent{&erroredTorrent, &missingFilesTorrent, &downloadingTorrent, &completedTorrent})
+		require.NoError(t, err)
+	}, "failed to resume")
 
 	var hasPauseBatch, hasRecheckBatch, hasResumeBatch bool
 	for _, call := range mockSync.calls {

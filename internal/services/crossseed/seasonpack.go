@@ -1061,7 +1061,7 @@ func (s *Service) matchEpisodeTorrents(
 	return s.matchEpisodesUnder(seasonPackPolicy(settings), instanceID, torrents, packName, packRelease, packEpisodes, settings, aliasTitles)
 }
 
-func (s *Service) matchEpisodesUnder(
+func (s *sourceReader) matchEpisodesUnder(
 	policy matchPolicy,
 	instanceID int,
 	torrents iter.Seq2[*qbt.Torrent, []string],

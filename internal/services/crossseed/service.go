@@ -79,13 +79,10 @@ type fileListReader interface {
 }
 
 type qbittorrentSync interface {
-	fileListReader
-	GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
+	candidateSync
 	ExportTorrent(ctx context.Context, instanceID int, hash string) ([]byte, string, string, error)
 	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error)
 	GetTorrentProperties(ctx context.Context, instanceID int, hash string) (*qbt.TorrentProperties, error)
-	GetAppPreferences(ctx context.Context, instanceID int) (qbt.AppPreferences, error)
-	BulkAction(ctx context.Context, instanceID int, hashes []string, action string) error
 	GetCachedInstanceTorrents(ctx context.Context, instanceID int) ([]qbittorrent.CrossInstanceTorrentView, error)
 	ExtractDomainFromURL(urlStr string) string
 	GetSyncOwner(ctx context.Context, instanceID int) (*syncowner.Owner, error)
@@ -146,6 +143,7 @@ type sourceReader struct {
 
 type Service struct {
 	sourceReader
+	candidates                candidateLookup
 	syncManager               qbittorrentSync
 	torrentLabels             torrentLabels
 	helpers                   helperTorrents
@@ -350,6 +348,7 @@ func NewService(p Parts) *Service {
 	if sharedextents.Supported {
 		svc.filesShareAllocation = sharedextents.FilesShareAllocation
 	}
+	svc.candidates = candidateLookup{sourceReader: &svc.sourceReader, syncManager: p.Sync}
 	svc.injection = svc
 	svc.completionSearch = svc
 	svc.seasonPackAdd = svc
