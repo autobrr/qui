@@ -52,6 +52,7 @@ func TestResolveSeasonUsesFilesWithoutChangingTheNameCache(t *testing.T) {
 	require.False(t, tv.Contains(4))
 	inherited := parser.ResolveSeason(raw, []string{"Copper.E03.mkv", "Copper.E01.mkv"})
 	require.True(t, inherited.ConfirmedPack())
+	require.False(t, inherited.Covers(raw))
 	require.True(t, inherited.Covers(parser.Parse("Copper.S02E03")))
 	require.False(t, inherited.Covers(parser.Parse("Copper.S02E01-E03.1080p.WEB-DL-MOCK")))
 	absolute := parser.ResolveSeason(raw, []string{"Copper - 25.mkv", "Copper - 26.mkv"})
