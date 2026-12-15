@@ -1897,6 +1897,12 @@ func TestNormalizeName(t *testing.T) {
 		{"GRO\u1e9eSTADT.2024", "grossstadt 2024"},
 		{"\U0001d400lpha.2024", "alpha 2024"},
 		{"Cafe\u0301.Noir.2021", "cafe noir 2021"},
+		{"Zebra.Alpha.2024", "zebra alpha 2024"},
+		{"\u00c6\u00f8\u00e5", "aeoa"},
+		{"Harbor\vWatch", "harbor\vwatch"},
+		{"Harbor\u1680Watch Night", "harbor\u1680watch night"},
+		{"\v.Harbor.Watch.\v", "harbor watch"},
+		{"\u1680\u00c6on.Flux\u1680", "aeon flux"},
 	}
 
 	for _, tt := range tests {

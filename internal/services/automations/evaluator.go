@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
@@ -112,62 +111,38 @@ func isASCII(s string) bool {
 	return true
 }
 
-func isASCIINameSeparator(c byte) bool {
-	return c == '.' || c == '_' || c == '-' || c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'
-}
-
-func normalizeNameASCII(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	needSpace := false
-	for i := range len(s) {
-		c := s[i]
-		if isASCIINameSeparator(c) {
-			if b.Len() > 0 {
-				needSpace = true
-			}
-			continue
-		}
-		if needSpace {
-			b.WriteByte(' ')
-			needSpace = false
-		}
-		if c >= 'A' && c <= 'Z' {
-			c += 'a' - 'A'
-		}
-		b.WriteByte(c)
+func isNameSeparator(r rune) bool {
+	switch r {
+	case '.', '_', '-', ' ', '\t', '\n', '\f', '\r':
+		return true
+	default:
+		return false
 	}
-	return b.String()
 }
 
 func normalizeName(s string) string {
-	if s == "" {
-		return ""
+	if !isASCII(s) {
+		s = strings.ToLower(stringutils.NormalizeUnicode(strings.ToLower(s)))
 	}
-	if isASCII(s) {
-		return normalizeNameASCII(s)
-	}
-	s = strings.ToLower(s)
-	s = stringutils.NormalizeUnicode(s)
-	s = strings.ToLower(s)
 
 	var b strings.Builder
 	b.Grow(len(s))
 	needSpace := false
 	for _, r := range s {
-		if r == '.' || r == '_' || r == '-' || unicode.IsSpace(r) {
-			if b.Len() > 0 {
-				needSpace = true
-			}
+		if isNameSeparator(r) {
+			needSpace = true
 			continue
 		}
 		if needSpace {
 			b.WriteByte(' ')
 			needSpace = false
 		}
+		if 'A' <= r && r <= 'Z' {
+			r += 'a' - 'A'
+		}
 		b.WriteRune(r)
 	}
-	return b.String()
+	return strings.TrimSpace(b.String())
 }
 
 func buildCategoryExistsIndex(torrents []*qbt.Torrent) map[string]map[string]map[string]struct{} {
