@@ -1201,7 +1201,7 @@ func (s *Service) automationCacheKey(name string, findIndividual bool) string {
 
 func (s *Service) findCandidatesWithAutomationContext(ctx context.Context, req *FindCandidatesRequest, autoCtx *automationContext) (*FindCandidatesResponse, error) {
 	if autoCtx == nil {
-		return s.findCandidates(ctx, req, nil)
+		return s.candidates.find(ctx, req, nil)
 	}
 
 	if autoCtx.candidateCache == nil {
@@ -1215,7 +1215,7 @@ func (s *Service) findCandidatesWithAutomationContext(ctx context.Context, req *
 		}
 	}
 
-	resp, err := s.findCandidates(ctx, req, autoCtx.snapshots)
+	resp, err := s.candidates.find(ctx, req, autoCtx.snapshots)
 	if err != nil {
 		return nil, err
 	}

@@ -1591,7 +1591,6 @@ func TestWrapCrossSeedSearchErrorDoesNotClassifyText(t *testing.T) {
 }
 
 type mockRecoverSyncManager struct {
-	emptySync
 	torrents                    map[string]*qbt.Torrent
 	calls                       []string
 	recheckCompletes            bool
@@ -1693,10 +1692,6 @@ func (m *mockRecoverSyncManager) BulkAction(_ context.Context, instanceID int, h
 	return nil
 }
 
-func (m *mockRecoverSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
-	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
-}
-
 func (m *mockRecoverSyncManager) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {
 	return qbt.AppPreferences{
 		DiskCacheTTL: 1,
@@ -1712,11 +1707,8 @@ func TestRecoverErroredTorrents_NoErroredTorrents(t *testing.T) {
 	}
 
 	mockSync := newMockRecoverSyncManager([]qbt.Torrent{normalTorrent})
-	svc := testService(t, Parts{
-		Sync: mockSync,
-	})
 
-	err := svc.recoverErroredTorrents(context.Background(), 1, []*qbt.Torrent{&normalTorrent})
+	err := recoverErroredTorrents(t.Context(), mockSync, 1, []*qbt.Torrent{&normalTorrent})
 	require.NoError(t, err)
 
 	assert.Empty(t, mockSync.calls)
@@ -1736,15 +1728,12 @@ func TestRecoverErroredTorrents_ContextCancelled(t *testing.T) {
 		Progress: 0.0,
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	mockSync := newMockRecoverSyncManager([]qbt.Torrent{erroredTorrent1, erroredTorrent2})
-	svc := testService(t, Parts{
-		Sync: mockSync,
-	})
 
 	cancel()
 
-	err := svc.recoverErroredTorrents(ctx, 1, []*qbt.Torrent{&erroredTorrent1, &erroredTorrent2})
+	err := recoverErroredTorrents(ctx, mockSync, 1, []*qbt.Torrent{&erroredTorrent1, &erroredTorrent2})
 	require.Error(t, err)
 	assert.Equal(t, context.Canceled, err)
 }
@@ -1782,11 +1771,8 @@ func TestRecoverErroredTorrents_MixedStates(t *testing.T) {
 	}
 
 	mockSync := newMockRecoverSyncManager([]qbt.Torrent{erroredTorrent, missingFilesTorrent, downloadingTorrent, completedTorrent})
-	svc := testService(t, Parts{
-		Sync: mockSync,
-	})
 
-	err := svc.recoverErroredTorrents(context.Background(), 1, []*qbt.Torrent{&erroredTorrent, &missingFilesTorrent, &downloadingTorrent, &completedTorrent})
+	err := recoverErroredTorrents(t.Context(), mockSync, 1, []*qbt.Torrent{&erroredTorrent, &missingFilesTorrent, &downloadingTorrent, &completedTorrent})
 	require.NoError(t, err)
 
 	var hasPauseBatch, hasRecheckBatch, hasResumeBatch bool

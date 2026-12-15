@@ -55,7 +55,7 @@ func TestFindBestCandidateMatch_PrefersLayoutCompatibleTorrent(t *testing.T) {
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	filesByHash := svc.candidates.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
 	bestTorrent, files, matchType, _ := svc.findBestCandidateMatch(context.Background(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0)
 	require.NotNil(t, bestTorrent)
 	require.Equal(t, fakeHash("mkv"), bestTorrent.Hash)
@@ -92,7 +92,7 @@ func TestFindBestCandidateMatch_PrefersLayoutCompatibilityBeforeTopLevelFolder(t
 	require.Equal(t, singleMatch, folderMatch, "test setup should create identical match priorities")
 	require.Equal(t, "size", singleMatch)
 
-	filesByHash := svc.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	filesByHash := svc.candidates.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
 	bestTorrent, files, matchType, _ := svc.findBestCandidateMatch(context.Background(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0)
 	require.NotNil(t, bestTorrent)
 	require.Equal(t, fakeHash("single"), bestTorrent.Hash, "same-shape rootless layout should win before folder-root tie-breakers")
@@ -119,7 +119,7 @@ func TestFindBestCandidateMatch_FolderIncomingPrefersFolderExisting(t *testing.T
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	filesByHash := svc.candidates.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
 	bestTorrent, files, matchType, _ := svc.findBestCandidateMatch(context.Background(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0)
 	require.NotNil(t, bestTorrent)
 	require.Equal(t, fakeHash("folder"), bestTorrent.Hash)
@@ -147,7 +147,7 @@ func TestFindBestCandidateMatch_FilenameAlignmentBeatsRootFolderAlignment(t *tes
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	filesByHash := svc.candidates.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
 	bestTorrent, files, matchType, _ := svc.findBestCandidateMatch(context.Background(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0)
 	require.NotNil(t, bestTorrent)
 	require.Equal(t, fakeHash("filename"), bestTorrent.Hash)
@@ -183,7 +183,7 @@ func TestFindBestCandidateMatch_UploadCXRootlessRegression(t *testing.T) {
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	filesByHash := svc.candidates.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
 	bestTorrent, files, matchType, _ := svc.findBestCandidateMatch(context.Background(), candidate, sourceRelease, sourceFiles, filesByHash, 5.0)
 	require.NotNil(t, bestTorrent)
 	require.Equal(t, fakeHash("rootless"), bestTorrent.Hash)
@@ -213,7 +213,7 @@ func TestFindBestCandidateMatch_RejectsSeasonPackAgainstEpisodeCandidate(t *test
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	filesByHash := svc.candidates.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
 	bestTorrent, files, matchType, rejectReason := svc.findBestCandidateMatch(context.Background(), candidate, sourceRelease, sourceFiles, filesByHash, 5.0)
 	require.Nil(t, bestTorrent)
 	require.Nil(t, files)

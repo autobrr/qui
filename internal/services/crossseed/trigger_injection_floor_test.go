@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -47,16 +48,17 @@ type floorRig struct {
 	sourceHash string
 	crossSeed  []byte
 	wantHash   string
+	downloads  atomic.Int32
 }
 
-func floorTorrent(t *testing.T, source string, content []byte) []byte {
+func floorTorrent(t *testing.T, name, source string, content []byte) []byte {
 	t.Helper()
 	pieces := make([]byte, floorPieces*metainfo.HashSize)
 	data, err := bencode.Marshal(map[string]any{
 		"announce": "https://tracker.example.invalid/announce",
 		"info": map[string]any{
-			"name": floorName, "source": source, "piece length": int64(floorPiece), "pieces": string(pieces),
-			"files": []map[string]any{{"length": int64(len(content)), "path": []string{floorName + ".mkv"}}},
+			"name": name, "source": source, "piece length": int64(floorPiece), "pieces": string(pieces),
+			"files": []map[string]any{{"length": int64(len(content)), "path": []string{name + ".mkv"}}},
 		},
 	})
 	require.NoError(t, err)
@@ -64,6 +66,11 @@ func floorTorrent(t *testing.T, source string, content []byte) []byte {
 }
 
 func newFloorRig(t *testing.T) *floorRig {
+	t.Helper()
+	return newFloorRigWithDownload(t, floorName, false)
+}
+
+func newFloorRigWithDownload(t *testing.T, downloadName string, removeSource bool) *floorRig {
 	t.Helper()
 	ctx := t.Context()
 	savePath := t.TempDir()
@@ -73,9 +80,9 @@ func newFloorRig(t *testing.T) *floorRig {
 	require.NoError(t, os.WriteFile(file, content, 0o600))
 
 	stub := qbtstub.New(t, savePath)
-	sourceHash := stub.Seed(floorTorrent(t, "SRC", content), savePath)
+	sourceHash := stub.Seed(floorTorrent(t, floorName, "SRC", content), savePath)
 	stub.Edit(sourceHash, func(source *qbtstub.Torrent) { source.CompletionOn = 1 })
-	crossSeed := floorTorrent(t, "XS", content)
+	crossSeed := floorTorrent(t, downloadName, "XS", content)
 	meta, err := ParseTorrentMetadataWithInfo(crossSeed)
 	require.NoError(t, err)
 
@@ -98,10 +105,22 @@ func newFloorRig(t *testing.T) *floorRig {
 	_, err = store.UpsertSettings(ctx, settings)
 	require.NoError(t, err)
 	completion := models.NewInstanceCrossSeedCompletionStore(db)
+	rig := &floorRig{
+		stub: stub, completion: completion, instanceID: instance.ID,
+		sourceHash: sourceHash, crossSeed: crossSeed, wantHash: meta.HashV1.String(),
+	}
 
 	indexer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/download.torrent":
+			rig.downloads.Add(1)
+			if removeSource {
+				stub.DeleteElsewhereKeepFiles(sourceHash)
+				refs, err := syncManager.GetTorrentRefsFresh(ctx, instance.ID, qbittorrent.TorrentRefFilter{})
+				if err != nil || len(refs) != 0 {
+					t.Errorf("refresh after removing the only source returned %d torrents, error %v", len(refs), err)
+				}
+			}
 			w.Header().Set("Content-Type", "application/x-bittorrent")
 			_, _ = w.Write(crossSeed)
 		case r.URL.Query().Get("t") == "caps":
@@ -119,15 +138,13 @@ func newFloorRig(t *testing.T) *floorRig {
 		Capabilities: []string{"search", "movie-search"},
 		Categories:   []models.TorznabIndexerCategory{{IndexerID: floorIndexerID, CategoryID: 2000, CategoryName: "Movies"}},
 	}})
+	t.Cleanup(torznab.Close)
 
-	svc := testService(t, Parts{
+	rig.svc = testService(t, Parts{
 		Instances: instances, Sync: syncManager, CrossSeedStore: store, RunHistory: runhistory.New(db, nil), Settings: store, Blocklist: models.NewCrossSeedBlocklistStore(db),
 		Torznab: torznab, CompletionStore: completion, Settler: NewSettler(syncManager, nil),
 	})
-	return &floorRig{
-		svc: svc, stub: stub, completion: completion, instanceID: instance.ID,
-		sourceHash: sourceHash, crossSeed: crossSeed, wantHash: meta.HashV1.String(),
-	}
+	return rig
 }
 
 func (r *floorRig) encoded() string {
@@ -201,6 +218,33 @@ func TestEachTriggerAddsThroughTheRealInjection(t *testing.T) {
 			require.False(t, r.stub.Has(r.wantHash))
 			row(t, r)
 			require.True(t, r.stub.Has(r.wantHash), "the qBittorrent stub holds no cross-seed")
+		})
+	}
+}
+
+func TestRSSChecksTheDownloadedTorrentAgainstCurrentSources(t *testing.T) {
+	for _, tt := range []struct {
+		name         string
+		downloadName string
+		removeSource bool
+		reason       string
+		added        int
+	}{
+		{name: "matching film", downloadName: floorName, reason: "added", added: 1},
+		{name: "different film", downloadName: "Winter.Valley.2026.1080p.WEB-DL.H.264-LUMA", reason: "no_match"},
+		{name: "source removed during download", downloadName: floorName, removeSource: true, reason: "no_match"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newFloorRigWithDownload(t, tt.downloadName, tt.removeSource)
+			require.False(t, r.stub.Has(r.wantHash))
+			run, err := r.svc.RunAutomation(t.Context(), AutomationRunOptions{})
+			require.NoError(t, err)
+			require.Equal(t, int32(1), r.downloads.Load())
+			lines := runResultLines(t, r.svc, run.ID)
+			require.Len(t, lines, 1)
+			require.Equal(t, tt.reason, lines[0].Reason)
+			require.Equal(t, tt.added, run.CrossSeedsAdded)
+			require.Equal(t, tt.added == 1, r.stub.Has(r.wantHash))
 		})
 	}
 }
