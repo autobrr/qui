@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -118,9 +119,16 @@ func allowMatched(transfers []pendingTransfer) {
 }
 
 func followsCurrentSavePath(path string, torrent qbt.Torrent, state *torrentDesiredState, evalCtx *EvalContext, resolved string) bool {
-	data := torrentPathData(torrent, state, evalCtx)
+	if !strings.Contains(path, "{{") {
+		return false
+	}
+	tmpl, err := getPathTemplate(path, evalCtx)
+	if err != nil {
+		return false
+	}
+	data := torrentPathData(path, torrent, state, evalCtx)
 	data["CurrentSavePath"] = torrent.SavePath + "-"
-	other, err := executePathTemplate(path, data)
+	other, err := executeParsedPathTemplate(tmpl, data)
 	return err == nil && other != resolved
 }
 

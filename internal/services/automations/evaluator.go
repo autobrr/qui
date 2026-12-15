@@ -5,11 +5,11 @@ package automations
 
 import (
 	"iter"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
@@ -29,6 +29,17 @@ type CategoryEntry struct {
 	Hash           string
 	Name           string
 	NormalizedName string
+}
+
+type categoryContainsEntry struct {
+	normalizedName string
+	onlyHash       string
+	multiple       bool
+}
+
+type normalizedTorrentName struct {
+	raw        string
+	normalized string
 }
 
 type EvalContext struct {
@@ -55,6 +66,10 @@ type EvalContext struct {
 	CategoryIndex map[string]map[string]map[string]struct{}
 
 	CategoryNames map[string][]CategoryEntry
+
+	categoryContainsIndex map[string][]categoryContainsEntry
+	categoryNormByHash    map[string]normalizedTorrentName
+	pathTemplates         map[string]parsedPathTemplate
 
 	NowUnix int64
 
@@ -88,37 +103,155 @@ type EvalContext struct {
 	groupConditionUsageByRule map[int]groupingConditionUsage
 }
 
-var separatorReplacer = strings.NewReplacer(".", " ", "_", " ", "-", " ")
+func isASCII(s string) bool {
+	for i := range len(s) {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
 
-var whitespaceCollapser = regexp.MustCompile(`\s+`)
+func isASCIINameSeparator(c byte) bool {
+	return c == '.' || c == '_' || c == '-' || c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'
+}
+
+func normalizeNameASCII(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	needSpace := false
+	for i := range len(s) {
+		c := s[i]
+		if isASCIINameSeparator(c) {
+			if b.Len() > 0 {
+				needSpace = true
+			}
+			continue
+		}
+		if needSpace {
+			b.WriteByte(' ')
+			needSpace = false
+		}
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
+}
 
 func normalizeName(s string) string {
-	s = stringutils.NormalizeUnicode(normalizeLower(s))
-	s = normalizeLower(s)
-	s = separatorReplacer.Replace(s)
-	s = whitespaceCollapser.ReplaceAllString(s, " ")
-	return strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	if isASCII(s) {
+		return normalizeNameASCII(s)
+	}
+	s = strings.ToLower(s)
+	s = stringutils.NormalizeUnicode(s)
+	s = strings.ToLower(s)
+
+	var b strings.Builder
+	b.Grow(len(s))
+	needSpace := false
+	for _, r := range s {
+		if r == '.' || r == '_' || r == '-' || unicode.IsSpace(r) {
+			if b.Len() > 0 {
+				needSpace = true
+			}
+			continue
+		}
+		if needSpace {
+			b.WriteByte(' ')
+			needSpace = false
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func buildCategoryExistsIndex(torrents []*qbt.Torrent) map[string]map[string]map[string]struct{} {
+	categoryIndex := make(map[string]map[string]map[string]struct{})
+	catKeys := make(map[string]string, 16)
+
+	for _, t := range torrents {
+		catKey, ok := catKeys[t.Category]
+		if !ok {
+			catKey = strings.ToLower(strings.TrimSpace(t.Category))
+			catKeys[t.Category] = catKey
+		}
+		nameLower := strings.ToLower(t.Name)
+
+		nameMap := categoryIndex[catKey]
+		if nameMap == nil {
+			nameMap = make(map[string]map[string]struct{})
+			categoryIndex[catKey] = nameMap
+		}
+		hashSet := nameMap[nameLower]
+		if hashSet == nil {
+			hashSet = make(map[string]struct{}, 1)
+			nameMap[nameLower] = hashSet
+		}
+		hashSet[t.Hash] = struct{}{}
+	}
+
+	return categoryIndex
+}
+
+func buildCategoryContainsIndex(torrents []*qbt.Torrent) (map[string][]categoryContainsEntry, map[string]normalizedTorrentName) {
+	catKeys := make(map[string]string, 16)
+	normByHash := make(map[string]normalizedTorrentName, len(torrents))
+	byCat := make(map[string][]categoryContainsEntry)
+	posByCat := make(map[string]map[string]int)
+
+	for _, t := range torrents {
+		catKey, ok := catKeys[t.Category]
+		if !ok {
+			catKey = strings.ToLower(strings.TrimSpace(t.Category))
+			catKeys[t.Category] = catKey
+		}
+		norm := normalizeName(t.Name)
+		normByHash[t.Hash] = normalizedTorrentName{raw: t.Name, normalized: norm}
+		if len(norm) < minContainsNameLength {
+			continue
+		}
+		positions := posByCat[catKey]
+		if positions == nil {
+			positions = make(map[string]int)
+			posByCat[catKey] = positions
+		}
+		if idx, exists := positions[norm]; exists {
+			entry := &byCat[catKey][idx]
+			if !entry.multiple && entry.onlyHash != t.Hash {
+				entry.multiple = true
+				entry.onlyHash = ""
+			}
+			continue
+		}
+		positions[norm] = len(byCat[catKey])
+		byCat[catKey] = append(byCat[catKey], categoryContainsEntry{
+			normalizedName: norm,
+			onlyHash:       t.Hash,
+		})
+	}
+
+	return byCat, normByHash
 }
 
 func BuildCategoryIndex(torrents []*qbt.Torrent) (map[string]map[string]map[string]struct{}, map[string][]CategoryEntry) {
-	categoryIndex := make(map[string]map[string]map[string]struct{})
+	categoryIndex := buildCategoryExistsIndex(torrents)
 	categoryNames := make(map[string][]CategoryEntry)
+	catKeys := make(map[string]string, 16)
 
 	for _, t := range torrents {
-		catKey := normalizeLowerTrim(t.Category)
-		nameLower := normalizeLower(t.Name)
-
-		if categoryIndex[catKey] == nil {
-			categoryIndex[catKey] = make(map[string]map[string]struct{})
+		catKey, ok := catKeys[t.Category]
+		if !ok {
+			catKey = strings.ToLower(strings.TrimSpace(t.Category))
+			catKeys[t.Category] = catKey
 		}
-		if categoryIndex[catKey][nameLower] == nil {
-			categoryIndex[catKey][nameLower] = make(map[string]struct{})
-		}
-		categoryIndex[catKey][nameLower][t.Hash] = struct{}{}
-
 		categoryNames[catKey] = append(categoryNames[catKey], CategoryEntry{
 			Hash:           t.Hash,
-			Name:           nameLower,
+			Name:           strings.ToLower(t.Name),
 			NormalizedName: normalizeName(t.Name),
 		})
 	}
@@ -135,7 +268,7 @@ func existsInCategory(torrentHash, torrentName, targetCategory string, ctx *Eval
 	if targetCategory != "" && catKey == "" {
 		return false
 	}
-	nameLower := normalizeLower(torrentName)
+	nameLower := strings.ToLower(torrentName)
 
 	nameMap, ok := ctx.CategoryIndex[catKey]
 	if !ok {
@@ -155,31 +288,30 @@ func existsInCategory(torrentHash, torrentName, targetCategory string, ctx *Eval
 	return false
 }
 
-func containsInCategory(torrentHash, torrentName, targetCategory string, ctx *EvalContext) bool {
-	if ctx == nil || ctx.CategoryNames == nil {
-		return false
+func normalizedNameFor(torrentHash, torrentName string, ctx *EvalContext) string {
+	if cached, ok := ctx.categoryNormByHash[torrentHash]; ok && cached.raw == torrentName {
+		return cached.normalized
 	}
+	return normalizeName(torrentName)
+}
 
-	catKey := normalizeLowerTrim(targetCategory)
-	if targetCategory != "" && catKey == "" {
-		return false
-	}
-
-	normalizedCurrent := normalizeName(torrentName)
-	if len(normalizedCurrent) < minContainsNameLength {
-		return false
-	}
-
-	entries, ok := ctx.CategoryNames[catKey]
-	if !ok {
-		return false
-	}
-
-	for _, entry := range entries {
-		if entry.Hash == torrentHash {
+func containsInCategoryIndexed(torrentHash, normalizedCurrent string, entries []categoryContainsEntry) bool {
+	for i := range entries {
+		entry := &entries[i]
+		if !entry.multiple && entry.onlyHash == torrentHash {
 			continue
 		}
-		if len(entry.NormalizedName) < minContainsNameLength {
+		if strings.Contains(normalizedCurrent, entry.normalizedName) ||
+			strings.Contains(entry.normalizedName, normalizedCurrent) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsInCategoryEntries(torrentHash, normalizedCurrent string, entries []CategoryEntry) bool {
+	for _, entry := range entries {
+		if entry.Hash == torrentHash || len(entry.NormalizedName) < minContainsNameLength {
 			continue
 		}
 		if strings.Contains(normalizedCurrent, entry.NormalizedName) ||
@@ -188,6 +320,28 @@ func containsInCategory(torrentHash, torrentName, targetCategory string, ctx *Ev
 		}
 	}
 	return false
+}
+
+func containsInCategory(torrentHash, torrentName, targetCategory string, ctx *EvalContext) bool {
+	if ctx == nil || (ctx.categoryContainsIndex == nil && ctx.CategoryNames == nil) {
+		return false
+	}
+
+	catKey := normalizeLowerTrim(targetCategory)
+	if targetCategory != "" && catKey == "" {
+		return false
+	}
+
+	normalizedCurrent := normalizedNameFor(torrentHash, torrentName, ctx)
+	if len(normalizedCurrent) < minContainsNameLength {
+		return false
+	}
+
+	if ctx.categoryContainsIndex != nil {
+		return containsInCategoryIndexed(torrentHash, normalizedCurrent, ctx.categoryContainsIndex[catKey])
+	}
+
+	return containsInCategoryEntries(torrentHash, normalizedCurrent, ctx.CategoryNames[catKey])
 }
 
 func ConditionUsesField(cond *RuleCondition, field ConditionField) bool {
@@ -213,11 +367,51 @@ func evaluateTime(ctx *EvalContext) time.Time {
 }
 
 func EvaluateConditionWithContext(cond *RuleCondition, torrent qbt.Torrent, ctx *EvalContext, depth int) bool {
-	matched, known := evaluateCondition(cond, torrent, ctx, depth)
+	matched, known := evaluateConditionWithNegation(cond, torrent, ctx, depth, false)
 	return known && matched
 }
 
 func evaluateCondition(cond *RuleCondition, torrent qbt.Torrent, ctx *EvalContext, depth int) (matched, known bool) {
+	return evaluateConditionWithNegation(cond, torrent, ctx, depth, true)
+}
+
+func evaluateConditionGroup(cond *RuleCondition, torrent qbt.Torrent, ctx *EvalContext, depth int, preserveUnknownOnFalse bool) (matched, known bool) {
+	trackUnknown := preserveUnknownOnFalse || cond.Negate
+	switch cond.Operator {
+	case OperatorOr:
+		known = true
+		for _, child := range cond.Conditions {
+			childMatch, childKnown := evaluateConditionWithNegation(child, torrent, ctx, depth+1, trackUnknown)
+			if !childKnown {
+				known = false
+				continue
+			}
+			if childMatch {
+				return true, true
+			}
+		}
+		return false, known
+	case OperatorAnd:
+		result := true
+		for _, child := range cond.Conditions {
+			childMatch, childKnown := evaluateConditionWithNegation(child, torrent, ctx, depth+1, trackUnknown)
+			if !childKnown {
+				return false, false
+			}
+			if !childMatch {
+				if !trackUnknown {
+					return false, true
+				}
+				result = false
+			}
+		}
+		return result, true
+	default:
+		return false, true
+	}
+}
+
+func evaluateConditionWithNegation(cond *RuleCondition, torrent qbt.Torrent, ctx *EvalContext, depth int, preserveUnknownOnFalse bool) (matched, known bool) {
 	if cond == nil || depth > maxConditionDepth {
 		return false, true
 	}
@@ -239,31 +433,7 @@ func evaluateCondition(cond *RuleCondition, torrent qbt.Torrent, ctx *EvalContex
 	known = true
 
 	if cond.IsGroup() {
-		switch cond.Operator {
-		case OperatorOr:
-			result = false
-			for _, child := range cond.Conditions {
-				childMatch, childKnown := evaluateCondition(child, torrent, ctx, depth+1)
-				if !childKnown {
-					known = false
-					continue
-				}
-				if childMatch {
-					result = true
-					known = true
-					break
-				}
-			}
-		case OperatorAnd:
-			result = true
-			for _, child := range cond.Conditions {
-				childMatch, childKnown := evaluateCondition(child, torrent, ctx, depth+1)
-				known = known && childKnown
-				result = result && childMatch
-			}
-		default:
-			result = false
-		}
+		result, known = evaluateConditionGroup(cond, torrent, ctx, depth, preserveUnknownOnFalse)
 	} else {
 		if cond.Field == models.FieldInstance && (ctx == nil || ctx.instanceKey == "") {
 			return false, false
@@ -1039,9 +1209,11 @@ func hardlinkScopeMatches(value, condValue string) bool {
 }
 
 func compareAge(timestamp int64, cond *RuleCondition, ctx *EvalContext) bool {
-	nowUnix := time.Now().Unix()
+	var nowUnix int64
 	if ctx != nil && ctx.NowUnix > 0 {
 		nowUnix = ctx.NowUnix
+	} else {
+		nowUnix = time.Now().Unix()
 	}
 
 	ageSeconds := max(nowUnix-timestamp, 0)

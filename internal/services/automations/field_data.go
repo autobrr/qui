@@ -26,6 +26,8 @@ type RuleNeeds struct {
 	SavePaths             bool
 	TrackerURLs           bool
 	TrackerEntries        bool
+	CategoryExistsIn      bool
+	CategoryContainsIn    bool
 }
 
 func needTrackerNames(n *RuleNeeds) { n.TrackerNames, n.TrackerURLs = true, true }
@@ -194,6 +196,15 @@ func (n *RuleNeeds) addTree(cond *RuleCondition) {
 		return
 	}
 	n.addField(cond.Field)
+	if cond.Field == FieldName {
+		switch cond.Operator {
+		case OperatorExistsIn:
+			n.CategoryExistsIn = true
+		case OperatorContainsIn:
+			n.CategoryContainsIn = true
+		default:
+		}
+	}
 	for _, child := range cond.Conditions {
 		n.addTree(child)
 	}
