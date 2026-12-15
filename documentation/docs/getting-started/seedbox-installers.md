@@ -24,9 +24,24 @@ One-line installers for popular seedbox providers. Each script configures qui fo
     ```
   </TabItem>
   <TabItem value="ultra" label="Ultra.cc">
-    ```bash
-    wget -O installer.sh https://get.autobrr.com/qui/ultra && chmod +x installer.sh && ./installer.sh
-    ```
+
+```bash
+wget -O installer.sh https://get.autobrr.com/qui/ultra && chmod +x installer.sh && ./installer.sh
+```
+
+The installer sets up qui as a systemd user service (`qui.service`). Over SSH, check whether it is running (`Active: active (running)`), restart it, or view its log:
+
+```bash
+# Check if qui is running
+systemctl --user status qui
+
+# Restart qui
+systemctl --user restart qui
+
+# View recent logs
+tail -n 50 ~/.apps/qui/logs/qui.log
+```
+
   </TabItem>
   <TabItem value="whatbox" label="Whatbox">
     ```bash
@@ -34,9 +49,32 @@ One-line installers for popular seedbox providers. Each script configures qui fo
     ```
   </TabItem>
   <TabItem value="hbd" label="HostingByDesign">
-    ```bash
-    wget -O installer.sh https://get.autobrr.com/qui/hostingbydesign && chmod +x installer.sh && ./installer.sh
-    ```
+
+On HostingByDesign App Slots, use their built-in installer over SSH:
+
+```bash
+box install qui
+```
+
+For plans without `box`, or if you already installed qui with the autobrr script:
+
+```bash
+wget -O installer.sh https://get.autobrr.com/qui/hostingbydesign && chmod +x installer.sh && ./installer.sh
+```
+
+The autobrr script sets up qui as a systemd user service (`qui.service`). Over SSH, check whether it is running (`Active: active (running)`), restart it, or view its log:
+
+```bash
+# Check if qui is running
+systemctl --user status qui
+
+# Restart qui
+systemctl --user restart qui
+
+# View recent logs
+tail -n 50 ~/.config/qui/logs/qui.log
+```
+
   </TabItem>
   <TabItem value="bytesized" label="Bytesized">
     ```bash
