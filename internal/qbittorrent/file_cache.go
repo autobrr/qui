@@ -21,11 +21,11 @@ func (sm *SyncManager) InvalidateFileCache(ctx context.Context, instanceID int, 
 	return sm.dropCachedFiles(ctx, instanceID, hash, fileRename{})
 }
 
-func (sm *SyncManager) NoteFileRename(ctx context.Context, instanceID int, hash infohash.Hash, oldPath, newPath string) {
+func (sm *SyncManager) NoteFileRename(ctx context.Context, instanceID int, hash infohash.Hash, kind ChangeKind, oldPath, newPath string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 	defer sm.notifyFilesChanged(instanceID, hash.String())
-	if err := sm.dropCachedFiles(ctx, instanceID, hash, fileRename{oldPath, newPath}); err != nil {
+	if err := sm.dropCachedFiles(ctx, instanceID, hash, fileRename{kind, oldPath, newPath}); err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", hash.String()).
 			Msg("Failed to invalidate file cache after rename")
 	}
@@ -61,6 +61,7 @@ type filesInvalidationKey struct {
 }
 
 type fileRename struct {
+	kind             ChangeKind
 	oldPath, newPath string
 }
 
@@ -70,12 +71,24 @@ func (f *filesInvalidations) expectRename(key filesInvalidationKey, rename fileR
 	if f.renames == nil {
 		f.renames = make(map[filesInvalidationKey]pendingRenames)
 	}
+	oldPath, newPath := path.Clean(rename.oldPath), path.Clean(rename.newPath)
 	pending := f.renames[key]
 	if pending == nil {
 		pending = make(pendingRenames)
-		f.renames[key] = pending
+	} else if rename.kind == ChangeRenameFolder {
+		move := func(name string) string {
+			if child, ok := strings.CutPrefix(name, oldPath+"/"); ok {
+				return newPath + "/" + child
+			}
+			return name
+		}
+		moved := make(pendingRenames, len(pending)+1)
+		for from, to := range pending {
+			moved[move(from)] = move(to)
+		}
+		pending = moved
 	}
-	oldPath, newPath := path.Clean(rename.oldPath), path.Clean(rename.newPath)
+	f.renames[key] = pending
 	pending[oldPath] = newPath
 	delete(pending, newPath)
 }

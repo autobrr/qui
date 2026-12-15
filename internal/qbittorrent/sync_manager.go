@@ -4447,7 +4447,7 @@ func (sm *SyncManager) RenameTorrentFile(ctx context.Context, instanceID int, ha
 		}
 
 		id, _ := infohash.Parse(hash)
-		sm.NoteFileRename(ctx, instanceID, id, oldPath, newPath)
+		sm.NoteFileRename(ctx, instanceID, id, ChangeRenameFile, oldPath, newPath)
 		return nil
 	})
 }
@@ -4476,7 +4476,7 @@ func (sm *SyncManager) RenameTorrentFolder(ctx context.Context, instanceID int, 
 		}
 
 		id, _ := infohash.Parse(hash)
-		sm.NoteFileRename(ctx, instanceID, id, oldPath, newPath)
+		sm.NoteFileRename(ctx, instanceID, id, ChangeRenameFolder, oldPath, newPath)
 		return nil
 	})
 }

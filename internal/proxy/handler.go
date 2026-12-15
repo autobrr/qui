@@ -1886,7 +1886,7 @@ func (h *Handler) handleRenamePath(w http.ResponseWriter, r *http.Request, kind 
 			return
 		}
 		if rec.status == http.StatusOK {
-			h.syncManager.NoteFileRename(r.Context(), instanceID, id, form.get("oldPath"), form.get("newPath"))
+			h.syncManager.NoteFileRename(r.Context(), instanceID, id, kind, form.get("oldPath"), form.get("newPath"))
 			return
 		}
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
