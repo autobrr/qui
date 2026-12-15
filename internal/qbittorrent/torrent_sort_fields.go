@@ -5,7 +5,6 @@ package qbittorrent
 
 import (
 	"cmp"
-	"reflect"
 	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -81,22 +80,6 @@ var (
 	}
 )
 
-var torrentSortFields = func() map[string]int {
-	typ := reflect.TypeFor[qbt.Torrent]()
-	fields := make(map[string]int, typ.NumField())
-	for i := range typ.NumField() {
-		field := typ.Field(i)
-		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
-		if name == "" || name == "-" {
-			continue
-		}
-		if k := field.Type.Kind(); k == reflect.Int64 || k == reflect.Float64 || k == reflect.Bool || k == reflect.String {
-			fields[name] = i
-		}
-	}
-	return fields
-}()
-
 func torrentFieldOrder(rows []*qbt.Torrent, column string, desc bool, tie func(a, b int) int, partial bool) func(a, b int) int {
 	if getter, ok := torrentInt64Getters[column]; ok {
 		if partial {
@@ -128,29 +111,10 @@ func torrentFieldOrder(rows []*qbt.Torrent, column string, desc bool, tie func(a
 		return fieldOrder(rows, desc, tie, func(i int) string { return getter(rows[i]) })
 	}
 
-	index, ok := torrentSortFields[column]
-	if !ok {
-		if partial {
-			return directFieldOrder(rows, desc, tie, func(t *qbt.Torrent) string { return t.Name })
-		}
-		return fieldOrder(rows, desc, tie, func(i int) string { return rows[i].Name })
+	if partial {
+		return directFieldOrder(rows, desc, tie, func(t *qbt.Torrent) string { return t.Name })
 	}
-	field := func(i int) reflect.Value { return reflect.ValueOf(rows[i]).Elem().Field(index) }
-	switch reflect.TypeFor[qbt.Torrent]().Field(index).Type.Kind() {
-	case reflect.String:
-		return fieldOrder(rows, desc, tie, func(i int) string { return field(i).String() })
-	case reflect.Float64:
-		return fieldOrder(rows, desc, tie, func(i int) float64 { return field(i).Float() })
-	case reflect.Bool:
-		return fieldOrder(rows, desc, tie, func(i int) int {
-			if field(i).Bool() {
-				return 1
-			}
-			return 0
-		})
-	default:
-		return fieldOrder(rows, desc, tie, func(i int) int64 { return field(i).Int() })
-	}
+	return fieldOrder(rows, desc, tie, func(i int) string { return rows[i].Name })
 }
 
 func directFieldOrder[K cmp.Ordered](rows []*qbt.Torrent, desc bool, tie func(a, b int) int, get func(*qbt.Torrent) K) func(a, b int) int {

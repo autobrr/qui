@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -182,6 +183,22 @@ func TestNameSortFoldsCaseOfEveryName(t *testing.T) {
 	}
 	require.Equal(t, []string{"aa", "Ab", long, "za", "Zb", "\u00e4", "\u00d6"}, got)
 }
+
+var torrentSortFields = func() map[string]int {
+	typ := reflect.TypeFor[qbt.Torrent]()
+	fields := make(map[string]int, typ.NumField())
+	for i := range typ.NumField() {
+		field := typ.Field(i)
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if name == "" || name == "-" {
+			continue
+		}
+		if k := field.Type.Kind(); k == reflect.Int64 || k == reflect.Float64 || k == reflect.Bool || k == reflect.String {
+			fields[name] = i
+		}
+	}
+	return fields
+}()
 
 func TestTypedFieldGettersCoverAllSortableFields(t *testing.T) {
 	t.Parallel()

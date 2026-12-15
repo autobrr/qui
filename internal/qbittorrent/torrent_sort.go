@@ -425,28 +425,10 @@ func (sm *SyncManager) trackerOrder(rows []*qbt.Torrent, desc bool, tie func(a, 
 	}
 
 	return func(a, b int) int {
-		ka, kb := &keys[a], &keys[b]
-		if ka.hasDomain != kb.hasDomain {
-			if ka.hasDomain {
-				return -1
-			}
-			return 1
+		if result := compareTrackerSortKeys(&keys[a], &keys[b], desc); result != 0 {
+			return result
 		}
-
-		result := strings.Compare(ka.displayName, kb.displayName)
-		if result == 0 {
-			result = strings.Compare(ka.domain, kb.domain)
-		}
-		if result == 0 {
-			result = strings.Compare(ka.normalized, kb.normalized)
-		}
-		if result == 0 {
-			result = strings.Compare(ka.hash, kb.hash)
-		}
-		if result == 0 {
-			return tie(a, b)
-		}
-		return flipIf(desc, result)
+		return tie(a, b)
 	}
 }
 
