@@ -120,7 +120,7 @@ func (s *Service) readSeasonPacks(ctx context.Context, instanceID int, torrents 
 	}
 }
 
-func (s *Service) buildSeasonPackStatuses(ctx context.Context, instanceID int, torrents []*qbt.Torrent, needs RuleNeeds) (same, anyInstance seasonStatuses) {
+func (s *Service) buildSeasonPackStatuses(ctx context.Context, instanceID int, torrents []*qbt.Torrent, needs RuleNeeds, claimed ...*qbt.Torrent) (same, anyInstance seasonStatuses) {
 	packs := make(seasonPackSet)
 	local := make(map[infohash.Hash]*rls.Release, len(torrents))
 	s.readSeasonPacks(ctx, instanceID, torrents, packs, local)
@@ -136,7 +136,11 @@ func (s *Service) buildSeasonPackStatuses(ctx context.Context, instanceID int, t
 		return same, nil
 	}
 	for _, inst := range instances {
-		if !inst.IsActive || inst.ID == instanceID {
+		if !inst.IsActive {
+			continue
+		}
+		if inst.ID == instanceID {
+			s.readSeasonPacks(ctx, instanceID, claimed, packs, nil)
 			continue
 		}
 		views, err := s.filesReader.GetCachedInstanceTorrents(ctx, inst.ID)

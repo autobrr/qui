@@ -292,6 +292,24 @@ func TestSeasonPackStatusFullSyncPreservesTagWhileWaitingForFiles(t *testing.T) 
 	require.ElementsMatch(t, []string{sessionB, sessionC}, stub.writtenHashes()["tag"])
 }
 
+func TestSeasonPackStatusCountsAPackReservedForTransfer(t *testing.T) {
+	svc, id, stub := newWriteStubService(t, []stubTorrent{
+		{sessionA, "Birch.S01.1080p.WEB-DL-MOCK", "", ""},
+		{sessionB, "Birch.S01E01.1080p.WEB-DL-MOCK", "", ""},
+		{sessionC, "Birch.S02E01.1080p.WEB-DL-MOCK", "", ""},
+	})
+	svc.SetClaimedTorrents(fakeTransfers{claimed: sessionA})
+	rule := deleteRule(DeleteModeKeepFiles, &RuleCondition{Field: FieldSeasonPackStatusAnyInstance, Operator: OperatorEqual, Value: SeasonPackStatusUnpacked})
+	preview, err := svc.PreviewDeleteRule(t.Context(), id, rule, 10, 0, "")
+	require.NoError(t, err)
+	require.Len(t, preview.Examples, 1)
+	require.Equal(t, sessionC, preview.Examples[0].Hash)
+
+	_, err = svc.applyRulesForInstance(t.Context(), id, true, []*models.Automation{rule}, false)
+	require.NoError(t, err)
+	require.Equal(t, []string{sessionC}, stub.writtenHashes()["delete"])
+}
+
 func TestSeasonPackStatusAnyInstanceUsesPartialFileResults(t *testing.T) {
 	const suffix = ".1080p.WEB-DL-MOCK"
 	remote := []qbittorrent.CrossInstanceTorrentView{
