@@ -6,7 +6,6 @@ package qbittorrent
 import (
 	"context"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -500,29 +499,6 @@ func (cp *ClientPool) performHealthChecks() {
 			}
 		})
 	}
-}
-
-type SyncedSpeed struct {
-	InstanceID int
-	SyncedAt   time.Time
-	Up, Down   int64
-}
-
-func (cp *ClientPool) SyncedSpeeds() []SyncedSpeed {
-	cp.mu.RLock()
-	clients := slices.Collect(maps.Values(cp.clients))
-	cp.mu.RUnlock()
-
-	speeds := make([]SyncedSpeed, 0, len(clients))
-	for _, client := range clients {
-		syncedAt := client.GetLastSyncUpdate()
-		state := client.GetCachedServerState()
-		if syncedAt.IsZero() || state == nil {
-			continue
-		}
-		speeds = append(speeds, SyncedSpeed{InstanceID: client.GetInstanceID(), SyncedAt: syncedAt, Up: state.UpInfoSpeed, Down: state.DlInfoSpeed})
-	}
-	return speeds
 }
 
 func (cp *ClientPool) GetCache() *ttlcache.Cache[string, *TorrentResponse] {
