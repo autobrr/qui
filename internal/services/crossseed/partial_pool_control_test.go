@@ -188,6 +188,7 @@ func TestPartialPoolRestartsWithReview(t *testing.T) {
 		{name: "old stop pending", reason: "qBittorrent files or priorities no longer match admission", pending: true},
 		{name: "pooling switched off", reason: "qBittorrent save path no longer matches admitted root", pending: true, disabled: true},
 		{name: "unrelated safety stop", reason: "propagation target could not be paused: synthetic pause failure", pending: true, protect: true},
+		{name: "resumed after losing local access", reason: partialPoolLocalAccessLost, protect: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			r := newPartialPoolAuditRig(t)
@@ -199,8 +200,10 @@ func TestPartialPoolRestartsWithReview(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, changed)
 			r.client.torrents[0].SavePath = t.TempDir()
-			now := m.CreatedAt.Add(time.Hour)
-			r.audit(t, now, !test.disabled)
+			savedAt := m.CreatedAt.Add(time.Hour).Truncate(time.Second)
+			_, err = r.db.ExecContext(t.Context(), "UPDATE cross_seed_partial_pool_members SET updated_at = ? WHERE id = ?", savedAt, m.ID)
+			require.NoError(t, err)
+			r.audit(t, savedAt.Add(time.Hour), !test.disabled)
 			pools, err := r.store.ListPartialPoolsForReconciliation(t.Context())
 			require.NoError(t, err)
 			if test.protect {
@@ -209,6 +212,9 @@ func TestPartialPoolRestartsWithReview(t *testing.T) {
 				require.Len(t, pools[0].Members, 1)
 				require.Equal(t, test.reason, pools[0].Members[0].LastError)
 				require.True(t, pools[0].Members[0].ReviewPausePending)
+				if test.pending {
+					require.True(t, pools[0].Members[0].UpdatedAt.Equal(savedAt), "retrying an unchanged pause must not rewrite the saved review")
+				}
 				return
 			}
 			require.Empty(t, r.client.recordedActions())
@@ -226,11 +232,27 @@ func TestPartialPoolRetriesReleaseWithoutPausing(t *testing.T) {
 		WHEN NEW.status = 'removed' BEGIN SELECT RAISE(ABORT, 'synthetic write failure'); END`)
 	require.NoError(t, err)
 	now := m.CreatedAt.Add(time.Hour)
-	r.audit(t, now, true)
+	lines := logbudget.CountWhere(t, func(line string) bool {
+		if strings.Contains(line, "Partial pool torrent actions") {
+			return strings.Contains(line, `"pauseRequests":0`) && strings.Contains(line, `"releaseAttempts":1`) && strings.Contains(line, `"failures":1`)
+		}
+		return strings.Contains(line, `"failed":true`)
+	}, func() { r.audit(t, now, true) })
+	require.Equal(t, 1, lines.Message("Partial pool could not release a completed torrent"))
+	require.Equal(t, 1, lines.Message("Partial pool torrent actions"))
 	pool, err := r.store.GetPartialPool(t.Context(), m.PoolID)
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusComplete, pool.Members[0].Status)
 	require.Equal(t, models.CrossSeedPartialPoolStatusActive, pool.Status)
+
+	missing := map[int]partialPoolTorrentInventory{r.instance.ID: newPartialPoolTorrentInventory(nil, true)}
+	lines = logbudget.Count(t, func() {
+		observed := r.coordinator(true).observePartialPoolMembers(t.Context(), now, pool, missing, partialPoolAllLocal(pool))
+		require.Empty(t, observed)
+	})
+	require.Equal(t, 1, lines.Message("Failed to mark partial pool member removed"))
+	require.Equal(t, models.CrossSeedPartialPoolMemberStatusComplete, pool.Members[0].Status)
+
 	_, err = r.db.ExecContext(t.Context(), "DROP TRIGGER fail_release")
 	require.NoError(t, err)
 	r.audit(t, now.Add(partialPoolActiveRecoveryInterval), true)
@@ -246,13 +268,16 @@ func TestPartialPoolPauseLogBudget(t *testing.T) {
 		var now time.Time
 		for i := range 2 * n {
 			m := r.add(t, fmt.Sprintf("member-%d", i), models.CrossSeedPartialPoolModeReflink)
+			now = m.CreatedAt.Add(time.Hour)
+		}
+		logbudget.AssertSilent(t, func() { r.audit(t, now, true) }, "Partial pool torrent actions")
+		for i := range r.client.torrents {
 			torrent := &r.client.torrents[i]
 			if i%2 == 0 {
 				torrent.State = qbt.TorrentStateDownloading
 				torrent.Progress, torrent.AmountLeft = 0.5, 17
 			}
-			torrent.SavePath = filepath.Join(m.RootPath, "moved")
-			now = m.CreatedAt.Add(time.Hour)
+			torrent.SavePath = filepath.Join(torrent.SavePath, "moved")
 		}
 		logbudget.AssertSilent(t, func() { r.audit(t, now, false) })
 		lines := logbudget.CountWhere(t, func(line string) bool {
@@ -262,7 +287,7 @@ func TestPartialPoolPauseLogBudget(t *testing.T) {
 		require.Len(t, r.client.recordedActions(), n)
 		for _, message := range []string{"Partial pool requested a torrent pause", "Partial pool released a completed torrent"} {
 			require.Equal(t, n, lines.Message(message))
-			require.Positive(t, lines[logbudget.Line{Level: "info", Message: message}])
+			require.Equal(t, 3, lines[logbudget.Line{Level: "info", Message: message}])
 		}
 		require.Equal(t, 1, lines.Message("Partial pool torrent actions"))
 		return lines
