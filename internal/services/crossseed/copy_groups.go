@@ -11,6 +11,8 @@ import (
 	"iter"
 	"maps"
 	"slices"
+	"strconv"
+	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 
@@ -45,6 +47,51 @@ func (l *CopyLinks) without(keys iter.Seq[string]) *CopyLinks {
 	return next
 }
 
+func (l *CopyLinks) forInstance(instanceID int) *CopyLinks {
+	if l == nil {
+		return nil
+	}
+	prefix := strconv.Itoa(instanceID) + "|"
+	out := &CopyLinks{
+		prints: make(map[string]copyGroupsPrint, len(l.prints)),
+		sizes:  make(map[string][]int64, len(l.sizes)),
+		reads:  make(localReads, len(l.reads)),
+	}
+	for k, v := range l.prints {
+		if strings.HasPrefix(k, prefix) {
+			out.prints[k] = v
+		}
+	}
+	for _, pair := range l.pairs {
+		if strings.HasPrefix(pair[0], prefix) && strings.HasPrefix(pair[1], prefix) {
+			out.pairs = append(out.pairs, pair)
+		}
+	}
+	for _, pair := range l.shared {
+		if strings.HasPrefix(pair[0], prefix) && strings.HasPrefix(pair[1], prefix) {
+			out.shared = append(out.shared, pair)
+		}
+	}
+	for k, v := range l.sizes {
+		if strings.HasPrefix(k, prefix) {
+			out.sizes[k] = v
+		}
+	}
+	for k, v := range l.reads {
+		if strings.HasPrefix(k, prefix) {
+			out.reads[k] = v
+		}
+	}
+	return out
+}
+
+func torrentFileKey(instanceID int, hash string) string {
+	if hash == "" {
+		return ""
+	}
+	return strconv.Itoa(instanceID) + "|" + hash
+}
+
 func (s *Service) FindCopyGroups(
 	ctx context.Context,
 	torrents map[int][]qbittorrent.CrossInstanceTorrentView,
@@ -53,36 +100,41 @@ func (s *Service) FindCopyGroups(
 	rules []models.CategoryMappingRule,
 	key []byte,
 ) ([]CopyGroup, *CopyLinks, error) {
+	return s.findCopyGroups(ctx, torrents, read, last, rules, key, 0, nil)
+}
+
+func (s *Service) findCopyGroups(
+	ctx context.Context,
+	torrents map[int][]qbittorrent.CrossInstanceTorrentView,
+	read CopyGroupFiles,
+	last *CopyLinks,
+	rules []models.CategoryMappingRule,
+	key []byte,
+	sliceFrom int,
+	nextSlice func(),
+) ([]CopyGroup, *CopyLinks, error) {
 	search := newCopyGroupSearch(s, torrents, read, last)
-	pathGroups, err := search.readNamesAndPathGroups(ctx)
+	if len(search.all) == 0 {
+		return nil, search.links(nil, nil, nil, nil, make(localReads)), nil
+	}
+	reads := search.unchangedFileReads()
+	if len(search.changedIdx) == 0 {
+		roots, pairs, shared := search.finishLinks(nil, nil)
+		return copyGroupsOf(search.all, roots, key), search.links(roots, pairs, shared, nil, reads), nil
+	}
+	search.initPlaces()
+	allPathGroups := search.changedPathGroups()
+	slicesList := [][]int{search.changedIdx}
+	if sliceFrom > 0 && len(search.changedIdx) > sliceFrom {
+		size := (len(search.changedIdx) + copyGroupsSlices - 1) / copyGroupsSlices
+		slicesList = search.buildSlices(allPathGroups, size)
+	}
+	newPairs, newShared, newSizes, err := search.runSlices(ctx, allPathGroups, slicesList, rules, reads, nextSlice)
 	if err != nil {
 		return nil, nil, err
 	}
-	reads := search.fileReads(rules)
-	idx := s.buildIndexFromViews(search.all, false, reads)
-	if idx == nil {
-		return nil, search.links(nil, nil, nil, reads), nil
-	}
-	picks := s.selectAllCandidates(ctx, search.all, idx, false, reads)
-	if err := ctx.Err(); err != nil {
-		return nil, nil, err
-	}
-	for n, instance := range search.instances {
-		shared := make([][]*candidatePick, instance.hi-instance.lo)
-		search.held.addSharedPathPicks(ctx, instance.id, search.all[instance.lo:instance.hi], search.readable(instance, pathGroups[n]), shared, CrossMatchNeeds{})
-		for k := range shared {
-			picks[instance.lo+k] = append(picks[instance.lo+k], shared[k]...)
-		}
-	}
-	search.addPackPicks(idx, picks)
-	if err := search.readPicks(ctx, picks); err != nil {
-		return nil, nil, err
-	}
-	roots, pairs, shared, err := search.link(ctx, picks)
-	if err != nil {
-		return nil, nil, err
-	}
-	return copyGroupsOf(search.all, roots, key), search.links(roots, pairs, shared, reads), nil
+	roots, pairs, shared := search.finishLinks(newPairs, newShared)
+	return copyGroupsOf(search.all, roots, key), search.links(roots, pairs, shared, newSizes, reads), nil
 }
 
 type copyGroupSearch struct {
@@ -95,9 +147,11 @@ type copyGroupSearch struct {
 	held       *batchFiles
 	read       CopyGroupFiles
 	asked      []bool
+	failed     []bool
 	last       *CopyLinks
 	prints     []copyGroupsPrint
 	changed    []bool
+	changedIdx []int
 	needsFiles []bool
 }
 
@@ -107,73 +161,144 @@ type copyGroupInstance struct {
 
 func newCopyGroupSearch(s *Service, torrents map[int][]qbittorrent.CrossInstanceTorrentView, read CopyGroupFiles, last *CopyLinks) *copyGroupSearch {
 	l := &copyGroupSearch{svc: s, read: read, last: last}
-	for _, id := range slices.Sorted(maps.Keys(torrents)) {
-		l.instances = append(l.instances, copyGroupInstance{id: id, lo: len(l.all), hi: len(l.all) + len(torrents[id])})
-		l.all = append(l.all, torrents[id]...)
+	total := 0
+	ids := slices.Sorted(maps.Keys(torrents))
+	for _, id := range ids {
+		total += len(torrents[id])
+	}
+	l.instances = make([]copyGroupInstance, 0, len(ids))
+	l.all = make([]qbittorrent.CrossInstanceTorrentView, 0, total)
+	for _, id := range ids {
+		list := torrents[id]
+		l.instances = append(l.instances, copyGroupInstance{id: id, lo: len(l.all), hi: len(l.all) + len(list)})
+		l.all = append(l.all, list...)
 	}
 	l.asked = make([]bool, len(l.all))
+	l.failed = make([]bool, len(l.all))
 	l.keys = make([]string, len(l.all))
 	l.prints = make([]copyGroupsPrint, len(l.all))
 	l.changed = make([]bool, len(l.all))
 	l.needsFiles = make([]bool, len(l.all))
 	l.index = make(map[string]int, len(l.all))
-	l.places = make(map[candidateKey]int, len(l.all))
-	l.held = &batchFiles{svc: s, byKey: make(map[string]*batchFileData), fetched: make(map[string]qbt.TorrentFiles, len(l.all))}
+	l.held = &batchFiles{
+		svc:         s,
+		byKey:       make(map[string]*batchFileData),
+		fetched:     make(map[string]qbt.TorrentFiles),
+		fetchedOnly: true,
+	}
 	m := s.matcher()
-	for i := range l.all {
-		l.keys[i] = cacheKeyForTorrentFiles(l.all[i].InstanceID, l.all[i].Hash)
-		l.index[l.keys[i]] = i
-		l.places[candidateKey{instanceID: l.all[i].InstanceID, hash: l.all[i].Hash}] = i
-		l.held.fetched[l.keys[i]] = nil
-		l.prints[i] = newCopyGroupsPrint(l.all[i].Torrent)
-		l.changed[i] = last == nil || last.prints[l.keys[i]] != l.prints[i]
-		l.needsFiles[i] = nameNeedsFiles(m.readName(l.all[i].Name).release)
+	for _, inst := range l.instances {
+		prefix := strconv.Itoa(inst.id) + "|"
+		for i := inst.lo; i < inst.hi; i++ {
+			t := l.all[i].Torrent
+			key := ""
+			if t.Hash != "" {
+				key = prefix + t.Hash
+			}
+			l.keys[i] = key
+			l.index[key] = i
+			l.prints[i] = newCopyGroupsPrint(t)
+			changed := last == nil || last.prints[key] != l.prints[i]
+			l.changed[i] = changed
+			if changed {
+				l.changedIdx = append(l.changedIdx, i)
+				l.needsFiles[i] = nameNeedsFiles(m.readName(t.Name).release)
+			}
+		}
 	}
 	return l
 }
 
-func (l *copyGroupSearch) readNamesAndPathGroups(ctx context.Context) ([][][]int, error) {
-	want := make([]bool, len(l.all))
+func (l *copyGroupSearch) initPlaces() {
+	l.places = make(map[candidateKey]int, len(l.all))
 	for i := range l.all {
-		want[i] = l.needsFiles[i] && l.changed[i]
+		l.places[candidateKey{instanceID: l.all[i].InstanceID, hash: l.all[i].Hash}] = i
 	}
+}
+
+func (l *copyGroupSearch) unchangedFileReads() localReads {
+	reads := make(localReads)
+	if l.last == nil || len(l.last.reads) == 0 {
+		return reads
+	}
+	for i := range l.all {
+		if l.changed[i] {
+			continue
+		}
+		key := l.keys[i]
+		if entry, ok := l.last.reads[key]; ok {
+			reads[key] = entry
+		}
+	}
+	return reads
+}
+
+func (l *copyGroupSearch) changedPathGroups() [][][]int {
 	pathGroups := make([][][]int, len(l.instances))
 	for n, instance := range l.instances {
 		pathGroups[n] = slices.DeleteFunc(sharedPathGroups(l.all[instance.lo:instance.hi]), func(group []int) bool {
 			return !slices.ContainsFunc(group, func(i int) bool { return l.changed[instance.lo+i] })
 		})
+	}
+	return pathGroups
+}
+
+func (l *copyGroupSearch) readSliceNamesAndPathGroups(ctx context.Context, sliceIdx []int, pathGroups [][][]int) error {
+	want := make([]bool, len(l.all))
+	for _, i := range sliceIdx {
+		if l.needsFiles[i] {
+			want[i] = true
+		}
+	}
+	for n, instance := range l.instances {
 		for _, group := range pathGroups[n] {
 			for _, i := range group {
 				want[instance.lo+i] = true
 			}
 		}
 	}
-	return pathGroups, l.fetch(ctx, want)
+	return l.fetch(ctx, want)
 }
 
-func (l *copyGroupSearch) fileReads(rules []models.CategoryMappingRule) localReads {
-	reads := make(localReads)
-	for i := range l.all {
+func (l *copyGroupSearch) recordSliceFileReads(sliceIdx []int, rules []models.CategoryMappingRule, reads localReads) {
+	for _, i := range sliceIdx {
+		if !l.needsFiles[i] {
+			continue
+		}
+		key := l.keys[i]
+		list := l.held.fetched[key]
+		if len(list) == 0 {
+			continue
+		}
 		t := l.all[i].Torrent
-		switch list := l.held.fetched[l.keys[i]]; {
-		case !l.needsFiles[i]:
-		case !l.changed[i]:
-			if entry, ok := l.last.reads[l.keys[i]]; ok {
-				reads[l.keys[i]] = entry
+		reads[key] = localReadEntry{name: t.Name, category: t.Category, read: l.svc.readLocalFiles(rules, t.Name, t.Category, list), fromFiles: true}
+	}
+}
+
+func (l *copyGroupSearch) addSliceSharedPathPicks(ctx context.Context, pathGroups [][][]int, picks [][]*candidatePick) {
+	for n, instance := range l.instances {
+		if len(pathGroups[n]) == 0 {
+			continue
+		}
+		shared := make([][]*candidatePick, instance.hi-instance.lo)
+		l.held.addSharedPathPicks(ctx, instance.id, l.all[instance.lo:instance.hi], l.readable(instance, pathGroups[n]), shared, CrossMatchNeeds{})
+		for k := range shared {
+			if len(shared[k]) > 0 {
+				picks[instance.lo+k] = append(picks[instance.lo+k], shared[k]...)
 			}
-		case len(list) > 0:
-			reads[l.keys[i]] = localReadEntry{name: t.Name, category: t.Category, read: l.svc.readLocalFiles(rules, t.Name, t.Category, list), fromFiles: true}
 		}
 	}
-	return reads
 }
 
-func (l *copyGroupSearch) readPicks(ctx context.Context, picks [][]*candidatePick) error {
+func (l *copyGroupSearch) readPicks(ctx context.Context, picks [][]*candidatePick, active []bool) error {
 	want := make([]bool, len(l.all))
 	for i := range picks {
+		if len(picks[i]) == 0 {
+			continue
+		}
 		picks[i] = slices.DeleteFunc(picks[i], func(p *candidatePick) bool {
 			c := l.places[p.entry.key()]
-			return c == i || !l.changed[i] && !l.changed[c]
+			return c == i || !active[i] && !active[c]
 		})
 		for _, p := range picks[i] {
 			want[i], want[l.places[p.entry.key()]] = true, true
@@ -182,56 +307,29 @@ func (l *copyGroupSearch) readPicks(ctx context.Context, picks [][]*candidatePic
 	return l.fetch(ctx, want)
 }
 
-func (l *copyGroupSearch) addPackPicks(idx *matchIndex, picks [][]*candidatePick) {
-	m := l.svc.matcher()
-	policy := localMatchPolicy
-	policy.IndividualEpisodes = true
-	picked := map[[2]int]struct{}{}
-	for key, episodes := range idx.byTitleKey {
-		if key.episode == 0 {
-			continue
-		}
-		packs := idx.byTitleKey[titleEpisodeKey{title: key.title, date: key.date}]
-		for _, episode := range episodes {
-			e := l.places[episode.key()]
-			for _, pack := range packs {
-				p := l.places[pack.key()]
-				if _, done := picked[[2]int{e, p}]; done || !l.changed[e] && !l.changed[p] {
-					continue
-				}
-				picked[[2]int{e, p}] = struct{}{}
-				if isTVEpisode(episode.read.release) && isTVSeasonPack(pack.read.release) &&
-					m.matchVerdict(pack.read, episode.read, matchEvidence{}, policy).Matched {
-					picks[e] = append(picks[e], &candidatePick{entry: pack.candidateEntry})
-				}
-			}
-		}
-	}
-}
-
-func (l *copyGroupSearch) links(roots []int, pairs, shared [][2]string, reads localReads) *CopyLinks {
+func (l *copyGroupSearch) links(roots []int, pairs, shared [][2]string, newSizes map[string][]int64, reads localReads) *CopyLinks {
 	next := &CopyLinks{prints: make(map[string]copyGroupsPrint, len(l.all)), pairs: pairs, shared: shared, sizes: map[string][]int64{}, reads: reads}
 	for i := range l.all {
-		if !l.unread(i) {
+		if !l.failed[i] {
 			next.prints[l.keys[i]] = l.prints[i]
 		}
 	}
 	for _, pair := range slices.Concat(pairs, shared) {
 		for _, key := range pair {
 			if _, ok := next.sizes[key]; !ok {
-				next.sizes[key] = l.wantedSizes(key)
+				if sizes, ok := newSizes[key]; ok {
+					next.sizes[key] = sizes
+				} else if l.last != nil {
+					next.sizes[key] = l.last.sizes[key]
+				}
 			}
 		}
 	}
-	next.parts = sharedParts(l.all, roots, l.index, shared, next.sizes)
+	next.parts = sharedParts(l.all, l.keys, roots, l.index, shared, next.sizes)
 	return next
 }
 
-func (l *copyGroupSearch) wantedSizes(key string) []int64 {
-	list := l.held.fetched[key]
-	if len(list) == 0 {
-		return l.last.sizes[key]
-	}
+func wantedSizesOf(list qbt.TorrentFiles) []int64 {
 	sizes := make([]int64, 0, len(list))
 	for _, f := range list {
 		if f.Priority != 0 {
@@ -239,10 +337,6 @@ func (l *copyGroupSearch) wantedSizes(key string) []int64 {
 		}
 	}
 	return sizes
-}
-
-func (l *copyGroupSearch) unread(i int) bool {
-	return l.asked[i] && len(l.held.fetched[l.keys[i]]) == 0
 }
 
 func (l *copyGroupSearch) readable(instance copyGroupInstance, pathGroups [][]int) [][]int {
@@ -257,10 +351,12 @@ func (l *copyGroupSearch) readable(instance copyGroupInstance, pathGroups [][]in
 func (l *copyGroupSearch) fetch(ctx context.Context, want []bool) error {
 	for _, instance := range l.instances {
 		var torrents []qbittorrent.CrossInstanceTorrentView
+		var indices []int
 		for i := instance.lo; i < instance.hi; i++ {
 			if want[i] && !l.asked[i] {
 				l.asked[i] = true
 				torrents = append(torrents, l.all[i])
+				indices = append(indices, i)
 			}
 		}
 		if len(torrents) == 0 {
@@ -270,14 +366,62 @@ func (l *copyGroupSearch) fetch(ctx context.Context, want []bool) error {
 		if err != nil {
 			return err
 		}
-		for _, t := range torrents {
-			l.held.fetched[cacheKeyForTorrentFiles(instance.id, t.Hash)] = files[t.Hash]
+		for n, idx := range indices {
+			l.held.fetched[l.keys[idx]] = files[torrents[n].Hash]
 		}
 	}
 	return nil
 }
 
-func (l *copyGroupSearch) link(ctx context.Context, picks [][]*candidatePick) ([]int, [][2]string, [][2]string, error) {
+func (l *copyGroupSearch) appendSliceLinks(
+	ctx context.Context,
+	picks [][]*candidatePick,
+	pairs, shared *[][2]string,
+	newSizes map[string][]int64,
+) error {
+	captureSizes := func(key string, files qbt.TorrentFiles) {
+		if _, ok := newSizes[key]; !ok {
+			newSizes[key] = wantedSizesOf(files)
+		}
+	}
+	for i := range l.all {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if len(picks[i]) == 0 {
+			continue
+		}
+		source := l.all[i]
+		sourceKey := l.keys[i]
+		sourceData, ok := l.held.getByKey(ctx, sourceKey, source.InstanceID, source.Hash, source.SavePath)
+		if !ok {
+			continue
+		}
+		for _, p := range picks[i] {
+			c := l.places[p.entry.key()]
+			candidateKey := l.keys[c]
+			candidateData, ok := l.held.getByKey(ctx, candidateKey, p.entry.instanceID, p.entry.hash, p.entry.savePath)
+			if !ok {
+				continue
+			}
+			pair := [2]string{sourceKey, candidateKey}
+			switch {
+			case slices.Equal(sourceData.data.sizes, candidateData.data.sizes) &&
+				localMatchTier(p.entry.instanceID == source.InstanceID, p.nameOrRelease, sourceData.data, candidateData.data, nil) != "":
+				*pairs = append(*pairs, pair)
+				captureSizes(sourceKey, sourceData.files)
+				captureSizes(candidateKey, candidateData.files)
+			case sharesFiles(sourceData, candidateData):
+				*shared = append(*shared, pair)
+				captureSizes(sourceKey, sourceData.files)
+				captureSizes(candidateKey, candidateData.files)
+			}
+		}
+	}
+	return nil
+}
+
+func (l *copyGroupSearch) finishLinks(newPairs, newShared [][2]string) ([]int, [][2]string, [][2]string) {
 	parent := make([]int, len(l.all))
 	for i := range parent {
 		parent[i] = i
@@ -292,44 +436,17 @@ func (l *copyGroupSearch) link(ctx context.Context, picks [][]*candidatePick) ([
 	var pairs, shared [][2]string
 	if l.last != nil {
 		pairs = l.kept(l.last.pairs)
-		for _, pair := range pairs {
-			parent[root(l.index[pair[1]])] = root(l.index[pair[0]])
-		}
 		shared = l.kept(l.last.shared)
 	}
-	for i := range l.all {
-		if err := ctx.Err(); err != nil {
-			return nil, nil, nil, err
-		}
-		if len(picks[i]) == 0 {
-			continue
-		}
-		source := l.all[i]
-		sourceData, ok := l.held.get(ctx, source.InstanceID, source.Hash, source.SavePath)
-		if !ok {
-			continue
-		}
-		for _, p := range picks[i] {
-			candidateData, ok := l.held.get(ctx, p.entry.instanceID, p.entry.hash, p.entry.savePath)
-			if !ok {
-				continue
-			}
-			c := l.places[p.entry.key()]
-			pair := [2]string{l.keys[i], l.keys[c]}
-			switch {
-			case slices.Equal(sourceData.data.sizes, candidateData.data.sizes) &&
-				localMatchTier(p.entry.instanceID == source.InstanceID, p.nameOrRelease, sourceData.data, candidateData.data, nil) != "":
-				parent[root(c)] = root(i)
-				pairs = append(pairs, pair)
-			case sharesFiles(sourceData.files, candidateData.files):
-				shared = append(shared, pair)
-			}
-		}
+	pairs = append(pairs, newPairs...)
+	shared = append(shared, newShared...)
+	for _, pair := range pairs {
+		parent[root(l.index[pair[1]])] = root(l.index[pair[0]])
 	}
 	for i := range parent {
 		parent[i] = root(i)
 	}
-	return parent, pairs, shared, nil
+	return parent, pairs, shared
 }
 
 func (l *copyGroupSearch) kept(last [][2]string) [][2]string {
@@ -337,23 +454,27 @@ func (l *copyGroupSearch) kept(last [][2]string) [][2]string {
 	for _, pair := range last {
 		a, okA := l.index[pair[0]]
 		b, okB := l.index[pair[1]]
-		if okA && okB && !l.changed[a] && !l.changed[b] && !l.unread(a) && !l.unread(b) {
+		if okA && okB && !l.changed[a] && !l.changed[b] && !l.failed[a] && !l.failed[b] {
 			kept = append(kept, pair)
 		}
 	}
 	return kept
 }
 
-func sharesFiles(a, b qbt.TorrentFiles) bool {
-	sizes := make(map[int64]struct{}, len(a))
-	for _, f := range a {
-		if f.Priority != 0 {
-			sizes[f.Size] = struct{}{}
-		}
+func sharesFiles(a, b *batchFileData) bool {
+	if len(a.files) == 0 || len(b.files) == 0 {
+		return false
 	}
-	return slices.ContainsFunc(b, func(f qbt.TorrentFile) bool {
+	sizes := a.wantedSizeSet()
+	if len(sizes) == 0 {
+		return false
+	}
+	return slices.ContainsFunc(b.files, func(f qbt.TorrentFile) bool {
+		if f.Priority == 0 {
+			return false
+		}
 		_, ok := sizes[f.Size]
-		return ok && f.Priority != 0
+		return ok
 	})
 }
 
@@ -382,11 +503,16 @@ func copyGroupsOf(all []qbittorrent.CrossInstanceTorrentView, roots []int, key [
 
 func copyGroupID(key []byte, instanceID int, hash string) uint64 {
 	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte(cacheKeyForTorrentFiles(instanceID, hash)))
+	if hash != "" {
+		var buf [32]byte
+		prefix := append(strconv.AppendInt(buf[:0], int64(instanceID), 10), '|')
+		mac.Write(prefix)
+		mac.Write([]byte(hash))
+	}
 	return binary.BigEndian.Uint64(mac.Sum(nil))
 }
 
-func sharedParts(all []qbittorrent.CrossInstanceTorrentView, roots []int, index map[string]int, shared [][2]string, sizes map[string][]int64) map[int]map[string][]qbittorrent.SharedPart {
+func sharedParts(all []qbittorrent.CrossInstanceTorrentView, keys []string, roots []int, index map[string]int, shared [][2]string, sizes map[string][]int64) map[int]map[string][]qbittorrent.SharedPart {
 	if len(shared) == 0 {
 		return nil
 	}
@@ -428,7 +554,7 @@ func sharedParts(all []qbittorrent.CrossInstanceTorrentView, roots []int, index 
 		}
 		lists := make([][]int64, len(set))
 		for n, i := range set {
-			lists[n] = sizes[cacheKeyForTorrentFiles(all[i].InstanceID, all[i].Hash)]
+			lists[n] = sizes[keys[i]]
 		}
 		held, partSizes := splitIntoParts(lists)
 		if parts[key.instanceID] == nil {
