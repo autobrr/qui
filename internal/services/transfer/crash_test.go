@@ -50,6 +50,7 @@ func TestTransferResumesAfterACrash(t *testing.T) {
 		{killAtAdd: 1, headStart: true, want: "done"},
 		{at: "after:copy the missing files", headStart: true, want: "done"},
 		{at: "after:clean up", unconfirmed: true, damage: true, want: "cleaned up"},
+		{at: "cancel answered", cancel: true, want: "cancelled"},
 		{at: "after:clean up", cancel: true, want: "cancelled"},
 		{at: "after:added", group: true, want: "done"},
 		{killAtAdd: 3, group: true, want: "ownership unknown"},

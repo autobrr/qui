@@ -416,6 +416,10 @@ func (s *Service) runOne(ctx context.Context, id int64, m *meter, groups GroupFi
 		return
 	}
 	if record.State == StateCancelled {
+		if !j.reached(string(StateCancelled)) {
+			j.rollBack(ctx)
+			return
+		}
 		if err := s.deps.Store.Finish(ctx, id, StateCancelled); err != nil {
 			log.Error().Err(err).Int64("transfer", id).Msg("transfer: cannot finish the Transfer")
 		}
@@ -467,6 +471,11 @@ func (s *Service) Cancel(ctx context.Context, id int64) error {
 	case r.cancelled:
 		return nil
 	case r.cancel != nil:
+		if record.Kind == KindTransfer {
+			if err := s.deps.Store.requestCancel(ctx, id); err != nil {
+				return err
+			}
+		}
 		r.cancelled = true
 		r.cancel()
 		return nil

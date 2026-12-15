@@ -294,6 +294,21 @@ func (s *Store) members(ctx context.Context, transferID int64) ([]Member, error)
 	return members, rows.Err()
 }
 
+func (s *Store) requestCancel(ctx context.Context, id int64) error {
+	result, err := s.db.ExecContext(ctx, `UPDATE torrent_transfers SET state = ?, retry_at = NULL WHERE id = ? AND finished_at IS NULL`, string(StateCancelled), id)
+	if err != nil {
+		return fmt.Errorf("cancel transfer %d: %w", id, err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("check cancellation of transfer %d: %w", id, err)
+	}
+	if n == 0 {
+		return ErrFinished
+	}
+	return nil
+}
+
 func (s *Store) Save(ctx context.Context, r *Record) error {
 	steps, err := json.Marshal(r.Steps)
 	if err != nil {
@@ -303,8 +318,11 @@ func (s *Store) Save(ctx context.Context, r *Record) error {
 	if err != nil {
 		return err
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE torrent_transfers SET state = ?, steps_json = ?, log_json = ?, flush_state = ?,
-			reserved_bytes = ?, retry_at = ?, failure_class = ?, failure_reason = ?, way = ? WHERE id = ?`,
+	if _, err := s.db.ExecContext(ctx, `UPDATE torrent_transfers SET
+			state = CASE WHEN state = 'cancelled' THEN state ELSE ? END,
+			steps_json = ?, log_json = ?, flush_state = ?, reserved_bytes = ?,
+			retry_at = CASE WHEN state = 'cancelled' THEN retry_at ELSE ? END,
+			failure_class = ?, failure_reason = ?, way = ? WHERE id = ?`,
 		string(r.State), string(steps), string(logLines), string(r.FlushState),
 		r.ReservedBytes, nullTime(r.RetryAt), string(r.FailureClass), r.FailureReason, string(r.Way), r.ID); err != nil {
 		return fmt.Errorf("save transfer %d: %w", r.ID, err)
