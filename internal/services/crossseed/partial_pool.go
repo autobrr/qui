@@ -1898,15 +1898,11 @@ func (s *partialPoolCoordinator) rollbackLivePartialPoolHardlink(ctx context.Con
 		if created == nil || file.SourceFileID == nil {
 			return false, false
 		}
-		sourceMember, sourceFile := partialPoolFileByID(pool, *file.SourceFileID)
-		if sourceMember == nil || sourceFile == nil {
-			return false, false
+		sourcePath, retry := s.partialPoolRollbackSourcePath(ctx, pool, currentPool, file)
+		if sourcePath == "" {
+			return false, retry
 		}
-		if !partialPoolMemberFileAdmissionCurrent(currentPool, sourceMember, sourceFile) {
-			return false, true
-		}
-		sourcePath, err := partialPoolLocalPath(sourceMember, sourceFile)
-		if err != nil || !partialPoolCreatedContains(created, targetPath) || !partialPoolSameFile(ctx, sourcePath, targetPath) {
+		if !partialPoolCreatedContains(created, targetPath) || !partialPoolSameFile(ctx, sourcePath, targetPath) {
 			return false, false
 		}
 		if err := created.Rollback(); err != nil {
@@ -1925,6 +1921,31 @@ func (s *partialPoolCoordinator) rollbackLivePartialPoolHardlink(ctx context.Con
 	targetMember.LastError = partialPoolRecheckPending
 	s.deletePartialPoolCreated(file.ID)
 	return true, false
+}
+
+func (s *partialPoolCoordinator) partialPoolRollbackSourcePath(ctx context.Context, pool, current *models.CrossSeedPartialPool, target *models.CrossSeedPartialPoolMemberFile) (path string, retry bool) {
+	member, file := partialPoolFileByID(pool, *target.SourceFileID)
+	if !partialPoolMemberFileAdmissionCurrent(current, member, file) {
+		removed, source, err := s.automationStore.GetRemovedPartialPoolHardlinkSource(ctx, pool.ID, target)
+		if err != nil {
+			return "", true
+		}
+		if removed == nil {
+			return "", member != nil
+		}
+		if member != nil && (member.ID != removed.ID || !member.CreatedAt.Equal(removed.CreatedAt) || !file.CreatedAt.Equal(source.CreatedAt)) {
+			return "", true
+		}
+		if !partialPoolReviewReason(removed.LastError).admissionChanged() {
+			return "", false
+		}
+		member, file = removed, source
+	}
+	sourcePath, err := partialPoolLocalPath(member, file)
+	if err != nil {
+		return "", false
+	}
+	return sourcePath, false
 }
 
 func (s *partialPoolCoordinator) loadPartialPoolCreated(fileID int64) *hardlinktree.Created {

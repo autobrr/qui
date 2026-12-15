@@ -6,6 +6,7 @@ package crossseed
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,8 +16,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
+	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/testutil/logbudget"
+	"github.com/autobrr/qui/pkg/hardlinktree"
 )
 
 type partialPoolAuditRig struct {
@@ -61,13 +64,63 @@ func (r *partialPoolAuditRig) add(t *testing.T, key, mode string) *models.CrossS
 
 func (r *partialPoolAuditRig) audit(t *testing.T, now time.Time, enabled bool) {
 	t.Helper()
-	service := &partialPoolCoordinator{
+	r.coordinator(enabled).reconcilePartialPoolsScheduled(t.Context(), now, partialPoolWake{}, true)
+}
+
+func (r *partialPoolAuditRig) coordinator(enabled bool) *partialPoolCoordinator {
+	return &partialPoolCoordinator{
 		instanceStore: newOrderedInstanceStore(r.instance), automationStore: r.store, syncManager: r.client,
 		settings: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
 			return &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: enabled}, nil
 		},
 	}
+}
+
+func TestPartialPoolChangedSeedPreservesHardlinkRollback(t *testing.T) {
+	r := newPartialPoolAuditRig(t)
+	source := r.add(t, "source", models.CrossSeedPartialPoolModeHardlink)
+	video := source.Files[0]
+	sourcePath := filepath.Join(source.RootPath, filepath.FromSlash(video.RelativePath))
+	require.NoError(t, os.MkdirAll(filepath.Dir(sourcePath), 0o700))
+	require.NoError(t, os.WriteFile(sourcePath, []byte("synthetic payload"), 0o600))
+	targetRoot := filepath.Join(source.RootPath, "target")
+	reg := partialPoolFilesystemRegistration(r.instance.ID, "target", models.CrossSeedPartialPoolModeHardlink, targetRoot,
+		models.CrossSeedPartialPoolMemberStatusRechecking, models.CrossSeedPartialPoolFileStatusVerifying, &video.ID)
+	reg.Member.LastError = partialPoolRecheckRequested
+	_, target, err := r.store.RegisterPartialPoolMember(t.Context(), reg)
+	require.NoError(t, err)
+	plan, err := hardlinktree.BuildSingleFilePlan(fsops.HostPaths, targetRoot, video.RelativePath, sourcePath)
+	require.NoError(t, err)
+	created, err := hardlinktree.Create(plan)
+	require.NoError(t, err)
+	service := r.coordinator(true)
+	service.storePartialPoolCreated(target.Files[0].ID, created)
+	r.client.filesByHash[source.TorrentKey][1].Priority = 0
+	r.client.torrents = append(r.client.torrents, qbt.Torrent{
+		Hash: target.TorrentKey, SavePath: targetRoot, State: qbt.TorrentStateCheckingDl, AmountLeft: video.SizeBytes,
+	})
+	r.client.filesByHash[target.TorrentKey] = qbt.TorrentFiles{{Index: 0, Name: video.RelativePath, Size: video.SizeBytes, Priority: 1}}
+	now := target.CreatedAt.Add(partialPoolAdmissionHold)
 	service.reconcilePartialPoolsScheduled(t.Context(), now, partialPoolWake{}, true)
+	require.FileExists(t, plan.Files[0].TargetPath)
+	require.Empty(t, r.client.recordedActions())
+	pool, err := r.store.GetPartialPool(t.Context(), source.PoolID)
+	require.NoError(t, err)
+	require.Nil(t, partialPoolMemberByTorrentKey(pool, source.TorrentKey))
+
+	r.client.torrents[0].State = qbt.TorrentStateDownloading
+	r.client.torrents[0].AmountLeft = video.SizeBytes
+	r.client.torrents[1].State = qbt.TorrentStateStoppedDl
+	service.reconcilePartialPoolsScheduled(t.Context(), now.Add(partialPoolActiveRecoveryInterval), partialPoolWake{}, true)
+	pool, err = r.store.GetPartialPool(t.Context(), source.PoolID)
+	require.NoError(t, err)
+	target = partialPoolMemberByTorrentKey(pool, target.TorrentKey)
+	require.NotNil(t, target)
+	require.Equal(t, models.CrossSeedPartialPoolFileStatusMissing, target.Files[0].Status)
+	require.Nil(t, target.Files[0].SourceFileID)
+	require.NoFileExists(t, plan.Files[0].TargetPath)
+	require.FileExists(t, sourcePath)
+	require.Equal(t, []string{"recheck:" + target.TorrentKey}, r.client.recordedActions())
 }
 
 func TestPartialPoolReleasesOnlyTheChangedSeed(t *testing.T) {

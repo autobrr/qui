@@ -31,8 +31,12 @@ const (
 	releaseSeed
 )
 
+func (reason partialPoolReviewReason) admissionChanged() bool {
+	return reason == partialPoolRootChanged || reason == partialPoolFilesChanged
+}
+
 func (reason partialPoolReviewReason) action(member *models.CrossSeedPartialPoolMember, torrent qbt.Torrent) partialPoolReviewAction {
-	if reason != partialPoolRootChanged && reason != partialPoolFilesChanged {
+	if !reason.admissionChanged() {
 		return stopForReview
 	}
 	if member.Status != models.CrossSeedPartialPoolMemberStatusComplete && member.Status != models.CrossSeedPartialPoolMemberStatusManual {
