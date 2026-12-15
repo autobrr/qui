@@ -182,6 +182,7 @@ const effectHooks = {
   'src/hooks/useToastCenter.ts': 'Runs the clock of each toast on screen, and forgets the toasts when Incognito mode turns on.',
   'src/hooks/useBrowserErrors.ts': 'Collects browser errors for Problem reports outside Incognito mode and clears them on cleanup.',
   'src/hooks/useWorkflowPreview.ts': 'Cancels the pending preview when the user leaves the workflow editor or overview.',
+  'src/components/themes/useCheckoutReturn.ts': 'Answers the return from the checkout page once: shows the result, opens the Add license dialog after a payment, and clears the checkout from the address.',
 }
 
 export default withModalGuard(tseslint.config([
