@@ -133,17 +133,17 @@ func (s *Store) Create(ctx context.Context, record *Record, leftOnSource ...info
 			}
 			claimed = append(claimed, key)
 		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit transfer: %w", err)
 	}
 
 	record.ID = id
-	s.mu.Lock()
 	for _, key := range claimed {
 		s.claims[key] = id
 	}
-	s.mu.Unlock()
 	return nil
 }
 
