@@ -130,8 +130,9 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
 	}
 
-	sourceRelease := s.releaseCache.Parse(meta.Name)
-	pack := s.manualPackScope(instance, meta, sourceRelease)
+	source := s.readSeason(meta.Name, meta.Files)
+	pack := s.manualPackScope(instance, meta, source)
+	sourceRelease := source.release
 	sourceTitle := ""
 	if sourceRelease != nil {
 		sourceTitle = s.stringNormalizer.Normalize(sourceRelease.Title)
@@ -184,13 +185,13 @@ type manualPackScope struct {
 	assemblyUnavailable string
 }
 
-func (s *Service) manualPackScope(instance *models.Instance, meta TorrentMetadata, sourceRelease *rls.Release) manualPackScope {
-	packRelease := s.matcher().parseSeasonPackName(meta.Name)
+func (s *Service) manualPackScope(instance *models.Instance, meta TorrentMetadata, source namedRelease) manualPackScope {
+	packRelease := source.seasonPack()
 	scope := manualPackScope{proposalLimit: manualMatchProposalLimit}
 	if isTVSeasonPack(packRelease) {
 		scope.packEpisodeCount = len(s.matcher().extractPackEpisodes(meta.Files, packRelease))
 	}
-	scope.packMode = isTVSeasonPack(sourceRelease) || scope.packEpisodeCount > 0
+	scope.packMode = isTVSeasonPack(source.release) && !source.unresolvedSeason() || scope.packEpisodeCount > 0
 	if scope.packMode {
 		scope.proposalLimit = min(manualMatchCoarseLimit, scope.packEpisodeCount+manualMatchProposalLimit)
 		scope.assemblyUnavailable = manualAssemblyUnavailableReason(instance)
@@ -283,7 +284,7 @@ func (s *Service) buildManualProposals(
 			continue
 		}
 		if linkMode && overlap > 0 &&
-			s.matcher().getMatchTypeWithReason(s.releaseCache.Parse(torrent.Name), sourceRelease, candidateFiles, sourceFiles, defaultSizeMismatchTolerancePercent).MatchType != "" {
+			s.matcher().getMatchTypeWithReason(s.readSeason(torrent.Name, candidateFiles).release, sourceRelease, candidateFiles, sourceFiles, defaultSizeMismatchTolerancePercent).MatchType != "" {
 			linkTargets[torrent.Hash] = torrent
 		}
 		proposals = append(proposals, ManualMatchProposal{

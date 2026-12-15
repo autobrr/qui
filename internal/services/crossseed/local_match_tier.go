@@ -10,6 +10,7 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 
+	"github.com/autobrr/qui/pkg/releases"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
@@ -69,7 +70,7 @@ func contentFiles(files qbt.TorrentFiles, normalizer *stringutils.Normalizer[str
 		names[i] = normalizer.Normalize(file.Name)
 	}
 	var keywords []string
-	for _, keyword := range DefaultIgnoredPathKeywords {
+	for _, keyword := range releases.DefaultIgnoredPathKeywords {
 		if slices.ContainsFunc(names, func(name string) bool { return !strings.Contains(name, keyword) }) {
 			keywords = append(keywords, keyword)
 		}

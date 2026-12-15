@@ -28,9 +28,10 @@ const (
 )
 
 type ruleScope struct {
+	evalCtx   *EvalContext
 	skipped   map[string]struct{}
 	trackers  qbittorrent.TrackerLookup
-	noValue   map[int][]func(qbt.Torrent) bool
+	noValue   map[int][]noValueTest
 	keyByHash map[string]string
 	domains   map[string][]string
 	matches   map[string]map[string]bool
@@ -43,7 +44,7 @@ func newRuleScope(rules []*models.Automation, skipped map[string]struct{}, track
 	r := &ruleScope{
 		skipped:   skipped,
 		trackers:  trackers,
-		noValue:   make(map[int][]func(qbt.Torrent) bool),
+		noValue:   make(map[int][]noValueTest),
 		keyByHash: make(map[string]string),
 		domains:   make(map[string][]string),
 		matches:   make(map[string]map[string]bool),
@@ -74,7 +75,7 @@ func (r *ruleScope) answer(rule *models.Automation, torrent *qbt.Torrent) scopeA
 		return scopeOtherTracker
 	}
 	for _, noValue := range r.noValue[rule.ID] {
-		if noValue(*torrent) {
+		if noValue(torrent, r.evalCtx) {
 			return scopeNoValue
 		}
 	}
@@ -87,8 +88,8 @@ func (r *ruleScope) groupDropsMember(rule *models.Automation, members []string, 
 		return false
 	}
 	return slices.ContainsFunc(members, func(hash string) bool {
-		member := *torrentByHash[hash]
-		return slices.ContainsFunc(tests, func(noValue func(qbt.Torrent) bool) bool { return noValue(member) })
+		member := torrentByHash[hash]
+		return slices.ContainsFunc(tests, func(noValue noValueTest) bool { return noValue(member, r.evalCtx) })
 	})
 }
 

@@ -15,7 +15,7 @@ func (s *Service) webhookSeasonPackPrep(input webhookCheckInput) *seasonPackPrep
 	if !input.settings.SeasonPackEnabled {
 		return nil
 	}
-	prep := s.newSeasonPackPrep(input.announced.rawName, input.settings)
+	prep := newSeasonPackPrep(input.announced.rawName, input.announced.seasonPack(), input.settings)
 	if prep == nil {
 		return nil
 	}

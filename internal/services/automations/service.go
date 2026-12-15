@@ -1081,11 +1081,8 @@ func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance
 		}
 	}
 
-	if needs.SeasonPack {
-		evalCtx.SeasonPackSet = buildSeasonPackSet(s.releaseParser, torrents)
-	}
-	if needs.SeasonPackAnyInstance {
-		evalCtx.SeasonPackSetAnyInstance = s.buildAnyInstanceSeasonPackSet(ctx)
+	if needs.SeasonPack || needs.SeasonPackAnyInstance {
+		evalCtx.seasonPacks, evalCtx.seasonPacksAnyInstance = s.buildSeasonPackStatuses(ctx, instanceID, torrents, needs)
 	}
 
 	if needs.TrackerNames && s.trackerCustomizationStore != nil {
@@ -1114,6 +1111,7 @@ func (s *Service) previewEvalContext(ctx context.Context, instanceID int, rule *
 	if err != nil {
 		return nil, nil, instance, err
 	}
+	scope.evalCtx = evalCtx
 	askRuleFacts([]*models.Automation{rule}, torrents, evalCtx, scope)
 	return evalCtx, hardlinkIndex, instance, nil
 }
@@ -1784,6 +1782,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		skipWindow = s.skipWindow(instanceID, now)
 	}
 	scope := newRuleScope(eligibleRules, skipWindow, trackers)
+	scope.evalCtx = evalCtx
 	scope.scheduled = scheduled
 
 	askRuleFacts(eligibleRules, torrents, evalCtx, scope)

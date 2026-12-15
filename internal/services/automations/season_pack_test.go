@@ -33,9 +33,24 @@ func newSeasonPackInstanceStore(t *testing.T, active []bool) *models.InstanceSto
 	return store
 }
 
+func testSeasonPacks(t *testing.T, parser *releases.Parser, torrents []*qbt.Torrent) seasonPackSet {
+	t.Helper()
+	packs := make(seasonPackSet)
+	svc := &Service{releaseParser: parser}
+	svc.readSeasonPacks(t.Context(), 1, torrents, packs, nil)
+	return packs
+}
+
+func requireSeasonPackStatus(t *testing.T, parser *releases.Parser, packs seasonPackSet, name, want string) {
+	t.Helper()
+	got, known := packs.status(parser.Parse(name))
+	require.True(t, known)
+	require.Equal(t, want, got)
+}
+
 func TestSeasonPackStatus(t *testing.T) {
 	parser := releases.NewDefaultParser()
-	packs := buildSeasonPackSet(parser, torrentRefs([]qbt.Torrent{
+	packs := testSeasonPacks(t, parser, torrentRefs([]qbt.Torrent{
 		{Name: "Show.Name.S01.1080p.WEB-DL.DDP5.1.H.264-GRP"},
 		{Name: "Show.Name.S01.Extended.Cut.1080p.WEB-DL.DDP5.1.H.264-GRP"},
 		{Name: "Other.Show.S01-S03.1080p.WEB-DL.DDP5.1.H.264-GRP"},
@@ -71,30 +86,40 @@ func TestSeasonPackStatus(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			require.Equal(t, tt.want, seasonPackStatus(parser.Parse(tt.name), packs))
+			requireSeasonPackStatus(t, parser, packs, tt.name, tt.want)
 		})
 	}
 }
 
 func TestSeasonPackStatus_EditionPackDoesNotCoverPlainEpisode(t *testing.T) {
 	parser := releases.NewDefaultParser()
-	packs := buildSeasonPackSet(parser, torrentRefs([]qbt.Torrent{{Name: "Show.Name.S01.Extended.Cut.1080p.WEB-DL.DDP5.1.H.264-GRP"}}))
-	require.Equal(t, SeasonPackStatusUnpacked, seasonPackStatus(parser.Parse("Show.Name.S01E03.1080p.WEB-DL.DDP5.1.H.264-GRP"), packs))
-	require.Equal(t, SeasonPackStatusPacked, seasonPackStatus(parser.Parse("Show.Name.S01E03.Extended.Cut.1080p.WEB-DL.DDP5.1.H.264-GRP"), packs))
+	packs := testSeasonPacks(t, parser, torrentRefs([]qbt.Torrent{{Name: "Show.Name.S01.Extended.Cut.1080p.WEB-DL.DDP5.1.H.264-GRP"}}))
+	requireSeasonPackStatus(t, parser, packs, "Show.Name.S01E03.1080p.WEB-DL.DDP5.1.H.264-GRP", SeasonPackStatusUnpacked)
+	requireSeasonPackStatus(t, parser, packs, "Show.Name.S01E03.Extended.Cut.1080p.WEB-DL.DDP5.1.H.264-GRP", SeasonPackStatusPacked)
 }
 
 func TestSeasonPackStatus_EpisodeRangeWithoutPack(t *testing.T) {
 	parser := releases.NewDefaultParser()
-	packs := buildSeasonPackSet(parser, torrentRefs([]qbt.Torrent{{Name: "Show.Name.S01E05E06.1080p.WEB-DL.DDP5.1.H.264-GRP"}}))
+	packs := testSeasonPacks(t, parser, torrentRefs([]qbt.Torrent{{Name: "Show.Name.S01E05E06.1080p.WEB-DL.DDP5.1.H.264-GRP"}}))
 	require.Empty(t, packs, "an episode range is not a pack")
-	require.Equal(t, SeasonPackStatusUnpacked, seasonPackStatus(parser.Parse("Show.Name.S01E05E06.1080p.WEB-DL.DDP5.1.H.264-GRP"), packs))
+	requireSeasonPackStatus(t, parser, packs, "Show.Name.S01E05E06.1080p.WEB-DL.DDP5.1.H.264-GRP", SeasonPackStatusUnpacked)
 }
 
 type seasonPackViewsReader struct {
-	fakeFilesReader
+	staticFilesReader
+	fileReads  map[int][]string
 	byInstance map[int][]qbittorrent.CrossInstanceTorrentView
 	failing    map[int]bool
 	read       []int
+}
+
+func (r *seasonPackViewsReader) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
+	r.fileReads[instanceID] = append(r.fileReads[instanceID], hashes...)
+	files, err := r.staticFilesReader.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
+	if len(files) != len(hashes) {
+		return files, errors.New("one file list unavailable")
+	}
+	return files, err
 }
 
 func (*seasonPackViewsReader) GetTorrentRefs(context.Context, int, qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
@@ -113,7 +138,7 @@ func seasonPackView(name string) qbittorrent.CrossInstanceTorrentView {
 	return qbittorrent.CrossInstanceTorrentView{TorrentView: &qbittorrent.TorrentView{Torrent: &qbt.Torrent{Name: name}}}
 }
 
-func TestBuildAnyInstanceSeasonPackSet_ReadsEveryActiveInstance(t *testing.T) {
+func TestSeasonPackStatusReadsOtherActiveInstances(t *testing.T) {
 	reader := &seasonPackViewsReader{byInstance: map[int][]qbittorrent.CrossInstanceTorrentView{
 		1: {seasonPackView("Show.Name.S01E03.1080p.WEB-DL.DDP5.1.H.264-GRP")},
 		2: {seasonPackView("Show.Name.S01.1080p.WEB-DL.DDP5.1.H.264-GRP")},
@@ -125,28 +150,37 @@ func TestBuildAnyInstanceSeasonPackSet_ReadsEveryActiveInstance(t *testing.T) {
 		releaseParser: releases.NewDefaultParser(),
 	}
 
-	packs := s.buildAnyInstanceSeasonPackSet(t.Context())
-
-	require.Equal(t, []int{1, 2}, reader.read, "reads every active instance, skips the inactive one")
-	require.Equal(t, SeasonPackStatusPacked, seasonPackStatus(s.releaseParser.Parse("Show.Name.S01E03.1080p.WEB-DL.DDP5.1.H.264-GRP"), packs))
-	require.Equal(t, SeasonPackStatusUnpacked, seasonPackStatus(s.releaseParser.Parse("Show.Name.S02E03.1080p.WEB-DL.DDP5.1.H.264-GRP"), packs))
+	torrents := torrentRefs([]qbt.Torrent{
+		{Hash: sessionA, Name: "Show.Name.S01E03.1080p.WEB-DL.DDP5.1.H.264-GRP"},
+		{Hash: sessionB, Name: "Show.Name.S02E03.1080p.WEB-DL.DDP5.1.H.264-GRP"},
+	})
+	_, packs := s.buildSeasonPackStatuses(t.Context(), 1, torrents, RuleNeeds{SeasonPackAnyInstance: true})
+	require.Equal(t, []int{2}, reader.read, "reuses the current instance and skips the inactive one")
+	packed, known := packs.lookup(sessionA)
+	require.True(t, known)
+	require.Equal(t, SeasonPackStatusPacked, packed)
+	unpacked, known := packs.lookup(sessionB)
+	require.True(t, known)
+	require.Equal(t, SeasonPackStatusUnpacked, unpacked)
 }
 
-func TestBuildAnyInstanceSeasonPackSet_SkipsUnreadableInstance(t *testing.T) {
+func TestSeasonPackStatusSkipsUnreadableInstance(t *testing.T) {
 	reader := &seasonPackViewsReader{
 		byInstance: map[int][]qbittorrent.CrossInstanceTorrentView{2: {seasonPackView("Show.Name.S01.1080p.WEB-DL.DDP5.1.H.264-GRP")}},
 		failing:    map[int]bool{1: true},
 	}
 	s := &Service{
-		instanceStore: newSeasonPackInstanceStore(t, []bool{true, true}),
+		instanceStore: newSeasonPackInstanceStore(t, []bool{true, true, true}),
 		filesReader:   reader,
 		releaseParser: releases.NewDefaultParser(),
 	}
 
-	packs := s.buildAnyInstanceSeasonPackSet(t.Context())
-
+	torrents := []*qbt.Torrent{{Hash: sessionA, Name: "Show.Name.S01E03.1080p.WEB-DL.DDP5.1.H.264-GRP"}}
+	_, packs := s.buildSeasonPackStatuses(t.Context(), 3, torrents, RuleNeeds{SeasonPackAnyInstance: true})
 	require.Equal(t, []int{1, 2}, reader.read)
-	require.Equal(t, SeasonPackStatusPacked, seasonPackStatus(s.releaseParser.Parse("Show.Name.S01E03.1080p.WEB-DL.DDP5.1.H.264-GRP"), packs))
+	status, known := packs.lookup(sessionA)
+	require.True(t, known)
+	require.Equal(t, SeasonPackStatusPacked, status)
 }
 
 func TestSeasonPackStatus_PreviewScoreRuleGate(t *testing.T) {
@@ -161,7 +195,136 @@ func TestSeasonPackStatus_PreviewScoreRuleGate(t *testing.T) {
 		}},
 	}}
 	s := &Service{releaseParser: releases.NewDefaultParser()}
-	evalCtx, _, err := s.buildEvalContext(t.Context(), 1, nil, torrentRefs([]qbt.Torrent{{Name: "Show.Name.S01.1080p.WEB-DL.DDP5.1.H.264-GRP"}}), previewNeeds(rule), nil)
+	evalCtx, _, err := s.buildEvalContext(t.Context(), 1, nil, torrentRefs([]qbt.Torrent{{Hash: sessionA, Name: "Show.Name.S01.1080p.WEB-DL.DDP5.1.H.264-GRP"}}), previewNeeds(rule), nil)
 	require.NoError(t, err)
-	require.Len(t, evalCtx.SeasonPackSet, 1)
+	status, known := evalCtx.seasonPacks.lookup(sessionA)
+	require.True(t, known)
+	require.Equal(t, SeasonPackStatusPack, status)
+}
+
+func TestSeasonPackStatusChecksAmbiguousNamesBeforeActing(t *testing.T) {
+	const movie = "Copper.Season.2.2008.1080p.AMZN.WEB-DL.DDP5.1.H.264-MOCK.mkv"
+	const season = "Copper.Season.3.2010.1080p.AMZN.WEB-DL.DDP5.1.H.264-MOCK"
+	rule := deleteRule(DeleteModeKeepFiles, &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: SeasonPackStatusPack})
+	runEachFormOn(t, func(t *testing.T) (*Service, int, *stubQbt, *recordingMatcher) {
+		svc, id, stub, matcher := newRecordingStubServiceOf(t, []stubTorrent{
+			{sessionA, movie, "", ""},
+			{sessionB, season, "", ""},
+			{sessionC, "Meadow.S01.1080p.WEB-DL-MOCK", "", ""},
+		}, false)
+		svc.filesReader = staticFilesReader{
+			sessionA: {{Name: movie}, {Name: "Extras/Copper.S02E01.mkv"}, {Name: "Copper.S02E02.srt"}},
+			sessionB: {{Name: "Copper.S03E01.mkv"}, {Name: "Copper.S03E02.mkv"}},
+		}
+		return svc, id, stub, matcher
+	}, rule, deleteOutcome{deleted: []string{sessionB, sessionC}}, func(t *testing.T, _ []ResolveRequest, stub *stubQbt) {
+		require.NotContains(t, stub.writtenHashes()["delete"], sessionA)
+	})
+}
+
+func TestSeasonPackStatusUsesOnlyConfirmedEpisodes(t *testing.T) {
+	const suffix = ".1080p.WEB-DL-MOCK"
+	const ambiguous = "Copper.Season.2.2008" + suffix
+	files := &countingFilesReader{staticFilesReader: staticFilesReader{
+		sessionA: {{Name: "Copper.S02E01.mkv"}, {Name: "Copper.S02E02.mkv"}, {Name: "Samples/Copper.S02E03.mkv"}},
+		sessionB: {{Name: ambiguous + ".mkv"}},
+	}}
+	svc := &Service{releaseParser: releases.NewDefaultParser(), filesReader: files}
+	t.Cleanup(svc.releaseParser.Close)
+	torrents := []qbt.Torrent{
+		{Hash: sessionA, Name: ambiguous},
+		{Hash: sessionB, Name: ambiguous},
+		{Hash: sessionC, Name: "Copper.S02E01E02" + suffix},
+		{Hash: "dddddddddddddddddddddddddddddddddddddddd", Name: "Copper.S02E02E03" + suffix},
+		{Hash: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", Name: "Copper.S02E03" + suffix},
+		{Hash: "ffffffffffffffffffffffffffffffffffffffff", Name: "Copper.S02E01.720p.WEB-DL-MOCK"},
+	}
+	ctx, _, err := svc.buildEvalContext(t.Context(), 1, nil, torrentRefs(torrents), RuleNeeds{SeasonPack: true}, nil)
+	require.NoError(t, err)
+	for i, want := range []string{"pack", "", "packed", "unpacked", "unpacked", "unpacked"} {
+		match, known := evaluateCondition(&RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: want}, torrents[i], ctx, 0)
+		require.True(t, known && match, "%s %s want %q", torrents[i].Hash, torrents[i].Name, want)
+	}
+	require.ElementsMatch(t, []string{sessionA, sessionB}, files.asked)
+}
+
+func TestSeasonPackStatusMissingFilesStayUnknown(t *testing.T) {
+	torrents := []qbt.Torrent{
+		{Hash: sessionA, Name: "Copper Season 2 (2008) 1080p WEB-DL-MOCK"},
+		{Hash: sessionB, Name: "Copper.S02E01.1080p.WEB-DL-MOCK"},
+		{Hash: sessionC, Name: "Copper.S03E01.1080p.WEB-DL-MOCK"},
+	}
+	svc := &Service{releaseParser: releases.NewDefaultParser(), filesReader: staticFilesReader{}}
+	t.Cleanup(svc.releaseParser.Close)
+	ctx, _, err := svc.buildEvalContext(t.Context(), 1, nil, torrentRefs(torrents), RuleNeeds{SeasonPack: true}, nil)
+	require.NoError(t, err)
+	for _, cond := range []*RuleCondition{
+		{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "packed"},
+		{Field: FieldSeasonPackStatus, Operator: OperatorNotEqual, Value: "unpacked"},
+		{Operator: OperatorAnd, Negate: true, Conditions: []*RuleCondition{{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "unpacked"}}},
+	} {
+		for _, torrent := range torrents[:2] {
+			match, known := evaluateCondition(cond, torrent, ctx, 0)
+			require.False(t, known)
+			require.False(t, match)
+		}
+	}
+	require.True(t, EvaluateConditionWithContext(&RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "unpacked"}, torrents[2], ctx, 0))
+}
+
+func TestSeasonPackStatusFullSyncPreservesTagWhileWaitingForFiles(t *testing.T) {
+	const name = "Copper.Season.2.2008.1080p.WEB-DL-MOCK"
+	svc, id, stub := newWriteStubService(t, []stubTorrent{
+		{sessionA, name, "season", ""},
+		{sessionB, name, "season", ""},
+		{sessionC, "Meadow.S01.1080p.WEB-DL-MOCK", "", ""},
+	})
+	svc.filesReader = staticFilesReader{sessionB: {{Name: name + ".mkv"}}}
+	rule := &models.Automation{
+		ID: 1, Name: "tag", TrackerPattern: "*", Enabled: true,
+		Conditions: &models.ActionConditions{Tag: &models.TagAction{
+			Enabled: true, Mode: models.TagModeFull, Tags: []string{"season"},
+			Condition: &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: SeasonPackStatusPack},
+		}},
+	}
+	_, err := svc.applyRulesForInstance(t.Context(), id, true, []*models.Automation{rule}, false)
+	require.NoError(t, err)
+	require.ElementsMatch(t, []string{sessionB, sessionC}, stub.writtenHashes()["tag"])
+}
+
+func TestSeasonPackStatusAnyInstanceUsesPartialFileResults(t *testing.T) {
+	const suffix = ".1080p.WEB-DL-MOCK"
+	remote := []qbittorrent.CrossInstanceTorrentView{
+		seasonPackView("Copper.Season.2.2008" + suffix),
+		seasonPackView("Birch.Season.1.2012" + suffix),
+		seasonPackView("Maple.Season.3.2010" + suffix),
+	}
+	remote[0].Hash = sessionA
+	remote[1].Hash = sessionB
+	remote[2].Hash = sessionC
+	reader := &seasonPackViewsReader{
+		byInstance: map[int][]qbittorrent.CrossInstanceTorrentView{2: remote},
+		fileReads:  make(map[int][]string),
+		staticFilesReader: staticFilesReader{
+			sessionA: {{Name: remote[0].Name + ".mkv"}},
+			sessionB: {{Name: "Birch.S01E01.mkv"}, {Name: "Birch.S01E02.mkv"}},
+		},
+	}
+	svc := &Service{instanceStore: newSeasonPackInstanceStore(t, []bool{true, true}), filesReader: reader, releaseParser: releases.NewDefaultParser()}
+	t.Cleanup(svc.releaseParser.Close)
+	local := torrentRefs([]qbt.Torrent{
+		{Hash: "dddddddddddddddddddddddddddddddddddddddd", Name: "Copper.S02E01" + suffix},
+		{Hash: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", Name: "Birch.S01E01" + suffix},
+		{Hash: "ffffffffffffffffffffffffffffffffffffffff", Name: "Maple.S03E01" + suffix},
+	})
+	same, anyInstance := svc.buildSeasonPackStatuses(t.Context(), 1, local, RuleNeeds{SeasonPack: true, SeasonPackAnyInstance: true})
+	for i, want := range []string{SeasonPackStatusUnpacked, SeasonPackStatusPacked, ""} {
+		localStatus, known := same.lookup(local[i].Hash)
+		require.True(t, known)
+		require.Equal(t, SeasonPackStatusUnpacked, localStatus)
+		status, known := anyInstance.lookup(local[i].Hash)
+		require.Equal(t, want != "", known)
+		require.Equal(t, want, status)
+	}
+	require.Equal(t, map[int][]string{2: {sessionA, sessionB, sessionC}}, reader.fileReads)
 }

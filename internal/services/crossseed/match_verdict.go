@@ -189,6 +189,7 @@ func (m matcher) matchVerdict(source, candidate namedRelease, evidence matchEvid
 	if policy.CatalogFiles {
 		return m.catalogVerdict(source, candidate, evidence)
 	}
+	source, candidate = source.withMovieTitle(candidate.release), candidate.withMovieTitle(source.release)
 	source, candidate, mappedEpisode := applyEpisodeMap(policy.SeasonPack.apply(source), policy.SeasonPack.apply(candidate), evidence.EpisodeMap)
 	verdict := matchVerdict{Class: searchCandidateClassRejected, MappedEpisode: mappedEpisode}
 	sourceSize, candidateSize := evidence.sizes()
