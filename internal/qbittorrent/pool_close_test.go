@@ -124,9 +124,9 @@ func TestRemovingAClientDuringASync(t *testing.T) {
 		go func() { closed <- pool.Close() }()
 		synctest.Wait()
 		select {
-		case <-closed:
+		case err := <-closed:
 			close(r.release)
-			t.Fatal("the pool closed before the removed client's sync finished")
+			t.Fatalf("the pool closed before the removed client's sync finished, returning %v", err)
 		default:
 		}
 		close(r.release)
