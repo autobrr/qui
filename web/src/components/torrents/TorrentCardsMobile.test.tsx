@@ -587,16 +587,20 @@ describe("TorrentCardsMobile Compact card", () => {
   })
 
   it("moves the added time of an unchanged idle torrent on while other torrents update", () => {
-    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] })
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"] })
     vi.setSystemTime(NOW * 1000)
     const idle = makeTorrent({ hash: "a".repeat(40), name: "Foxtrot Release", progress: 1, size: 2 * GIB, downloaded: 2 * GIB, state: "stoppedUP", added_on: ADDED_ON })
     const busy = makeTorrent({ hash: "b".repeat(40), name: "India Release", progress: 0.5, dlspeed: 1024, state: "downloading", added_on: ADDED_ON })
     const view = renderCards([idle, busy])
 
     act(() => { vi.advanceTimersByTime(2 * 60 * 60 * 1000) })
+    virtualizerHook.measure?.mockClear()
     view.showRows([idle, { ...busy, dlspeed: 2048 }])
+    act(() => { vi.advanceTimersByTime(200) })
 
     expect(cardText(view.container, "Foxtrot Release")).toContain("mobileCards.added {\"time\":\"23 hours ago\"}")
+    expect(cardText(view.container, "India Release")).toContain(formatSpeedWithUnit(2048, "bytes"))
+    expect(virtualizerHook.measure).not.toHaveBeenCalled()
   })
 
   it("shows the upload speed on a complete seeding torrent, and no percent and no added time", () => {
@@ -864,19 +868,5 @@ describe("TorrentCardsMobile early mid-scroll page loading", () => {
 
     scrollTo(50, { isScrolling: true, scrollOffset: 100 * 180 + 1 })
     expect(controller.current?.loadedRows).toBe(100)
-  })
-
-  it("does not remeasure the virtualizer on steady-state torrent updates with the same row count", () => {
-    vi.useFakeTimers()
-    const rows = flatRows(3)
-    const view = renderCards(rows)
-    act(() => { vi.advanceTimersByTime(200) })
-    virtualizerHook.measure?.mockClear()
-
-    view.showRows(rows.map((row, idx) => (idx === 0 ? { ...row, upspeed: 2048 } : row)))
-    act(() => { vi.advanceTimersByTime(200) })
-
-    expect(virtualizerHook.measure).not.toHaveBeenCalled()
-    expect(view.container.textContent).toContain(formatSpeedWithUnit(2048, "bytes"))
   })
 })

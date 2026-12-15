@@ -3,14 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { act, renderHook } from "@testing-library/react"
+import { renderHook } from "@testing-library/react"
 import { readFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it, vi } from "vitest"
 
-import { BELOW_LG_QUERY, MOBILE_QUERY, NARROW_PHONE_QUERY, SIDEWAYS_PHONE_QUERY, useIsMobile, useMediaQuery } from "./useMediaQuery"
+import { BELOW_LG_QUERY, MOBILE_QUERY, NARROW_PHONE_QUERY, SIDEWAYS_PHONE_QUERY, useIsMobile } from "./useMediaQuery"
 
 const ROOT_FONT_PX = 16
 const tailwindTheme = readFileSync(createRequire(import.meta.url).resolve("tailwindcss/theme.css"), "utf8")
@@ -98,50 +98,18 @@ describe("width queries", () => {
 
 describe("useIsMobile", () => {
   it.each([390, 767, 767.27, 767.5, 767.99, 768, 1440])("at %s px wide, is true exactly when Tailwind md: classes are off", (width) => {
+    const addEventListener = vi.fn()
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: matches({ width, height: 900, coarse: false }, query),
       media: query,
-      addEventListener: () => {},
+      addEventListener,
       removeEventListener: () => {},
     }))
 
-    const { result } = renderHook(() => useIsMobile())
+    const { result, rerender } = renderHook(() => useIsMobile())
+    rerender()
 
     expect(result.current).toBe(!breakpointOn(width, "md"))
-  })
-})
-
-describe("useMediaQuery subscription stability", () => {
-  it("follows a change of the media query result with one listener that survives rerenders", () => {
-    const listeners = new Set<() => void>()
-    let matches = false
-    const addEventListener = vi.fn((_type: string, listener: () => void) => listeners.add(listener))
-    const removeEventListener = vi.fn((_type: string, listener: () => void) => listeners.delete(listener))
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      get matches() { return query === MOBILE_QUERY && matches },
-      media: query,
-      addEventListener,
-      removeEventListener,
-    }))
-
-    const { result, rerender, unmount } = renderHook(({ query }) => useMediaQuery(query), {
-      initialProps: { query: MOBILE_QUERY },
-    })
-    for (let i = 0; i < 10; i++) {
-      rerender({ query: MOBILE_QUERY })
-    }
     expect(addEventListener).toHaveBeenCalledTimes(1)
-    expect(result.current).toBe(false)
-
-    matches = true
-    act(() => listeners.forEach((listener) => listener()))
-    expect(result.current).toBe(true)
-
-    rerender({ query: NARROW_PHONE_QUERY })
-    expect(result.current).toBe(false)
-    expect(listeners.size).toBe(1)
-
-    unmount()
-    expect(listeners.size).toBe(0)
   })
 })

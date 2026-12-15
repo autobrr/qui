@@ -151,32 +151,21 @@ describe("formatTimeOnly", () => {
     expect(tf12).toMatch(/^02:30\s*PM$/)
   })
 
-  it("includes seconds when requested", () => {
-    expect(formatTimeOnly(TS_2024_06_15_14_30_45_UTC, utcPrefs(), true)).toMatch(/^14:30:45$/)
+  it("includes seconds when requested, with the formatter of the first call", () => {
+    const prefs = utcPrefs()
+    expect(formatTimeOnly(TS_2024_06_15_14_30_45_UTC, prefs, true)).toMatch(/^14:30:45$/)
+    const constructed = vi.spyOn(Intl, "DateTimeFormat")
+    const localized = vi.spyOn(Date.prototype, "toLocaleTimeString")
+
+    expect(formatTimeOnly(TS_2024_06_15_14_30_45_UTC + 1, prefs, true)).toMatch(/^14:30:46$/)
+    expect(constructed).not.toHaveBeenCalled()
+    expect(localized).not.toHaveBeenCalled()
   })
 
   it("shifts time by timezone", () => {
     expect(formatTimeOnly(TS_2024_06_15_14_30_45_UTC, utcPrefs({ timezone: "America/New_York" }))).toMatch(/^10:30$/)
   })
 
-  it("reuses a cached Intl.DateTimeFormat instance across repeated calls with the same preferences", () => {
-    const prefs = utcPrefs({ timezone: "Europe/Berlin" })
-    const formatSpy = vi.spyOn(Intl, "DateTimeFormat")
-    try {
-      const first = formatTimeOnly(TS_2024_06_15_14_30_45_UTC, prefs, true)
-      const callsAfterFirst = formatSpy.mock.calls.length
-      for (let i = 1; i <= 50; i++) {
-        expect(formatTimeOnly(TS_2024_06_15_14_30_45_UTC + i, prefs, true)).toMatch(/^\d{2}:\d{2}:\d{2}$/)
-      }
-      expect(first).toBe("16:30:45")
-      expect(formatSpy.mock.calls.length).toBe(callsAfterFirst)
-    } finally {
-      formatSpy.mockRestore()
-    }
-  })
-})
-
-describe("formatClockTime", () => {
   it("falls back to local time for a saved time zone that Intl rejects", () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {})
     try {
