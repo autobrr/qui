@@ -78,7 +78,7 @@ afterEach(() => {
 
 describe("useTorrentListController callback stability", () => {
   it("keeps reportNearEnd referentially stable across rerenders while using latest window state", async () => {
-    const rows = Array.from({ length: 250 }, (_, index) => makeTorrent({ hash: `hash-${index}` }))
+    const rows = Array.from({ length: 250 }, (_, index) => makeTorrent({ hash: index.toString(16).padStart(40, "0") }))
     const response: TorrentResponse = { torrents: rows, total: 250, hasMore: false }
     mockedApi.getTorrents.mockResolvedValue(response)
 

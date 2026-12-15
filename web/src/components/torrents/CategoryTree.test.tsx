@@ -122,6 +122,7 @@ describe("CategoryTree search", () => {
         </TooltipProvider>
       )
       expect(compareSpy.mock.calls.length).toBe(callsAfterMount)
+      expect(screen.getAllByText(/^Child [AB]$/).map((node) => node.textContent)).toEqual(["Child A", "Child B"])
     } finally {
       compareSpy.mockRestore()
     }
