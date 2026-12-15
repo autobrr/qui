@@ -30,6 +30,9 @@ func TestReadSeasonInMovieTitle(t *testing.T) {
 	require.Equal(t, "Copper Season 2", query.Query)
 	require.Equal(t, 2008, query.Year)
 	require.Nil(t, query.Season)
+	special := svc.matcher().fileReleaseForTorrent("Copper.S00E01/"+name+".mkv", source.release)
+	require.Equal(t, rls.Episode, special.Type)
+	require.Equal(t, 1, special.Episode)
 	reads := svc.readLocalTorrents(t.Context(), 1, slices.Values([]*qbt.Torrent{torrent}))
 	for _, read := range []namedRelease{source, svc.readApplyTarget(name, files, false), reads.read(svc.matcher(), 1, torrent)} {
 		require.Equal(t, "Copper Season 2", read.release.Title)

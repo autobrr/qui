@@ -136,6 +136,17 @@ func cmFile(name string, size int64) qbt.TorrentFiles {
 	return qbt.TorrentFiles{{Name: name, Size: size}}
 }
 
+func TestSeasonPackIndexLeavesOutSpecials(t *testing.T) {
+	svc := testService(t, Parts{})
+	idx := newMatchIndex()
+	for i, name := range []string{"Birch.S00E01.mkv", "Birch.S01E01.mkv"} {
+		view := makeView(fmt.Sprintf("%040x", i+1), name, "", "", 1, qbt.TorrentStateUploading)
+		svc.indexView(idx, &view, false, nil)
+	}
+	require.NotContains(t, idx.episodeFiles, titleSeasonKey{title: "birch", season: 0})
+	require.Len(t, idx.episodeFiles[titleSeasonKey{title: "birch", season: 1}], 1)
+}
+
 func TestBuildCrossMatchSets_SameInstance(t *testing.T) {
 	sameNeeds := CrossMatchNeeds{SameExists: true, SameContent: true}
 

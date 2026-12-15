@@ -39,7 +39,7 @@ func TestResolveSeasonUsesFilesWithoutChangingTheNameCache(t *testing.T) {
 	parser := NewDefaultParser()
 	t.Cleanup(parser.Close)
 	raw := parser.Parse(name)
-	movie := parser.ResolveSeason(raw, []string{name + ".mkv", "Samples/trailer.mkv", "Extras/another.mkv", "poster.jpg", "Copper.S02E01.srt"})
+	movie := parser.ResolveSeason(raw, []string{name + ".mkv", "Copper-Sample.mkv", "Samples/trailer.mkv", "Extras/another.mkv", "poster.jpg", "Copper.S02E01.srt"})
 	require.NotNil(t, movie.Release)
 	require.Equal(t, "Copper Season 2", movie.Release.Title)
 	require.Equal(t, rls.Movie, movie.Release.Type)

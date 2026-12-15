@@ -14,6 +14,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/releases"
 )
@@ -335,7 +336,11 @@ func TestSeasonPackStatusAnyInstanceUsesPartialFileResults(t *testing.T) {
 		{Hash: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", Name: "Birch.S01E01" + suffix},
 		{Hash: "ffffffffffffffffffffffffffffffffffffffff", Name: "Maple.S03E01" + suffix},
 	})
-	same, anyInstance := svc.buildSeasonPackStatuses(t.Context(), 1, local, RuleNeeds{SeasonPack: true, SeasonPackAnyInstance: true})
+	var same, anyInstance seasonStatuses
+	lines := logbudget.Count(t, func() {
+		same, anyInstance = svc.buildSeasonPackStatuses(t.Context(), 1, local, RuleNeeds{SeasonPack: true, SeasonPackAnyInstance: true})
+	})
+	require.Equal(t, 1, lines.Message("automations: some season pack file lists are unavailable"))
 	for i, want := range []string{SeasonPackStatusUnpacked, SeasonPackStatusPacked, ""} {
 		localStatus, known := same.lookup(local[i].Hash)
 		require.True(t, known)
