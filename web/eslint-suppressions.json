@@ -515,22 +515,6 @@
       "count": 1
     }
   },
-  "src/components/problem-reports/ProblemReportDialog.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "qui/button-icon-size": {
-      "count": 2
-    },
-    "shadcn/no-arbitrary-values": {
-      "count": 2
-    }
-  },
-  "src/components/problem-reports/ReportSubject.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    }
-  },
   "src/components/problem-reports/SenderMenu.tsx": {
     "qui/button-icon-size": {
       "count": 4

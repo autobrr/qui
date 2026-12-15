@@ -4,7 +4,7 @@
  */
 
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { ExternalLink, Trash2 } from "lucide-react"
+import { ExternalLink, History, Trash2 } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -47,6 +47,7 @@ export function SentReportsEntry({ reports }: { reports: ListedProblemReport[] |
       className="ml-auto h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
       onClick={() => showProblemReportView("sent")}
     >
+      <History className="size-3.5" />
       {t("problemReports.sentReports.title")}
       {changed > 0 && (
         <>
