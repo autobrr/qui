@@ -202,4 +202,47 @@ describe("LogSettingsPanel", () => {
     expect(await screen.findByText("entry-199")).toBeTruthy()
     expect(parseSpy).toHaveBeenCalledTimes(200)
   })
+
+  it("keeps showing new lines while a background tab pauses animation frames", async () => {
+    vi.stubGlobal("requestAnimationFrame", () => 1)
+    vi.stubGlobal("cancelAnimationFrame", vi.fn())
+    renderPanel()
+    const es = FakeEventSource.instances[0]
+
+    act(() => {
+      for (let i = 0; i < 1500; i++) {
+        es.onmessage?.({ data: JSON.stringify({ level: "info", message: `entry-${i}` }) })
+      }
+    })
+    fireEvent.change(screen.getByRole("textbox", { name: "logs.viewer.searchPlaceholder" }), {
+      target: { value: "entry-999" },
+    })
+
+    expect(await screen.findByText("entry-999")).toBeTruthy()
+  })
+
+  it("keeps the lines that wait for an animation frame when the stream reconnects", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    vi.stubGlobal("requestAnimationFrame", () => 1)
+    vi.stubGlobal("cancelAnimationFrame", vi.fn())
+    try {
+      renderPanel()
+      const es = FakeEventSource.instances[0]
+      act(() => {
+        for (let i = 0; i < 10; i++) {
+          es.onmessage?.({ data: JSON.stringify({ level: "info", message: `entry-${i}` }) })
+        }
+        es.onerror?.()
+      })
+      act(() => { vi.advanceTimersByTime(3000) })
+      expect(FakeEventSource.instances).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+    fireEvent.change(screen.getByRole("textbox", { name: "logs.viewer.searchPlaceholder" }), {
+      target: { value: "entry-9" },
+    })
+
+    expect(await screen.findByText("entry-9")).toBeTruthy()
+  })
 })

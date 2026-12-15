@@ -567,6 +567,16 @@ function LiveLogSection() {
     })
   }, [])
 
+  const flushPendingNow = useCallback(() => {
+    if (flushFrameRef.current !== null) {
+      window.cancelAnimationFrame(flushFrameRef.current)
+      flushFrameRef.current = null
+    }
+    const batch = pendingEntriesRef.current
+    pendingEntriesRef.current = []
+    appendEntries(batch)
+  }, [appendEntries])
+
   const connect = useCallback(() => {
     if (eventSourceRef.current) {
       eventSourceRef.current.close()
@@ -575,7 +585,7 @@ function LiveLogSection() {
       window.clearTimeout(reconnectTimeoutRef.current)
       reconnectTimeoutRef.current = null
     }
-    cancelPendingFlush()
+    flushPendingNow()
 
     const url = api.getLogStreamUrl(1000)
     const es = new EventSource(url, { withCredentials: true })
@@ -601,6 +611,9 @@ function LiveLogSection() {
         flushFrameRef.current = window.requestAnimationFrame(flushPending)
       } else {
         pendingEntriesRef.current.push(parsed)
+        if (pendingEntriesRef.current.length >= LOG_SOFT_CAP) {
+          flushPendingNow()
+        }
       }
     }
 
@@ -609,7 +622,7 @@ function LiveLogSection() {
       es.close()
       reconnectTimeoutRef.current = window.setTimeout(connect, 3000)
     }
-  }, [appendEntries, cancelPendingFlush])
+  }, [appendEntries, flushPendingNow])
 
   useEffect(() => {
     connect()
