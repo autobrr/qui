@@ -122,8 +122,12 @@ func (s *Service) applyNamelessSeasonPack(ctx context.Context, request *CrossSee
 	if err != nil {
 		return err
 	}
-	name := response.TorrentInfo.Name
-	announced := namedRelease{release: s.releaseCache.Parse(name), rawName: name}
+	announced := namedRelease{rawName: response.TorrentInfo.Name, season: response.TorrentInfo.season}
+	if announced.season != nil {
+		announced.release = announced.season.Release
+	} else {
+		announced.release = s.releaseCache.Parse(announced.rawName)
+	}
 	input := newWebhookCheckInput(announced, uint64(response.TorrentInfo.Size), request.FindIndividualEpisodes, settings, instances)
 	pack, err := s.webhookSeasonPackApply(ctx, input, request)
 	if err != nil {

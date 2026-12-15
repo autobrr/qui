@@ -470,6 +470,7 @@ func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossS
 		Success: false,
 		Results: make([]InstanceCrossSeedResult, 0),
 		TorrentInfo: &TorrentInfo{
+			season:     sourceView.season,
 			Name:       meta.Name,
 			Hash:       torrentHash.String(),
 			DiscLayout: isDiscLayout,
