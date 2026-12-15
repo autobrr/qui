@@ -590,48 +590,61 @@ func (g *categoryGroups) addMembers(in runPlanInput, category string, expandedHa
 	if len(g.expand) == 0 {
 		return expandedHashes
 	}
-	expandedSet := make(map[string]struct{})
+	expandedSet := make(map[string]struct{}, len(expandedHashes))
 	for _, h := range expandedHashes {
 		expandedSet[h] = struct{}{}
 	}
 
-	for _, t := range in.torrents {
-		if t.Category == category {
+	keys := slices.Collect(maps.Keys(g.expand))
+	slices.SortFunc(keys, func(a, b groupExpandKey) int {
+		if c := cmp.Compare(a.ruleID, b.ruleID); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.groupID, b.groupID)
+	})
+
+	for _, k := range keys {
+		idx := g.indexes[k]
+		if idx == nil {
 			continue
 		}
-		if _, deleting := in.deletions.byHash[t.Hash]; deleting {
-			continue
-		}
-		if _, exists := expandedSet[t.Hash]; exists {
-			continue
-		}
-		if state, hasState := in.states[t.Hash]; hasState && state.category != nil && *state.category != category {
-			continue
-		}
-		k, ok := g.groupOf(t.Hash)
-		if !ok {
-			continue
-		}
-		expandedHashes = append(expandedHashes, t.Hash)
-		expandedSet[t.Hash] = struct{}{}
-		if _, exists := ruleByHash[t.Hash]; !exists {
-			ruleByHash[t.Hash] = g.rules[k]
+		rule := g.rules[k]
+		for _, gk := range slices.Sorted(maps.Keys(g.expand[k])) {
+			expandedHashes = addCategoryGroupKeyMembers(in, category, rule, idx.hashesByKey[gk], expandedHashes, expandedSet, ruleByHash)
 		}
 	}
 	return expandedHashes
 }
 
-func (g *categoryGroups) groupOf(hash string) (groupExpandKey, bool) {
-	for k, keySet := range g.expand {
-		gk := g.indexes[k].KeyForHash(hash)
-		if gk == "" {
+func addCategoryGroupKeyMembers(in runPlanInput, category string, rule ruleRef, hashes, expandedHashes []string, expandedSet map[string]struct{}, ruleByHash map[string]ruleRef) []string {
+	for _, hash := range hashes {
+		if !categoryGroupMemberEligible(in, category, hash, expandedSet) {
 			continue
 		}
-		if _, ok := keySet[gk]; ok {
-			return k, true
+		expandedHashes = append(expandedHashes, hash)
+		expandedSet[hash] = struct{}{}
+		if _, exists := ruleByHash[hash]; !exists {
+			ruleByHash[hash] = rule
 		}
 	}
-	return groupExpandKey{}, false
+	return expandedHashes
+}
+
+func categoryGroupMemberEligible(in runPlanInput, category, hash string, expandedSet map[string]struct{}) bool {
+	t := in.torrentByHash[hash]
+	if t == nil || t.Category == category {
+		return false
+	}
+	if _, deleting := in.deletions.byHash[hash]; deleting {
+		return false
+	}
+	if _, exists := expandedSet[hash]; exists {
+		return false
+	}
+	if state, hasState := in.states[hash]; hasState && state.category != nil && *state.category != category {
+		return false
+	}
+	return true
 }
 
 type moveExpansion struct {
