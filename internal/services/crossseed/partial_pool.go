@@ -607,10 +607,11 @@ func (s *partialPoolCoordinator) reconcilePartialPoolsScheduled(ctx context.Cont
 			}
 		}
 
-		reviewPending := s.reconcilePartialPoolReviewPauses(ctx, pool, snapshots)
+		checkAllFiles := settings.PooledPartialCompletionEnabled && evidenceComplete && accessComplete
+		filesReady := s.refreshPartialPoolFiles(ctx, pool, snapshots, checkAllFiles)
 		if !settings.PooledPartialCompletionEnabled {
 			pending, disableErr := s.reconcileDisabledPartialPool(ctx, pool, snapshots)
-			pending = pending || reviewPending
+			pending = pending || !filesReady
 			pendingObservation = pendingObservation || pending
 			if disableErr != nil && ctx.Err() == nil {
 				log.Warn().Err(disableErr).Int64("poolID", pool.ID).Msg("Failed to stop disabled partial completion pool")
@@ -632,13 +633,7 @@ func (s *partialPoolCoordinator) reconcilePartialPoolsScheduled(ctx context.Cont
 			continue
 		}
 
-		if !evidenceComplete || !accessComplete {
-			s.pauseUnownedPartialPoolTransfers(ctx, pool, snapshots)
-			keepPoolActive(pool)
-			pendingObservation = pendingObservation || partialPoolRecheckObservationPending(pool)
-			continue
-		}
-		if !s.refreshPartialPoolFiles(ctx, pool, snapshots) {
+		if !checkAllFiles || !filesReady {
 			s.pauseUnownedPartialPoolTransfers(ctx, pool, snapshots)
 			keepPoolActive(pool)
 			pendingObservation = pendingObservation || partialPoolRecheckObservationPending(pool)
@@ -986,23 +981,38 @@ func (s *partialPoolCoordinator) refreshPartialPoolFiles(
 	ctx context.Context,
 	pool *models.CrossSeedPartialPool,
 	snapshots map[int64]*partialPoolMemberSnapshot,
+	checkAllFiles bool,
 ) bool {
 	type memberRequest struct {
 		member *models.CrossSeedPartialPoolMember
 		hash   string
+		reason partialPoolReviewReason
 	}
+	complete := true
 	requestsByInstance := make(map[int][]memberRequest)
 	for _, member := range pool.Members {
 		if member.Status == models.CrossSeedPartialPoolMemberStatusRemoved {
 			continue
 		}
-		snapshot, ok := snapshots[member.ID]
-		if !ok {
+		var reason partialPoolReviewReason
+		if member.Status == models.CrossSeedPartialPoolMemberStatusManual && member.ReviewPausePending {
+			reason = partialPoolReviewReason(strings.TrimSpace(member.LastError))
+		}
+		if !checkAllFiles && reason == "" {
 			continue
 		}
-		if !partialPoolRootsEqual(snapshot.torrent.SavePath, member.RootPath) {
-			if !snapshot.reviewPauseHandled {
-				s.reviewPartialPoolMember(ctx, member, snapshot, partialPoolRootChanged)
+		snapshot := snapshots[member.ID]
+		if snapshot == nil {
+			complete = false
+			continue
+		}
+		if reason == "" && !partialPoolRootsEqual(snapshot.torrent.SavePath, member.RootPath) {
+			reason = partialPoolRootChanged
+		}
+		if reason != "" && reason.action(member, snapshot.torrent, nil) != checkWantedFiles {
+			s.reviewPartialPoolMember(ctx, member, snapshot, reason, nil)
+			if !checkAllFiles && snapshot.stateRetryPending {
+				complete = false
 			}
 			continue
 		}
@@ -1010,7 +1020,7 @@ func (s *partialPoolCoordinator) refreshPartialPoolFiles(
 		if hash == "" {
 			hash = member.TorrentKey
 		}
-		requestsByInstance[member.InstanceID] = append(requestsByInstance[member.InstanceID], memberRequest{member: member, hash: hash})
+		requestsByInstance[member.InstanceID] = append(requestsByInstance[member.InstanceID], memberRequest{member: member, hash: hash, reason: reason})
 	}
 
 	instanceIDs := make([]int, 0, len(requestsByInstance))
@@ -1018,7 +1028,6 @@ func (s *partialPoolCoordinator) refreshPartialPoolFiles(
 		instanceIDs = append(instanceIDs, instanceID)
 	}
 	sort.Ints(instanceIDs)
-	complete := true
 	for _, instanceID := range instanceIDs {
 		if ctx.Err() != nil {
 			return false
@@ -1043,19 +1052,23 @@ func (s *partialPoolCoordinator) refreshPartialPoolFiles(
 					}
 				}
 			}
-			fileByIndex, valid := partialPoolCurrentFiles(request.member, files)
-			if !valid {
-				if len(files) > 0 {
-					snapshot := snapshots[request.member.ID]
-					if !snapshot.reviewPauseHandled {
-						s.reviewPartialPoolMember(ctx, request.member, snapshot, partialPoolFilesChanged)
-					}
-				} else {
+			if len(files) == 0 {
+				complete = false
+				continue
+			}
+			snapshot := snapshots[request.member.ID]
+			if request.reason != "" {
+				s.reviewPartialPoolMember(ctx, request.member, snapshot, request.reason, files)
+				if !checkAllFiles && snapshot.stateRetryPending {
 					complete = false
 				}
 				continue
 			}
-			snapshot := snapshots[request.member.ID]
+			fileByIndex, valid := partialPoolCurrentFiles(request.member, files)
+			if !valid {
+				s.reviewPartialPoolMember(ctx, request.member, snapshot, partialPoolFilesChanged, files)
+				continue
+			}
 			snapshot.files = files
 			snapshot.fileByIndex = fileByIndex
 		}
@@ -2930,7 +2943,7 @@ func (s *partialPoolCoordinator) pausePartialPoolMemberWithoutLocalAccess(ctx co
 	case models.CrossSeedPartialPoolMemberStatusComplete, models.CrossSeedPartialPoolMemberStatusManual, models.CrossSeedPartialPoolMemberStatusRemoved:
 		return false
 	}
-	s.reviewPartialPoolMember(ctx, member, snapshot, partialPoolLocalAccessLost)
+	s.reviewPartialPoolMember(ctx, member, snapshot, partialPoolLocalAccessLost, nil)
 	return true
 }
 

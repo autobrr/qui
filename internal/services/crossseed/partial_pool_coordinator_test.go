@@ -430,7 +430,7 @@ func TestPartialPoolStalledPauseFailureRetriesUntilStopped(t *testing.T) {
 	require.True(t, member.ReviewPausePending)
 
 	syncManager.bulkActionErr = nil
-	service.reconcilePartialPoolReviewPauses(t.Context(), reloaded, snapshots)
+	service.refreshPartialPoolFiles(t.Context(), reloaded, snapshots, false)
 	require.Equal(t, []string{"pause:" + member.TorrentKey, "pause:" + member.TorrentKey}, syncManager.recordedActions())
 	reloaded, err = store.GetPartialPool(t.Context(), pool.ID)
 	require.NoError(t, err)
@@ -438,7 +438,7 @@ func TestPartialPoolStalledPauseFailureRetriesUntilStopped(t *testing.T) {
 	require.True(t, member.ReviewPausePending)
 
 	snapshot.torrent.State = qbt.TorrentStateStoppedDl
-	service.reconcilePartialPoolReviewPauses(t.Context(), reloaded, snapshots)
+	service.refreshPartialPoolFiles(t.Context(), reloaded, snapshots, false)
 	reloaded, err = store.GetPartialPool(t.Context(), pool.ID)
 	require.NoError(t, err)
 	member = reloaded.Members[0]
@@ -2203,7 +2203,7 @@ func TestPartialPoolAdmissionDriftPausesForReview(t *testing.T) {
 			member = pool.Members[0]
 			require.Equal(t, test.status, member.Status, "completion waits for admitted evidence validation")
 			snapshots := map[int64]*partialPoolMemberSnapshot{member.ID: {torrent: torrent}}
-			service.refreshPartialPoolFiles(t.Context(), pool, snapshots)
+			service.refreshPartialPoolFiles(t.Context(), pool, snapshots, true)
 
 			require.Equal(t, test.wantFilesCalls, sync.filesCalls)
 			require.Equal(t, []string{"pause:" + member.TorrentKey}, sync.bulkActions)
@@ -2440,7 +2440,7 @@ func TestPartialPoolManualMemberCompletesAfterEvidenceValidation(t *testing.T) {
 	service := &partialPoolCoordinator{automationStore: store,
 		settings: store.GetSettings, syncManager: sync}
 	snapshots := map[int64]*partialPoolMemberSnapshot{member.ID: {torrent: torrent}}
-	service.refreshPartialPoolFiles(t.Context(), pool, snapshots)
+	service.refreshPartialPoolFiles(t.Context(), pool, snapshots, true)
 	requirePartialPoolReconciled(t, service, time.Now(), pool, snapshots, 0)
 
 	reloaded, err := store.GetPartialPool(t.Context(), pool.ID)

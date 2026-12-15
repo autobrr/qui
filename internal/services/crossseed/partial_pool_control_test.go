@@ -151,6 +151,7 @@ func TestPartialPoolReleasesOnlyTheChangedSeed(t *testing.T) {
 			torrent.State = test.state
 			if test.changePriority {
 				r.client.filesByHash[member.TorrentKey][1].Priority = 0
+				r.client.filesByHash[member.TorrentKey][1].Progress = 0.25
 			} else {
 				torrent.SavePath = filepath.Join(member.RootPath, "moved")
 			}
@@ -267,4 +268,53 @@ func TestPartialPoolPauseLogBudget(t *testing.T) {
 		return lines
 	}
 	logbudget.AssertFlat(t, count(5), count(50))
+}
+
+func TestPartialPoolFreshWantedFilesOverrideCompletedTorrent(t *testing.T) {
+	for _, test := range []struct {
+		name                     string
+		moved, pending, disabled bool
+	}{
+		{name: "changed selection"},
+		{name: "also moved", moved: true},
+		{name: "saved review", pending: true},
+		{name: "saved review with pooling off", pending: true, disabled: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r := newPartialPoolAuditRig(t)
+			reg := partialPoolFilesystemRegistration(r.instance.ID, "source", models.CrossSeedPartialPoolModeHardlink, t.TempDir(),
+				models.CrossSeedPartialPoolMemberStatusComplete, models.CrossSeedPartialPoolFileStatusVerified, nil)
+			reg.Files = append(reg.Files, models.CrossSeedPartialPoolMemberFile{FileIndex: 1, RelativePath: "Synthetic.Release/credits.mkv", SizeBytes: 42})
+			if test.pending {
+				reg.Member.Status = models.CrossSeedPartialPoolMemberStatusManual
+				reg.Member.LastError = string(partialPoolFilesChanged)
+				reg.Member.ReviewPausePending = true
+			}
+			_, member, err := r.store.RegisterPartialPoolMember(t.Context(), reg)
+			require.NoError(t, err)
+			torrent := qbt.Torrent{Hash: member.TorrentKey, SavePath: member.RootPath, State: qbt.TorrentStateStalledUp, Progress: 1}
+			if test.moved {
+				torrent.SavePath = t.TempDir()
+			}
+			r.client.torrents = []qbt.Torrent{torrent}
+			now := member.CreatedAt.Add(time.Hour)
+			r.audit(t, now, !test.disabled)
+			require.Empty(t, r.client.recordedActions())
+			pool, err := r.store.GetPartialPool(t.Context(), member.PoolID)
+			require.NoError(t, err)
+			require.Equal(t, models.CrossSeedPartialPoolStatusActive, pool.Status, "retry while the fresh file list is unavailable")
+
+			r.client.filesByHash[member.TorrentKey] = qbt.TorrentFiles{
+				{Index: 0, Name: reg.Files[0].RelativePath, Size: reg.Files[0].SizeBytes, Priority: 1, Progress: 1},
+				{Index: 1, Name: reg.Files[1].RelativePath, Size: reg.Files[1].SizeBytes, Priority: 1, Progress: 0.25},
+			}
+			r.audit(t, now.Add(partialPoolActiveRecoveryInterval), !test.disabled)
+			require.Equal(t, []string{"pause:" + member.TorrentKey}, r.client.recordedActions())
+			pool, err = r.store.GetPartialPool(t.Context(), member.PoolID)
+			require.NoError(t, err)
+			require.Len(t, pool.Members, 1)
+			require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, pool.Members[0].Status)
+			require.True(t, pool.Members[0].ReviewPausePending)
+		})
+	}
 }

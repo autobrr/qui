@@ -1716,7 +1716,7 @@ func TestPartialPoolPropagationPauseFailureRetriesUntilStopped(t *testing.T) {
 	require.True(t, target.ReviewPausePending)
 
 	sync.bulkActionErr = nil
-	service.reconcilePartialPoolReviewPauses(ctx, pool, snapshots)
+	service.refreshPartialPoolFiles(ctx, pool, snapshots, false)
 	require.Equal(t, []string{"pause:" + fakeHash("target"), "pause:" + fakeHash("target")}, sync.recordedActions())
 	pool, err = store.GetPartialPool(ctx, pool.ID)
 	require.NoError(t, err)
@@ -1724,7 +1724,7 @@ func TestPartialPoolPropagationPauseFailureRetriesUntilStopped(t *testing.T) {
 	require.True(t, target.ReviewPausePending)
 
 	snapshots[target.ID].torrent.State = qbt.TorrentStateStoppedDl
-	service.reconcilePartialPoolReviewPauses(ctx, pool, snapshots)
+	service.refreshPartialPoolFiles(ctx, pool, snapshots, false)
 	pool, err = store.GetPartialPool(ctx, pool.ID)
 	require.NoError(t, err)
 	target = partialPoolMemberByTorrentKey(pool, "target")
