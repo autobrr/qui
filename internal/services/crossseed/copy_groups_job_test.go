@@ -561,6 +561,7 @@ func TestCopyGroupsJob_NoRequestForATorrentWithoutACopy(t *testing.T) {
 func TestCopyGroupsJob_RebuildAtTheLimit(t *testing.T) {
 	pairTest(t, []int{1}, func(t *testing.T, h *cgHarness) {
 		h.firstMap()
+		batches := len(h.batches(1))
 		h.add(1, cgD, "/data/d", cgOld, cgPackFiles())
 		h.sync.mu.Lock()
 		h.sync.batchHang[1] = 1
@@ -568,7 +569,7 @@ func TestCopyGroupsJob_RebuildAtTheLimit(t *testing.T) {
 
 		h.wait(copyGroupsTick)
 		h.wait(localReadFillTimeout - time.Second)
-		require.Len(t, h.batches(1), 3, "no second run during a run")
+		require.Len(t, h.batches(1), batches+1, "no second run during a run")
 		require.Equal(t, 1, h.publishes(), "a rebuild at the limit publishes nothing")
 
 		h.wait(copyGroupsTick + time.Second)
@@ -1044,4 +1045,13 @@ func TestCopyGroupsJob_SlicesReadASharedPathGroupOnce(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, asked, len(fixtures))
+}
+
+func TestCopyGroupsJob_FirstMapReadsFilesOnce(t *testing.T) {
+	pairTest(t, []int{1}, func(t *testing.T, h *cgHarness) {
+		h.firstMap()
+		require.Len(t, h.batches(1), 1, "firstRead links are reused by the initial rebuild")
+		require.Equal(t, 1, h.requested(1, cgA))
+		require.Equal(t, 1, h.requested(1, cgB))
+	})
 }
