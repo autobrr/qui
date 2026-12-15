@@ -77,6 +77,15 @@ func (r *partialPoolAuditRig) coordinator(enabled bool) *partialPoolCoordinator 
 }
 
 func TestPartialPoolChangedSeedPreservesHardlinkRollback(t *testing.T) {
+	t.Run("recheck fails on release", func(t *testing.T) {
+		testChangedSeedRollback(t, false)
+	})
+	t.Run("recheck fails after release", func(t *testing.T) {
+		testChangedSeedRollback(t, true)
+	})
+}
+
+func testChangedSeedRollback(t *testing.T, releaseWhileChecking bool) {
 	r := newPartialPoolAuditRig(t)
 	source := r.add(t, "source", models.CrossSeedPartialPoolModeHardlink)
 	video := source.Files[0]
@@ -95,7 +104,9 @@ func TestPartialPoolChangedSeedPreservesHardlinkRollback(t *testing.T) {
 	require.NoError(t, err)
 	service := r.coordinator(true)
 	service.storePartialPoolCreated(target.Files[0].ID, created)
-	r.client.filesByHash[source.TorrentKey][1].Priority = 0
+	if releaseWhileChecking {
+		r.client.filesByHash[source.TorrentKey][1].Priority = 0
+	}
 	r.client.torrents = append(r.client.torrents, qbt.Torrent{
 		Hash: target.TorrentKey, SavePath: targetRoot, State: qbt.TorrentStateCheckingDl, AmountLeft: video.SizeBytes,
 	})
@@ -106,14 +117,20 @@ func TestPartialPoolChangedSeedPreservesHardlinkRollback(t *testing.T) {
 	require.Empty(t, r.client.recordedActions())
 	pool, err := r.store.GetPartialPool(t.Context(), source.PoolID)
 	require.NoError(t, err)
-	require.Nil(t, partialPoolMemberByTorrentKey(pool, source.TorrentKey))
+	if releaseWhileChecking {
+		require.Nil(t, partialPoolMemberByTorrentKey(pool, source.TorrentKey))
+		r.client.torrents[0].State = qbt.TorrentStateDownloading
+		r.client.torrents[0].AmountLeft = video.SizeBytes
+	} else {
+		require.NotNil(t, partialPoolMemberByTorrentKey(pool, source.TorrentKey))
+		r.client.filesByHash[source.TorrentKey][1].Priority = 0
+	}
 
-	r.client.torrents[0].State = qbt.TorrentStateDownloading
-	r.client.torrents[0].AmountLeft = video.SizeBytes
 	r.client.torrents[1].State = qbt.TorrentStateStoppedDl
 	service.reconcilePartialPoolsScheduled(t.Context(), now.Add(partialPoolActiveRecoveryInterval), partialPoolWake{}, true)
 	pool, err = r.store.GetPartialPool(t.Context(), source.PoolID)
 	require.NoError(t, err)
+	require.Nil(t, partialPoolMemberByTorrentKey(pool, source.TorrentKey))
 	target = partialPoolMemberByTorrentKey(pool, target.TorrentKey)
 	require.NotNil(t, target)
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusMissing, target.Files[0].Status)
