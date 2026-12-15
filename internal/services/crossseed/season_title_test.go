@@ -20,10 +20,13 @@ const seasonTitleName = "Copper.Season.2.2008.1080p.AMZN.WEB-DL.DDP5.1.H.264-MOC
 
 func TestReadSeasonInMovieTitle(t *testing.T) {
 	const name = seasonTitleName
-	torrent := &qbt.Torrent{Hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Name: name}
+	torrent := &qbt.Torrent{Hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Name: name, Progress: 1}
 	files := qbt.TorrentFiles{{Name: name + ".mkv", Size: 1024}, {Name: "sample.mkv", Size: 10}}
 	instance := &models.Instance{ID: 1, Name: "main"}
 	svc := manualMatchTestService(t, instance, []qbt.Torrent{*torrent}, map[string]qbt.TorrentFiles{torrent.Hash: files})
+	analysis, err := svc.AnalyzeTorrentForSearchAsync(t.Context(), instance.ID, mustParseHash(t, torrent.Hash), false)
+	require.NoError(t, err)
+	require.Equal(t, []string{"movie-search"}, analysis.TorrentInfo.RequiredCaps)
 	source, content := svc.readSearchSource(t.Context(), torrent, files)
 	require.Equal(t, "movie", content.ContentType)
 	query := svc.matcher().buildTorznabRequest(torznabRequestInput{torrentName: name, source: source, contentInfo: content}).Req
