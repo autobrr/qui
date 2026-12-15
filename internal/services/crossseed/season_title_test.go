@@ -86,14 +86,25 @@ func TestSeasonTitleManualAndAutomaticMatch(t *testing.T) {
 	const size = 1 << 20
 	held := qbt.Torrent{Hash: readsNamedHash, Name: name, Size: size, TotalSize: size, Progress: 1, SavePath: "/downloads"}
 	files := qbt.TorrentFiles{{Name: name + "/" + name + ".mkv", Size: size}}
-	svc := manualMatchTestService(t, localReadsInstance, []qbt.Torrent{held}, map[string]qbt.TorrentFiles{held.Hash: files})
 	data := createNamedFileTestTorrent(t, name, name+".mkv", size)
 	t.Run("manual", func(t *testing.T) {
+		nfo := qbt.TorrentFile{Name: "info.nfo", Size: 100}
+		withNFO := held
+		withNFO.Size += nfo.Size
+		withNFO.TotalSize = withNFO.Size
+		byHash := map[string]qbt.TorrentFiles{held.Hash: append(files, nfo)}
+		candidates := append(manualShortlistDecoys(byHash, size), withNFO)
+		recorder := &fileRequestRecorder{fakeSyncManager: newFakeSyncManager(localReadsInstance, candidates, byHash)}
+		svc := manualMatchServiceOn(t, localReadsInstance, Parts{Sync: recorder})
 		proposals, err := svc.ManualMatchProposals(t.Context(), 1, data, infohash.Hash{})
 		require.NoError(t, err)
 		require.False(t, proposals.PackMode)
+		require.Len(t, proposals.Proposals, 1)
+		require.Equal(t, held.Hash, proposals.Proposals[0].Hash)
+		require.Len(t, recorder.requests(), manualMatchCoarseLimit)
 	})
 	t.Run("automatic", func(t *testing.T) {
+		svc := manualMatchTestService(t, localReadsInstance, []qbt.Torrent{held}, map[string]qbt.TorrentFiles{held.Hash: files})
 		response, err := svc.CrossSeed(t.Context(), &CrossSeedRequest{TorrentData: base64.StdEncoding.EncodeToString(data), TargetInstanceIDs: []int{1}})
 		require.NoError(t, err)
 		require.True(t, response.Success, "same movie should match, got %+v", response.Results)

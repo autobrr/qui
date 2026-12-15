@@ -132,19 +132,13 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 
 	source := s.readSeason(meta.Name, meta.Files)
 	pack := s.manualPackScope(instance, meta, source)
-	sourceRelease := source.release
-	sourceTitle := ""
-	if sourceRelease != nil {
-		sourceTitle = s.stringNormalizer.Normalize(sourceRelease.Title)
-	}
-
-	shortlist, requestedTorrent := s.manualShortlist(instanceID, views, requested, sourceTotal, sourceTitle)
+	shortlist, requestedTorrent := s.manualShortlist(instanceID, views, requested, sourceTotal, source.release)
 
 	filesByHash := s.batchLoadCandidateFiles(ctx, instanceID, shortlist, qbittorrent.FileListRead{})
 	trackerDomain := ParseTorrentAnnounceDomain(torrentBytes)
 
 	linkMode := instance != nil && (instance.UseReflinks || instance.UseHardlinks)
-	proposals, linkTargets := s.buildManualProposals(shortlist, filesByHash, requested, sourceSizes, sourceTotal, linkMode, sourceRelease, meta.Files, pack.proposalLimit)
+	proposals, linkTargets := s.buildManualProposals(shortlist, filesByHash, requested, sourceSizes, sourceTotal, linkMode, source.release, meta.Files, pack.proposalLimit)
 	proposalsTruncated := len(proposals) > pack.proposalLimit || (pack.packMode && pack.packEpisodeCount > manualMatchCoarseLimit)
 	proposals = trimManualProposals(proposals, pack.proposalLimit, requestedTorrent)
 	if len(linkTargets) > 0 {
@@ -208,7 +202,8 @@ type manualCoarseEntry struct {
 	keep    bool
 }
 
-func (s *Service) manualShortlist(instanceID int, views []qbittorrent.CrossInstanceTorrentView, requested infohash.Hash, sourceTotal int64, sourceTitle string) ([]*qbt.Torrent, *qbt.Torrent) {
+func (s *Service) manualShortlist(instanceID int, views []qbittorrent.CrossInstanceTorrentView, requested infohash.Hash, sourceTotal int64, source *rls.Release) ([]*qbt.Torrent, *qbt.Torrent) {
+	sourceTitle := s.stringNormalizer.Normalize(source.Title)
 	coarse := make([]manualCoarseEntry, 0, manualMatchCoarseLimit)
 	var requestedTorrent *qbt.Torrent
 	for _, view := range views {
@@ -223,7 +218,7 @@ func (s *Service) manualShortlist(instanceID int, views []qbittorrent.CrossInsta
 		if s.sourceGate().check(instanceID, torrent, sourceFilter{}) != sourcePass {
 			continue
 		}
-		coarse = append(coarse, s.manualCoarseEntry(torrent, sourceTotal, sourceTitle))
+		coarse = append(coarse, s.manualCoarseEntry(torrent, sourceTotal, source, sourceTitle))
 	}
 	slices.SortFunc(coarse, func(a, b manualCoarseEntry) int {
 		return cmp.Compare(b.ratio, a.ratio)
@@ -249,16 +244,14 @@ func (s *Service) manualShortlist(instanceID int, views []qbittorrent.CrossInsta
 	return shortlist, requestedTorrent
 }
 
-func (s *Service) manualCoarseEntry(torrent *qbt.Torrent, sourceTotal int64, sourceTitle string) manualCoarseEntry {
+func (s *Service) manualCoarseEntry(torrent *qbt.Torrent, sourceTotal int64, source *rls.Release, sourceTitle string) manualCoarseEntry {
 	entry := manualCoarseEntry{torrent: torrent}
 	if torrent.Size > 0 {
 		entry.ratio = float64(min(torrent.Size, sourceTotal)) / float64(max(torrent.Size, sourceTotal))
 	}
 	if sourceTitle != "" {
-		if release := s.releaseCache.Parse(torrent.Name); release != nil &&
-			s.stringNormalizer.Normalize(release.Title) == sourceTitle {
-			entry.keep = true
-		}
+		candidate := s.matcher().readName(torrent.Name).withMovieTitle(source)
+		entry.keep = s.stringNormalizer.Normalize(candidate.release.Title) == sourceTitle
 	}
 	return entry
 }
