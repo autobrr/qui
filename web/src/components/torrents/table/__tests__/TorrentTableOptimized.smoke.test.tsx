@@ -918,7 +918,7 @@ describe("TorrentTableOptimized while the next page loads", () => {
     const { container } = renderTable()
 
     const status = within(container).getByText(/statusBar\.torrentsLoaded/)
-    expect(status.querySelector("[data-busy-mark]")).not.toBeNull()
+    expect(status.parentElement?.querySelector("[data-busy-mark]")).not.toBeNull()
   })
 })
 

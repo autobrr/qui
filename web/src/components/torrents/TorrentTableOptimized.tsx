@@ -26,11 +26,9 @@ import { useTorrentListNarrowing } from "@/hooks/useTorrentListNarrowing"
 import { useTorrentListController } from "@/hooks/useTorrentListController"
 import { useStreamStatus } from "@/hooks/torrent-table/useStreamStatus"
 import { useBusyTorrentKeys } from "@/hooks/usePendingTorrentEdits"
-import { keepToastsAbove } from "@/lib/toast-clearance"
 import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import { GROUPED_SELECT_COLUMN_WIDTH } from "@/lib/torrent-table/row-display"
 import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
-import { formatBytes, formatBytesOrFallback } from "@/lib/utils"
 import { useTable } from "@tanstack/react-table"
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
@@ -39,14 +37,11 @@ import { toast } from "sonner"
 import { InstancePreferencesDialog } from "../instances/preferences/InstancePreferencesDialog"
 import { torrentTableFeatures, type TorrentRow, type TorrentTableColumnDef } from "./tanstackTableFeatures"
 import { type TableViewMode } from "./TorrentTableColumns"
-import { CopyGroupingNote } from "./CopyGroupingNote"
 import { TorrentListEmptyState } from "./TorrentListEmptyState"
 import { desktopListSort } from "./torrent-list-warm"
 import { type TorrentSortOptionValue } from "./torrentSortOptions"
 
 import { ColumnsMenuHeader } from "@/components/display-profiles/ColumnsMenuHeader"
-import { DisplayProfileChip } from "@/components/display-profiles/DisplayProfileChip"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -71,8 +66,7 @@ import { formatErrorMessage } from "@/lib/format-error-message"
 import { useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { isAllInstancesScope } from "@/lib/instances"
 import { resolveFooterSpeeds } from "@/lib/scoped-speeds"
-import { formatSpeedWithUnit, useSpeedUnits } from "@/lib/speedUnits"
-import { unitLabel } from "@/lib/unit-format"
+import { useSpeedUnits } from "@/lib/speedUnits"
 import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
 import { useTorrentEntryCommands } from "./useTorrentEntryCommands"
 import { cn } from "@/lib/utils"
@@ -87,34 +81,19 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import {
   ArrowUpDown,
-  Ban,
-  BrickWallFire,
   ChevronDown,
   ChevronUp,
   Columns3,
   Maximize2,
   Minimize2,
-  EthernetPort,
-  Eye,
-  EyeOff,
-  Globe,
-  HardDrive,
-  LayoutGrid,
-  Loader2,
-  Rabbit,
-  RefreshCcw,
-  Rows3,
-  Table as TableIcon,
-  Turtle,
   X
 } from "lucide-react"
 import { AddTorrentDialog, type AddTorrentDropPayload } from "./AddTorrentDialog"
 import { SelectAllHotkey } from "./SelectAllHotkey"
 import { TorrentDropZone } from "./TorrentDropZone"
-import { BusyMark } from "./table/BusyMark"
-import { LoadingTorrents } from "./table/LoadingTorrents"
 import { TableColumnHeader } from "./table/TableColumnHeader"
 import { TorrentTableSkeleton } from "./table/TorrentTableSkeleton"
+import { TorrentTableStatusBar } from "./table/TorrentTableStatusBar"
 import { ColumnOrderMenu } from "./ColumnOrderMenu"
 import { usePersistedStretchMode } from "@/hooks/usePersistedStretchMode"
 import { useElementFitsWidth } from "@/hooks/useElementFitsWidth"
@@ -148,44 +127,6 @@ function toTableViewMode(mode: ViewMode): TableViewMode {
   if (mode === "dense" || mode === "compact") return mode
   return "normal"
 }
-
-interface ExternalIPAddressProps {
-  address?: string | null
-  incognitoMode: boolean
-  label: string
-}
-
-const ExternalIPAddress = memo(
-  ({ address, incognitoMode, label }: ExternalIPAddressProps) => {
-    const { t } = useTranslation("torrents")
-
-    if (!address) return null
-
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Badge
-            variant="outline"
-            className="gap-1 px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground"
-            aria-label={`${t("statusBar.external")} ${label}`}
-          >
-            <EthernetPort className="h-3.5 w-3.5 text-muted-foreground" />
-            <span>{label}</span>
-          </Badge>
-        </TooltipTrigger>
-        <TooltipContent>
-          <p className="font-mono text-xs">
-            <span {...(incognitoMode && { style: { filter: "blur(4px)" } })}>{address}</span>
-          </p>
-        </TooltipContent>
-      </Tooltip>
-    )
-  },
-  (prev, next) =>
-    prev.address === next.address &&
-    prev.incognitoMode === next.incognitoMode &&
-    prev.label === next.label
-)
 
 interface TorrentTableOptimizedProps {
   instanceId: number
@@ -254,7 +195,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   const instance = useMemo(() => instances?.find(i => i.id === instanceId), [instances, instanceId])
   useEffect(() => recordColumnSetupInstance(instanceId), [instanceId])
 
-  const { viewMode: desktopViewMode, cycleViewMode } = usePersistedCompactViewState("desktop")
+  const { viewMode: desktopViewMode, setViewMode: setDesktopViewMode, cycleViewMode } = usePersistedCompactViewState("desktop")
 
   const showRowGutter = useSpreadsheetDisguise() && desktopViewMode !== "compact"
 
@@ -345,22 +286,6 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     streamMeta,
     hasRows: hasTorrentRows,
   })
-
-  const streamToneStyles = useMemo(() => {
-    switch (streamStatus.tone) {
-      case "success":
-        return { dotClass: "bg-success shadow-[0_0_0_2px] shadow-success/25", textClass: "text-success" }
-      case "error":
-        return { dotClass: "bg-destructive shadow-[0_0_0_2px] shadow-destructive/20", textClass: "text-destructive" }
-      case "warning":
-        return { dotClass: "bg-warning shadow-[0_0_0_2px] shadow-warning/25", textClass: "text-warning" }
-      default:
-        return { dotClass: "bg-muted-foreground/60", textClass: "text-muted-foreground" }
-    }
-  }, [streamStatus.tone])
-  const hasStreamStatusLabel = streamStatus.label.length > 0
-  const hasStreamStatusDetails =
-    hasStreamStatusLabel || Boolean(streamStatus.message) || Boolean(streamStatus.secondary)
 
   const supportsTrackerHealth = resolveTrackerHealthSupport({
     isUnifiedView: isAllInstancesView,
@@ -546,8 +471,6 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   const hasAltSpeedStatus = typeof serverAltSpeedEnabled === "boolean"
   const isAltSpeedKnown = altSpeedOverride !== null || hasAltSpeedStatus
   const altSpeedEnabled = altSpeedOverride ?? serverAltSpeedEnabled ?? false
-  const AltSpeedIcon = altSpeedEnabled ? Turtle : Rabbit
-  const altSpeedIconClass = isAltSpeedKnown ? altSpeedEnabled ? "text-destructive" : "text-success" : "text-muted-foreground"
 
   useEffect(() => {
     setAltSpeedOverride(null)
@@ -590,20 +513,12 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     }
   }, [altSpeedOverride, serverAltSpeedEnabled, toggleAltSpeedLimits, isTogglingAltSpeed])
 
-  const altSpeedTooltip = isAltSpeedKnown ? altSpeedEnabled ? t("statusBar.altSpeedOn") : t("statusBar.altSpeedOff") : t("statusBar.altSpeedUnknown")
-  const altSpeedAriaLabel = isAltSpeedKnown ? altSpeedEnabled ? t("statusBar.disableAltSpeed") : t("statusBar.enableAltSpeed") : t("statusBar.altSpeedUnknown")
-
-  const rawConnectionStatus = effectiveServerState?.connection_status ?? ""
-  const normalizedConnectionStatus = rawConnectionStatus ? rawConnectionStatus.trim().toLowerCase() : ""
-  const formattedConnectionStatus = normalizedConnectionStatus ? normalizedConnectionStatus.replace(/_/g, " ") : ""
-  const connectionStatusDisplay = formattedConnectionStatus ? formattedConnectionStatus.replace(/\b\w/g, (char: string) => char.toUpperCase()) : ""
-  const hasConnectionStatus = Boolean(formattedConnectionStatus)
-  const isConnectable = normalizedConnectionStatus === "connected"
-  const isFirewalled = normalizedConnectionStatus === "firewalled"
-  const ConnectionStatusIcon = isConnectable ? Globe : isFirewalled ? BrickWallFire : hasConnectionStatus ? Ban : Globe
-  const connectionStatusTooltip = hasConnectionStatus ? `${isConnectable ? t("statusBar.connectionConnectable") : connectionStatusDisplay}${listenPort ? `. ${t("statusBar.connectionPort", { port: listenPort })}` : ""}` : t("statusBar.connectionUnknown")
-  const connectionStatusIconClass = hasConnectionStatus ? isConnectable ? "text-success" : isFirewalled ? "text-warning" : "text-destructive" : "text-muted-foreground"
-  const connectionStatusAriaLabel = hasConnectionStatus ? t("statusBar.connectionAriaLabel", { status: connectionStatusDisplay || formattedConnectionStatus }) : t("statusBar.connectionAriaLabelUnknown")
+  const handleOpenReannounceSettings = useCallback(() => {
+    void navigate({
+      to: "/automations",
+      search: { tab: "reannounce" },
+    })
+  }, [navigate])
 
   const listFacts = useMemo<ListFacts>(() => ({
     verifySingle,
@@ -1110,249 +1025,44 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
 
           {(() => {
             const statusBarContent = (
-              <div ref={keepToastsAbove} className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 border-t flex-shrink-0 select-none">
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                  {hasStreamStatusDetails ? (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <div
-                          className="flex items-center gap-1.5 cursor-default text-[11px]"
-                          role={streamStatus.dotOnly ? "img" : undefined}
-                          aria-label={streamStatus.dotOnly ? streamStatus.label : undefined}
-                        >
-                          <span
-                            className={cn(
-                              "h-1.5 w-1.5 rounded-full transition",
-                              streamToneStyles.dotClass,
-                              streamStatus.animate && "animate-pulse"
-                            )}
-                          />
-                          {hasStreamStatusLabel && !streamStatus.dotOnly && (
-                            <span className={cn("opacity-80", streamToneStyles.textClass)}>{streamStatus.label}</span>
-                          )}
-                          {streamStatus.dataAge && <span className="opacity-70">· {streamStatus.dataAge}</span>}
-                        </div>
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-xs text-xs">
-                        <div className="space-y-1">
-                          {hasStreamStatusLabel && <p className="font-medium">{streamStatus.label}</p>}
-                          {streamStatus.message && <p>{streamStatus.message}</p>}
-                          {streamStatus.secondary && <p className="text-muted-foreground">{streamStatus.secondary}</p>}
-                        </div>
-                      </TooltipContent>
-                    </Tooltip>
-                  ) : (
-                    <div className="flex items-center cursor-default text-[11px]">
-                      <span
-                        className={cn(
-                          "h-1.5 w-1.5 rounded-full transition",
-                          streamToneStyles.dotClass,
-                          streamStatus.animate && "animate-pulse"
-                        )}
-                      />
-                    </div>
-                  )}
-                  <div>
-                    {effectiveSelectionCount > 0 ? (
-                      <>
-                        <span>
-                          {isAllSelected && excludedFromSelectAll.size === 0 ? t("statusBar.allSelected") : t("statusBar.selected", { count: effectiveSelectionCount })}
-                          {selectedTotalSize > 0 && <> • {selectedFormattedSize}</>}
-                        </span>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="hidden sm:inline-block ml-2 text-xs opacity-70 cursor-help">
-                              {t("statusBar.selectionShortcuts")}
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <div className="text-xs">
-                              <div>{t("statusBar.shiftClick")}</div>
-                              <div>{t("statusBar.ctrlClick", { modifier: isMac ? "Cmd" : "Ctrl" })}</div>
-                            </div>
-                          </TooltipContent>
-                        </Tooltip>
-                      </>
-                    ) : (
-                      <>
-                        {isLoading && !isCachedData && !isStaleData && torrents.length === 0 ? (
-                          <LoadingTorrents spinner />
-                        ) : totalCount === 0 ? (
-                          emptyStateMessage
-                        ) : (
-                          <>
-                            {hasLoadedAll ? t("statusBar.torrentCount", { count: torrents.length }) : t("statusBar.torrentsLoaded", { loaded: torrents.length, total: totalCount })}
-                            {hasLoadedAll && safeLoadedRows < rows.length && ` ${t("statusBar.scrollForMore")}`}
-                            {(showsPreviousScope || isLoadingMore) && <BusyMark className="ml-1.5 align-middle" />}
-                            {isLoadingMore && <span className="sr-only">{t("statusBar.loadingMore")}</span>}
-                          </>
-                        )}
-                      </>
-                    )}
-                  </div>
-                  {copyGroupsReady === false && (
-                    <CopyGroupingNote className="flex" dim />
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
-                  <div className="flex items-center gap-2 pr-2 border-r last:border-r-0 last:pr-0">
-                    <ChevronDown className="h-3 w-3 text-muted-foreground"/>
-                    <span className="font-medium">{formatSpeedWithUnit(footerSpeeds.downloadSpeed, speedUnit)}</span>
-                    <span className="font-medium">({formatBytes(footerSpeeds.downloadData)})</span>
-                    <ChevronUp className="h-3 w-3 text-muted-foreground"/>
-                    <span className="font-medium">{formatSpeedWithUnit(footerSpeeds.uploadSpeed, speedUnit)}</span>
-                    <span className="font-medium">({formatBytes(footerSpeeds.uploadData)})</span>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSpeedUnit(speedUnit === "bytes" ? "bits" : "bytes")}
-                          className="h-6 px-2 text-xs text-muted-foreground hover:text-accent-foreground"
-                        >
-                          <ArrowUpDown className="h-3 w-3" />
-                          <span>{speedUnit === "bytes" ? unitLabel("MiB", true) : unitLabel("Mb", true)}</span>
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        {speedUnit === "bytes" ? t("statusBar.switchToBits") : t("statusBar.switchToBytes")}
-                      </TooltipContent>
-                    </Tooltip>
-                    {!isAllInstancesView && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => void handleToggleAltSpeedLimits()}
-                            disabled={isTogglingAltSpeed}
-                            aria-pressed={isAltSpeedKnown ? altSpeedEnabled : undefined}
-                            aria-label={altSpeedAriaLabel}
-                            className={cn(
-                              "h-6 w-6 text-muted-foreground hover:text-accent-foreground",
-                              "disabled:opacity-60 disabled:cursor-not-allowed"
-                            )}
-                          >
-                            {isTogglingAltSpeed ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                              <AltSpeedIcon className={cn("h-3 w-3", altSpeedIconClass)} />
-                            )}
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>{altSpeedTooltip}</TooltipContent>
-                      </Tooltip>
-                    )}
-                    {instance?.reannounceSettings?.enabled && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={(e) => {
-                              e.preventDefault()
-                              e.stopPropagation()
-                              void navigate({
-                                to: "/automations",
-                                search: { tab: "reannounce" },
-                              })
-                            }}
-                            className="h-6 w-6 text-muted-foreground hover:text-accent-foreground"
-                          >
-                            <RefreshCcw className="h-4 w-4 text-success" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>{t("statusBar.reannounceEnabled")}</TooltipContent>
-                      </Tooltip>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 pr-2 border-r last:border-r-0 last:pr-0">
-                    <DisplayProfileChip />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={cycleViewMode}
-                      className={cn(
-                        "h-6 px-2 text-xs hover:text-accent-foreground",
-                        "text-muted-foreground"
-                      )}
-                    >
-                      {desktopViewMode === "normal" ? (
-                        <TableIcon className="h-3 w-3" />
-                      ) : desktopViewMode === "dense" ? (
-                        <Rows3 className="h-3 w-3" />
-                      ) : (
-                        <LayoutGrid className="h-3 w-3" />
-                      )}
-                      <span className="hidden sm:inline">
-                        {desktopViewMode === "normal" ? t("statusBar.viewModes.table") : desktopViewMode === "dense" ? t("statusBar.viewModes.dense") : t("statusBar.viewModes.stacked")}
-                      </span>
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setIncognitoMode(!incognitoMode)}
-                      className={cn(
-                        "h-6 px-2 text-xs hover:text-accent-foreground",
-                        incognitoMode ? "text-foreground" : "text-muted-foreground"
-                      )}
-                    >
-                      {incognitoMode ? (
-                        <EyeOff className="h-3 w-3" />
-                      ) : (
-                        <Eye className="h-3 w-3" />
-                      )}
-                      <span className="hidden sm:inline">
-                        {incognitoMode ? t("statusBar.incognitoOn") : t("statusBar.incognitoOff")}
-                      </span>
-                    </Button>
-                  </div>
-                  {effectiveServerState?.free_space_on_disk !== undefined && (
-                    <div className="flex items-center gap-2 pr-2 border-r last:border-r-0 last:pr-0">
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span className="flex items-center h-6 px-2 text-xs text-muted-foreground">
-                            <HardDrive  aria-hidden="true" className="h-3 w-3 mr-1"/>
-                            <span className="ml-auto font-medium truncate">{formatBytesOrFallback(effectiveServerState.free_space_on_disk, t("common:status.unknown"))}</span>
-                          </span>
-                        </TooltipTrigger>
-                        <TooltipContent>{t("statusBar.freeSpace")}</TooltipContent>
-                      </Tooltip>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-2">
-                    <ExternalIPAddress
-                      address={effectiveServerState?.last_external_address_v4}
-                      incognitoMode={incognitoMode}
-                      label="IPv4"
-                    />
-                    <ExternalIPAddress
-                      address={effectiveServerState?.last_external_address_v6}
-                      incognitoMode={incognitoMode}
-                      label="IPv6"
-                    />
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <span
-                          tabIndex={0}
-                          aria-label={connectionStatusAriaLabel}
-                          className={cn(
-                            "inline-flex h-6 w-6 items-center justify-center rounded-md border border-transparent",
-                            "text-muted-foreground",
-                            connectionStatusIconClass
-                          )}
-                        >
-                          <ConnectionStatusIcon className="h-3 w-3" aria-hidden="true"/>
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-[220px]">
-                        <p>{connectionStatusTooltip}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </div>
-                </div>
-              </div>
+              <TorrentTableStatusBar
+                streamStatus={streamStatus}
+                effectiveSelectionCount={effectiveSelectionCount}
+                isAllSelected={isAllSelected}
+                excludedCount={excludedFromSelectAll.size}
+                selectedTotalSize={selectedTotalSize}
+                selectedFormattedSize={selectedFormattedSize}
+                isMac={isMac}
+                isLoading={isLoading}
+                isCachedData={isCachedData}
+                isStaleData={isStaleData}
+                loadedCount={torrents.length}
+                totalCount={totalCount}
+                hasLoadedAll={hasLoadedAll}
+                safeLoadedRows={safeLoadedRows}
+                rowCount={rows.length}
+                emptyStateMessage={emptyStateMessage}
+                showsPreviousScope={showsPreviousScope}
+                isLoadingMore={isLoadingMore}
+                copyGroupsReady={copyGroupsReady}
+                footerSpeeds={footerSpeeds}
+                speedUnit={speedUnit}
+                onSpeedUnitChange={setSpeedUnit}
+                isAllInstancesView={isAllInstancesView}
+                isAltSpeedKnown={isAltSpeedKnown}
+                altSpeedEnabled={altSpeedEnabled}
+                isTogglingAltSpeed={isTogglingAltSpeed}
+                onToggleAltSpeedLimits={() => void handleToggleAltSpeedLimits()}
+                reannounceEnabled={Boolean(instance?.reannounceSettings?.enabled)}
+                onOpenReannounceSettings={handleOpenReannounceSettings}
+                desktopViewMode={desktopViewMode}
+                onCycleViewMode={cycleViewMode}
+                onSelectViewMode={setDesktopViewMode}
+                incognitoMode={incognitoMode}
+                onIncognitoModeChange={setIncognitoMode}
+                effectiveServerState={effectiveServerState}
+                listenPort={listenPort}
+              />
             )
             return statusBarContainer ? createPortal(statusBarContent, statusBarContainer) : statusBarContent
           })()}
