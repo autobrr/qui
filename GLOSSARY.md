@@ -337,7 +337,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Reach**: How an MCP client gets to an Operation: Named tool, General, Destructive, or Off limits.
 - **Named tool**: An MCP tool that does one job, such as `search_torrents`. _Avoid_: dedicated tool.
 - **Operation tool**: One of the six MCP tools that find and run the Operations of the catalog. _Avoid_: generic tool.
-- **Hash stand-in**: What an MCP client gets in place of an Infohash: `qui-` and 48 or 68 letters. A tool takes it back as the hash only where a torrent hash goes: in `hash` or `hashes`, and as the search text of a torrent filter. It holds for one API key until qui restarts. _Avoid_: fake hash, session ID, torrent ID (that is a tracker's numeric ID for a torrent).
+- **Hash stand-in**: What an MCP client gets in place of an Infohash: `qui-` and 48 or 68 letters. A tool takes it back in hash fields, in `guid`, as the search text of a torrent filter or as a torrent group in Transfer history. It holds for one API key until qui restarts. _Avoid_: fake hash, session ID, torrent ID (that is a tracker's numeric ID for a torrent).
 - **Cut link**: A link in an answer to an MCP client that qui cut after its host and ended with `/...`. No tool takes it back. _Avoid_: redacted link, masked link.
 - **Guess**: A filter, a sort or an Automation rule that reads an Infohash, a torrent comment, a magnet link or the path of a tracker link. qui refuses a Guess from an MCP client, because what it matches gives the hidden value away. A search for a whole hash is no Guess. _Avoid_: probe, oracle, side channel.
 

@@ -18,6 +18,7 @@ The same step reads the arguments of each tool call before the tool does. It tur
 
 - The value of a name that ends in `hash` or `hashes`, or that is `guid`, and each item of a list under such a name.
 - The search text of a torrent filter, where the Hash stand-in is a whole word.
+- The whole `group` value of a Transfer history read when `groupBy=torrent` and `groupOf` is empty or `torrent`. With `groupOf=category`, for example, `group` names a category.
 
 The first version turned a Hash stand-in back in every argument. A client then had the Infohash as a text that it could cut: `"<stand-in>"[0:20]` in an Expression filter, a tag, a category or a path template gave a part of the hash back, in a form that the exit does not see as a hash. The text filter of `read_logs` keeps the Hash stand-in as it is, because it matches a line as the client gets it.
 
@@ -34,7 +35,7 @@ The step hides by the form of a value, not by its type or its route. A new route
 
 ## A reader with no Audience tests no guess
 
-To hide an answer is not enough. A filter, a sort or a rule that reads a hidden value gives it away in what it matches: `Hash startsWith "a"` picks the torrents whose hash starts with `a`, one preview of a rule with score rules gave about 52 bits of each hash, and `{{.Hash}}` in a move path gave the whole hash in the result of one Dry run. So a reader with no Audience, which is an MCP client (ADR 0112), picks a torrent by a whole hash, in a hash field or as the search text, and no filter, sort or rule of that reader reads a hidden value:
+To hide an answer is not enough. A filter, a sort or a rule that reads a hidden value gives it away in what it matches: `Hash startsWith "a"` picks the torrents whose hash starts with `a`, one preview of a rule with score rules gave about 52 bits of each hash, and `{{.Hash}}` in a move path gave the whole hash in the result of one Dry run. So a reader with no Audience, which is an MCP client (ADR 0112), picks a torrent by a whole hash, in a hash field, as the search text or as a torrent group in Transfer history, and no filter, sort or rule of that reader reads a hidden value:
 
 - **Search box.** A word matches a hash only when it is the whole hash. A search text that holds a hash and anything else finds nothing: the text is also a glob, and `x[<hash>]` would match a name by the digits of the hash.
 - **Expression filter.** qui refuses a filter that reads `Hash`, `InfohashV1`, `InfohashV2`, `Comment`, `MagnetURI` or `$env`. The torrent that an accepted filter reads has these fields empty, so a way to read a field that the check does not know gives nothing.

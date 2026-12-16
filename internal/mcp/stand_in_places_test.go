@@ -29,6 +29,7 @@ func argumentsAtTheTool(t *testing.T, s standIns, tool, arguments string) (strin
 func TestAStandInTurnsBackOnlyWhereAToolTakesAHash(t *testing.T) {
 	s := testStandIns(1)
 	v1, v2 := standInOf(t, s, testHashV1), standInOf(t, s, testHashV2)
+	history := `{"operation":"GET /instances/{instanceID}/transfer-history","query":`
 	text := func(value string) string {
 		quoted, err := jsontext.AppendQuote(nil, value)
 		require.NoError(t, err)
@@ -43,6 +44,9 @@ func TestAStandInTurnsBackOnlyWhereAToolTakesAHash(t *testing.T) {
 			`{"path":{"hash":"` + v1 + `"},"query":{"hashes":"` + v1 + `|` + v2 + `","excludeHashes":"` + v1 + `, ` + v2 + `"},"body":{"infoHash":"` + v1 + `","target_hashes":["` + v2 + `"],"selections":[{"guid":"` + v2 + `"}]}}`,
 			`{"path":{"hash":"` + testHashV1 + `"},"query":{"hashes":"` + testHashV1 + `|` + testHashV2 + `","excludeHashes":"` + testHashV1 + `, ` + testHashV2 + `"},"body":{"infoHash":"` + testHashV1 + `","target_hashes":["` + testHashV2 + `"],"selections":[{"guid":"` + testHashV2 + `"}]}}`,
 		},
+		{"a torrent group in transfer history", "read_operation",
+			history + `{"groupBy":"torrent","groupOf":"torrent","group":"` + v1 + `"}}`,
+			history + `{"groupBy":"torrent","groupOf":"torrent","group":"` + testHashV1 + `"}}`},
 		{"the text of a log search stays the stand-in", readLogsName, `{"text":"` + v1 + `"}`, `{"text":"` + v1 + `"}`},
 		{"the prefix in other text passes", "search_operations", `{"words":"qui-rig and qui-"}`, `{"words":"qui-rig and qui-"}`},
 	} {
@@ -56,6 +60,10 @@ func TestAStandInTurnsBackOnlyWhereAToolTakesAHash(t *testing.T) {
 	for _, tc := range []struct {
 		name, tool, arguments, refusal string
 	}{
+		{"a category in transfer history", "read_operation", history + `{"groupBy":"category","group":"` + v1 + `"}}`, "takes no torrent hash"},
+		{"torrents within a category", "read_operation", history + `{"groupBy":"torrent","groupOf":"category","group":"` + v1 + `"}}`, "takes no torrent hash"},
+		{"a group on another read", "read_operation", `{"operation":"GET /instances/{instanceID}/transfer-history/library","query":{"groupBy":"torrent","group":"` + v1 + `"}}`, "takes no torrent hash"},
+		{"two torrents in one group", "read_operation", history + `{"groupBy":"torrent","group":"` + v1 + `,` + v2 + `"}}`, "takes no torrent hash"},
 		{"a stand-in from before a restart", "get_torrent", `{"hash":"` + standInOf(t, standInSecret("another run of qui").forKey(&models.APIKey{ID: 1}), testHashV1) + `"}`, "search for the torrent again"},
 		{"a cut link before a comma", readLogsName, `{"text":"https://tracker.example.invalid/..., please"}`, "is a link that qui cut"},
 		{"two stand-ins with nothing between them", "get_torrent", `{"hash":"` + v1 + v1 + `"}`, "joined to it"},

@@ -5,9 +5,12 @@ package mcp
 
 import (
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"slices"
 	"strings"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type standInPlace int
@@ -70,20 +73,37 @@ func takesStandIn(name string) bool {
 	return name == resultGUIDName || slices.ContainsFunc(hashSuffixes, func(suffix string) bool { return strings.HasSuffix(name, suffix) })
 }
 
-func (s standIns) restoreArgument(tool string, at *jsontext.Decoder, text string) (string, error) {
+func selectsTorrentHistory(arguments []byte) bool {
+	var in operationInput
+	if json.Unmarshal(arguments, &in) != nil || in.Query["groupBy"] != "torrent" {
+		return false
+	}
+	if groupOf := in.Query["groupOf"]; groupOf != "" && groupOf != "torrent" {
+		return false
+	}
+	op, err := operationCatalog().find(in.Operation)
+	return err == nil && op.key() == "GET /instances/{instanceID}/transfer-history"
+}
+
+func (s standIns) restoreArgument(call *sdk.CallToolParamsRaw, at *jsontext.Decoder, text string) (string, error) {
 	if link, cut := firstCutLink(text); cut {
 		return "", fmt.Errorf("%s is a link that qui cut: qui gives an MCP client no link past its host, and no tool takes a cut link back, so do this in qui", link)
 	}
 	if !strings.Contains(text, standInPrefix) {
 		return text, nil
 	}
-	place, pointer := standInPlaceOf(tool, at)
+	place, pointer := standInPlaceOf(call.Name, at)
 	switch place {
 	case standInItems:
 		return s.restoreItems(text)
 	case standInAsText:
 		return text, nil
 	case noStandInPlace:
+	}
+	if call.Name == "read_operation" && pointer == "/query/group" && selectsTorrentHistory(call.Arguments) {
+		if hash, ok := s.hashOf(text); ok {
+			return hash, nil
+		}
 	}
 	standIn, err := s.standInIn(text)
 	_, isLink := nextLink(text, 0)
@@ -93,8 +113,7 @@ func (s standIns) restoreArgument(tool string, at *jsontext.Decoder, text string
 	case isLink || strings.Contains(strings.ToLower(text), magnetScheme+":"):
 		return "", fmt.Errorf("the argument %s is a link with a torrent hash of qui in it: a link takes the hash out of qui, so no tool takes it, and the user does this in qui", pointer)
 	}
-	return "", fmt.Errorf("the argument %s holds %s, a torrent hash of qui, and that argument takes no torrent hash; "+
-		"a tool takes one in hash or hashes and as the text of a torrent filter", pointer, standIn)
+	return "", fmt.Errorf("the argument %s holds %s, a torrent hash of qui, and that argument takes no torrent hash", pointer, standIn)
 }
 
 func (s standIns) hashOf(item string) (string, bool) {

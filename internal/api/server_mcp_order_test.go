@@ -92,10 +92,15 @@ func TestMCPTransferHistoryLimitKeepsNoTorrentByItsPlaceInTheHashOrder(t *testin
 	require.Len(t, forTheUser.Rows, 1)
 	require.Equal(t, inHashOrder[0], forTheUser.Rows[0].Group, "the user's list keeps the torrent with the lowest hash")
 
-	forTheClient := structured[struct {
+	type history struct {
 		Answer rows `json:"answer"`
-	}](t, callTool(t, session, "read_operation",
+	}
+	forTheClient := structured[history](t, callTool(t, session, "read_operation",
 		`{"operation":"GET /instances/{instanceID}/transfer-history","path":{"instanceID":1},"query":{"groupBy":"torrent","bucket":"total","limit":"1"}}`)).Answer
 	require.Len(t, forTheClient.Rows, 1)
 	require.Equal(t, standInFor(t, session, slices.MinFunc(inHashOrder, infohash.CompareHidden)), forTheClient.Rows[0].Group)
+
+	selected := structured[history](t, callTool(t, session, "read_operation",
+		`{"operation":"GET /instances/{instanceID}/transfer-history","path":{"instanceID":1},"query":{"group":"`+forTheClient.Rows[0].Group+`","groupBy":"torrent","bucket":"total"}}`)).Answer
+	require.Equal(t, forTheClient, selected)
 }

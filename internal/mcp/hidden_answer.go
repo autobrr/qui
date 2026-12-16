@@ -32,7 +32,7 @@ func (s standIns) middleware() sdk.Middleware {
 			}
 			if len(call.Params.Arguments) > 0 {
 				arguments, err := rewriteStrings(call.Params.Arguments, false, func(at *jsontext.Decoder, text string) (string, error) {
-					return s.restoreArgument(call.Params.Name, at, text)
+					return s.restoreArgument(call.Params, at, text)
 				})
 				if err != nil {
 					refused := &sdk.CallToolResult{}
