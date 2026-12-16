@@ -12,8 +12,8 @@ qui integrates with autobrr through webhook endpoints. When autobrr announces a 
 ## How It Works
 
 1. autobrr sees a new release from a tracker
-2. autobrr sends the torrent name, reported size, and indexer to `/api/cross-seed/webhook/check`
-3. qui looks the announce up in an in-memory list of every title and exact size that your qBittorrent instances hold, without downloading a torrent file
+2. autobrr sends the torrent name and indexer to `/api/cross-seed/webhook/check`
+3. qui looks up the announced name in an in-memory list of titles from your qBittorrent instances without downloading a torrent file
 4. qui responds with:
    - `200 OK`: a matching torrent is complete and ready to cross-seed, or (when **Enable season pack matching** is on) qui can assemble a season pack from local episodes
    - `202 Accepted`: a matching torrent exists, but it is not complete yet, or qBittorrent is moving or checking it. Retry later.
@@ -43,9 +43,7 @@ Create a **new autobrr filter dedicated to qui**.
 
 One filter handles episodes, movies, and season packs. Turn on **Enable season pack matching** in **Cross-Seed > Season packs** to include season packs.
 
-Do not put a title list in front of this filter (no Sonarr or Radarr list, and no **Match releases** title list). qui checks every announce against its in-memory list of titles and exact sizes and answers `404` in about a millisecond with no Sonarr or Radarr call, so let qui be the gate. A title list only approximates what qui holds: a torrent that qui holds but the list does not name never reaches qui, so its cross-seeds are lost.
-
-The endpoint, request body, and `200`/`202`/`404` responses are unchanged, so existing filters keep working without edits.
+Do not put a title list in front of this filter (no Sonarr or Radarr list, and no **Match releases** title list). qui checks every announce against its in-memory list of titles and answers `404` in about a millisecond with no Sonarr or Radarr call, so let qui be the gate. A title list only approximates what qui holds: a torrent that qui holds but the list does not name never reaches qui, so its cross-seeds are lost.
 
 :::note
 The **External** webhook (`/api/cross-seed/webhook/check`) only answers: "is this ready to cross-seed?" It does **not** add a torrent to qBittorrent.
@@ -75,10 +73,11 @@ If the autobrr **Test** button shows `404` with `"canCrossSeed":false` in the bo
 
 **Data (JSON):**
 
+Leave out `size`. If your **External** filter already sends it, remove that field. An inaccurate size in an IRC announce can cause qui to reject a valid match.
+
 ```json
 {
   "torrentName": {{ toRawJson .TorrentName }},
-  "size": {{ .Size }},
   "instanceIds": [1],
   "indexer": {{ toRawJson .Indexer }}
 }
@@ -89,7 +88,6 @@ To search all instances, omit `instanceIds`:
 ```json
 {
   "torrentName": {{ toRawJson .TorrentName }},
-  "size": {{ .Size }},
   "indexer": {{ toRawJson .Indexer }}
 }
 ```
@@ -97,22 +95,15 @@ To search all instances, omit `instanceIds`:
 **Field descriptions:**
 
 - `torrentName` (required): The release name as announced
-- `size` (optional): The size that autobrr already knows, in bytes. A missing value or `0` means that no size is available.
 - `instanceIds` (optional): qBittorrent instance IDs to scan. Omit to search all instances.
 - `indexer` (optional): The autobrr indexer identifier (for example `hdb`). On `/check`, qui only writes it to the debug log. On `/apply`, qui uses it for the **Use indexer name as category** mode.
 - `findIndividualEpisodes` (optional): Override the global episode matching setting
 
-### How the size check works
+### How the check works
 
-The `.Size` value comes from the announcement or feed data that autobrr already has. This template does not download the torrent file.
+With these templates, `/check` uses the announced name to decide whether autobrr downloads the torrent file. Only `/apply` can add the torrent after qui checks the actual size from that file.
 
-The value can be exact, rounded, or `0`. If a positive value equals the local torrent size, qui considers approved metadata differences.
-
-If the value is rounded or unequal, qui cannot approve that fallback. It only passes the normal strict match within the configured size tolerance.
-
-If the value is `0`, qui uses a narrow name-only preflight. This preflight can approve the action download, but it cannot approve an add.
-
-For music, the preflight also rejects a format that differs from your torrent's name: FLAC against MP3, a different MP3 bitrate such as 320 against V0, or 16-bit against 24-bit FLAC when your torrent's name states the bit depth. If your torrent's name has no artist and no format, a matching album title alone is not enough.
+For music, `/check` also rejects a format that differs from your torrent's name: FLAC against MP3, a different MP3 bitrate such as 320 against V0, or 16-bit against 24-bit FLAC when your torrent's name states the bit depth. If your torrent's name has no artist and no format, a matching album title alone is not enough.
 
 If you enable **Skip recheck**, `/check` rejects title, season, episode, and split release-group fallbacks before autobrr downloads the torrent file.
 
@@ -189,7 +180,7 @@ If you set up your filter before qui v1.27.0, your apply payload does not send `
 **Field descriptions:**
 
 - `torrentData` (required): Base64-encoded torrent file bytes
-- `torrentName` (optional): The original announced name. Include it to use reported-size matching, detect metadata changes, and count the same episodes as `/check` for season packs.
+- `torrentName` (optional): The original announced name. Include it so qui can detect metadata changes and count the same episodes as `/check` for season packs.
 - `instanceIds` (optional): Target instances (omit to apply to any matching instance)
 - `indexer` (optional): The autobrr indexer identifier (for example `hdb`). If you enable "Use indexer name as category", qui uses this value as the category. Otherwise qui ignores it.
 - `tags` (optional): Override the webhook tags from settings
@@ -203,11 +194,9 @@ If you set up your filter before qui v1.27.0, your apply payload does not send `
 - `startPaused` (optional): Set to `false` to add the torrent unpaused. When you omit it, qui adds the torrent paused and resumes it after verification, unless **Auto-resume after injection** is off on the **Webhook** tab.
 - `findIndividualEpisodes` (optional): Override the global episode matching setting
 
-The action performs the first torrent-file download in this flow. qui calculates the actual total from the torrent metadata.
+The action downloads the torrent file. qui uses the original `torrentName` and the actual size from the file to repeat the match against your local torrents.
 
-qui then repeats the match against the current local sources. The original `torrentName` prevents downloaded metadata from gaining new matching authority.
-
-If a client omits `torrentName`, it keeps the legacy strict apply behavior. These clients cannot use the new reported-size fallback.
+If a client omits `torrentName`, `/apply` uses strict matching even when the sizes match exactly.
 
 When qui adds a torrent, it can set `skip_checking=true`. This option skips only qBittorrent's automatic add-time check.
 
