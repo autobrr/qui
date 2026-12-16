@@ -7,7 +7,7 @@ export type StatusBarTier = "wide" | "medium" | "narrow" | "floor"
 
 export const STATUS_BAR_FALLBACK_WIDTH = 1280
 export const STATUS_BAR_WIDE_MIN = 1120
-export const STATUS_BAR_MEDIUM_MIN = 720
+export const STATUS_BAR_MEDIUM_MIN = 820
 export const STATUS_BAR_NARROW_MIN = 480
 
 export function resolveStatusBarTier(width: number): StatusBarTier {
