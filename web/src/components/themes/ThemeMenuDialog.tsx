@@ -35,6 +35,7 @@ export function ThemeMenuDialog({ trigger, catalog, currentThemeId, visibility, 
   const baseId = useId()
   const [openState, setOpenState] = useState(false)
   const open = openState || openRequested
+  const [wasOpen, setWasOpen] = useState(open)
   const [query, setQuery] = useState("")
   const [beforeReset, setBeforeReset] = useState<ThemeVisibility | null>(null)
   const searching = query.trim() !== ""
@@ -47,13 +48,16 @@ export function ThemeMenuDialog({ trigger, catalog, currentThemeId, visibility, 
     licensed: t("themes.groups.licensed"),
     custom: t("themes.groups.custom"),
   }
-
-  const setOpen = (next: boolean) => {
-    if (!next) {
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    if (!open) {
       setQuery("")
       setBeforeReset(null)
-      if (openRequested) onRequestedClose?.()
     }
+  }
+
+  const setOpen = (next: boolean) => {
+    if (!next && openRequested) onRequestedClose?.()
     setOpenState(next)
   }
   const setShown = (themes: readonly Theme[], shown: boolean) => {

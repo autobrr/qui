@@ -324,6 +324,18 @@ describe("ThemeSelector", () => {
     expect(closed).toHaveBeenCalledTimes(1)
   })
 
+  it("clears the search of Choose menu themes when the address stops asking for it", () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const page = (openMenu: boolean) => <QueryClientProvider client={queryClient}><TooltipProvider><ThemeSelector openMenu={openMenu} onMenuClosed={vi.fn()} /></TooltipProvider></QueryClientProvider>
+    const { rerender } = rtlRender(page(true))
+    fireEvent.change(within(screen.getByRole("dialog")).getByRole("searchbox"), { target: { value: "nord" } })
+
+    rerender(page(false))
+    expect(screen.queryByRole("dialog")).toBeNull()
+    const menu = openThemeMenu()
+    expect(within(menu).getByRole<HTMLInputElement>("searchbox").value).toBe("")
+  })
+
   it("checks the themes that the theme menu lists", () => {
     render(<ThemeSelector />)
     const menu = openThemeMenu()
