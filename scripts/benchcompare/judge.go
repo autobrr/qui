@@ -99,14 +99,14 @@ func (c config) confirmRow(r *result, first row) row {
 	if fresh == nil {
 		return first
 	}
-	if fresh.problem != "" {
-		first.reason = joined(first.reason, "confirmation failed: "+fresh.problem)
+	if err := cmp.Or(fresh.problem, fresh.failure); err != "" {
+		first.reason = joined(first.reason, "confirmation failed: "+err)
 		return first
 	}
 	before, after := fresh.before.values(first.name, first.unit), fresh.after.values(first.name, first.unit)
 	second := c.limitFor(r.bench, first.name, first.unit).judge(before, after, fresh.want)
 	if second.state == unmeasured {
-		first.reason = joined(first.reason, "confirmation "+second.reason, fresh.failure)
+		first.reason = joined(first.reason, "confirmation "+second.reason)
 		return first
 	}
 	second.bench, second.name, second.unit = first.bench, first.name, first.unit

@@ -481,3 +481,39 @@ func TestConfirmationFailureKeepsLookAndStops(t *testing.T) {
 		assert.Contains(t, rows[0].reason, "confirmation failed: it fails on the starting point: one run takes too long")
 	})
 }
+
+func TestConfirmationRunErrorAfterSamplesKeepsLook(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		slow := bench{"a", "BenchmarkSlow"}
+		calls := 0
+		m := meter{
+			config:   tableLimits(),
+			want:     10,
+			progress: io.Discard,
+			run: func(_ context.Context, s side, _ bench, _ string) (samples, error) {
+				calls++
+				took := time.Millisecond
+				if s == head && calls <= 20 {
+					took = 1500 * time.Microsecond
+				}
+				got, err := readSamples(fmt.Appendf(nil, "BenchmarkSlow 1 %d ns/op\n", took.Nanoseconds()), 1)
+				require.NoError(t, err)
+				if calls == 40 {
+					return got, runError("cleanup panic")
+				}
+				return got, nil
+			},
+		}
+
+		results := m.measure(t.Context(), []bench{slow})
+		rows := tableLimits().judgeAll(results)
+		require.Len(t, rows, 1)
+		assert.Equal(t, 40, calls)
+		assert.Equal(t, look, rows[0].label)
+		assert.Len(t, tableLimits().failures(rows, results), 1)
+		assert.Contains(t, rows[0].reason, "confirmation failed: it fails on the starting point: cleanup panic")
+		rendered := table(rows)
+		assert.Contains(t, rendered, "| LOOK | a.BenchmarkSlow | sec/op | 1.000ms | 1.500ms | +500.0µs (+50.0%) |")
+		assert.Contains(t, rendered, "confirmation failed: it fails on the starting point: cleanup panic")
+	})
+}

@@ -24,6 +24,6 @@ Confirmation runs share the command's `-timeout` budget. If the time limit cuts 
 
 ## Considered options
 
-- **A stricter alpha or a multiple-testing correction such as Holm.** Rejected: `golang.org/x/perf/benchmath` fixes alpha at 0.05, and a Holm correction across ~250 rows requires tiny p-values that 10 runs per side cannot reach unless the two sides barely overlap, hiding real regressions.
+- **A stricter alpha or a multiple-testing correction such as Holm.** Rejected: a Holm correction across about 250 rows needs p below about 0.0002, which the Mann-Whitney U-test on 10 runs per side reaches only when the two sides do not overlap at all, hiding most real regressions. A stricter alpha alone has the same cost.
 - **A longer `-benchtime`.** Rejected: it slows down every benchmark on every pull request, including quiet rows that never flag `LOOK`, and still does not rule out runner-level scheduling jitter during a single measurement window.
 - **Pooling the first and fresh samples.** Rejected: collecting more runs only after seeing `p <= 0.05` is optional stopping, which inflates the false-alarm rate because the first runs already selected an extreme draw. Judging the fresh samples alone keeps the two tests independent.
