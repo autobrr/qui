@@ -1118,7 +1118,7 @@
       "count": 3
     },
     "qui/button-icon-size": {
-      "count": 16
+      "count": 7
     },
     "qui/disable-reason": {
       "count": 1
@@ -1129,11 +1129,8 @@
     "qui/no-direct-effect": {
       "count": 4
     },
-    "shadcn/no-arbitrary-values": {
-      "count": 3
-    },
     "shadcn/no-restyle": {
-      "count": 29
+      "count": 5
     }
   },
   "src/components/torrents/bulk-actions/BulkActionProvider.tsx": {

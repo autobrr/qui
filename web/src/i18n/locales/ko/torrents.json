@@ -1023,10 +1023,14 @@
     "loadingMore": "토렌트 더 불러오는 중...",
     "torrentCount_other": "토렌트 {{count}}개",
     "torrentsLoaded": "토렌트 {{total}}개 중 {{loaded}}개 로드됨",
+    "loadedRatio": "{{loaded}} / {{total}}",
     "scrollForMore": "(더 보려면 스크롤)",
     "freeSpace": "여유 공간 (기본 경로)",
     "switchToBits": "초당 비트(bps)로 전환",
     "switchToBytes": "초당 바이트(B/s)로 전환",
+    "speedUnit": "속도 단위",
+    "sessionDownload": "세션 다운로드",
+    "sessionUpload": "세션 업로드",
     "altSpeedOn": "대체 속도 제한: 켜짐",
     "altSpeedOff": "대체 속도 제한: 꺼짐",
     "altSpeedUnknown": "대체 속도 제한 상태 알 수 없음",
@@ -1038,6 +1042,7 @@
       "dense": "조밀",
       "stacked": "스택"
     },
+    "viewModeAriaLabel": "보기 모드: {{mode}}",
     "incognitoOn": "시크릿 켜짐",
     "incognitoOff": "시크릿 꺼짐",
     "connectionConnectable": "연결 가능",
@@ -1046,6 +1051,7 @@
     "connectionAriaLabel": "qBittorrent 연결 상태: {{status}}",
     "connectionAriaLabelUnknown": "qBittorrent 연결 상태 알 수 없음",
     "external": "외부",
+    "moreControls": "추가 상태 및 제어",
     "streamStatus": {
       "crossInstance": {
         "label": "인스턴스 간 폴링",

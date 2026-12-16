@@ -1097,10 +1097,14 @@
     "torrentCount_one": "{{count}} Torrent",
     "torrentCount_other": "{{count}} Torrents",
     "torrentsLoaded": "{{loaded}} von {{total}} Torrents geladen",
+    "loadedRatio": "{{loaded}} / {{total}}",
     "scrollForMore": "(scrollen für mehr)",
     "freeSpace": "Freier Speicher (Standardpfad)",
     "switchToBits": "Zu Bits pro Sekunde (bps) wechseln",
     "switchToBytes": "Zu Bytes pro Sekunde (B/s) wechseln",
+    "speedUnit": "Geschwindigkeitseinheit",
+    "sessionDownload": "Sitzungs-Download",
+    "sessionUpload": "Sitzungs-Upload",
     "altSpeedOn": "Alternative Geschwindigkeitsbegrenzungen: An",
     "altSpeedOff": "Alternative Geschwindigkeitsbegrenzungen: Aus",
     "altSpeedUnknown": "Status der alternativen Geschwindigkeitsbegrenzungen unbekannt",
@@ -1112,6 +1116,7 @@
       "dense": "Kompakt",
       "stacked": "Gestapelt"
     },
+    "viewModeAriaLabel": "Ansichtsmodus: {{mode}}",
     "incognitoOn": "Incognito an",
     "incognitoOff": "Incognito aus",
     "connectionConnectable": "Erreichbar",
@@ -1120,6 +1125,7 @@
     "connectionAriaLabel": "qBittorrent-Verbindungsstatus: {{status}}",
     "connectionAriaLabelUnknown": "qBittorrent-Verbindungsstatus unbekannt",
     "external": "Extern",
+    "moreControls": "Weitere Statusinfos und Steuerelemente",
     "streamStatus": {
       "crossInstance": {
         "label": "Instanzübergreifender Abruf",
