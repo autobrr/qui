@@ -113,77 +113,9 @@ func (s *candidateLookup) find(ctx context.Context, req *FindCandidatesRequest, 
 			continue
 		}
 
-		torrentByHash := result.torrentByHash
-		candidateHashes := result.candidateHashes
-		titleRescueHash := result.titleRescueHash
-		structureRelaxedHash := result.structureRelaxedHash
-
-		candidates := make([]*qbt.Torrent, 0, len(torrentByHash))
-		for _, t := range torrentByHash {
-			candidates = append(candidates, t)
-		}
-		filesByHash := batchLoadCandidateFiles(ctx, s.syncManager, instanceID, candidates, qbittorrent.FileListRead{})
-
-		var matchedTorrents []*qbt.Torrent
-		var titleRescueTorrent *qbt.Torrent
-		matchTypeCounts := make(map[string]int)
-
-		for _, hashKey := range candidateHashes {
-			torrent := torrentByHash[hashKey]
-			candidateFiles, ok := filesByHash[hashKey]
-			if !ok || len(candidateFiles) == 0 {
-				continue
-			}
-
-			candidateRead := s.readSeason(torrent.Name, candidateFiles)
-			target := seasonedSide.withMovieTitle(candidateRead.release)
-			candidateRelease := withTitleNumeralSeason(candidateRead.release, target.release)
-			matchType := m.getMatchTypeFromTitle(target.release, candidateRelease, candidateFiles)
-			if matchType == "" && hashKey == structureRelaxedHash {
-				matchType = "size"
-			}
-			if matchType == "" && hashKey != titleRescueHash {
-				continue
-			}
-			if hashKey == titleRescueHash {
-				titleRescueTorrent = torrent
-				continue
-			}
-
-			matchedTorrents = append(matchedTorrents, torrent)
-			matchTypeCounts[matchType]++
-			log.Trace().
-				Str("targetTitle", req.TorrentName).
-				Str("existingTorrent", torrent.Name).
-				Int("instanceID", instanceID).
-				Str("instanceName", instance.Name).
-				Str("matchType", matchType).
-				Msg("Found matching torrent with required files")
-		}
-
-		if len(matchedTorrents) == 0 && titleRescueTorrent != nil {
-			matchedTorrents = append(matchedTorrents, titleRescueTorrent)
-			matchTypeCounts["size"] = 1
-		}
-
-		if len(matchedTorrents) > 0 {
-			candidateMatchType := "release-match"
-			var topCount int
-			for mt, count := range matchTypeCounts {
-				if count > topCount {
-					topCount = count
-					candidateMatchType = mt
-				}
-			}
-
-			response.Candidates = append(response.Candidates, CrossSeedCandidate{
-				InstanceID:   instanceID,
-				InstanceName: instance.Name,
-				Torrents:     matchedTorrents,
-				MatchType:    candidateMatchType,
-				titleRescue:  titleRescueTorrent != nil && len(matchedTorrents) == 1 && matchedTorrents[0].Hash == titleRescueHash,
-			})
-			totalCandidates += len(matchedTorrents)
+		if candidate, ok := s.matchInstanceCandidates(ctx, instance, &scan, result); ok {
+			response.Candidates = append(response.Candidates, candidate)
+			totalCandidates += len(candidate.Torrents)
 		}
 	}
 
@@ -210,6 +142,85 @@ func (s *candidateLookup) find(ctx context.Context, req *FindCandidatesRequest, 
 	}
 
 	return response, nil
+}
+
+func (s *candidateLookup) matchInstanceCandidates(
+	ctx context.Context,
+	instance *models.Instance,
+	scan *candidateInstanceScan,
+	result candidateInstanceScanResult,
+) (CrossSeedCandidate, bool) {
+	instanceID := instance.ID
+	candidates := make([]*qbt.Torrent, 0, len(result.torrentByHash))
+	for _, t := range result.torrentByHash {
+		candidates = append(candidates, t)
+	}
+	filesByHash := batchLoadCandidateFiles(ctx, s.syncManager, instanceID, candidates, qbittorrent.FileListRead{})
+
+	var matchedTorrents []*qbt.Torrent
+	var titleRescueTorrent *qbt.Torrent
+	matchTypeCounts := make(map[string]int)
+
+	for _, hashKey := range result.candidateHashes {
+		torrent := result.torrentByHash[hashKey]
+		candidateFiles, ok := filesByHash[hashKey]
+		if !ok || len(candidateFiles) == 0 {
+			continue
+		}
+
+		candidateRead := s.readSeason(torrent.Name, candidateFiles)
+		target := scan.seasonedSide.withMovieTitle(candidateRead.release)
+		candidateRelease := withTitleNumeralSeason(candidateRead.release, target.release)
+		matchType := scan.matcher.getMatchTypeFromTitle(target.release, candidateRelease, candidateFiles)
+		if matchType == "" && hashKey == result.structureRelaxedHash {
+			matchType = "size"
+		}
+		if matchType == "" && hashKey != result.titleRescueHash {
+			continue
+		}
+		if hashKey == result.titleRescueHash {
+			titleRescueTorrent = torrent
+			continue
+		}
+
+		matchedTorrents = append(matchedTorrents, torrent)
+		matchTypeCounts[matchType]++
+		log.Trace().
+			Str("targetTitle", scan.req.TorrentName).
+			Str("existingTorrent", torrent.Name).
+			Int("instanceID", instanceID).
+			Str("instanceName", instance.Name).
+			Str("matchType", matchType).
+			Msg("Found matching torrent with required files")
+	}
+
+	if len(matchedTorrents) == 0 && titleRescueTorrent != nil {
+		matchedTorrents = append(matchedTorrents, titleRescueTorrent)
+		matchTypeCounts["size"] = 1
+	}
+
+	if len(matchedTorrents) == 0 {
+		return CrossSeedCandidate{}, false
+	}
+	return CrossSeedCandidate{
+		InstanceID:   instanceID,
+		InstanceName: instance.Name,
+		Torrents:     matchedTorrents,
+		MatchType:    topCandidateMatchType(matchTypeCounts),
+		titleRescue:  titleRescueTorrent != nil && len(matchedTorrents) == 1 && matchedTorrents[0].Hash == result.titleRescueHash,
+	}, true
+}
+
+func topCandidateMatchType(matchTypeCounts map[string]int) string {
+	candidateMatchType := "release-match"
+	var topCount int
+	for mt, count := range matchTypeCounts {
+		if count > topCount {
+			topCount = count
+			candidateMatchType = mt
+		}
+	}
+	return candidateMatchType
 }
 
 type candidateInstanceScan struct {
