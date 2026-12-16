@@ -203,6 +203,16 @@ describe("DisplayProfileChip", () => {
     openMenu()
     expect(screen.getByRole("menuitemradio", { name: "Laptop" }).getAttribute("aria-checked")).toBe("true")
   })
+
+  it("hides the profile name label in compact mode while keeping the picker accessible", async () => {
+    const laptop = createDisplayProfile("Laptop")
+    pickDisplayProfile(laptop)
+    render(<TooltipProvider><DisplayProfileChip compact /></TooltipProvider>)
+
+    expect(chip().textContent).toBe("")
+    openMenu()
+    await waitFor(() => expect(document.activeElement).toBe(row("Laptop")))
+  })
 })
 
 describe("DisplayProfileChip Feature notice", () => {

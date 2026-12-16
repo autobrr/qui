@@ -18,7 +18,7 @@ A weekly job compares each benchmark on `develop` with a fixed starting commit, 
 
 A percent alone reports 0.6 µs of a 5 µs function and hides 100 ms of a 5 s pass. A user notices only the second. A check per change also misses a loss that grows in small steps, each below the limit.
 
-- **What is real.** The command uses the statistics of benchstat, from `golang.org/x/perf`: the Mann-Whitney U-test on at least 10 runs of each side, in turns.
+- **What is real.** The command uses the statistics of benchstat, from `golang.org/x/perf`: the Mann-Whitney U-test on at least 10 runs of each side, in turns. Partly superseded by ADR 0127: a `LOOK` row now counts only after fresh runs repeat it.
 - **Long operations.** For an operation where 10% reaches the any-percent limit (500 ms, 200 MiB), noise can hide a loss that a user notices. The command adds runs until it can see 50 ms or 1%, whichever is larger. When the time limit comes first, the row is `CAN'T TELL`.
 - **What a limit applies to.** The units in `limits` of `.bench.json`: time, CPU time, allocated memory, and kept memory per operation. A benchmark reports kept memory as `kept-B`. Other units, such as a count or a time per item, get no label.
 - **What is compared.** The command freezes the working tree as a commit and builds both commits in worktrees, so an edit during the run changes nothing.
