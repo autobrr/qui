@@ -50,8 +50,6 @@ tail -n 50 ~/.apps/qui/logs/qui.log
   </TabItem>
   <TabItem value="hbd" label="HostingByDesign">
 
-## HostingByDesign App Slots
-
 1. Log in to your slot over SSH and run this command.
 
    ```bash
@@ -60,7 +58,7 @@ tail -n 50 ~/.apps/qui/logs/qui.log
 
 2. Open `https://<server>/<username>/qui/` in your browser. Use your slot's server name and username.
 
-### Connect qBittorrent
+**Connect qBittorrent**
 
 If qui and qBittorrent run on the same slot, keep your SSH session open.
 
@@ -70,7 +68,7 @@ If qui and qBittorrent run on the same slot, keep your SSH session open.
    cat ~/.install/subnet.lock ~/.install/.qbittorrent.lock ~/.install/.qui.lock
    ```
 
-2. Look for the address ending in `.254` and the first `PORT` line. Your output will look like this.
+2. Your output looks like this.
 
    ```text
    10.x.y.254
@@ -79,7 +77,7 @@ If qui and qBittorrent run on the same slot, keep your SSH session open.
    PORT=<qui port>
    ```
 
-3. Run this command to combine the address and qBittorrent's WebUI port into a URL. It skips `TORRENT_PORT`.
+3. Run this command. It builds the qBittorrent URL from those values.
 
    ```bash
    echo "http://$(cat ~/.install/subnet.lock):$(grep '^PORT=' ~/.install/.qbittorrent.lock | cut -d= -f2)"
@@ -92,9 +90,9 @@ Both apps share the same network, but qBittorrent only answers on the `.254` add
 
 If qui runs elsewhere, try `https://<server>/qbittorrent/` in **URL**. Under **Advanced connection options**, turn on **HTTP basic auth**. Enter your slot username in **Basic auth username** and your slot password in **Basic auth password**.
 
-### Can't reach qui?
+**Can't reach qui?**
 
-- **404 in the browser?** Open `https://<server>/<username>/qui/`. The port alone leaves out the required `/<username>/qui/` path.
+- **404 in the browser?** Open the address with `/<username>/qui/` at the end: `https://<server>/<username>/qui/`.
 - **Page won't load?** Over SSH, run this check. It reads the port from `.qui.lock` and uses your SSH username. `HTTP 200` means qui is responding on the slot.
 
   ```bash
@@ -106,7 +104,7 @@ If qui runs elsewhere, try `https://<server>/qbittorrent/` in **URL**. Under **A
 
 Leave `host`, `port` and `baseUrl` unchanged in `~/.config/qui/config.toml`. The container's `QUI__HOST`, `QUI__PORT` and `QUI__BASE_URL` settings override them.
 
-## autobrr script only
+**autobrr script only**
 
 If your plan has no `box` command, install qui over SSH with the autobrr script.
 
