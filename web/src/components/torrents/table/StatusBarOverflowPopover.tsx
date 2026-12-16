@@ -215,8 +215,10 @@ export function StatusBarOverflowPopover({
                 >
                   {isTogglingAltSpeed ? (
                     <Loader2 className="size-3 animate-spin" />
-                  ) : (
+                  ) : isAltSpeedKnown ? (
                     altSpeedEnabled ? t("common:incognito.on") : t("common:incognito.off")
+                  ) : (
+                    t("common:status.unknown")
                   )}
                 </Button>
               </div>

@@ -260,6 +260,17 @@ describe("TorrentTableStatusBar", () => {
     expect(props.onToggleAltSpeedLimits).toHaveBeenCalledTimes(1)
   })
 
+  it("shows unknown instead of off for alt-speed in the overflow popover before status loads", () => {
+    measuredWidth = 400
+    renderStatusBar({ isAltSpeedKnown: false, altSpeedEnabled: false })
+
+    fireEvent.click(screen.getByRole("button", { name: "statusBar.moreControls" }))
+
+    const altButton = screen.getByRole("button", { name: "statusBar.altSpeedUnknown" })
+    expect(altButton.textContent).toBe("common:status.unknown")
+    expect(altButton.getAttribute("aria-pressed")).toBeNull()
+  })
+
   it("reacts to live container resizes and handles degraded stream, selection, and copy grouping states", () => {
     measuredWidth = 1240
     const { container } = renderStatusBar({
