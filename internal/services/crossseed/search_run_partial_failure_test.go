@@ -43,7 +43,7 @@ func (g *hashFilteringSyncManager) GetTorrentRefs(_ context.Context, _ int, opts
 	return testTorrentRefs(out), nil
 }
 
-func newSearchRunLoopFixture(t *testing.T, dbName string, syncManager *hashFilteringSyncManager) (*Service, *searchRunState) {
+func newSearchRunLoopFixture(t *testing.T, dbName string, syncManager serviceSync) (*Service, *searchRunState) {
 	t.Helper()
 	ctx := context.Background()
 	db := testdb.NewMigratedSQLite(t, dbName)

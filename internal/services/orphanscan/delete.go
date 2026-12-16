@@ -69,6 +69,13 @@ func safeDeleteFile(ctx context.Context, scanRoot, target string, protected *pro
 		}
 		return 0, err
 	}
+	return safeDeleteFileWithInfo(ctx, target, info, protected, backend)
+}
+
+func safeDeleteFileWithInfo(ctx context.Context, target string, info *fsops.LstatInfo, protected *protectedPaths, backend fsops.Backend) (deleteDisposition, error) {
+	if protected.torrentFile(target) {
+		return deleteDispositionSkippedInUse, nil
+	}
 	if info.IsDir {
 		return 0, fmt.Errorf("refusing to delete directory as file: %s", target)
 	}
@@ -392,7 +399,7 @@ func safeDeleteTarget(ctx context.Context, scanRoot, target string, protected *p
 		return safeDeleteSymlink(ctx, target, protected, backend)
 	}
 	if !info.IsDir {
-		return safeDeleteFile(ctx, scanRoot, target, protected, backend)
+		return safeDeleteFileWithInfo(ctx, target, info, protected, backend)
 	}
 	return safeDeleteDirectory(ctx, target, protected, backend)
 }

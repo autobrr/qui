@@ -15,7 +15,7 @@ import (
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
-func (s *Service) catalogAddPlan(candidate CrossSeedCandidate, incomingRelease *rls.Release, incoming qbt.TorrentFiles, filesByHash map[string]qbt.TorrentFiles, req *CrossSeedRequest) (*crossSeedAddPlan, string) {
+func (s *singleAdd) catalogAddPlan(candidate CrossSeedCandidate, incomingRelease *rls.Release, incoming qbt.TorrentFiles, filesByHash map[string]qbt.TorrentFiles, req *CrossSeedRequest) (*crossSeedAddPlan, string) {
 	p := req.SearchDecision
 	if candidate.InstanceID != p.SourceInstanceID || len(candidate.Torrents) != 1 || !p.SourceHash.Is(candidate.Torrents[0].Hash) {
 		return nil, "file-evidence source binding mismatch"
@@ -59,7 +59,7 @@ func (s *Service) catalogAddPlan(candidate CrossSeedCandidate, incomingRelease *
 	return &plan, ""
 }
 
-func (s *Service) alignCatalogFiles(ctx context.Context, instanceID int, hash, hashV2 infohash.Hash, plan *crossSeedAddPlan) (bool, string) {
+func (s *singleAdd) alignCatalogFiles(ctx context.Context, instanceID int, hash, hashV2 infohash.Hash, plan *crossSeedAddPlan) (bool, string) {
 	active, visible, ok := s.aligner.WaitForFiles(ctx, instanceID, []infohash.Hash{hash, hashV2})
 	if !ok {
 		return false, active

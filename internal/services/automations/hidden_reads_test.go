@@ -113,7 +113,7 @@ func TestHiddenReadErrorRefusesAPathTemplateThatShowsAHash(t *testing.T) {
 func TestEachPathTemplateVariableIsShownOrHidden(t *testing.T) {
 	t.Parallel()
 	hidden := []string{"Hash", "IsolationFolderName"}
-	data := pathTemplateData(qbt.Torrent{Hash: wholeHashV1, Name: "Show", Category: "tv"}, "tracker", &EvalContext{CategorySavePaths: map[string]string{"tv": "/data/tv", "": "/data"}})
+	data := pathTemplateData("{{.IsolationFolderName}}", qbt.Torrent{Hash: wholeHashV1, Name: "Show", Category: "tv"}, "tracker", &EvalContext{CategorySavePaths: map[string]string{"tv": "/data/tv", "": "/data"}})
 	data[currentSavePathVariable] = "/data/tv"
 
 	for variable := range data {

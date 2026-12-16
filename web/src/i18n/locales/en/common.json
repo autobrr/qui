@@ -75,7 +75,21 @@
     "reportProblem": "Report a problem",
     "reportThis": "Report this",
     "subtitle": "Your report goes to the qui maintainers.",
+    "whatHappened": "What happened?",
+    "systemBrowser": "System & browser",
+    "selected": "{{selected}} of {{total}} selected",
+    "preview": "Preview",
+    "previewTitle": "Report preview",
+    "previewNote": "Only the selected details",
+    "overlap": "Logs may contain information from sections you leave out.",
+    "nothingSent": "Nothing leaves qui until you send the report.",
+    "lines_one": "{{count}} line",
+    "lines_other": "{{count}} lines",
+    "entries_one": "{{count}} entry",
+    "entries_other": "{{count}} entries",
     "textLabel": "Your report",
+    "browserError": "Browser error",
+    "recentErrors": "Recent browser warnings and errors",
     "image": {
       "hint": "Paste, drop, or pick a PNG, JPEG, or WebP image.",
       "pick": "Pick an image",
@@ -93,7 +107,6 @@
     },
     "subject": {
       "notice": "System notice",
-      "noticeNote": "The notice above. Leave it out to report something else.",
       "search": "Cross-seed search for {{name}}",
       "searchSummary": "Results: {{results}}, matches: {{matches}}",
       "lookupSummary": "RED/OPS lookups: {{lookups}}"
@@ -107,13 +120,9 @@
       "notice": "What were you doing when this happened?",
       "search": "Which match did you expect, and on which indexer?"
     },
-    "sentWithIt": "Included with your report",
-    "summary_one": "qui {{version}} and {{count}} instance",
-    "summary_other": "qui {{version}} and {{count}} instances",
     "details": "Details",
     "view": "View",
     "whatGetsSent": "What gets sent",
-    "whatGetsSentNote": "qui fills this in. Nothing leaves qui until you send the report.",
     "factsFailed": "Could not load report details: {{message}}",
     "facts": {
       "version": "Version",
@@ -133,9 +142,6 @@
       },
       "torrentCount_one": "{{count}} torrent",
       "torrentCount_other": "{{count}} torrents",
-      "notices": "System notices",
-      "openCount_one": "{{count}} open",
-      "openCount_other": "{{count}} open",
       "matchPolicy": "Match policy",
       "sizeTolerance": "Size tolerance {{percent}}%",
       "searchScope": "Search scope",
@@ -163,7 +169,7 @@
       "none": "None"
     },
     "logs": {
-      "title": "Logs",
+      "title": "Server logs",
       "scopeLabel": "Log lines to include",
       "scopes": {
         "warnings": "Warnings and errors",
@@ -174,8 +180,7 @@
         "warnings_one": "{{count}} recent warning or error. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
         "warnings_other": "{{count}} recent warnings and errors. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
         "all_one": "{{count}} recent line at log level {{level}}. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
-        "all_other": "{{count}} recent lines at log level {{level}}. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
-        "none": "No log lines go with your report."
+        "all_other": "{{count}} recent lines at log level {{level}}. qui removes the passwords, keys and addresses that it stores, and text that looks like a key."
       },
       "empty": "No log lines.",
       "debugMissing": "Log level is {{level}}, so qui does not record debug lines. To include them, set Log level to DEBUG in Settings > Logs, reproduce the problem, then report again.",
@@ -226,6 +231,7 @@
       "unavailable": "brrbin cannot take reports right now. Try again later.",
       "secretFound": "qui did not send this report, because a secret was still in it after qui removed keys. This is a bug in qui.",
       "reportsOff": "Problem reports are off. Turn them on in <settings>Settings → Application</settings>.",
+      "openFailed": "Could not open Problem reports. Reload the page and try again.",
       "sendFailed": "Could not send the report: {{message}}"
     },
     "sentReports": {

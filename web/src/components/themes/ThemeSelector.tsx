@@ -66,10 +66,10 @@ function editorKey(target: CustomThemeEditorTarget): string {
 
 interface ThemeSelectorProps {
   openMenu?: boolean
-  onMenuOpened?: () => void
+  onMenuClosed?: () => void
 }
 
-export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorProps) {
+export function ThemeSelector({ openMenu = false, onMenuClosed }: ThemeSelectorProps) {
   const { t } = useTranslation("settings")
   const { theme: currentTheme, currentTheme: appliedTheme, dark, setTheme, setVariation } = useTheme()
   const { hasPremiumAccess, isLoading, isError } = useHasPremiumAccess()
@@ -229,7 +229,7 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
             onShownChange={setThemesShown}
             onReplace={replaceThemeVisibility}
             openRequested={openMenu}
-            onOpenRequestHandled={onMenuOpened}
+            onRequestedClose={onMenuClosed}
           />
         }
       >

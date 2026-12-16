@@ -69,10 +69,13 @@ func TestTheDeleteCheckOfAPackReadsNoFileListForACopiedEpisode(t *testing.T) {
 
 func episodeOfPackFixture(t *testing.T, link bool) (*Service, fileReads) {
 	t.Helper()
-	return singleFileOfPackFixture(t, link, "Harbor.Watch.S01E02.1080p.WEB.h264-GRP")
+	reads := singleFileOfPackFixture(t, link, packEpisodeName)
+	return testService(t, localMatchParts(reads)), reads
 }
 
-func singleFileOfPackFixture(t *testing.T, link bool, episode string) (*Service, fileReads) {
+const packEpisodeName = "Harbor.Watch.S01E02.1080p.WEB.h264-GRP"
+
+func singleFileOfPackFixture(t *testing.T, link bool, episode string) fileReads {
 	t.Helper()
 	const pack = "Harbor.Watch.S01.1080p.WEB.h264-GRP"
 	dir := t.TempDir()
@@ -85,12 +88,10 @@ func singleFileOfPackFixture(t *testing.T, link bool, episode string) (*Service,
 	} else {
 		require.NoError(t, os.WriteFile(single, []byte("ep02"), 0o600))
 	}
-	svc, sm := deleteMatchService(t,
+	sm := deleteMatchLibrary(
 		withTotalSize(crossMatchTorrent(1, crossA, pack, dir, filepath.Join(dir, pack), qbt.TorrentFiles{{Name: pack + "/" + episode + ".mkv", Size: 4}})),
 		withTotalSize(crossMatchTorrent(1, crossB, episode+".mkv", filepath.Dir(single), single, qbt.TorrentFiles{{Name: episode + ".mkv", Size: 4}})))
-	reads := fileReads{tierSyncManager: sm, hashes: map[string]int{}}
-	svc.syncManager = reads
-	return svc, reads
+	return fileReads{tierSyncManager: sm, hashes: map[string]int{}}
 }
 
 func TestAnAutomationSeesTheHardlinkedEpisodeOfAPack(t *testing.T) {
@@ -127,11 +128,14 @@ func TestAnEpisodeIsInThePackFolderWhateverTheCaseAndSeparators(t *testing.T) {
 }
 
 func TestAnAutomationTrustsNoRemoteIdentityForTheEpisodeOfAPack(t *testing.T) {
-	svc, _ := episodeOfPackFixture(t, true)
+	reads := singleFileOfPackFixture(t, true, packEpisodeName)
 	remoteExec := &models.Instance{ID: 1, Name: "box", IsActive: true, SSHHost: "box.example.invalid", SSHKeyEncrypted: "enc-key", SSHHostKeyEncrypted: "enc-hostkey", SSHTier: models.SSHTierExec}
-	svc.instanceStore = newOrderedInstanceStore(remoteExec)
-	svc.backendPool = fsops.NewPoolWithRemote(&mockInstanceStore{instances: map[int]*models.Instance{1: remoteExec}},
-		local.NewBackend(), func(*models.Instance) fsops.Backend { return local.NewBackend() })
+	instances := newOrderedInstanceStore(remoteExec)
+	svc := testService(t, Parts{
+		Instances:   instances,
+		Sync:        reads,
+		BackendPool: fsops.NewPoolWithRemote(instances, local.NewBackend(), func(*models.Instance) fsops.Backend { return local.NewBackend() }),
+	})
 
 	result := svc.BuildCrossMatchSets(t.Context(), 1, CrossMatchNeeds{SameExists: true})
 
@@ -139,7 +143,8 @@ func TestAnAutomationTrustsNoRemoteIdentityForTheEpisodeOfAPack(t *testing.T) {
 }
 
 func TestAnAutomationChecksTheLinksOfSingleEpisodeFilesOnly(t *testing.T) {
-	svc, _ := singleFileOfPackFixture(t, true, "Harbor.Watch.S01.Extras.1080p.WEB.h264-OTHER")
+	reads := singleFileOfPackFixture(t, true, "Harbor.Watch.S01.Extras.1080p.WEB.h264-OTHER")
+	svc := testService(t, localMatchParts(reads))
 
 	result := svc.BuildCrossMatchSets(t.Context(), 1, CrossMatchNeeds{SameExists: true})
 

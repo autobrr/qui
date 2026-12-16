@@ -26,7 +26,7 @@ func TestLocalLinkedMatchType_UnsupportedPlatformSkipsCandidateFetchWithoutHardl
 	err := matchCtx.getSourceFiles()
 	require.NoError(t, err)
 
-	service.syncManager = &localMatchSyncManager{errorOnFetch: errors.New("unexpected candidate fetch")}
+	service.syncManager.(*localMatchSyncManager).errorOnFetch = errors.New("unexpected candidate fetch")
 	matchType := service.localLinkedMatchType(
 		matchCtx,
 		&models.Instance{ID: 1, HasLocalFilesystemAccess: true},

@@ -74,7 +74,19 @@
     "reportProblem": "回報問題",
     "reportThis": "回報此問題",
     "subtitle": "你的回報會傳送給 qui 維護者。",
+    "whatHappened": "發生了什麼？",
+    "systemBrowser": "系統與瀏覽器",
+    "selected": "已選 {{selected}} / {{total}}",
+    "preview": "預覽",
+    "previewTitle": "回報預覽",
+    "previewNote": "僅包含所選詳細資料",
+    "overlap": "日誌可能包含你排除區塊的資訊。",
+    "nothingSent": "在你傳送回報之前，不會有任何內容離開 qui。",
+    "lines_other": "{{count}} 行",
+    "entries_other": "{{count}} 筆記錄",
     "textLabel": "你的回報",
+    "browserError": "瀏覽器錯誤",
+    "recentErrors": "最近的瀏覽器警告和錯誤",
     "image": {
       "hint": "貼上、拖放或選擇一張 PNG、JPEG 或 WebP 圖片。",
       "pick": "選擇圖片",
@@ -92,7 +104,6 @@
     },
     "subject": {
       "notice": "系統通知",
-      "noticeNote": "即上方的通知。如要回報其他問題，請將其排除。",
       "search": "{{name}} 的輔種搜尋",
       "searchSummary": "結果：{{results}}，符合：{{matches}}",
       "lookupSummary": "RED/OPS 查詢：{{lookups}}"
@@ -106,12 +117,9 @@
       "notice": "發生這件事時你正在做什麼？",
       "search": "你預期符合哪一筆結果，以及在哪個索引器上？"
     },
-    "sentWithIt": "隨回報附帶的資訊",
-    "summary_other": "qui {{version}} 和 {{count}} 個實例",
     "details": "詳細資料",
     "view": "檢視",
     "whatGetsSent": "將傳送的內容",
-    "whatGetsSentNote": "由 qui 自動填寫。在你傳送回報之前，不會有任何內容離開 qui。",
     "factsFailed": "無法載入回報詳細資料：{{message}}",
     "facts": {
       "version": "版本",
@@ -130,8 +138,6 @@
         "disabled": "已停用"
       },
       "torrentCount_other": "{{count}} 個種子",
-      "notices": "系統通知",
-      "openCount_other": "{{count}} 則未關閉",
       "matchPolicy": "比對規則",
       "sizeTolerance": "大小容差 {{percent}}%",
       "searchScope": "搜尋範圍",
@@ -158,7 +164,7 @@
       "none": "無"
     },
     "logs": {
-      "title": "日誌",
+      "title": "伺服器日誌",
       "scopeLabel": "要包含的日誌行",
       "scopes": {
         "warnings": "警告和錯誤",
@@ -167,8 +173,7 @@
       },
       "notes": {
         "warnings_other": "最近 {{count}} 則警告和錯誤。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
-        "all_other": "日誌級別 {{level}} 下最近的 {{count}} 行。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
-        "none": "回報中不包含日誌行。"
+        "all_other": "日誌級別 {{level}} 下最近的 {{count}} 行。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。"
       },
       "empty": "沒有日誌行。",
       "debugMissing": "目前日誌級別為 {{level}}，因此 qui 不會記錄除錯日誌。如需包含，請在 設定 > 日誌 中將日誌級別設為 DEBUG，重現問題後再重新回報。",
@@ -219,6 +224,7 @@
       "unavailable": "brrbin 現在無法接收回報。請稍後再試。",
       "secretFound": "qui 沒有傳送此回報，因為移除金鑰後其中仍有機密資訊。這是 qui 的錯誤。",
       "reportsOff": "問題回報已關閉。請在<settings>設定 → 應用</settings>中開啟。",
+      "openFailed": "無法開啟問題回報。請重新載入頁面後再試一次。",
       "sendFailed": "無法傳送回報：{{message}}"
     },
     "sentReports": {

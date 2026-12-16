@@ -17,17 +17,24 @@ func (s *Service) SetClaimedTorrents(claimed claimedTorrents) {
 	s.claimed = claimed
 }
 
-func (s *Service) leaveOutClaimed(instanceID int, torrents []*qbt.Torrent) []*qbt.Torrent {
+func (s *Service) splitClaimed(instanceID int, torrents []*qbt.Torrent) (eligible, claimed []*qbt.Torrent) {
 	if s.claimed == nil {
-		return torrents
+		return torrents, nil
 	}
 	isClaimedHash := s.claimed.ClaimCheck(instanceID)
 	if isClaimedHash == nil {
-		return torrents
+		return torrents, nil
 	}
 	isClaimed := func(torrent *qbt.Torrent) bool { return isClaimedHash(torrent.Hash) }
 	if !slices.ContainsFunc(torrents, isClaimed) {
-		return torrents
+		return torrents, nil
 	}
-	return slices.DeleteFunc(slices.Clone(torrents), isClaimed)
+	eligible = slices.DeleteFunc(slices.Clone(torrents), func(t *qbt.Torrent) bool {
+		if !isClaimed(t) {
+			return false
+		}
+		claimed = append(claimed, t)
+		return true
+	})
+	return eligible, claimed
 }

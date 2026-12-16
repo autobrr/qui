@@ -15,6 +15,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/pkg/infohash"
+	"github.com/autobrr/qui/pkg/releases"
 )
 
 type searchCandidateClass string
@@ -381,7 +382,7 @@ func (m matcher) downloadReadsAsListing(decision searchDecisionProvenance, local
 	if tags.differences.without(differenceGroupMissing)&^listed != 0 {
 		return false
 	}
-	listing, download, _ := applyEpisodeMap(m.readName(decision.SearchCandidateName), download, decision.EpisodeMap)
+	listing, download, _ := applyEpisodeMap(m.readName(decision.SearchCandidateName).withMovieTitle(local.release), download, decision.EpisodeMap)
 	if decision.Class == searchCandidateClassHybridTolerance {
 		listing, download = withoutHybrid(listing), withoutHybrid(download)
 	}
@@ -457,6 +458,7 @@ type namedRelease struct {
 	rawName       string
 	tagOrigin     *rls.Release
 	seasonNumeral int
+	season        *releases.SeasonRead
 }
 
 func (m matcher) groupIdentityViews(side namedRelease) []namedRelease {

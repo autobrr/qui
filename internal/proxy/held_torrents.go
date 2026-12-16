@@ -25,6 +25,7 @@ type changeParse func(form qbtForm) (change qbittorrent.Change, changes bool, er
 
 type admittedWrite struct {
 	body    []byte
+	form    qbtForm
 	change  *qbittorrent.Change
 	release func()
 }
@@ -72,7 +73,8 @@ func (h *Handler) admitWrite(w http.ResponseWriter, r *http.Request, body []byte
 	form, readable := bodyForm(r, body)
 	var parseErr error
 	if readable {
-		change, changes, parseErr = parse(qbtForm(form))
+		write.form = qbtForm(form)
+		change, changes, parseErr = parse(write.form)
 	}
 	if !readable || parseErr != nil {
 		_, release, err := h.syncManager.LockWrites(ctx, []int{instanceID}, qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy, KeyName: keyName})

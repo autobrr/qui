@@ -33,17 +33,6 @@ import (
 	"github.com/autobrr/qui/pkg/releases"
 )
 
-var videoExtensions = map[string]struct{}{
-	".mkv":  {},
-	".mp4":  {},
-	".avi":  {},
-	".ts":   {},
-	".m2ts": {},
-	".wmv":  {},
-	".flv":  {},
-	".mov":  {},
-}
-
 var errLayoutMismatch = errors.New("layout_mismatch")
 
 var errUnsafePieceBoundary = fmt.Errorf("%w: unsafe piece boundary with pending files", errLayoutMismatch)
@@ -150,6 +139,8 @@ type seasonPackPrep struct {
 
 const seasonPackNoEligibleInstances = "no instances with hardlink/reflink mode and filesystem write access (Local Filesystem Access, or SSH access, in instance settings)"
 
+const seasonPackUnconfirmed = "files do not confirm a season pack"
+
 const seasonPackNoEpisodeFiles = "no playable episode files found in torrent"
 
 func (s *Service) prepareSeasonPackLocally(ctx context.Context, torrentName, torrentData string, instanceIDs []int, autonomous, needsTorrent bool) (*seasonPackPrep, string, string, error) {
@@ -171,14 +162,16 @@ func (s *Service) prepareSeasonPackLocally(ctx context.Context, torrentName, tor
 		return nil, "invalid_payload", "torrentName is required", nil
 	}
 
-	prep := s.newSeasonPackPrep(torrentName, settings)
-	if prep == nil {
+	prep := newSeasonPackPrep(torrentName, s.matcher().parseSeasonPackName(torrentName), settings)
+	var problem string
+	if prep != nil && needsTorrent {
+		problem = s.readSeasonPackTorrent(prep, torrentData)
+	}
+	if prep == nil || problem == seasonPackUnconfirmed || !needsTorrent && releases.SeasonNeedsFiles(prep.packRelease) {
 		return nil, "not_season_pack", fmt.Sprintf("release %q is not a season pack", torrentName), nil
 	}
-	if needsTorrent {
-		if message := s.readSeasonPackTorrent(prep, torrentData); message != "" {
-			return nil, "invalid_torrent", message, nil
-		}
+	if problem != "" {
+		return nil, "invalid_torrent", problem, nil
 	}
 
 	instances, resolveErr := s.resolveInstances(ctx, instanceIDs)
@@ -193,8 +186,7 @@ func (s *Service) prepareSeasonPackLocally(ctx context.Context, torrentName, tor
 	return prep, "", "", nil
 }
 
-func (s *Service) newSeasonPackPrep(name string, settings *models.CrossSeedAutomationSettings) *seasonPackPrep {
-	packRelease := s.matcher().parseSeasonPackName(name)
+func newSeasonPackPrep(name string, packRelease *rls.Release, settings *models.CrossSeedAutomationSettings) *seasonPackPrep {
 	if !isTVSeasonPack(packRelease) {
 		return nil
 	}
@@ -221,6 +213,9 @@ func (s *Service) readSeasonPackTorrent(prep *seasonPackPrep, torrentData string
 	meta, err := ParseTorrentMetadataWithInfo(torrentBytes)
 	if err != nil {
 		return "failed to parse torrent metadata"
+	}
+	if releases.SeasonNeedsFiles(prep.packRelease) && !isTVSeasonPack(s.readSeason(prep.packName, meta.Files).seasonPack()) {
+		return seasonPackUnconfirmed
 	}
 	prep.torrentBytes, prep.meta = torrentBytes, meta
 	prep.packEpisodes = s.matcher().extractPackEpisodes(meta.Files, prep.packRelease)
@@ -347,7 +342,7 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 	unblocked := make([]*models.Instance, 0, len(prep.eligible))
 	blockedID := 0
 	for _, inst := range prep.eligible {
-		route, routeErr := s.routeOf(ctx, inst.ID)
+		route, routeErr := s.placement.routeOf(ctx, inst.ID)
 		if routeErr != nil {
 			status, message := routeFailure(routeErr)
 			reason := seasonPackRouteReason(status)
@@ -424,7 +419,7 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 	inst := findInstance(prep.eligible, winner.instanceID)
 	route := routes[winner.instanceID]
 	if route != nil {
-		if status, message, refused := s.loadSource(ctx, route, winner.instanceID); refused {
+		if status, message, refused := s.placement.loadSource(ctx, route, winner.instanceID); refused {
 			reason := seasonPackRouteReason(status)
 			s.recordApplyRun(ctx, prep.packName, reason, message, winner.instanceID, route.crossSeed.ID, winner.matched, prep.totalEpisodes, winner.coverage, "")
 			return &seasonPackApplyResult{reason: reason, message: message, instanceID: winner.instanceID}, nil
@@ -438,7 +433,7 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 		return s.failApply(ctx, prep.packName, err, prep, winner, route.receiverOf(winner.instanceID))
 	}
 
-	crossCategory := s.resolveSeasonPackCategory(ctx, prep, indexer, episodes)
+	crossCategory := s.placement.resolveSeasonPackCategory(ctx, prep, indexer, episodes)
 	result, err := s.addSeasonPack(ctx, prep, inst, route, checks[inst.ID], planBuild, episodes, crossCategory, prep.settings.SeasonPackTags, linkMode, prep.packName)
 	if err == nil && result.applied {
 		pack.addedTo[result.addedInstanceID] = true
@@ -479,12 +474,12 @@ func (s *Service) addSeasonPack(
 		return fail("link_failed", message, message)
 	}
 	if route != nil {
-		if status, message, refused := s.checkVisible(ctx, route, d, tree.BaseDir, tree.Files[0].LinkPath); refused {
+		if status, message, refused := s.placement.checkVisible(ctx, route, d, tree.BaseDir, tree.Files[0].LinkPath); refused {
 			return fail(seasonPackRouteReason(status), message, message)
 		}
 	}
 
-	if _, err := s.ensureCrossCategory(ctx, receiverID, crossCategory, "", false); err != nil {
+	if _, err := s.placement.ensureCrossCategory(ctx, receiverID, crossCategory, "", false); err != nil {
 		log.Warn().Err(err).Str("torrentName", torrentName).Str("category", crossCategory).Msg("season pack: failed to ensure cross-seed category exists")
 	}
 
@@ -620,7 +615,7 @@ func (s *Service) planSeasonPack(
 		backend, presetName = route.backend, route.crossSeed.Name
 	} else {
 		var err error
-		if backend, err = s.getBackendForInstance(ctx, inst.ID, models.CapabilityWrite); err != nil {
+		if backend, err = s.placement.getBackendForInstance(ctx, inst.ID, models.CapabilityWrite); err != nil {
 			return nil, nil, fmt.Errorf("no filesystem backend: %w", err)
 		}
 	}
@@ -650,23 +645,7 @@ func (s *Service) planSeasonPack(
 		return nil, episodes, err
 	}
 	planBuild.backend = backend
-	cfg, _ := linktree.ConfigOf(inst)
-	var trackerFolder string
-	if cfg.Preset == linktree.PresetByTracker {
-		trackerFolder = linktree.TrackerFolderName(ctx, s.trackerCustomizationStore, ParseTorrentAnnounceDomain(prep.torrentBytes), indexer)
-	}
-	torrentFiles := make([]string, 0, len(prep.meta.Files))
-	for _, f := range prep.meta.Files {
-		torrentFiles = append(torrentFiles, f.Name)
-	}
-	planBuild.plan, err = linktree.Plan(ctx, linktree.Request{
-		Backend:        backend,
-		Config:         cfg,
-		TrackerFolder:  trackerFolder,
-		InstanceFolder: presetName,
-		Torrent:        linktree.Torrent{InfoHash: collectHashes(prep.meta)[0].String(), Name: prep.meta.Name, Files: torrentFiles},
-		Links:          planBuild.links,
-	})
+	planBuild.plan, err = s.placement.planSeasonPackTree(ctx, prep, inst, planBuild, presetName, indexer)
 	if err != nil {
 		return nil, nil, seasonPackPlanError(err)
 	}
@@ -687,6 +666,28 @@ func (s *Service) planSeasonPack(
 	}
 
 	return planBuild, episodes, nil
+}
+
+func (s *placement) planSeasonPackTree(
+	ctx context.Context, prep *seasonPackPrep, inst *models.Instance, planBuild *seasonPackPlanBuild, presetName, indexer string,
+) (*linktree.TreePlan, error) {
+	cfg, _ := linktree.ConfigOf(inst)
+	var trackerFolder string
+	if cfg.Preset == linktree.PresetByTracker {
+		trackerFolder = linktree.TrackerFolderName(ctx, s.trackerCustomizationStore, ParseTorrentAnnounceDomain(prep.torrentBytes), indexer)
+	}
+	torrentFiles := make([]string, 0, len(prep.meta.Files))
+	for _, f := range prep.meta.Files {
+		torrentFiles = append(torrentFiles, f.Name)
+	}
+	return linktree.Plan(ctx, linktree.Request{
+		Backend:        planBuild.backend,
+		Config:         cfg,
+		TrackerFolder:  trackerFolder,
+		InstanceFolder: presetName,
+		Torrent:        linktree.Torrent{InfoHash: collectHashes(prep.meta)[0].String(), Name: prep.meta.Name, Files: torrentFiles},
+		Links:          planBuild.links,
+	})
 }
 
 func createSeasonPackTree(ctx context.Context, planBuild *seasonPackPlanBuild) error {
@@ -758,7 +759,7 @@ func (m matcher) parseSeasonPackEpisodePayload(
 	torrentRelease *rls.Release,
 ) (release *rls.Release, seasonlessOrigin, ok bool) {
 	ext := strings.ToLower(path.Ext(fileName))
-	if _, known := videoExtensions[ext]; !known {
+	if !releases.IsVideoExtension(ext) {
 		return nil, false, false
 	}
 	if shouldIgnoreFile(fileName, m.normalizer()) {
@@ -801,11 +802,21 @@ type packEpisodeOrigin struct {
 }
 
 func seasonlessFilesPerSeason(pack *rls.Release, lowestEpisode int) bool {
-	return pack != nil && cmp.Or(pack.Series, inferredSeasonNumeral(pack)) >= 2 && lowestEpisode <= 1
+	return pack != nil && releases.SeasonlessFilesPerSeason(cmp.Or(pack.Series, inferredSeasonNumeral(pack)), lowestEpisode)
+}
+
+func (read namedRelease) seasonPack() *rls.Release {
+	if read.unresolvedSeason() {
+		return nil
+	}
+	return withInferredSeason(read.release)
 }
 
 func (m matcher) parseSeasonPackName(name string) *rls.Release {
-	release := m.parseReleaseName(name)
+	return withInferredSeason(m.parseReleaseName(name))
+}
+
+func withInferredSeason(release *rls.Release) *rls.Release {
 	season := inferredSeasonNumeral(release)
 	if season == 0 {
 		return release
@@ -1056,7 +1067,7 @@ func (s *Service) matchEpisodeTorrents(
 	return s.matchEpisodesUnder(seasonPackPolicy(settings), instanceID, torrents, packName, packRelease, packEpisodes, settings, aliasTitles)
 }
 
-func (s *Service) matchEpisodesUnder(
+func (s *sourceReader) matchEpisodesUnder(
 	policy matchPolicy,
 	instanceID int,
 	torrents iter.Seq2[*qbt.Torrent, []string],
@@ -1348,7 +1359,7 @@ func (m matcher) resolveSeasonPackLocalFileCandidate(
 
 	for i := range files {
 		file := &files[i]
-		if _, playable := videoExtensions[strings.ToLower(path.Ext(file.Name))]; playable && !shouldIgnoreFile(file.Name, m.normalizer()) {
+		if releases.IsVideoExtension(strings.ToLower(path.Ext(file.Name))) && !shouldIgnoreFile(file.Name, m.normalizer()) {
 			playableCount++
 		}
 		parsed, _, ok := m.parseSeasonPackEpisodePayload(file.Name, episode.release)

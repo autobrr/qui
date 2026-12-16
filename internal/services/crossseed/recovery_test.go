@@ -47,16 +47,16 @@ func TestHardlinkRecheckEstimatesEveryAffectedFile(t *testing.T) {
 		pieces: map[string][]qbt.PieceState{hash1: {2, 2, 2, 0}},
 	}
 	links := filepath.Join(dir, "links")
+	instanceStore := &mockInstanceStore{instances: map[int]*models.Instance{1: {
+		ID: 1, HasLocalFilesystemAccess: true, UseHardlinks: true, HardlinkBaseDir: links,
+	}}}
 	service := testService(t, Parts{
-		Instances: &mockInstanceStore{instances: map[int]*models.Instance{1: {
-			ID: 1, HasLocalFilesystemAccess: true, UseHardlinks: true, HardlinkBaseDir: links,
-		}}},
-		Sync: &rootlessSavePathSyncManager{},
+		Instances:   instanceStore,
+		Sync:        &rootlessSavePathSyncManager{},
+		Settler:     NewSettler(sync, nil),
+		BackendPool: fsops.NewPool(instanceStore, local.NewBackend()),
 	})
-	service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
-	service.settler = NewSettler(sync, nil)
-	withLinkAdder(service)
-	result := service.processHardlinkMode(withRecheckReporting(t.Context()), linkCheck(t, 1, hash1),
+	result := realInjection(service).singleAdd.processHardlinkMode(withRecheckReporting(t.Context()), linkCheck(t, 1, hash1),
 		CrossSeedCandidate{InstanceID: 1, titleRescue: true}, data, hash1, "Daybreak", &CrossSeedRequest{},
 		&qbt.Torrent{Hash: v1hash, ContentPath: filepath.Join(dir, "Daybreak")}, "size", meta.Files, meta.Files[:2],
 		&qbt.TorrentProperties{SavePath: dir}, "", "")

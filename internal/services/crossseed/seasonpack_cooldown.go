@@ -17,6 +17,13 @@ import (
 
 const seasonPackCooldownWait = 12 * time.Hour
 
+type seasonPackCooldowns struct {
+	candidates *candidateLookup
+	placement  *placement
+	store      *models.CrossSeedStore
+	blocklist  *models.CrossSeedBlocklistStore
+}
+
 type seasonPackIdentity struct {
 	name     string
 	release  string
@@ -30,7 +37,7 @@ type seasonPackHold struct {
 	until   time.Time
 }
 
-func (s *Service) seasonPackIdentity(name string, hash infohash.Hash, eligible []*models.Instance) seasonPackIdentity {
+func (s *sourceReader) seasonPackIdentity(name string, hash infohash.Hash, eligible []*models.Instance) seasonPackIdentity {
 	return seasonPackIdentity{
 		name:     name,
 		release:  releases.SeasonPackKey(s.matcher().parseSeasonPackName(name)),
@@ -51,7 +58,7 @@ func (s *Service) listingSeasonPack(ctx context.Context, title, infoHashV1, info
 	return s.seasonPackIdentity(title, hash, s.linkEligibleInstances(ctx, instanceIDs))
 }
 
-func (s *Service) linkEligibleInstances(ctx context.Context, instanceIDs []int) []*models.Instance {
+func (s *sourceReader) linkEligibleInstances(ctx context.Context, instanceIDs []int) []*models.Instance {
 	instances, err := s.resolveInstances(ctx, instanceIDs)
 	if err != nil {
 		log.Warn().Err(err).Ints("instanceIDs", instanceIDs).Msg("season pack: instances for the cooldown not resolved")
@@ -59,14 +66,14 @@ func (s *Service) linkEligibleInstances(ctx context.Context, instanceIDs []int) 
 	return filterLinkEligible(instances)
 }
 
-func (s *Service) seasonPackWait(ctx context.Context, pack seasonPackIdentity) (seasonPackHold, bool) {
+func (s *seasonPackCooldowns) wait(ctx context.Context, pack seasonPackIdentity) (seasonPackHold, bool) {
 	now := time.Now().UTC()
 	hold, waits := seasonPackHold{}, false
-	if cooldown, found := s.seasonPackCooldown(ctx, models.SeasonPackCooldownTorrent, pack.hash.String()); found &&
+	if cooldown, found := s.get(ctx, models.SeasonPackCooldownTorrent, pack.hash.String()); found &&
 		(cooldown.HeldForGood || now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait))) {
 		hold, waits = seasonPackHold{scope: cooldown.Scope, forGood: cooldown.HeldForGood, until: cooldown.FailedAt.Add(seasonPackCooldownWait)}, true
-	} else if cooldown, found := s.seasonPackCooldown(ctx, models.SeasonPackCooldownRelease, pack.release); found &&
-		now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait)) && s.heldUsableEpisodes(ctx, pack.name, pack.eligible) <= cooldown.UsableEpisodes {
+	} else if cooldown, found := s.get(ctx, models.SeasonPackCooldownRelease, pack.release); found &&
+		now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait)) && s.candidates.heldUsableEpisodes(ctx, pack.name, pack.eligible) <= cooldown.UsableEpisodes {
 		hold, waits = seasonPackHold{scope: cooldown.Scope, until: cooldown.FailedAt.Add(seasonPackCooldownWait)}, true
 	}
 	if waits {
@@ -80,27 +87,27 @@ func (s *Service) seasonPackWait(ctx context.Context, pack seasonPackIdentity) (
 	return hold, waits
 }
 
-func (s *Service) seasonPackCooldown(ctx context.Context, scope models.SeasonPackCooldownScope, key string) (models.SeasonPackCooldown, bool) {
-	if s.automationStore == nil || key == "" {
+func (s *seasonPackCooldowns) get(ctx context.Context, scope models.SeasonPackCooldownScope, key string) (models.SeasonPackCooldown, bool) {
+	if s.store == nil || key == "" {
 		return models.SeasonPackCooldown{}, false
 	}
-	cooldown, found, err := s.automationStore.GetSeasonPackCooldown(ctx, scope, key)
+	cooldown, found, err := s.store.GetSeasonPackCooldown(ctx, scope, key)
 	if err != nil {
 		log.Warn().Err(err).Str("scope", string(scope)).Msg("season pack: cooldown not read")
 	}
 	return cooldown, found
 }
 
-func (s *Service) recordSeasonPackOutcome(ctx context.Context, pack seasonPackIdentity, result *seasonPackApplyResult) {
+func (s *seasonPackCooldowns) record(ctx context.Context, pack seasonPackIdentity, result *seasonPackApplyResult) {
 	cooldown, starts := seasonPackCooldownOf(pack, result)
-	if !starts || s.automationStore == nil {
+	if !starts || s.store == nil {
 		return
 	}
 	if cooldown.Scope == models.SeasonPackCooldownRelease {
-		cooldown.UsableEpisodes = s.heldUsableEpisodes(ctx, pack.name, pack.eligible)
+		cooldown.UsableEpisodes = s.candidates.heldUsableEpisodes(ctx, pack.name, pack.eligible)
 	}
 	cooldown.FailedAt = time.Now().UTC()
-	if err := s.automationStore.RecordSeasonPackCooldown(ctx, cooldown, cooldown.FailedAt.Add(-seasonPackCooldownWait)); err != nil {
+	if err := s.store.RecordSeasonPackCooldown(ctx, cooldown, cooldown.FailedAt.Add(-seasonPackCooldownWait)); err != nil {
 		log.Warn().Err(err).Str("torrentName", pack.name).Str("reason", result.reason).Msg("season pack: cooldown not recorded")
 	}
 }
@@ -110,7 +117,7 @@ func (s *Service) recordSubmittedSeasonPackOutcome(ctx context.Context, req seas
 		return
 	}
 	var hash infohash.Hash
-	if torrentBytes, err := s.decodeTorrentData(req.torrentData); err == nil {
+	if torrentBytes, err := decodeTorrentData(req.torrentData); err == nil {
 		if meta, err := ParseTorrentMetadataWithInfo(torrentBytes); err == nil {
 			if seasonPackHeldForGood(result) && s.ownNameReadsEpisodes(meta) {
 				return
@@ -118,14 +125,14 @@ func (s *Service) recordSubmittedSeasonPackOutcome(ctx context.Context, req seas
 			hash = primaryTorrentHash(meta)
 		}
 	}
-	s.recordSeasonPackOutcome(ctx, s.seasonPackIdentity(req.name, hash, s.linkEligibleInstances(ctx, req.instanceIDs)), result)
+	s.cooldowns.record(ctx, s.seasonPackIdentity(req.name, hash, s.linkEligibleInstances(ctx, req.instanceIDs)), result)
 }
 
 func (s *Service) recordPreparedSeasonPackOutcome(ctx context.Context, prep *seasonPackPrep, result *seasonPackApplyResult) {
 	if result.applied || seasonPackHeldForGood(result) && s.ownNameReadsEpisodes(prep.meta) {
 		return
 	}
-	s.recordSeasonPackOutcome(ctx, s.seasonPackIdentity(prep.packName, primaryTorrentHash(prep.meta), prep.eligible), result)
+	s.cooldowns.record(ctx, s.seasonPackIdentity(prep.packName, primaryTorrentHash(prep.meta), prep.eligible), result)
 }
 
 func (s *Service) ownNameReadsEpisodes(meta TorrentMetadata) bool {
@@ -153,14 +160,14 @@ func seasonPackHeldForGood(result *seasonPackApplyResult) bool {
 	return result != nil && result.reason == "invalid_torrent" && result.message == seasonPackNoEpisodeFiles
 }
 
-func (s *Service) seasonPackWaits(ctx context.Context, pack seasonPackIdentity, response *CrossSeedResponse) bool {
-	if s.seasonPackBlockedEverywhere(ctx, pack.eligible, pack.hash) {
+func (s *seasonPackCooldowns) skip(ctx context.Context, pack seasonPackIdentity, response *CrossSeedResponse) bool {
+	if s.blockedEverywhere(ctx, pack.eligible, pack.hash) {
 		log.Trace().Str("torrentName", pack.name).Msg("season pack: skipped, on the cross-seed blocklist of every instance")
 		response.seasonPackSkip = "Season pack " + pack.name + " is on the cross-seed blocklist of every instance"
 		response.seasonPackSkipReason = runresult.Blocked
 		return true
 	}
-	hold, waits := s.seasonPackWait(ctx, pack)
+	hold, waits := s.wait(ctx, pack)
 	if waits {
 		response.seasonPackSkip = seasonPackWaitMessage(pack.name)
 		response.seasonPackSkipReason = runresult.SeasonPackCooldown
@@ -169,16 +176,16 @@ func (s *Service) seasonPackWaits(ctx context.Context, pack seasonPackIdentity, 
 	return waits
 }
 
-func (s *Service) seasonPackBlockedEverywhere(ctx context.Context, eligible []*models.Instance, hash infohash.Hash) bool {
-	if s.blocklistStore == nil || hash.IsZero() || len(eligible) == 0 {
+func (s *seasonPackCooldowns) blockedEverywhere(ctx context.Context, eligible []*models.Instance, hash infohash.Hash) bool {
+	if s.blocklist == nil || hash.IsZero() || len(eligible) == 0 {
 		return false
 	}
 	for _, instance := range eligible {
-		route, _, err := s.savedRouteOf(ctx, instance.ID)
+		route, _, err := s.placement.savedRouteOf(ctx, instance.ID)
 		if err != nil {
 			return false
 		}
-		if _, blocked, err := s.blocklistStore.FindBlocked(ctx, route.receiverOf(instance.ID), []infohash.Hash{hash}); err != nil || !blocked {
+		if _, blocked, err := s.blocklist.FindBlocked(ctx, route.receiverOf(instance.ID), []infohash.Hash{hash}); err != nil || !blocked {
 			return false
 		}
 	}

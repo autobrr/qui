@@ -256,7 +256,7 @@ func TestFindCandidatesRejectsPackDownloadForStoredEpisodeVerdict(t *testing.T) 
 	})
 
 	find := func(download string, individualEpisodes bool) []CrossSeedCandidate {
-		response, err := service.FindCandidates(t.Context(), &FindCandidatesRequest{
+		response, err := service.candidates.find(t.Context(), &FindCandidatesRequest{
 			TorrentName:            download,
 			TargetInstanceIDs:      []int{instanceID},
 			FindIndividualEpisodes: individualEpisodes,
@@ -266,7 +266,7 @@ func TestFindCandidatesRejectsPackDownloadForStoredEpisodeVerdict(t *testing.T) 
 				SourceInstanceID:    instanceID,
 				SourceHash:          mustParseHash(t, sourceHash),
 			},
-		})
+		}, nil)
 		require.NoError(t, err)
 		return response.Candidates
 	}
@@ -292,11 +292,11 @@ func TestFindCandidatesRelabelNeedsTheStoredVerdict(t *testing.T) {
 	})
 
 	find := func(decision searchDecisionProvenance) []CrossSeedCandidate {
-		response, err := service.FindCandidates(t.Context(), &FindCandidatesRequest{
+		response, err := service.candidates.find(t.Context(), &FindCandidatesRequest{
 			TorrentName:       listing,
 			TargetInstanceIDs: []int{instanceID},
 			SearchDecision:    decision,
-		})
+		}, nil)
 		require.NoError(t, err)
 		return response.Candidates
 	}

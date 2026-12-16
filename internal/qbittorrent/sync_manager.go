@@ -310,7 +310,7 @@ func newTrackerHealthSnapshot(byHash map[string]TrackerHealth, unregisteredBy ma
 }
 
 func (s *TrackerHealthSnapshot) Health(hash string) TrackerHealth {
-	if s == nil {
+	if s == nil || len(s.byHash) == 0 {
 		return ""
 	}
 	return s.byHash[hash]
@@ -336,6 +336,9 @@ type ValidatedTrackerMapping struct {
 
 	domainSnapshot    map[string]map[string]struct{}
 	domainSnapshotGen uint64
+
+	filterSnapshot    map[string][]string
+	filterSnapshotGen uint64
 }
 
 type TrackerCustomizationLister interface {
@@ -479,16 +482,18 @@ func (sm *SyncManager) getSyncEventSink() SyncEventSink {
 }
 
 func (sm *SyncManager) SetFilesManager(fm FilesManager) {
-	sm.filesManager.Store(fm)
+	if sm.filesManager.Swap(fm) == nil && sm.clientPool != nil {
+		sm.clientPool.AddSyncEventSink(&sm.filesInvalidations)
+	}
 }
 
 func (sm *SyncManager) SetFilesChangedHandler(handler func(instanceID int, hash string)) {
 	sm.filesChangedHandler.Store(&handler)
 }
 
-func (sm *SyncManager) notifyFilesChanged(instanceID int, hash infohash.Hash) {
+func (sm *SyncManager) notifyFilesChanged(instanceID int, hash string) {
 	if handler := sm.filesChangedHandler.Load(); handler != nil {
-		(*handler)(instanceID, hash.String())
+		(*handler)(instanceID, hash)
 	}
 }
 
@@ -766,9 +771,32 @@ func (sm *SyncManager) clearTrackerHealthAndRefetch(ctx context.Context, instanc
 
 func (sm *SyncManager) trackerDomainsForFilter(instanceID int) map[string][]string {
 	sm.validatedTrackerMu.RLock()
-	defer sm.validatedTrackerMu.RUnlock()
+	original := sm.validatedTrackerMapping[instanceID]
+	gen := sm.trackerMappingGen.Load()
+	if original != nil && original.filterSnapshot != nil && original.filterSnapshotGen == gen {
+		snapshot := original.filterSnapshot
+		sm.validatedTrackerMu.RUnlock()
+		return snapshot
+	}
+	sm.validatedTrackerMu.RUnlock()
 
-	return sm.validatedTrackerMapping[instanceID].filterDomains()
+	sm.validatedTrackerMu.Lock()
+	defer sm.validatedTrackerMu.Unlock()
+
+	original = sm.validatedTrackerMapping[instanceID]
+	if original == nil {
+		return nil
+	}
+
+	gen = sm.trackerMappingGen.Load()
+	if original.filterSnapshot != nil && original.filterSnapshotGen == gen {
+		return original.filterSnapshot
+	}
+
+	byHash := original.filterDomains()
+	original.filterSnapshot = byHash
+	original.filterSnapshotGen = gen
+	return byHash
 }
 
 func (m *ValidatedTrackerMapping) filterDomains() map[string][]string {
@@ -1074,74 +1102,6 @@ func (sm *SyncManager) SetTorrentAddedHandler(handler TorrentAddedHandler) {
 		return
 	}
 	sm.clientPool.SetTorrentAddedHandler(sm.skipHelperAdds(handler))
-}
-
-func (sm *SyncManager) InvalidateFileCache(ctx context.Context, instanceID int, hash infohash.Hash) error {
-	defer sm.notifyFilesChanged(instanceID, hash)
-	return sm.dropCachedFiles(ctx, instanceID, hash)
-}
-
-func (sm *SyncManager) dropCachedFiles(ctx context.Context, instanceID int, hash infohash.Hash) error {
-	fm := sm.getFilesManager()
-	if fm == nil {
-		return nil
-	}
-	return sm.filesInvalidations.invalidate(instanceID, hash, func() error {
-		return fm.InvalidateCache(ctx, instanceID, hash.String())
-	})
-}
-
-type filesInvalidations struct {
-	mu      sync.RWMutex
-	seq     uint64
-	fetches int
-	dropped map[filesInvalidationKey]uint64
-}
-
-type filesInvalidationKey struct {
-	instanceID int
-	hash       string
-}
-
-func (f *filesInvalidations) mark() uint64 {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.fetches++
-	return f.seq
-}
-
-func (f *filesInvalidations) release() {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.fetches--
-	if f.fetches == 0 {
-		clear(f.dropped)
-	}
-}
-
-func (f *filesInvalidations) invalidate(instanceID int, hash infohash.Hash, drop func() error) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.seq++
-	if f.fetches > 0 {
-		if f.dropped == nil {
-			f.dropped = make(map[filesInvalidationKey]uint64)
-		}
-		f.dropped[filesInvalidationKey{instanceID, hash.String()}] = f.seq
-	}
-	return drop()
-}
-
-func (f *filesInvalidations) save(instanceID int, mark uint64, writes map[string]CachedFilesWrite, store func(map[string]CachedFilesWrite) error) error {
-	f.mu.RLock()
-	defer f.mu.RUnlock()
-	maps.DeleteFunc(writes, func(hash string, _ CachedFilesWrite) bool {
-		return f.dropped[filesInvalidationKey{instanceID, hash}] > mark
-	})
-	if len(writes) == 0 {
-		return nil
-	}
-	return store(writes)
 }
 
 func (sm *SyncManager) GetErrorStore() *models.InstanceErrorStore {
@@ -1452,16 +1412,6 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 		filteredTorrents = searchTorrentsFor(filteredTorrents, view.Search, view.HidesHash)
 	}
 
-	if view.Sort != "" && !view.NoRows {
-		sm.sortTorrentsFor(filteredTorrents, view.Sort, view.Order == "desc", trackerHealthSupported, cachedHealth, view.HidesHash)
-	}
-
-	var unique *uniqueSizes
-	if view.UniqueSize {
-		unique = sm.copyGroups.Load().uniqueSizes(instanceID)
-	}
-	stats := sm.calculateStats(filteredTorrents, unique)
-
 	totalTorrents := len(filteredTorrents)
 	start := min(max(view.Offset, 0), totalTorrents)
 
@@ -1470,7 +1420,28 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 		end = min(start+view.Limit, totalTorrents)
 	}
 
-	paginatedTorrents := filteredTorrents[start:end]
+	var paginatedTorrents []*qbt.Torrent
+	if !view.NoRows {
+		if view.Sort != "" {
+			paginatedTorrents = sm.sortPageTorrents(filteredTorrents, view.Sort, view.Order == "desc", trackerHealthSupported, cachedHealth, view.CopyGroups, view.HidesHash, view.Limit, start, end)
+		} else {
+			paginatedTorrents = filteredTorrents[start:end]
+		}
+	}
+
+	var unique *uniqueSizes
+	if view.UniqueSize {
+		unique = sm.copyGroups.Load().uniqueSizes(instanceID)
+	}
+	var shared *snapshotSharedPaths
+	if syncSnapshot != nil && len(filteredTorrents) > 1 {
+		if len(filteredTorrents) >= 64 {
+			shared = client.sharedContentPaths(syncSnapshot)
+		} else {
+			shared = client.cachedSharedContentPaths(syncSnapshot)
+		}
+	}
+	stats := sm.calculateStatsWithSharedPaths(filteredTorrents, unique, shared)
 
 	hasMore := view.Limit > 0 && end < totalTorrents
 	if view.NoRows {
@@ -2540,12 +2511,12 @@ func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int,
 				Int("hashes", len(canonical)).
 				Msg("Failed to load cached torrent files in batch")
 		} else {
+			hashesToFetch = sm.filesInvalidations.skipPendingRenames(instanceID, cached, missing)
 			for hash, files := range cached {
 				cloned := make(qbt.TorrentFiles, len(files))
 				copy(cloned, files)
 				filesByHash[hash] = cloned
 			}
-			hashesToFetch = missing
 			cacheHits = len(filesByHash)
 		}
 	}
@@ -2557,8 +2528,8 @@ func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int,
 		prints = readFilesPrints(client, hashesToFetch)
 	}
 
-	fetchMark := sm.filesInvalidations.mark()
-	defer sm.filesInvalidations.release()
+	fetch := sm.filesInvalidations.mark(instanceID, hashesToFetch)
+	defer sm.filesInvalidations.finishFileFetch(&fetch, read)
 	g, gctx := errgroup.WithContext(ctx)
 	limit := fileFetchConcurrency(len(hashesToFetch))
 	if read.FetchLimit > 0 {
@@ -2606,26 +2577,7 @@ func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int,
 	waitErr := g.Wait()
 
 	if fm != nil {
-		fetchedFiles := make(map[string]CachedFilesWrite)
-		for _, canonicalHash := range hashesToFetch {
-			files, fetched := filesByHash[canonicalHash]
-			filesPrint, printed := prints[canonicalHash]
-			if fetched && printed {
-				fetchedFiles[canonicalHash] = CachedFilesWrite{Files: files, Print: new(filesPrint)}
-			}
-		}
-		if len(fetchedFiles) > 0 {
-			store := func(writes map[string]CachedFilesWrite) error {
-				return fm.CacheFilesBatch(context.WithoutCancel(ctx), instanceID, writes)
-			}
-			if err := sm.filesInvalidations.save(instanceID, fetchMark, fetchedFiles, store); err != nil {
-				log.Warn().
-					Err(err).
-					Int("instanceID", instanceID).
-					Int("cached", len(fetchedFiles)).
-					Msg("Failed to cache torrent files batch after fetch")
-			}
-		}
+		sm.saveFetchedFiles(ctx, fm, &fetch, filesByHash, prints)
 	}
 	if waitErr != nil {
 		return filesByHash, waitErr
@@ -3710,29 +3662,6 @@ func resolveUseSubcategories(supports bool, alwaysEnabled bool, mainData *qbt.Ma
 	return false
 }
 
-var torrentStateSortOrder = map[qbt.TorrentState]int{
-	qbt.TorrentStateDownloading:        20,
-	qbt.TorrentStateMetaDl:             21,
-	qbt.TorrentStateForcedDl:           22,
-	qbt.TorrentStateAllocating:         23,
-	qbt.TorrentStateCheckingDl:         24,
-	qbt.TorrentStateQueuedDl:           25,
-	qbt.TorrentStateStalledDl:          30,
-	qbt.TorrentStateUploading:          40,
-	qbt.TorrentStateForcedUp:           41,
-	qbt.TorrentStateStoppedDl:          42,
-	qbt.TorrentStateStoppedUp:          43,
-	qbt.TorrentStateQueuedUp:           44,
-	qbt.TorrentStateStalledUp:          45,
-	qbt.TorrentStatePausedDl:           50,
-	qbt.TorrentStatePausedUp:           51,
-	qbt.TorrentStateCheckingUp:         60,
-	qbt.TorrentStateCheckingResumeData: 61,
-	qbt.TorrentStateMoving:             70,
-	qbt.TorrentStateError:              80,
-	qbt.TorrentStateMissingFiles:       81,
-}
-
 var actionSuccessCategories = map[string]string{
 	"resume":       "active",
 	"force_resume": "active",
@@ -3773,15 +3702,57 @@ func (sm *SyncManager) shouldClearOptimisticUpdate(currentState qbt.TorrentState
 }
 
 func stateSortPriority(state qbt.TorrentState) int {
-	if priority, ok := torrentStateSortOrder[state]; ok {
-		return priority
+	switch state {
+	case qbt.TorrentStateDownloading:
+		return 20
+	case qbt.TorrentStateMetaDl:
+		return 21
+	case qbt.TorrentStateForcedDl:
+		return 22
+	case qbt.TorrentStateAllocating:
+		return 23
+	case qbt.TorrentStateCheckingDl:
+		return 24
+	case qbt.TorrentStateQueuedDl:
+		return 25
+	case qbt.TorrentStateStalledDl:
+		return 30
+	case qbt.TorrentStateUploading:
+		return 40
+	case qbt.TorrentStateForcedUp:
+		return 41
+	case qbt.TorrentStateStoppedDl:
+		return 42
+	case qbt.TorrentStateStoppedUp:
+		return 43
+	case qbt.TorrentStateQueuedUp:
+		return 44
+	case qbt.TorrentStateStalledUp:
+		return 45
+	case qbt.TorrentStatePausedDl:
+		return 50
+	case qbt.TorrentStatePausedUp:
+		return 51
+	case qbt.TorrentStateCheckingUp:
+		return 60
+	case qbt.TorrentStateCheckingResumeData:
+		return 61
+	case qbt.TorrentStateMoving:
+		return 70
+	case qbt.TorrentStateError:
+		return 80
+	case qbt.TorrentStateMissingFiles:
+		return 81
+	default:
+		return 1000
 	}
-
-	return 1000
 }
 
 func findSharedContentPaths(torrents []*qbt.Torrent) []bool {
 	shared := make([]bool, len(torrents))
+	if len(torrents) <= 1 {
+		return shared
+	}
 	firstAt := make(map[string]int, len(torrents))
 	for i := range torrents {
 		if first, seen := firstAt[torrents[i].ContentPath]; seen {
@@ -3873,16 +3844,99 @@ func (t *trackerDomainStats) totals() TrackerTransferStats {
 }
 
 func (sm *SyncManager) calculateStats(torrents []*qbt.Torrent, unique *uniqueSizes) *TorrentStats {
+	return sm.calculateStatsWithSharedPaths(torrents, unique, nil)
+}
+
+func applyTorrentStateStats(stats *TorrentStats, torrent *qbt.Torrent) bool {
+	switch torrent.State {
+	case qbt.TorrentStateDownloading, qbt.TorrentStateForcedDl:
+		stats.Downloading++
+		stats.TotalRemainingSize += torrent.AmountLeft
+	case qbt.TorrentStateUploading, qbt.TorrentStateForcedUp:
+		stats.Seeding++
+		return true
+	case qbt.TorrentStatePausedDl, qbt.TorrentStatePausedUp, qbt.TorrentStateStoppedDl, qbt.TorrentStateStoppedUp:
+		stats.Paused++
+	case qbt.TorrentStateError, qbt.TorrentStateMissingFiles:
+		stats.Error++
+	case qbt.TorrentStateCheckingDl, qbt.TorrentStateCheckingUp, qbt.TorrentStateCheckingResumeData:
+		stats.Checking++
+	default:
+	}
+	return false
+}
+
+func calculateStatsWithGroups(torrents []*qbt.Torrent, unique *uniqueSizes, shared *snapshotSharedPaths) *TorrentStats {
+	stats := &TorrentStats{Total: len(torrents)}
+	totalGroupMax := make([]int64, shared.numGroups)
+	seedingGroupMax := make([]int64, shared.numGroups)
+
+	for _, torrent := range torrents {
+		stats.TotalDownloadSpeed += int(torrent.DlSpeed)
+		stats.TotalUploadSpeed += int(torrent.UpSpeed)
+		stats.TotalDownloadData += torrent.DownloadedSession
+		stats.TotalUploadData += torrent.UploadedSession
+
+		group := shared.byTorrent[torrent]
+		if group > 0 {
+			idx := group - 1
+			if torrent.Size > totalGroupMax[idx] {
+				totalGroupMax[idx] = torrent.Size
+			}
+		} else {
+			stats.TotalSize += torrent.Size
+		}
+
+		seeding := applyTorrentStateStats(stats, torrent)
+		if seeding {
+			if group > 0 {
+				idx := group - 1
+				if torrent.Size > seedingGroupMax[idx] {
+					seedingGroupMax[idx] = torrent.Size
+				}
+			} else {
+				stats.TotalSeedingSize += torrent.Size
+			}
+		}
+		unique.add(torrent, group > 0, seeding)
+	}
+
+	for _, size := range totalGroupMax {
+		stats.TotalSize += size
+	}
+	for _, size := range seedingGroupMax {
+		stats.TotalSeedingSize += size
+	}
+	if unique != nil {
+		total, seeding := unique.totals()
+		stats.UniqueSize, stats.UniqueSeedingSize = new(total), new(seeding)
+	}
+	return stats
+}
+
+func (sm *SyncManager) calculateStatsWithSharedPaths(torrents []*qbt.Torrent, unique *uniqueSizes, shared *snapshotSharedPaths) *TorrentStats {
+	if shared != nil && len(torrents) > 1 && shared.numGroups > 0 && shared.numGroups <= len(torrents) {
+		return calculateStatsWithGroups(torrents, unique, shared)
+	}
+
 	stats := &TorrentStats{
 		Total: len(torrents),
 	}
 
 	var totalSize, seedingSize dedupedSize
-	sharedContentPaths := findSharedContentPaths(torrents)
+	var sharedContentPaths []bool
+	useSharedMap := shared != nil && len(torrents) > 1 && shared.numGroups > 0
+	if shared == nil && len(torrents) > 1 {
+		sharedContentPaths = findSharedContentPaths(torrents)
+	}
 
-	for i := range torrents {
-		torrent := torrents[i]
-		sharedPath := sharedContentPaths[i]
+	for i, torrent := range torrents {
+		sharedPath := false
+		if useSharedMap {
+			sharedPath = shared.byTorrent[torrent] > 0
+		} else if sharedContentPaths != nil {
+			sharedPath = sharedContentPaths[i]
+		}
 
 		stats.TotalDownloadSpeed += int(torrent.DlSpeed)
 		stats.TotalUploadSpeed += int(torrent.UpSpeed)
@@ -3890,28 +3944,9 @@ func (sm *SyncManager) calculateStats(torrents []*qbt.Torrent, unique *uniqueSiz
 		stats.TotalUploadData += torrent.UploadedSession
 
 		totalSize.add(torrent, sharedPath)
-
-		seeding := false
-		switch torrent.State {
-		case qbt.TorrentStateDownloading:
-			stats.Downloading++
-			stats.TotalRemainingSize += torrent.AmountLeft
-		case qbt.TorrentStateForcedDl:
-			stats.Downloading++
-			stats.TotalRemainingSize += torrent.AmountLeft
-		case qbt.TorrentStateStalledDl, qbt.TorrentStateMetaDl, qbt.TorrentStateQueuedDl, qbt.TorrentStateAllocating:
-		case qbt.TorrentStateUploading, qbt.TorrentStateForcedUp:
-			stats.Seeding++
-			seeding = true
+		seeding := applyTorrentStateStats(stats, torrent)
+		if seeding {
 			seedingSize.add(torrent, sharedPath)
-		case qbt.TorrentStateStalledUp, qbt.TorrentStateQueuedUp:
-		case qbt.TorrentStatePausedDl, qbt.TorrentStatePausedUp, qbt.TorrentStateStoppedDl, qbt.TorrentStateStoppedUp:
-			stats.Paused++
-		case qbt.TorrentStateError, qbt.TorrentStateMissingFiles:
-			stats.Error++
-		case qbt.TorrentStateCheckingDl, qbt.TorrentStateCheckingUp, qbt.TorrentStateCheckingResumeData:
-			stats.Checking++
-		default:
 		}
 		unique.add(torrent, sharedPath, seeding)
 	}
@@ -4435,7 +4470,7 @@ func (sm *SyncManager) SetLocation(ctx context.Context, instanceID int, hashes [
 			if hash.IsZero() {
 				continue
 			}
-			if err := sm.dropCachedFiles(ctx, instanceID, hash); err != nil {
+			if err := sm.dropCachedFiles(ctx, instanceID, hash, fileRename{}); err != nil {
 				log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", hash.String()).
 					Msg("Failed to invalidate file cache after location change")
 			}
@@ -4486,7 +4521,7 @@ func (sm *SyncManager) SetTorrentFilePriority(ctx context.Context, instanceID in
 		}
 
 		id, _ := infohash.Parse(hash)
-		if err := sm.dropCachedFiles(ctx, instanceID, id); err != nil {
+		if err := sm.dropCachedFiles(ctx, instanceID, id, fileRename{}); err != nil {
 			log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", hash).
 				Msg("Failed to invalidate file cache after priority change")
 		}
@@ -4542,12 +4577,7 @@ func (sm *SyncManager) RenameTorrentFile(ctx context.Context, instanceID int, ha
 		}
 
 		id, _ := infohash.Parse(hash)
-		if err := sm.dropCachedFiles(ctx, instanceID, id); err != nil {
-			log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", hash).
-				Msg("Failed to invalidate file cache after file rename")
-		}
-
-		sm.notifyFilesChanged(instanceID, id)
+		sm.NoteFileRename(ctx, instanceID, id, ChangeRenameFile, oldPath, newPath)
 		return nil
 	})
 }
@@ -4576,12 +4606,7 @@ func (sm *SyncManager) RenameTorrentFolder(ctx context.Context, instanceID int, 
 		}
 
 		id, _ := infohash.Parse(hash)
-		if err := sm.dropCachedFiles(ctx, instanceID, id); err != nil {
-			log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", hash).
-				Msg("Failed to invalidate file cache after folder rename")
-		}
-
-		sm.notifyFilesChanged(instanceID, id)
+		sm.NoteFileRename(ctx, instanceID, id, ChangeRenameFolder, oldPath, newPath)
 		return nil
 	})
 }

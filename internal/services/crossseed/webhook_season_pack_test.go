@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"context"
+	"encoding/base64"
 	"os"
 	"slices"
 	"testing"
@@ -115,7 +116,7 @@ func TestWebhookAssemblesAPackWhileAnotherInstanceDoesNotAnswer(t *testing.T) {
 		packLibraryOnDisk(t, root, packTorrents('1', packShowEpisode, 1, 2, 3, 4)),
 		serveHeldLibrary(t, packTorrents('2', packShowEpisode, 1, 2, 3, 4), nil),
 	)
-	held := rig.applying(rig.held())
+	held := rig.applyingHeld(nil)
 	held.syncManager = unreachableInstance{qbittorrentSync: held.syncManager, id: 2}
 	require.NoError(t, os.MkdirAll(rig.links, 0o755))
 
@@ -155,7 +156,7 @@ func TestWebhookApplyAssemblesNothingWhileADirectMatchIsStillDownloading(t *test
 			t.Run(name+" named "+torrentName, func(t *testing.T) {
 				root := t.TempDir()
 				rig := newPackRig(t, root, packLibraryOnDisk(t, root, slices.Concat(packTorrents('1', packShowEpisode, 1, 2, 3, 4), pending)))
-				held := rig.applying(rig.held())
+				held := rig.applyingHeld(nil)
 				require.NoError(t, os.MkdirAll(rig.links, 0o755))
 
 				resp, err := held.AutobrrApply(t.Context(), &AutobrrApplyRequest{TorrentName: torrentName, TorrentData: torrent})
@@ -168,6 +169,27 @@ func TestWebhookApplyAssemblesNothingWhileADirectMatchIsStillDownloading(t *test
 			})
 		}
 	}
+}
+
+func TestNamelessWebhookAssemblesAPackWithASeasonWordBeforeTheYear(t *testing.T) {
+	const name = "Amber.Quay.Season.1.2008.1080p.WEB.x264-GRP9"
+	episodes := packTorrents('1', packShowEpisode, 1, 2)
+	data := createTestTorrent(t, name, []string{episodes[0].Name + ".mkv", episodes[1].Name + ".mkv"}, 262144)
+	meta, err := ParseTorrentMetadataWithInfo(data)
+	require.NoError(t, err)
+	for i := range episodes {
+		episodes[i].Size = meta.Files[i].Size
+		episodes[i].TotalSize = meta.Files[i].Size
+	}
+	root := t.TempDir()
+	rig := newPackRig(t, root, packLibraryOnDisk(t, root, episodes))
+	held := rig.applyingHeld(nil)
+	require.NoError(t, os.MkdirAll(rig.links, 0o755))
+
+	resp, err := held.AutobrrApply(t.Context(), &AutobrrApplyRequest{TorrentData: base64.StdEncoding.EncodeToString(data)})
+	require.NoError(t, err)
+	require.True(t, resp.Success, "%+v", resp.Results)
+	require.Len(t, rig.takeLinked(t), len(episodes))
 }
 
 func TestSeasonPackAppliesGiveOnePackOneTurn(t *testing.T) {

@@ -4,7 +4,6 @@
 package crossseed
 
 import (
-	"context"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -36,10 +35,10 @@ func TestGetMatchType_EnforcesLayoutCompatibility(t *testing.T) {
 	require.Equal(t, "exact", fileMatch, "identical file layouts should be exact matches")
 }
 
-func TestFindBestCandidateMatch_PrefersLayoutCompatibleTorrent(t *testing.T) {
+func TestSelectBestCandidateAddPlan_PrefersLayoutCompatibleTorrent(t *testing.T) {
 	t.Parallel()
 
-	svc, instanceID := candidateFilesService(t, map[string]qbt.TorrentFiles{
+	add, instanceID := singleAddWithFiles(t, map[string]qbt.TorrentFiles{
 		fakeHash("rar"): {{Name: "Example.part01.rar", Size: 2 << 30}, {Name: "Example.part02.r00", Size: 2 << 30}},
 		fakeHash("mkv"): {{Name: "Example.2024.1080p.mkv", Size: 4 << 30}},
 	})
@@ -55,15 +54,15 @@ func TestFindBestCandidateMatch_PrefersLayoutCompatibleTorrent(t *testing.T) {
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
-	bestTorrent, files, matchType, _ := svc.findBestCandidateMatch(context.Background(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0)
-	require.NotNil(t, bestTorrent)
-	require.Equal(t, fakeHash("mkv"), bestTorrent.Hash)
-	require.Equal(t, "exact", matchType)
-	require.Len(t, files, 1)
+	filesByHash := batchLoadCandidateFiles(t.Context(), add.syncManager, candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	plan, reason := add.selectBestCandidateAddPlan(t.Context(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0, &CrossSeedRequest{})
+	require.NotNil(t, plan, "candidate rejected: %s", reason)
+	require.Equal(t, fakeHash("mkv"), plan.torrent.Hash)
+	require.Equal(t, "exact", plan.matchType)
+	require.Equal(t, filesByHash[fakeHash("mkv")], plan.files)
 }
 
-func TestFindBestCandidateMatch_PrefersLayoutCompatibilityBeforeTopLevelFolder(t *testing.T) {
+func TestSelectBestCandidateAddPlan_PrefersLayoutCompatibilityBeforeTopLevelFolder(t *testing.T) {
 	t.Parallel()
 
 	localFiles := map[string]qbt.TorrentFiles{
@@ -73,7 +72,7 @@ func TestFindBestCandidateMatch_PrefersLayoutCompatibilityBeforeTopLevelFolder(t
 			{Name: "folder/extra.txt", Size: 1 << 20},
 		},
 	}
-	svc, instanceID := candidateFilesService(t, localFiles)
+	add, instanceID := singleAddWithFiles(t, localFiles)
 
 	sourceRelease := rls.Release{}
 	sourceFiles := qbt.TorrentFiles{{Name: "PAYLOAD.bin", Size: 4 << 30}}
@@ -86,24 +85,24 @@ func TestFindBestCandidateMatch_PrefersLayoutCompatibilityBeforeTopLevelFolder(t
 		},
 	}
 
-	localRelease := svc.releaseCache.Parse("Minimal.Payload")
-	singleMatch := svc.matcher().getMatchTypeWithReason(localRelease, &sourceRelease, localFiles[fakeHash("single")], sourceFiles, 0).MatchType
-	folderMatch := svc.matcher().getMatchTypeWithReason(localRelease, &sourceRelease, localFiles[fakeHash("folder")], sourceFiles, 0).MatchType
+	localRelease := add.releaseCache.Parse("Minimal.Payload")
+	singleMatch := add.matcher().getMatchTypeWithReason(localRelease, &sourceRelease, localFiles[fakeHash("single")], sourceFiles, 0).MatchType
+	folderMatch := add.matcher().getMatchTypeWithReason(localRelease, &sourceRelease, localFiles[fakeHash("folder")], sourceFiles, 0).MatchType
 	require.Equal(t, singleMatch, folderMatch, "test setup should create identical match priorities")
 	require.Equal(t, "size", singleMatch)
 
-	filesByHash := svc.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
-	bestTorrent, files, matchType, _ := svc.findBestCandidateMatch(context.Background(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0)
-	require.NotNil(t, bestTorrent)
-	require.Equal(t, fakeHash("single"), bestTorrent.Hash, "same-shape rootless layout should win before folder-root tie-breakers")
-	require.Equal(t, "size", matchType)
-	require.Len(t, files, 1, "should return rootless file list")
+	filesByHash := batchLoadCandidateFiles(t.Context(), add.syncManager, candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	plan, reason := add.selectBestCandidateAddPlan(t.Context(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0, &CrossSeedRequest{})
+	require.NotNil(t, plan, "candidate rejected: %s", reason)
+	require.Equal(t, fakeHash("single"), plan.torrent.Hash, "same-shape rootless layout should win before folder-root tie-breakers")
+	require.Equal(t, "size", plan.matchType)
+	require.Equal(t, filesByHash[fakeHash("single")], plan.files, "should return rootless file list")
 }
 
-func TestFindBestCandidateMatch_FolderIncomingPrefersFolderExisting(t *testing.T) {
+func TestSelectBestCandidateAddPlan_FolderIncomingPrefersFolderExisting(t *testing.T) {
 	t.Parallel()
 
-	svc, instanceID := candidateFilesService(t, map[string]qbt.TorrentFiles{
+	add, instanceID := singleAddWithFiles(t, map[string]qbt.TorrentFiles{
 		fakeHash("rootless"): {{Name: "payload.bin", Size: 4 << 30}},
 		fakeHash("folder"):   {{Name: "Existing.Release/payload.bin", Size: 4 << 30}},
 	})
@@ -119,19 +118,19 @@ func TestFindBestCandidateMatch_FolderIncomingPrefersFolderExisting(t *testing.T
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
-	bestTorrent, files, matchType, _ := svc.findBestCandidateMatch(context.Background(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0)
-	require.NotNil(t, bestTorrent)
-	require.Equal(t, fakeHash("folder"), bestTorrent.Hash)
-	require.Equal(t, "size", matchType)
-	require.Len(t, files, 1)
-	require.Equal(t, "Existing.Release/payload.bin", files[0].Name)
+	filesByHash := batchLoadCandidateFiles(t.Context(), add.syncManager, candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	plan, reason := add.selectBestCandidateAddPlan(t.Context(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0, &CrossSeedRequest{})
+	require.NotNil(t, plan, "candidate rejected: %s", reason)
+	require.Equal(t, fakeHash("folder"), plan.torrent.Hash)
+	require.Equal(t, "size", plan.matchType)
+	require.Len(t, plan.files, 1)
+	require.Equal(t, "Existing.Release/payload.bin", plan.files[0].Name)
 }
 
-func TestFindBestCandidateMatch_FilenameAlignmentBeatsRootFolderAlignment(t *testing.T) {
+func TestSelectBestCandidateAddPlan_FilenameAlignmentBeatsRootFolderAlignment(t *testing.T) {
 	t.Parallel()
 
-	svc, instanceID := candidateFilesService(t, map[string]qbt.TorrentFiles{
+	add, instanceID := singleAddWithFiles(t, map[string]qbt.TorrentFiles{
 		fakeHash("filename"): {{Name: "payload.bin", Size: 4 << 30}},
 		fakeHash("folder"):   {{Name: "Existing.Release/PAYLOAD.bin", Size: 4 << 30}},
 	})
@@ -147,19 +146,19 @@ func TestFindBestCandidateMatch_FilenameAlignmentBeatsRootFolderAlignment(t *tes
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
-	bestTorrent, files, matchType, _ := svc.findBestCandidateMatch(context.Background(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0)
-	require.NotNil(t, bestTorrent)
-	require.Equal(t, fakeHash("filename"), bestTorrent.Hash)
-	require.Equal(t, "size", matchType)
-	require.Len(t, files, 1)
-	require.Equal(t, "payload.bin", files[0].Name)
+	filesByHash := batchLoadCandidateFiles(t.Context(), add.syncManager, candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	plan, reason := add.selectBestCandidateAddPlan(t.Context(), candidate, &sourceRelease, sourceFiles, filesByHash, 5.0, &CrossSeedRequest{})
+	require.NotNil(t, plan, "candidate rejected: %s", reason)
+	require.Equal(t, fakeHash("filename"), plan.torrent.Hash)
+	require.Equal(t, "size", plan.matchType)
+	require.Len(t, plan.files, 1)
+	require.Equal(t, "payload.bin", plan.files[0].Name)
 }
 
-func TestFindBestCandidateMatch_UploadCXRootlessRegression(t *testing.T) {
+func TestSelectBestCandidateAddPlan_UploadCXRootlessRegression(t *testing.T) {
 	t.Parallel()
 
-	svc, instanceID := candidateFilesService(t, map[string]qbt.TorrentFiles{
+	add, instanceID := singleAddWithFiles(t, map[string]qbt.TorrentFiles{
 		fakeHash("folder"): {
 			{
 				Name: "Some.Release.2017.LIMITED.1080p.BluRay.x264-DRONES/Some.Release.2017.1080p.BluRay.x264-DRONES.mkv",
@@ -172,7 +171,7 @@ func TestFindBestCandidateMatch_UploadCXRootlessRegression(t *testing.T) {
 	})
 
 	torrentName := "Some.Release.2017.1080p.BluRay.x264-DRONES.mkv"
-	sourceRelease := svc.releaseCache.Parse(torrentName)
+	sourceRelease := add.releaseCache.Parse(torrentName)
 	sourceFiles := qbt.TorrentFiles{{Name: torrentName, Size: 7 << 30}}
 
 	candidate := CrossSeedCandidate{
@@ -183,24 +182,24 @@ func TestFindBestCandidateMatch_UploadCXRootlessRegression(t *testing.T) {
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
-	bestTorrent, files, matchType, _ := svc.findBestCandidateMatch(context.Background(), candidate, sourceRelease, sourceFiles, filesByHash, 5.0)
-	require.NotNil(t, bestTorrent)
-	require.Equal(t, fakeHash("rootless"), bestTorrent.Hash)
-	require.Equal(t, "partial-contains", matchType)
-	require.Len(t, files, 1)
-	require.Equal(t, "Some.Release.2017.1080p.BluRay.x264-DRONES.MKV", files[0].Name)
+	filesByHash := batchLoadCandidateFiles(t.Context(), add.syncManager, candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	plan, reason := add.selectBestCandidateAddPlan(t.Context(), candidate, sourceRelease, sourceFiles, filesByHash, 5.0, &CrossSeedRequest{})
+	require.NotNil(t, plan, "candidate rejected: %s", reason)
+	require.Equal(t, fakeHash("rootless"), plan.torrent.Hash)
+	require.Equal(t, "partial-contains", plan.matchType)
+	require.Len(t, plan.files, 1)
+	require.Equal(t, "Some.Release.2017.1080p.BluRay.x264-DRONES.MKV", plan.files[0].Name)
 }
 
-func TestFindBestCandidateMatch_RejectsSeasonPackAgainstEpisodeCandidate(t *testing.T) {
+func TestSelectBestCandidateAddPlan_RejectsSeasonPackAgainstEpisodeCandidate(t *testing.T) {
 	t.Parallel()
 
-	svc, instanceID := candidateFilesService(t, map[string]qbt.TorrentFiles{
+	add, instanceID := singleAddWithFiles(t, map[string]qbt.TorrentFiles{
 		fakeHash("ep"): {{Name: "The.Show.S01E01.2160p.WEB-DL-GRP.mkv", Size: 2 << 30}},
 	})
 
 	seasonPackName := "The.Show.S01.2160p.WEB-DL-GRP"
-	sourceRelease := svc.releaseCache.Parse(seasonPackName)
+	sourceRelease := add.releaseCache.Parse(seasonPackName)
 	sourceFiles := qbt.TorrentFiles{
 		{Name: "The.Show.S01E01.2160p.WEB-DL-GRP.mkv", Size: 2 << 30},
 		{Name: "The.Show.S01E02.2160p.WEB-DL-GRP.mkv", Size: 2 << 30},
@@ -213,22 +212,21 @@ func TestFindBestCandidateMatch_RejectsSeasonPackAgainstEpisodeCandidate(t *test
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(t.Context(), candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
-	bestTorrent, files, matchType, rejectReason := svc.findBestCandidateMatch(context.Background(), candidate, sourceRelease, sourceFiles, filesByHash, 5.0)
-	require.Nil(t, bestTorrent)
-	require.Nil(t, files)
-	require.Empty(t, matchType)
+	filesByHash := batchLoadCandidateFiles(t.Context(), add.syncManager, candidate.InstanceID, candidate.Torrents, qbittorrent.FileListRead{})
+	plan, rejectReason := add.selectBestCandidateAddPlan(t.Context(), candidate, sourceRelease, sourceFiles, filesByHash, 5.0, &CrossSeedRequest{})
+	require.Nil(t, plan)
 	require.Equal(t, rejectReasonSeasonPackFromEpisode, rejectReason)
 }
 
-func candidateFilesService(t *testing.T, files map[string]qbt.TorrentFiles) (*Service, int) {
+func singleAddWithFiles(t *testing.T, files map[string]qbt.TorrentFiles) (*singleAdd, int) {
 	t.Helper()
 	torrents := make([]qbtstub.Torrent, 0, len(files))
 	for hash, list := range files {
 		torrents = append(torrents, stubTorrent(hash, hash, list))
 	}
 	rig := newFilesCacheRig(t, torrents...)
-	return testService(t, Parts{Sync: rig.sm}), rig.instanceID
+	svc := testService(t, Parts{Sync: rig.sm})
+	return &realInjection(svc).singleAdd, rig.instanceID
 }
 
 func TestGetMatchTypeFromTitle_FallbackWhenReleaseKeysMissing(t *testing.T) {

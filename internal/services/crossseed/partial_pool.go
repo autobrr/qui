@@ -95,6 +95,16 @@ type partialPoolCoordinator struct {
 	partialPoolTorrentRefresher    func(context.Context, map[int64]*partialPoolMemberSnapshot, ...*models.CrossSeedPartialPoolMember) bool
 }
 
+func newPartialPoolCoordinator(reader *sourceReader, store *models.CrossSeedStore, syncManager partialPoolSync) *partialPoolCoordinator {
+	return &partialPoolCoordinator{
+		automationStore: store,
+		instanceStore:   reader.instanceStore,
+		syncManager:     syncManager,
+		settings:        reader.GetAutomationSettings,
+		partialPoolWake: make(chan partialPoolWake, 100),
+	}
+}
+
 type partialPoolWake struct {
 	poolID     int64
 	instanceID int
@@ -382,54 +392,6 @@ func (s *partialPoolCoordinator) markPartialPoolMemberManualWithPause(ctx contex
 	})
 }
 
-func (s *partialPoolCoordinator) pausePartialPoolMemberForReview(ctx context.Context, member *models.CrossSeedPartialPoolMember, torrent qbt.Torrent, reason string) bool {
-	if s == nil || member == nil || ctx.Err() != nil {
-		return false
-	}
-	if pendingReason, pending := partialPoolReviewPauseReason(member); pending {
-		reason = pendingReason
-	}
-	settled := isPausedOrStopped(torrent.State) || torrent.State == qbt.TorrentStateError || torrent.State == qbt.TorrentStateMissingFiles
-	if !settled {
-		_ = s.syncManager.BulkAction(ctx, member.InstanceID, partialPoolMemberHashes(member), "pause")
-	}
-	reason = strings.TrimSpace(reason)
-	pending := !settled
-	if member.Status == models.CrossSeedPartialPoolMemberStatusManual && member.LastError == reason && member.ReviewPausePending == pending {
-		return settled
-	}
-	persisted := s.transitionPartialPoolMember(ctx, member, models.CrossSeedPartialPoolMemberStatusManual, models.PartialPoolMemberMutation{
-		ReviewPausePending: &pending,
-		ResumeAttempts:     models.NullableInt64Update{Set: true},
-		RecoveryAttempts:   models.NullableInt64Update{Set: true},
-		LastError:          &reason,
-	})
-	return persisted && settled
-}
-
-func partialPoolReviewPauseReason(member *models.CrossSeedPartialPoolMember) (string, bool) {
-	if member == nil || member.Status != models.CrossSeedPartialPoolMemberStatusManual {
-		return "", false
-	}
-	reason := strings.TrimSpace(member.LastError)
-	return reason, member.ReviewPausePending && reason != ""
-}
-
-func (s *partialPoolCoordinator) reconcilePartialPoolReviewPauses(ctx context.Context, pool *models.CrossSeedPartialPool, snapshots map[int64]*partialPoolMemberSnapshot) {
-	for _, member := range pool.Members {
-		reason, pending := partialPoolReviewPauseReason(member)
-		if !pending {
-			continue
-		}
-		snapshot := snapshots[member.ID]
-		if snapshot == nil {
-			continue
-		}
-		snapshot.reviewPauseHandled = true
-		snapshot.stateRetryPending = !s.pausePartialPoolMemberForReview(ctx, member, snapshot.torrent, reason)
-	}
-}
-
 type partialPoolTorrentInventory struct {
 	loaded        bool
 	authoritative bool
@@ -437,6 +399,7 @@ type partialPoolTorrentInventory struct {
 }
 
 type partialPoolMemberSnapshot struct {
+	activity           *partialPoolActivity
 	torrent            qbt.Torrent
 	files              qbt.TorrentFiles
 	fileByIndex        map[int]qbt.TorrentFile
@@ -586,6 +549,11 @@ func (s *partialPoolCoordinator) reconcilePartialPoolsScheduled(ctx context.Cont
 		return false, nextAdmission, retryFullScan
 	}
 
+	var activity *partialPoolActivity
+	if settings.PooledPartialCompletionEnabled {
+		activity = &partialPoolActivity{}
+		defer activity.summary()
+	}
 	inventories := s.loadPartialPoolTorrentInventories(ctx, pools)
 	pendingObservation := false
 	keepPoolActive := func(pool *models.CrossSeedPartialPool) {
@@ -645,12 +613,15 @@ func (s *partialPoolCoordinator) reconcilePartialPoolsScheduled(ctx context.Cont
 				continue
 			}
 			if torrent, ok := partialPoolInventoryTorrent(inventories[member.InstanceID], member); ok {
-				snapshots[member.ID] = &partialPoolMemberSnapshot{torrent: *torrent, noLocalAccess: !local}
+				snapshots[member.ID] = &partialPoolMemberSnapshot{torrent: *torrent, noLocalAccess: !local, activity: activity}
 			}
 		}
 
+		checkAllFiles := settings.PooledPartialCompletionEnabled && evidenceComplete && accessComplete
+		filesReady := s.refreshPartialPoolFiles(ctx, pool, snapshots, checkAllFiles)
 		if !settings.PooledPartialCompletionEnabled {
 			pending, disableErr := s.reconcileDisabledPartialPool(ctx, pool, snapshots)
+			pending = pending || !filesReady
 			pendingObservation = pendingObservation || pending
 			if disableErr != nil && ctx.Err() == nil {
 				log.Warn().Err(disableErr).Int64("poolID", pool.ID).Msg("Failed to stop disabled partial completion pool")
@@ -672,14 +643,7 @@ func (s *partialPoolCoordinator) reconcilePartialPoolsScheduled(ctx context.Cont
 			continue
 		}
 
-		s.reconcilePartialPoolReviewPauses(ctx, pool, snapshots)
-		if !evidenceComplete || !accessComplete {
-			s.pauseUnownedPartialPoolTransfers(ctx, pool, snapshots)
-			keepPoolActive(pool)
-			pendingObservation = pendingObservation || partialPoolRecheckObservationPending(pool)
-			continue
-		}
-		if !s.refreshPartialPoolFiles(ctx, pool, snapshots) {
+		if !checkAllFiles || !filesReady {
 			s.pauseUnownedPartialPoolTransfers(ctx, pool, snapshots)
 			keepPoolActive(pool)
 			pendingObservation = pendingObservation || partialPoolRecheckObservationPending(pool)
@@ -1001,10 +965,7 @@ func (s *partialPoolCoordinator) observePartialPoolMembers(
 					continue
 				}
 			}
-			for _, file := range member.Files {
-				s.deletePartialPoolCreated(file.ID)
-			}
-			if err := s.automationStore.MarkPartialPoolMemberRemoved(ctx, member.PoolID, member.ID, member.CreatedAt, "torrent no longer exists in qBittorrent"); err != nil && ctx.Err() == nil {
+			if err := s.removePartialPoolMember(ctx, member, "torrent no longer exists in qBittorrent"); err != nil && ctx.Err() == nil {
 				log.Warn().Err(err).Int64("memberID", member.ID).Msg("Failed to mark partial pool member removed")
 			}
 			continue
@@ -1014,28 +975,54 @@ func (s *partialPoolCoordinator) observePartialPoolMembers(
 	return observed
 }
 
+func (s *partialPoolCoordinator) removePartialPoolMember(ctx context.Context, member *models.CrossSeedPartialPoolMember, reason string) error {
+	if err := s.automationStore.MarkPartialPoolMemberRemoved(ctx, member.PoolID, member.ID, member.CreatedAt, reason); err != nil {
+		return err
+	}
+	member.Status = models.CrossSeedPartialPoolMemberStatusRemoved
+	member.ReviewPausePending = false
+	for _, file := range member.Files {
+		s.deletePartialPoolCreated(file.ID)
+	}
+	return nil
+}
+
 func (s *partialPoolCoordinator) refreshPartialPoolFiles(
 	ctx context.Context,
 	pool *models.CrossSeedPartialPool,
 	snapshots map[int64]*partialPoolMemberSnapshot,
+	checkAllFiles bool,
 ) bool {
 	type memberRequest struct {
 		member *models.CrossSeedPartialPoolMember
 		hash   string
+		reason partialPoolReviewReason
 	}
+	complete := true
 	requestsByInstance := make(map[int][]memberRequest)
 	for _, member := range pool.Members {
 		if member.Status == models.CrossSeedPartialPoolMemberStatusRemoved {
 			continue
 		}
-		snapshot, ok := snapshots[member.ID]
-		if !ok {
+		var reason partialPoolReviewReason
+		if member.Status == models.CrossSeedPartialPoolMemberStatusManual && member.ReviewPausePending {
+			reason = partialPoolReviewReason(strings.TrimSpace(member.LastError))
+		}
+		if !checkAllFiles && reason == "" {
 			continue
 		}
-		if !partialPoolRootsEqual(snapshot.torrent.SavePath, member.RootPath) {
-			if !snapshot.reviewPauseHandled {
-				snapshot.reviewPauseHandled = true
-				snapshot.stateRetryPending = !s.pausePartialPoolMemberForReview(ctx, member, snapshot.torrent, "qBittorrent save path no longer matches admitted root")
+		snapshot := snapshots[member.ID]
+		if snapshot == nil {
+			complete = false
+			continue
+		}
+		if reason == "" && !partialPoolRootsEqual(snapshot.torrent.SavePath, member.RootPath) {
+			reason = partialPoolRootChanged
+		}
+		if reason != "" && reason.action(member, snapshot.torrent, nil) != checkWantedFiles {
+			s.reviewPartialPoolMember(ctx, member, snapshot, reason, nil)
+			if !checkAllFiles && snapshot.stateRetryPending {
+				complete = false
 			}
 			continue
 		}
@@ -1043,7 +1030,7 @@ func (s *partialPoolCoordinator) refreshPartialPoolFiles(
 		if hash == "" {
 			hash = member.TorrentKey
 		}
-		requestsByInstance[member.InstanceID] = append(requestsByInstance[member.InstanceID], memberRequest{member: member, hash: hash})
+		requestsByInstance[member.InstanceID] = append(requestsByInstance[member.InstanceID], memberRequest{member: member, hash: hash, reason: reason})
 	}
 
 	instanceIDs := make([]int, 0, len(requestsByInstance))
@@ -1051,7 +1038,6 @@ func (s *partialPoolCoordinator) refreshPartialPoolFiles(
 		instanceIDs = append(instanceIDs, instanceID)
 	}
 	sort.Ints(instanceIDs)
-	complete := true
 	for _, instanceID := range instanceIDs {
 		if ctx.Err() != nil {
 			return false
@@ -1076,20 +1062,23 @@ func (s *partialPoolCoordinator) refreshPartialPoolFiles(
 					}
 				}
 			}
-			fileByIndex, valid := partialPoolCurrentFiles(request.member, files)
-			if !valid {
-				if len(files) > 0 {
-					snapshot := snapshots[request.member.ID]
-					if !snapshot.reviewPauseHandled {
-						snapshot.reviewPauseHandled = true
-						snapshot.stateRetryPending = !s.pausePartialPoolMemberForReview(ctx, request.member, snapshot.torrent, "qBittorrent files or priorities no longer match admission")
-					}
-				} else {
+			if len(files) == 0 {
+				complete = false
+				continue
+			}
+			snapshot := snapshots[request.member.ID]
+			if request.reason != "" {
+				s.reviewPartialPoolMember(ctx, request.member, snapshot, request.reason, files)
+				if !checkAllFiles && snapshot.stateRetryPending {
 					complete = false
 				}
 				continue
 			}
-			snapshot := snapshots[request.member.ID]
+			fileByIndex, valid := partialPoolCurrentFiles(request.member, files)
+			if !valid {
+				s.reviewPartialPoolMember(ctx, request.member, snapshot, partialPoolFilesChanged, files)
+				continue
+			}
 			snapshot.files = files
 			snapshot.fileByIndex = fileByIndex
 		}
@@ -1187,6 +1176,12 @@ func (s *partialPoolCoordinator) refreshPartialPoolPropagationMembers(
 		return false
 	}
 	for _, member := range pending {
+		snapshot := snapshots[member.ID]
+		if !partialPoolRootsEqual(snapshot.torrent.SavePath, member.RootPath) {
+			snapshot.stateRetryPending = true
+			complete = false
+			continue
+		}
 		refreshed[member.ID] = true
 	}
 	return complete
@@ -1230,6 +1225,10 @@ func partialPoolChecking(state qbt.TorrentState) bool {
 	return partialPoolDataChecking(state) || state == qbt.TorrentStateCheckingResumeData
 }
 
+func partialPoolCheckingOrMoving(state qbt.TorrentState) bool {
+	return state == qbt.TorrentStateMoving || partialPoolChecking(state)
+}
+
 func partialPoolDataChecking(state qbt.TorrentState) bool {
 	return state == qbt.TorrentStateCheckingUp || state == qbt.TorrentStateCheckingDl
 }
@@ -1244,13 +1243,6 @@ func (s *partialPoolCoordinator) reconcileDisabledPartialPool(ctx context.Contex
 	for _, member := range pool.Members {
 		if partialPoolRecheckObservationOwned(member) {
 			pending = true
-		}
-		if reason, reviewPausePending := partialPoolReviewPauseReason(member); reviewPausePending {
-			snapshot := snapshots[member.ID]
-			if snapshot == nil || !s.pausePartialPoolMemberForReview(ctx, member, snapshot.torrent, reason) {
-				pending = true
-			}
-			continue
 		}
 		if member.Status != models.CrossSeedPartialPoolMemberStatusAcquiring || !member.StartedByPool {
 			continue
@@ -1312,7 +1304,7 @@ func (s *partialPoolCoordinator) reconcileDisabledPartialPool(ctx context.Contex
 			return pending, ctx.Err()
 		}
 		pending = true
-		if err := s.syncManager.BulkAction(ctx, member.InstanceID, partialPoolMemberHashes(member), "pause"); err != nil && firstErr == nil {
+		if err := s.pausePoolMember(ctx, member, snapshot, "pooling was turned off during a download"); err != nil && firstErr == nil {
 			firstErr = fmt.Errorf("pause disabled partial pool downloader: %w", err)
 		}
 	}
@@ -1336,7 +1328,7 @@ func (s *partialPoolCoordinator) pauseUnownedPartialPoolTransfers(ctx context.Co
 		if ctx.Err() != nil {
 			continue
 		}
-		if err := s.syncManager.BulkAction(ctx, member.InstanceID, partialPoolMemberHashes(member), "pause"); err != nil {
+		if err := s.pausePoolMember(ctx, member, snapshot, "torrent is downloading without a pool assignment"); err != nil {
 			log.Warn().Err(err).Int64("poolID", pool.ID).Int64("memberID", member.ID).Msg("Failed to pause unowned partial pool transfer")
 		}
 	}
@@ -1450,11 +1442,14 @@ func (s *partialPoolCoordinator) reconcilePartialPool(
 		status = models.CrossSeedPartialPoolStatusActive
 	} else {
 		for _, member := range pool.Members {
+			if member.Status == models.CrossSeedPartialPoolMemberStatusRemoved {
+				continue
+			}
 			cooldownPending := member.Status == models.CrossSeedPartialPoolMemberStatusWaiting && member.RetryAfter != nil
 			snapshot := snapshots[member.ID]
-			checking := snapshot != nil && partialPoolChecking(snapshot.torrent.State)
+			filesBusy := snapshot != nil && partialPoolCheckingOrMoving(snapshot.torrent.State)
 			snapshotRetryPending := snapshot != nil && snapshot.stateRetryPending
-			if member.Status == models.CrossSeedPartialPoolMemberStatusAcquiring || partialPoolInitialVerificationDeferred(member) || partialPoolMemberHasVerificationWork(member) || cooldownPending || checking || snapshotRetryPending || member.ReviewPausePending || member.LastError == partialPoolPropagationPause || partialPoolResumePending(member) || partialPoolRecoveryPending(member) {
+			if member.Status == models.CrossSeedPartialPoolMemberStatusAcquiring || partialPoolInitialVerificationDeferred(member) || partialPoolMemberHasVerificationWork(member) || cooldownPending || filesBusy || snapshotRetryPending || member.ReviewPausePending || member.LastError == partialPoolPropagationPause || partialPoolResumePending(member) || partialPoolRecoveryPending(member) {
 				status = models.CrossSeedPartialPoolStatusActive
 				break
 			}
@@ -1572,8 +1567,7 @@ func (s *partialPoolCoordinator) reconcilePartialPoolExceptionalState(ctx contex
 		return true, true
 	}
 	member.UpdatedAt = now
-	_ = s.syncManager.BulkAction(ctx, member.InstanceID, partialPoolMemberHashes(member), "pause")
-	if err := s.syncManager.BulkAction(ctx, member.InstanceID, partialPoolMemberHashes(member), "recheck"); err != nil && nextAttempt >= int64(partialPoolRecoveryLimit) {
+	if err := s.recheckFailedPoolMember(ctx, member, snapshot); err != nil && nextAttempt >= int64(partialPoolRecoveryLimit) {
 		s.finishPartialPoolRecoveryExhausted(ctx, member, partialPoolRecoveryExhausted+": "+err.Error())
 	}
 	return true, false
@@ -1753,7 +1747,7 @@ func (s *partialPoolCoordinator) requestPartialPoolResume(ctx context.Context, m
 	}) {
 		return false
 	}
-	err := s.writeAddedMember(ctx, member, "resume")
+	err := s.resumeAddedPoolMember(ctx, member)
 	if err == nil {
 		return true
 	}
@@ -1927,15 +1921,11 @@ func (s *partialPoolCoordinator) rollbackLivePartialPoolHardlink(ctx context.Con
 		if created == nil || file.SourceFileID == nil {
 			return false, false
 		}
-		sourceMember, sourceFile := partialPoolFileByID(pool, *file.SourceFileID)
-		if sourceMember == nil || sourceFile == nil {
-			return false, false
+		sourcePath, retry := s.partialPoolRollbackSourcePath(ctx, pool, currentPool, file)
+		if sourcePath == "" {
+			return false, retry
 		}
-		if !partialPoolMemberFileAdmissionCurrent(currentPool, sourceMember, sourceFile) {
-			return false, true
-		}
-		sourcePath, err := partialPoolLocalPath(sourceMember, sourceFile)
-		if err != nil || !partialPoolCreatedContains(created, targetPath) || !partialPoolSameFile(ctx, sourcePath, targetPath) {
+		if !partialPoolCreatedContains(created, targetPath) || !partialPoolSameFile(ctx, sourcePath, targetPath) {
 			return false, false
 		}
 		if err := created.Rollback(); err != nil {
@@ -1954,6 +1944,31 @@ func (s *partialPoolCoordinator) rollbackLivePartialPoolHardlink(ctx context.Con
 	targetMember.LastError = partialPoolRecheckPending
 	s.deletePartialPoolCreated(file.ID)
 	return true, false
+}
+
+func (s *partialPoolCoordinator) partialPoolRollbackSourcePath(ctx context.Context, pool, current *models.CrossSeedPartialPool, target *models.CrossSeedPartialPoolMemberFile) (path string, retry bool) {
+	member, file := partialPoolFileByID(pool, *target.SourceFileID)
+	if !partialPoolMemberFileAdmissionCurrent(current, member, file) {
+		removed, source, err := s.automationStore.GetRemovedPartialPoolHardlinkSource(ctx, pool.ID, target)
+		if err != nil {
+			return "", true
+		}
+		if removed == nil {
+			return "", member != nil
+		}
+		if member != nil && (member.ID != removed.ID || !member.CreatedAt.Equal(removed.CreatedAt) || !file.CreatedAt.Equal(source.CreatedAt)) {
+			return "", true
+		}
+		if !partialPoolReviewReason(removed.LastError).admissionChanged() {
+			return "", false
+		}
+		member, file = removed, source
+	}
+	sourcePath, err := partialPoolLocalPath(member, file)
+	if err != nil {
+		return "", false
+	}
+	return sourcePath, false
 }
 
 func (s *partialPoolCoordinator) loadPartialPoolCreated(fileID int64) *hardlinktree.Created {
@@ -2108,7 +2123,7 @@ func (s *partialPoolCoordinator) reconcilePartialPoolAcquiring(ctx context.Conte
 		}
 		s.transitionPartialPoolMember(ctx, member, models.CrossSeedPartialPoolMemberStatusAcquiring, models.PartialPoolMemberMutation{LastError: &reason})
 		if ctx.Err() == nil {
-			_ = s.syncManager.BulkAction(ctx, member.InstanceID, partialPoolMemberHashes(member), "pause")
+			_ = s.pausePoolMember(ctx, member, snapshot, reason)
 		}
 		return
 	}
@@ -2124,7 +2139,7 @@ func (s *partialPoolCoordinator) reconcilePartialPoolAcquiring(ctx context.Conte
 	if !stalled || ctx.Err() != nil {
 		return
 	}
-	if err := s.syncManager.BulkAction(ctx, member.InstanceID, partialPoolMemberHashes(member), "pause"); err != nil {
+	if err := s.pausePoolMember(ctx, member, snapshot, "download stalled"); err != nil {
 		s.markPartialPoolMemberManualWithPause(ctx, member, "stalled downloader could not be paused: "+err.Error(), true)
 	}
 }
@@ -2247,7 +2262,7 @@ func (s *partialPoolCoordinator) propagatePartialPoolFiles(ctx context.Context, 
 				}
 			}
 			if ctx.Err() == nil {
-				if err := s.writeAddedMember(ctx, targetMember, "pause"); err != nil {
+				if err := s.pausePoolTarget(ctx, targetMember, targetSnapshot); err != nil {
 					s.markPartialPoolMemberManualWithPause(ctx, targetMember, "propagation target could not be paused: "+err.Error(), true)
 				}
 			}
@@ -2358,7 +2373,7 @@ func (s *partialPoolCoordinator) selectPartialPoolSourceFile(
 			continue
 		}
 		if sourceSnapshot == nil || len(sourceSnapshot.files) == 0 ||
-			partialPoolChecking(sourceSnapshot.torrent.State) ||
+			partialPoolCheckingOrMoving(sourceSnapshot.torrent.State) ||
 			sourceSnapshot.torrent.State == qbt.TorrentStateError ||
 			sourceSnapshot.torrent.State == qbt.TorrentStateMissingFiles {
 			continue
@@ -2686,7 +2701,7 @@ func (s *partialPoolCoordinator) finishPartialPoolPropagation(
 		(targetState != qbt.TorrentStateMissingFiles && !isPausedOrStopped(targetState)) {
 		return false
 	}
-	if partialPoolChecking(sourceSnapshot.torrent.State) {
+	if partialPoolCheckingOrMoving(sourceSnapshot.torrent.State) {
 		return false
 	}
 	if sourceSnapshot.torrent.State == qbt.TorrentStateError || sourceSnapshot.torrent.State == qbt.TorrentStateMissingFiles || sourceCurrent.Progress < 1 {
@@ -2938,9 +2953,7 @@ func (s *partialPoolCoordinator) pausePartialPoolMemberWithoutLocalAccess(ctx co
 	case models.CrossSeedPartialPoolMemberStatusComplete, models.CrossSeedPartialPoolMemberStatusManual, models.CrossSeedPartialPoolMemberStatusRemoved:
 		return false
 	}
-	if !s.pausePartialPoolMemberForReview(ctx, member, snapshot.torrent, partialPoolLocalAccessLost) {
-		snapshot.stateRetryPending = true
-	}
+	s.reviewPartialPoolMember(ctx, member, snapshot, partialPoolLocalAccessLost, nil)
 	return true
 }
 
@@ -3285,13 +3298,13 @@ func (s *partialPoolCoordinator) partialPoolFileHasAvailableSource(ctx context.C
 		if sourceSnapshot == nil || len(sourceSnapshot.files) == 0 || sourceSnapshot.torrent.State == qbt.TorrentStateError || sourceSnapshot.torrent.State == qbt.TorrentStateMissingFiles {
 			continue
 		}
-		sourceChecking := partialPoolChecking(sourceSnapshot.torrent.State)
+		sourceBusy := partialPoolCheckingOrMoving(sourceSnapshot.torrent.State)
 		for _, sourceFile := range sourceMember.Files {
 			if sourceFile.Status != models.CrossSeedPartialPoolFileStatusAvailable && sourceFile.Status != models.CrossSeedPartialPoolFileStatusVerified {
 				continue
 			}
 			current, ok := sourceSnapshot.fileByIndex[sourceFile.FileIndex]
-			if !ok || current.Priority == 0 || (!sourceChecking && current.Progress < 1) {
+			if !ok || current.Priority == 0 || (!sourceBusy && current.Progress < 1) {
 				continue
 			}
 			if partialPoolFilesPair(sourceMember, targetMember, sourceFile, targetFile) &&
@@ -3424,14 +3437,6 @@ func (s *partialPoolCoordinator) releasePartialPoolDownloaderClaim(ctx context.C
 	stopped := false
 	s.transitionPartialPoolMember(ctx, member, models.CrossSeedPartialPoolMemberStatusWaiting, models.PartialPoolMemberMutation{StartedByPool: &stopped, LastError: &reason})
 	s.resetPartialPoolAcquiringFiles(ctx, member)
-}
-
-func (s *partialPoolCoordinator) writeAddedMember(ctx context.Context, member *models.CrossSeedPartialPoolMember, action string) error {
-	hashes := partialPoolMemberHashes(member)
-	if err := s.syncManager.AwaitAdded(ctx, member.InstanceID, infohash.ParseAll(hashes)); err != nil {
-		return err
-	}
-	return s.syncManager.BulkAction(ctx, member.InstanceID, hashes, action)
 }
 
 func partialPoolMemberHashes(member *models.CrossSeedPartialPoolMember) []string {

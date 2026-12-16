@@ -141,11 +141,8 @@ func (r *cooldownRig) groupListing(t *testing.T, title, guid string, torrent []b
 
 func TestLibraryScanExplainsPackBlockedAfterDownload(t *testing.T) {
 	t.Parallel()
-	r := newCooldownRig(t)
 	pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
-	r.svc.blocklistStore = blocklistWithPack(t, base64.StdEncoding.EncodeToString(pack))
-	r.torznab = newTorznabServer(t, 10)
-	r.svc.jackettService = r.torznab.jackett
+	r := newCooldownRigWithBlocklist(t, blocklistWithPack(t, base64.StdEncoding.EncodeToString(pack)))
 	state := r.seasonGroupSearch(t, []jackett.SearchResult{r.groupListing(t, cooldownPack, "blocked", pack, "")})
 	results := searchResultsOf(state)
 	require.Len(t, results, 1)
@@ -167,11 +164,13 @@ func TestLibraryScanSeasonGroupSearchSkipsAWaitingPackWithoutUsingATry(t *testin
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			r := newCooldownRig(t)
 			cooled := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+			var blocklist *models.CrossSeedBlocklistStore
 			if tt.blocked {
-				r.svc.blocklistStore = blocklistWithPack(t, base64.StdEncoding.EncodeToString(cooled))
-			} else {
+				blocklist = blocklistWithPack(t, base64.StdEncoding.EncodeToString(cooled))
+			}
+			r := newCooldownRigWithBlocklist(t, blocklist)
+			if !tt.blocked {
 				r.failWith(seasonPackApplyResult{reason: tt.reason})
 				r.rss(t, cooldownPack, cooled, "")
 			}

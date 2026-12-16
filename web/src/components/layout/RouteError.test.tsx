@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { act, render, screen } from "@testing-library/react"
+import { CatchBoundary } from "@tanstack/react-router"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   translation: { t: (key: string) => key },
   reportsAvailable: false,
+  reportError: vi.fn(),
   clearServiceWorker: vi.fn<() => Promise<void>>(),
 }))
 
@@ -26,9 +28,44 @@ vi.mock("@/hooks/useProblemReportsAvailable", () => ({
   useProblemReportsAvailable: () => mocks.reportsAvailable,
 }))
 
+vi.mock("@/hooks/useIsAuthed", () => ({ useIsAuthed: () => true }))
+vi.mock("sonner", () => ({ toast: { error: mocks.reportError } }))
+
+vi.mock("@/components/problem-reports/ProblemReportDialog", () => {
+  throw new Error("Missing dialog chunk")
+})
+
+import { ProblemReportHost } from "@/components/problem-reports/LazyProblemReportDialogRoot"
+import { closeProblemReport, readProblemReportOpenState } from "@/components/problem-reports/open"
 import { RouteError } from "./RouteError"
 
 describe("RouteError", () => {
+  it("keeps the original error and Reload usable if the report dialog cannot load", async () => {
+    mocks.reportsAvailable = true
+    const reload = vi.fn()
+    vi.stubGlobal("location", { ...window.location, reload })
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      render(
+        <CatchBoundary getResetKey={() => 0}>
+          <ProblemReportHost>
+            <RouteError error={new Error("Navigation failed")} reset={() => {}} />
+          </ProblemReportHost>
+        </CatchBoundary>
+      )
+      fireEvent.click(screen.getByRole("button", { name: "routeError.report" }))
+      await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith("problemReports.errors.openFailed"))
+      expect(readProblemReportOpenState().open).toBe(false)
+      expect(screen.getByRole("alert").textContent).toBe("Navigation failed")
+      fireEvent.click(screen.getByRole("button", { name: "routeError.reload" }))
+      expect(reload).toHaveBeenCalledOnce()
+    } finally {
+      act(() => closeProblemReport())
+      logged.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it.each([
     [true, 1],
     [false, 0],

@@ -49,8 +49,8 @@ func newGazelleSeamService(t *testing.T, tracker string, settings *models.CrossS
 			torrents:    []qbt.Torrent{source},
 			filesByHash: map[string]qbt.TorrentFiles{gazelleSeamHash: {{Name: gazelleSeamName + "/01 - Lumen Harbor - Quiet Tides.flac", Size: 123}}},
 		}},
+		Settings: fixedSettings{settings: settings},
 	})
-	svc.settingsSource = fixedSettings{settings: settings}
 	return svc
 }
 

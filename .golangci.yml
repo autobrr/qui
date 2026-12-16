@@ -156,7 +156,7 @@ linters:
           msg: read the RED/OPS sites through the site table in internal/services/crossseed/gazellemusic/sites.go
         - pattern: ^crossseed\.instanceProvider\.List$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
-          msg: select active cross-seed instances with Service.resolveInstances in internal/services/crossseed/service.go
+          msg: select active cross-seed instances with sourceReader.resolveInstances in internal/services/crossseed/service.go
         - pattern: ^crossseed\.(isSourceMovingOrChecking|isSourceErrored)$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
           msg: ask the Source gate in internal/services/crossseed/source_gate.go
@@ -224,15 +224,21 @@ linters:
         - pattern: ^fsops\.Backend\.(HardlinkTree|ReflinkTree|RemoveTree)$
           pkg: ^github\.com/autobrr/qui/internal/fsops$
           msg: build and remove link trees through the link tree module in internal/services/linktree
-        - pattern: ^\(?\*?crossseed\.Service\)?\.CrossSeed$
+        - pattern: ^\(?\*?crossseed\.(Service\)?\.CrossSeed|injection\)?\.inject)$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
           msg: a Trigger reaches the Injection through the required part Service.injection, which the constructor fills (ADR 0099)
+        - pattern: ^\(?\*?crossseed\.singleAdd\)?\.process$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
+          msg: only the Injection processes a candidate directly, use Service.injection (ADR 0099)
         - pattern: ^models\.(NewTransferHistoryStore|TransferHistoryStore\.\w+)$
           pkg: ^github\.com/autobrr/qui/internal/models$
           msg: only the Transfer history module in internal/services/transferhistory calls the history store
         - pattern: ^models\.CrossSeedStore\.\w*PartialPool\w*$
           pkg: ^github\.com/autobrr/qui/internal/models$
           msg: ask the partial pool coordinator in internal/services/crossseed/partial_pool.go
+        - pattern: ^crossseed\.partialPoolSync\.BulkAction$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
+          msg: send pool commands through partial_pool_control.go and use reviewPartialPoolMember for admission changes
         - pattern: ^(sql\.(Open|OpenDB)|pgxpool\.(New|NewWithConfig)|(pgx|pgconn)\.(Connect|ConnectConfig|ConnectWithOptions)|stdlib\.(OpenDB|OpenDBFromPool|GetConnector|GetPoolConnector)|sqlite\.NewConnector)$
           pkg: ^(database/sql|github\.com/jackc/pgx/v5(/pgconn|/pgxpool|/stdlib)?|modernc\.org/sqlite)$
           msg: open SQLite and Postgres connections through internal/database, which sets the UTC time-zone handling
@@ -478,6 +484,10 @@ linters:
         linters:
           - forbidigo
         text: a Trigger reaches the Injection through the required part
+      - path: ^internal/services/crossseed/injection\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: only the Injection processes a candidate directly
 
       - path: ^internal/services/linktree/|^internal/services/transfer/local\.go$
         linters:
@@ -729,6 +739,10 @@ linters:
         linters:
           - forbidigo
         text: partial pool coordinator
+      - path: ^internal/services/crossseed/partial_pool_control\.go$
+        linters:
+          - forbidigo
+        text: send pool commands through partial_pool_control
 
       # Only the Transfer history module and the store itself call the history store.
       - path: ^internal/services/transferhistory/|^internal/models/transfer_history\.go$

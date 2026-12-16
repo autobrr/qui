@@ -97,8 +97,8 @@ func TestWebhookCheckLogBudgetWithSourceFilter(t *testing.T) {
 		service := testService(t, Parts{
 			Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 			Sync:      newFakeSyncManager(instance, torrents, nil),
+			Settings:  fixedSettings{settings: &models.CrossSeedAutomationSettings{WebhookSourceExcludeCategories: []string{"skipped"}}},
 		})
-		service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{WebhookSourceExcludeCategories: []string{"skipped"}}}
 		startHeldTitlesOnFake(t, service)
 		return logbudget.Count(t, func() {
 			_, err := service.CheckWebhook(t.Context(), announce)
@@ -171,8 +171,8 @@ func TestSeasonPackCheckWritesNoDebugLineWithoutMatch(t *testing.T) {
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:           newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: other}, map[int]*models.Instance{inst.ID: inst}),
 		SeasonPackRuns: &stubSeasonPackRunStore{},
+		Settings:       defaultSettings(true, 0.75),
 	})
-	svc.settingsSource = defaultSettings(true, 0.75)
 	check := func() {
 		resp, err := svc.CheckSeasonPackWebhook(t.Context(), &SeasonPackCheckRequest{TorrentName: fix.packName, InstanceIDs: []int{inst.ID}})
 		require.NoError(t, err)
@@ -220,8 +220,8 @@ func TestSeasonPackCheckOnAHeldShowWritesNoDebugLineFromTheEpisodeTotal(t *testi
 				Sync:           newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: held}, map[int]*models.Instance{inst.ID: inst}),
 				SeasonPackRuns: &stubSeasonPackRunStore{},
 				Arr:            tt.arr,
+				Settings:       defaultSettings(true, 0.75),
 			})
-			svc.settingsSource = defaultSettings(true, 0.75)
 			svc.metadataService = metadata.NewService("", "", tt.transport)
 			check := func() {
 				resp, err := svc.CheckSeasonPackWebhook(t.Context(), &SeasonPackCheckRequest{TorrentName: fix.packName, TorrentData: fix.torrentData, InstanceIDs: []int{inst.ID}})

@@ -872,8 +872,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		if prefs.TempPath != nil {
 			s.DownloadPath = *prefs.TempPath
 		}
-	case "torrents/renameFile":
-		s.renameFile(w, param)
+	case "torrents/renameFile", "torrents/renameFolder":
+		s.renamePath(w, param, endpoint == "torrents/renameFolder")
 	case "torrents/recheck":
 		for _, t := range s.selected(param("hashes"), "|") {
 			s.recheck(t)

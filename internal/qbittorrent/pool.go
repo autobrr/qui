@@ -437,6 +437,7 @@ func (cp *ClientPool) RemoveClient(instanceID int) {
 
 	if sm != nil {
 		sm.StopTrackerHealthRefresh(instanceID)
+		sm.filesInvalidations.forgetInstance(instanceID)
 	}
 
 	instanceLock.Unlock()

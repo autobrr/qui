@@ -218,15 +218,15 @@ func TestDeriveSearchSourceRelease_KeepsCategoryMappedView(t *testing.T) {
 		Sync: newFakeSyncManager(instance, []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{
 			torrent.Hash: files,
 		}),
+		Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{
+			CategoryMappingRules: []models.CategoryMappingRule{
+				{Categories: []string{torrent.Category}, ContentType: "movie"},
+			},
+		}},
 	})
-	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
-		CategoryMappingRules: []models.CategoryMappingRule{
-			{Categories: []string{torrent.Category}, ContentType: "movie"},
-		},
-	}}
 
 	searchView, contentInfo := svc.readSearchSource(context.Background(), &torrent, files)
-	replayedView := svc.deriveSearchSourceRelease(context.Background(), instanceID, &torrent)
+	replayedView := svc.deriveSearchSourceRelease(context.Background(), svc.syncManager, instanceID, &torrent)
 
 	require.Equal(t, "movie", contentInfo.ContentType)
 	require.Equal(t, rls.Movie, searchView.release.Type,
@@ -436,10 +436,12 @@ func TestReadLocalTorrentsReadsOnlyNamesThatNeedFiles(t *testing.T) {
 		"batch":  corpusPackFiles("[KAIJU] Kaiju Squad (BD 720p Ma10 FLAC) [Dual-Audio]", "[KAIJU] Kaiju Squad - %02d (BD 720p Ma10 FLAC)"),
 	}
 	recorder := &fileRequestRecorder{fakeSyncManager: newFakeSyncManager(instance, torrents, files)}
-	svc := manualMatchTestService(t, instance, nil, nil)
-	svc.syncManager = recorder
 	settings := &countedSettings{settings: &models.CrossSeedAutomationSettings{}}
-	svc.settingsSource = settings
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync:      recorder,
+		Settings:  settings,
+	})
 
 	reads := svc.readLocalTorrents(t.Context(), instance.ID, viewTorrents(buildCrossInstanceViews(instance, torrents)))
 

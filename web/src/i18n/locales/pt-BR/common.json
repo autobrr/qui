@@ -75,7 +75,21 @@
     "reportProblem": "Relatar um problema",
     "reportThis": "Relatar",
     "subtitle": "Seu relato vai para os mantenedores do qui.",
+    "whatHappened": "O que aconteceu?",
+    "systemBrowser": "Sistema e navegador",
+    "selected": "{{selected}} de {{total}} selecionados",
+    "preview": "Prévia",
+    "previewTitle": "Prévia do relato",
+    "previewNote": "Apenas os detalhes selecionados",
+    "overlap": "Os logs podem conter informações das seções que você deixar de fora.",
+    "nothingSent": "Nada sai do qui até você enviar o relato.",
+    "lines_one": "{{count}} linha",
+    "lines_other": "{{count}} linhas",
+    "entries_one": "{{count}} entrada",
+    "entries_other": "{{count}} entradas",
     "textLabel": "Seu relato",
+    "browserError": "Erro do navegador",
+    "recentErrors": "Avisos e erros recentes do navegador",
     "image": {
       "hint": "Cole, solte ou escolha uma imagem PNG, JPEG ou WebP.",
       "pick": "Escolher uma imagem",
@@ -93,7 +107,6 @@
     },
     "subject": {
       "notice": "Aviso do sistema",
-      "noticeNote": "O aviso acima. Deixe-o de fora para relatar outra coisa.",
       "search": "Busca de cross-seed para {{name}}",
       "searchSummary": "Resultados: {{results}}, correspondências: {{matches}}",
       "lookupSummary": "Consultas ao RED/OPS: {{lookups}}"
@@ -107,13 +120,9 @@
       "notice": "O que você estava fazendo quando isso aconteceu?",
       "search": "Qual correspondência você esperava e em qual indexador?"
     },
-    "sentWithIt": "Incluído no seu relato",
-    "summary_one": "qui {{version}} e {{count}} instância",
-    "summary_other": "qui {{version}} e {{count}} instâncias",
     "details": "Detalhes",
     "view": "Ver",
     "whatGetsSent": "O que é enviado",
-    "whatGetsSentNote": "O qui preenche isso. Nada sai do qui até você enviar o relato.",
     "factsFailed": "Não foi possível carregar os detalhes: {{message}}",
     "facts": {
       "version": "Versão",
@@ -133,9 +142,6 @@
       },
       "torrentCount_one": "{{count}} torrent",
       "torrentCount_other": "{{count}} torrents",
-      "notices": "Avisos do sistema",
-      "openCount_one": "{{count}} aberto",
-      "openCount_other": "{{count}} abertos",
       "matchPolicy": "Regras de correspondência",
       "sizeTolerance": "Tolerância de tamanho {{percent}}%",
       "searchScope": "Escopo da busca",
@@ -163,7 +169,7 @@
       "none": "Nenhum"
     },
     "logs": {
-      "title": "Logs",
+      "title": "Logs do servidor",
       "scopeLabel": "Linhas de log a incluir",
       "scopes": {
         "warnings": "Avisos e erros",
@@ -174,8 +180,7 @@
         "warnings_one": "{{count}} aviso ou erro recente. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
         "warnings_other": "{{count}} avisos e erros recentes. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
         "all_one": "{{count}} linha recente no nível de log {{level}}. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
-        "all_other": "{{count}} linhas recentes no nível de log {{level}}. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
-        "none": "Nenhuma linha de log vai com o seu relato."
+        "all_other": "{{count}} linhas recentes no nível de log {{level}}. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave."
       },
       "empty": "Nenhuma linha de log.",
       "debugMissing": "O nível de log é {{level}}, então o qui não registra linhas de depuração. Para incluí-las, defina Nível de log como DEBUG em Configurações > Logs, reproduza o problema e relate de novo.",
@@ -226,6 +231,7 @@
       "unavailable": "O brrbin não pode receber relatos agora. Tente de novo mais tarde.",
       "secretFound": "O qui não enviou este relato, porque ainda havia um segredo nele depois que o qui removeu as chaves. Isso é um bug do qui.",
       "reportsOff": "Os relatos de problemas estão desativados. Ative-os em <settings>Configurações → Aplicativo</settings>.",
+      "openFailed": "Não foi possível abrir os relatos de problemas. Recarregue a página e tente novamente.",
       "sendFailed": "Não foi possível enviar o relato: {{message}}"
     },
     "sentReports": {

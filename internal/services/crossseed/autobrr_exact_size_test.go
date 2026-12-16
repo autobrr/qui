@@ -74,8 +74,8 @@ func TestCheckWebhookReportedSizeFallback(t *testing.T) {
 			service := testService(t, Parts{
 				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 				Sync:      newFakeSyncManager(instance, []qbt.Torrent{tt.source}, nil),
+				Settings:  fixedSettings{settings: &models.CrossSeedAutomationSettings{}},
 			})
-			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 
 			response, err := checkOnHeld(t, service, tt.request)
 			require.NoError(t, err)
@@ -266,8 +266,8 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 				Sync: newFakeSyncManager(instance, []qbt.Torrent{{
 					Hash: fakeHash("unknown-" + tt.name), Name: tt.sourceName, Size: 2_000_000, TotalSize: 2_000_000, Progress: 1,
 				}}, nil),
+				Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}},
 			})
-			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}}
 			service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 				t.Fatal("webhook check must not invoke CrossSeed")
 				return nil, nil
@@ -336,8 +336,8 @@ func TestCheckWebhookNearMissLog(t *testing.T) {
 				Sync: newFakeSyncManager(instance, []qbt.Torrent{{
 					Hash: fakeHash("near-miss"), Name: tt.sourceName, Size: 2_000_000, TotalSize: 2_000_000, Progress: 1,
 				}}, nil),
+				Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}},
 			})
-			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}}
 
 			response, err := checkOnHeld(t, service, &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID}, TorrentName: tt.announcement,
@@ -379,9 +379,9 @@ func TestCheckWebhookMatchesAlternateTitlesWithoutAnArrCall(t *testing.T) {
 					source.Hash:    {{Name: source.Name, Size: size}},
 					unrelated.Hash: {{Name: unrelated.Name + ".mkv", Size: size}},
 				}),
-				Arr: spy,
+				Arr:      spy,
+				Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{}},
 			})
-			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 			startHeldTitlesOnFake(t, service, tt.sources...)
 			requireCaughtUpOn(t, service, "tv")
 
@@ -453,8 +453,8 @@ func TestCheckWebhookAnnouncementCheapGate(t *testing.T) {
 			service := testService(t, Parts{
 				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 				Sync:      sync,
+				Settings:  fixedSettings{settings: &models.CrossSeedAutomationSettings{}},
 			})
-			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 
 			response, err := checkOnHeld(t, service, &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID}, TorrentName: tt.announcement, Size: tt.size,

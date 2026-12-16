@@ -135,12 +135,19 @@ func (db *DB) shrink(ctx context.Context) ShrinkResult {
 
 func (db *DB) useTempStoreDirectory(ctx context.Context, dir string) (func(), error) {
 	quoted := strings.ReplaceAll(dir, "'", "''")
+	if _, err := db.writerConn.ExecContext(ctx, "PRAGMA temp_store = FILE"); err != nil {
+		return nil, fmt.Errorf("set SQLite temp store to file: %w", err)
+	}
 	if _, err := db.writerConn.ExecContext(ctx, "PRAGMA temp_store_directory = '"+quoted+"'"); err != nil {
+		_, _ = db.writerConn.ExecContext(context.WithoutCancel(ctx), "PRAGMA temp_store = MEMORY")
 		return nil, fmt.Errorf("set the temp directory of SQLite: %w", err)
 	}
 	return func() {
 		if _, err := db.writerConn.ExecContext(context.WithoutCancel(ctx), "PRAGMA temp_store_directory = ''"); err != nil {
 			log.Warn().Err(err).Msg("cannot reset the temp directory of SQLite")
+		}
+		if _, err := db.writerConn.ExecContext(context.WithoutCancel(ctx), "PRAGMA temp_store = MEMORY"); err != nil {
+			log.Warn().Err(err).Msg("cannot restore SQLite temp store to memory")
 		}
 	}, nil
 }

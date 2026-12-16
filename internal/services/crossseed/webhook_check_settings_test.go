@@ -25,13 +25,12 @@ func settingsCheckLibrary() ([]qbt.Torrent, map[string]qbt.TorrentFiles) {
 	return []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{torrent.Hash: {{Name: settingsCheckName + ".mkv", Size: torrent.Size}}}
 }
 
-func settingsCheckService(t *testing.T) *Service {
+func settingsCheckService(t *testing.T, p Parts) *Service {
 	t.Helper()
 	torrents, files := settingsCheckLibrary()
-	return testService(t, Parts{
-		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{localReadsInstance.ID: localReadsInstance}},
-		Sync:      newFakeSyncManager(localReadsInstance, torrents, files),
-	})
+	p.Instances = &fakeInstanceStore{instances: map[int]*models.Instance{localReadsInstance.ID: localReadsInstance}}
+	p.Sync = newFakeSyncManager(localReadsInstance, torrents, files)
+	return testService(t, p)
 }
 
 type gatedSettings struct {
@@ -57,9 +56,8 @@ func checkSettingsName(t *testing.T, svc *Service) *WebhookCheckResponse {
 }
 
 func TestCheckWebhookLoadsSettingsOnce(t *testing.T) {
-	svc := settingsCheckService(t)
 	settings := &countedSettings{settings: &models.CrossSeedAutomationSettings{}}
-	svc.settingsSource = settings
+	svc := settingsCheckService(t, Parts{Settings: settings})
 
 	require.True(t, checkSettingsName(t, svc).CanCrossSeed)
 	afterFirst := settings.reads.Load()
@@ -68,20 +66,19 @@ func TestCheckWebhookLoadsSettingsOnce(t *testing.T) {
 }
 
 func TestCheckWebhookLoadsSettingsAgainAfterFailedLoad(t *testing.T) {
-	svc := settingsCheckService(t)
-	svc.settingsSource = failingSettings
+	settings := failingSettings
+	svc := settingsCheckService(t, Parts{Settings: &settings})
 	_, err := checkOnHeld(t, svc, &WebhookCheckRequest{InstanceIDs: []int{localReadsInstance.ID}, TorrentName: settingsCheckName})
 	require.ErrorIs(t, err, errSettingsUnavailable)
 
-	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
+	settings = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	require.True(t, checkSettingsName(t, svc).CanCrossSeed)
 }
 
 func TestCheckWebhookUsesSavedSettings(t *testing.T) {
 	store, err := models.NewCrossSeedStore(testdb.NewMigratedSQLite(t, "webhook-check-settings"), make([]byte, 32))
 	require.NoError(t, err)
-	svc := settingsCheckService(t)
-	svc.automationStore, svc.settingsSource = store, store
+	svc := settingsCheckService(t, Parts{CrossSeedStore: store, Settings: store})
 	require.True(t, checkSettingsName(t, svc).CanCrossSeed)
 
 	settings := models.DefaultCrossSeedAutomationSettings()
@@ -98,8 +95,7 @@ func TestCheckWebhookReloadsSettingsAfterFailedSave(t *testing.T) {
 	db := testdb.NewMigratedSQLite(t, "webhook-check-failed-save")
 	store, err := models.NewCrossSeedStore(db, make([]byte, 32))
 	require.NoError(t, err)
-	svc := settingsCheckService(t)
-	svc.automationStore, svc.settingsSource = store, store
+	svc := settingsCheckService(t, Parts{CrossSeedStore: store, Settings: store})
 	_, err = svc.UpdateAutomationSettings(t.Context(), models.DefaultCrossSeedAutomationSettings())
 	require.NoError(t, err)
 	require.True(t, checkSettingsName(t, svc).CanCrossSeed)
@@ -122,9 +118,8 @@ func TestCheckWebhookReloadsSettingsAfterFailedSave(t *testing.T) {
 
 func TestCheckWebhookSharesOneSettingsLoadDuringOutage(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		svc := settingsCheckService(t)
 		settings := &gatedSettings{}
-		svc.settingsSource = settings
+		svc := settingsCheckService(t, Parts{Settings: settings})
 
 		start := time.Now()
 		var wg sync.WaitGroup
@@ -142,9 +137,8 @@ func TestCheckWebhookSharesOneSettingsLoadDuringOutage(t *testing.T) {
 
 func TestCheckWebhookStopsWaitingForSettingsWhenCancelled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		svc := settingsCheckService(t)
 		release := make(chan struct{})
-		svc.settingsSource = &gatedSettings{release: release}
+		svc := settingsCheckService(t, Parts{Settings: &gatedSettings{release: release}})
 		first := make(chan *models.CrossSeedAutomationSettings)
 		go func() {
 			settings, _ := svc.savedAutomationSettings(t.Context())

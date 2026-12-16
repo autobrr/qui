@@ -11,7 +11,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { _resetFeatureNoticesForTests, seenKey } from "@/components/feature-notice/due-notice"
 import { FEATURE_NOTICES } from "@/components/feature-notice/notices"
+import { RouteError } from "@/components/layout/RouteError"
 import { _resetProblemReportDraftForTests } from "@/components/problem-reports/draft"
+import { ProblemReportHost } from "@/components/problem-reports/LazyProblemReportDialogRoot"
 import { closeProblemReport, openProblemReport, readProblemReportOpenState } from "@/components/problem-reports/open"
 import { ProblemReportDialogRoot, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
 import { hasSentProblemReport } from "@/components/problem-reports/report-sent"
@@ -21,7 +23,9 @@ import { SystemNoticeDetail } from "@/components/ui/SystemNotice"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import "@/i18n"
+import { recentBrowserErrors } from "@/lib/browser-errors"
 import { _resetClientSettingsForTests, applyServerSettings, readRaw, seedAndMarkReady } from "@/lib/client-settings"
+import { authUserQueryKey } from "@/lib/query-client"
 import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
 import type { ApplicationInfo, ProblemReportFacts, ProblemReportPayload, ProblemReportSubject, SystemNotice } from "@/types"
@@ -67,6 +71,15 @@ function serve(info: Info) {
     http.get("*/api/problem-reports/sender", () => HttpResponse.json({ anonymous: true })),
     http.get("*/api/problem-reports", () => HttpResponse.json(sentReportList()))
   )
+}
+
+function receiveReports() {
+  const reports: ProblemReportPayload[] = []
+  server.use(http.post("*/api/problem-reports", async ({ request }) => {
+    reports.push(JSON.parse((await request.formData()).get("report") as string))
+    return HttpResponse.json({ id: "r1" }, { status: 201 })
+  }))
+  return reports
 }
 
 function newQueryClient() {
@@ -157,6 +170,116 @@ afterEach(() => {
 })
 
 describe("Problem report entry points", () => {
+  it("discards selected browser history when another tab turns Incognito on and off", async () => {
+    serve(on)
+    loadClientSettings()
+    const reports = receiveReports()
+    const client = mount(<ProblemReportHost />)
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      act(() => { client.setQueryData(authUserQueryKey, { username: "test" }) })
+      await waitFor(() => expect(console.warn).not.toBe(warn))
+      console.warn("A warning before Incognito")
+      act(() => openProblemReport({ startedFrom: "menu", error: "Page failed" }))
+      const dialog = within(await screen.findByRole("dialog"))
+      const text = dialog.getByRole("textbox", { name: "What happened?" })
+      fireEvent.change(text, { target: { value: "Opening the dashboard" } })
+      const recent = () => dialog.queryByRole("checkbox", { name: "Recent browser warnings and errors" })
+      fireEvent.click(await dialog.findByRole("checkbox", { name: "Recent browser warnings and errors" }))
+      fireEvent.click(dialog.getByRole("button", { name: "View", description: "Recent browser warnings and errors" }))
+      expect(dialog.getByText(/A warning before Incognito/)).not.toBeNull()
+
+      const key = "qui-incognito-mode"
+      for (const newValue of ["true", "false"]) {
+        act(() => {
+          localStorage.setItem(key, newValue)
+          window.dispatchEvent(new StorageEvent("storage", { key, newValue }))
+        })
+        expect(recent()).toBeNull()
+      }
+
+      expect(readProblemReportOpenState().recentErrors).toBeUndefined()
+      const currentError = dialog.getByRole("checkbox", { name: "Browser error" })
+      expect(currentError.getAttribute("aria-checked")).toBe("false")
+      fireEvent.click(currentError)
+      const send = dialog.getByRole("button", { name: "Send" }) as HTMLButtonElement
+      await waitFor(() => expect(send.disabled).toBe(false))
+      fireEvent.click(send)
+      await waitFor(() => expect(reports).toHaveLength(1))
+      expect(reports[0].text).toBe("Opening the dashboard")
+      expect(reports[0].browser.error).toBe("Page failed")
+      expect(reports[0].browser).not.toHaveProperty("recentErrors")
+    } finally {
+      act(() => { client.setQueryData(authUserQueryKey, null) })
+      await waitFor(() => expect(console.warn).toBe(warn))
+      warn.mockRestore()
+    }
+  })
+
+  it("keeps the warnings leading up to a layout failure until sign-out", async () => {
+    serve(on)
+    loadClientSettings()
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const client = newQueryClient()
+    client.setQueryData(authUserQueryKey, { username: "test" })
+    const wrap = (node: ReactNode) => (
+      <QueryClientProvider client={client}>
+        <TooltipProvider><ProblemReportHost>{node}</ProblemReportHost></TooltipProvider>
+      </QueryClientProvider>
+    )
+    const view = render(wrap(<main />))
+    try {
+      await waitFor(() => expect(console.warn).not.toBe(warn))
+      console.warn("Navigation slow")
+      view.rerender(wrap(<RouteError error={new Error("Navigation failed")} reset={() => {}} />))
+      fireEvent.click(await screen.findByRole("button", { name: "Report a problem…" }))
+
+      const dialog = within(await screen.findByRole("dialog"))
+      expect(dialog.getByText(/Navigation failed/)).not.toBeNull()
+      fireEvent.click(await dialog.findByRole("checkbox", { name: "Recent browser warnings and errors" }))
+      fireEvent.click(dialog.getByRole("button", { name: "View", description: "Recent browser warnings and errors" }))
+      expect(dialog.getByText(/Navigation slow/)).not.toBeNull()
+      act(() => { client.setQueryData(authUserQueryKey, null) })
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+      expect(recentBrowserErrors()).toEqual([])
+      expect(readProblemReportOpenState().open).toBe(false)
+    } finally {
+      view.unmount()
+      warn.mockRestore()
+    }
+  })
+
+  it.each([true, false])("shows the page error and sends it only when included (wide: %s)", async (wide) => {
+    scenario.wide = wide
+    serve(on)
+    loadClientSettings()
+    const reports = receiveReports()
+    const error = new Error("Minified React error #185")
+    error.stack = error.message + "\n    at refresh (https://qui.example.invalid/qui/assets/dashboard.js?private=hidden:12:34)"
+    mount(<><RouteError error={error} reset={() => {}} /><ProblemReportDialogRoot /></>)
+    fireEvent.click(await screen.findByRole("button", { name: "Report a problem…" }))
+
+    const dialog = within(await screen.findByRole("dialog"))
+    const include = await dialog.findByRole("checkbox", { name: "Browser error" })
+    expect(include.getAttribute("aria-checked")).toBe("true")
+    fireEvent.click(dialog.getByRole("button", { name: "View", description: "Browser error" }))
+    expect(dialog.getByText(/dashboard.js:12:34/).textContent).toContain("Minified React error #185")
+    expect(dialog.queryByText(/qui\.example\.invalid|private=hidden/)).toBeNull()
+    const text = dialog.getByRole("textbox", { name: "What happened?" }) as HTMLTextAreaElement
+    expect(text.value).toBe("")
+    fireEvent.change(text, { target: { value: "Opening the dashboard" } })
+    if (!wide) fireEvent.click(include)
+    const send = dialog.getByRole("button", { name: "Send" }) as HTMLButtonElement
+    await waitFor(() => expect(send.disabled).toBe(false))
+    fireEvent.click(send)
+
+    await waitFor(() => expect(reports).toHaveLength(1))
+    expect(reports[0].text).toBe("Opening the dashboard")
+    expect(reports[0].startedFrom).toBe("menu")
+    if (wide) expect(reports[0].browser.error).toContain("Minified React error #185")
+    else expect(reports[0].browser).not.toHaveProperty("error")
+  })
+
   describe.each(entryPoints)("$name", ({ node, find, subject }) => {
     it("opens the dialog with its starting point", async () => {
       serve(on)
@@ -293,7 +416,7 @@ describe("The Feature notice", () => {
     const inUse = () => FEATURE_NOTICES.find((entry) => entry.id === "problem-reports")!.isInUse()
 
     act(() => openProblemReport())
-    fireEvent.change(await screen.findByRole("textbox", { name: "Your report" }), { target: { value: "The list stays empty" } })
+    fireEvent.change(await screen.findByRole("textbox", { name: "What happened?" }), { target: { value: "The list stays empty" } })
     await waitFor(() => expect((screen.getByRole("button", { name: /^Send/ }) as HTMLButtonElement).disabled).toBe(false))
     fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
     await waitFor(() => expect(reports).toHaveLength(1))

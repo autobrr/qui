@@ -40,7 +40,7 @@ func abandonedDirCandidates(
 	}
 
 	d := backend.Paths()
-	normRoots := normalizePaths(d, scanRoots)
+	normRoots := normalizePathSet(d, scanRoots)
 	normCategories := normalizePaths(d, categoryPaths)
 	deletedPaths := make(map[string]struct{}, len(deleted))
 	for i := range deleted {
@@ -55,7 +55,7 @@ func abandonedDirCandidates(
 			continue
 		}
 		normDir := fsops.NormalizePath(d, dir.Path)
-		if slices.Contains(normRoots, normDir) {
+		if _, isRoot := normRoots[normDir]; isRoot {
 			continue
 		}
 		if protected.ignored(dir.Path) {
@@ -126,6 +126,14 @@ func normalizePaths(d fsops.PathDialect, paths []string) []string {
 	normalized := make([]string, len(paths))
 	for i, p := range paths {
 		normalized[i] = fsops.NormalizePath(d, p)
+	}
+	return normalized
+}
+
+func normalizePathSet(d fsops.PathDialect, paths []string) map[string]struct{} {
+	normalized := make(map[string]struct{}, len(paths))
+	for _, p := range paths {
+		normalized[fsops.NormalizePath(d, p)] = struct{}{}
 	}
 	return normalized
 }

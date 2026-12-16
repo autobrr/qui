@@ -255,3 +255,49 @@ func TestMatcher_Flexible_RequiresExactFileSize(t *testing.T) {
 	require.Len(t, res.UnmatchedSearcheeFiles, 1)
 	require.Len(t, res.UnmatchedTorrentFiles, 1)
 }
+
+func TestMatcher_Flexible_SameSizeTieBreakByNameAndOrder(t *testing.T) {
+	matcher := NewMatcher(MatchModeFlexible, 0)
+
+	searchee := &Searchee{
+		Name: "Pack",
+		Files: []*ScannedFile{
+			{RelPath: "ep.02.mkv", Size: 1000},
+			{RelPath: "unrelated.mkv", Size: 1000},
+			{RelPath: "ep.03.mkv", Size: 1000},
+		},
+	}
+	torrentFiles := []TorrentFile{
+		{Path: "Pack/ep.01.mkv", Size: 1000},
+		{Path: "Pack/ep.02.mkv", Size: 1000},
+		{Path: "Pack/ep.03.mkv", Size: 1000},
+	}
+
+	res := matcher.Match(searchee, torrentFiles)
+	require.True(t, res.IsPerfectMatch)
+	require.Len(t, res.MatchedFiles, 3)
+	require.Equal(t, "Pack/ep.02.mkv", res.MatchedFiles[0].TorrentFile.Path)
+	require.Equal(t, "Pack/ep.01.mkv", res.MatchedFiles[1].TorrentFile.Path)
+	require.Equal(t, "Pack/ep.03.mkv", res.MatchedFiles[2].TorrentFile.Path)
+}
+
+func TestMatcher_Strict_DuplicatePathsSameNameAndSize(t *testing.T) {
+	matcher := NewMatcher(MatchModeStrict, 0)
+
+	searchee := &Searchee{
+		Name: "Pack",
+		Files: []*ScannedFile{
+			{RelPath: "a/162144", Size: 162144},
+			{RelPath: "b/162144", Size: 162144},
+		},
+	}
+	torrentFiles := []TorrentFile{
+		{Path: "Pack/.pad/162144", Size: 162144},
+		{Path: "Pack/.pad/162144", Size: 162144},
+	}
+
+	res := matcher.Match(searchee, torrentFiles)
+	require.True(t, res.IsPerfectMatch)
+	require.Len(t, res.MatchedFiles, 2)
+	require.Empty(t, res.UnmatchedTorrentFiles)
+}

@@ -616,12 +616,13 @@ type checkedMove struct {
 }
 
 func checkMove(action *models.MoveAction, torrent qbt.Torrent, state *torrentDesiredState, evalCtx *EvalContext) (string, moveCheck) {
+	if action.Condition != nil && !EvaluateConditionWithContext(action.Condition, torrent, evalCtx, 0) {
+		return "", moveConditionNotMet
+	}
 	resolvedPath, ok := renderPathTemplate(action.Path, torrent, state, evalCtx)
 	switch {
 	case !ok:
 		return "", moveConditionNotMet
-	case action.Condition != nil && !EvaluateConditionWithContext(action.Condition, torrent, evalCtx, 0):
-		return resolvedPath, moveConditionNotMet
 	case !pathcmp.IsAbsolute(resolvedPath):
 		return resolvedPath, moveRelativePath
 	case inSavePath(torrent, resolvedPath):
@@ -762,32 +763,81 @@ func inSavePath(torrent qbt.Torrent, savePath string) bool {
 	return normalizePath(torrent.SavePath) == normalizePath(savePath)
 }
 
+type parsedPathTemplate struct {
+	tmpl *template.Template
+	err  error
+}
+
+func parsePathTemplate(path string) (*template.Template, error) {
+	return template.New("movePath").
+		Option("missingkey=error").
+		Funcs(pathFunctions).
+		Parse(path)
+}
+
+func getPathTemplate(path string, evalCtx *EvalContext) (*template.Template, error) {
+	if evalCtx == nil {
+		return parsePathTemplate(path)
+	}
+	if cached, ok := evalCtx.pathTemplates[path]; ok {
+		return cached.tmpl, cached.err
+	}
+	if evalCtx.pathTemplates == nil {
+		evalCtx.pathTemplates = make(map[string]parsedPathTemplate)
+	}
+	tmpl, err := parsePathTemplate(path)
+	evalCtx.pathTemplates[path] = parsedPathTemplate{tmpl: tmpl, err: err}
+	return tmpl, err
+}
+
+func logPathTemplateError(path, hash string, err error) {
+	if _, ok := errors.AsType[template.ExecError](err); ok {
+		log.Trace().Err(err).Str("path", path).Str("hash", hash).Msg("failed to render path template")
+	} else {
+		log.Error().Err(err).Str("path", path).Msg("failed to render path template")
+	}
+}
+
 func renderPathTemplate(path string, torrent qbt.Torrent, state *torrentDesiredState, evalCtx *EvalContext) (resolved string, ok bool) {
-	return renderPathTemplateData(path, torrent.Hash, torrentPathData(torrent, state, evalCtx))
+	if !strings.Contains(path, "{{") {
+		resolved = strings.TrimSpace(path)
+		return resolved, resolved != ""
+	}
+	tmpl, err := getPathTemplate(path, evalCtx)
+	if err != nil {
+		logPathTemplateError(path, torrent.Hash, err)
+		return "", false
+	}
+	return renderParsedPathTemplate(path, torrent.Hash, tmpl, torrentPathData(path, torrent, state, evalCtx))
 }
 
 func renderExportSavePath(path string, torrent qbt.Torrent, state *torrentDesiredState, evalCtx *EvalContext) (resolved string, ok bool) {
-	data := torrentPathData(torrent, state, evalCtx)
+	if !strings.Contains(path, "{{") {
+		resolved = strings.TrimSpace(path)
+		return resolved, resolved != ""
+	}
+	tmpl, err := getPathTemplate(path, evalCtx)
+	if err != nil {
+		logPathTemplateError(path, torrent.Hash, err)
+		return "", false
+	}
+	data := torrentPathData(path, torrent, state, evalCtx)
 	data[currentSavePathVariable] = torrent.SavePath
-	return renderPathTemplateData(path, torrent.Hash, data)
+	return renderParsedPathTemplate(path, torrent.Hash, tmpl, data)
 }
 
-func torrentPathData(torrent qbt.Torrent, state *torrentDesiredState, evalCtx *EvalContext) map[string]any {
+func torrentPathData(path string, torrent qbt.Torrent, state *torrentDesiredState, evalCtx *EvalContext) map[string]any {
 	tracker := ""
 	if state != nil {
 		tracker = selectTrackerTag(state.trackerDomains, true, evalCtx)
 	}
-	return pathTemplateData(torrent, tracker, evalCtx)
+	return pathTemplateData(path, torrent, tracker, evalCtx)
 }
 
-func renderPathTemplateData(path, hash string, data map[string]any) (resolved string, ok bool) {
-	resolvedPath, err := executePathTemplate(path, data)
+func renderParsedPathTemplate(path, hash string, tmpl *template.Template, data map[string]any) (resolved string, ok bool) {
+	resolvedPath, err := executeParsedPathTemplate(tmpl, data)
 	if err != nil {
-		if _, ok := errors.AsType[template.ExecError](err); ok {
-			log.Trace().Err(err).Str("path", path).Str("hash", hash).Msg("failed to render path template")
-		} else {
-			log.Error().Err(err).Str("path", path).Msg("failed to render path template")
-		}
+		logPathTemplateError(path, hash, err)
 		return "", false
 	}
 	if resolvedPath == "" {
@@ -798,18 +848,23 @@ func renderPathTemplateData(path, hash string, data map[string]any) (resolved st
 }
 
 func renderMovePathSample(path string) (string, error) {
+	if !strings.Contains(path, "{{") {
+		return strings.TrimSpace(path), nil
+	}
 	sample := qbt.Torrent{Name: "sample", Hash: strings.Repeat("0", 40), Category: "sample"}
 	sampleCtx := &EvalContext{CategorySavePaths: map[string]string{"sample": "/data/sample", "": "/data"}}
-	return executePathTemplate(path, pathTemplateData(sample, "tracker", sampleCtx))
+	return executePathTemplate(path, pathTemplateData(path, sample, "tracker", sampleCtx))
 }
 
-func pathTemplateData(torrent qbt.Torrent, tracker string, evalCtx *EvalContext) map[string]any {
+func pathTemplateData(path string, torrent qbt.Torrent, tracker string, evalCtx *EvalContext) map[string]any {
 	data := map[string]any{
-		"Name":                torrent.Name,
-		"Hash":                torrent.Hash,
-		"Category":            torrent.Category,
-		"IsolationFolderName": pathutil.HashedIsolationFolder(torrent.Hash, torrent.Name),
-		"Tracker":             tracker,
+		"Name":     torrent.Name,
+		"Hash":     torrent.Hash,
+		"Category": torrent.Category,
+		"Tracker":  tracker,
+	}
+	if strings.Contains(path, "IsolationFolderName") {
+		data["IsolationFolderName"] = pathutil.HashedIsolationFolder(torrent.Hash, torrent.Name)
 	}
 	if evalCtx != nil {
 		if categorySavePath, found := evalCtx.CategorySavePaths[torrent.Category]; found {
@@ -822,23 +877,23 @@ func pathTemplateData(torrent qbt.Torrent, tracker string, evalCtx *EvalContext)
 	return data
 }
 
-func parsePathTemplate(path string) (*template.Template, error) {
-	return template.New("movePath").
-		Option("missingkey=error").
-		Funcs(pathFunctions).
-		Parse(path)
-}
-
-func executePathTemplate(path string, data map[string]any) (string, error) {
-	tmpl, err := parsePathTemplate(path)
-	if err != nil {
-		return "", err
-	}
+func executeParsedPathTemplate(tmpl *template.Template, data any) (string, error) {
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, data); err != nil {
 		return "", err
 	}
 	return strings.TrimSpace(buf.String()), nil
+}
+
+func executePathTemplate(path string, data map[string]any) (string, error) {
+	if !strings.Contains(path, "{{") {
+		return strings.TrimSpace(path), nil
+	}
+	tmpl, err := parsePathTemplate(path)
+	if err != nil {
+		return "", err
+	}
+	return executeParsedPathTemplate(tmpl, data)
 }
 
 func containsStringFold(list []string, candidate string) bool {

@@ -49,13 +49,14 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | Dedupe torrent hashes with `infohash.Unique` or `infohash.UniqueStrings`, and keep a set of them in an `infohash.Set` | forbidigo (`uniqueHashes`, `distinctHashes`), `make lint-ratchet` (`hashset`) |
 | Every request to a RED/OPS site takes the site's Request slot | forbidigo (`gazellemusic.NewClient`, `gazellemusic.NewRequestSlots`, a stored RED/OPS API key), `TestEveryClientOfOneServiceTakesItsSiteRequestSlot`, the fake-site cooldown tests (`gazelle_cooldown_test.go`, `gazellemusic/ratelimit_test.go`) |
 | Cross-seed selects active instances through `Service.resolveInstances`. Local match checks need the full list to report unchecked instances. | forbidigo (`instanceProvider.List`), `TestCrossSeedSkipsDisabledSources`, `TestRSSSkipsDisabledSources` |
+| The partial pool sends commands through `partial_pool_control.go`. A changed save path or file selection releases a completed seed. | forbidigo (`partialPoolSync.BulkAction`), `TestPartialPoolReleasesOnlyTheChangedSeed`, `TestPartialPoolRestartsWithReview`, `TestPartialPoolPauseLogBudget` |
 | No DEBUG or INFO line about an off feature | `make lint-ratchet` (`offlog`) |
 | A step that tests replace is a part that the constructor always fills, with no production branch on a function field that only tests set | `make lint-ratchet` (`testhook`) |
 | A search asks the whole Site pick of its Trigger, and a site picker reads its sites from `web/src/lib/site-pick.ts` (ADR 0098) | `make lint-ratchet` (`sitepick`), forbidigo, ESLint `no-restricted-properties` |
 | A line that fires on each request, tick, or torrent goes at TRACE | `TestWebhookCheckWritesDebugOnlyForAMatchOrNearMiss` and `TestSeasonPackCheckWritesNoDebugLineWithoutMatch` for the checks that autobrr calls on each announce, `logbudget.AssertFlat` for loops over torrents. Other paths: judgment |
 | A code file stays under 20,000 bytes. A file already over it on `develop` may grow ("File Size" below) | `make lint-ratchet` (`.file-size.json`) |
 | A lint exception gives its reason on the line, and a maintainer approves a new one | `nolintlint`, ESLint `qui/disable-reason`, the Exceptions workflow |
-| Only tests and test helpers can import packages that skip the subprocess check (G204) | depguard (`test-helpers-stay-in-tests`) |
+| Only tests and test helpers can import packages that skip the subprocess check (G204) | depguard (`test-helpers-stay-in-tests`), `TestTestOnlyHelpersMatchBetweenG204AndDepguard` |
 | A list that shows one value of one field uses the List filter from the kit | the `no-restricted-syntax` List filter guard; Tabs or a dropdown: the reviewer rule |
 | Effects only in listed hooks, the folder order, feature entry files, no `title=` tooltips, each page in `Page` | `pnpm lint` |
 | Frontend source gets a narrower type from a type guard, a zod schema, or a type on the source of the value, with no new `as` cast and no new `!` (ADR 0089) | `pnpm lint` |
@@ -86,7 +87,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 
 ## Test Helpers
 
-Moving a subprocess call from a Go test to a shared test helper should not require a G204 suppression. The G204 and depguard rules in `.golangci.yml` list the packages under `internal/testutil` that only tests use. New packages start with G204 enabled. Keep the two lists in sync.
+Moving a subprocess call from a Go test to a shared test helper should not require a G204 suppression. The G204 and depguard rules in `.golangci.yml` list the packages under `internal/testutil` that only tests use. New packages start with G204 enabled.
 
 All other checks still apply to helpers. To rerun the test binary, use `os.Executable()`. Reading the program name from `os.Args[0]` also triggers G702.
 
@@ -137,7 +138,7 @@ The `testhook` key of `allowlist.json` holds the hooks from before the rule. Lik
 
 ### Suppressed ESLint Rules
 
-`web/eslint-suppressions.json` records the number of reports that each file had when a rule was added. ESLint fails a file that has more reports of the rule, or fewer. Sixteen rules have entries:
+`web/eslint-suppressions.json` records the number of reports that each file had when a rule was added. ESLint fails a file that has more reports of the rule, or fewer. These rules have entries:
 
 - `@typescript-eslint/consistent-type-assertions` reports each type cast (`value as Type`) outside the tests and `src/test`. `as const` and `satisfies` pass. ADR 0089 has the reason.
 - `@typescript-eslint/no-non-null-assertion` reports each `value!` outside the tests and `src/test`. Check the value, or give its source a type without `null` and `undefined`. ADR 0089 has the reason.

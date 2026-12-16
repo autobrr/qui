@@ -45,51 +45,27 @@ func (g SearchGatherer) Gather(ctx, waitCtx context.Context, in GatherInput) (*j
 		}
 		return nil, nil, false, err
 	}
-	results := resp.Results
 
-	covered := resp.CoveredIndexerIDs
-	answered := len(covered) > 0
+	run := &gatherRun{
+		g:        g,
+		ctx:      ctx,
+		waitCtx:  waitCtx,
+		in:       in,
+		resp:     resp,
+		results:  resp.Results,
+		covered:  resp.CoveredIndexerIDs,
+		answered: len(resp.CoveredIndexerIDs) > 0,
+	}
 
-	dropYear := req.Year > 0 && !slices.ContainsFunc(results, g.Usable)
+	dropYear := req.Year > 0 && !slices.ContainsFunc(run.results, g.Usable)
 	addYear := in.TVSourceYear > 0 && req.Year == 0
 	var idCap []int
 	if dropYear || addYear || in.TagSourcedIDs {
 		idCap = g.IDCapIndexers(waitCtx, req)
 	}
 	if dropYear {
-		if targets := subtractInts(req.IndexerIDs, idCap); len(targets) > 0 {
-			log.Debug().
-				Str("torrentName", in.TorrentName).
-				Int("year", req.Year).
-				Ints("indexerIDs", targets).
-				Msg(in.LogPrefix + " Nothing usable with year filter; retrying title indexers without year")
-
-			retryReq := *req
-			retryReq.Year = 0
-			retryReq.IndexerIDs = targets
-			retryResp, retryErr := g.Search(waitCtx, &retryReq)
-			if retryErr != nil {
-				if ctxErr := ctx.Err(); ctxErr != nil {
-					return nil, nil, false, ctxErr
-				}
-				log.Debug().
-					Err(retryErr).
-					Str("torrentName", in.TorrentName).
-					Ints("indexerIDs", targets).
-					Msg(in.LogPrefix + " Yearless retry failed; continuing with primary results")
-				resp.Partial = true
-				covered = subtractInts(covered, targets)
-			} else if retryResp != nil {
-				results = append(results, retryResp.Results...)
-				retryResp.Partial = resp.Partial || retryResp.Partial
-				retryResp.RequestedIndexerIDs = resp.RequestedIndexerIDs
-				if resp.JobID != 0 && len(targets) < len(req.IndexerIDs) {
-					retryResp.JobID = resp.JobID
-				}
-				resp = retryResp
-				covered = uncoverMissed(covered, targets, retryResp.CoveredIndexerIDs)
-				answered = answered || len(retryResp.CoveredIndexerIDs) > 0
-			}
+		if err := run.retryWithoutYear(subtractInts(req.IndexerIDs, idCap)); err != nil {
+			return nil, nil, false, err
 		}
 	}
 	laterYear := req.Year
@@ -97,88 +73,155 @@ func (g SearchGatherer) Gather(ctx, waitCtx context.Context, in GatherInput) (*j
 		laterYear = 0
 	}
 
-	retry := func(pass string, targets []int, query string, season *int, year int) error {
-		if len(targets) == 0 {
-			return nil
-		}
-		log.Debug().
-			Str("torrentName", in.TorrentName).
-			Str("pass", pass).
-			Str("query", query).
-			Int("year", year).
-			Ints("indexerIDs", targets).
-			Msg(in.LogPrefix + " Nothing usable from primary pass; running per-indexer retry")
+	if err := run.retryUnsatisfied(addYear, idCap, laterYear); err != nil {
+		return nil, nil, false, err
+	}
 
-		retryReq := *req
-		clearSearchRequestIDs(&retryReq)
-		retryReq.Query = query
-		retryReq.IndexerIDs = targets
-		if season != nil {
-			retryReq.Season = season
-		}
-		retryReq.Year = year
-		retryReq.SkipHistory = true
-		retryResp, retryErr := g.Search(waitCtx, &retryReq)
-		if retryErr != nil {
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				return ctxErr
-			}
-			log.Debug().
-				Err(retryErr).
-				Str("torrentName", in.TorrentName).
-				Str("pass", pass).
-				Ints("indexerIDs", targets).
-				Msg(in.LogPrefix + " Per-indexer retry failed; continuing with primary results")
-			covered = subtractInts(covered, targets)
-			return nil
-		}
-		if retryResp == nil {
-			return nil
-		}
-		covered = uncoverMissed(covered, targets, retryResp.CoveredIndexerIDs)
-		answered = answered || len(retryResp.CoveredIndexerIDs) > 0
-		if len(retryResp.Results) > 0 {
-			log.Debug().
-				Str("torrentName", in.TorrentName).
-				Str("pass", pass).
-				Int("results", len(retryResp.Results)).
-				Ints("indexerIDs", targets).
-				Msg(in.LogPrefix + " Per-indexer retry returned additional candidates")
-			results = append(results, retryResp.Results...)
-			resp.Partial = resp.Partial || retryResp.Partial
-		}
+	run.resp.Results = run.results
+	return run.resp, run.covered, run.answered, nil
+}
+
+type gatherRun struct {
+	g        SearchGatherer
+	ctx      context.Context
+	waitCtx  context.Context
+	in       GatherInput
+	resp     *jackett.SearchResponse
+	results  []jackett.SearchResult
+	covered  []int
+	answered bool
+}
+
+func (r *gatherRun) retryWithoutYear(targets []int) error {
+	if len(targets) == 0 {
 		return nil
 	}
-	unsatisfied := func() []int { return indexersWithoutUsableResults(req.IndexerIDs, results, g.Usable) }
+	req := r.in.Req
+	log.Debug().
+		Str("torrentName", r.in.TorrentName).
+		Int("year", req.Year).
+		Ints("indexerIDs", targets).
+		Msg(r.in.LogPrefix + " Nothing usable with year filter; retrying title indexers without year")
 
+	retryReq := *req
+	retryReq.Year = 0
+	retryReq.IndexerIDs = targets
+	retryResp, retryErr := r.g.Search(r.waitCtx, &retryReq)
+	if retryErr != nil {
+		if ctxErr := r.ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		log.Debug().
+			Err(retryErr).
+			Str("torrentName", r.in.TorrentName).
+			Ints("indexerIDs", targets).
+			Msg(r.in.LogPrefix + " Yearless retry failed; continuing with primary results")
+		r.resp.Partial = true
+		r.covered = subtractInts(r.covered, targets)
+		return nil
+	}
+	if retryResp == nil {
+		return nil
+	}
+	r.results = append(r.results, retryResp.Results...)
+	retryResp.Partial = r.resp.Partial || retryResp.Partial
+	retryResp.RequestedIndexerIDs = r.resp.RequestedIndexerIDs
+	if r.resp.JobID != 0 && len(targets) < len(req.IndexerIDs) {
+		retryResp.JobID = r.resp.JobID
+	}
+	r.resp = retryResp
+	r.covered = uncoverMissed(r.covered, targets, retryResp.CoveredIndexerIDs)
+	r.answered = r.answered || len(retryResp.CoveredIndexerIDs) > 0
+	return nil
+}
+
+func (r *gatherRun) retryUnsatisfied(addYear bool, idCap []int, laterYear int) error {
+	req, in := r.in.Req, r.in
 	if addYear {
-		if err := retry("year", subtractInts(unsatisfied(), idCap), req.Query, nil, in.TVSourceYear); err != nil {
-			return nil, nil, false, err
+		if err := r.retry("year", subtractInts(r.unsatisfied(), idCap), req.Query, nil, in.TVSourceYear); err != nil {
+			return err
 		}
 	}
 
 	if in.TagSourcedIDs {
-		targets := intersectInts(idCap, unsatisfied())
-		if err := retry("title retry after tag-sourced IDs", targets, req.Query, nil, laterYear); err != nil {
-			return nil, nil, false, err
+		targets := intersectInts(idCap, r.unsatisfied())
+		if err := r.retry("title retry after tag-sourced IDs", targets, req.Query, nil, laterYear); err != nil {
+			return err
 		}
 	}
 
-	if !req.OmitQueryForIDs || in.TagSourcedIDs {
-		if in.AltTitle != "" {
-			if err := retry("alternate title", unsatisfied(), in.AltTitle, in.AltTitleSeason, laterYear); err != nil {
-				return nil, nil, false, err
-			}
-		}
-		if altQuery, ok := alternateConnectorQuery(req.Query); ok {
-			if err := retry("alternate connector", unsatisfied(), altQuery, nil, laterYear); err != nil {
-				return nil, nil, false, err
-			}
+	if req.OmitQueryForIDs && !in.TagSourcedIDs {
+		return nil
+	}
+	if in.AltTitle != "" {
+		if err := r.retry("alternate title", r.unsatisfied(), in.AltTitle, in.AltTitleSeason, laterYear); err != nil {
+			return err
 		}
 	}
+	if altQuery, ok := alternateConnectorQuery(req.Query); ok {
+		if err := r.retry("alternate connector", r.unsatisfied(), altQuery, nil, laterYear); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
-	resp.Results = results
-	return resp, covered, answered, nil
+func (r *gatherRun) unsatisfied() []int {
+	return indexersWithoutUsableResults(r.in.Req.IndexerIDs, r.results, r.g.Usable)
+}
+
+func (r *gatherRun) retry(pass string, targets []int, query string, season *int, year int) error {
+	if len(targets) == 0 {
+		return nil
+	}
+	in := r.in
+	log.Debug().
+		Str("torrentName", in.TorrentName).
+		Str("pass", pass).
+		Str("query", query).
+		Int("year", year).
+		Ints("indexerIDs", targets).
+		Msg(in.LogPrefix + " Nothing usable from primary pass; running per-indexer retry")
+
+	retryReq := *in.Req
+	clearSearchRequestIDs(&retryReq)
+	retryReq.Query = query
+	retryReq.IndexerIDs = targets
+	if season != nil {
+		retryReq.Season = season
+	}
+	retryReq.Year = year
+	retryReq.SkipHistory = true
+	retryResp, retryErr := r.g.Search(r.waitCtx, &retryReq)
+	if retryErr != nil {
+		if ctxErr := r.ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		log.Debug().
+			Err(retryErr).
+			Str("torrentName", in.TorrentName).
+			Str("pass", pass).
+			Ints("indexerIDs", targets).
+			Msg(in.LogPrefix + " Per-indexer retry failed; continuing with primary results")
+		r.covered = subtractInts(r.covered, targets)
+		return nil
+	}
+	if retryResp == nil {
+		return nil
+	}
+	r.covered = uncoverMissed(r.covered, targets, retryResp.CoveredIndexerIDs)
+	r.answered = r.answered || len(retryResp.CoveredIndexerIDs) > 0
+	if len(retryResp.Results) > 0 {
+		log.Debug().
+			Str("torrentName", in.TorrentName).
+			Str("pass", pass).
+			Int("results", len(retryResp.Results)).
+			Ints("indexerIDs", targets).
+			Msg(in.LogPrefix + " Per-indexer retry returned additional candidates")
+		r.results = append(r.results, retryResp.Results...)
+		r.resp.Partial = r.resp.Partial || retryResp.Partial
+	}
+	return nil
 }
 
 func indexersWithoutResults(requestedIDs []int, results []jackett.SearchResult) []int {
