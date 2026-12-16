@@ -36,7 +36,9 @@ Interactive Torznab search, Library Scan, and completion search share this rule.
 
 An exact reported size is evidence, not byte verification. qui still checks the downloaded torrent metadata, files, layout, and piece boundaries.
 
-If your [autobrr filter](./autobrr.md#2-configure-autobrr-external-filter) sends `size`, remove that field from **External** → **Data (JSON)**. An inaccurate size in an IRC announce can cause qui to reject a valid match. Without `size`, `/check` uses the announced name and `/apply` checks the actual size from the torrent file.
+If your [autobrr filter](./autobrr.md#2-configure-autobrr-external-filter) sends `size`, remove that field from **External** → **Data (JSON)**. An inaccurate size in an IRC announce can cause qui to reject a valid match.
+
+Without `size`, `/check` skips [**Rescue title mismatches**](./rules.md#matching) even if you enable it. `/check` uses the announced name and `/apply` checks the actual size from the torrent file.
 
 ### Season pack vs episodes
 
