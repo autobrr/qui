@@ -406,9 +406,6 @@
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "qui/button-icon-size": {
       "count": 4
     },
@@ -1021,9 +1018,6 @@
     }
   },
   "src/components/torrents/TorrentCreatorDialog.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
     "qui/no-direct-effect": {
       "count": 2
     }

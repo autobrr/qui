@@ -49,70 +49,6 @@ type decryptionErrorInfo struct {
 	lastError time.Time
 }
 
-type InstanceHealthBlockerKind string
-
-const (
-	InstanceHealthBlockerBackoff               InstanceHealthBlockerKind = "backoff"
-	InstanceHealthBlockerHealthCheckInProgress InstanceHealthBlockerKind = "health-check-in-progress"
-)
-
-type InstanceHealthBlockerError struct {
-	Kind       InstanceHealthBlockerKind
-	InstanceID int
-	RetryAfter time.Duration
-}
-
-func (e *InstanceHealthBlockerError) Error() string {
-	if e == nil {
-		return ""
-	}
-
-	switch e.Kind {
-	case InstanceHealthBlockerBackoff:
-		if e.RetryAfter > 0 {
-			return fmt.Sprintf("instance %d is in backoff period, will retry in %s", e.InstanceID, e.RetryAfter.Round(time.Second))
-		}
-		return fmt.Sprintf("instance %d is in backoff period, will retry later", e.InstanceID)
-	case InstanceHealthBlockerHealthCheckInProgress:
-		return fmt.Sprintf("instance %d health check already in progress", e.InstanceID)
-	default:
-		return fmt.Sprintf("instance %d qBittorrent health is blocked", e.InstanceID)
-	}
-}
-
-func (e *InstanceHealthBlockerError) Is(target error) bool {
-	if e == nil {
-		return false
-	}
-	switch target {
-	case ErrInstanceInBackoff:
-		return e.Kind == InstanceHealthBlockerBackoff
-	case ErrHealthCheckInProgress:
-		return e.Kind == InstanceHealthBlockerHealthCheckInProgress
-	default:
-		return false
-	}
-}
-
-func InstanceHealthBlockerMessage(err error) (string, bool) {
-	var blocker *InstanceHealthBlockerError
-	if !errors.As(err, &blocker) {
-		return "", false
-	}
-
-	switch blocker.Kind {
-	case InstanceHealthBlockerBackoff:
-		if blocker.RetryAfter > 0 {
-			return fmt.Sprintf("qBittorrent instance %d is in health-check backoff after a failed connection; retrying in %s", blocker.InstanceID, blocker.RetryAfter.Round(time.Second)), true
-		}
-		return fmt.Sprintf("qBittorrent instance %d is in health-check backoff after a failed connection; retrying later", blocker.InstanceID), true
-	case InstanceHealthBlockerHealthCheckInProgress:
-		return fmt.Sprintf("qBittorrent instance %d is already running a health check; retry shortly", blocker.InstanceID), true
-	default:
-		return blocker.Error(), true
-	}
-}
-
 type ClientPool struct {
 	clients           map[int]*Client
 	instanceStore     *models.InstanceStore
@@ -316,7 +252,9 @@ func (cp *ClientPool) getClient(ctx context.Context, instanceID int, timeout tim
 
 func (cp *ClientPool) createClientWithTimeout(ctx context.Context, instanceID int, timeout time.Duration) (*Client, error) {
 	instanceLock := cp.getInstanceLock(instanceID)
-	instanceLock.Lock()
+	if err := instanceLock.lockWithin(ctx); err != nil {
+		return nil, fmt.Errorf("wait for client creation of instance %d: %w", instanceID, err)
+	}
 	defer instanceLock.Unlock()
 
 	cp.mu.RLock()
@@ -373,9 +311,13 @@ func (cp *ClientPool) createClientWithTimeout(ctx context.Context, instanceID in
 		basicPassword = &decryptedBasicPassword
 	}
 
-	client, err := NewClientWithTimeout(instanceID, instance.Host, instance.Username, password, apiKey, instance.BasicUsername, basicPassword, instance.TLSSkipVerify, timeout, cp.clientTimeout)
+	loginCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	client, err := newClient(loginCtx, instanceID, instance.Host, instance.Username, password, apiKey, instance.BasicUsername, basicPassword, instance.TLSSkipVerify, cp.clientTimeout)
 	if err != nil {
-		cp.trackFailure(instanceID, err)
+		if ctx.Err() == nil {
+			cp.trackFailure(instanceID, err)
+		}
 		return nil, fmt.Errorf("failed to create client: %w", err)
 	}
 
@@ -424,6 +366,20 @@ func (cp *ClientPool) decryptField(instanceID int, instanceName, fieldName strin
 	}
 
 	return "", fmt.Errorf("failed to decrypt %s: %w", fieldName, err)
+}
+
+func (cp *ClientPool) DeleteInstance(ctx context.Context, instanceID int) error {
+	if err := cp.instanceStore.Delete(ctx, instanceID); err != nil {
+		return err
+	}
+	cp.mu.RLock()
+	sm := cp.syncManager
+	cp.mu.RUnlock()
+	if sm != nil {
+		sm.torrentCreator.removeInstance(instanceID)
+	}
+	cp.RemoveClient(instanceID)
+	return nil
 }
 
 func (cp *ClientPool) RemoveClient(instanceID int) {
@@ -560,6 +516,7 @@ func (cp *ClientPool) Close() error {
 	cp.mu.Unlock()
 
 	if sm != nil {
+		sm.torrentCreator.stop()
 		for _, client := range clients {
 			sm.StopTrackerHealthRefresh(client.instanceID)
 		}

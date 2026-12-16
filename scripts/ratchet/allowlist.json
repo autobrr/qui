@@ -16,7 +16,7 @@
     "internal/proxy/handler.go": 4,
     "internal/proxy/middleware.go": 1,
     "internal/qbittorrent/app_info.go": 1,
-    "internal/qbittorrent/pool.go": 6,
+    "internal/qbittorrent/pool.go": 5,
     "internal/qbittorrent/preferences.go": 1,
     "internal/qbittorrent/sync_manager.go": 20,
     "internal/qbittorrent/tracker_reads.go": 1,

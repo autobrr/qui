@@ -149,7 +149,8 @@ type syncProvider interface {
 	ListTorrents(ctx context.Context, view qbittorrent.TorrentListView) (*qbittorrent.TorrentResponse, error)
 	GetSyncOwner(ctx context.Context, instanceID int) (*syncowner.Owner, error)
 	ReadCachedConnectionStatus(ctx context.Context, instanceID int) string
-	GetActiveTaskCount(ctx context.Context, instanceID int) int
+	GetActiveTaskCount(ctx context.Context, instanceID int, allowLocal bool) int
+	GetActiveLocalTaskCount(instanceID int) int
 }
 
 type versionWatcher interface {
@@ -502,6 +503,7 @@ func (m *StreamManager) registerSubscription(opts StreamOptions, clientKey strin
 	group, ok := m.groups[state.groupKey]
 	if !ok {
 		m.nextStreamMajor++
+		opts.View.AllowLocalCreator = false
 		group = &subscriptionGroup{
 			key:       state.groupKey,
 			options:   opts,
@@ -745,7 +747,7 @@ func (m *StreamManager) Serve(w http.ResponseWriter, r *http.Request) {
 	if !m.validateInstances(w, r, requests) {
 		return
 	}
-	setAudience(r, requests)
+	setViewPermissions(r, requests)
 
 	conn := m.openConnection(activityRequested, requestAPIKeyID(r))
 	defer m.closeConnection(conn)
@@ -826,10 +828,13 @@ func (m *StreamManager) validateInstances(w http.ResponseWriter, r *http.Request
 	return true
 }
 
-func setAudience(r *http.Request, requests []streamRequest) {
+func setViewPermissions(r *http.Request, requests []streamRequest) {
 	audience := middleware.AudienceOf(r)
+	allowLocal := !middleware.IsAPIKey(r)
 	for i := range requests {
-		requests[i].options.View.Audience = audience
+		view := &requests[i].options.View
+		view.Audience = audience
+		view.AllowLocalCreator = allowLocal && !view.Unified
 	}
 }
 
@@ -865,7 +870,7 @@ func (m *StreamManager) ChangeSubscriptions(w http.ResponseWriter, r *http.Reque
 	if !m.validateInstances(w, r, requests) {
 		return
 	}
-	setAudience(r, requests)
+	setViewPermissions(r, requests)
 
 	remove := make(map[string]struct{}, len(change.Remove)+len(requests))
 	for _, key := range change.Remove {
@@ -1097,7 +1102,7 @@ func (m *StreamManager) writeInitToSession(w http.ResponseWriter, sub *subscript
 		return false
 	}
 
-	return m.writePayloadToSession(w, group.options.View.Audience, clonePayloadForSubscriber(payload, sub))
+	return m.writePayloadToSession(w, group.options.View.Audience, m.groupPayloads(payload, group.options.View.InstanceID)(sub))
 }
 
 func (m *StreamManager) writeKeepaliveToSession(w http.ResponseWriter) bool {
@@ -1341,7 +1346,9 @@ func (m *StreamManager) processGroup(group *subscriptionGroup) {
 		case m.versions.WebAPIVersionsChanged(m.ctx, group.baselineVersions()):
 		case (meta.serverState != nil || meta.idle) && !opts.isMultiInstance():
 			ctx, cancel := context.WithTimeout(m.ctx, 10*time.Second)
-			payload = group.buildServerStatePayload(meta.serverState, m.buildInstanceMeta(ctx, opts.View.InstanceID), m.syncManager.GetActiveTaskCount(ctx, opts.View.InstanceID), meta)
+			view := opts.View
+			count := m.syncManager.GetActiveTaskCount(ctx, view.InstanceID, false)
+			payload = group.buildServerStatePayload(meta.serverState, m.buildInstanceMeta(ctx, view.InstanceID), count, meta)
 			cancel()
 		case meta.idle:
 			payload = group.buildIdlePayload(meta)
@@ -1357,14 +1364,15 @@ func (m *StreamManager) processGroup(group *subscriptionGroup) {
 			return
 		}
 
+		forSubscriber := m.groupPayloads(payload, opts.View.InstanceID)
 		for _, sub := range subs {
-			m.publish(sub, opts.View.Audience, clonePayloadForSubscriber(payload, sub), false)
+			m.publish(sub, opts.View.Audience, forSubscriber(sub), false)
 		}
 	}
 }
 
 func (m *StreamManager) publishJoinInits(group *subscriptionGroup) {
-	var payload *StreamPayload
+	var forSubscriber func(*subscriptionState) *StreamPayload
 	for _, sub := range group.snapshotSubscribers() {
 		sub.conn.mu.Lock()
 		joining := sub.joining
@@ -1372,12 +1380,14 @@ func (m *StreamManager) publishJoinInits(group *subscriptionGroup) {
 		if !joining {
 			continue
 		}
-		if payload == nil {
-			if payload = m.buildGroupInitPayload(group, group.options, initMeta(group)); payload == nil {
+		if forSubscriber == nil {
+			payload := m.buildGroupInitPayload(group, group.options, initMeta(group))
+			if payload == nil {
 				return
 			}
+			forSubscriber = m.groupPayloads(payload, group.options.View.InstanceID)
 		}
-		m.publish(sub, group.options.View.Audience, clonePayloadForSubscriber(payload, sub), true)
+		m.publish(sub, group.options.View.Audience, forSubscriber(sub), true)
 	}
 }
 
@@ -1435,6 +1445,7 @@ func (m *StreamManager) materializeGroupResponse(opts StreamOptions, metaCopy *S
 	view := opts.View
 	view.CacheOnly = true
 	view.SidebarCounts = metaCopy != nil && metaCopy.IncludeCounts
+	view.AllowLocalCreator = false
 
 	retryInstanceID := view.InstanceID
 	if retryInstanceID <= 0 && len(view.InstanceIDs) > 0 {
@@ -1772,6 +1783,21 @@ func cloneMeta(meta *StreamMeta) *StreamMeta {
 	}
 	clone := *meta
 	return &clone
+}
+
+func (m *StreamManager) groupPayloads(payload *StreamPayload, instanceID int) func(*subscriptionState) *StreamPayload {
+	localCount := sync.OnceValue(func() int { return m.syncManager.GetActiveLocalTaskCount(instanceID) })
+	return func(sub *subscriptionState) *StreamPayload {
+		clone := clonePayloadForSubscriber(payload, sub)
+		if clone.Data != nil && sub.options.View.AllowLocalCreator {
+			if count := localCount(); count != 0 {
+				data := *clone.Data
+				data.ActiveTaskCount += count
+				clone.Data = &data
+			}
+		}
+		return clone
+	}
 }
 
 func clonePayloadForSubscriber(payload *StreamPayload, sub *subscriptionState) *StreamPayload {

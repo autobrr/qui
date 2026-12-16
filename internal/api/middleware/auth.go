@@ -6,6 +6,7 @@ package middleware
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -84,11 +85,16 @@ func BrowserOnly(next http.Handler) http.Handler {
 }
 
 func PassesBrowserOnly(w http.ResponseWriter, r *http.Request) bool {
-	if _, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey); ok {
+	if IsAPIKey(r) {
 		http.Error(w, "API key not allowed; use the web UI", http.StatusForbidden)
 		return false
 	}
 	return true
+}
+
+func IsAPIKey(r *http.Request) bool {
+	_, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
+	return ok
 }
 
 const APIKeyOnlyBody = "This route needs an API key; a signed-in browser cannot use it"
@@ -140,6 +146,14 @@ func HasPermission(w http.ResponseWriter, r *http.Request, area models.Permissio
 func ReachesInstance(r *http.Request, instanceID int) bool {
 	key, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
 	return !ok || key.ReachesInstance(instanceID)
+}
+
+func InstanceAccess(r *http.Request) func(int) bool {
+	key, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
+	if !ok || key == nil || len(key.InstanceIDs) == 0 {
+		return func(int) bool { return true }
+	}
+	return (&models.APIKey{InstanceIDs: slices.Clone(key.InstanceIDs)}).ReachesInstance
 }
 
 func CanReachInstance(w http.ResponseWriter, r *http.Request, instanceID int) bool {

@@ -845,7 +845,7 @@
         "On a phone (390 px wide), open Tasks from the mobile menu. It rises from the bottom as a quick drawer with a close button and swipes down to close."
       ]
     },
-    "web/src/components/torrents/TorrentCreatorDialog.tsx#TorrentCreatorDialog": {
+    "web/src/components/torrents/TorrentCreatorDialog.tsx#TorrentCreatorForm": {
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",

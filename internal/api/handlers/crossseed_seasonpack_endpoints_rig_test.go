@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -408,6 +409,10 @@ func (r *seasonPackEndpointRig) runs() []seasonPackRunRecord {
 	require.Equal(r.t, http.StatusOK, list.Code)
 	var runs []seasonPackRunRecord
 	require.NoError(r.t, json.Unmarshal([]byte(r.portable(list.Body.Bytes())), &runs))
+	mkdirNotDir := "mkdir <links>: " + syscall.ENOTDIR.Error()
+	for i := range runs {
+		runs[i].Message = strings.ReplaceAll(runs[i].Message, mkdirNotDir, "mkdir <links>: <ENOTDIR>")
+	}
 	return runs
 }
 

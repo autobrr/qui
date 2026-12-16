@@ -38,14 +38,13 @@ import { useLayoutRoute } from "@/contexts/LayoutRouteContext"
 import { useTorrentSelectionContext, useTorrentSelectionSummary } from "@/contexts/TorrentSelectionContext"
 import { useActiveTaskCount } from "@/hooks/useActiveTaskCount"
 import { useDebounce } from "@/hooks/useDebounce"
-import { instanceCapabilitiesQuery } from "@/hooks/useInstanceCapabilities"
 import { useInstances } from "@/hooks/useInstances"
 import { useIsMobile } from "@/hooks/useMediaQuery"
 import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
 import { usePersistedFilterSidebarState } from "@/hooks/usePersistedFilterSidebarState"
 import { usePersistedFilters } from "@/hooks/usePersistedFilters"
 import { usePersistedUnifiedInstanceFilter } from "@/hooks/usePersistedUnifiedInstanceFilter"
-import { api } from "@/lib/api"
+import { isDemo } from "@/lib/demo"
 import { requestHiddenFilterFlyoutToggle, useHiddenFilterFlyoutOpen } from "@/lib/filter-sidebar"
 import { toViewFilters } from "@/lib/filter-views"
 import {
@@ -58,8 +57,7 @@ import { preloadable } from "@/lib/preloadable"
 import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
 import { hasSelection } from "@/lib/torrent-selection"
 import { cn } from "@/lib/utils"
-import type { InstanceCapabilities } from "@/types"
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { navigateWithSearch } from "@/lib/router-search"
 import { Cog, FileEdit, FunnelPlus, Info, ListTodo, Plus, Search, X } from "lucide-react"
@@ -145,7 +143,7 @@ interface UnifiedActionDropdownProps {
   icon: ReactNode
   tooltip: string
   label: string
-  instances: Array<{ id: number; name: string; connected: boolean; pending?: boolean }>
+  instances: Array<{ id: number; name: string; connected: boolean }>
   onSelectInstance: (id: number) => void
   onInstanceIntent?: (id: number) => void
   onMenuOpen: () => void
@@ -179,7 +177,6 @@ function UnifiedActionDropdown({ icon, tooltip, label, instances, onSelectInstan
         {instances.map((instance) => (
           <DropdownMenuItem
             key={instance.id}
-            disabled={instance.pending}
             onSelect={() => onSelectInstance(instance.id)}
             onPointerEnter={() => onInstanceIntent?.(instance.id)}
             onFocus={() => onInstanceIntent?.(instance.id)}
@@ -238,21 +235,6 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
   const unifiedManageableInstances = useMemo(
     () => unifiedScopeInstances.filter((instance) => instance.id > 0),
     [unifiedScopeInstances]
-  )
-  const unifiedCapabilitiesResults = useQueries({
-    queries: unifiedManageableInstances.map((instance) => ({
-      ...instanceCapabilitiesQuery(instance.id),
-      enabled: isAllInstancesRoute,
-    })),
-  })
-  const unifiedTorrentCreationInstances = useMemo(
-    () => unifiedManageableInstances.flatMap((instance, i) => {
-      const capabilities = unifiedCapabilitiesResults[i]
-      const pending = capabilities === undefined || capabilities.isPending
-      if (!pending && capabilities.data?.supportsTorrentCreation !== true) return []
-      return [{ ...instance, pending }]
-    }),
-    [unifiedManageableInstances, unifiedCapabilitiesResults]
   )
   const applyUnifiedScope = useCallback((nextIds: number[]) => {
     const normalizedIds = normalizeUnifiedInstanceIds(nextIds, activeInstanceIds)
@@ -324,15 +306,6 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
   const { viewMode } = usePersistedCompactViewState("desktop")
   const activeTaskCount = useActiveTaskCount(selectedInstanceId, canManageSelectedInstance && shouldShowInstanceControls)
 
-  const { data: instanceCapabilities } = useQuery<InstanceCapabilities>({
-    queryKey: ["instance-capabilities", selectedInstanceId],
-    queryFn: () => api.getInstanceCapabilities(selectedInstanceId!),
-    enabled: canManageSelectedInstance,
-    staleTime: 300000,
-  })
-
-  const supportsTorrentCreation = canManageSelectedInstance ? (instanceCapabilities?.supportsTorrentCreation ?? true) : false
-
   const [instanceSettingsOpen, setInstanceSettingsOpen] = useState(false)
   const opensConnectionSettings = isInstanceRoute && routeSearch?.modal === "connection"
   const queryClient = useQueryClient()
@@ -355,10 +328,6 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
   const validUnifiedIds = useMemo(
     () => new Set(unifiedManageableInstances.map((instance) => instance.id)),
     [unifiedManageableInstances]
-  )
-  const validUnifiedTorrentCreationIds = useMemo(
-    () => new Set(unifiedTorrentCreationInstances.map((instance) => instance.id)),
-    [unifiedTorrentCreationInstances]
   )
 
   useEffect(() => {
@@ -420,13 +389,13 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
                   onMenuOpen={() => void AddTorrentDialog.preload()}
                   onInstanceIntent={warmAdd}
                 />
-                {unifiedTorrentCreationInstances.length > 0 && (
+                {!isDemo && (
                   <>
                     <UnifiedActionDropdown
                       icon={<FileEdit className="h-4 w-4" />}
                       tooltip={t("header.createTorrent")}
                       label={t("header.createForInstance")}
-                      instances={unifiedTorrentCreationInstances}
+                      instances={unifiedManageableInstances}
                       onSelectInstance={setUnifiedCreateTorrentInstanceId}
                       onMenuOpen={() => void TorrentCreatorDialog.preload()}
                       onInstanceIntent={warmCreate}
@@ -435,7 +404,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
                       icon={<ListTodo className="h-4 w-4" />}
                       tooltip={t("header.torrentCreationTasks")}
                       label={t("header.tasksForInstance")}
-                      instances={unifiedTorrentCreationInstances}
+                      instances={unifiedManageableInstances}
                       onSelectInstance={setUnifiedTasksInstanceId}
                       onMenuOpen={() => void TorrentCreationTasksDialog.preload()}
                     />
@@ -473,7 +442,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
                   </TooltipTrigger>
                   <TooltipContent>{t("header.addTorrent")}</TooltipContent>
                 </Tooltip>
-                {supportsTorrentCreation && (
+                {!isDemo && (
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
@@ -494,7 +463,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
                     <TooltipContent>{t("header.createTorrent")}</TooltipContent>
                   </Tooltip>
                 )}
-                {isInstanceRoute && supportsTorrentCreation && (
+                {!isDemo && (
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
@@ -682,7 +651,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
         />
       )}
 
-      {unifiedCreateTorrentInstanceId !== null && validUnifiedTorrentCreationIds.has(unifiedCreateTorrentInstanceId) && (
+      {unifiedCreateTorrentInstanceId !== null && validUnifiedIds.has(unifiedCreateTorrentInstanceId) && (
         <TorrentCreatorDialog
           instanceId={unifiedCreateTorrentInstanceId}
           open={true}
@@ -693,7 +662,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
         />
       )}
 
-      {unifiedTasksInstanceId !== null && validUnifiedTorrentCreationIds.has(unifiedTasksInstanceId) && (() => {
+      {unifiedTasksInstanceId !== null && validUnifiedIds.has(unifiedTasksInstanceId) && (() => {
         const inst = activeInstances.find(i => i.id === unifiedTasksInstanceId)
         if (!inst) return null
         return (

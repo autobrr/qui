@@ -2,6 +2,11 @@
 
 qui manages torrent-client state and workflows for a self-hosted installation.
 
+## Torrent creation
+
+- **Creator engine**: The process that hashes a creation task, either qui through mkbrr or qBittorrent through its creator API. _Avoid_: Hasher, backend.
+- **Preset**: A named set of torrent creator values that applies to every instance and excludes the source path. _Avoid_: Template, profile.
+
 ## External programs
 
 - **External Program**: A user-configured executable that qui may invoke with data about one torrent. _Avoid_: Hook, script.

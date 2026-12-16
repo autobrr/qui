@@ -244,30 +244,38 @@ A large library makes the first update after qui connects slower. If none of the
 
 ## Torrent creator
 
-The **Create torrent** button opens the creator dialog. On desktop it is in the header. On phones it is the **Create** button in the bottom bar. It creates a new `.torrent` file from a file or folder on the qBittorrent server. The button appears only when the instance supports torrent creation, which requires qBittorrent 5.0 or newer (WebUI API 2.11.2).
+Creation on the qui host and access to its tasks require the web UI. API keys use the qBittorrent creator.
+
+Open **Create torrent** in the desktop header or **Create** in the phone's bottom bar. Enter the full path to a file or folder. When the instance has **Local file access**, qui uses mkbrr to create v1 torrents from paths that it can read. Without that access, the same path can hold different files on each host, so **Files are on** sets which host reads the path and creates the torrent. Path suggestions come from the qBittorrent host. On qBittorrent 4.x, qui always creates the torrent. The qBittorrent creator requires qBittorrent 5.0 or newer (WebUI API 2.11.2). Hybrid and v2 torrents also use the qBittorrent creator and require a build with libtorrent 2.
 
 | Field | Description | Default |
 |-------|-------------|---------|
-| Source Path | Full path to a file or folder on the qBittorrent server. Folders and files appear as suggestions while you type. | Required |
+| Files are on | The host that holds the source and creates the torrent. Shown when the instance has no local file access, unless qBittorrent is known to have no creator. The host that was set when you entered the path stays selected. Choose **qui host** for tracker rules, file filters, and separate torrents. | qBittorrent host |
+| Source Path | Full path as seen by the creator. Use the path as mounted inside qui when it runs in a container. | Required |
 | Private torrent | Disables DHT, PEX, and local peer discovery | On |
-| Trackers | Pick from active trackers or enter one URL per line | - |
-| Comment | Free-text comment stored in the torrent | - |
-| Source | Source field stored in the torrent | - |
-| Add to qBittorrent | Adds the created torrent and starts seeding. When off, qui only creates the file for download. | On |
-| Torrent Format | `v1 (Compatible)`, `v2 (Modern)`, or `Hybrid (v1 + v2)` | v1 |
-| Piece Size | Piece size for the torrent | Auto |
-| Save .torrent to (optional) | Full file path on the server for the created file. A directory alone is invalid. | - |
-| Web Seeds (HTTP/HTTPS) | URLs where clients download content, one per line | - |
+| Trackers | Add an active tracker from the selected instance, or enter a custom announce URL. When a host has more than one active announce URL, qui looks up the current URLs, selects the first one, and lets you choose an alternative. Paste multiple URLs into a row to add them in order. Each row can override the default **Source** tag, including with an empty tag. | Empty |
+| Add to qBittorrent | Adds the created torrent and starts seeding. For a local job, qBittorrent must be able to read the same source path. qui skips adding a single-file torrent whose name differs from the source filename and keeps it available for download. Turn this off to save or download the files without adding them. | On |
+| Force new hashing | Reads and hashes all source files for a local job instead of reusing the hashes of an existing torrent. See [Advanced options](#advanced-options). | Off |
 
-The last four fields are under **Advanced Options**.
+For multiple trackers, **Share when compatible** creates one torrent when all selected tracker rules can use the same piece size and source tag. Otherwise, qui creates separate torrents. Choose **Separate torrents** to always create one per tracker. Review your sites' rules before sharing one torrent across trackers. Separate local torrents with the same piece size share one read of the source files. Variants with the same infohash can only be added once to the same qBittorrent instance.
 
-:::note
-Hybrid and v2 formats require a qBittorrent build with libtorrent 2. On a libtorrent 1.x build, qui creates v1 torrents only.
-:::
+### Advanced options
+
+**Auto** selects a piece size for the chosen trackers and content. For separate local torrents, it picks piece sizes that the tracker rules allow and that let qui read the source files as few times as possible. A torrent can then get a different piece size than the one its tracker recommends. With no tracker, qui takes the piece size of an existing torrent that it can reuse, or else the mkbrr default for that content. You can set a piece size or an upper limit for local creation. The qBittorrent creator uses its own automatic sizing and reports skipped local options in the task. Separate torrents and different source tags across trackers require local v1 creation. File filters with seeding enabled also require local v1 creation.
+
+Set the default source tag, comment, torrent format, or web seeds. Local creation also supports include or exclude globs, but not both at once, with one glob per line. Use `?` in a glob to match a comma in a filename. A comma is valid only inside braces, as in `*.{nfo,txt}`. Local creation also supports a torrent name override, entropy to change the infohash, and omitting the creation date or creator string. **Save .torrent to** accepts a full filename on the host that runs the creator. qui numbers the saved filenames when a local task creates multiple torrents.
+
+For a local v1 job, qui can reuse the piece hashes of an existing torrent. It looks at a `.torrent` file next to the source and at completed torrents across active instances with **Local file access** that the request is allowed to access, including when the selected instance has no local file access and **Files are on** is set to **qui host**. Discovery matches by content path as well as compatible exports at other content paths with matching release layout and size. Discovery is best effort within an overall time limit. Slow instances can use up part of that time, so qui may start hashing before it has checked every eligible instance. The file layout must match, and the job must have no include or exclude filters. qui compares names, sizes, and timestamps. It does not read the source files. qui skips a sidecar `.torrent` older than the source, and skips a client torrent on the same files when the source was modified more than one minute after the torrent's recorded completion time. qui cannot see a change within that one-minute window, a change against a torrent with no recorded completion time, a change that keeps the file sizes and timestamps, or a change to a separate copy at a different path. The new torrent then does not match the files, and qBittorrent shows it as complete until it checks a piece that a peer requests. Turn on **Force new hashing** after you edit files in place. If matching candidates disagree about the hashes for a piece size, qui hashes the source for that size. With automatic piece size, qui prefers the size of an existing torrent when the selected trackers allow it. **Force new hashing** ignores existing torrents, reads all source files, and hashes them.
+
+### Presets
+
+Save named presets to reuse settings across instances. Applying a preset keeps the current source path. Presets store tracker hostnames and source overrides, never announce URLs. They use current URLs from the selected instance for entries saved from active trackers. If the instance uses more than one announce URL for a hostname, qui looks up the current URLs, selects the first one, and lets you choose an alternative. Re-enter custom or unavailable announce URLs and any web seeds.
 
 ### Creation tasks
 
-The **Torrent Creation Tasks** list in the header shows every creation job with its status: Queued, Running, Finished, or Failed. Running tasks show a progress bar. While tasks run, the list refreshes every 2 seconds. From a finished task, you can download the `.torrent` file or delete the task. If the download fails with the qBittorrent option **Delete .torrent files afterwards** enabled, see [Troubleshooting](../advanced/compatibility.md#download-of-a-created-torrent-fails-with-failed-to-download-torrent-file).
+**Torrent Creation Tasks** shows each job's status, engine, progress, and any warnings. Download each result from its task. Local results show the tracker hostnames, piece size, and whether qui reused existing hashes without checking the files. The percentage counts new hashing only. The newest task comes first. Older qBittorrent versions report creation times without a time zone. For tasks that qui did not send since its last start, the list shows such a time unchanged, on the clock of the qBittorrent host, and puts these tasks after the others. If qBittorrent cannot be reached, the list shows the error and keeps the local tasks available. Local tasks and their downloads expire when qui restarts. Keep a downloaded copy or save results to disk if you need them later. For qBittorrent downloads affected by **Delete .torrent files afterwards**, see [Troubleshooting](../advanced/compatibility.md#download-of-a-created-torrent-fails-with-failed-to-download-torrent-file).
+
+Local creation tasks share 128 MiB of download storage across all instances. If the full set of results cannot fit, the task fails before it saves or seeds any torrent. To free space, download the results you need and delete completed local tasks. Ask an administrator to free space if the completed tasks are on instances you cannot access. If one task needs more than 128 MiB, create fewer torrents at once or use a larger piece size where the tracker allows it.
 
 ## Torrent export
 

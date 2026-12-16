@@ -24,7 +24,7 @@ qui detects the features that each qBittorrent instance supports and adjusts the
 | **Torrent Export (.torrent download)** | 4.5.0+ (Web API 2.8.11+) | Download .torrent files with `/api/v2/torrents/export`. First available in 4.5.0beta1 |
 | **Backups (.torrent archive export)** | 4.5.0+ (Web API 2.8.11+) | qui backups use `/torrents/export`. If the endpoint is unavailable, qui hides the backup UI |
 | **Subcategories** | 4.6.0+ (Web API 2.9.0+) | Nested category structures, for example `Movies/Action` |
-| **Torrent Creation** | 5.0.0+ (Web API 2.11.2+) | Create new .torrent files with the Web API |
+| **qBittorrent Torrent Creation** | 5.0.0+ (Web API 2.11.2+) | Used for remote source paths and formats beyond v1. qui also creates v1 torrents directly from local files. |
 | **Path Autocomplete** | 5.0.0+ (Web API 2.11.2+) | When you add torrents or create .torrent files, qui suggests paths |
 | **External IP Reporting (IPv4/IPv6)** | 5.1.0+ (Web API 2.11.3+) | Exposes the `last_external_address_v4` / `_v6` fields |
 | **Tracker Health Status** | 5.1.0+ (Web API 2.11.4+) | Detects unregistered torrents and tracker issues |
@@ -67,9 +67,9 @@ A request can carry only one normal `Authorization` value. You cannot combine qB
 
 ## Troubleshooting missing features
 
-### Create Torrent button is not visible
+### Torrent creation requires a local source or a qBittorrent upgrade
 
-qui shows the **Create Torrent** button after it connects to qBittorrent **5.0.0** (Web API 2.11.2) or newer and detects torrent creation support. If the button is missing, open the [instance settings](../features/instance-settings.md), test the connection, and refresh the qui web UI. Upgrade qBittorrent if it is older than 5.0.0. On the all-instances view, qui shows the button for each instance where it detected support.
+On qBittorrent 4.x, select v1 and use a path readable by the qui process. When qui and qBittorrent run in separate containers, mount the source into qui. For automatic seeding, both processes need to be able to read the entered path. Upgrade to qBittorrent 5.0 or newer to create torrents from paths only qBittorrent can read. See [Torrent creator](../features/torrent-management.md#torrent-creator).
 
 ### Hybrid and v2 torrent formats are unavailable
 
@@ -81,7 +81,7 @@ qBittorrent limits the number of concurrent torrent creation tasks. If you see a
 
 ### Download of a created torrent fails with "Failed to download torrent file"
 
-The creation task is **Finished**, but the download shows this error. The qui log shows `status code: 409: unexpected status code`. The cause is the qBittorrent option **Delete .torrent files afterwards** (Options > Downloads).
+For a task that shows the **qBittorrent** engine, the qBittorrent option **Delete .torrent files afterwards** (Options > Downloads) can cause this error after the task finishes.
 
 With **Add to qBittorrent** enabled, qBittorrent writes the created file to disk and adds the torrent from that file. When **Delete .torrent files afterwards** is enabled, qBittorrent deletes the file after it adds the torrent. This applies to the temporary file that qBittorrent uses when **Save .torrent to** is empty, and to a file at a path that you set. The download fails because the file no longer exists. qBittorrent does not log this error.
 

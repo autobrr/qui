@@ -139,6 +139,7 @@ import type {
   SetRSSRuleRequest,
   SitePick,
   SortedPeersResponse,
+  TorrentCreationEngine,
   TorrentCreationParams,
   TorrentCreationTask,
   TorrentCreationTaskResponse,
@@ -2240,9 +2241,8 @@ class ApiClient {
     })
   }
 
-  async getTorrentCreationTasks(instanceId: number, taskID?: string): Promise<TorrentCreationTask[]> {
-    const query = taskID ? `?taskID=${encodeURIComponent(taskID)}` : ""
-    return this.request(`/instances/${instanceId}/torrent-creator/status${query}`)
+  async getTorrentCreationTasks(instanceId: number, engine: TorrentCreationEngine): Promise<TorrentCreationTask[]> {
+    return this.request(`/instances/${instanceId}/torrent-creator/status?engine=${engine}`)
   }
 
   async getActiveTaskCount(instanceId: number): Promise<number> {
@@ -2250,9 +2250,10 @@ class ApiClient {
     return response.count
   }
 
-  async downloadTorrentFile(instanceId: number, taskID: string): Promise<void> {
+  async downloadTorrentFile(instanceId: number, taskID: string, artifact?: number): Promise<void> {
+    const query = artifact === undefined ? "" : `?artifact=${artifact}`
     const response = await ssoSafeFetch(
-      `${API_BASE}/instances/${instanceId}/torrent-creator/${encodeURIComponent(taskID)}/file`,
+      `${API_BASE}/instances/${instanceId}/torrent-creator/${encodeURIComponent(taskID)}/file${query}`,
       { method: "GET" }
     )
 
@@ -2261,7 +2262,7 @@ class ApiClient {
     }
 
     const contentDisposition = response.headers.get("Content-Disposition")
-    let filename = `${taskID}.torrent`
+    let filename = artifact === undefined ? `${taskID}.torrent` : `${taskID}-${artifact + 1}.torrent`
     if (contentDisposition) {
       const filenameMatch = contentDisposition.match(/filename="?([^";]+)"?/)
       if (filenameMatch) {
@@ -2331,6 +2332,10 @@ class ApiClient {
 
   async getActiveTrackers(instanceId: number): Promise<Record<string, string>> {
     return this.request(`/instances/${instanceId}/trackers`)
+  }
+
+  async getActiveTrackerURLs(instanceId: number): Promise<Record<string, string[]>> {
+    return this.request(`/instances/${instanceId}/trackers/urls?refresh=true`)
   }
 
   async getDirectoryContent(
