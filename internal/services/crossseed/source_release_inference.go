@@ -277,12 +277,44 @@ func withTitleNumeralSeason(release, other *rls.Release) *rls.Release {
 	return &withSeason
 }
 
+type fileSeriesInfo struct {
+	filesSeen int
+	episodes  map[int]struct{}
+}
+
+type fileSeriesTally struct {
+	bySeries               map[int]*fileSeriesInfo
+	absoluteEpisodes       map[int]struct{}
+	seasonlessEpisodeFiles int
+}
+
 func (s *sourceReader) inferTVSeriesEpisodeFromFiles(torrentRelease *rls.Release, files qbt.TorrentFiles) (series, episode int, isPack, ok bool) {
-	type seriesInfo struct {
-		filesSeen int
-		episodes  map[int]struct{}
+	fileReleases, lowestSeasonlessEpisode := s.parseInferenceFileReleases(files)
+	perSeason := lowestSeasonlessEpisode > 0 && seasonlessFilesPerSeason(torrentRelease, lowestSeasonlessEpisode)
+	tally := tallyFileSeries(fileReleases, torrentRelease, perSeason)
+
+	bestSeries, bestEpisodeCount, bestFileCount := tally.best()
+	if bestSeries == 0 {
+		return tally.seasonlessVerdict(torrentRelease)
 	}
 
+	switch {
+	case bestEpisodeCount+len(tally.absoluteEpisodes) >= 2:
+		return bestSeries, 0, true, true
+	case bestEpisodeCount == 1:
+		for ep := range tally.bySeries[bestSeries].episodes {
+			return bestSeries, ep, false, true
+		}
+	}
+
+	if bestFileCount >= 2 {
+		return bestSeries, 0, true, true
+	}
+
+	return bestSeries, 0, false, true
+}
+
+func (s *sourceReader) parseInferenceFileReleases(files qbt.TorrentFiles) ([]*rls.Release, int) {
 	fileReleases := make([]*rls.Release, 0, len(files))
 	lowestSeasonlessEpisode := 0
 	for _, file := range files {
@@ -300,38 +332,41 @@ func (s *sourceReader) inferTVSeriesEpisodeFromFiles(torrentRelease *rls.Release
 		}
 		fileReleases = append(fileReleases, fileRelease)
 	}
-	perSeason := lowestSeasonlessEpisode > 0 && seasonlessFilesPerSeason(torrentRelease, lowestSeasonlessEpisode)
+	return fileReleases, lowestSeasonlessEpisode
+}
 
-	bySeries := make(map[int]*seriesInfo)
-	absoluteEpisodes := make(map[int]struct{})
-	seasonlessEpisodeFiles := 0
+func tallyFileSeries(fileReleases []*rls.Release, torrentRelease *rls.Release, perSeason bool) fileSeriesTally {
+	tally := fileSeriesTally{
+		bySeries:         make(map[int]*fileSeriesInfo),
+		absoluteEpisodes: make(map[int]struct{}),
+	}
 	for _, fileRelease := range fileReleases {
 		if perSeason || absoluteEpisode(fileRelease) == 0 {
 			fileRelease = enrichReleaseFromTorrent(fileRelease, torrentRelease)
 		}
 		if fileRelease.Series <= 0 {
 			if fileRelease.Episode > 0 {
-				seasonlessEpisodeFiles++
-				absoluteEpisodes[fileRelease.Episode] = struct{}{}
+				tally.seasonlessEpisodeFiles++
+				tally.absoluteEpisodes[fileRelease.Episode] = struct{}{}
 			}
 			continue
 		}
 
-		info := bySeries[fileRelease.Series]
+		info := tally.bySeries[fileRelease.Series]
 		if info == nil {
-			info = &seriesInfo{episodes: make(map[int]struct{})}
-			bySeries[fileRelease.Series] = info
+			info = &fileSeriesInfo{episodes: make(map[int]struct{})}
+			tally.bySeries[fileRelease.Series] = info
 		}
 		info.filesSeen++
 		if fileRelease.Episode > 0 {
 			info.episodes[fileRelease.Episode] = struct{}{}
 		}
 	}
+	return tally
+}
 
-	bestSeries := 0
-	bestEpisodeCount := 0
-	bestFileCount := 0
-	for sNum, info := range bySeries {
+func (t fileSeriesTally) best() (bestSeries, bestEpisodeCount, bestFileCount int) {
+	for sNum, info := range t.bySeries {
 		epCount := len(info.episodes)
 		if epCount > bestEpisodeCount || (epCount == bestEpisodeCount && info.filesSeen > bestFileCount) {
 			bestSeries = sNum
@@ -339,37 +374,23 @@ func (s *sourceReader) inferTVSeriesEpisodeFromFiles(torrentRelease *rls.Release
 			bestFileCount = info.filesSeen
 		}
 	}
+	return bestSeries, bestEpisodeCount, bestFileCount
+}
 
-	if bestSeries == 0 {
-		if isYearBearingMovieRelease(torrentRelease) {
-			return 0, 0, false, false
-		}
-
-		if seasonlessEpisodeFiles >= 2 {
-			return 0, 0, true, true
-		}
-		if len(absoluteEpisodes) == 1 {
-			for ep := range absoluteEpisodes {
-				return 0, ep, false, true
-			}
-		}
+func (t fileSeriesTally) seasonlessVerdict(torrentRelease *rls.Release) (series, episode int, isPack, ok bool) {
+	if isYearBearingMovieRelease(torrentRelease) {
 		return 0, 0, false, false
 	}
 
-	switch {
-	case bestEpisodeCount+len(absoluteEpisodes) >= 2:
-		return bestSeries, 0, true, true
-	case bestEpisodeCount == 1:
-		for ep := range bySeries[bestSeries].episodes {
-			return bestSeries, ep, false, true
+	if t.seasonlessEpisodeFiles >= 2 {
+		return 0, 0, true, true
+	}
+	if len(t.absoluteEpisodes) == 1 {
+		for ep := range t.absoluteEpisodes {
+			return 0, ep, false, true
 		}
 	}
-
-	if bestFileCount >= 2 {
-		return bestSeries, 0, true, true
-	}
-
-	return bestSeries, 0, false, true
+	return 0, 0, false, false
 }
 
 func isYearBearingMovieRelease(release *rls.Release) bool {
