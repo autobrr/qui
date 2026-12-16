@@ -75,7 +75,7 @@ If the autobrr **Test** button shows `404` with `"canCrossSeed":false` in the bo
 
 Leave out `size`. If your **External** filter already sends it, remove that field. An inaccurate size in an IRC announce can cause qui to reject a valid match.
 
-Without `size`, `/check` skips [**Rescue title mismatches**](./rules.md#matching) even if you enable it.
+Without `size`, `/check` skips [**Rescue title mismatches**](./rules.md#matching) even if you enable it. It also cannot use an exact size to match different episode numbers or packs with different season numbers.
 
 ```json
 {

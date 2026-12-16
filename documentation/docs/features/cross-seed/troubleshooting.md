@@ -38,7 +38,7 @@ An exact reported size is evidence, not byte verification. qui still checks the 
 
 If your [autobrr filter](./autobrr.md#2-configure-autobrr-external-filter) sends `size`, remove that field from **External** → **Data (JSON)**. An inaccurate size in an IRC announce can cause qui to reject a valid match.
 
-Without `size`, `/check` skips [**Rescue title mismatches**](./rules.md#matching) even if you enable it. `/check` uses the announced name and `/apply` checks the actual size from the torrent file.
+Without `size`, `/check` skips [**Rescue title mismatches**](./rules.md#matching) even if you enable it. It also cannot use an exact size to match different episode numbers or packs with different season numbers. `/check` uses the announced name and `/apply` checks the actual size from the torrent file.
 
 ### Season pack vs episodes
 
