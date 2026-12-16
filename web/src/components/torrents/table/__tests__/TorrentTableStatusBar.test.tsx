@@ -187,30 +187,52 @@ describe("TorrentTableStatusBar", () => {
     vi.unstubAllGlobals()
   })
 
-  it("renders full telemetry and named profile chip with no overflow trigger at wide widths", () => {
-    const { container } = renderStatusBar()
+  it("wires inline controls and shows full telemetry with no overflow trigger at wide widths", () => {
+    const { container, props } = renderStatusBar()
 
     expect(container.querySelector("[data-status-bar-tier]")?.getAttribute("data-status-bar-tier")).toBe("wide")
     expect(screen.getByText(/statusBar\.torrentsLoaded/)).toBeTruthy()
     expect(screen.getByRole("button", { name: /displayProfiles\.chipAriaLabel/ }).textContent).toBe("Laptop")
     expect(screen.getByLabelText("statusBar.external IPv4")).toBeTruthy()
     expect(screen.getByLabelText("statusBar.external IPv6")).toBeTruthy()
-    expect(screen.getByRole("button", { name: "statusBar.incognitoOff" }).getAttribute("aria-pressed")).toBe("false")
     expect(screen.queryByRole("button", { name: "statusBar.moreControls" })).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "statusBar.switchToBits" }))
+    expect(props.onSpeedUnitChange).toHaveBeenCalledWith("bits")
+
+    fireEvent.click(screen.getByRole("button", { name: "statusBar.enableAltSpeed" }))
+    expect(props.onToggleAltSpeedLimits).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole("button", { name: "statusBar.reannounceEnabled" }))
+    expect(props.onOpenReannounceSettings).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole("button", { name: /statusBar\.viewModeAriaLabel/ }))
+    expect(props.onCycleViewMode).toHaveBeenCalledTimes(1)
+
+    const incognitoButton = screen.getByRole("button", { name: "statusBar.incognitoOff" })
+    expect(incognitoButton.getAttribute("aria-pressed")).toBe("false")
+    fireEvent.click(incognitoButton)
+    expect(props.onIncognitoModeChange).toHaveBeenCalledWith(true)
   })
 
-  it("keeps all interactive controls inline with no overflow trigger at 14-inch MacBook medium widths", () => {
-    measuredWidth = 940
-    const { container } = renderStatusBar()
+  it("keeps all interactive controls working inline with no overflow trigger after resizing to medium width", () => {
+    const { container, props } = renderStatusBar()
+    setBarWidth(940)
 
     expect(container.querySelector("[data-status-bar-tier]")?.getAttribute("data-status-bar-tier")).toBe("medium")
     expect(screen.getByText(/statusBar\.torrentsLoaded/)).toBeTruthy()
     expect(screen.getByRole("button", { name: /displayProfiles\.chipAriaLabel/ }).textContent).toBe("")
-    expect(screen.getByRole("button", { name: "statusBar.switchToBits" })).toBeTruthy()
-    expect(screen.getByRole("button", { name: /statusBar\.viewModeAriaLabel/ })).toBeTruthy()
-    expect(screen.getByRole("button", { name: "statusBar.incognitoOff" })).toBeTruthy()
     expect(screen.queryByLabelText("statusBar.external IPv4")).toBeNull()
     expect(screen.queryByRole("button", { name: "statusBar.moreControls" })).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "statusBar.switchToBits" }))
+    expect(props.onSpeedUnitChange).toHaveBeenCalledWith("bits")
+
+    fireEvent.click(screen.getByRole("button", { name: /statusBar\.viewModeAriaLabel/ }))
+    expect(props.onCycleViewMode).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole("button", { name: "statusBar.incognitoOff" }))
+    expect(props.onIncognitoModeChange).toHaveBeenCalledWith(true)
   })
 
   it("moves secondary controls into the overflow popover at narrow widths and supports segmented view mode", () => {
