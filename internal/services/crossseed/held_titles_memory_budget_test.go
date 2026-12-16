@@ -227,11 +227,10 @@ func BenchmarkWebhookCheck(b *testing.B) {
 		b.Run(fmt.Sprintf("%d torrents", size), func(b *testing.B) {
 			library := newBigHeldLibrary(b, size)
 			releases, source := library.releases, countedAlternateTitles(3)
-			fullScan, heldTitles := library.fullScan(b, releases), library.heldTitles(b.Context(), b, releases, source)
+			heldTitles := library.heldTitles(b.Context(), b, releases, source)
 			waitForAlternateTitles(b, heldTitles)
 			for _, name := range []string{"no match", "held title", "held show"} {
 				req := library.announces()[name]
-				b.Run(name+"/full scan", func(b *testing.B) { library.benchmarkCheck(b, fullScan, fullScanner{fullScan}.match, req, func() {}) })
 				b.Run(name+"/held titles", func(b *testing.B) { library.benchmarkCheck(b, heldTitles, heldTitles.webhookMatchHeld, req, func() {}) })
 				b.Run(name+"/held titles, names not parsed yet", func(b *testing.B) {
 					library.benchmarkCheck(b, heldTitles, heldTitles.webhookMatchHeld, req, library.forgetNames)
