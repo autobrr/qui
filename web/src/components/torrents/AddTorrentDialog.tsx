@@ -220,7 +220,9 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
   }, [open])
 
   useEffect(() => {
+    const session = dialogSessionRef
     return () => {
+      session.current += 1
       if (duplicateCheckIndicatorTimeoutRef.current !== null) {
         window.clearTimeout(duplicateCheckIndicatorTimeoutRef.current)
         duplicateCheckIndicatorTimeoutRef.current = null

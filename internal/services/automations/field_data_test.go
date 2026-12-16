@@ -47,6 +47,9 @@ func TestNeedsFor(t *testing.T) {
 		{name: "TRACKERS", rules: onTag(FieldTrackers), want: RuleNeeds{TrackerNames: true, TrackerURLs: true}},
 		{name: "TRACKER_STATUS", rules: onTag(FieldTrackerStatus), want: RuleNeeds{TrackerEntries: true}},
 		{name: "TRACKER_MESSAGE", rules: onTag(FieldTrackerMessage), want: RuleNeeds{TrackerEntries: true}},
+		{name: "NAME EXISTS_IN", rules: enabled(&models.ActionConditions{Tags: []*models.TagAction{{Enabled: true, Condition: &RuleCondition{Field: FieldName, Operator: OperatorExistsIn, Value: "movies"}}}}), want: RuleNeeds{CategoryExistsIn: true}},
+		{name: "NAME CONTAINS_IN", rules: enabled(&models.ActionConditions{Tags: []*models.TagAction{{Enabled: true, Condition: &RuleCondition{Field: FieldName, Operator: OperatorContainsIn, Value: "movies"}}}}), want: RuleNeeds{CategoryContainsIn: true}},
+		{name: "non-NAME EXISTS_IN does not need category index", rules: enabled(&models.ActionConditions{Tags: []*models.TagAction{{Enabled: true, Condition: &RuleCondition{Field: FieldCategory, Operator: OperatorExistsIn, Value: "movies"}}}})},
 		{name: "a torrent-only field", rules: onTag(FieldName)},
 		{
 			name: "a field nested in a group",

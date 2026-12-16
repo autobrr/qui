@@ -1049,6 +1049,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                 viewMode={desktopViewMode}
                 showRowGutter={showRowGutter}
                 stretchedColumnId={stretchedColumnId}
+                isResizingColumn={table.state.columnResizing?.isResizingColumn}
               />
 
               <TorrentTableBody

@@ -3,10 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useSyncExternalStore } from "react"
+import { useCallback, useSyncExternalStore } from "react"
+
+const getServerSnapshot = () => false
 
 export function useMediaQuery(query: string): boolean {
-  const subscribe = (callback: () => void) => {
+  const subscribe = useCallback((callback: () => void) => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
       return () => {}
     }
@@ -24,16 +26,14 @@ export function useMediaQuery(query: string): boolean {
     }
     legacyQuery.addListener?.(callback)
     return () => legacyQuery.removeListener?.(callback)
-  }
+  }, [query])
 
-  const getSnapshot = () => {
+  const getSnapshot = useCallback(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
       return false
     }
     return window.matchMedia(query).matches
-  }
-
-  const getServerSnapshot = () => false
+  }, [query])
 
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 }

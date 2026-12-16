@@ -252,6 +252,7 @@ type batchFiles struct {
 	allPaths            bool
 	otherSharedOnly     bool
 	skipsGone           bool
+	fetchedOnly         bool
 }
 
 type localLinkResult struct {
@@ -260,21 +261,39 @@ type localLinkResult struct {
 }
 
 type batchFileData struct {
-	data   sameDataFiles
-	files  qbt.TorrentFiles
-	unread error
+	data        sameDataFiles
+	files       qbt.TorrentFiles
+	wantedSizes map[int64]struct{}
+	unread      error
+}
+
+func (d *batchFileData) wantedSizeSet() map[int64]struct{} {
+	if d.wantedSizes == nil {
+		sizes := make(map[int64]struct{}, len(d.files))
+		for _, f := range d.files {
+			if f.Priority != 0 {
+				sizes[f.Size] = struct{}{}
+			}
+		}
+		d.wantedSizes = sizes
+	}
+	return d.wantedSizes
 }
 
 var errNoFiles = errors.New("qBittorrent lists no files")
 
 func (b *batchFiles) get(ctx context.Context, instanceID int, hash, savePath string) (batchFileData, bool) {
-	key := cacheKeyForTorrentFiles(instanceID, hash)
+	data, ok := b.getByKey(ctx, torrentFileKey(instanceID, hash), instanceID, hash, savePath)
+	return *data, ok
+}
+
+func (b *batchFiles) getByKey(ctx context.Context, key string, instanceID int, hash, savePath string) (*batchFileData, bool) {
 	if data, ok := b.byKey[key]; ok {
-		return *data, data.unread == nil
+		return data, data.unread == nil
 	}
 	files, ok := b.fetched[key]
 	var err error
-	if !ok {
+	if !ok && !b.fetchedOnly {
 		files, err = b.svc.getTorrentFilesCached(ctx, b.svc.syncManager, instanceID, hash)
 		if err != nil {
 			log.Debug().Err(err).Int("instanceID", instanceID).Str("hash", hash).
@@ -285,11 +304,12 @@ func (b *batchFiles) get(ctx context.Context, instanceID int, hash, savePath str
 		err = errNoFiles
 	}
 	if err != nil {
-		b.byKey[key] = &batchFileData{unread: err}
-		return *b.byKey[key], false
+		entry := &batchFileData{unread: err}
+		b.byKey[key] = entry
+		return entry, false
 	}
-	data := batchFileData{data: newSameDataFiles(savePath, files, normalizerForService(b.svc), b.allPaths), files: files}
-	b.byKey[key] = &data
+	data := &batchFileData{data: newSameDataFiles(savePath, files, normalizerForService(b.svc), b.allPaths), files: files}
+	b.byKey[key] = data
 	return data, true
 }
 
@@ -865,13 +885,26 @@ func inFolder(p, folder string) bool {
 	return found && folder != "" && strings.HasPrefix(rest, "/")
 }
 
+type candidateSelection struct {
+	sameInstance bool
+	eitherWay    bool
+	skip         func(candidateKey) bool
+}
+
 func (s *Service) selectCandidates(source *qbt.Torrent, sourceRead namedRelease, idx *matchIndex, sameInstance bool) []*candidatePick {
+	return s.selectCandidatesWith(source, sourceRead, idx, candidateSelection{sameInstance: sameInstance})
+}
+
+func (s *Service) selectCandidatesWith(source *qbt.Torrent, sourceRead namedRelease, idx *matchIndex, sel candidateSelection) []*candidatePick {
 	sourceHash := source.Hash
+	skipped := func(c candidateKey) bool {
+		return sel.sameInstance && c.hash == sourceHash || sel.skip != nil && sel.skip(c)
+	}
 
 	var picks []*candidatePick
 	picked := make(map[candidateKey]struct{})
 	add := func(c candidateEntry, nameOrRelease string) {
-		if sameInstance && c.hash == sourceHash {
+		if skipped(c.key()) {
 			return
 		}
 		if _, ok := picked[c.key()]; ok {
@@ -896,12 +929,14 @@ func (s *Service) selectCandidates(source *qbt.Torrent, sourceRead namedRelease,
 	evaluated := make(map[*releaseCandidate]struct{})
 	rejected := 0
 	evaluate := func(c *releaseCandidate) {
-		if _, done := evaluated[c]; done || (sameInstance && c.hash == sourceHash) {
+		if _, done := evaluated[c]; done || skipped(c.key()) {
+			return
+		}
+		if _, ok := picked[c.key()]; ok {
 			return
 		}
 		evaluated[c] = struct{}{}
-		verdict := s.matcher().matchVerdict(sourceRead, c.read,
-			matchEvidence{SourceSize: searchSourceSize(source), CandidateSize: searchSourceSize(c.view.Torrent)}, localMatchPolicy)
+		verdict := s.candidateVerdict(source, sourceRead, c, sel.eitherWay)
 		if verdict.Matched {
 			add(c.candidateEntry, matchTypeRelease)
 			return
@@ -926,6 +961,15 @@ func (s *Service) selectCandidates(source *qbt.Torrent, sourceRead namedRelease,
 			Msg("crossseed: release metadata rejections not logged")
 	}
 	return picks
+}
+
+func (s *Service) candidateVerdict(source *qbt.Torrent, sourceRead namedRelease, c *releaseCandidate, eitherWay bool) matchVerdict {
+	sourceSize, candidateSize := searchSourceSize(source), searchSourceSize(c.view.Torrent)
+	verdict := s.matcher().matchVerdict(sourceRead, c.read, matchEvidence{SourceSize: sourceSize, CandidateSize: candidateSize}, localMatchPolicy)
+	if !verdict.Matched && eitherWay {
+		verdict = s.matcher().matchVerdict(c.read, sourceRead, matchEvidence{SourceSize: candidateSize, CandidateSize: sourceSize}, localMatchPolicy)
+	}
+	return verdict
 }
 
 func (s *Service) classifyCandidates(

@@ -5,6 +5,7 @@ package models_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -87,6 +88,60 @@ func TestTorznabSearchCacheStore_RebaseTTL_CanExpireEntries(t *testing.T) {
 	require.False(t, found, "expired entry should be pruned after TTL shrink")
 }
 
+func TestTorznabSearchCacheStore_RebaseTTL_SQLite(t *testing.T) {
+	t.Parallel()
+	checkSearchCacheRebaseTTL(t, testdb.NewMigratedSQLite(t, "search-cache-rebase"))
+}
+
+func TestTorznabSearchCacheStore_RebaseTTL_PostgresIntegration(t *testing.T) {
+	t.Parallel()
+	checkSearchCacheRebaseTTL(t, testdb.NewMigratedPostgres(t, "search-cache-rebase"))
+}
+
+func checkSearchCacheRebaseTTL(t *testing.T, db *database.DB) {
+	t.Helper()
+	ctx := t.Context()
+	store := models.NewTorznabSearchCacheStore(db)
+
+	cachedAt := time.Now().UTC().Add(-90 * time.Minute).Truncate(time.Second)
+	for i := range 3 {
+		entry := &models.TorznabSearchCacheEntry{
+			CacheKey:           fmt.Sprintf("rebase-key-%d", i),
+			Scope:              "general",
+			Query:              fmt.Sprintf("Query %d", i),
+			Categories:         []int{2000},
+			IndexerIDs:         []int{1},
+			RequestFingerprint: fmt.Sprintf("fp-%d", i),
+			ResponseData:       []byte(`{"Results":[],"Total":0}`),
+			CachedAt:           cachedAt.Add(time.Duration(i) * time.Minute),
+			LastUsedAt:         cachedAt.Add(time.Duration(i) * time.Minute),
+			ExpiresAt:          cachedAt.Add(time.Duration(i)*time.Minute + 3*time.Hour),
+		}
+		require.NoError(t, store.Store(ctx, entry))
+	}
+
+	rebased, err := store.RebaseTTL(ctx, 240)
+	require.NoError(t, err)
+	require.Equal(t, int64(3), rebased)
+
+	rebasedAgain, err := store.RebaseTTL(ctx, 240)
+	require.NoError(t, err)
+	require.Equal(t, int64(0), rebasedAgain)
+
+	fetched, found, err := store.Fetch(ctx, "rebase-key-0")
+	require.NoError(t, err)
+	require.True(t, found)
+	require.True(t, fetched.ExpiresAt.Equal(cachedAt.Add(240*time.Minute)), "got %s, want %s", fetched.ExpiresAt, cachedAt.Add(240*time.Minute))
+
+	shrunk, err := store.RebaseTTL(ctx, 30)
+	require.NoError(t, err)
+	require.Equal(t, int64(3), shrunk)
+
+	_, found, err = store.Fetch(ctx, "rebase-key-0")
+	require.NoError(t, err)
+	require.False(t, found)
+}
+
 func TestTorznabSearchCacheStore_StatsReadsTheCachedTimeRange(t *testing.T) {
 	t.Parallel()
 	checkSearchCacheStatsTimeRange(t, testdb.NewMigratedSQLite(t, "search-cache-stats"))
@@ -142,4 +197,42 @@ func checkSearchCacheStatsTimeRange(t *testing.T, db *database.DB) {
 	require.True(t, stats.OldestCachedAt.Equal(oldest.Truncate(time.Second)), "oldest %s", stats.OldestCachedAt)
 	require.True(t, stats.NewestCachedAt.Equal(newest.Truncate(time.Second)), "newest %s", stats.NewestCachedAt)
 	require.True(t, stats.LastUsedAt.Equal(newest.Add(time.Minute).Truncate(time.Second)), "last used %s", stats.LastUsedAt)
+}
+
+func BenchmarkTorznabSearchCacheStore_RebaseTTL(b *testing.B) {
+	const numEntries = 1000
+	db := testdb.NewMigratedSQLite(b, "search-cache-rebase-bench")
+	ctx := b.Context()
+	store := models.NewTorznabSearchCacheStore(db)
+
+	base := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Second)
+	for i := range numEntries {
+		cachedAt := base.Add(time.Duration(i) * time.Second)
+		require.NoError(b, store.Store(ctx, &models.TorznabSearchCacheEntry{
+			CacheKey:           fmt.Sprintf("bench-key-%04d", i),
+			Scope:              "general",
+			Query:              fmt.Sprintf("query %d", i),
+			Categories:         []int{2000},
+			IndexerIDs:         []int{1},
+			RequestFingerprint: fmt.Sprintf("fp-%04d", i),
+			ResponseData:       []byte(`{"Results":[],"Total":0}`),
+			CachedAt:           cachedAt,
+			LastUsedAt:         cachedAt,
+			ExpiresAt:          cachedAt.Add(30 * time.Minute),
+		}))
+	}
+
+	b.ReportAllocs()
+	ttl := 60
+	for b.Loop() {
+		if ttl == 60 {
+			ttl = 120
+		} else {
+			ttl = 60
+		}
+		n, err := store.RebaseTTL(ctx, ttl)
+		if err != nil || n != numEntries {
+			b.Fatalf("RebaseTTL(%d) = (%d, %v)", ttl, n, err)
+		}
+	}
 }

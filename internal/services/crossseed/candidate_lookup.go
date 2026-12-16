@@ -15,6 +15,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type candidateSync interface {
@@ -27,27 +28,9 @@ type candidateLookup struct {
 	syncManager candidateSync
 }
 
-type candidateQuery struct {
-	req            *FindCandidatesRequest
-	m              matcher
-	targetSide     namedRelease
-	seasonedSide   namedRelease
-	searchDecision searchDecisionProvenance
-	packTitles     []string
-	packAliases    []string
-	packSettings   *models.CrossSeedAutomationSettings
-}
-
-type instanceFilter struct {
-	torrentByHash        map[string]*qbt.Torrent
-	candidateHashes      []string
-	titleRescueHash      string
-	structureRelaxedHash string
-	sameSeason           []*qbt.Torrent
-}
-
 func (s *candidateLookup) find(ctx context.Context, req *FindCandidatesRequest, snapshots *automationSnapshots) (*FindCandidatesResponse, error) {
 	start := time.Now()
+	m := s.matcher()
 
 	if req.TorrentName == "" {
 		return nil, errors.New("torrent_name is required")
@@ -60,7 +43,28 @@ func (s *candidateLookup) find(ctx context.Context, req *FindCandidatesRequest, 
 		return s.findManualTargetCandidate(ctx, req)
 	}
 
-	q := s.newCandidateQuery(ctx, req)
+	targetSide := req.TargetRelease
+	if targetSide.release == nil {
+		targetSide = s.matcher().readName(req.TorrentName)
+	}
+	seasonedSide := targetSide.seasoned()
+	seasonedTarget := seasonedSide.release
+	searchDecision := req.SearchDecision
+
+	packTitles := m.appendNormalizedReleaseTitles(nil, seasonedTarget, targetSide.rawName)
+	packAliasTitles := slices.Concat(searchDecision.SourceTitles, searchDecision.CandidateTitles)
+	queryKeys, emptyTarget := candidateQueryTitleKeys(m, targetSide, packTitles, packAliasTitles)
+	var packSettings *models.CrossSeedAutomationSettings
+	if isTVSeasonPack(seasonedTarget) && !seasonedSide.unresolvedSeason() {
+		var err error
+		if packSettings, err = s.savedAutomationSettings(ctx); err != nil {
+			log.Warn().Err(err).Str("targetTitle", req.TorrentName).Msg("[CROSSSEED] Season pack usable episodes not counted")
+		}
+	}
+
+	sourceTorrentInfo := &TorrentInfo{
+		Name: req.TorrentName,
+	}
 
 	var instances []*models.Instance
 	if snapshots != nil {
@@ -74,70 +78,121 @@ func (s *candidateLookup) find(ctx context.Context, req *FindCandidatesRequest, 
 	}
 
 	response := &FindCandidatesResponse{
-		SourceTorrent: &TorrentInfo{
-			Name: req.TorrentName,
-		},
-		searched:   instances,
-		Candidates: make([]CrossSeedCandidate, 0),
+		SourceTorrent: sourceTorrentInfo,
+		searched:      instances,
+		Candidates:    make([]CrossSeedCandidate, 0),
 	}
 
 	totalCandidates := 0
-	for _, instance := range instances {
-		totalCandidates += s.findInInstance(ctx, q, instance, snapshots, response)
+
+	scan := candidateInstanceScan{
+		req:             req,
+		matcher:         m,
+		targetSide:      targetSide,
+		seasonedSide:    seasonedSide,
+		packTitles:      packTitles,
+		packAliasTitles: packAliasTitles,
+		packSettings:    packSettings,
+		queryKeys:       queryKeys,
+		emptyTarget:     emptyTarget,
 	}
 
-	logFindCandidates(req, len(instances), totalCandidates, time.Since(start))
+	for _, instance := range instances {
+		instanceID := instance.ID
+		result, ok := s.scanInstanceCandidates(ctx, instance, scan, snapshots)
+		if !ok {
+			continue
+		}
+
+		if len(result.sameSeason) > 0 {
+			usable := s.usableEpisodes(instanceID, seasonedSide, result.sameSeason, packSettings, packAliasTitles)
+			response.seasonPackUsableEpisodes = max(response.seasonPackUsableEpisodes, usable)
+		}
+
+		if len(result.candidateHashes) == 0 {
+			continue
+		}
+
+		if candidate, ok := s.matchInstanceCandidates(ctx, instance, &scan, result); ok {
+			response.Candidates = append(response.Candidates, candidate)
+			totalCandidates += len(candidate.Torrents)
+		}
+	}
+
+	matchLevel := zerolog.DebugLevel
+	if totalCandidates == 0 {
+		matchLevel = zerolog.TraceLevel
+	}
+	log.WithLevel(matchLevel).
+		Str("targetTitle", req.TorrentName).
+		Str("sourceIndexer", req.SourceIndexer).
+		Int("instancesSearched", len(instances)).
+		Int("totalMatches", totalCandidates).
+		Msg("Found existing torrents matching title")
+
+	elapsed := time.Since(start)
+	if elapsed > 200*time.Millisecond {
+		log.Debug().
+			Str("targetTitle", req.TorrentName).
+			Str("sourceIndexer", req.SourceIndexer).
+			Int("instancesSearched", len(instances)).
+			Int("totalMatches", totalCandidates).
+			Dur("elapsed", elapsed).
+			Msg("FindCandidates completed")
+	}
 
 	return response, nil
 }
 
-func (s *candidateLookup) newCandidateQuery(ctx context.Context, req *FindCandidatesRequest) *candidateQuery {
-	m := s.matcher()
-	targetSide := req.TargetRelease
-	if targetSide.release == nil {
-		targetSide = s.matcher().readName(req.TorrentName)
-	}
-	seasonedSide := targetSide.seasoned()
-	seasonedTarget := seasonedSide.release
-	searchDecision := req.SearchDecision
-
-	q := &candidateQuery{
-		req:            req,
-		m:              m,
-		targetSide:     targetSide,
-		seasonedSide:   seasonedSide,
-		searchDecision: searchDecision,
-		packTitles:     m.appendNormalizedReleaseTitles(nil, seasonedTarget, targetSide.rawName),
-		packAliases:    slices.Concat(searchDecision.SourceTitles, searchDecision.CandidateTitles),
-	}
-	if isTVSeasonPack(seasonedTarget) && !seasonedSide.unresolvedSeason() {
-		var err error
-		if q.packSettings, err = s.savedAutomationSettings(ctx); err != nil {
-			log.Warn().Err(err).Str("targetTitle", req.TorrentName).Msg("[CROSSSEED] Season pack usable episodes not counted")
-		}
-	}
-	return q
-}
-
-func (s *candidateLookup) findInInstance(ctx context.Context, q *candidateQuery, instance *models.Instance, snapshots *automationSnapshots, response *FindCandidatesResponse) int {
+func (s *candidateLookup) matchInstanceCandidates(
+	ctx context.Context,
+	instance *models.Instance,
+	scan *candidateInstanceScan,
+	result candidateInstanceScanResult,
+) (CrossSeedCandidate, bool) {
 	instanceID := instance.ID
-	torrents, ok := s.instanceTorrents(ctx, instance, snapshots)
-	if !ok {
-		return 0
+	candidates := make([]*qbt.Torrent, 0, len(result.torrentByHash))
+	for _, t := range result.torrentByHash {
+		candidates = append(candidates, t)
 	}
+	filesByHash := batchLoadCandidateFiles(ctx, s.syncManager, instanceID, candidates, qbittorrent.FileListRead{})
 
-	filter := s.filterInstanceTorrents(ctx, q, instanceID, torrents)
+	var matchedTorrents []*qbt.Torrent
+	var titleRescueTorrent *qbt.Torrent
+	matchTypeCounts := make(map[string]int)
 
-	if len(filter.sameSeason) > 0 {
-		usable := s.usableEpisodes(instanceID, q.seasonedSide, filter.sameSeason, q.packSettings, q.packAliases)
-		response.seasonPackUsableEpisodes = max(response.seasonPackUsableEpisodes, usable)
+	for _, hashKey := range result.candidateHashes {
+		torrent := result.torrentByHash[hashKey]
+		candidateFiles, ok := filesByHash[hashKey]
+		if !ok || len(candidateFiles) == 0 {
+			continue
+		}
+
+		candidateRead := s.readSeason(torrent.Name, candidateFiles)
+		target := scan.seasonedSide.withMovieTitle(candidateRead.release)
+		candidateRelease := withTitleNumeralSeason(candidateRead.release, target.release)
+		matchType := scan.matcher.getMatchTypeFromTitle(target.release, candidateRelease, candidateFiles)
+		if matchType == "" && hashKey == result.structureRelaxedHash {
+			matchType = "size"
+		}
+		if matchType == "" && hashKey != result.titleRescueHash {
+			continue
+		}
+		if hashKey == result.titleRescueHash {
+			titleRescueTorrent = torrent
+			continue
+		}
+
+		matchedTorrents = append(matchedTorrents, torrent)
+		matchTypeCounts[matchType]++
+		log.Trace().
+			Str("targetTitle", scan.req.TorrentName).
+			Str("existingTorrent", torrent.Name).
+			Int("instanceID", instanceID).
+			Str("instanceName", instance.Name).
+			Str("matchType", matchType).
+			Msg("Found matching torrent with required files")
 	}
-
-	if len(filter.candidateHashes) == 0 {
-		return 0
-	}
-
-	matchedTorrents, titleRescueTorrent, matchTypeCounts := s.matchInstanceCandidates(ctx, q, instance, filter)
 
 	if len(matchedTorrents) == 0 && titleRescueTorrent != nil {
 		matchedTorrents = append(matchedTorrents, titleRescueTorrent)
@@ -145,20 +200,84 @@ func (s *candidateLookup) findInInstance(ctx context.Context, q *candidateQuery,
 	}
 
 	if len(matchedTorrents) == 0 {
-		return 0
+		return CrossSeedCandidate{}, false
 	}
-
-	response.Candidates = append(response.Candidates, CrossSeedCandidate{
+	return CrossSeedCandidate{
 		InstanceID:   instanceID,
 		InstanceName: instance.Name,
 		Torrents:     matchedTorrents,
 		MatchType:    topCandidateMatchType(matchTypeCounts),
-		titleRescue:  titleRescueTorrent != nil && len(matchedTorrents) == 1 && matchedTorrents[0].Hash == filter.titleRescueHash,
-	})
-	return len(matchedTorrents)
+		titleRescue:  titleRescueTorrent != nil && len(matchedTorrents) == 1 && matchedTorrents[0].Hash == result.titleRescueHash,
+	}, true
 }
 
-func (s *candidateLookup) instanceTorrents(ctx context.Context, instance *models.Instance, snapshots *automationSnapshots) ([]*qbt.Torrent, bool) {
+func topCandidateMatchType(matchTypeCounts map[string]int) string {
+	candidateMatchType := "release-match"
+	var topCount int
+	for mt, count := range matchTypeCounts {
+		if count > topCount {
+			topCount = count
+			candidateMatchType = mt
+		}
+	}
+	return candidateMatchType
+}
+
+type candidateInstanceScan struct {
+	req             *FindCandidatesRequest
+	matcher         matcher
+	targetSide      namedRelease
+	seasonedSide    namedRelease
+	packTitles      []string
+	packAliasTitles []string
+	packSettings    *models.CrossSeedAutomationSettings
+	queryKeys       []string
+	emptyTarget     bool
+}
+
+type candidateInstanceScanResult struct {
+	torrentByHash        map[string]*qbt.Torrent
+	candidateHashes      []string
+	sameSeason           []*qbt.Torrent
+	titleRescueHash      string
+	structureRelaxedHash string
+}
+
+func (s *candidateLookup) scanInstanceCandidates(
+	ctx context.Context,
+	instance *models.Instance,
+	scan candidateInstanceScan,
+	snapshots *automationSnapshots,
+) (candidateInstanceScanResult, bool) {
+	var result candidateInstanceScanResult
+	var sourceTitleBuf [16]string
+	instanceID := instance.ID
+
+	if idx := snapshots.instanceIndex(instanceID); idx != nil {
+		var searchSourceHash infohash.Hash
+		if scan.req.SearchDecision.admitted() && scan.req.SearchDecision.SourceInstanceID == instanceID {
+			searchSourceHash = scan.req.SearchDecision.SourceHash
+		}
+		var indexBuf [16]int
+		indices := idx.appendCandidateIndices(indexBuf[:0], scan.queryKeys, scan.emptyTarget, searchSourceHash)
+		for _, entryIdx := range indices {
+			s.considerCandidateTorrent(ctx, instanceID, idx.torrents[entryIdx], scan, &result, sourceTitleBuf[:0])
+		}
+		return result, true
+	}
+
+	torrents, ok := s.loadInstanceTorrents(ctx, instance, snapshots)
+	if !ok {
+		return result, false
+	}
+
+	for _, torrent := range torrents {
+		s.considerCandidateTorrent(ctx, instanceID, torrent, scan, &result, sourceTitleBuf[:0])
+	}
+	return result, true
+}
+
+func (s *candidateLookup) loadInstanceTorrents(ctx context.Context, instance *models.Instance, snapshots *automationSnapshots) ([]*qbt.Torrent, bool) {
 	instanceID := instance.ID
 	var torrents []*qbt.Torrent
 	if snapshots != nil {
@@ -168,7 +287,8 @@ func (s *candidateLookup) instanceTorrents(ctx context.Context, instance *models
 		return torrents, true
 	}
 
-	torrents, err := s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{})
+	var err error
+	torrents, err = s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{})
 	if err != nil {
 		log.Warn().
 			Int("instanceID", instanceID).
@@ -198,160 +318,71 @@ func (s *candidateLookup) instanceTorrents(ctx context.Context, instance *models
 	return torrents, true
 }
 
-func (s *candidateLookup) filterInstanceTorrents(ctx context.Context, q *candidateQuery, instanceID int, torrents []*qbt.Torrent) instanceFilter {
-	filter := instanceFilter{
-		torrentByHash:   make(map[string]*qbt.Torrent, len(torrents)),
-		candidateHashes: make([]string, 0, len(torrents)),
+func (s *candidateLookup) considerCandidateTorrent(
+	ctx context.Context,
+	instanceID int,
+	torrent *qbt.Torrent,
+	scan candidateInstanceScan,
+	result *candidateInstanceScanResult,
+	sourceTitleBuf []string,
+) {
+	if s.sourceGate().check(instanceID, torrent, scan.req.sourceFilter) != sourcePass {
+		return
 	}
 
-	var sourceTitleBuf [16]string
-	for _, torrent := range torrents {
-		if s.sourceGate().check(instanceID, torrent, q.req.sourceFilter) != sourcePass {
-			continue
-		}
-
-		hashKey := torrent.Hash
-		if hashKey == "" {
-			continue
-		}
-		if !s.admitInstanceTorrent(ctx, q, instanceID, torrent, &filter, sourceTitleBuf[:0]) {
-			continue
-		}
-
-		if _, exists := filter.torrentByHash[hashKey]; exists {
-			continue
-		}
-
-		filter.torrentByHash[hashKey] = torrent
-		filter.candidateHashes = append(filter.candidateHashes, hashKey)
-	}
-	return filter
-}
-
-func (s *candidateLookup) admitInstanceTorrent(ctx context.Context, q *candidateQuery, instanceID int, torrent *qbt.Torrent, filter *instanceFilter, sourceTitleBuf []string) bool {
-	m := q.m
-	searchDecision := q.searchDecision
 	hashKey := torrent.Hash
+	if hashKey == "" {
+		return
+	}
+	searchDecision := scan.req.SearchDecision
 	isSearchSource := searchDecision.admitted() &&
 		searchDecision.SourceInstanceID == instanceID &&
 		searchDecision.SourceHash.Is(hashKey)
+
 	var sourceSide namedRelease
 	if isSearchSource {
 		sourceSide = s.deriveSearchSourceRelease(ctx, s.syncManager, instanceID, torrent)
 	} else {
-		sourceSide = s.matcher().readName(torrent.Name)
+		sourceSide = scan.matcher.readName(torrent.Name)
 	}
 
-	if q.packSettings != nil && m.heldEpisodeOfSeason(sourceSide, q.seasonedSide.release.Series, q.packTitles, q.packAliases, sourceTitleBuf) {
-		filter.sameSeason = append(filter.sameSeason, torrent)
+	if scan.packSettings != nil && scan.matcher.heldEpisodeOfSeason(sourceSide, scan.seasonedSide.release.Series, scan.packTitles, scan.packAliasTitles, sourceTitleBuf) {
+		result.sameSeason = append(result.sameSeason, torrent)
 	}
 
-	if reject, _ := rejectSeasonPackFromEpisode(q.targetSide.release, sourceSide.release); reject {
-		return false
+	if reject, _ := rejectSeasonPackFromEpisode(scan.targetSide.release, sourceSide.release); reject {
+		return
 	}
 
-	if !isSearchSource {
-		return m.matchVerdict(sourceSide, q.targetSide, matchEvidence{}, matchPolicy{IndividualEpisodes: q.req.FindIndividualEpisodes}).Matched
-	}
-
-	if !m.downloadReadsAsListing(searchDecision, sourceSide, q.seasonedSide, q.req.FindIndividualEpisodes) {
-		log.Debug().
-			Str("targetTitle", q.req.TorrentName).
-			Str("listing", searchDecision.SearchCandidateName).
-			Str("existingTorrent", torrent.Name).
-			Msg("[CROSSSEED] Downloaded torrent does not read as the listing that search judged")
-		return false
-	}
-	_, _, mappedEpisode := applyEpisodeMap(sourceSide, q.targetSide, searchDecision.EpisodeMap)
-	if mappedEpisode != "" || searchDecision.Relaxed.has(differenceSeason) || searchDecision.Relaxed.has(differenceEpisode) {
-		filter.structureRelaxedHash = hashKey
-	}
-	if searchDecision.Class == searchCandidateClassTitleRescue {
-		filter.titleRescueHash = hashKey
-	}
-	return true
-}
-
-func (s *candidateLookup) matchInstanceCandidates(ctx context.Context, q *candidateQuery, instance *models.Instance, filter instanceFilter) ([]*qbt.Torrent, *qbt.Torrent, map[string]int) {
-	instanceID := instance.ID
-	candidates := make([]*qbt.Torrent, 0, len(filter.torrentByHash))
-	for _, t := range filter.torrentByHash {
-		candidates = append(candidates, t)
-	}
-	filesByHash := batchLoadCandidateFiles(ctx, s.syncManager, instanceID, candidates, qbittorrent.FileListRead{})
-
-	var matchedTorrents []*qbt.Torrent
-	var titleRescueTorrent *qbt.Torrent
-	matchTypeCounts := make(map[string]int)
-
-	for _, hashKey := range filter.candidateHashes {
-		torrent := filter.torrentByHash[hashKey]
-		candidateFiles, ok := filesByHash[hashKey]
-		if !ok || len(candidateFiles) == 0 {
-			continue
+	if isSearchSource {
+		if !scan.matcher.downloadReadsAsListing(searchDecision, sourceSide, scan.seasonedSide, scan.req.FindIndividualEpisodes) {
+			log.Debug().
+				Str("targetTitle", scan.req.TorrentName).
+				Str("listing", searchDecision.SearchCandidateName).
+				Str("existingTorrent", torrent.Name).
+				Msg("[CROSSSEED] Downloaded torrent does not read as the listing that search judged")
+			return
 		}
-
-		candidateRead := s.readSeason(torrent.Name, candidateFiles)
-		target := q.seasonedSide.withMovieTitle(candidateRead.release)
-		candidateRelease := withTitleNumeralSeason(candidateRead.release, target.release)
-		matchType := q.m.getMatchTypeFromTitle(target.release, candidateRelease, candidateFiles)
-		if matchType == "" && hashKey == filter.structureRelaxedHash {
-			matchType = "size"
+		_, _, mappedEpisode := applyEpisodeMap(sourceSide, scan.targetSide, searchDecision.EpisodeMap)
+		if mappedEpisode != "" || searchDecision.Relaxed.has(differenceSeason) || searchDecision.Relaxed.has(differenceEpisode) {
+			result.structureRelaxedHash = hashKey
 		}
-		if matchType == "" && hashKey != filter.titleRescueHash {
-			continue
+		if searchDecision.Class == searchCandidateClassTitleRescue {
+			result.titleRescueHash = hashKey
 		}
-		if hashKey == filter.titleRescueHash {
-			titleRescueTorrent = torrent
-			continue
-		}
-
-		matchedTorrents = append(matchedTorrents, torrent)
-		matchTypeCounts[matchType]++
-		log.Trace().
-			Str("targetTitle", q.req.TorrentName).
-			Str("existingTorrent", torrent.Name).
-			Int("instanceID", instanceID).
-			Str("instanceName", instance.Name).
-			Str("matchType", matchType).
-			Msg("Found matching torrent with required files")
+	} else if !scan.matcher.matchVerdict(sourceSide, scan.targetSide, matchEvidence{}, matchPolicy{IndividualEpisodes: scan.req.FindIndividualEpisodes}).Matched {
+		return
 	}
-	return matchedTorrents, titleRescueTorrent, matchTypeCounts
-}
 
-func topCandidateMatchType(matchTypeCounts map[string]int) string {
-	candidateMatchType := "release-match"
-	var topCount int
-	for mt, count := range matchTypeCounts {
-		if count > topCount {
-			topCount = count
-			candidateMatchType = mt
-		}
+	if _, exists := result.torrentByHash[hashKey]; exists {
+		return
 	}
-	return candidateMatchType
-}
+	if result.torrentByHash == nil {
+		result.torrentByHash = make(map[string]*qbt.Torrent)
+	}
 
-func logFindCandidates(req *FindCandidatesRequest, instancesSearched, totalCandidates int, elapsed time.Duration) {
-	matchLevel := zerolog.DebugLevel
-	if totalCandidates == 0 {
-		matchLevel = zerolog.TraceLevel
-	}
-	log.WithLevel(matchLevel).
-		Str("targetTitle", req.TorrentName).
-		Str("sourceIndexer", req.SourceIndexer).
-		Int("instancesSearched", instancesSearched).
-		Int("totalMatches", totalCandidates).
-		Msg("Found existing torrents matching title")
-
-	if elapsed > 200*time.Millisecond {
-		log.Debug().
-			Str("targetTitle", req.TorrentName).
-			Str("sourceIndexer", req.SourceIndexer).
-			Int("instancesSearched", instancesSearched).
-			Int("totalMatches", totalCandidates).
-			Dur("elapsed", elapsed).
-			Msg("FindCandidates completed")
-	}
+	result.torrentByHash[hashKey] = torrent
+	result.candidateHashes = append(result.candidateHashes, hashKey)
 }
 
 func batchLoadCandidateFiles(ctx context.Context, syncManager fileListReader, instanceID int, torrents []*qbt.Torrent, read qbittorrent.FileListRead) map[string]qbt.TorrentFiles {

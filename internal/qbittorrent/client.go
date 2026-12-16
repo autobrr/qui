@@ -15,6 +15,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"weak"
 
 	"github.com/Masterminds/semver/v3"
 	"github.com/autobrr/go-cache/ttlcache"
@@ -75,6 +76,7 @@ type Client struct {
 
 	countsGen   atomic.Uint64
 	countsCache atomic.Pointer[cachedInstanceCounts]
+	sharedPaths atomic.Pointer[snapshotSharedPaths]
 
 	fullList atomic.Pointer[qbt.SyncSnapshot]
 
@@ -222,14 +224,120 @@ func (c *Client) IsHealthy() bool {
 	return c.isHealthy
 }
 
+type snapshotSharedPaths struct {
+	snapshot  weak.Pointer[qbt.SyncSnapshot]
+	byTorrent map[*qbt.Torrent]uint32
+	numGroups int
+	negSize   bool
+}
+
+func (c *Client) cachedSharedContentPaths(snapshot *qbt.SyncSnapshot) *snapshotSharedPaths {
+	if c == nil || snapshot == nil {
+		return nil
+	}
+	cached := c.sharedPaths.Load()
+	if cached == nil || cached.snapshot.Value() != snapshot || cached.negSize {
+		return nil
+	}
+	return cached
+}
+
+func (c *Client) sharedContentPaths(snapshot *qbt.SyncSnapshot) *snapshotSharedPaths {
+	if c == nil || snapshot == nil {
+		return nil
+	}
+	if cached := c.sharedPaths.Load(); cached != nil && cached.snapshot.Value() == snapshot {
+		if cached.negSize {
+			return nil
+		}
+		return cached
+	}
+
+	firstByPath := make(map[string]*qbt.Torrent, snapshot.Len())
+	groupByPath := make(map[string]uint32)
+	byTorrent := make(map[*qbt.Torrent]uint32)
+	var nextGroup uint32
+	negSize := false
+	snapshot.Matching(func(t *qbt.Torrent) bool {
+		if t.Size < 0 {
+			negSize = true
+		}
+		if group, ok := groupByPath[t.ContentPath]; ok {
+			byTorrent[t] = group
+			return false
+		}
+		if first, seen := firstByPath[t.ContentPath]; seen {
+			nextGroup++
+			groupByPath[t.ContentPath] = nextGroup
+			byTorrent[first] = nextGroup
+			byTorrent[t] = nextGroup
+			return false
+		}
+		firstByPath[t.ContentPath] = t
+		return false
+	})
+
+	entry := &snapshotSharedPaths{
+		snapshot:  weak.Make(snapshot),
+		byTorrent: byTorrent,
+		numGroups: int(nextGroup),
+		negSize:   negSize,
+	}
+	c.sharedPaths.Store(entry)
+	if negSize {
+		return nil
+	}
+	return entry
+}
+
+func (c *Client) carrySharedPaths(prev, next *qbt.SyncSnapshot, changes qbt.MainDataChanges) {
+	cached := c.sharedPaths.Load()
+	if cached == nil {
+		return
+	}
+	if prev == nil || next == nil || len(changes.TorrentsLeftOut) > 0 || cached.snapshot.Value() != prev {
+		c.sharedPaths.Store(nil)
+		return
+	}
+	if len(cached.byTorrent) > 0 && len(changes.Torrents) > 0 {
+		prevIdx := NewHashIndex(prev)
+		for _, rawHash := range changes.Torrents {
+			hash, err := infohash.Parse(rawHash)
+			if err != nil {
+				c.sharedPaths.Store(nil)
+				return
+			}
+			before, ok := prevIdx.Listed(hash)
+			if !ok {
+				c.sharedPaths.Store(nil)
+				return
+			}
+			if _, shared := cached.byTorrent[before]; shared {
+				c.sharedPaths.Store(nil)
+				return
+			}
+		}
+	}
+	c.sharedPaths.Store(&snapshotSharedPaths{
+		snapshot:  weak.Make(next),
+		byTorrent: cached.byTorrent,
+		numGroups: cached.numGroups,
+		negSize:   cached.negSize,
+	})
+}
+
 func (c *Client) handleSyncUpdate(update qbt.SyncUpdate) {
 	full := c.fullUpdate.Swap(false)
+	prev := c.fullList.Load()
 	if len(update.Changes.TorrentsLeftOut) == 0 {
 		c.fullList.Store(update.Snapshot)
 	}
 	c.prunePeerSyncManagers(update.Snapshot)
-	if !ServerStateOnly(update.Changes) {
+	if syncUpdateAffectsCounts(full, prev, update.Snapshot, update.Changes) {
 		c.countsGen.Add(1)
+		c.sharedPaths.Store(nil)
+	} else {
+		c.carrySharedPaths(prev, update.Snapshot, update.Changes)
 	}
 	c.updateHealthStatus(true)
 	c.updateServerState(update.ServerState)
@@ -239,6 +347,54 @@ func (c *Client) handleSyncUpdate(update qbt.SyncUpdate) {
 	if !full && len(update.Changes.TorrentsRemoved) > 0 {
 		c.dispatchTorrentsRemoved(update.Changes.TorrentsRemoved)
 	}
+}
+
+func syncUpdateAffectsCounts(full bool, prev, next *qbt.SyncSnapshot, changes qbt.MainDataChanges) bool {
+	if ServerStateOnly(changes) {
+		return false
+	}
+	if full || prev == nil || next == nil {
+		return true
+	}
+	if len(changes.TorrentsRemoved) > 0 || len(changes.TorrentsLeftOut) > 0 ||
+		changes.Categories || changes.Tags || changes.Trackers {
+		return true
+	}
+	if len(changes.Torrents) == 0 || prev.Len() != next.Len() {
+		return true
+	}
+
+	prevIdx := NewHashIndex(prev)
+	nextIdx := NewHashIndex(next)
+	for _, rawHash := range changes.Torrents {
+		hash, err := infohash.Parse(rawHash)
+		if err != nil {
+			return true
+		}
+		before, okBefore := prevIdx.Listed(hash)
+		after, okAfter := nextIdx.Listed(hash)
+		if !okBefore || !okAfter {
+			return true
+		}
+		if torrentCountFieldsChanged(before, after) {
+			return true
+		}
+	}
+	return false
+}
+
+func torrentCountFieldsChanged(before, after *qbt.Torrent) bool {
+	if before == after {
+		return false
+	}
+	return before.Hash != after.Hash ||
+		before.State != after.State ||
+		before.Category != after.Category ||
+		before.Tags != after.Tags ||
+		before.Size != after.Size ||
+		before.ContentPath != after.ContentPath ||
+		before.Tracker != after.Tracker ||
+		before.TrackersCount != after.TrackersCount
 }
 
 func (c *Client) handleSyncManagerError(err error) {

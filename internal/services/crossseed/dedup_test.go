@@ -115,3 +115,55 @@ func TestService_deduplicateSourceTorrents_FetchesFilesForGroupMembersOnly(t *te
 	require.Len(t, deduped, 2)
 	require.ElementsMatch(t, []string{"hash-flat", "hash-root"}, sync.requested)
 }
+
+func TestService_deduplicateSourceTorrents_JoinsCopies(t *testing.T) {
+	const (
+		first  = "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+		second = "2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b"
+		third  = "3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
+	)
+	tests := []struct {
+		name       string
+		names      []string
+		duplicates map[string][]string
+	}{
+		{
+			name: "the third torrent matches only the alias of the second",
+			names: []string{
+				"Harbor.Watch.S01E01.1080p.WEB-DL.H.264-GRP",
+				"Harbor.Watch.AKA.Port.Guard.S01E01.1080p.WEB-DL.H.264-GRP",
+				"Port.Guard.S01E01.1080p.WEB-DL.H.264-GRP",
+			},
+			duplicates: map[string][]string{first: {second, third}},
+		},
+		{
+			name: "an episode without a date joins its dated copy",
+			names: []string{
+				"Harbor.Watch.S01E01.2025.03.10.1080p.WEB-DL.H.264-GRP",
+				"Harbor.Watch.S01E01.1080p.WEB-DL.H.264-GRP",
+			},
+			duplicates: map[string][]string{first: {second}},
+		},
+		{
+			name: "a dated episode joins its copy without a date",
+			names: []string{
+				"Harbor.Watch.S01E01.1080p.WEB-DL.H.264-GRP",
+				"Harbor.Watch.S01E01.2025.03.10.1080p.WEB-DL.H.264-GRP",
+			},
+			duplicates: map[string][]string{first: {second}},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			hashes := []string{first, second, third}
+			torrents := make([]qbt.Torrent, 0, len(tc.names))
+			for i, name := range tc.names {
+				torrents = append(torrents, qbt.Torrent{Hash: hashes[i], Name: name, AddedOn: int64(i + 1)})
+			}
+			deduped, duplicates := testService(t, Parts{}).deduplicateSourceTorrents(t.Context(), 1, testTorrentRefs(torrents))
+			require.Len(t, deduped, 1)
+			require.Equal(t, first, deduped[0].Hash)
+			require.Equal(t, tc.duplicates, duplicates)
+		})
+	}
+}

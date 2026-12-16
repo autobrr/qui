@@ -153,4 +153,96 @@ describe("LogSettingsPanel", () => {
     await act(async () => finish())
     await waitFor(() => expect(within(row).queryByText("logs.files.downloadProgress")).toBeNull())
   })
+
+  it("parses each SSE log line once, batches bursts, virtualizes large lists, and filters pre-parsed fields", async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+    vi.stubGlobal("cancelAnimationFrame", vi.fn())
+
+    const { container } = renderPanel()
+    const es = FakeEventSource.instances[0]
+    const parseSpy = vi.spyOn(JSON, "parse")
+
+    act(() => {
+      for (let i = 0; i < 200; i++) {
+        es.onmessage?.({
+          data: JSON.stringify({
+            level: "info",
+            time: "2026-01-02T03:04:05Z",
+            message: `entry-${i}`,
+            tag: i === 199 ? "needle-extra" : "noise",
+          }),
+        })
+      }
+    })
+
+    expect(parseSpy).toHaveBeenCalledTimes(200)
+    const region = container.querySelector("[role=\"region\"]")
+    expect(region).not.toBeNull()
+    expect(region?.querySelectorAll("[role=\"button\"]").length).toBe(1)
+
+    act(() => {
+      while (rafCallbacks.length > 0) {
+        rafCallbacks.shift()?.(16)
+      }
+    })
+
+    expect(parseSpy).toHaveBeenCalledTimes(200)
+    const mountedRows = region?.querySelectorAll("[role=\"button\"]").length ?? 0
+    expect(mountedRows).toBeGreaterThan(1)
+    expect(mountedRows).toBeLessThan(100)
+
+    fireEvent.change(screen.getByRole("textbox", { name: "logs.viewer.searchPlaceholder" }), {
+      target: { value: "needle-extra" },
+    })
+
+    expect(await screen.findByText("entry-199")).toBeTruthy()
+    expect(parseSpy).toHaveBeenCalledTimes(200)
+  })
+
+  it("keeps showing new lines while a background tab pauses animation frames", async () => {
+    vi.stubGlobal("requestAnimationFrame", () => 1)
+    vi.stubGlobal("cancelAnimationFrame", vi.fn())
+    renderPanel()
+    const es = FakeEventSource.instances[0]
+
+    act(() => {
+      for (let i = 0; i < 1500; i++) {
+        es.onmessage?.({ data: JSON.stringify({ level: "info", message: `entry-${i}` }) })
+      }
+    })
+    fireEvent.change(screen.getByRole("textbox", { name: "logs.viewer.searchPlaceholder" }), {
+      target: { value: "entry-999" },
+    })
+
+    expect(await screen.findByText("entry-999")).toBeTruthy()
+  })
+
+  it("keeps the lines that wait for an animation frame when the stream reconnects", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    vi.stubGlobal("requestAnimationFrame", () => 1)
+    vi.stubGlobal("cancelAnimationFrame", vi.fn())
+    try {
+      renderPanel()
+      const es = FakeEventSource.instances[0]
+      act(() => {
+        for (let i = 0; i < 10; i++) {
+          es.onmessage?.({ data: JSON.stringify({ level: "info", message: `entry-${i}` }) })
+        }
+        es.onerror?.()
+      })
+      act(() => { vi.advanceTimersByTime(3000) })
+      expect(FakeEventSource.instances).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+    fireEvent.change(screen.getByRole("textbox", { name: "logs.viewer.searchPlaceholder" }), {
+      target: { value: "entry-9" },
+    })
+
+    expect(await screen.findByText("entry-9")).toBeTruthy()
+  })
 })

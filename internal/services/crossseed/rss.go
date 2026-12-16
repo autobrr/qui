@@ -30,6 +30,7 @@ import (
 type automationSnapshots struct {
 	instances []*models.Instance
 	torrents  map[int][]*qbt.Torrent
+	index     map[int]*snapshotInstanceIndex
 }
 
 type automationContext struct {
@@ -1029,6 +1030,7 @@ func (s *Service) buildAutomationSnapshots(ctx context.Context, targetInstanceID
 	snapshots := &automationSnapshots{
 		instances: instances,
 		torrents:  make(map[int][]*qbt.Torrent, len(instances)),
+		index:     make(map[int]*snapshotInstanceIndex, len(instances)),
 	}
 
 	var rssFilter sourceFilter
@@ -1085,6 +1087,9 @@ func (s *Service) buildAutomationSnapshots(ctx context.Context, targetInstanceID
 		}
 
 		snapshots.torrents[instanceID] = torrents
+		if torrents != nil {
+			snapshots.index[instanceID] = buildSnapshotInstanceIndex(s.matcher(), torrents)
+		}
 	}
 
 	return snapshots
@@ -1115,7 +1120,11 @@ func (s *Service) findRSSAnnouncementMatches(ctx context.Context, result jackett
 	matches := make([]boundAnnouncementMatch, 0, len(snapshots.instances))
 	for _, instance := range snapshots.instances {
 		instanceID := instance.ID
-		for _, torrent := range snapshots.torrents[instanceID] {
+		torrents := slices.Values(snapshots.torrents[instanceID])
+		if idx := snapshots.instanceIndex(instanceID); idx != nil {
+			torrents = idx.torrentsBySize(result.Size)
+		}
+		for torrent := range torrents {
 			if gate.check(instanceID, torrent, rssFilter) != sourcePass {
 				continue
 			}

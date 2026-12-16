@@ -1025,16 +1025,22 @@ func (c *previewConfig) normalize() {
 }
 
 func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance *models.Instance, torrents []*qbt.Torrent, needs RuleNeeds, trackers qbittorrent.TrackerLookup, claimed ...*qbt.Torrent) (*EvalContext, *HardlinkIndex, error) {
-	evalCtx := &EvalContext{ReleaseParser: s.releaseParser, trackers: trackers}
+	now := s.now()
+	evalCtx := &EvalContext{ReleaseParser: s.releaseParser, trackers: trackers, NowUnix: now.Unix()}
 	if instance != nil {
 		evalCtx.instanceKey = instance.SelectionKey
 		evalCtx.setFilesystemAccess(instance)
 	}
 
-	evalCtx.CategoryIndex, evalCtx.CategoryNames = BuildCategoryIndex(torrents)
+	if needs.CategoryExistsIn {
+		evalCtx.CategoryIndex = buildCategoryExistsIndex(torrents)
+	}
+	if needs.CategoryContainsIn {
+		evalCtx.categoryContainsIndex, evalCtx.categoryNormByHash = buildCategoryContainsIndex(torrents)
+	}
 
 	if health := s.trackerHealthSource(); health != nil {
-		evalCtx.waited = verdict.ForDelete(health.GetTrackerHealthSnapshot(instanceID), s.now())
+		evalCtx.waited = verdict.ForDelete(health.GetTrackerHealthSnapshot(instanceID), now)
 		evalCtx.health = evalCtx.waited.Raw()
 	}
 

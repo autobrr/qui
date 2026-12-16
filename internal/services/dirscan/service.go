@@ -1984,8 +1984,13 @@ func logDirScanMatchRejection(
 		return
 	}
 
+	ev := l.Debug()
+	if !ev.Enabled() {
+		return
+	}
+
 	hint, hints := describeDirScanMatchHints(searchee, parsed, matchResult, matcher, settings, decision)
-	l.Debug().
+	ev.
 		Str("name", searchee.Name).
 		Str("title", result.Title).
 		Str("torrentName", parsed.Name).
@@ -2519,50 +2524,43 @@ type dirScanMatchSignals struct {
 
 func computeDirScanMatchSignals(searchee *Searchee, parsed *ParsedTorrent, matcher *Matcher) dirScanMatchSignals {
 	signals := dirScanMatchSignals{}
-	if searchee == nil || parsed == nil || matcher == nil {
+	if searchee == nil || parsed == nil || matcher == nil || len(searchee.Files) == 0 || len(parsed.Files) == 0 {
 		return signals
+	}
+
+	type nameSizeKey struct {
+		name string
+		size int64
+	}
+
+	torrentSizes := make(map[int64]struct{}, len(parsed.Files))
+	torrentNames := make(map[string]struct{}, len(parsed.Files))
+	torrentNameSizes := make(map[nameSizeKey]struct{}, len(parsed.Files))
+	for _, tf := range parsed.Files {
+		name := normalizeFileName(tf.Path)
+		torrentSizes[tf.Size] = struct{}{}
+		torrentNames[name] = struct{}{}
+		torrentNameSizes[nameSizeKey{name: name, size: tf.Size}] = struct{}{}
 	}
 
 	for _, sf := range searchee.Files {
 		if sf == nil {
 			continue
 		}
+		if _, ok := torrentSizes[sf.Size]; ok {
+			signals.HasAnySizeMatch = true
+		}
 		sfKey := normalizeFileName(sf.RelPath)
-		for _, tf := range parsed.Files {
-			updateDirScanMatchSignals(&signals, sfKey, sf.Size, tf, matcher)
-			if signals.HasAnyNameAndSizeMatch {
+		if _, ok := torrentNames[sfKey]; ok {
+			signals.HasAnyNameMatch = true
+			if _, ok := torrentNameSizes[nameSizeKey{name: sfKey, size: sf.Size}]; ok {
+				signals.HasAnyNameAndSizeMatch = true
 				return signals
 			}
 		}
 	}
 
 	return signals
-}
-
-func updateDirScanMatchSignals(
-	signals *dirScanMatchSignals,
-	searcheeKey string,
-	searcheeSize int64,
-	torrentFile TorrentFile,
-	matcher *Matcher,
-) {
-	if signals == nil || matcher == nil {
-		return
-	}
-
-	sizeMatch := sizesMatchExactly(searcheeSize, torrentFile.Size)
-	if sizeMatch {
-		signals.HasAnySizeMatch = true
-	}
-
-	if searcheeKey != normalizeFileName(torrentFile.Path) {
-		return
-	}
-
-	signals.HasAnyNameMatch = true
-	if sizeMatch {
-		signals.HasAnyNameAndSizeMatch = true
-	}
 }
 
 func describeDirScanNoMatchHints(

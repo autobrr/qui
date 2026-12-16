@@ -4,8 +4,9 @@
  */
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
+import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual"
 import { ArrowDownToLine, ChevronDown, Copy, Download, EyeOff, Eraser, FileText, Filter, Lock, Pause, Search, X } from "lucide-react"
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from "react"
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -202,17 +203,21 @@ function LogSettingsForm({ settings, query }: { settings: LogSettings; query: Us
   )
 }
 
-interface RawLogLine {
-  id: number
-  text: string
+interface ExtraLogField {
+  key: string
+  value: string
 }
 
 interface ParsedLogEntry {
   id: number
   level: LogLevel
   time: string
+  timestampSeconds: number | null
   message: string
+  messageLower: string
   extra: Record<string, unknown>
+  extraFields: ExtraLogField[]
+  searchExtraLower: string
   raw: string
   isJson: boolean
 }
@@ -233,6 +238,10 @@ const LEVEL_BADGE_COLORS: Record<LogLevel, string> = {
   error: "bg-destructive/10 text-destructive",
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
 function normalizeLevel(raw: string | undefined): LogLevel {
   const level = raw?.toLowerCase()
   if (level && ALL_LEVELS_SET.has(level as LogLevel)) {
@@ -244,22 +253,61 @@ function normalizeLevel(raw: string | undefined): LogLevel {
   return "info"
 }
 
-function parseLogLine(entry: RawLogLine): ParsedLogEntry {
-  try {
-    const parsed = JSON.parse(entry.text) as Record<string, unknown>
-    const level = normalizeLevel(typeof parsed.level === "string" ? parsed.level : undefined)
-    const time = typeof parsed.time === "string" ? parsed.time : ""
-    const message = typeof parsed.message === "string" ? parsed.message : ""
-
-    const { level: _l, time: _t, message: _m, ...extra } = parsed
-
-    return { id: entry.id, level, time, message, extra, raw: entry.text, isJson: true }
-  } catch {
-    return { id: entry.id, level: "info", time: "", message: entry.text, extra: {}, raw: entry.text, isJson: false }
+function plainLogEntry(id: number, text: string): ParsedLogEntry {
+  return {
+    id,
+    level: "info",
+    time: "",
+    timestampSeconds: null,
+    message: text,
+    messageLower: text.toLowerCase(),
+    extra: {},
+    extraFields: [],
+    searchExtraLower: "",
+    raw: text,
+    isJson: false,
   }
 }
 
-function LogEntry({
+function parseLogLine(id: number, text: string): ParsedLogEntry {
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (!isRecord(parsed)) {
+      return plainLogEntry(id, text)
+    }
+    const level = normalizeLevel(typeof parsed.level === "string" ? parsed.level : undefined)
+    const time = typeof parsed.time === "string" ? parsed.time : ""
+    const timestampSeconds = time ? Date.parse(time) / 1000 : null
+    const message = typeof parsed.message === "string" ? parsed.message : ""
+
+    const { level: _l, time: _t, message: _m, ...extra } = parsed
+    const extraFields: ExtraLogField[] = Object.entries(extra).map(([key, value]) => ({
+      key,
+      value: typeof value === "string" ? value : JSON.stringify(value) ?? "",
+    }))
+    const searchExtraLower = extraFields.length > 0
+      ? extraFields.map((field) => field.value).join("\0").toLowerCase()
+      : ""
+
+    return {
+      id,
+      level,
+      time,
+      timestampSeconds,
+      message,
+      messageLower: message.toLowerCase(),
+      extra,
+      extraFields,
+      searchExtraLower,
+      raw: text,
+      isJson: true,
+    }
+  } catch {
+    return plainLogEntry(id, text)
+  }
+}
+
+const LogEntry = memo(function LogEntry({
   entry,
   formatTimeOnly,
   onSelect,
@@ -267,23 +315,26 @@ function LogEntry({
 }: {
   entry: ParsedLogEntry
   formatTimeOnly: (timestamp: number, includeSeconds?: boolean) => string
-  onSelect: () => void
-  onMute?: () => void
+  onSelect: (entry: ParsedLogEntry) => void
+  onMute?: (message: string) => void
 }) {
   const { t } = useTranslation("settings")
-  const extraKeys = Object.keys(entry.extra)
   const isClickable = entry.isJson
+
+  const handleSelect = () => {
+    onSelect(entry)
+  }
 
   const handleKeyDown = (e: KeyboardEvent) => {
     if (isClickable && e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
       e.preventDefault()
-      onSelect()
+      onSelect(entry)
     }
   }
 
   const handleMute = (e: MouseEvent) => {
     e.stopPropagation()
-    onMute?.()
+    onMute?.(entry.message)
   }
 
   const badgeClass = cn(
@@ -297,13 +348,15 @@ function LogEntry({
         "group py-1 hover:bg-muted/50 max-sm:border-b max-sm:border-border/40 max-sm:last:border-b-0 sm:py-0.5",
         isClickable && "cursor-pointer focus:bg-muted/50 focus:outline-none"
       )}
-      onClick={isClickable ? onSelect : undefined}
+      onClick={isClickable ? handleSelect : undefined}
       onKeyDown={handleKeyDown}
       role={isClickable ? "button" : undefined}
       tabIndex={isClickable ? 0 : undefined}
     >
       <div className={cn("max-sm:[overflow-wrap:anywhere] sm:flex sm:gap-2 sm:whitespace-nowrap", isClickable && "max-sm:line-clamp-4")}>
-        <span className="mr-2 text-muted-foreground/60 sm:mr-0 sm:shrink-0">{entry.time ? formatTimeOnly(Date.parse(entry.time) / 1000, true) : ""}</span>
+        <span className="mr-2 text-muted-foreground/60 sm:mr-0 sm:shrink-0">
+          {entry.timestampSeconds !== null ? formatTimeOnly(entry.timestampSeconds, true) : ""}
+        </span>
         {onMute ? (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -322,15 +375,13 @@ function LogEntry({
           <span className={badgeClass}>{entry.level}</span>
         )}
         <span className={LEVEL_COLORS[entry.level]}>{entry.message}</span>
-        {extraKeys.length > 0 && (
+        {entry.extraFields.length > 0 && (
           <span className="text-muted-foreground/50">
-            {extraKeys.map((key) => (
+            {entry.extraFields.map(({ key, value }) => (
               <span key={key} className="ml-2">
                 <span className="text-muted-foreground/70">{key}</span>
                 <span className="text-muted-foreground/40">=</span>
-                <span className="text-muted-foreground/60">
-                  {typeof entry.extra[key] === "string" ? entry.extra[key] as string : JSON.stringify(entry.extra[key])}
-                </span>
+                <span className="text-muted-foreground/60">{value}</span>
               </span>
             ))}
           </span>
@@ -338,7 +389,7 @@ function LogEntry({
       </div>
     </div>
   )
-}
+})
 
 function highlightJson(json: string): ReactNode[] {
   if (!json) return []
@@ -470,17 +521,20 @@ function LiveLogSection() {
   const { t } = useTranslation("settings")
   const { formatTimeOnly } = useDateTimeFormatters()
   const phone = useIsPhone()
-  const [lines, setLines] = useState<RawLogLine[]>([])
+  const [entries, setEntries] = useState<ParsedLogEntry[]>([])
   const [autoScroll, setAutoScroll] = useState(true)
   const [connection, setConnection] = useState<Connection>("connecting")
   const [selectedLevels, setSelectedLevels] = usePersistedLogLevels()
   const [searchQuery, setSearchQuery] = useState("")
+  const deferredSearchQuery = useDeferredValue(searchQuery)
   const [droppedWhilePaused, setDroppedWhilePaused] = useState(false)
   const [detail, setDetail] = useState<{ entry: ParsedLogEntry; open: boolean } | null>(null)
   const [logExclusions, setLogExclusions] = usePersistedLogExclusions()
   const scrollRef = useRef<HTMLDivElement>(null)
   const eventSourceRef = useRef<EventSource | null>(null)
   const reconnectTimeoutRef = useRef<number | null>(null)
+  const pendingEntriesRef = useRef<ParsedLogEntry[]>([])
+  const flushFrameRef = useRef<number | null>(null)
   const nextIdRef = useRef(0)
   const autoScrollRef = useRef(autoScroll)
 
@@ -490,6 +544,39 @@ function LiveLogSection() {
     if (follow) setDroppedWhilePaused(false)
   }
 
+  const cancelPendingFlush = useCallback(() => {
+    if (flushFrameRef.current !== null) {
+      window.cancelAnimationFrame(flushFrameRef.current)
+      flushFrameRef.current = null
+    }
+    pendingEntriesRef.current = []
+  }, [])
+
+  const appendEntries = useCallback((batch: ParsedLogEntry[]) => {
+    if (batch.length === 0) return
+    setEntries((prev) => {
+      const combined = prev.length === 0 ? batch : [...prev, ...batch]
+      if (autoScrollRef.current && combined.length > LOG_SOFT_CAP) {
+        return combined.slice(-LOG_SOFT_CAP)
+      }
+      if (combined.length > LOG_HARD_CAP) {
+        setDroppedWhilePaused(true)
+        return combined.slice(-LOG_HARD_CAP)
+      }
+      return combined
+    })
+  }, [])
+
+  const flushPendingNow = useCallback(() => {
+    if (flushFrameRef.current !== null) {
+      window.cancelAnimationFrame(flushFrameRef.current)
+      flushFrameRef.current = null
+    }
+    const batch = pendingEntriesRef.current
+    pendingEntriesRef.current = []
+    appendEntries(batch)
+  }, [appendEntries])
+
   const connect = useCallback(() => {
     if (eventSourceRef.current) {
       eventSourceRef.current.close()
@@ -498,28 +585,36 @@ function LiveLogSection() {
       window.clearTimeout(reconnectTimeoutRef.current)
       reconnectTimeoutRef.current = null
     }
+    flushPendingNow()
 
     const url = api.getLogStreamUrl(1000)
     const es = new EventSource(url, { withCredentials: true })
     eventSourceRef.current = es
+
+    const flushPending = () => {
+      flushFrameRef.current = null
+      if (pendingEntriesRef.current.length === 0) return
+      const batch = pendingEntriesRef.current
+      pendingEntriesRef.current = []
+      appendEntries(batch)
+    }
 
     es.onopen = () => {
       setConnection("open")
     }
 
     es.onmessage = (event) => {
-      const newEntry: RawLogLine = { id: nextIdRef.current++, text: event.data as string }
-      setLines((prev) => {
-        const newLines = [...prev, newEntry]
-        if (autoScrollRef.current && newLines.length > LOG_SOFT_CAP) {
-          return newLines.slice(-LOG_SOFT_CAP)
+      const text = typeof event.data === "string" ? event.data : String(event.data)
+      const parsed = parseLogLine(nextIdRef.current++, text)
+      if (flushFrameRef.current === null) {
+        appendEntries([parsed])
+        flushFrameRef.current = window.requestAnimationFrame(flushPending)
+      } else {
+        pendingEntriesRef.current.push(parsed)
+        if (pendingEntriesRef.current.length >= LOG_SOFT_CAP) {
+          flushPendingNow()
         }
-        if (newLines.length > LOG_HARD_CAP) {
-          setDroppedWhilePaused(true)
-          return newLines.slice(-LOG_HARD_CAP)
-        }
-        return newLines
-      })
+      }
     }
 
     es.onerror = () => {
@@ -527,7 +622,7 @@ function LiveLogSection() {
       es.close()
       reconnectTimeoutRef.current = window.setTimeout(connect, 3000)
     }
-  }, [])
+  }, [appendEntries, flushPendingNow])
 
   useEffect(() => {
     connect()
@@ -539,43 +634,69 @@ function LiveLogSection() {
         window.clearTimeout(reconnectTimeoutRef.current)
         reconnectTimeoutRef.current = null
       }
+      cancelPendingFlush()
     }
-  }, [connect])
+  }, [connect, cancelPendingFlush])
 
-  const parsedEntries = useMemo(() => lines.map(parseLogLine), [lines])
+  const exclusionSet = useMemo(() => new Set(logExclusions), [logExclusions])
 
   const filteredEntries = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim()
+    const query = deferredSearchQuery.toLowerCase().trim()
 
-    return parsedEntries.filter((e) => {
+    return entries.filter((e) => {
       if (!selectedLevels.has(e.level)) return false
-
-      if (logExclusions.includes(e.message)) return false
-
-      if (query) {
-        const matchesMessage = e.message.toLowerCase().includes(query)
-        const matchesExtra = Object.values(e.extra).some((v) => {
-          const text = typeof v === "string" ? v : JSON.stringify(v) ?? ""
-          return text.toLowerCase().includes(query)
-        })
-        if (!matchesMessage && !matchesExtra) return false
-      }
-
+      if (exclusionSet.has(e.message)) return false
+      if (query && !e.messageLower.includes(query) && !e.searchExtraLower.includes(query)) return false
       return true
     })
-  }, [parsedEntries, selectedLevels, searchQuery, logExclusions])
+  }, [entries, selectedLevels, deferredSearchQuery, exclusionSet])
+
+  const estimatedRowHeight = phone ? 48 : 24
+  const virtualizer = useVirtualizer({
+    count: filteredEntries.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => estimatedRowHeight,
+    measureElement: (element) => element.getBoundingClientRect().height || estimatedRowHeight,
+    overscan: 15,
+    initialRect: { width: 800, height: 480 },
+    observeElementRect: (instance, cb) =>
+      observeElementRect(instance, (rect) => {
+        if (rect.height > 0 || rect.width > 0) {
+          cb(rect)
+        }
+      }),
+    getItemKey: useCallback(
+      (index: number) => filteredEntries[index]?.id ?? index,
+      [filteredEntries]
+    ),
+  })
 
   useEffect(() => {
-    if (autoScroll && scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+    if (autoScroll && filteredEntries.length > 0) {
+      virtualizer.scrollToIndex(filteredEntries.length - 1, { align: "end" })
     }
-  }, [filteredEntries, autoScroll])
+  }, [filteredEntries, autoScroll, virtualizer])
 
-  const handleMuteMessage = (message: string) => {
-    if (!logExclusions.includes(message)) {
+  const handleSelectEntry = useCallback((entry: ParsedLogEntry) => {
+    setDetail({ entry, open: true })
+  }, [])
+
+  const handleMuteMessage = useCallback((message: string) => {
+    if (!exclusionSet.has(message)) {
       setLogExclusions([...logExclusions, message])
     }
-  }
+  }, [exclusionSet, logExclusions, setLogExclusions])
+
+  const handleClear = useCallback(() => {
+    cancelPendingFlush()
+    setEntries([])
+  }, [cancelPendingFlush])
+
+  const virtualItems = virtualizer.getVirtualItems()
+  const paddingTop = virtualItems.length > 0 ? virtualItems[0].start : 0
+  const paddingBottom = virtualItems.length > 0
+    ? Math.max(0, virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1].end)
+    : 0
 
   return (
     <Section
@@ -587,7 +708,7 @@ function LiveLogSection() {
             {autoScroll ? <Pause /> : <ArrowDownToLine />}
             {autoScroll ? t("logs.viewer.pause") : t("logs.viewer.follow")}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setLines([])}>
+          <Button variant="outline" size="sm" onClick={handleClear}>
             <Eraser />
             {t("logs.viewer.clear")}
           </Button>
@@ -607,18 +728,24 @@ function LiveLogSection() {
 
         <LogScrollBody ref={scrollRef} label={t("logs.viewer.title")}>
           {filteredEntries.length > 0 ? (
-            filteredEntries.map((entry) => (
-              <LogEntry
-                key={entry.id}
-                entry={entry}
-                formatTimeOnly={formatTimeOnly}
-                onSelect={() => setDetail({ entry, open: true })}
-                onMute={phone ? undefined : () => handleMuteMessage(entry.message)}
-              />
-            ))
+            <div style={{ paddingTop, paddingBottom }}>
+              {virtualItems.map((virtualItem) => {
+                const entry = filteredEntries[virtualItem.index]
+                return (
+                  <div key={entry.id} data-index={virtualItem.index} ref={virtualizer.measureElement}>
+                    <LogEntry
+                      entry={entry}
+                      formatTimeOnly={formatTimeOnly}
+                      onSelect={handleSelectEntry}
+                      onMute={phone ? undefined : handleMuteMessage}
+                    />
+                  </div>
+                )
+              })}
+            </div>
           ) : (
             <span className="text-muted-foreground">
-              {lines.length > 0 ? t("logs.viewer.noEntriesMatch") : t("logs.viewer.waiting")}
+              {entries.length > 0 ? t("logs.viewer.noEntriesMatch") : t("logs.viewer.waiting")}
             </span>
           )}
         </LogScrollBody>
@@ -631,7 +758,7 @@ function LiveLogSection() {
           <span>
             {t("logs.viewer.showing", {
               shown: filteredEntries.length,
-              total: lines.length,
+              total: entries.length,
               max: autoScroll ? LOG_SOFT_CAP.toLocaleString() : LOG_HARD_CAP.toLocaleString(),
               mode: autoScroll ? t("logs.viewer.maxLive") : t("logs.viewer.maxPaused"),
             })}
