@@ -27,6 +27,7 @@ type row struct {
 	label         label
 	before, after float64
 	state         state
+	confirmed     bool
 	stats         string
 	reason        string
 }
@@ -46,6 +47,7 @@ type result struct {
 	rounds        int
 	extra         int
 	before, after samples
+	confirm       map[string]*result
 	problem       string
 	failure       string
 	failed        [2]int
@@ -80,6 +82,9 @@ func (c config) judge(r *result) []row {
 			if len(before) < r.rounds || len(after) < r.rounds {
 				judged.reason = cmp.Or(r.failure, judged.reason)
 			}
+			if judged.label == look {
+				judged = c.confirmRow(r, judged)
+			}
 			rows = append(rows, judged)
 		}
 	}
@@ -87,6 +92,32 @@ func (c config) judge(r *result) []row {
 		rows = append(rows, row{bench: r.bench, name: r.bench.name, label: cantTell, reason: r.failure})
 	}
 	return rows
+}
+
+func (c config) confirmRow(r *result, first row) row {
+	fresh := r.confirm[first.name]
+	if fresh == nil {
+		return first
+	}
+	if fresh.problem != "" {
+		first.reason = joined(first.reason, "confirmation failed: "+fresh.problem)
+		return first
+	}
+	before, after := fresh.before.values(first.name, first.unit), fresh.after.values(first.name, first.unit)
+	second := c.limitFor(r.bench, first.name, first.unit).judge(before, after, fresh.want)
+	if second.state == unmeasured {
+		first.reason = joined(first.reason, "confirmation "+second.reason, fresh.failure)
+		return first
+	}
+	second.bench, second.name, second.unit = first.bench, first.name, first.unit
+	second.confirmed = true
+	if second.label == look {
+		second.reason = joined("confirmed LOOK", "first runs: "+first.summary())
+	} else {
+		second.reason = joined("first runs read LOOK: "+first.summary(), second.reason)
+	}
+	second.stats = "fresh runs: " + second.stats
+	return second
 }
 
 func (l limit) judge(before, after []float64, want int) row {
