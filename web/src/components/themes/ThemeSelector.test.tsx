@@ -306,12 +306,34 @@ describe("ThemeSelector", () => {
     expect(themeHook.setVariation).toHaveBeenCalledWith("aurora")
   })
 
-  it("opens Choose menu themes once when a link asks for it", () => {
-    const opened = vi.fn()
-    render(<ThemeSelector openMenu onMenuOpened={opened} />)
+  it("opens Choose menu themes when a link asks for it, and drops the request when it closes", () => {
+    const closed = vi.fn()
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const page = (openMenu: boolean) => <QueryClientProvider client={queryClient}><TooltipProvider><ThemeSelector openMenu={openMenu} onMenuClosed={closed} /></TooltipProvider></QueryClientProvider>
+    const { rerender } = rtlRender(page(true))
 
-    expect(screen.getByRole("dialog")).toBeTruthy()
-    expect(opened).toHaveBeenCalledTimes(1)
+    const menu = screen.getByRole("dialog")
+    expect(closed).not.toHaveBeenCalled()
+    fireEvent.click(within(menu).getByRole("button", { name: "themes.menu.done" }))
+    expect(closed).toHaveBeenCalledTimes(1)
+
+    rerender(page(false))
+    expect(screen.queryByRole("dialog")).toBeNull()
+    openThemeMenu()
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "themes.menu.done" }))
+    expect(closed).toHaveBeenCalledTimes(1)
+  })
+
+  it("clears the search of Choose menu themes when the address stops asking for it", () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const page = (openMenu: boolean) => <QueryClientProvider client={queryClient}><TooltipProvider><ThemeSelector openMenu={openMenu} onMenuClosed={vi.fn()} /></TooltipProvider></QueryClientProvider>
+    const { rerender } = rtlRender(page(true))
+    fireEvent.change(within(screen.getByRole("dialog")).getByRole("searchbox"), { target: { value: "nord" } })
+
+    rerender(page(false))
+    expect(screen.queryByRole("dialog")).toBeNull()
+    const menu = openThemeMenu()
+    expect(within(menu).getByRole<HTMLInputElement>("searchbox").value).toBe("")
   })
 
   it("checks the themes that the theme menu lists", () => {
