@@ -143,9 +143,8 @@ export function TorrentTableStatusBar({
   const tier = useStatusBarTier(barElement)
   const isWide = tier === "wide"
   const isMedium = tier === "medium"
-  const isNarrow = tier === "narrow"
   const isFloor = tier === "floor"
-  const showOverflow = isNarrow || isFloor
+  const showOverflow = !isWide
 
   const AltSpeedIcon = altSpeedEnabled ? Turtle : Rabbit
   const altSpeedIconClass = isAltSpeedKnown
@@ -213,7 +212,7 @@ export function TorrentTableStatusBar({
     >
       <span className="inline-flex items-center gap-1">
         <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className={cn("font-medium text-foreground tabular-nums", isNarrow ? "min-w-[7ch]" : "min-w-[8.5ch]")}>
+        <span className="font-medium text-foreground tabular-nums">
           {downloadSpeedText}
         </span>
         {showSessionTotals && (
@@ -222,7 +221,7 @@ export function TorrentTableStatusBar({
       </span>
       <span className="inline-flex items-center gap-1">
         <ChevronUp className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className={cn("font-medium text-foreground tabular-nums", isNarrow ? "min-w-[7ch]" : "min-w-[8.5ch]")}>
+        <span className="font-medium text-foreground tabular-nums">
           {uploadSpeedText}
         </span>
         {showSessionTotals && (
@@ -430,7 +429,7 @@ export function TorrentTableStatusBar({
         </Tooltip>
         {showOverflow && (
           <StatusBarOverflowPopover
-            isFloor={isFloor}
+            tier={tier}
             downloadSpeedText={downloadSpeedText}
             downloadDataText={downloadDataText}
             uploadSpeedText={uploadSpeedText}

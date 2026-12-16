@@ -143,8 +143,8 @@ describe("resolveStatusBarTier", () => {
     expect(resolveStatusBarTier(1120)).toBe("wide")
     expect(resolveStatusBarTier(1119)).toBe("medium")
     expect(resolveStatusBarTier(940)).toBe("medium")
-    expect(resolveStatusBarTier(720)).toBe("medium")
-    expect(resolveStatusBarTier(719)).toBe("narrow")
+    expect(resolveStatusBarTier(820)).toBe("medium")
+    expect(resolveStatusBarTier(819)).toBe("narrow")
     expect(resolveStatusBarTier(480)).toBe("narrow")
     expect(resolveStatusBarTier(479)).toBe("floor")
     expect(resolveStatusBarTier(400)).toBe("floor")
@@ -215,15 +215,14 @@ describe("TorrentTableStatusBar", () => {
     expect(props.onIncognitoModeChange).toHaveBeenCalledWith(true)
   })
 
-  it("keeps all interactive controls working inline with no overflow trigger after resizing to medium width", () => {
-    const { container, props } = renderStatusBar()
+  it("keeps inline controls working at medium width and reveals collapsed telemetry in overflow", () => {
+    const { container, props } = renderStatusBar({ incognitoMode: true })
     setBarWidth(940)
 
     expect(container.querySelector("[data-status-bar-tier]")?.getAttribute("data-status-bar-tier")).toBe("medium")
     expect(screen.getByText(/statusBar\.torrentsLoaded/)).toBeTruthy()
     expect(screen.getByRole("button", { name: /displayProfiles\.chipAriaLabel/ }).textContent).toBe("")
     expect(screen.queryByLabelText("statusBar.external IPv4")).toBeNull()
-    expect(screen.queryByRole("button", { name: "statusBar.moreControls" })).toBeNull()
 
     fireEvent.click(screen.getByRole("button", { name: "statusBar.switchToBits" }))
     expect(props.onSpeedUnitChange).toHaveBeenCalledWith("bits")
@@ -231,8 +230,14 @@ describe("TorrentTableStatusBar", () => {
     fireEvent.click(screen.getByRole("button", { name: /statusBar\.viewModeAriaLabel/ }))
     expect(props.onCycleViewMode).toHaveBeenCalledTimes(1)
 
-    fireEvent.click(screen.getByRole("button", { name: "statusBar.incognitoOff" }))
-    expect(props.onIncognitoModeChange).toHaveBeenCalledWith(true)
+    fireEvent.click(screen.getByRole("button", { name: "statusBar.incognitoOn" }))
+    expect(props.onIncognitoModeChange).toHaveBeenCalledWith(false)
+
+    fireEvent.click(screen.getByRole("button", { name: "statusBar.moreControls" }))
+    expect(screen.getByText("statusBar.sessionDownload")).toBeTruthy()
+    expect(screen.getByText("statusBar.sessionUpload")).toBeTruthy()
+    expect(screen.getByText("203.0.113.42").style.filter).toBe("blur(4px)")
+    expect(screen.queryByRole("button", { name: "statusBar.viewModes.table" })).toBeNull()
   })
 
   it("moves secondary controls into the overflow popover at narrow widths and supports segmented view mode", () => {
