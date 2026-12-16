@@ -53,6 +53,10 @@ func table(rows []row) string {
 	return b.String()
 }
 
+func (r row) summary() string {
+	return fmt.Sprintf("%s to %s, %s, %s", amount(r.before, r.unit), amount(r.after, r.unit), r.loss(), r.stats)
+}
+
 func (r row) loss() string {
 	delta := r.after - r.before
 	sign := "+"

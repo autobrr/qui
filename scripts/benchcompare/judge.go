@@ -27,6 +27,7 @@ type row struct {
 	label         label
 	before, after float64
 	state         state
+	confirmed     bool
 	stats         string
 	reason        string
 }
@@ -40,12 +41,18 @@ const (
 	noisy
 )
 
+type confirmation struct {
+	fresh *result
+	first map[string]row
+}
+
 type result struct {
 	bench         bench
 	want          int
 	rounds        int
 	extra         int
 	before, after samples
+	confirm       map[string]*confirmation
 	problem       string
 	failure       string
 	failed        [2]int
@@ -75,10 +82,20 @@ func (c config) judge(r *result) []row {
 			if len(before)+len(after) == 0 {
 				continue
 			}
-			judged := c.limitFor(r.bench, name, unit).judge(before, after, r.want)
-			judged.bench, judged.name, judged.unit = r.bench, name, unit
-			if len(before) < r.rounds || len(after) < r.rounds {
-				judged.reason = cmp.Or(r.failure, judged.reason)
+			var first row
+			var confirmed bool
+			if conf := r.confirm[name]; conf != nil {
+				first, confirmed = conf.first[unit]
+			}
+			var judged row
+			if confirmed {
+				judged = c.confirmRow(r.confirm[name].fresh, first)
+			} else {
+				judged = c.limitFor(r.bench, name, unit).judge(before, after, r.want)
+				judged.bench, judged.name, judged.unit = r.bench, name, unit
+				if len(before) < r.rounds || len(after) < r.rounds {
+					judged.reason = cmp.Or(r.failure, judged.reason)
+				}
 			}
 			rows = append(rows, judged)
 		}
@@ -87,6 +104,28 @@ func (c config) judge(r *result) []row {
 		rows = append(rows, row{bench: r.bench, name: r.bench.name, label: cantTell, reason: r.failure})
 	}
 	return rows
+}
+
+func (c config) confirmRow(fresh *result, first row) row {
+	if err := cmp.Or(fresh.problem, fresh.failure); err != "" {
+		first.reason = joined(first.reason, "confirmation failed: "+err)
+		return first
+	}
+	before, after := fresh.before.values(first.name, first.unit), fresh.after.values(first.name, first.unit)
+	second := c.limitFor(first.bench, first.name, first.unit).judge(before, after, fresh.want)
+	if second.state == unmeasured {
+		first.reason = joined(first.reason, "confirmation "+second.reason)
+		return first
+	}
+	second.bench, second.name, second.unit = first.bench, first.name, first.unit
+	second.confirmed = true
+	if second.label == look {
+		second.reason = joined("confirmed LOOK", "first runs: "+first.summary())
+	} else {
+		second.reason = joined("first runs read LOOK: "+first.summary(), second.reason)
+	}
+	second.stats = "fresh runs: " + second.stats
+	return second
 }
 
 func (l limit) judge(before, after []float64, want int) row {

@@ -140,7 +140,7 @@ func gains(rows []row) []row {
 	fast, unfit := map[bench]bool{}, map[bench]bool{}
 	for _, r := range rows {
 		fast[r.bench] = fast[r.bench] || r.state == faster
-		unfit[r.bench] = unfit[r.bench] || r.label != ok
+		unfit[r.bench] = unfit[r.bench] || r.label != ok || r.confirmed
 	}
 	return slices.DeleteFunc(slices.Clone(rows), func(r row) bool { return !fast[r.bench] || unfit[r.bench] })
 }
