@@ -4,7 +4,7 @@
  */
 
 import { Lock, Search } from "lucide-react"
-import { useEffect, useId, useState, type ReactNode } from "react"
+import { useId, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { DialogActions } from "@/components/kit/DialogActions"
@@ -27,13 +27,14 @@ interface ThemeMenuDialogProps {
   onShownChange: (themes: readonly Theme[], shown: boolean) => void
   onReplace: (next: ThemeVisibility) => void
   openRequested?: boolean
-  onOpenRequestHandled?: () => void
+  onRequestedClose?: () => void
 }
 
-export function ThemeMenuDialog({ trigger, catalog, currentThemeId, visibility, paletteOf, onShownChange, onReplace, openRequested = false, onOpenRequestHandled }: ThemeMenuDialogProps) {
+export function ThemeMenuDialog({ trigger, catalog, currentThemeId, visibility, paletteOf, onShownChange, onReplace, openRequested = false, onRequestedClose }: ThemeMenuDialogProps) {
   const { t } = useTranslation("settings")
   const baseId = useId()
-  const [open, setOpenState] = useState(false)
+  const [openState, setOpenState] = useState(false)
+  const open = openState || openRequested
   const [query, setQuery] = useState("")
   const [beforeReset, setBeforeReset] = useState<ThemeVisibility | null>(null)
   const searching = query.trim() !== ""
@@ -46,16 +47,12 @@ export function ThemeMenuDialog({ trigger, catalog, currentThemeId, visibility, 
     licensed: t("themes.groups.licensed"),
     custom: t("themes.groups.custom"),
   }
-  useEffect(() => {
-    if (!openRequested) return
-    setOpenState(true)
-    onOpenRequestHandled?.()
-  }, [openRequested, onOpenRequestHandled])
 
   const setOpen = (next: boolean) => {
     if (!next) {
       setQuery("")
       setBeforeReset(null)
+      if (openRequested) onRequestedClose?.()
     }
     setOpenState(next)
   }
