@@ -189,7 +189,7 @@ func TestMCPSearchTorrentsPagesTheRowsOfACategorySortedBySize(t *testing.T) {
 
 	first := structured[torrentSearchAnswer](t, callTool(t, session, "search_torrents",
 		`{"instance_id":1,"filter":{"categories":["tv"]},"sort":"size","order":"desc","limit":2}`))
-	require.Equal(t, []string{listHashTV2, listHashTV1}, rowHashes(first.Torrents))
+	require.Equal(t, standInsFor(t, session, listHashTV2, listHashTV1), rowHashes(first.Torrents))
 	require.True(t, first.HasMore)
 	require.Equal(t, listedTotals{Total: 3, Size: 900}, first.Matches)
 	require.Equal(t, "Show.Beta.S02", *first.Torrents[0].Name)
@@ -198,19 +198,19 @@ func TestMCPSearchTorrentsPagesTheRowsOfACategorySortedBySize(t *testing.T) {
 
 	second := structured[torrentSearchAnswer](t, callTool(t, session, "search_torrents",
 		`{"instance_id":1,"filter":{"categories":["tv"]},"sort":"size","order":"desc","limit":2,"page":2}`))
-	require.Equal(t, []string{listHashTV3}, rowHashes(second.Torrents))
+	require.Equal(t, standInsFor(t, session, listHashTV3), rowHashes(second.Torrents))
 	require.False(t, second.HasMore)
 
 	picked := structured[torrentSearchAnswer](t, callTool(t, session, "search_torrents",
 		`{"instance_id":1,"filter":{"trackers":["two.example.invalid"],"text":"film"},"fields":["tracker"]}`))
-	require.Equal(t, []string{listHashMovie}, rowHashes(picked.Torrents))
+	require.Equal(t, standInsFor(t, session, listHashMovie), rowHashes(picked.Torrents))
 	require.Nil(t, picked.Torrents[0].Name)
 	require.Equal(t, "https://two.example.invalid", *picked.Torrents[0].Tracker, "the tracker comes in Hidden form")
 	require.Equal(t, listedTotals{Total: 1, Size: 900}, picked.Matches)
 
 	limits := structured[torrentSearchAnswer](t, callTool(t, session, "search_torrents",
 		`{"instance_id":1,"filter":{"categories":["tv","movies"]},"sort":"size","order":"desc","limit":2,"fields":["seeding_time_limit"]}`))
-	require.Equal(t, []string{listHashMovie, listHashTV2}, rowHashes(limits.Torrents))
+	require.Equal(t, standInsFor(t, session, listHashMovie, listHashTV2), rowHashes(limits.Torrents))
 	require.Equal(t, int64(-2), *limits.Torrents[0].SeedingTimeLimit, "the global limit keeps its marker")
 	require.Equal(t, int64(86400), *limits.Torrents[1].SeedingTimeLimit, "a limit of one day comes in seconds")
 

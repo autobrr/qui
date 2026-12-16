@@ -97,24 +97,24 @@ var torrentSortFields = func() map[string]int {
 	return fields
 }()
 
-func torrentFieldOrder(rows []*qbt.Torrent, column string, desc bool, tie func(a, b int) int, partial bool) func(a, b int) int {
+func torrentFieldOrder(rows []*qbt.Torrent, column string, desc, hidesHash bool, tie func(a, b int) int, partial bool) func(a, b int) int {
 	if getter, ok := torrentInt64Getters[column]; ok {
 		if partial {
-			return directFieldOrder(rows, desc, tie, getter)
+			return directFieldOrder(rows, desc, hidesHash, tie, getter)
 		}
-		return fieldOrder(rows, desc, tie, func(i int) int64 { return getter(rows[i]) })
+		return fieldOrder(rows, desc, hidesHash, tie, func(i int) int64 { return getter(rows[i]) })
 	}
 	if getter, ok := torrentFloat64Getters[column]; ok {
 		if partial {
-			return directFieldOrder(rows, desc, tie, getter)
+			return directFieldOrder(rows, desc, hidesHash, tie, getter)
 		}
-		return fieldOrder(rows, desc, tie, func(i int) float64 { return getter(rows[i]) })
+		return fieldOrder(rows, desc, hidesHash, tie, func(i int) float64 { return getter(rows[i]) })
 	}
 	if getter, ok := torrentBoolGetters[column]; ok {
 		if partial {
-			return directBoolOrder(rows, desc, tie, getter)
+			return directBoolOrder(rows, desc, hidesHash, tie, getter)
 		}
-		return fieldOrder(rows, desc, tie, func(i int) int {
+		return fieldOrder(rows, desc, hidesHash, tie, func(i int) int {
 			if getter(rows[i]) {
 				return 1
 			}
@@ -123,40 +123,40 @@ func torrentFieldOrder(rows []*qbt.Torrent, column string, desc bool, tie func(a
 	}
 	if getter, ok := torrentStringGetters[column]; ok {
 		if partial {
-			return directFieldOrder(rows, desc, tie, getter)
+			return directFieldOrder(rows, desc, hidesHash, tie, getter)
 		}
-		return fieldOrder(rows, desc, tie, func(i int) string { return getter(rows[i]) })
+		return fieldOrder(rows, desc, hidesHash, tie, func(i int) string { return getter(rows[i]) })
 	}
 
 	index, ok := torrentSortFields[column]
 	if !ok {
 		if partial {
-			return directFieldOrder(rows, desc, tie, func(t *qbt.Torrent) string { return t.Name })
+			return directFieldOrder(rows, desc, hidesHash, tie, func(t *qbt.Torrent) string { return t.Name })
 		}
-		return fieldOrder(rows, desc, tie, func(i int) string { return rows[i].Name })
+		return fieldOrder(rows, desc, hidesHash, tie, func(i int) string { return rows[i].Name })
 	}
 	field := func(i int) reflect.Value { return reflect.ValueOf(rows[i]).Elem().Field(index) }
 	switch reflect.TypeFor[qbt.Torrent]().Field(index).Type.Kind() {
 	case reflect.String:
-		return fieldOrder(rows, desc, tie, func(i int) string { return field(i).String() })
+		return fieldOrder(rows, desc, hidesHash, tie, func(i int) string { return field(i).String() })
 	case reflect.Float64:
-		return fieldOrder(rows, desc, tie, func(i int) float64 { return field(i).Float() })
+		return fieldOrder(rows, desc, hidesHash, tie, func(i int) float64 { return field(i).Float() })
 	case reflect.Bool:
-		return fieldOrder(rows, desc, tie, func(i int) int {
+		return fieldOrder(rows, desc, hidesHash, tie, func(i int) int {
 			if field(i).Bool() {
 				return 1
 			}
 			return 0
 		})
 	default:
-		return fieldOrder(rows, desc, tie, func(i int) int64 { return field(i).Int() })
+		return fieldOrder(rows, desc, hidesHash, tie, func(i int) int64 { return field(i).Int() })
 	}
 }
 
-func directFieldOrder[K cmp.Ordered](rows []*qbt.Torrent, desc bool, tie func(a, b int) int, get func(*qbt.Torrent) K) func(a, b int) int {
+func directFieldOrder[K cmp.Ordered](rows []*qbt.Torrent, desc, hidesHash bool, tie func(a, b int) int, get func(*qbt.Torrent) K) func(a, b int) int {
 	return func(a, b int) int {
 		result := cmp.Compare(get(rows[a]), get(rows[b]))
-		if result == 0 {
+		if result == 0 && !hidesHash {
 			result = strings.Compare(rows[a].Hash, rows[b].Hash)
 		}
 		if result == 0 {
@@ -166,7 +166,7 @@ func directFieldOrder[K cmp.Ordered](rows []*qbt.Torrent, desc bool, tie func(a,
 	}
 }
 
-func directBoolOrder(rows []*qbt.Torrent, desc bool, tie func(a, b int) int, get func(*qbt.Torrent) bool) func(a, b int) int {
+func directBoolOrder(rows []*qbt.Torrent, desc, hidesHash bool, tie func(a, b int) int, get func(*qbt.Torrent) bool) func(a, b int) int {
 	return func(a, b int) int {
 		ba, bb := get(rows[a]), get(rows[b])
 		result := 0
@@ -177,7 +177,7 @@ func directBoolOrder(rows []*qbt.Torrent, desc bool, tie func(a, b int) int, get
 				result = -1
 			}
 		}
-		if result == 0 {
+		if result == 0 && !hidesHash {
 			result = strings.Compare(rows[a].Hash, rows[b].Hash)
 		}
 		if result == 0 {
@@ -187,14 +187,14 @@ func directBoolOrder(rows []*qbt.Torrent, desc bool, tie func(a, b int) int, get
 	}
 }
 
-func fieldOrder[K cmp.Ordered](rows []*qbt.Torrent, desc bool, tie func(a, b int) int, key func(int) K) func(a, b int) int {
+func fieldOrder[K cmp.Ordered](rows []*qbt.Torrent, desc, hidesHash bool, tie func(a, b int) int, key func(int) K) func(a, b int) int {
 	keys := make([]K, len(rows))
 	for i := range keys {
 		keys[i] = key(i)
 	}
 	return func(a, b int) int {
 		result := cmp.Compare(keys[a], keys[b])
-		if result == 0 {
+		if result == 0 && !hidesHash {
 			result = strings.Compare(rows[a].Hash, rows[b].Hash)
 		}
 		if result == 0 {

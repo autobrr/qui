@@ -166,7 +166,7 @@ func listTorrents(ctx context.Context, c toolCaller, instanceID int, filter torr
 }
 
 var searchTorrentsTool = namedTool{
-	name:       "search_torrents",
+	name:       searchTorrentsName,
 	operations: []string{routeListTorrents},
 	add: func(server *sdk.Server, c toolCaller) {
 		sdk.AddTool(server, &sdk.Tool{
@@ -194,7 +194,7 @@ var searchTorrentsTool = namedTool{
 }
 
 var summarizeTorrentsTool = namedTool{
-	name:       "summarize_torrents",
+	name:       summarizeTorrentsName,
 	operations: []string{routeListTorrents},
 	add: func(server *sdk.Server, c toolCaller) {
 		sdk.AddTool(server, &sdk.Tool{

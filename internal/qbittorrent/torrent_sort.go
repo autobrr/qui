@@ -14,27 +14,32 @@ import (
 )
 
 func (sm *SyncManager) sortTorrents(torrents []*qbt.Torrent, column string, desc bool, trackerHealthSupported bool, cachedHealth *TrackerHealthSnapshot) {
+	sm.sortTorrentsFor(torrents, column, desc, trackerHealthSupported, cachedHealth, false)
+}
+
+func (sm *SyncManager) sortTorrentsFor(torrents []*qbt.Torrent, column string, desc bool, trackerHealthSupported bool, cachedHealth *TrackerHealthSnapshot, hidesHash bool) {
 	health := func(i int) TrackerHealth {
 		if !trackerHealthSupported {
 			return ""
 		}
 		return cachedHealth.Health(torrents[i].Hash)
 	}
-	sortByIndex(torrents, sm.torrentOrder(torrents, health, column, desc, func(a, b int) int { return a - b }, false))
+	tie := tieFor(torrents, hidesHash, func(a, b int) int { return a - b })
+	sortByIndex(torrents, sm.torrentOrder(torrents, health, sortColumnFor(column, hidesHash), desc, hidesHash, tie, false))
 }
 
-func (sm *SyncManager) sortPageTorrents(torrents []*qbt.Torrent, column string, desc bool, trackerHealthSupported bool, cachedHealth *TrackerHealthSnapshot, copyGroups bool, limit, start, end int) []*qbt.Torrent {
+func (sm *SyncManager) sortPageTorrents(torrents []*qbt.Torrent, column string, desc bool, trackerHealthSupported bool, cachedHealth *TrackerHealthSnapshot, copyGroups, hidesHash bool, limit, start, end int) []*qbt.Torrent {
 	if !copyGroups && limit > 0 && end < len(torrents)/2 {
-		return sm.topKTorrents(torrents, column, desc, trackerHealthSupported, cachedHealth, start, end)
+		return sm.topKTorrents(torrents, column, desc, trackerHealthSupported, cachedHealth, hidesHash, start, end)
 	}
 	if copyGroups || start < end {
-		sm.sortTorrents(torrents, column, desc, trackerHealthSupported, cachedHealth)
+		sm.sortTorrentsFor(torrents, column, desc, trackerHealthSupported, cachedHealth, hidesHash)
 		return torrents[start:end]
 	}
 	return nil
 }
 
-func (sm *SyncManager) topKTorrents(torrents []*qbt.Torrent, column string, desc bool, trackerHealthSupported bool, cachedHealth *TrackerHealthSnapshot, start, end int) []*qbt.Torrent {
+func (sm *SyncManager) topKTorrents(torrents []*qbt.Torrent, column string, desc bool, trackerHealthSupported bool, cachedHealth *TrackerHealthSnapshot, hidesHash bool, start, end int) []*qbt.Torrent {
 	if start >= end {
 		return nil
 	}
@@ -44,7 +49,8 @@ func (sm *SyncManager) topKTorrents(torrents []*qbt.Torrent, column string, desc
 		}
 		return cachedHealth.Health(torrents[i].Hash)
 	}
-	compare := sm.torrentOrder(torrents, health, column, desc, func(a, b int) int { return a - b }, true)
+	tie := tieFor(torrents, hidesHash, func(a, b int) int { return a - b })
+	compare := sm.torrentOrder(torrents, health, sortColumnFor(column, hidesHash), desc, hidesHash, tie, true)
 	indices := topKIndices(len(torrents), end, compare)
 	out := make([]*qbt.Torrent, end-start)
 	for i, idx := range indices[start:end] {
@@ -91,10 +97,15 @@ func siftDownMax(heap []int, i int, compare func(a, b int) int) {
 }
 
 func (sm *SyncManager) sortCrossInstanceTorrents(torrents []CrossInstanceTorrentView, column string, desc bool) {
+	sm.sortCrossInstanceTorrentsFor(torrents, column, desc, false)
+}
+
+func (sm *SyncManager) sortCrossInstanceTorrentsFor(torrents []CrossInstanceTorrentView, column string, desc bool, hidesHash bool) {
 	rows := make([]*qbt.Torrent, len(torrents))
 	for i := range torrents {
 		rows[i] = torrents[i].Torrent
 	}
+	column = sortColumnFor(column, hidesHash)
 	var cachedByInstance map[int]*TrackerHealthSnapshot
 	health := func(i int) TrackerHealth {
 		id := torrents[i].InstanceID
@@ -114,26 +125,26 @@ func (sm *SyncManager) sortCrossInstanceTorrents(torrents []CrossInstanceTorrent
 			cmp.Compare(torrents[a].InstanceID, torrents[b].InstanceID),
 		)
 	}
-	tie := func(a, b int) int { return cmp.Or(compareInstance(a, b), a-b) }
+	tie := tieFor(rows, hidesHash, func(a, b int) int { return cmp.Or(compareInstance(a, b), a-b) })
 
 	if column != "instance" {
-		sortByIndex(torrents, sm.torrentOrder(rows, health, column, desc, tie, false))
+		sortByIndex(torrents, sm.torrentOrder(rows, health, column, desc, hidesHash, tie, false))
 		return
 	}
-	byName := sm.torrentOrder(rows, health, "name", false, tie, false)
+	byName := sm.torrentOrder(rows, health, "name", false, hidesHash, tie, false)
 	sortByIndex(torrents, func(a, b int) int {
 		return cmp.Or(flipIf(desc, compareInstance(a, b)), byName(a, b))
 	})
 }
 
-func (sm *SyncManager) torrentOrder(rows []*qbt.Torrent, health func(int) TrackerHealth, column string, desc bool, tie func(a, b int) int, partial bool) func(a, b int) int {
+func (sm *SyncManager) torrentOrder(rows []*qbt.Torrent, health func(int) TrackerHealth, column string, desc, hidesHash bool, tie func(a, b int) int, partial bool) func(a, b int) int {
 	switch column {
 	case "name":
-		return nameOrder(rows, desc, tie, partial)
+		return nameOrder(rows, desc, hidesHash, tie, partial)
 	case "state":
-		return stateOrder(rows, health, desc, tie, partial)
+		return stateOrder(rows, health, desc, hidesHash, tie, partial)
 	case "tracker":
-		return sm.trackerOrder(rows, desc, tie, partial)
+		return sm.trackerOrder(rows, desc, hidesHash, tie, partial)
 	case "priority":
 		return func(a, b int) int {
 			pa, pb := rows[a].Priority, rows[b].Priority
@@ -146,7 +157,7 @@ func (sm *SyncManager) torrentOrder(rows []*qbt.Torrent, health func(int) Tracke
 			case pa != pb:
 				return flipIf(desc, cmp.Compare(pb, pa))
 			}
-			return compareHashThenTie(rows, a, b, tie)
+			return compareHashThenTie(rows, a, b, hidesHash, tie)
 		}
 	case "eta":
 		const infinityETA int64 = 8640000
@@ -161,29 +172,29 @@ func (sm *SyncManager) torrentOrder(rows []*qbt.Torrent, health func(int) Tracke
 			case ea != eb:
 				return flipIf(desc, cmp.Compare(ea, eb))
 			}
-			return compareHashThenTie(rows, a, b, tie)
+			return compareHashThenTie(rows, a, b, hidesHash, tie)
 		}
 	case "last_activity":
-		return timestampOrder(rows, desc, tie, partial, func(t *qbt.Torrent) int64 { return t.LastActivity / 60 })
+		return timestampOrder(rows, desc, hidesHash, tie, partial, func(t *qbt.Torrent) int64 { return t.LastActivity / 60 })
 	case "added_on":
-		return timestampOrder(rows, desc, tie, partial, func(t *qbt.Torrent) int64 { return t.AddedOn })
+		return timestampOrder(rows, desc, hidesHash, tie, partial, func(t *qbt.Torrent) int64 { return t.AddedOn })
 	case "completion_on":
-		return timestampOrder(rows, desc, tie, partial, func(t *qbt.Torrent) int64 { return NormalizeCompletionTimestamp(t.CompletionOn) })
+		return timestampOrder(rows, desc, hidesHash, tie, partial, func(t *qbt.Torrent) int64 { return NormalizeCompletionTimestamp(t.CompletionOn) })
 	case "seen_complete":
-		return timestampOrder(rows, desc, tie, partial, func(t *qbt.Torrent) int64 { return NormalizeCompletionTimestamp(t.SeenComplete) })
+		return timestampOrder(rows, desc, hidesHash, tie, partial, func(t *qbt.Torrent) int64 { return NormalizeCompletionTimestamp(t.SeenComplete) })
 	}
 
-	return torrentFieldOrder(rows, column, desc, tie, partial)
+	return torrentFieldOrder(rows, column, desc, hidesHash, tie, partial)
 }
 
-func nameOrder(rows []*qbt.Torrent, desc bool, tie func(a, b int) int, partial bool) func(a, b int) int {
+func nameOrder(rows []*qbt.Torrent, desc, hidesHash bool, tie func(a, b int) int, partial bool) func(a, b int) int {
 	if partial {
 		return func(a, b int) int {
 			result := stringutils.CompareFold(rows[a].Name, rows[b].Name)
 			if result == 0 {
 				result = strings.Compare(rows[a].Name, rows[b].Name)
 			}
-			if result == 0 {
+			if result == 0 && !hidesHash {
 				result = strings.Compare(rows[a].Hash, rows[b].Hash)
 			}
 			if result == 0 {
@@ -215,7 +226,7 @@ func nameOrder(rows []*qbt.Torrent, desc bool, tie func(a, b int) int, partial b
 		if result == 0 {
 			result = strings.Compare(rows[a].Name, rows[b].Name)
 		}
-		if result == 0 {
+		if result == 0 && !hidesHash {
 			result = strings.Compare(rows[a].Hash, rows[b].Hash)
 		}
 		if result == 0 {
@@ -251,7 +262,10 @@ func flipIf(desc bool, result int) int {
 	return result
 }
 
-func compareHashThenTie(rows []*qbt.Torrent, a, b int, tie func(a, b int) int) int {
+func compareHashThenTie(rows []*qbt.Torrent, a, b int, hidesHash bool, tie func(a, b int) int) int {
+	if hidesHash {
+		return tie(a, b)
+	}
 	if result := strings.Compare(rows[a].Hash, rows[b].Hash); result != 0 {
 		return result
 	}
@@ -333,7 +347,7 @@ func stateSortKeyFor(t *qbt.Torrent, h TrackerHealth) stateSortKey {
 	}
 }
 
-func compareStateSortKeys(rows []*qbt.Torrent, ka, kb *stateSortKey, a, b int, desc bool, tie func(a, b int) int) int {
+func compareStateSortKeys(rows []*qbt.Torrent, ka, kb *stateSortKey, a, b int, desc, hidesHash bool, tie func(a, b int) int) int {
 	result := 0
 	switch {
 	case ka.trackerPriority != kb.trackerPriority:
@@ -348,17 +362,17 @@ func compareStateSortKeys(rows []*qbt.Torrent, ka, kb *stateSortKey, a, b int, d
 		result = stringutils.CompareFold(rows[a].Name, rows[b].Name)
 	}
 	if result == 0 {
-		return compareHashThenTie(rows, a, b, tie)
+		return compareHashThenTie(rows, a, b, hidesHash, tie)
 	}
 	return flipIf(desc, result)
 }
 
-func stateOrder(rows []*qbt.Torrent, health func(int) TrackerHealth, desc bool, tie func(a, b int) int, partial bool) func(a, b int) int {
+func stateOrder(rows []*qbt.Torrent, health func(int) TrackerHealth, desc, hidesHash bool, tie func(a, b int) int, partial bool) func(a, b int) int {
 	if partial {
 		return func(a, b int) int {
 			ka := stateSortKeyFor(rows[a], health(a))
 			kb := stateSortKeyFor(rows[b], health(b))
-			return compareStateSortKeys(rows, &ka, &kb, a, b, desc, tie)
+			return compareStateSortKeys(rows, &ka, &kb, a, b, desc, hidesHash, tie)
 		}
 	}
 
@@ -383,7 +397,7 @@ func stateOrder(rows []*qbt.Torrent, health func(int) TrackerHealth, desc bool, 
 			result = stringutils.CompareFold(rows[a].Name, rows[b].Name)
 		}
 		if result == 0 {
-			return compareHashThenTie(rows, a, b, tie)
+			return compareHashThenTie(rows, a, b, hidesHash, tie)
 		}
 		return flipIf(desc, result)
 	}
@@ -404,7 +418,7 @@ type trackerCandidateInfo struct {
 	displayName string
 }
 
-func (sm *SyncManager) trackerOrder(rows []*qbt.Torrent, desc bool, tie func(a, b int) int, partial bool) func(a, b int) int {
+func (sm *SyncManager) trackerOrder(rows []*qbt.Torrent, desc, hidesHash bool, tie func(a, b int) int, partial bool) func(a, b int) int {
 	displayNameMap := sm.getTrackerDisplayNameMap()
 	candidateCache := make(map[string]trackerCandidateInfo, 16)
 
@@ -412,7 +426,7 @@ func (sm *SyncManager) trackerOrder(rows []*qbt.Torrent, desc bool, tie func(a, 
 		return func(a, b int) int {
 			ka := sm.trackerSortKeyFor(rows[a], displayNameMap, candidateCache)
 			kb := sm.trackerSortKeyFor(rows[b], displayNameMap, candidateCache)
-			if result := compareTrackerSortKeys(&ka, &kb, desc); result != 0 {
+			if result := compareTrackerSortKeys(&ka, &kb, desc, hidesHash); result != 0 {
 				return result
 			}
 			return tie(a, b)
@@ -425,14 +439,14 @@ func (sm *SyncManager) trackerOrder(rows []*qbt.Torrent, desc bool, tie func(a, 
 	}
 
 	return func(a, b int) int {
-		if result := compareTrackerSortKeys(&keys[a], &keys[b], desc); result != 0 {
+		if result := compareTrackerSortKeys(&keys[a], &keys[b], desc, hidesHash); result != 0 {
 			return result
 		}
 		return tie(a, b)
 	}
 }
 
-func compareTrackerSortKeys(ka, kb *trackerSortKey, desc bool) int {
+func compareTrackerSortKeys(ka, kb *trackerSortKey, desc, hidesHash bool) int {
 	if ka.hasDomain != kb.hasDomain {
 		if ka.hasDomain {
 			return -1
@@ -444,11 +458,11 @@ func compareTrackerSortKeys(ka, kb *trackerSortKey, desc bool) int {
 	if result == 0 {
 		result = strings.Compare(ka.domain, kb.domain)
 	}
-	if result == 0 {
+	if result == 0 && !hidesHash {
 		result = strings.Compare(ka.normalized, kb.normalized)
-	}
-	if result == 0 {
-		result = strings.Compare(ka.hash, kb.hash)
+		if result == 0 {
+			result = strings.Compare(ka.hash, kb.hash)
+		}
 	}
 	if result == 0 {
 		return 0
@@ -511,7 +525,7 @@ func (sm *SyncManager) addTrackerCandidate(key *trackerSortKey, candidate string
 	key.displayName = info.displayName
 }
 
-func timestampOrder(rows []*qbt.Torrent, desc bool, tie func(a, b int) int, partial bool, timestamp func(*qbt.Torrent) int64) func(a, b int) int {
+func timestampOrder(rows []*qbt.Torrent, desc, hidesHash bool, tie func(a, b int) int, partial bool, timestamp func(*qbt.Torrent) int64) func(a, b int) int {
 	if partial {
 		return func(a, b int) int {
 			ta, tb := timestamp(rows[a]), timestamp(rows[b])
@@ -527,7 +541,7 @@ func timestampOrder(rows []*qbt.Torrent, desc bool, tie func(a, b int) int, part
 			if result := stringutils.CompareFold(rows[a].Name, rows[b].Name); result != 0 {
 				return result
 			}
-			return compareHashThenTie(rows, a, b, tie)
+			return compareHashThenTie(rows, a, b, hidesHash, tie)
 		}
 	}
 
@@ -550,7 +564,7 @@ func timestampOrder(rows []*qbt.Torrent, desc bool, tie func(a, b int) int, part
 		if result := stringutils.CompareFold(rows[a].Name, rows[b].Name); result != 0 {
 			return result
 		}
-		return compareHashThenTie(rows, a, b, tie)
+		return compareHashThenTie(rows, a, b, hidesHash, tie)
 	}
 }
 

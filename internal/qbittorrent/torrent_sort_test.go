@@ -86,13 +86,13 @@ func TestTopKTorrentsMatchesFullSort(t *testing.T) {
 
 	for _, column := range columns {
 		for _, desc := range []bool{false, true} {
-			full := torrentRefs(slices.Clone(base))
+			full := torrentRefs(base)
 			sm.sortTorrents(full, column, desc, true, health)
 
 			for _, w := range windows {
-				input := torrentRefs(slices.Clone(base))
+				input := torrentRefs(base)
 				origOrder := slices.Clone(input)
-				got := sm.topKTorrents(input, column, desc, true, health, w[0], w[1])
+				got := sm.topKTorrents(input, column, desc, true, health, false, w[0], w[1])
 				require.Equal(t, origOrder, input, "topKTorrents must not mutate input slice")
 
 				if w[0] >= w[1] {
@@ -102,8 +102,7 @@ func TestTopKTorrentsMatchesFullSort(t *testing.T) {
 				want := full[w[0]:w[1]]
 				require.Len(t, got, len(want), "%s desc=%t [%d:%d]", column, desc, w[0], w[1])
 				for i := range want {
-					require.Equal(t, want[i].Hash, got[i].Hash, "%s desc=%t [%d:%d] row %d", column, desc, w[0], w[1], i)
-					require.Equal(t, want[i].Name, got[i].Name, "%s desc=%t [%d:%d] row %d", column, desc, w[0], w[1], i)
+					require.Same(t, want[i], got[i], "%s desc=%t [%d:%d] row %d", column, desc, w[0], w[1], i)
 				}
 			}
 		}

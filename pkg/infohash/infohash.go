@@ -40,6 +40,21 @@ func Parse(s string) (Hash, error) {
 	return Hash{hex: s}, nil
 }
 
+func HoldsRun(text string) bool {
+	run := 0
+	for i := range len(text) {
+		switch c := text[i]; {
+		case '0' <= c && c <= '9', 'a' <= c && c <= 'f', 'A' <= c && c <= 'F':
+			if run++; run == v1Len {
+				return true
+			}
+		default:
+			run = 0
+		}
+	}
+	return false
+}
+
 func ParseAll(values []string) []Hash {
 	hashes := make([]Hash, len(values))
 	for i, value := range values {

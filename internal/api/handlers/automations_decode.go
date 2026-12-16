@@ -9,11 +9,13 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net/http"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/autobrr/qui/internal/api/middleware"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/automations"
 )
@@ -81,6 +83,20 @@ func decodeAutomationPayload(body io.Reader, owner models.RuleOwner, instance *m
 		}
 	}
 	return &payload, nil
+}
+
+func hiddenReadOf(r *http.Request, payload *AutomationPayload, stored *models.Automation) error {
+	if !middleware.HasNoAudience(r) {
+		return nil
+	}
+	conditions, sorting := payload.Conditions, payload.SortingConfig
+	if stored != nil && sameJSON(conditions, stored.Conditions) {
+		conditions = nil
+	}
+	if stored != nil && sameJSON(sorting, stored.SortingConfig) {
+		sorting = nil
+	}
+	return automations.HiddenReadError(conditions, sorting)
 }
 
 func differentConditions(conditions *models.ActionConditions) string {

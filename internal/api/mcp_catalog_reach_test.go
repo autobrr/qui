@@ -12,6 +12,7 @@ const (
 	reasonNoDescription     = "this route has no API description yet, do this in qui"
 	reasonCredential        = "this sets or tests an address that qui or qBittorrent calls with a stored credential, do this in qui"
 	reasonCredentialRemoval = "this removes a stored credential of qui, do this in qui"
+	reasonSendsHash         = "this sets an address that qBittorrent sends the info hash of a torrent to, do this in qui"
 	reasonProgram           = "this runs a program on the server, do this in qui"
 	reasonApplyRule         = "a rule that runs now can run a program on the server, do this in qui"
 	reasonSetsProgram       = "this can choose an External program that qui runs, do this in qui"
@@ -205,10 +206,10 @@ var reachLines = []reachLine{
 	general("POST /instances/{instanceID}/rss/rule-preview"),
 	general("POST /instances/{instanceID}/rss/rules/reprocess"),
 	general("POST /instances/{instanceID}/tags"),
-	general("POST /instances/{instanceID}/torrents/add-peers"),
+	offLimits("POST /instances/{instanceID}/torrents/add-peers", reasonSendsHash),
 	general("POST /instances/{instanceID}/torrents/ban-peers"),
 	general("POST /instances/{instanceID}/torrents/{hash}/disc-scans"),
-	general("POST /instances/{instanceID}/torrents/{hash}/trackers"),
+	offLimits("POST /instances/{instanceID}/torrents/{hash}/trackers", reasonSendsHash),
 	general("POST /themes/custom"),
 	general("PUT /client-settings"),
 	general("PUT /cross-seed/completion/{instanceID}"),

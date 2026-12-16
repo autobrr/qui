@@ -5,6 +5,7 @@ package transferhistory_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/autobrr/qui/internal/services/systemnotice"
 	"github.com/autobrr/qui/internal/services/transferhistory"
 	"github.com/autobrr/qui/internal/testutil/testdb"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 func named(t transferhistory.Torrent, name string) transferhistory.Torrent {
@@ -25,6 +27,21 @@ func named(t transferhistory.Torrent, name string) transferhistory.Torrent {
 func torrents(limit int) transferhistory.TransferQuery {
 	q := period(day10, day11, transferhistory.BucketTotal, transferhistory.GroupByTorrent)
 	q.Limit = limit
+	return q
+}
+
+var firstInHashOrder, firstInHiddenOrder = func() (string, string) {
+	hashes := strings.Split("abdefghijklmnopqrstuvwxyz", "")
+	for i, hash := range hashes[1:] {
+		if infohash.CompareHidden(hash, hashes[i]) < 0 {
+			return hashes[i], hash
+		}
+	}
+	return "", ""
+}()
+
+func withHiddenHashOrder(q transferhistory.TransferQuery) transferhistory.TransferQuery {
+	q.HidesHashOrder = true
 	return q
 }
 
@@ -130,6 +147,16 @@ func TestTheGroupingByTorrentPostgresIntegration(t *testing.T) {
 				expect(torrents(2),
 					torrentRow("a", day10, transferhistory.BucketTotal, 300, 0, 0, facts("Some.Show.S01E01.1080p.WEB-DL-GRP", new(int64(300)))),
 					torrentRow("b", day10, transferhistory.BucketTotal, 300, 0, 0, facts("Some.Show.S01E01.1080p.WEB-DL-GRP", new(int64(300)))),
+				),
+			},
+		},
+		{
+			name: "for a reader with no Audience, a limit picks among torrents with the same upload in an order that is not the hash order",
+			steps: []step{
+				reading(at(0), torrent(firstInHashOrder, 0, 0), torrent(firstInHiddenOrder, 0, 0), torrent("c", 0, 0)),
+				reading(at(5*time.Minute), torrent(firstInHashOrder, 300, 0), torrent(firstInHiddenOrder, 300, 0), torrent("c", 100, 0)),
+				expect(withHiddenHashOrder(torrents(1)),
+					torrentRow(firstInHiddenOrder, day10, transferhistory.BucketTotal, 300, 0, 0, facts("Some.Show.S01E01.1080p.WEB-DL-GRP", new(int64(300)))),
 				),
 			},
 		},

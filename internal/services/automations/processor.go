@@ -768,14 +768,10 @@ type parsedPathTemplate struct {
 	err  error
 }
 
-var pathTemplateFuncs = template.FuncMap{
-	"sanitize": pathutil.SanitizePathSegment,
-}
-
 func parsePathTemplate(path string) (*template.Template, error) {
 	return template.New("movePath").
 		Option("missingkey=error").
-		Funcs(pathTemplateFuncs).
+		Funcs(pathFunctions).
 		Parse(path)
 }
 
@@ -826,7 +822,7 @@ func renderExportSavePath(path string, torrent qbt.Torrent, state *torrentDesire
 		return "", false
 	}
 	data := torrentPathData(path, torrent, state, evalCtx)
-	data["CurrentSavePath"] = torrent.SavePath
+	data[currentSavePathVariable] = torrent.SavePath
 	return renderParsedPathTemplate(path, torrent.Hash, tmpl, data)
 }
 
@@ -1311,7 +1307,7 @@ func compareTorrents(t1, t2 qbt.Torrent, config *models.SortingConfig, sortValue
 		return t1.AddedOn < t2.AddedOn
 	}
 
-	return t1.Hash < t2.Hash
+	return evalCtx.compareHashes(t1.Hash, t2.Hash) < 0
 }
 
 func getNowUnix(evalCtx *EvalContext) int64 {

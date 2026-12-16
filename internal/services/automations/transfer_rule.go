@@ -127,7 +127,7 @@ func followsCurrentSavePath(path string, torrent qbt.Torrent, state *torrentDesi
 		return false
 	}
 	data := torrentPathData(path, torrent, state, evalCtx)
-	data["CurrentSavePath"] = torrent.SavePath + "-"
+	data[currentSavePathVariable] = torrent.SavePath + "-"
 	other, err := executeParsedPathTemplate(tmpl, data)
 	return err == nil && other != resolved
 }
