@@ -50,13 +50,50 @@ tail -n 50 ~/.apps/qui/logs/qui.log
   </TabItem>
   <TabItem value="hbd" label="HostingByDesign">
 
-On HostingByDesign App Slots, use their built-in installer over SSH:
+## HostingByDesign App Slots
+
+Connect to your slot over SSH and run this command.
 
 ```bash
 box install qui
 ```
 
-For plans without `box`, or if you already installed qui with the autobrr script:
+Open `https://<server>/<username>/qui/` in your browser. Replace `<server>` and `<username>` with your slot's server name and username.
+
+### Connect qBittorrent
+
+If both apps run on the same slot, find the slot's private address and each app's port over SSH.
+
+```bash
+cat ~/.install/subnet.lock ~/.install/.qbittorrent.lock ~/.install/.qui.lock
+```
+
+1. In qui, open **Add instance**. Set **URL** to `http://10.x.y.254:<WebUI port>`.
+2. Replace `10.x.y.254` with the address from `subnet.lock`. Use `PORT` from `.qbittorrent.lock` for the WebUI port. `TORRENT_PORT` is for BitTorrent traffic.
+3. Set **Authentication** to **None**. qBittorrent allows connections from your slot's private network without a login.
+
+The two containers share the host network, but qBittorrent's WebUI listens only on the `.254` address. It refuses connections to `localhost` and `127.0.0.1`. The hostname `qbittorrent.<username>` does not resolve either.
+
+If qui runs elsewhere, try `https://<server>/qbittorrent/` for **URL**. Under **Advanced connection options**, turn on **HTTP basic auth**. Enter your slot login in **Basic auth username** and **Basic auth password** for the nginx proxy.
+
+### Can't reach qui?
+
+1. Check the path. Opening the port without `/<username>/qui/` returns HTTP 404.
+2. Over SSH, run `cat ~/.install/.qui.lock`. Replace `<qui port>` with its `PORT` value and `<username>` with your slot username. HTTP 200 means qui is responding on the slot.
+
+   ```bash
+   curl -i http://$(cat ~/.install/subnet.lock):<qui port>/<username>/qui/health
+   ```
+
+3. If qui does not respond, run `box restart qui` and repeat the check. You can also use `box stop qui` and `box start qui`.
+
+Leave `host`, `port` and `baseUrl` in `~/.config/qui/config.toml` alone. The container's `QUI__HOST`, `QUI__PORT` and `QUI__BASE_URL` environment variables override them.
+
+`box install qui` runs qui in Docker. There is no `qui.service` or default `~/.config/qui/logs/` directory. Slot users cannot read the container logs.
+
+## autobrr script only
+
+If your plan has no `box` command, install qui over SSH with the autobrr script.
 
 ```bash
 wget -O installer.sh https://get.autobrr.com/qui/hostingbydesign && chmod +x installer.sh && ./installer.sh
