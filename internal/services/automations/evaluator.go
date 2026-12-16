@@ -608,32 +608,16 @@ func evaluateLeaf(cond *RuleCondition, torrent qbt.Torrent, ctx *EvalContext) bo
 		return compareBool(grouped, cond)
 
 	case FieldExistsOnOtherInstance:
-		exists := false
-		if ctx != nil && ctx.CrossInstanceHashSet != nil {
-			_, exists = ctx.CrossInstanceHashSet[torrent.Hash]
-		}
-		return compareBool(exists, cond)
+		return compareBool(evalContextHasHash(ctx, torrent.Hash, func(ctx *EvalContext) map[string]struct{} { return ctx.CrossInstanceHashSet }), cond)
 
 	case FieldSeedingOnOtherInstance:
-		seeding := false
-		if ctx != nil && ctx.CrossInstanceSeedingHashSet != nil {
-			_, seeding = ctx.CrossInstanceSeedingHashSet[torrent.Hash]
-		}
-		return compareBool(seeding, cond)
+		return compareBool(evalContextHasHash(ctx, torrent.Hash, func(ctx *EvalContext) map[string]struct{} { return ctx.CrossInstanceSeedingHashSet }), cond)
 
 	case FieldExistsOnSameInstance:
-		exists := false
-		if ctx != nil && ctx.SameInstanceCrossSeedHashSet != nil {
-			_, exists = ctx.SameInstanceCrossSeedHashSet[torrent.Hash]
-		}
-		return compareBool(exists, cond)
+		return compareBool(evalContextHasHash(ctx, torrent.Hash, func(ctx *EvalContext) map[string]struct{} { return ctx.SameInstanceCrossSeedHashSet }), cond)
 
 	case FieldSeedingOnSameInstance:
-		seeding := false
-		if ctx != nil && ctx.SameInstanceCrossSeedSeedingHashSet != nil {
-			_, seeding = ctx.SameInstanceCrossSeedSeedingHashSet[torrent.Hash]
-		}
-		return compareBool(seeding, cond)
+		return compareBool(evalContextHasHash(ctx, torrent.Hash, func(ctx *EvalContext) map[string]struct{} { return ctx.SameInstanceCrossSeedSeedingHashSet }), cond)
 
 	case FieldCrossSeedTags:
 		parts := make([]string, 0, 2)
@@ -653,6 +637,14 @@ func evaluateLeaf(cond *RuleCondition, torrent qbt.Torrent, ctx *EvalContext) bo
 		return compareString(status, cond)
 	}
 	return false
+}
+
+func evalContextHasHash(ctx *EvalContext, hash string, set func(*EvalContext) map[string]struct{}) bool {
+	if ctx == nil {
+		return false
+	}
+	_, ok := set(ctx)[hash]
+	return ok
 }
 
 func compareState(torrent qbt.Torrent, cond *RuleCondition, ctx *EvalContext) bool {
