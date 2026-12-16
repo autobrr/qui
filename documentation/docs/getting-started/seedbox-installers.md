@@ -52,44 +52,59 @@ tail -n 50 ~/.apps/qui/logs/qui.log
 
 ## HostingByDesign App Slots
 
-Connect to your slot over SSH and run this command.
+1. Log in to your slot over SSH and run this command.
 
-```bash
-box install qui
-```
+   ```bash
+   box install qui
+   ```
 
-Open `https://<server>/<username>/qui/` in your browser. Replace `<server>` and `<username>` with your slot's server name and username.
+2. Open `https://<server>/<username>/qui/` in your browser. Use your slot's server name and username.
 
 ### Connect qBittorrent
 
-If both apps run on the same slot, find the slot's private address and each app's port over SSH.
+If qui and qBittorrent run on the same slot, keep your SSH session open.
 
-```bash
-cat ~/.install/subnet.lock ~/.install/.qbittorrent.lock ~/.install/.qui.lock
-```
+1. Run this command to find the slot address and ports.
 
-1. In qui, open **Add instance**. Set **URL** to `http://10.x.y.254:<WebUI port>`.
-2. Replace `10.x.y.254` with the address from `subnet.lock`. Use `PORT` from `.qbittorrent.lock` for the WebUI port. `TORRENT_PORT` is for BitTorrent traffic.
-3. Set **Authentication** to **None**. qBittorrent allows connections from your slot's private network without a login.
+   ```bash
+   cat ~/.install/subnet.lock ~/.install/.qbittorrent.lock ~/.install/.qui.lock
+   ```
 
-The two containers share the host network, but qBittorrent's WebUI listens only on the `.254` address. It refuses connections to `localhost` and `127.0.0.1`. The hostname `qbittorrent.<username>` does not resolve either.
+2. Look for the address ending in `.254` and the first `PORT` line. Your output will look like this.
 
-If qui runs elsewhere, try `https://<server>/qbittorrent/` for **URL**. Under **Advanced connection options**, turn on **HTTP basic auth**. Enter your slot login in **Basic auth username** and **Basic auth password** for the nginx proxy.
+   ```text
+   10.x.y.254
+   PORT=<WebUI port>
+   TORRENT_PORT=<BitTorrent port>
+   PORT=<qui port>
+   ```
+
+3. Run this command to combine the address and qBittorrent's WebUI port into a URL. It skips `TORRENT_PORT`.
+
+   ```bash
+   echo "http://$(cat ~/.install/subnet.lock):$(grep '^PORT=' ~/.install/.qbittorrent.lock | cut -d= -f2)"
+   ```
+
+4. In qui, open **Add instance**. Paste the result (`http://10.x.y.254:<WebUI port>`) into **URL**.
+5. Set **Authentication** to **None**. qBittorrent accepts connections from your slot without a login.
+
+Both apps share the same network, but qBittorrent only answers on the `.254` address. Connections to `localhost` or `127.0.0.1` fail, and the slot cannot find `qbittorrent.<username>` by name.
+
+If qui runs elsewhere, try `https://<server>/qbittorrent/` in **URL**. Under **Advanced connection options**, turn on **HTTP basic auth**. Enter your slot username in **Basic auth username** and your slot password in **Basic auth password**.
 
 ### Can't reach qui?
 
-1. Check the path. Opening the port without `/<username>/qui/` returns HTTP 404.
-2. Over SSH, run `cat ~/.install/.qui.lock`. Replace `<qui port>` with its `PORT` value and `<username>` with your slot username. HTTP 200 means qui is responding on the slot.
+- **404 in the browser?** Open `https://<server>/<username>/qui/`. The port alone leaves out the required `/<username>/qui/` path.
+- **Page won't load?** Over SSH, run this check. It reads the port from `.qui.lock` and uses your SSH username. `HTTP 200` means qui is responding on the slot.
 
-   ```bash
-   curl -i http://$(cat ~/.install/subnet.lock):<qui port>/<username>/qui/health
-   ```
+  ```bash
+  curl -i "http://$(cat ~/.install/subnet.lock):$(grep '^PORT=' ~/.install/.qui.lock | cut -d= -f2)/$USER/qui/health"
+  ```
 
-3. If qui does not respond, run `box restart qui` and repeat the check. You can also use `box stop qui` and `box start qui`.
+- **No response?** Run `box restart qui` and repeat the check. To stop or start qui separately, use `box stop qui` or `box start qui`.
+- **Can't find `qui.service` or the logs?** `box` runs qui in Docker. There is no systemd service or default `~/.config/qui/logs/` folder. Slot users cannot read the container logs.
 
-Leave `host`, `port` and `baseUrl` in `~/.config/qui/config.toml` alone. The container's `QUI__HOST`, `QUI__PORT` and `QUI__BASE_URL` environment variables override them.
-
-`box install qui` runs qui in Docker. There is no `qui.service` or default `~/.config/qui/logs/` directory. Slot users cannot read the container logs.
+Leave `host`, `port` and `baseUrl` unchanged in `~/.config/qui/config.toml`. The container's `QUI__HOST`, `QUI__PORT` and `QUI__BASE_URL` settings override them.
 
 ## autobrr script only
 
