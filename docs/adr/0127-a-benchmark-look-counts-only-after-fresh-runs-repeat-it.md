@@ -13,7 +13,7 @@ The check `Benchmarks against the merge base` judges about 250 rows on a pull re
 
 Before a `LOOK` row counts, `benchcompare` now measures that sub-benchmark again with at least as many fresh runs as its first measurement (`-count`, or its `-runs` value), with the two sides in turns. It judges the fresh samples alone and never pools them with the first runs. A row stays `LOOK` only when the fresh runs read `LOOK` too. Otherwise it takes the fresh runs' label (`OK`, or `CAN'T TELL` if the fresh runs are too noisy for a long operation), and its note records that the first runs read `LOOK`. `report.md` and the drift reports show both results.
 
-Confirmation runs share the command's `-timeout` budget. If the time limit cuts confirmation short before the fresh runs finish, or if confirmation hits a build or per-run timeout error, the row stays `LOOK` so the check fails safe. The same confirmation runs in both the pull request check (`compare`) and the weekly drift job (`drift`), so chance `LOOK` rows do not open spurious `bench-drift` issues either.
+Confirmation runs share the command's `-timeout` budget. If the time limit cuts confirmation short before the fresh runs finish, or if confirmation hits a build or per-run timeout error, the row stays `LOOK` so the check fails safe. The same confirmation runs in both the pull request check (`compare`) and the weekly drift job (`drift`), so chance `LOOK` rows do not open spurious `bench-drift` issues either. Even when fresh runs clear a `LOOK`, `drift` still proposes no newer starting commit for that benchmark.
 
 ## Consequences
 

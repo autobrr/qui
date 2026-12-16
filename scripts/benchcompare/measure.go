@@ -65,18 +65,24 @@ func (m meter) measure(ctx context.Context, order []bench) []*result {
 
 func (m meter) confirmLooks(ctx context.Context, results []*result) {
 	for _, r := range results {
-		for _, row := range m.config.judge(r) {
-			if row.label != look || r.confirm[row.name] != nil {
+		for _, one := range m.config.judge(r) {
+			if one.label != look {
+				continue
+			}
+			if c := r.confirm[one.name]; c != nil {
+				if _, seen := c.first[one.unit]; !seen {
+					c.first[one.unit] = one
+				}
 				continue
 			}
 			fresh := &result{bench: r.bench, want: r.want}
 			if r.confirm == nil {
-				r.confirm = map[string]*result{}
+				r.confirm = map[string]*confirmation{}
 			}
-			r.confirm[row.name] = fresh
+			r.confirm[one.name] = &confirmation{fresh: fresh, first: map[string]row{one.unit: one}}
 			for fresh.extra < fresh.want && fresh.problem == "" && ctx.Err() == nil {
-				fmt.Fprintf(m.progress, "confirming %s.%s, run %d of %d\n", r.bench.dir, row.name, fresh.extra+1, fresh.want)
-				fresh.round(ctx, m.run, exactly(row.name), false)
+				fmt.Fprintf(m.progress, "confirming %s.%s, run %d of %d\n", r.bench.dir, one.name, fresh.extra+1, fresh.want)
+				fresh.round(ctx, m.run, exactly(one.name), false)
 			}
 		}
 	}
@@ -95,7 +101,7 @@ func (m meter) extraRounds(ctx context.Context, r *result) int {
 			fmt.Fprintf(m.progress, "%s.%s needs more runs: %s\n", r.bench.dir, row.name, row.reason)
 			target := r
 			if row.confirmed {
-				target = r.confirm[row.name]
+				target = r.confirm[row.name].fresh
 			}
 			target.round(ctx, m.run, exactly(row.name), false)
 		}

@@ -41,13 +41,18 @@ const (
 	noisy
 )
 
+type confirmation struct {
+	fresh *result
+	first map[string]row
+}
+
 type result struct {
 	bench         bench
 	want          int
 	rounds        int
 	extra         int
 	before, after samples
-	confirm       map[string]*result
+	confirm       map[string]*confirmation
 	problem       string
 	failure       string
 	failed        [2]int
@@ -77,13 +82,20 @@ func (c config) judge(r *result) []row {
 			if len(before)+len(after) == 0 {
 				continue
 			}
-			judged := c.limitFor(r.bench, name, unit).judge(before, after, r.want)
-			judged.bench, judged.name, judged.unit = r.bench, name, unit
-			if len(before) < r.rounds || len(after) < r.rounds {
-				judged.reason = cmp.Or(r.failure, judged.reason)
+			var first row
+			var confirmed bool
+			if conf := r.confirm[name]; conf != nil {
+				first, confirmed = conf.first[unit]
 			}
-			if judged.label == look {
-				judged = c.confirmRow(r, judged)
+			var judged row
+			if confirmed {
+				judged = c.confirmRow(r.confirm[name].fresh, first)
+			} else {
+				judged = c.limitFor(r.bench, name, unit).judge(before, after, r.want)
+				judged.bench, judged.name, judged.unit = r.bench, name, unit
+				if len(before) < r.rounds || len(after) < r.rounds {
+					judged.reason = cmp.Or(r.failure, judged.reason)
+				}
 			}
 			rows = append(rows, judged)
 		}
@@ -94,17 +106,13 @@ func (c config) judge(r *result) []row {
 	return rows
 }
 
-func (c config) confirmRow(r *result, first row) row {
-	fresh := r.confirm[first.name]
-	if fresh == nil {
-		return first
-	}
+func (c config) confirmRow(fresh *result, first row) row {
 	if err := cmp.Or(fresh.problem, fresh.failure); err != "" {
 		first.reason = joined(first.reason, "confirmation failed: "+err)
 		return first
 	}
 	before, after := fresh.before.values(first.name, first.unit), fresh.after.values(first.name, first.unit)
-	second := c.limitFor(r.bench, first.name, first.unit).judge(before, after, fresh.want)
+	second := c.limitFor(first.bench, first.name, first.unit).judge(before, after, fresh.want)
 	if second.state == unmeasured {
 		first.reason = joined(first.reason, "confirmation "+second.reason)
 		return first

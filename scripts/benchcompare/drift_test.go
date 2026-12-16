@@ -232,3 +232,30 @@ func TestDriftConfirmsLookBeforeOpeningAnIssue(t *testing.T) {
 	assert.Empty(t, report.issue)
 	assert.Contains(t, report.summary, "| OK | list.BenchmarkList | sec/op | 1.000ms | 1.000ms | +0 (+0.0%) | first runs read LOOK: 1.000ms to 1.500ms, +500.0µs (+50.0%)")
 }
+
+func TestDriftProposesNoNewerStartAfterClearedLook(t *testing.T) {
+	r := driftRepo(t)
+	start := r.commit("add the benchmarks")
+	r.edit("list/list.go")
+	calls := 0
+	report := driftOf(t, r, func(_ context.Context, commit string, one bench, pattern string) (samples, error) {
+		if one.dir != "list" {
+			return timesAt(nil)(t.Context(), commit, one, pattern)
+		}
+		calls++
+		gain, other := time.Second, time.Millisecond
+		if commit != start {
+			gain = time.Millisecond
+			if calls <= 20 {
+				other = 1500 * time.Microsecond
+			}
+		}
+		if pattern == exactly("BenchmarkList/other") {
+			return readSamples(fmt.Appendf(nil, "BenchmarkList/other 1 %d ns/op\n", other.Nanoseconds()), 1)
+		}
+		return readSamples(fmt.Appendf(nil, "BenchmarkList/gain 1 %d ns/op\nBenchmarkList/other 1 %d ns/op\n", gain.Nanoseconds(), other.Nanoseconds()), 1)
+	})
+	assert.Equal(t, 40, calls)
+	assert.Empty(t, report.issue)
+	assert.Contains(t, report.summary, "| OK | list.BenchmarkList/other | sec/op | 1.000ms | 1.000ms | +0 (+0.0%) | first runs read LOOK: 1.000ms to 1.500ms, +500.0µs (+50.0%)")
+}
