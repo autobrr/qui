@@ -230,6 +230,9 @@ describe("TorrentTableStatusBar", () => {
     expect(denseButton.getAttribute("aria-pressed")).toBe("true")
     expect(tableButton.getAttribute("aria-pressed")).toBe("false")
 
+    fireEvent.click(denseButton)
+    expect(props.onSelectViewMode).not.toHaveBeenCalled()
+
     fireEvent.click(tableButton)
     expect(props.onSelectViewMode).toHaveBeenCalledWith("normal")
 

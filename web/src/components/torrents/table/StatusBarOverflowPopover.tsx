@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { ViewMode } from "@/hooks/usePersistedCompactViewState"
+import { useClientSettingsSettled } from "@/lib/client-settings"
 import type { SpeedUnit } from "@/lib/speedUnits"
 import { cn } from "@/lib/utils"
 import {
@@ -91,6 +92,7 @@ export function StatusBarOverflowPopover({
 }: StatusBarOverflowPopoverProps) {
   const { t } = useTranslation("torrents")
   const [open, setOpen] = useState(false)
+  const settingsSettled = useClientSettingsSettled()
   const AltSpeedIcon = altSpeedEnabled ? Turtle : Rabbit
   const hasTelemetry = Boolean(
     isFloor || formattedFreeSpace || externalV4 || externalV6 || effectiveSelectionCount > 0
@@ -231,10 +233,13 @@ export function StatusBarOverflowPopover({
                     <button
                       key={mode}
                       type="button"
+                      disabled={!settingsSettled}
                       aria-pressed={active}
-                      onClick={() => onSelectViewMode(mode)}
+                      onClick={() => {
+                        if (!active) onSelectViewMode(mode)
+                      }}
                       className={cn(
-                        "rounded-md border px-2 py-1 text-center text-xs transition-colors",
+                        "rounded-md border px-2 py-1 text-center text-xs transition-colors disabled:pointer-events-none disabled:opacity-50",
                         active
                           ? "border-primary/50 bg-primary/10 font-medium text-foreground"
                           : "border-transparent text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground"

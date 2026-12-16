@@ -4,6 +4,7 @@
  */
 
 import { CopyGroupingNote } from "@/components/torrents/CopyGroupingNote"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import type { StreamStatus } from "@/hooks/torrent-table/useStreamStatus"
@@ -195,19 +196,21 @@ export function StatusBarLeftSummary({
         isWide || isMedium ? (
           <CopyGroupingNote className="flex shrink-0" dim />
         ) : (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span
-                tabIndex={0}
-                aria-label={t("copyGroups.grouping")}
-                className="inline-flex shrink-0 items-center opacity-70 rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              >
-                <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />
-                <span className="sr-only">{t("copyGroups.grouping")}</span>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>{t("copyGroups.grouping")}</TooltipContent>
-          </Tooltip>
+          <LoadingNote className="flex shrink-0">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span
+                  tabIndex={0}
+                  aria-label={t("copyGroups.grouping")}
+                  className="inline-flex shrink-0 items-center opacity-70 rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                >
+                  <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />
+                  <span className="sr-only">{t("copyGroups.grouping")}</span>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{t("copyGroups.grouping")}</TooltipContent>
+            </Tooltip>
+          </LoadingNote>
         )
       )}
     </div>
