@@ -91,9 +91,7 @@ func BenchmarkRunSessionDeletionSelection(b *testing.B) {
 			svc, instance, fileReads := benchRunService(b, 1000)
 			ctx := b.Context()
 			needs := NeedsFor(tc.rules)
-			fileReads.Store(0)
-			b.ReportAllocs()
-			for b.Loop() {
+			run := func() {
 				torrents, err := svc.syncManager.GetAllTorrentRefs(ctx, instance.ID)
 				if err != nil || len(torrents) != 3000 {
 					b.Fatalf("got %d torrents: %v", len(torrents), err)
@@ -109,6 +107,15 @@ func BenchmarkRunSessionDeletionSelection(b *testing.B) {
 				if got := len(selection.byHash); got < tc.minDelete || tc.minDelete == 0 && got != 0 {
 					b.Fatalf("selected %d torrents, want %d or more (0 means none)", got, tc.minDelete)
 				}
+			}
+			run()
+			owner, err := svc.syncManager.GetSyncOwner(ctx, instance.ID)
+			require.NoError(b, err)
+			require.NoError(b, owner.Sync(ctx))
+			fileReads.Store(0)
+			b.ReportAllocs()
+			for b.Loop() {
+				run()
 			}
 			b.ReportMetric(float64(fileReads.Load())/float64(b.N), "fileReads/op")
 		})
