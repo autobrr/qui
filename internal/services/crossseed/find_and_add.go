@@ -208,19 +208,7 @@ func (s *singleAdd) process(
 	}
 	check, refusal := s.adder.Check(ctx, receiverID, AddFacts{}, torrentHash, torrentHashV2)
 	if refusal != nil {
-		result.Status = refusal.Status
-		result.Message = refusal.Message
-		if candidate.route != nil && refusal.Message == existsInThisInstance {
-			result.Message = "Torrent already exists in Cross-seed instance " + receiverName
-		}
-		if refusal.Existing != nil {
-			result.MatchedTorrent = &MatchedTorrent{
-				Hash:     refusal.Existing.Hash,
-				Name:     refusal.Existing.Name,
-				Progress: refusal.Existing.Progress,
-				Size:     refusal.Existing.Size,
-			}
-		}
+		candidate.refuse(&result, *refusal)
 		return result
 	}
 
@@ -724,8 +712,7 @@ func (s *singleAdd) process(
 		AfterAdd:  afterAdd,
 	})
 	if added.Outcome == AddRefused {
-		result.Status = added.Status
-		result.Message = added.Message
+		candidate.refuse(&result, added)
 		return result
 	}
 

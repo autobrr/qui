@@ -12,6 +12,7 @@ import (
 
 	"github.com/autobrr/go-torrent/metainfo"
 
+	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/pathutil"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
@@ -307,14 +308,13 @@ func ParseTorrentBytes(data []byte) (*ParsedTorrent, error) {
 		}
 	}
 
+	v1, v2 := infohash.OfMetaInfo(mi, &info)
 	parsed := &ParsedTorrent{
 		Name:        name,
-		InfoHash:    mi.HashInfoBytes().HexString(),
+		InfoHash:    v1.String(),
+		InfoHashV2:  v2.String(),
 		PieceLength: info.PieceLength,
 		PieceCount:  info.NumPieces(),
-	}
-	if info.HasV2() {
-		parsed.InfoHashV2 = metainfo.HashV2Bytes(mi.InfoBytes).HexString()
 	}
 
 	var offset int64

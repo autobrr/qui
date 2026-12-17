@@ -1676,6 +1676,7 @@
       "addedOne": "Torrent byl úspěšně přidán",
       "addedMany": "{{count}} torrenty byly úspěšně přidány",
       "failedMany": "Nepodařilo se přidat {{count}} torrent(ů)",
+      "alreadyInQBittorrent": "Už je v qBittorrentu jako „{{name}}“",
       "partialSuccess": "Přidáno {{added}}, nepodařilo se přidat {{failed}}",
       "batchFailed": "Přidáno {{added}} z {{total}} torrentů",
       "batchFailedDescription": "Dávka {{batch}} z {{batches}} selhala: {{error}}. Zbytek zůstává v seznamu, takže je můžete přidat znovu.",

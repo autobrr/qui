@@ -38,7 +38,7 @@ func (m *mockMediaInfoPreferencesAdder) AddTorrent(context.Context, int, []byte,
 	return nil, nil
 }
 
-func (m *mockMediaInfoPreferencesAdder) AddTorrentFromURLs(context.Context, int, []string, map[string]string) (*qbt.TorrentAddResponse, error) {
+func (m *mockMediaInfoPreferencesAdder) AddTorrentFromURL(context.Context, int, string, map[string]string) (*qbt.TorrentAddResponse, error) {
 	return nil, nil
 }
 

@@ -2663,9 +2663,31 @@ paths:
                   description: Automatic torrent management
       responses:
         '201':
-          description: Torrent added successfully
+          description: At least one torrent was added. `failedFiles` and `failedURLs` list the torrents that failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddTorrentAnswer'
+        '400':
+          description: The instance ID, the form, or `indexer_id` is not valid, or the form has no torrent file and no URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '413':
           description: The form has more than 1000 parts. Send at most 1000 files and fields per request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: No torrent was added. `error` gives the last failure, and `failedFiles` and `failedURLs` list the torrents that failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddTorrentAnswer'
+        '503':
+          description: '`indexer_id` was sent, but no indexer service is available.'
           content:
             application/json:
               schema:
@@ -11274,6 +11296,63 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
 
   schemas:
+    AddTorrentAnswer:
+      type: object
+      required:
+        - added
+        - failed
+      properties:
+        error:
+          type: string
+          description: Sent only when no torrent was added.
+        message:
+          type: string
+          description: A summary of the add. Sent only when at least one torrent was added.
+        added:
+          type: integer
+        failed:
+          type: integer
+        failedURLs:
+          type: array
+          items:
+            type: object
+            required:
+              - url
+              - error
+            properties:
+              url:
+                type: string
+              error:
+                type: string
+              existing:
+                $ref: '#/components/schemas/AddTorrentExisting'
+        failedFiles:
+          type: array
+          items:
+            type: object
+            required:
+              - filename
+              - error
+            properties:
+              filename:
+                type: string
+              error:
+                type: string
+              existing:
+                $ref: '#/components/schemas/AddTorrentExisting'
+
+    AddTorrentExisting:
+      type: object
+      description: The torrent that qBittorrent already has. Sent only when qBittorrent refused the torrent because it has the same infohash.
+      required:
+        - hash
+        - name
+      properties:
+        hash:
+          type: string
+        name:
+          type: string
+
     ErrorResponse:
       type: object
       required:
