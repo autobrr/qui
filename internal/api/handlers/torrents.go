@@ -926,7 +926,6 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 
 var errURLNotTried = errors.New("request timed out before qui tried this URL")
 
-
 type BulkActionRequest struct {
 	Hashes                   []string                   `json:"hashes"`
 	Targets                  []BulkActionTarget         `json:"targets,omitempty"`
