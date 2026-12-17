@@ -95,6 +95,9 @@ func TestListRulesExprFilter(t *testing.T) {
 
 func referenceSearchMatches(t *qbt.Torrent, query string) bool {
 	search := parseTorrentSearch(query)
+	if len(search.excluded) > 0 && strings.EqualFold(t.Name, query) {
+		return true
+	}
 	if search.include == nil && len(search.excluded) == 0 {
 		return true
 	}
@@ -162,10 +165,12 @@ func TestSearchTorrentsASCIIFastPathMatchesReference(t *testing.T) {
 
 	torrents := []qbt.Torrent{
 		{Name: "Some.Release.Title.S01E02.2160p.WEB-DL-GRPA", Category: "movies/4k", Tags: "cross-seed, permaseed", Hash: "0123456789abcdef0123456789abcdef01234567"},
+		{Name: "!WEB-DL"},
 		{Name: "...Leading---And___Trailing...", Category: "WEB-DL", Tags: "tag_one, tag-two"},
 		{Name: "Abcdefghijkl", Category: "", Tags: ""},
 		{Name: "Nopqrstuvwxyz", Category: "tv", Tags: "sonarr"},
 		{Name: "Amélie", Category: "français", Tags: "été"},
+		{Name: "Φως"},
 		{Name: "Cafe\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301", Category: "café", Tags: "niño"},
 		{Name: "Some.Release.Amélie.2160p.WEB-DL.DDP5.1.HDR-GRPA", Category: "movies", Tags: "hd"},
 		{Name: "web-web-dl", Category: "foo\u00a0bar", Tags: "a.b"},
@@ -199,6 +204,7 @@ func TestSearchTorrentsASCIIFastPathMatchesReference(t *testing.T) {
 		"nqz",
 		"amelie",
 		"amélie",
+		"ΦΩΣ",
 		"cafe",
 		"zzzzz nothing here",
 		"01234567",

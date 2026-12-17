@@ -29,7 +29,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Expression filter**: A custom query expression in the sidebar that filters torrents using fields, operators, and logic beyond the fixed sidebar buckets. _Avoid_: raw filter, query string.
 - **Column filters**: Torrent conditions set through table column controls, such as a ratio below 1. _Avoid_: Column sorting.
 - **Torrent search**: A query entered in the torrent search box to select matching torrents. _Avoid_: Global filter.
-- **Excluded term**: A word in a Torrent search that starts with `-` or `!`. It hides each torrent whose name, category, or tag it matches. _Avoid_: Exclusion (a torrent unticked in Select all mode), negative search, NOT term.
+- **Excluded term**: A word in a Torrent search that starts with `-` or `!`. It hides matches on names, categories, and tags unless the full query matches the entire torrent name regardless of case. _Avoid_: Exclusion (a torrent unticked in Select all mode), negative search, NOT term.
 
 ## Torrent list
 
