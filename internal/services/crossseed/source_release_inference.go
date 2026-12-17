@@ -289,9 +289,30 @@ type fileSeriesTally struct {
 }
 
 func (s *sourceReader) inferTVSeriesEpisodeFromFiles(torrentRelease *rls.Release, files qbt.TorrentFiles) (series, episode int, isPack, ok bool) {
-	fileReleases, lowestSeasonlessEpisode := s.parseInferenceFileReleases(files)
+	fileReleases := make([]*rls.Release, 0, len(files))
+	lowestSeasonlessEpisode := 0
+	for _, file := range files {
+		if shouldIgnoreFile(file.Name, s.stringNormalizer) {
+			continue
+		}
+		fileRelease := s.matcher().parseFileRelease(file.Name)
+		if fileRelease.Series == 0 && isTVSeasonPack(fileRelease) {
+			if baseRelease := s.matcher().parseFileRelease(path.Base(file.Name)); absoluteEpisode(baseRelease) > 0 {
+				fileRelease = baseRelease
+			}
+		}
+		if ep := absoluteEpisode(fileRelease); ep > 0 && (lowestSeasonlessEpisode == 0 || ep < lowestSeasonlessEpisode) {
+			lowestSeasonlessEpisode = ep
+		}
+		fileReleases = append(fileReleases, fileRelease)
+	}
 	perSeason := lowestSeasonlessEpisode > 0 && seasonlessFilesPerSeason(torrentRelease, lowestSeasonlessEpisode)
-	tally := tallyFileSeries(fileReleases, torrentRelease, perSeason)
+
+	tally := fileSeriesTally{
+		bySeries:         make(map[int]*fileSeriesInfo),
+		absoluteEpisodes: make(map[int]struct{}),
+	}
+	tally.addFiles(fileReleases, torrentRelease, perSeason)
 
 	bestSeries, bestEpisodeCount, bestFileCount := tally.best()
 	if bestSeries == 0 {
@@ -314,55 +335,29 @@ func (s *sourceReader) inferTVSeriesEpisodeFromFiles(torrentRelease *rls.Release
 	return bestSeries, 0, false, true
 }
 
-func (s *sourceReader) parseInferenceFileReleases(files qbt.TorrentFiles) ([]*rls.Release, int) {
-	fileReleases := make([]*rls.Release, 0, len(files))
-	lowestSeasonlessEpisode := 0
-	for _, file := range files {
-		if shouldIgnoreFile(file.Name, s.stringNormalizer) {
-			continue
-		}
-		fileRelease := s.matcher().parseFileRelease(file.Name)
-		if fileRelease.Series == 0 && isTVSeasonPack(fileRelease) {
-			if baseRelease := s.matcher().parseFileRelease(path.Base(file.Name)); absoluteEpisode(baseRelease) > 0 {
-				fileRelease = baseRelease
-			}
-		}
-		if ep := absoluteEpisode(fileRelease); ep > 0 && (lowestSeasonlessEpisode == 0 || ep < lowestSeasonlessEpisode) {
-			lowestSeasonlessEpisode = ep
-		}
-		fileReleases = append(fileReleases, fileRelease)
-	}
-	return fileReleases, lowestSeasonlessEpisode
-}
-
-func tallyFileSeries(fileReleases []*rls.Release, torrentRelease *rls.Release, perSeason bool) fileSeriesTally {
-	tally := fileSeriesTally{
-		bySeries:         make(map[int]*fileSeriesInfo),
-		absoluteEpisodes: make(map[int]struct{}),
-	}
+func (t *fileSeriesTally) addFiles(fileReleases []*rls.Release, torrentRelease *rls.Release, perSeason bool) {
 	for _, fileRelease := range fileReleases {
 		if perSeason || absoluteEpisode(fileRelease) == 0 {
 			fileRelease = enrichReleaseFromTorrent(fileRelease, torrentRelease)
 		}
 		if fileRelease.Series <= 0 {
 			if fileRelease.Episode > 0 {
-				tally.seasonlessEpisodeFiles++
-				tally.absoluteEpisodes[fileRelease.Episode] = struct{}{}
+				t.seasonlessEpisodeFiles++
+				t.absoluteEpisodes[fileRelease.Episode] = struct{}{}
 			}
 			continue
 		}
 
-		info := tally.bySeries[fileRelease.Series]
+		info := t.bySeries[fileRelease.Series]
 		if info == nil {
 			info = &fileSeriesInfo{episodes: make(map[int]struct{})}
-			tally.bySeries[fileRelease.Series] = info
+			t.bySeries[fileRelease.Series] = info
 		}
 		info.filesSeen++
 		if fileRelease.Episode > 0 {
 			info.episodes[fileRelease.Episode] = struct{}{}
 		}
 	}
-	return tally
 }
 
 func (t fileSeriesTally) best() (bestSeries, bestEpisodeCount, bestFileCount int) {
