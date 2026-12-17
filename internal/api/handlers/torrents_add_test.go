@@ -721,6 +721,7 @@ func TestAddTorrentHandler_FailedFile_NamesTheUploadedFile(t *testing.T) {
 	handler.AddTorrent(w, req)
 
 	assert.Equal(t, http.StatusCreated, w.Code)
+	assert.Contains(t, w.Body.String(), `"added":2`)
 	assert.Contains(t, w.Body.String(), `"failedFiles":[{"filename":"Example.Show.S01E02.torrent","error":"torrent file is not valid"}]`)
 }
 
