@@ -104,6 +104,17 @@ func TestDeriveSourceReleaseForSearch(t *testing.T) {
 			expectedEpisode: 0,
 		},
 		{
+			name:   "episode one with and without a season is a single episode",
+			source: "Copper.Sky.S02.1080p.WEB-DL.x264-ORBIT",
+			files: qbt.TorrentFiles{
+				{Name: "Copper.Sky.S02E01.mkv", Size: 1},
+				{Name: "Copper Sky - 01.mkv", Size: 1},
+			},
+			expectedType:    rls.Episode,
+			expectedSeries:  2,
+			expectedEpisode: 1,
+		},
+		{
 			name:   "season pack with seasoned and absolute files",
 			source: "Some.Show.S02.1080p.WEB-DL.x264-GROUP",
 			files: qbt.TorrentFiles{
