@@ -51,8 +51,11 @@ func newPostgres(dsn string, opts OpenOptions) (*DB, error) {
 		connMaxLifetime = 5 * time.Minute
 	}
 
-	writerConn.SetMaxOpenConns(maxOpenConns)
-	writerConn.SetMaxIdleConns(maxIdleConns)
+	writerOpenConns, readerOpenConns := splitPostgresConns(maxOpenConns)
+	writerIdleConns, readerIdleConns := splitPostgresConns(maxIdleConns)
+
+	writerConn.SetMaxOpenConns(writerOpenConns)
+	writerConn.SetMaxIdleConns(writerIdleConns)
 	writerConn.SetConnMaxLifetime(connMaxLifetime)
 
 	ctx, cancel := context.WithTimeout(context.Background(), connectionSetupTimeout)
@@ -63,8 +66,8 @@ func newPostgres(dsn string, opts OpenOptions) (*DB, error) {
 	}
 
 	readerPool := openPostgresDB(connConfig)
-	readerPool.SetMaxOpenConns(maxOpenConns)
-	readerPool.SetMaxIdleConns(maxIdleConns)
+	readerPool.SetMaxOpenConns(readerOpenConns)
+	readerPool.SetMaxIdleConns(readerIdleConns)
 	readerPool.SetConnMaxLifetime(connMaxLifetime)
 	if err := readerPool.PingContext(ctx); err != nil {
 		_ = writerConn.Close()
@@ -94,6 +97,11 @@ func newPostgres(dsn string, opts OpenOptions) (*DB, error) {
 	go db.stringPoolCleanupLoop(cleanupCtx)
 
 	return db, nil
+}
+
+func splitPostgresConns(total int) (writer, reader int) {
+	writer = max(1, total/4)
+	return writer, max(1, total-writer)
 }
 
 func postgresConnConfig(dsn string) (*pgx.ConnConfig, error) {

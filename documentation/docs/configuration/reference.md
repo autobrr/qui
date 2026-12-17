@@ -66,8 +66,8 @@ qui watches `config.toml` for changes. qui applies some settings immediately, fo
 | `databaseName` | `QUI__DATABASE_NAME` | string | `qui` | If you do not use `databaseDsn`, this sets the Postgres database name. |
 | `databaseSSLMode` | `QUI__DATABASE_SSL_MODE` | string | `disable` | Common values: `disable`, `require`, `verify-ca`, `verify-full`. |
 | `databaseConnectTimeout` | `QUI__DATABASE_CONNECT_TIMEOUT` | int | `10` | Postgres connect timeout in seconds. |
-| `databaseMaxOpenConns` | `QUI__DATABASE_MAX_OPEN_CONNS` | int | `25` | Postgres pool max open connections. |
-| `databaseMaxIdleConns` | `QUI__DATABASE_MAX_IDLE_CONNS` | int | `5` | Postgres pool max idle connections. |
+| `databaseMaxOpenConns` | `QUI__DATABASE_MAX_OPEN_CONNS` | int | `25` | The most Postgres connections that qui opens in total. qui gives a quarter of them, at least 1, to writes and the rest to reads. Set at least `2`: with `1`, qui still opens one connection for writes and one for reads. |
+| `databaseMaxIdleConns` | `QUI__DATABASE_MAX_IDLE_CONNS` | int | `5` | The most idle Postgres connections that qui keeps open in total. qui splits them between writes and reads like `databaseMaxOpenConns`. |
 | `databaseConnMaxLifetime` | `QUI__DATABASE_CONN_MAX_LIFETIME` | int | `300` | Postgres connection max lifetime in seconds. |
 | `qbittorrentTimeout` | `QUI__QBITTORRENT_TIMEOUT` | int | `60` | HTTP timeout in seconds for requests qui makes to qBittorrent instances (sync, health checks). If you run large or slow instances, raise this value. Restart required. |
 | `checkForUpdates` | `QUI__CHECK_FOR_UPDATES` | bool | `true` | Controls update checks and UI indicators. qui applies changes on config reload. If you set it with the environment variable, restart qui. |
