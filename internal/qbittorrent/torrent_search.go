@@ -41,7 +41,8 @@ func searchTorrentsFor(torrents []*qbt.Torrent, query string, hidesHash bool) []
 	var matched []int
 	for i, torrent := range torrents {
 		row := searchRow{torrent: torrent, normalizedCache: &normalizedCache}
-		if search.matches(&row) {
+		exactName := len(search.excluded) > 0 && strings.EqualFold(torrent.Name, query)
+		if exactName || search.matches(&row) {
 			matched = append(matched, i)
 		}
 	}
