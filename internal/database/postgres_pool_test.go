@@ -4,32 +4,18 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/dbinterface"
 )
 
-func TestSplitPostgresConnsKeepsTotal(t *testing.T) {
-	t.Parallel()
-
-	for total := 2; total <= 200; total++ {
-		writer, reader := splitPostgresConns(total)
-		require.Equal(t, total, writer+reader, "total %d", total)
-		require.Positive(t, writer, "total %d", total)
-		require.Positive(t, reader, "total %d", total)
-		require.LessOrEqual(t, writer, reader, "total %d", total)
-	}
-
-	writer, reader := splitPostgresConns(25)
-	require.Equal(t, []int{6, 19}, []int{writer, reader})
-
-	writer, reader = splitPostgresConns(1)
-	require.Equal(t, []int{1, 1}, []int{writer, reader})
-}
-
-func TestPoolLimitsStayWithinMaxOpenConnsPostgresIntegration(t *testing.T) {
+func TestConnectionsStayWithinMaxOpenConnsPostgresIntegration(t *testing.T) {
 	t.Parallel()
 
 	const (
@@ -51,34 +37,39 @@ func TestPoolLimitsStayWithinMaxOpenConnsPostgresIntegration(t *testing.T) {
 		require.NoError(t, db.Close())
 	})
 
-	pools := []*sql.DB{db.writerConn, db.readerPool}
+	pools := map[*sql.DB]struct{}{db.writerConn: {}, db.readerPool: {}}
 	openLimit := 0
-	for _, pool := range pools {
+	for pool := range pools {
 		openLimit += pool.Stats().MaxOpenConnections
 	}
 	require.Equal(t, maxOpenConns, openLimit)
 
-	var held []*sql.Conn
-	for _, pool := range pools {
-		for range pool.Stats().MaxOpenConnections {
-			conn, err := pool.Conn(ctx)
-			require.NoError(t, err)
-			held = append(held, conn)
-		}
+	var held []dbinterface.TxQuerier
+	for i := range maxOpenConns {
+		tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: i%2 == 0})
+		require.NoError(t, err)
+		held = append(held, tx)
+	}
+
+	for _, readOnly := range []bool{false, true} {
+		waitCtx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+		_, err := db.BeginTx(waitCtx, &sql.TxOptions{ReadOnly: readOnly})
+		cancel()
+		require.ErrorIs(t, err, context.DeadlineExceeded, "read only %v", readOnly)
 	}
 
 	var serverConns int
 	require.NoError(t, held[0].QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM pg_stat_activity WHERE application_name = $1", appName,
+		"SELECT COUNT(*) FROM pg_stat_activity WHERE application_name = ?", appName,
 	).Scan(&serverConns))
 	require.Equal(t, maxOpenConns, serverConns)
 
-	for _, conn := range held {
-		require.NoError(t, conn.Close())
+	for _, tx := range held {
+		require.NoError(t, tx.Rollback())
 	}
 
 	idle := 0
-	for _, pool := range pools {
+	for pool := range pools {
 		idle += pool.Stats().Idle
 	}
 	require.Equal(t, maxIdleConns, idle)
