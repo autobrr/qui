@@ -855,9 +855,6 @@
   "src/components/themes/ThemeSelector.tsx": {
     "qui/button-icon-size": {
       "count": 3
-    },
-    "qui/no-direct-effect": {
-      "count": 1
     }
   },
   "src/components/torrents/AddTorrentDialog.tsx": {
