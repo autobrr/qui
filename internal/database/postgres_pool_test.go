@@ -44,7 +44,7 @@ func TestConnectionsStayWithinMaxOpenConnsPostgresIntegration(t *testing.T) {
 	}
 	require.Equal(t, maxOpenConns, openLimit)
 
-	var held []dbinterface.TxQuerier
+	held := make([]dbinterface.TxQuerier, 0, maxOpenConns)
 	for i := range maxOpenConns {
 		tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: i%2 == 0})
 		require.NoError(t, err)
