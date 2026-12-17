@@ -455,7 +455,9 @@ func (s *singleAdd) processLinkMode(
 	if added.Outcome == AddRefused {
 		rollback()
 		if added.Status == runresult.Exists {
-			return failure(added.Status, added.Message)
+			result := candidate.newResult(added.Status, added.Message)
+			candidate.refuse(&result, added)
+			return linkModeResult{Used: true, Result: result}
 		}
 		log.Error().
 			Str("reason", added.Message).

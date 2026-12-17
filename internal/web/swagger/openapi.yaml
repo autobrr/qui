@@ -2681,7 +2681,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
-          description: No torrent was added. `error` gives the last failure, and `failedFiles` and `failedURLs` give the failure of each torrent.
+          description: No torrent was added. `error` gives the last failure, and `failedFiles` and `failedURLs` list the torrents that failed.
           content:
             application/json:
               schema:
