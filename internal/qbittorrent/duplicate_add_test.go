@@ -47,6 +47,7 @@ func TestARefusedAddNamesTheTorrentAlreadyInQBittorrent(t *testing.T) {
 		name     string
 		webAPI   string
 		listed   qbtstub.Torrent
+		late     bool
 		unlist   bool
 		reject   int
 		drop     bool
@@ -84,6 +85,14 @@ func TestARefusedAddNamesTheTorrentAlreadyInQBittorrent(t *testing.T) {
 			wantName: existingName,
 		},
 		{
+			name:     "file that another client added after the last sync of qui",
+			webAPI:   "2.15.1",
+			listed:   qbtstub.Torrent{Hash: hash, Name: existingName},
+			late:     true,
+			add:      addFile(file),
+			wantName: existingName,
+		},
+		{
 			name:    "refused file that no listed torrent matches",
 			webAPI:  "2.15.1",
 			listed:  qbtstub.Torrent{Hash: strings.Repeat("e", 40), Name: existingName},
@@ -105,12 +114,17 @@ func TestARefusedAddNamesTheTorrentAlreadyInQBittorrent(t *testing.T) {
 			t.Parallel()
 			stub := qbtstub.New(t, t.TempDir())
 			stub.WebAPIVersion = tt.webAPI
-			stub.Add(tt.listed)
+			if !tt.late {
+				stub.Add(tt.listed)
+			}
 			client, err := NewClientWithTimeout(1, stub.URL, "", "", "", nil, nil, false, time.Second, time.Second)
 			require.NoError(t, err)
 			t.Cleanup(client.optimisticUpdates.Close)
 			require.NoError(t, client.SyncOwner().Sync(t.Context()))
 			sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
+			if tt.late {
+				stub.Add(tt.listed)
+			}
 			if tt.unlist {
 				stub.DeleteElsewhereKeepFiles(tt.listed.Hash)
 			}

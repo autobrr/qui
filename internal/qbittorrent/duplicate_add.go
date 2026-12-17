@@ -35,6 +35,11 @@ func (sm *SyncManager) nameDuplicate(ctx context.Context, instanceID int, err er
 		return err
 	}
 	existing, found, lookupErr := sm.HasTorrentByAnyHash(ctx, instanceID, hashes)
+	if lookupErr == nil && !found {
+		if _, syncErr := sm.syncFresh(ctx, instanceID); syncErr == nil {
+			existing, found, lookupErr = sm.HasTorrentByAnyHash(ctx, instanceID, hashes)
+		}
+	}
 	if lookupErr != nil || !found {
 		return err
 	}
