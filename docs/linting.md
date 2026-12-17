@@ -43,6 +43,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 |---|---|
 | No code comments | `make lint-ratchet`, ESLint `qui/no-comments` |
 | No real `time.Sleep` in a Go test | `make lint-ratchet` (`testsleep`) |
+| A torrent hash in a test fixture is 40 or 64 hex characters | `make lint-ratchet` (`testhash`), ESLint `qui/fixture-hash`. A hash that a helper builds or a map with another name holds: the reviewer rule |
 | A struct, not `map[string]any` | `make lint-ratchet` (`mapany`) |
 | Read the link count and file identity of a local path through the local fsops backend (`internal/fsops/local/identity_*.go`) | forbidigo (`Stat_t`/`Statx_t` `Nlink`, `Ino`), `TestIdentity_HardlinkedFileReadsTwoLinksOnEveryRead`, `TestGetHardlinkIndex_FailedIdentityReadLeavesNoScope` |
 | A torrent hash is an `infohash.Hash`, parsed where it enters qui. Look a torrent up through `qbittorrent.HashIndex`, and fold no hash case inline | forbidigo (`SyncSnapshot.Torrent`), `make lint-ratchet` (`hashcase`), the `infohash` tests |
@@ -83,6 +84,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | File-specific ESLint overrides inherit the shared import, property, and syntax bans. `withModalGuard` in `web/scripts/modal-guard.mjs` puts the modal exemption after each block, so a later block cannot undo it | `web/scripts/eslint-config.test.mjs` |
 | Each ADR in `docs/adr/` has a number of its own | `TestNoTwoADRsShareANumber` |
 | No code that nothing uses: a frontend file, export, exported type, or dependency, or a Go function that no `main` package or test reaches on Linux and Windows (ADR 0119) | `pnpm check:unused` (`knip`), `make lint-deadcode` |
+| A test checks a result: not only that a mock got a call, not static markup, and not a repeated type or constant | judgment: `docs/standards/tests.md` and the reviewers. Lint cannot tell a mock at the boundary, where the call is the result, from a spy that proves nothing |
 | No private tracker links or release names in public text, new UI copies an existing page | judgment: the root `AGENTS.md` and `web/AGENTS.md` |
 
 ## Test Helpers
@@ -101,13 +103,13 @@ To prove that a new forbidigo or depguard rule fires, add a temporary violation 
 
 ## Ratchet
 
-The linters in `scripts/ratchet/golangci.yml` are rules that existing code does not pass yet. `scripts/ratchet/allowlist.json` records the number of problems in each file that broke a rule when the rule was added. `go run ./scripts/ratchet` applies them, together with the counters of its own (`offlog`, `mapany`, `hashset`, `hashcase`, `testsleep`, `sitepick`, `testhook`), the held ESLint suppressions, the file size limit, and the comment ban. Each failure message says what to change. The total of a linter never grows past its total on the base branch.
+The linters in `scripts/ratchet/golangci.yml` are rules that existing code does not pass yet. `scripts/ratchet/allowlist.json` records the number of problems in each file that broke a rule when the rule was added. `go run ./scripts/ratchet` applies them, together with the counters of its own (`offlog`, `mapany`, `hashset`, `hashcase`, `testsleep`, `testhash`, `sitepick`, `testhook`), the held ESLint suppressions, the file size limit, and the comment ban. Each failure message says what to change. The total of a linter never grows past its total on the base branch.
 
 - The linters in the ratchet, except `gocognit`, accept `//nolint:<linter> // reason` when the code is correct on purpose.
 - To get the count for a new or split file, run `go run ./scripts/ratchet` before you edit `allowlist.json`. Each "reports N problems, the allowlist allows M" line names the file, the linter, and N.
 - If you move code that has ratchet problems into another file, or rename such a file, move its count to the entry of the new path in the same change. The total check fails only when the total of a linter grows, and its message names each entry that grew. ADR 0077 has the reason.
 
-Each day, `.github/workflows/ratchet.yml` fixes up to 5 problems in one file of `allowlist.json` and opens a pull request with the `ratchet` label. ADR 0020 describes it. It does not take the `offlog`, `mapany`, `testsleep`, `hashset`, or `testhook` entries, and it opens no pull request while one with its label is open. The held effects of the frontend go down outside CI. See "Held Effects" below.
+Each day, `.github/workflows/ratchet.yml` fixes up to 5 problems in one file of `allowlist.json` and opens a pull request with the `ratchet` label. ADR 0020 describes it. It does not take the `offlog`, `mapany`, `testsleep`, `testhash`, `hashset`, or `testhook` entries, and it opens no pull request while one with its label is open. The held effects of the frontend go down outside CI. See "Held Effects" below.
 
 ### Lines About an Off Feature
 
@@ -128,6 +130,19 @@ The `testsleep` key of `allowlist.json` holds the sleeps from before the rule. L
 
 The counter reads one file at a time. It counts a sleep in a function that runs in a bubble but does not call `synctest.Wait`, for example a body that a helper passes to `synctest.Test`. Call `synctest.Wait` after the sleep. It returns once every other goroutine of the bubble has ended or is blocked, for example on a channel or on a timer that has not fired yet. A goroutine can block before its work is done, so a test that checks the result of that work also waits for the result on a channel. The counter does not see a sleep in a file that is not a `_test.go` file.
 
+### Fixture Hashes
+
+`docs/standards/tests.md` asks for 40 or 64 hex characters in each fixture hash. The `testhash` key of `allowlist.json` holds the hashes from before the check. Like `testsleep`, it is not a golangci-lint linter: `scripts/ratchet/testhash.go` reads each tracked `_test.go` file and counts each string literal that `infohash.Parse` rejects in one of these places. It has no `nolint` marker.
+
+- The value of a key, a variable, or a field whose name ends in `hash` or `hashes`, in any letter case, also before `V1` or `V2`: `Hash: "h1"`, `req.TargetHashes = []string{"e01", "full"}`, `"infohash_v2": "zz"`. In a list, each string counts.
+- A key of a map literal under a name that ends in `ByHash` or starts with `HashTo`: `HashToDomains: map[string]...{"h1": ...}`.
+
+An empty string and a string with a space in it do not count. A name for another kind of hash, such as `KeyHash` or `titleHash`, does not count: `otherHashWords` in `testhash.go` lists the words. A test of a string that is no hash gives the string a name that says so, such as `notHex`, and passes the name.
+
+The counter reads only the syntax tree. It does not see a hash that code builds, as `"hash" + strconv.Itoa(i)`, an argument of a helper, or a map under any other name. A reviewer still reads those.
+
+In the frontend tests and `web/src/test`, the ESLint rule `qui/fixture-hash` reports the same strings as the value of a property or a `const` with such a name, and a template literal with a part that is not hex, such as `` `hash-${index}` ``. The `hash` of an address does not count: a string that starts with `#`, or a `hash` beside a `pathname` or an `href`. "Suppressed ESLint Rules" below describes its held counts.
+
 ### Test-Only Hooks
 
 The `testhook` key of `allowlist.json` holds the hooks from before the rule. Like `mapany`, it is not a golangci-lint linter: `scripts/ratchet/testhook.go` reads the non-test files of each package directory and counts each `== nil` or `!= nil` on a struct field of function type that no non-test code sets. It also counts the check on a local that holds a copy of such a field, as in `run := s.hook; if run == nil` or `if run := s.hook; run != nil`. It has no `nolint` marker.
@@ -145,6 +160,7 @@ The `testhook` key of `allowlist.json` holds the hooks from before the rule. Lik
 - `qui/button-icon-size` reports an SVG or icon inside `Button` that uses `h-*`/`w-*` without `size-*`, which `Button`'s `[&_svg:not([class*='size-'])]:size-4` silently overrides.
 - `qui/disable-reason` reports an `eslint-disable` comment that gives no reason. See "Exceptions" below.
 - `qui/entry-files` reports an import into a subfolder of a feature folder, such as `components/instances/marks`, from a file outside that feature. The files at the root of a feature folder are its entry files, and the tests are outside the rule. ADR 0081 has the reason.
+- `qui/fixture-hash` reports a torrent hash in a frontend test or in `web/src/test` that is not 40 or 64 hex characters. See "Fixture Hashes" above.
 - `qui/incognito-screen` reports a value that Incognito mode hides when it reaches the screen without the incognito module. See "Incognito Mode" below.
 - `qui/layer-order` reports an import from a folder of `web/src` that comes later in the folder order than the folder of the file. `layers` in `web/eslint.config.js` holds the order, and the tests are outside the rule. ADR 0076 has the reason.
 - `qui/no-direct-effect` reports each call of `useEffect`, `useLayoutEffect`, or `useInsertionEffect` outside the tests and outside the hooks in `effectHooks` of `web/eslint.config.js`. ADR 0073 has the reason.
