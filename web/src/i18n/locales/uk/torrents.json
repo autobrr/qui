@@ -1770,6 +1770,7 @@
       "addedOne": "Торент успішно додано",
       "addedMany": "{{count}} торентів успішно додано",
       "failedMany": "Не вдалося додати торент(и) {{count}}",
+      "alreadyInQBittorrent": "Уже є в qBittorrent як «{{name}}»",
       "partialSuccess": "Додано {{added}}, не вдалося {{failed}}",
       "batchFailed": "Додано {{added}} з {{total}} торентів",
       "batchFailedDescription": "Пакет {{batch}} з {{batches}} не вдалося додати: {{error}}. Решта лишається у списку, тож їх можна додати знову.",

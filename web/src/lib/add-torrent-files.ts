@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { AddFailedError } from "@/lib/add-torrent-answer"
 import type { AddTorrentFailedFile, AddTorrentResponse } from "@/types"
 
 const ADD_TORRENT_FILE_BATCH_SIZE = 500
@@ -70,7 +71,7 @@ export async function addFilesInBatches<T extends AddRequest>(
         batch: index + 1,
         batches: batches.length,
         unconfirmed: [...rejected, ...batches.slice(index).flat()],
-        failedFiles,
+        failedFiles: error instanceof AddFailedError ? [...failedFiles, ...error.answer.failedFiles ?? []] : failedFiles,
       })
     }
     total.message = response.message

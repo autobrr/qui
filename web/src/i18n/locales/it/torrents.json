@@ -1572,6 +1572,7 @@
       "addedOne": "Torrent aggiunto con successo",
       "addedMany": "{{count}} torrent aggiunti con successo",
       "failedMany": "Aggiunta di {{count}} torrent non riuscita",
+      "alreadyInQBittorrent": "Già in qBittorrent come \"{{name}}\"",
       "partialSuccess": "{{added}} aggiunti, {{failed}} non riusciti",
       "batchFailed": "Aggiunti {{added}} torrent su {{total}}",
       "batchFailedDescription": "Il lotto {{batch}} di {{batches}} non è riuscito: {{error}}. Gli altri restano nell'elenco per riprovare.",

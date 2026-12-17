@@ -2332,7 +2332,7 @@ func (sm *SyncManager) AddTorrent(ctx context.Context, instanceID int, fileConte
 
 	resp, err := client.api.AddTorrentFromMemoryCtx(ctx, fileContent, options)
 	if err != nil {
-		return nil, err
+		return nil, sm.nameDuplicate(ctx, instanceID, err, func() ([]infohash.Hash, error) { return infohash.FromTorrent(fileContent) })
 	}
 
 	sm.noteEdit(instanceID)
@@ -2341,25 +2341,29 @@ func (sm *SyncManager) AddTorrent(ctx context.Context, instanceID int, fileConte
 	return resp, nil
 }
 
-func (sm *SyncManager) AddTorrentFromURLs(ctx context.Context, instanceID int, urls []string, options map[string]string) (*qbt.TorrentAddResponse, error) {
+var errURLRefused = fmt.Errorf("qBittorrent rejected torrent URL: %w", qbt.ErrTorrentAddFailed)
+
+func (sm *SyncManager) AddTorrentFromURL(ctx context.Context, instanceID int, url string, options map[string]string) (*qbt.TorrentAddResponse, error) {
 	client, _, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return nil, err
 	}
 
-	resp, err := client.api.AddTorrentsFromUrlsCtx(ctx, urls, options)
+	resp, err := client.api.AddTorrentsFromUrlsCtx(ctx, []string{url}, options)
+	switch {
+	case err != nil:
+		err = fmt.Errorf("failed to add torrent from URL: %w", hideURL(err, url))
+	case resp != nil && resp.FailureCount > 0:
+		err = errURLRefused
+	}
 	if err != nil {
-		return nil, fmt.Errorf("failed to add torrent(s) from %s: %w", addTorrentURLsErrorSummary(urls), hideURLs(err, urls))
+		return nil, sm.nameDuplicate(ctx, instanceID, err, func() ([]infohash.Hash, error) { return infohash.FromMagnet(url) })
 	}
 
 	sm.noteEdit(instanceID)
 	sm.syncAfterModification(instanceID, client, "add_torrent_from_urls")
 
 	return resp, nil
-}
-
-func addTorrentURLsErrorSummary(urls []string) string {
-	return fmt.Sprintf("%d URL(s)", len(urls))
 }
 
 func (sm *SyncManager) GetCategories(ctx context.Context, instanceID int) (map[string]qbt.Category, error) {

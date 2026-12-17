@@ -454,6 +454,9 @@ func (s *singleAdd) processLinkMode(
 	})
 	if added.Outcome == AddRefused {
 		rollback()
+		if added.Status == runresult.Exists {
+			return failure(added.Status, added.Message)
+		}
 		log.Error().
 			Str("reason", added.Message).
 			Int("instanceID", candidate.InstanceID).

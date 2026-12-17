@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { AddFailedError } from "@/lib/add-torrent-answer"
 import { addFilesInBatches, BatchAddError } from "@/lib/add-torrent-files"
 import type { AddTorrentResponse } from "@/types"
 import { describe, expect, it } from "vitest"
@@ -76,6 +77,37 @@ describe("addFilesInBatches", () => {
     expect(error.added).toBe(499)
     expect(error.failedFiles).toEqual([{ filename: selection[3].name, error: "torrent file is not valid" }])
     expect(error.unconfirmed).toEqual([selection[3], ...selection.slice(500)])
+  })
+
+  it("lists the files of a later batch in which every file failed, each with its own reason", async () => {
+    const selection = files(1200)
+    const existing = { hash: "0123456789abcdef0123456789abcdef01234567", name: "Example.Show.S01" }
+    let call = 0
+    const add = async (request: Request): Promise<AddTorrentResponse> => {
+      call += 1
+      if (call === 2) {
+        const [duplicate, broken] = request.torrentFiles ?? []
+        throw new AddFailedError("Failed to add all torrents: torrent file is not valid", {
+          message: "",
+          added: 0,
+          failed: 2,
+          failedFiles: [
+            { filename: duplicate.name, error: `Already in qBittorrent as "${existing.name}"`, existing },
+            { filename: broken.name, error: "torrent file is not valid" },
+          ],
+        })
+      }
+      return { message: "ok", added: 500, failed: 0 }
+    }
+    const error = await addFilesInBatches(add, {}, selection, () => {}).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(BatchAddError)
+    if (!(error instanceof BatchAddError)) return
+    expect(error.failedFiles).toEqual([
+      { filename: selection[500].name, error: `Already in qBittorrent as "${existing.name}"`, existing },
+      { filename: selection[501].name, error: "torrent file is not valid" },
+    ])
+    expect(error.unconfirmed).toEqual(selection.slice(500))
   })
 
   it("keeps a confirmed file whose name matches a file that another batch rejected out of the retry", async () => {

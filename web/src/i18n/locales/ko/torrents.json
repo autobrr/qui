@@ -1480,6 +1480,7 @@
       "addedOne": "토렌트가 추가되었습니다",
       "addedMany": "토렌트 {{count}}개가 추가되었습니다",
       "failedMany": "토렌트 {{count}}개를 추가하지 못했습니다",
+      "alreadyInQBittorrent": "이미 qBittorrent에 \"{{name}}\"(으)로 있음",
       "partialSuccess": "{{added}}개 추가, {{failed}}개 실패",
       "batchFailed": "토렌트 {{total}}개 중 {{added}}개 추가됨",
       "batchFailedDescription": "{{batches}}개 중 {{batch}}번째 묶음 실패: {{error}}. 나머지는 목록에 남아 있어 다시 추가할 수 있습니다.",

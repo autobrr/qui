@@ -35,6 +35,7 @@ import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities.ts"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
 import { usePathAutocomplete } from "@/hooks/usePathAutocomplete"
 import { useAddTorrentPreferences, useSubcategoriesEnabled } from "@/hooks/usePreferenceValues"
+import { AddFailedError } from "@/lib/add-torrent-answer"
 import { addFilesInBatches, BatchAddError } from "@/lib/add-torrent-files"
 import { addUrlsByIndexer } from "@/lib/add-torrent-urls"
 import { api } from "@/lib/api"
@@ -165,6 +166,8 @@ function createFileKey(file: File): string {
 function linesDescription(lines: string[]) {
   return { description: lines.join("\n"), descriptionClassName: "whitespace-pre-line" }
 }
+
+type FailedAdds = Pick<AddTorrentResponse, "failedURLs" | "failedFiles">
 
 export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChange, dropPayload, onDropPayloadConsumed, torrents = [], onAdded }: AddTorrentDialogProps) {
   const { t } = useTranslation("torrents")
@@ -517,6 +520,11 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
     }, 500)
   }
 
+  const failureLines = ({ failedURLs = [], failedFiles = [] }: FailedAdds) => [
+    ...failedURLs.map(f => ({ ...f, label: f.url })),
+    ...failedFiles.map(f => ({ ...f, label: f.filename })),
+  ].map(({ label, error, existing }) => `${label}: ${existing ? t("addTorrentDialog.toast.alreadyInQBittorrent", { name: incognito.torrentName(existing) }) : error}`)
+
   const mutation = useMutation({
     retry: false,
     mutationFn: async ({ session, tab, ...data }: FormData & { session: number; tab: TabValue }) => {
@@ -568,9 +576,16 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
         toast.error(t("addTorrentDialog.toast.batchFailed", { added: error.added, total: error.total }), {
           ...linesDescription([
             t("addTorrentDialog.toast.batchFailedDescription", { batch: error.batch, batches: error.batches, error: error.message }),
-            ...error.failedFiles.slice(0, 3).map(f => `${f.filename}: ${f.error}`),
+            ...failureLines({ failedFiles: error.failedFiles }).slice(0, 3),
           ]),
           duration: 10000,
+        })
+        return
+      }
+      if (error instanceof AddFailedError) {
+        toast.error(t("addTorrentDialog.toast.failedMany", { count: error.answer.failed }), {
+          ...linesDescription(failureLines(error.answer).slice(0, 3)),
+          duration: 5000,
         })
         return
       }
@@ -599,22 +614,9 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
             ? t("addTorrentDialog.toast.addedOne")
             : t("addTorrentDialog.toast.addedMany", { count: response.added })
         )
-      } else if (response.added === 0) {
-        const failedDetails = [
-          ...(response.failedURLs?.map(f => `${f.url}: ${f.error}`) ?? []),
-          ...(response.failedFiles?.map(f => `${f.filename}: ${f.error}`) ?? []),
-        ]
-        toast.error(t("addTorrentDialog.toast.failedMany", { count: response.failed }), {
-          ...linesDescription(failedDetails.slice(0, 3)),
-          duration: 5000,
-        })
       } else {
-        const failedDetails = [
-          ...(response.failedURLs?.map(f => `${f.url}: ${f.error}`) ?? []),
-          ...(response.failedFiles?.map(f => `${f.filename}: ${f.error}`) ?? []),
-        ]
         toast.warning(t("addTorrentDialog.toast.partialSuccess", { added: response.added, failed: response.failed }), {
-          ...linesDescription(failedDetails.slice(0, 3)),
+          ...linesDescription(failureLines(response).slice(0, 3)),
           duration: 5000,
         })
       }

@@ -284,14 +284,21 @@ export interface TorrentResponse {
   exprError?: string
 }
 
+export interface AddTorrentExisting {
+  hash: string
+  name: string
+}
+
 export interface AddTorrentFailedURL {
   url: string
   error: string
+  existing?: AddTorrentExisting
 }
 
 export interface AddTorrentFailedFile {
   filename: string
   error: string
+  existing?: AddTorrentExisting
 }
 
 export interface AddTorrentResponse {
