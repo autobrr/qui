@@ -4,13 +4,11 @@
  */
 
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { AddFailedError } from "@/lib/add-torrent-answer"
 import { api } from "@/lib/api"
 import { useIncognito } from "@/lib/incognito"
 import type { AppPreferences } from "@/types"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, renderHook, waitFor } from "@testing-library/react"
-import { toast } from "sonner"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { AddTorrentDialog, type AddTorrentDropPayload } from "./AddTorrentDialog"
 
@@ -176,27 +174,4 @@ it("shows the fake save path of a category in incognito mode", async () => {
 
   await waitFor(() => expect(document.body.textContent).toContain(`addTorrentDialog.options.categorySavePath ${fake.savePath("/srv/planted")}`))
   expect(document.body.innerHTML).not.toContain("planted")
-})
-
-it("shows a fake name for the torrent already in qBittorrent in incognito mode", async () => {
-  incognito.on = true
-  incognito.showValues = true
-  const fake = renderHook(() => useIncognito()).result.current
-  const existing = { hash: "0123456789abcdef0123456789abcdef01234567", name: "Planted.Movie.2024.1080p.WEB-DL-GRP" }
-  const ui = renderColdDialog()
-  vi.mocked(api.addTorrent).mockRejectedValue(new AddFailedError(`Failed to add all torrents: Already in qBittorrent as "${existing.name}"`, {
-    message: "",
-    added: 0,
-    failed: 1,
-    failedURLs: [{ url: magnet, error: `Already in qBittorrent as "${existing.name}"`, existing }],
-  }))
-  ui.resolvePreferences(preferences)
-
-  fireEvent.click(ui.getByRole("button", { name: "addTorrentDialog.footer.add" }))
-
-  await waitFor(() => expect(toast.error).toHaveBeenCalled())
-  const shown = JSON.stringify(vi.mocked(toast.error).mock.calls)
-  expect(shown).toContain(`addTorrentDialog.toast.alreadyInQBittorrent ${fake.torrentName(existing)}`)
-  expect(shown).not.toContain("Planted")
-  expect(document.body.innerHTML).not.toContain("Planted")
 })

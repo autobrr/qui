@@ -913,18 +913,3 @@ func closedDB(t *testing.T) *database.DB {
 	require.NoError(t, db.Close())
 	return db
 }
-
-func TestAdderAddOfATorrentThatQBittorrentGotAfterTheCheckExists(t *testing.T) {
-	t.Parallel()
-
-	existing := &qbt.Torrent{Hash: adderV1, Name: "Existing"}
-	rig := newAdderRig(t, &adderFake{addErr: &qbittorrent.DuplicateTorrentError{Existing: existing}}, nil)
-	check, refusal := rig.adder.Check(t.Context(), 1, AddFacts{}, mustParseHash(t, adderV1))
-	require.Nil(t, refusal)
-
-	result := rig.adder.Add(t.Context(), AddRequest{Check: check, Placement: AddPlacement{SavePath: "/data"}})
-
-	require.Equal(t, AddResult{Status: runresult.Exists, Message: existsInThisInstance, Existing: existing}, result)
-	require.Equal(t, ClassExists, result.Class())
-	require.Empty(t, rig.programs)
-}

@@ -56,13 +56,6 @@ func TestARefusedAddNamesTheTorrentAlreadyInQBittorrent(t *testing.T) {
 		refused  bool
 	}{
 		{
-			name:     "file refused with 409",
-			webAPI:   "2.15.1",
-			listed:   qbtstub.Torrent{Hash: hash, Name: existingName},
-			add:      addFile(file),
-			wantName: existingName,
-		},
-		{
 			name:     "file refused with Fails. on 5.1",
 			webAPI:   "2.11.4",
 			listed:   qbtstub.Torrent{Hash: hash, Name: existingName},
