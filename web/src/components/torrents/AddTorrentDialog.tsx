@@ -523,7 +523,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
   const failureLines = ({ failedURLs = [], failedFiles = [] }: FailedAdds) => [
     ...failedURLs.map(f => ({ ...f, label: f.url })),
     ...failedFiles.map(f => ({ ...f, label: f.filename })),
-  ].map(({ label, error, existing }) => `${label}: ${existing ? t("addTorrentDialog.toast.alreadyInQBittorrent", { name: incognito.torrentName(existing) }) : error}`)
+  ].map(({ label, error, existing }) => `${label}: ${existing ? t("addTorrentDialog.toast.alreadyInQBittorrent", { name: incognito.torrentName(existing) }) : error || t("addTorrentDialog.toast.failedToAdd")}`)
 
   const mutation = useMutation({
     retry: false,

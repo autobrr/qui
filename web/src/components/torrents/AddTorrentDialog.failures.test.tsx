@@ -53,15 +53,17 @@ const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
 
 it("lists each failed link with its reason, names the torrent already in qBittorrent, and stays open when every link fails", async () => {
   const refused = "magnet:?xt=urn:btih:89abcdef0123456789abcdef0123456789abcdef"
+  const unlisted = "magnet:?xt=urn:btih:456789abcdef0123456789abcdef0123456789ab"
   vi.mocked(api.checkTorrentDuplicates).mockResolvedValue({ duplicates: [] })
   vi.mocked(api.getInstancePreferenceView).mockReturnValue(new Promise(() => {}))
   vi.mocked(api.addTorrent).mockRejectedValue(new AddFailedError("Failed to add all torrents: qBittorrent rejected torrent URL", {
     message: "",
     added: 0,
-    failed: 2,
+    failed: 3,
     failedURLs: [
       { url: magnet, error: "Already in qBittorrent as \"Example.Movie.2024.1080p.WEB-DL-GRP\"", existing: { hash: "0123456789abcdef0123456789abcdef01234567", name: "Example.Movie.2024.1080p.WEB-DL-GRP" } },
       { url: refused, error: "qBittorrent rejected torrent URL" },
+      { url: unlisted, error: "" },
     ],
   }))
   const onOpenChange = vi.fn()
@@ -71,7 +73,7 @@ it("lists each failed link with its reason, names the torrent already in qBittor
   const ui = render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <AddTorrentDialog instanceId={1} open onOpenChange={onOpenChange} dropPayload={{ type: "url", urls: [magnet, refused] }} />
+        <AddTorrentDialog instanceId={1} open onOpenChange={onOpenChange} dropPayload={{ type: "url", urls: [magnet, refused, unlisted] }} />
       </TooltipProvider>
     </QueryClientProvider>
   )
@@ -79,10 +81,11 @@ it("lists each failed link with its reason, names the torrent already in qBittor
   fireEvent.click(ui.getByRole("button", { name: /^addTorrentDialog\.footer\.add/ }))
 
   await waitFor(() => expect(toast.error).toHaveBeenCalled())
-  expect(toast.error).toHaveBeenCalledWith("addTorrentDialog.toast.failedMany 2", expect.objectContaining({
+  expect(toast.error).toHaveBeenCalledWith("addTorrentDialog.toast.failedMany 3", expect.objectContaining({
     description: [
       `${magnet}: addTorrentDialog.toast.alreadyInQBittorrent Example.Movie.2024.1080p.WEB-DL-GRP`,
       `${refused}: qBittorrent rejected torrent URL`,
+      `${unlisted}: addTorrentDialog.toast.failedToAdd`,
     ].join("\n"),
   }))
   expect(onOpenChange).not.toHaveBeenCalledWith(false)

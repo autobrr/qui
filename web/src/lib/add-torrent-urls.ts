@@ -35,7 +35,7 @@ export async function addUrlsByIndexer<T extends AddRequest>(
       total.failedURLs!.push(...(response.failedURLs ?? []))
     } catch (error) {
       errors.push(error)
-      const message = error instanceof Error ? error.message : String(error)
+      const message = error instanceof AddFailedError ? "" : error instanceof Error ? error.message : String(error)
       total.failed += group.length
       total.failedURLs!.push(...group.map(url => failedURLOf(error, url) ?? { url, error: message }))
     }
