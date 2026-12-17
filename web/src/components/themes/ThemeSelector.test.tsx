@@ -288,6 +288,41 @@ describe("ThemeSelector", () => {
     }
   })
 
+  it("measures the columns again when the grid resizes", () => {
+    let tracks = "100px 100px"
+    const resizes: (() => void)[] = []
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(onResize: () => void) {
+        resizes.push(onResize)
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    })
+    const realGetComputedStyle = window.getComputedStyle.bind(window)
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = realGetComputedStyle(element, pseudo)
+      if (element.getAttribute("aria-label") !== "themes.selector.title") return style
+      return new Proxy(style, {
+        get: (target, property) => {
+          if (property === "gridTemplateColumns") return tracks
+          const value: unknown = Reflect.get(target, property)
+          return typeof value === "function" ? value.bind(target) : value
+        },
+      })
+    })
+    seedAndMarkReady({})
+    render(<ThemeSelector />)
+
+    expect(themeCards()).toHaveLength(4)
+    expect(screen.getByRole("button", { name: "themes.selector.showAll" })).toBeTruthy()
+
+    tracks = "100px 100px 100px"
+    act(() => resizes.forEach(onResize => onResize()))
+    expect(themeCards()).toHaveLength(5)
+    expect(screen.queryByRole("button", { name: "themes.selector.showAll" })).toBeNull()
+  })
+
   it("marks a theme with color variations on its tile", () => {
     render(<ThemeSelector />)
 

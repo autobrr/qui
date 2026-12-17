@@ -36,25 +36,24 @@ import { buildThemePrompt } from "@/lib/theme-prompt"
 import { copyTextToClipboard } from "@/lib/utils"
 import { refreshCustomThemes } from "@/hooks/useCustomThemes"
 import { Lock, AlertTriangle, WifiOff, RefreshCw, Plus, Sparkles, Info, Search, ListChecks, ChevronDown, ChevronUp } from "lucide-react"
-import { useId, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useId, useRef, useState, useSyncExternalStore } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 function useGridColumns(grid: HTMLElement | null): number | null {
-  const [columns, setColumns] = useState<number | null>(null)
-  useLayoutEffect(() => {
-    if (!grid) return
-    const measure = () => {
-      const tracks = getComputedStyle(grid).gridTemplateColumns.split(" ").filter(track => track.endsWith("px"))
-      setColumns(tracks.length > 0 ? tracks.length : null)
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
+  const subscribe = useCallback((onChange: () => void) => {
+    if (!grid) return () => {}
+    const observer = new ResizeObserver(onChange)
     observer.observe(grid)
     return () => observer.disconnect()
   }, [grid])
-  return columns
+  const getSnapshot = useCallback(() => {
+    if (!grid) return null
+    const tracks = getComputedStyle(grid).gridTemplateColumns.split(" ").filter(track => track.endsWith("px"))
+    return tracks.length > 0 ? tracks.length : null
+  }, [grid])
+  return useSyncExternalStore(subscribe, getSnapshot, () => null)
 }
 
 const COLLAPSED_ROWS = 2
