@@ -1097,24 +1097,14 @@ func (s *Service) processRootSearchee(
 		report.episode = item.isEpisode
 		reports = append(reports, report)
 
-		matches := 0
-		anyInjected := false
-		for _, c := range report.candidates {
-			if !c.isMatch() {
-				continue
-			}
-			matches++
-			matchesFoundOut++
-			if c.added() {
-				torrentsAddedOut++
-				anyInjected = true
-			}
-		}
+		matches, added := countReportMatches(report)
+		matchesFoundOut += matches
+		torrentsAddedOut += added
 		if matches == 0 {
 			continue
 		}
 
-		if anyInjected && !item.isEpisode {
+		if added > 0 && !item.isEpisode {
 			markTVGroupInjected(injectedTVGroups, item.tvGroup)
 		}
 
@@ -1133,6 +1123,19 @@ func (s *Service) processRootSearchee(
 	}
 
 	return matchesFoundOut, torrentsAddedOut
+}
+
+func countReportMatches(report workItemReport) (matches, added int) {
+	for _, c := range report.candidates {
+		if !c.isMatch() {
+			continue
+		}
+		matches++
+		if c.added() {
+			added++
+		}
+	}
+	return matches, added
 }
 
 func searcheeFilePaths(searchee *Searchee) []string {
