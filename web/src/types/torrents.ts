@@ -285,8 +285,8 @@ export interface TorrentResponse {
 }
 
 export interface AddTorrentExisting {
-  hash: string
-  name: string
+  hash: TorrentHash
+  name: TorrentName
 }
 
 export interface AddTorrentFailedURL {

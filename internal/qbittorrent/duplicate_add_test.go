@@ -52,6 +52,7 @@ func TestARefusedAddNamesTheTorrentAlreadyInQBittorrent(t *testing.T) {
 		drop     bool
 		add      func(context.Context, *SyncManager) error
 		wantName string
+		refused  bool
 	}{
 		{
 			name:     "file refused with 409",
@@ -83,11 +84,12 @@ func TestARefusedAddNamesTheTorrentAlreadyInQBittorrent(t *testing.T) {
 			wantName: existingName,
 		},
 		{
-			name:   "refused file that no listed torrent matches",
-			webAPI: "2.15.1",
-			listed: qbtstub.Torrent{Hash: strings.Repeat("e", 40), Name: existingName},
-			reject: http.StatusConflict,
-			add:    addFile(file),
+			name:    "refused file that no listed torrent matches",
+			webAPI:  "2.15.1",
+			listed:  qbtstub.Torrent{Hash: strings.Repeat("e", 40), Name: existingName},
+			reject:  http.StatusConflict,
+			add:     addFile(file),
+			refused: true,
 		},
 		{
 			name:   "file whose answer got lost after qBittorrent added it",
@@ -123,6 +125,7 @@ func TestARefusedAddNamesTheTorrentAlreadyInQBittorrent(t *testing.T) {
 			duplicate, isDuplicate := errors.AsType[*DuplicateTorrentError](err)
 			if tt.wantName == "" {
 				require.False(t, isDuplicate, "qui named a torrent for %q", err)
+				require.Equal(t, tt.refused, errors.Is(err, qbt.ErrTorrentAddFailed), "the error of qBittorrent passes through: %v", err)
 				return
 			}
 			require.True(t, isDuplicate, "qui did not name the existing torrent: %v", err)

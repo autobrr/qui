@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -23,7 +24,7 @@ func TestProcessLinkMode_AddOfATorrentAlreadyInQBittorrentExists(t *testing.T) {
 
 	result := realInjection(s).singleAdd.processHardlinkMode(t.Context(), linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"), hash123, "TorrentName", &CrossSeedRequest{},
-		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(e.downloads, "Movie")},
+		&qbt.Torrent{Hash: strings.Repeat("b", 40), ContentPath: filepath.Join(e.downloads, "Movie")},
 		"exact", e.files, e.matchedFiles, &qbt.TorrentProperties{SavePath: e.downloads}, "", "")
 
 	require.False(t, result.Success, "result: %+v", result)

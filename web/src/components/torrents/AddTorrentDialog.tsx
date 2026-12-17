@@ -575,7 +575,11 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
         }
         toast.error(t("addTorrentDialog.toast.batchFailed", { added: error.added, total: error.total }), {
           ...linesDescription([
-            t("addTorrentDialog.toast.batchFailedDescription", { batch: error.batch, batches: error.batches, error: error.message }),
+            t("addTorrentDialog.toast.batchFailedDescription", {
+              batch: error.batch,
+              batches: error.batches,
+              error: error.cause instanceof AddFailedError ? t("addTorrentDialog.toast.failedMany", { count: error.cause.answer.failed }) : error.message,
+            }),
             ...failureLines({ failedFiles: error.failedFiles }).slice(0, 3),
           ]),
           duration: 10000,

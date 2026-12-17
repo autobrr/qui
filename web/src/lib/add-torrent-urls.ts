@@ -42,7 +42,7 @@ export async function addUrlsByIndexer<T extends AddRequest>(
   }
   if (errors.length === groups.size) {
     const [first] = errors
-    if (first instanceof AddFailedError && errors.every(error => error instanceof AddFailedError)) throw new AddFailedError(first.message, total)
+    if (errors.some(error => error instanceof AddFailedError)) throw new AddFailedError(first instanceof Error ? first.message : String(first), total)
     throw first
   }
   return total

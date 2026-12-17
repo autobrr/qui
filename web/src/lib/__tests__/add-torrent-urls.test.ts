@@ -61,6 +61,15 @@ describe("addUrlsByIndexer", () => {
     if (!(error instanceof AddFailedError)) return
     expect(error.answer.failed).toBe(2)
     expect(error.answer.failedURLs).toEqual([duplicate, refused])
+
+    const down = async (request: Request): Promise<AddTorrentResponse> => {
+      if (request.indexerId === 2) throw new Error("indexer down")
+      return add(request)
+    }
+    const mixed = await addUrlsByIndexer(down, {}, ["a", "b"], { a: 1, b: 2 }).catch((caught: unknown) => caught)
+    expect(mixed).toBeInstanceOf(AddFailedError)
+    if (!(mixed instanceof AddFailedError)) return
+    expect(mixed.answer.failedURLs).toEqual([duplicate, { url: "b", error: "indexer down" }])
   })
 
   it("fails when every request fails, so the dialog stays open", async () => {

@@ -33,6 +33,7 @@ func TestAddTorrentFromURLErrorHidesTheURL(t *testing.T) {
 		require.Error(t, err, url)
 		assert.NotContains(t, err.Error(), key, url)
 		require.ErrorIs(t, err, qbt.ErrUnexpectedStatus, url)
+		require.ErrorContains(t, err, "failed to add torrent(s) from 1 URL(s): ", url)
 	}
 }
 
@@ -57,5 +58,5 @@ func TestAddTorrentFromURLReportsAFailureThatQBittorrentCounts(t *testing.T) {
 	_, err = sm.AddTorrentFromURL(t.Context(), 1, "https://tracker.example.invalid/download.php?id=1", nil)
 
 	require.ErrorIs(t, err, qbt.ErrTorrentAddFailed)
-	require.ErrorContains(t, err, "qBittorrent rejected torrent URL")
+	require.EqualError(t, err, "qBittorrent rejected torrent URL")
 }

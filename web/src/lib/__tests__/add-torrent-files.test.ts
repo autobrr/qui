@@ -79,7 +79,7 @@ describe("addFilesInBatches", () => {
     expect(error.unconfirmed).toEqual([selection[3], ...selection.slice(500)])
   })
 
-  it("lists the files of a later batch in which every file failed, each with its own reason", async () => {
+  it("lists the files of a later batch in which every file failed first, each with its own reason", async () => {
     const selection = files(1200)
     const existing = { hash: "0123456789abcdef0123456789abcdef01234567", name: "Example.Show.S01" }
     let call = 0
@@ -97,17 +97,18 @@ describe("addFilesInBatches", () => {
           ],
         })
       }
-      return { message: "ok", added: 500, failed: 0 }
+      return { message: "ok", added: 497, failed: 3, failedFiles: selection.slice(0, 3).map(file => ({ filename: file.name, error: "torrent file is not valid" })) }
     }
     const error = await addFilesInBatches(add, {}, selection, () => {}).catch((caught: unknown) => caught)
 
     expect(error).toBeInstanceOf(BatchAddError)
     if (!(error instanceof BatchAddError)) return
-    expect(error.failedFiles).toEqual([
+    expect(error.failedFiles.slice(0, 3)).toEqual([
       { filename: selection[500].name, error: `Already in qBittorrent as "${existing.name}"`, existing },
       { filename: selection[501].name, error: "torrent file is not valid" },
+      { filename: selection[0].name, error: "torrent file is not valid" },
     ])
-    expect(error.unconfirmed).toEqual(selection.slice(500))
+    expect(error.unconfirmed).toEqual([...selection.slice(0, 3), ...selection.slice(500)])
   })
 
   it("keeps a confirmed file whose name matches a file that another batch rejected out of the retry", async () => {
