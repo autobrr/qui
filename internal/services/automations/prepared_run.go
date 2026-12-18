@@ -93,7 +93,7 @@ func (s *Service) openInstanceRun(ctx context.Context, instanceID int, rules []*
 		rules = []*models.Automation{rule}
 	}
 	needs := NeedsFor(rules)
-	torrents, trackers, err := s.syncManager.TorrentRefs(ctx, instanceID, needs.TrackerURLs || needs.TrackerEntries)
+	torrents, trackers, err := s.syncManager.TorrentRefsWithTrackers(ctx, instanceID, needs.TrackerURLs || needs.TrackerEntries)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
 	}
