@@ -77,37 +77,17 @@ func (s *Service) instanceSupports(ctx context.Context, instanceID int) func(qbi
 	return client.Supports
 }
 
-func ruleSkipOf(rule *models.Automation, supports func(qbittorrent.Capability) bool) (RuleSkip, bool) {
+func versionSkipOf(rule *models.Automation, supports func(qbittorrent.Capability) bool) (RuleSkip, bool) {
 	for _, field := range versionedFields {
 		requires := ConditionFields[field].Requires
 		if !supports(*requires.Capability) && ruleUsesCondition(rule, field) {
 			return RuleSkip{Field: string(field), Requires: requires.Label}, true
 		}
 	}
+	if source := rule.FreeSpaceSource; rule.Owner.Global() && source != nil && source.Type == models.FreeSpaceSourceQbitPath && ruleUsesCondition(rule, FieldFreeSpace) && !supports(qbittorrent.CapFreeSpaceAtPath) {
+		return RuleSkip{Field: string(FieldFreeSpace), Requires: requiresFreeSpaceAtPath}, true
+	}
 	return RuleSkip{}, false
-}
-
-func (s *Service) skipRulesThatCannotRun(ctx context.Context, instanceID int, rules []*models.Automation, now time.Time) ([]*models.Automation, []skippedRule) {
-	supports := s.instanceSupports(ctx, instanceID)
-	var instance *models.Instance
-	if slices.ContainsFunc(rules, func(rule *models.Automation) bool { return rule.Owner.Global() }) {
-		instance = s.instanceOf(ctx, instanceID)
-	}
-	runnable := make([]*models.Automation, 0, len(rules))
-	var skipped []skippedRule
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, rule := range rules {
-		key := ruleKey{instanceID, rule.ID}
-		skip, ok := ruleSkipOn(rule, instance, supports)
-		if !ok {
-			runnable = append(runnable, rule)
-			continue
-		}
-		s.lastRuleRun[key] = now
-		skipped = append(skipped, skippedRule{RuleSkip: skip, rule: ruleRef{id: rule.ID, name: rule.Name}})
-	}
-	return runnable, skipped
 }
 
 func (s *Service) forgetSkips(instanceID int, rules []*models.Automation) {
