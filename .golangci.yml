@@ -524,7 +524,8 @@ linters:
       # Only the edit path in the sync manager edits torrents. Only code inside
       # internal/qbittorrent can reach the go-qbittorrent client, and the rule
       # does not guard the sync manager file itself: a new edit method there must
-      # go through editTorrents.
+      # go through editTorrents, or through the write path in write_path.go when
+      # it names a Change.
       - path: internal/qbittorrent/sync_manager\.go$|_test\.go$
         linters:
           - forbidigo

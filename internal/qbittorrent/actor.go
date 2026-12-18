@@ -71,23 +71,3 @@ func (sm *SyncManager) NoteProxiedDelete(ctx context.Context, instanceID int, ha
 	}
 	sm.noteDelete(instanceID, hashes, Actor{Kind: ActorClientProxy, KeyName: keyName})
 }
-
-func (sm *SyncManager) DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor Actor) error {
-	change, action := Change{Kind: ChangeDelete}, "delete"
-	if deleteFiles {
-		change.Kind, action = ChangeDeleteWithFiles, "deleteWithFiles"
-	}
-	release, err := sm.passGate(ctx, instanceID, change.On(hashes), actor)
-	if err != nil {
-		return err
-	}
-	defer release()
-	log.Debug().
-		Int("instanceID", instanceID).
-		Int("count", len(hashes)).
-		Bool("deleteFiles", deleteFiles).
-		Str("actor", string(actor.Kind)).
-		Str("ruleName", actor.RuleName).
-		Msg("Deleting torrents")
-	return sm.bulkAction(ctx, instanceID, hashes, action, actor)
-}

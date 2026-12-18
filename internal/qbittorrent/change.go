@@ -74,6 +74,8 @@ type Change struct {
 	All              bool
 	Hashes           []infohash.Hash
 	Path             string
+	OldPath          string
+	NewPath          string
 	KeepSavePath     bool
 	EditDownloadPath bool
 	KeepDownloadPath bool
