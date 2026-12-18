@@ -812,25 +812,17 @@ func (m *moveExpansion) legacyCrossSeeds(triggers []string, normalizedDest strin
 	return expandedHashes
 }
 
-func (s *Service) planPreview(ctx context.Context, instanceID int, rule *models.Automation, keep models.ActionConditions, torrents []*qbt.Torrent, evalCtx *EvalContext, crossSeeds *crossSeedGroups, scope *ruleScope) (runPlan, map[string]struct{}) {
-	keep.SchemaVersion = rule.Conditions.SchemaVersion
-	keep.Grouping = rule.Conditions.Grouping
-	only := *rule
-	only.Conditions = &keep
-	only.Enabled = true
-
-	states := make(map[string]*torrentDesiredState)
-	executeBatch(instanceID, []*models.Automation{&only}, torrents, evalCtx, crossSeeds, scope, nil, states)
-	for i := range torrents {
-		if scope.answer(rule, torrents[i]) == scopeNoValue {
-			delete(states, torrents[i].Hash)
+func (s *Service) planPreview(ctx context.Context, instanceID int, run *preparedRun) (runPlan, map[string]struct{}) {
+	entered := run.enter(run.planRule)
+	SortTorrentsWithFallback(run.torrents, entered.rule.SortingConfig, entered.facts, instanceID, entered.rule.Name)
+	states := processTorrents(run.torrents, []*models.Automation{entered.rule}, entered.facts, run.crossSeeds, run.scope, nil, nil)
+	for _, torrent := range run.torrents {
+		if run.scope.answer(run.order.lastWins[0], torrent) == scopeNoValue {
+			delete(states, torrent.Hash)
 		}
 	}
 
-	torrentByHash := make(map[string]*qbt.Torrent, len(torrents))
-	for _, t := range torrents {
-		torrentByHash[t.Hash] = t
-	}
+	torrentByHash := run.byHash()
 	own := make(map[string]struct{})
 	for hash, state := range states {
 		if (state.category != nil && torrentByHash[hash].Category != *state.category) || plannedTagChange(state) != nil {
@@ -842,12 +834,12 @@ func (s *Service) planPreview(ctx context.Context, instanceID int, rule *models.
 		instanceID:    instanceID,
 		states:        states,
 		deletions:     &deletionSelection{},
-		torrents:      torrents,
+		torrents:      run.torrents,
 		torrentByHash: torrentByHash,
-		rules:         orderRun([]*models.Automation{rule}),
-		crossSeeds:    crossSeeds,
-		evalCtx:       evalCtx,
-		scope:         scope,
+		rules:         run.order,
+		crossSeeds:    run.crossSeeds,
+		evalCtx:       run.facts,
+		scope:         run.scope,
 	})
 	return plan, own
 }
