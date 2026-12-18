@@ -11,11 +11,13 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
-	"time"
 
+	"github.com/Masterminds/semver/v3"
+	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
@@ -40,9 +42,16 @@ func newWritePathRig(t *testing.T, fm FilesManager, front func(stub http.Handler
 		t.Cleanup(srv.Close)
 		url = srv.URL
 	}
-	client, err := NewClientWithTimeout(1, url, "", "", "", nil, nil, false, time.Second, time.Second)
-	require.NoError(t, err)
+	api := qbt.NewClient(qbt.Config{Host: url})
+	client := &Client{
+		api:               api,
+		instanceID:        1,
+		syncManager:       syncowner.New(api, qbt.DefaultSyncOptions()),
+		optimisticUpdates: ttlcache.New[string, *OptimisticTorrentUpdate](),
+	}
 	t.Cleanup(client.optimisticUpdates.Close)
+	client.updateHealthStatus(true)
+	client.setVersion(semver.MustParse("2.11.4"))
 	require.NoError(t, client.SyncOwner().Sync(t.Context()))
 	r.sm = NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
 	t.Cleanup(r.sm.StopSyncsAfterWrites)
