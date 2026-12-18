@@ -85,3 +85,18 @@ func TestPreparedRun_CategoryPreviewIncludesTorrentsSharingFiles(t *testing.T) {
 	require.Contains(t, direct, trigger.Hash)
 	require.NotContains(t, direct, member.Hash)
 }
+
+func TestOpenLiveRun_MissingInstanceFailsOnlyWhenThereIsWork(t *testing.T) {
+	svc, _, _ := newStubService(t, nil)
+	const missingInstance = 1
+	rules := []*models.Automation{planTestRule(7, &models.ActionConditions{Pause: &models.PauseAction{Enabled: true}})}
+	torrents := []*qbt.Torrent{{Hash: withMetaHash}}
+	options := runOptions{kind: liveRun, now: svc.now()}
+
+	empty, err := svc.openRun(t.Context(), missingInstance, nil, rules, options)
+	require.NoError(t, err)
+	require.True(t, empty.nothingToDo)
+
+	_, err = svc.openRun(t.Context(), missingInstance, torrents, rules, options)
+	require.ErrorIs(t, err, models.ErrInstanceNotFound)
+}
