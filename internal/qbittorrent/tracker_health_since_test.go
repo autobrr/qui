@@ -240,6 +240,16 @@ func TestUnregisteredSinceEditRemovesTheStoredTimeAtOnce(t *testing.T) {
 	rig.requireNoSince(t, "the next pass after the edit starts no time")
 }
 
+func TestUnregisteredSinceEndsAtOnceWhenQuiDeletesTheTorrent(t *testing.T) {
+	t.Parallel()
+
+	rig := newSinceRig(t, "2.15.1")
+	rig.pass(t)
+	rig.requireSince(t, rig.now, "first pass")
+	require.NoError(t, rig.sm.DeleteTorrents(t.Context(), 1, []string{flagsHashDown}, false, userActor))
+	rig.requireNoSince(t, "a delete through qui removes the time at once")
+}
+
 func TestUnregisteredSinceRestartsWhenQuiStopsTheTorrent(t *testing.T) {
 	t.Parallel()
 

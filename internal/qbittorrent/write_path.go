@@ -8,8 +8,6 @@ import (
 	"fmt"
 
 	"github.com/rs/zerolog/log"
-
-	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type Sent struct {
@@ -56,10 +54,6 @@ func (k ChangeKind) afterWrite() afterWrite {
 	return afterWrite{}
 }
 
-func (a afterWrite) readsTorrents() bool {
-	return a.files != filesKept || a.trackerHealth != trackerHealthKept || a.delete
-}
-
 func (c Change) gated() bool {
 	return c.Kind != ChangeSetPreferences || c.DefaultPaths.set()
 }
@@ -88,10 +82,7 @@ func (sm *SyncManager) write(ctx context.Context, instanceID int, change Change,
 	}
 
 	steps := change.Kind.afterWrite()
-	var torrents []string
-	if steps.readsTorrents() {
-		torrents = sm.changeTorrents(ctx, instanceID, change)
-	}
+	torrents := hashStrings(change.Hashes)
 	var folders FolderCleanupBatch
 	if change.Kind.cleansFolders() {
 		folders = sm.PrepareFolderCleanup(ctx, instanceID, change)
@@ -112,7 +103,7 @@ func (sm *SyncManager) write(ctx context.Context, instanceID int, change Change,
 	if steps.delete {
 		sm.removeHashFromAllTrackerMappings(instanceID, torrents)
 	}
-	sm.dropChangeFiles(ctx, instanceID, change, steps.files, torrents)
+	sm.dropChangeFiles(ctx, instanceID, change, steps.files)
 	if steps.preferences {
 		client.InvalidateAppPreferencesCache()
 	}
@@ -120,24 +111,9 @@ func (sm *SyncManager) write(ctx context.Context, instanceID int, change Change,
 	return nil
 }
 
-func (sm *SyncManager) changeTorrents(ctx context.Context, instanceID int, change Change) []string {
-	found, err := sm.TorrentRefsByHash(ctx, instanceID, change.Hashes, TorrentsCached())
-	hashes := make([]string, len(change.Hashes))
-	for i, hash := range change.Hashes {
-		hashes[i] = hash.String()
-		if err == nil && found[i] != nil {
-			hashes[i] = found[i].Hash
-		}
-	}
-	return hashes
-}
-
-func (sm *SyncManager) dropChangeFiles(ctx context.Context, instanceID int, change Change, step filesStep, torrents []string) {
-	for _, raw := range torrents {
-		hash, err := infohash.Parse(raw)
-		if err != nil {
-			continue
-		}
+func (sm *SyncManager) dropChangeFiles(ctx context.Context, instanceID int, change Change, step filesStep) {
+	for _, hash := range change.Hashes {
+		var err error
 		switch step {
 		case filesKept:
 			return
