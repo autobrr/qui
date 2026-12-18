@@ -3618,8 +3618,8 @@ func (sm *SyncManager) TrackerURLs(ctx context.Context, instanceID int) TrackerL
 	if err != nil || !client.Supports(CapTrackerHealth) {
 		return nil
 	}
-	mainData := resolveMainData(syncManager, mainDataReadCached)
-	if mainData == nil {
+	trackers := syncManager.GetTrackersUnchecked()
+	if len(trackers) == 0 {
 		return nil
 	}
 
@@ -3627,10 +3627,38 @@ func (sm *SyncManager) TrackerURLs(ctx context.Context, instanceID int) TrackerL
 	if snapshot := syncManager.SnapshotUnchecked(); snapshot != nil {
 		size = snapshot.Len()
 	}
+	return buildTrackerURLLookup(trackers, size)
+}
+
+type trackerURLPair struct {
+	first  string
+	second string
+}
+
+func buildTrackerURLLookup(trackers map[string][]string, size int) TrackerLookup {
 	lookup := make(TrackerLookup, size)
-	for trackerURL, hashes := range mainData.Trackers {
+	var pairs map[trackerURLPair][]qbt.TorrentTracker
+	for trackerURL, hashes := range trackers {
+		single := slices.Clip([]qbt.TorrentTracker{{Url: trackerURL}})
 		for _, hash := range hashes {
-			lookup[hash] = append(lookup[hash], qbt.TorrentTracker{Url: trackerURL})
+			existing := lookup[hash]
+			switch len(existing) {
+			case 0:
+				lookup[hash] = single
+			case 1:
+				if pairs == nil {
+					pairs = make(map[trackerURLPair][]qbt.TorrentTracker)
+				}
+				key := trackerURLPair{first: existing[0].Url, second: trackerURL}
+				pair, ok := pairs[key]
+				if !ok {
+					pair = slices.Clip([]qbt.TorrentTracker{existing[0], single[0]})
+					pairs[key] = pair
+				}
+				lookup[hash] = pair
+			default:
+				lookup[hash] = append(existing, single[0])
+			}
 		}
 	}
 	return lookup
