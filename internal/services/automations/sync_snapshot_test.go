@@ -224,6 +224,28 @@ func withTrackerLookup(ctx *EvalContext, torrent qbt.Torrent) *EvalContext {
 	return &out
 }
 
+func TestStaleTrackerDetailsForSingleTracker(t *testing.T) {
+	torrents := []*qbt.Torrent{{Hash: lookupHashOneTracker}}
+	alpha := qbittorrent.TrackerLookup{lookupHashOneTracker: {{Url: "https://alpha.example.invalid"}}}
+	beta := qbittorrent.TrackerLookup{lookupHashOneTracker: {{Url: "https://beta.example.invalid"}}}
+	for _, tc := range []struct {
+		name            string
+		synced, details qbittorrent.TrackerLookup
+		stale           bool
+	}{
+		{"unchanged", alpha, alpha, false},
+		{"replaced", beta, alpha, true},
+		{"removed", nil, alpha, true},
+		{"added", alpha, nil, true},
+		{"no trackers", nil, nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := staleTrackerDetails(torrents, tc.synced, tc.details)
+			require.Equal(t, tc.stale, got[lookupHashOneTracker])
+		})
+	}
+}
+
 func TestDeleteIgnoresDetailsOfRemovedTrackers(t *testing.T) {
 	stub := newTrackerStub(t, webAPIQbit52)
 	stub.trackerInfo = strings.Replace(stub.trackerInfo, `"status":2,"msg":""`, `"status":2,"msg":"retired"`, 1)
