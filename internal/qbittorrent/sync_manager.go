@@ -3501,19 +3501,28 @@ func resumeWhenCompleteStopped(state qbt.TorrentState) bool {
 }
 
 func (sm *SyncManager) GetAllTorrentRefs(ctx context.Context, instanceID int) ([]*qbt.Torrent, error) {
+	torrents, _, err := sm.TorrentRefs(ctx, instanceID, false)
+	return torrents, err
+}
+
+func (sm *SyncManager) TorrentRefs(ctx context.Context, instanceID int, withTrackers bool) ([]*qbt.Torrent, TrackerLookup, error) {
 	client, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	if time.Since(syncManager.LastSuccessfulSyncTime()) > torrentResponseFreshWindow {
 		if err := syncManager.Sync(ctx); err != nil {
-			return nil, fmt.Errorf("refresh maindata: %w", err)
+			return nil, nil, fmt.Errorf("refresh maindata: %w", err)
 		}
 	}
 	snapshot := syncManager.SnapshotUnchecked()
+	var lookup TrackerLookup
+	if withTrackers && client.Supports(CapTrackerHealth) {
+		snapshot, lookup = snapshotWithTrackers(syncManager)
+	}
 	if snapshot == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	torrents := sm.ListSnapshot(instanceID, snapshot)
 
@@ -3529,7 +3538,7 @@ func (sm *SyncManager) GetAllTorrentRefs(ctx context.Context, instanceID int) ([
 
 	log.Trace().Int("instanceID", instanceID).Int("torrents", len(torrents)).Msg("GetAllTorrentRefs: Read the Sync snapshot with pending states")
 
-	return torrents, nil
+	return torrents, lookup, nil
 }
 
 func (sm *SyncManager) pendingStates(instanceID int, client *Client, lastSyncTime time.Time, snapshot *qbt.SyncSnapshot) map[string]qbt.TorrentState {
@@ -3618,19 +3627,56 @@ func (sm *SyncManager) TrackerURLs(ctx context.Context, instanceID int) TrackerL
 	if err != nil || !client.Supports(CapTrackerHealth) {
 		return nil
 	}
-	mainData := resolveMainData(syncManager, mainDataReadCached)
-	if mainData == nil {
-		return nil
-	}
+	_, lookup := snapshotWithTrackers(syncManager)
+	return lookup
+}
 
-	size := 0
-	if snapshot := syncManager.SnapshotUnchecked(); snapshot != nil {
-		size = snapshot.Len()
+func snapshotWithTrackers(owner *syncowner.Owner) (*qbt.SyncSnapshot, TrackerLookup) {
+	for {
+		snapshot := owner.SnapshotUnchecked()
+		if snapshot == nil {
+			return nil, nil
+		}
+		trackers := owner.GetTrackersUnchecked()
+		if snapshot != owner.SnapshotUnchecked() {
+			continue
+		}
+		if len(trackers) == 0 {
+			return snapshot, nil
+		}
+		return snapshot, buildTrackerURLLookup(trackers, snapshot.Len())
 	}
+}
+
+type trackerURLPair struct {
+	first  string
+	second string
+}
+
+func buildTrackerURLLookup(trackers map[string][]string, size int) TrackerLookup {
 	lookup := make(TrackerLookup, size)
-	for trackerURL, hashes := range mainData.Trackers {
+	var pairs map[trackerURLPair][]qbt.TorrentTracker
+	for trackerURL, hashes := range trackers {
+		single := slices.Clip([]qbt.TorrentTracker{{Url: trackerURL}})
 		for _, hash := range hashes {
-			lookup[hash] = append(lookup[hash], qbt.TorrentTracker{Url: trackerURL})
+			existing := lookup[hash]
+			switch len(existing) {
+			case 0:
+				lookup[hash] = single
+			case 1:
+				if pairs == nil {
+					pairs = make(map[trackerURLPair][]qbt.TorrentTracker)
+				}
+				key := trackerURLPair{first: existing[0].Url, second: trackerURL}
+				pair, ok := pairs[key]
+				if !ok {
+					pair = slices.Clip([]qbt.TorrentTracker{existing[0], single[0]})
+					pairs[key] = pair
+				}
+				lookup[hash] = pair
+			default:
+				lookup[hash] = append(existing, single[0])
+			}
 		}
 	}
 	return lookup

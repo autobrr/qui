@@ -118,7 +118,35 @@ func TestNeedsFor(t *testing.T) {
 		{
 			name:  "tracker name in a move path",
 			rules: enabled(&models.ActionConditions{Move: &models.MoveAction{Enabled: true, Path: "/data/{{.Tracker}}"}}),
-			want:  RuleNeeds{TrackerNames: true, CrossMatch: CrossMatchNeeds{SameContent: true}},
+			want:  RuleNeeds{TrackerNames: true, TrackerURLs: true, CrossMatch: CrossMatchNeeds{SameContent: true}},
+		},
+		{
+			name:  "literal tracker folder in a move template",
+			rules: enabled(&models.ActionConditions{Move: &models.MoveAction{Enabled: true, Path: "/Trackers/{{.Name}}"}}),
+			want:  RuleNeeds{CrossMatch: CrossMatchNeeds{SameContent: true}},
+		},
+		{
+			name:  "tracker domain as tag",
+			rules: enabled(&models.ActionConditions{Tags: []*models.TagAction{{Enabled: true, UseTrackerAsTag: true}}}),
+			want:  RuleNeeds{TrackerURLs: true},
+		},
+		{
+			name:  "tracker display name as tag",
+			rules: enabled(&models.ActionConditions{Tags: []*models.TagAction{{Enabled: true, UseTrackerAsTag: true, UseDisplayName: true}}}),
+			want:  RuleNeeds{TrackerNames: true, TrackerURLs: true},
+		},
+		{
+			name:  "tracker group on an action",
+			rules: enabled(&models.ActionConditions{Category: &models.CategoryAction{Enabled: true, GroupID: GroupTrackerReleaseItem}}),
+			want:  RuleNeeds{TrackerURLs: true},
+		},
+		{
+			name: "custom tracker group in a condition",
+			rules: enabled(&models.ActionConditions{
+				Grouping: &models.GroupingConfig{Groups: []models.GroupDefinition{{ID: "site", Keys: []string{groupKeyTrackerDomain}}}},
+				Tags:     []*models.TagAction{{Enabled: true, Condition: &RuleCondition{Field: models.FieldGroupSize, GroupID: "site"}}},
+			}),
+			want: RuleNeeds{TrackerURLs: true},
 		},
 		{
 			name:  "preserve cross-seeds delete",

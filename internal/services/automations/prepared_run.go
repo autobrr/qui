@@ -5,6 +5,7 @@ package automations
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"time"
 
@@ -25,6 +26,7 @@ const (
 )
 
 type runOptions struct {
+	trackers  qbittorrent.TrackerLookup
 	kind      preparedRunKind
 	now       time.Time
 	force     bool
@@ -81,6 +83,27 @@ type runParts struct {
 	scheduled scheduledRules
 }
 
+func (s *Service) openInstanceRun(ctx context.Context, instanceID int, rules []*models.Automation, options runOptions) (*preparedRun, error) {
+	if options.policy().preview {
+		rule := prepareRuleForPreview(rules[0], instanceID)
+		if !rule.Enabled {
+			rule = new(*rule)
+			rule.Enabled = true
+		}
+		rules = []*models.Automation{rule}
+	}
+	needs := NeedsFor(rules)
+	torrents, trackers, err := s.syncManager.TorrentRefs(ctx, instanceID, needs.TrackerURLs || needs.TrackerEntries)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get torrents: %w", err)
+	}
+	if len(options.scheduled.rules) > 0 {
+		s.settleOwedBlocks(ctx, instanceID, torrents)
+	}
+	options.trackers = trackers
+	return s.openRun(ctx, instanceID, torrents, rules, options)
+}
+
 func (s *Service) openRun(ctx context.Context, instanceID int, torrents []*qbt.Torrent, rules []*models.Automation, options runOptions) (*preparedRun, error) {
 	parts, err := s.readRun(ctx, instanceID, torrents, rules, &options)
 	if err != nil {
@@ -101,7 +124,16 @@ func (s *Service) readRun(ctx context.Context, instanceID int, torrents []*qbt.T
 	}
 
 	needs := NeedsFor(parts.order.lastWins)
-	if err := s.readRunFacts(ctx, instanceID, parts, needs); err != nil {
+	if needs.TrackerURLs || needs.TrackerEntries {
+		parts.trackers = options.trackers
+		if trackerDataMissing(parts.torrents, parts.trackers) {
+			log.Debug().Int("instanceID", instanceID).Int("torrents", len(parts.torrents)).
+				Msg("automations: no synced tracker URLs, using each torrent's tracker field")
+		}
+	}
+	var err error
+	parts.facts, _, err = s.buildEvalContext(ctx, instanceID, parts.instance, parts.torrents, needs, parts.trackers, parts.claimed...)
+	if err != nil {
 		return nil, err
 	}
 	if needs.FreeSpace {
@@ -131,16 +163,7 @@ func (s *Service) readRun(ctx context.Context, instanceID int, torrents []*qbt.T
 }
 
 func (s *Service) selectRunRules(ctx context.Context, instanceID int, parts *runParts, rules []*models.Automation, options *runOptions, policy runPolicy) error {
-	if policy.preview {
-		rule := prepareRuleForPreview(rules[0], instanceID)
-		if !rule.Enabled {
-			rule = new(*rule)
-			rule.Enabled = true
-		}
-		rules = []*models.Automation{rule}
-	} else {
-		rules = slices.Clone(rules)
-	}
+	rules = slices.Clone(rules)
 
 	filter := func(check func(*models.Automation) (RuleSkip, bool)) {
 		start := len(parts.skipped)
@@ -202,25 +225,6 @@ func (s *Service) readRunLedgers(ctx context.Context, instanceID int, parts *run
 	parts.order = orderRun(s.leaveOutUnread(instanceID, rules, unread, options.now))
 	parts.activities = append(parts.activities, s.recordRuleSkips(ctx, instanceID, unread, options.force, policy.skipOutcome == models.ActivityOutcomeDryRun)...)
 	return nil
-}
-
-func (s *Service) readRunFacts(ctx context.Context, instanceID int, parts *runParts, needs RuleNeeds) error {
-	if needs.TrackerEntries || needs.TrackerURLs {
-		trackers, err := s.readTrackers(ctx, instanceID, parts.torrents, needs)
-		if err != nil {
-			log.Debug().Err(err).Int("instanceID", instanceID).Msg("automations: tracker data incomplete, skipping run")
-			return err
-		}
-		parts.trackers = trackers
-		if trackerDataMissing(parts.torrents, trackers) {
-			log.Debug().Int("instanceID", instanceID).Int("torrents", len(parts.torrents)).
-				Msg("automations: no tracker data for any torrent, tracker conditions will not match")
-		}
-	}
-
-	var err error
-	parts.facts, _, err = s.buildEvalContext(ctx, instanceID, parts.instance, parts.torrents, needs, parts.trackers, parts.claimed...)
-	return err
 }
 
 func (s *Service) readRunFiles(ctx context.Context, instanceID int, rules []*models.Automation, facts *EvalContext) {
