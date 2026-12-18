@@ -108,6 +108,14 @@ type emptySync struct{}
 
 var _ serviceSync = emptySync{}
 
+func (emptySync) TorrentRefs(context.Context, int, qbittorrent.TorrentRead) ([]*qbt.Torrent, error) {
+	return nil, nil
+}
+
+func (emptySync) TorrentRefsByHash(_ context.Context, _ int, hashes []infohash.Hash, _ qbittorrent.TorrentFreshness) ([]*qbt.Torrent, error) {
+	return make([]*qbt.Torrent, len(hashes)), nil
+}
+
 func (emptySync) GetTorrentRefs(context.Context, int, qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
 	return nil, nil
 }
