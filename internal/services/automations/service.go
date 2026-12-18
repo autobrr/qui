@@ -1378,8 +1378,6 @@ func (s *Service) previewPlanPart(ctx context.Context, instanceID int, rule *mod
 	if s == nil || s.syncManager == nil {
 		return &PreviewResult{}, nil
 	}
-	rule = prepareRuleForPreview(rule, instanceID)
-
 	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
 		return nil, err
 	}
@@ -1387,36 +1385,19 @@ func (s *Service) previewPlanPart(ctx context.Context, instanceID int, rule *mod
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
 	}
-	torrents, claimed := s.splitClaimed(instanceID, torrents)
-	if skip, ok := s.ruleSkipOnInstance(ctx, instanceID, rule); ok {
-		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &skip}, nil
-	}
-	trackers, err := s.trackersForRule(ctx, instanceID, torrents, rule)
+	run, err := s.openRun(ctx, instanceID, torrents, []*models.Automation{rule}, runOptions{kind: planPreview, keep: keep})
 	if err != nil {
 		return nil, err
+	}
+	if run.nothingToDo {
+		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &run.skipped[0].RuleSkip}, nil
 	}
 
 	cfg := previewConfig{limit: limit, offset: offset}
 	cfg.normalize()
-
-	scope := newRuleScope([]*models.Automation{rule}, nil, trackers)
-	evalCtx, _, instance, err := s.previewEvalContext(ctx, instanceID, rule, torrents, claimed, scope)
-	if err != nil {
-		return nil, err
-	}
-	crossSeeds := buildCrossSeedGroups(torrents, evalCtx)
-
-	ledgers, unread, err := s.buildFreeSpaceLedgers(ctx, instance, []*models.Automation{rule}, false, s.previewUsageUnder)
-	if err != nil {
-		return nil, err
-	}
-	if len(unread) > 0 {
-		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &unread[0].RuleSkip}, nil
-	}
-	evalCtx.freeSpaceLedgers = ledgers
-
-	plan, own := s.planPreview(ctx, instanceID, rule, keep, torrents, evalCtx, crossSeeds, scope)
-	scoreByHash := buildPreviewScoreMap(torrents, rule, evalCtx)
+	plan, own := s.planPreview(ctx, instanceID, run)
+	rule = run.order.lastWins[0]
+	scoreByHash := buildPreviewScoreMap(run.torrents, rule, run.facts)
 
 	directSet := make(map[string]struct{})
 	crossSeedSet := make(map[string]struct{})
@@ -1428,7 +1409,7 @@ func (s *Service) previewPlanPart(ctx context.Context, instanceID int, rule *mod
 		}
 	}
 
-	return buildMatchPreviewResult(torrents, directSet, crossSeedSet, evalCtx, cfg, rule, scoreByHash, scope), nil
+	return buildMatchPreviewResult(run.torrents, directSet, crossSeedSet, run.facts, cfg, rule, scoreByHash, run.scope), nil
 }
 
 type categoryActionConfig struct {
