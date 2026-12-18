@@ -100,3 +100,19 @@ func TestOpenLiveRun_MissingInstanceFailsOnlyWhenThereIsWork(t *testing.T) {
 	_, err = svc.openRun(t.Context(), missingInstance, torrents, rules, options)
 	require.ErrorIs(t, err, models.ErrInstanceNotFound)
 }
+
+func TestOpenRun_DryRunAndLiveSkipsHaveSeparateOutcomes(t *testing.T) {
+	svc, instanceID, _ := newSkipTestService(t, webAPIQbit46)
+	rule := parityDeleteRule(DeleteModeKeepFiles, privateIs("false", false))
+	rule.ID = 1
+	rules := []*models.Automation{rule}
+	torrents := []*qbt.Torrent{{Hash: withMetaHash}}
+
+	dry, err := svc.openRun(t.Context(), instanceID, torrents, rules, runOptions{kind: dryRun, now: svc.now()})
+	require.NoError(t, err)
+	requireSkipEntry(t, dry.activities, models.ActivityOutcomeDryRun, string(models.FieldPrivate), "qBittorrent 5.0+")
+
+	live, err := svc.openRun(t.Context(), instanceID, torrents, rules, runOptions{kind: liveRun, now: svc.now()})
+	require.NoError(t, err)
+	requireSkipEntry(t, live.activities, models.ActivityOutcomeSkipped, string(models.FieldPrivate), "qBittorrent 5.0+")
+}
