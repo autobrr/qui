@@ -264,7 +264,6 @@ func TestDeleteIgnoresDetailsOfRemovedTrackers(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, preview.TotalMatches)
 
-	// A change in the announce flags triggers the normal detail refresh.
 	stub.mu.Lock()
 	stub.torrents = strings.Replace(stub.torrents, `"has_other_announce_error":true`, `"has_other_announce_error":false`, 1)
 	stub.mu.Unlock()
