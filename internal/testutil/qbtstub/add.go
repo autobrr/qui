@@ -71,29 +71,51 @@ func (s *Server) add(w http.ResponseWriter, form *multipart.Form, param func(str
 		http.Error(w, "Cannot specify filePriorities when uploading torrent files", http.StatusBadRequest)
 		return
 	}
-	if form == nil || len(form.File["torrents"]) == 0 {
+	var incoming []*Torrent
+	switch {
+	case form != nil && len(form.File["torrents"]) > 0:
+		for _, header := range form.File["torrents"] {
+			t, ok := parseUpload(header)
+			if !ok {
+				w.WriteHeader(http.StatusUnsupportedMediaType)
+				return
+			}
+			incoming = append(incoming, t)
+		}
+	case strings.HasPrefix(param("urls"), "magnet:"):
+		for link := range strings.SplitSeq(param("urls"), "\n") {
+			magnet, err := metainfo.ParseMagnetUri(link)
+			if err != nil || magnet.InfoHash.IsZero() {
+				http.Error(w, "not a magnet link", http.StatusBadRequest)
+				return
+			}
+			incoming = append(incoming, &Torrent{Hash: magnet.InfoHash.HexString(), Name: magnet.DisplayName, NoMetadata: true})
+		}
+	default:
 		http.Error(w, "no torrent file", http.StatusBadRequest)
 		return
 	}
 	var ids []string
-	for _, header := range form.File["torrents"] {
-		t, ok := parseUpload(header)
-		if !ok {
-			w.WriteHeader(http.StatusUnsupportedMediaType)
-			return
-		}
+	for _, t := range incoming {
 		if _, exists := s.torrents[t.Hash]; exists {
 			continue
 		}
 		if s.OnAdd != nil {
 			s.OnAdd(t.Hash)
 		}
-		s.place(t, param)
+		if t.add != nil {
+			s.place(t, param)
+		}
 		s.torrents[t.Hash] = t
 		s.addedTags[t.Hash] = slices.Clone(t.Tags)
 		ids = append(ids, t.Hash)
 	}
 	if len(ids) == 0 {
+		if !s.webAPIAtLeast("2.14.0") {
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = io.WriteString(w, "Fails.")
+			return
+		}
 		w.WriteHeader(http.StatusConflict)
 		return
 	}

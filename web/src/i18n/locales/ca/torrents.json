@@ -1877,6 +1877,7 @@
       "addedOne": "S'ha afegit el torrent correctament",
       "addedMany": "S'han afegit {{count}} torrents correctament",
       "failedMany": "No s'han pogut afegir {{count}} torrent(s)",
+      "alreadyInQBittorrent": "Ja és a qBittorrent com a \"{{name}}\"",
       "partialSuccess": "Se n'han afegit {{added}} i {{failed}} han fallat",
       "batchFailed": "S'han afegit {{added}} de {{total}} torrents",
       "batchFailedDescription": "El lot {{batch}} de {{batches}} ha fallat: {{error}}. La resta queden a la llista per tornar-los a afegir.",

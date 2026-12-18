@@ -40,6 +40,7 @@ func TestTryMatchAndInject_PreAddCheck(t *testing.T) {
 		blockHash    func(*ParsedTorrent) string
 		blocklistErr bool
 		existing     bool
+		addDuplicate bool
 		link         *dirScanLink
 		skipped      bool
 		retry        bool
@@ -49,6 +50,7 @@ func TestTryMatchAndInject_PreAddCheck(t *testing.T) {
 		{name: "v2 blocked", blockHash: func(p *ParsedTorrent) string { return p.InfoHashV2 }, skipped: true},
 		{name: "blocklist read fails", blocklistErr: true, skipped: true},
 		{name: "already in qBittorrent", existing: true},
+		{name: "in qBittorrent by the time the add runs", addDuplicate: true},
 		{name: "hash on the target's Cross-seed instance", existing: true, link: &dirScanLink{}},
 		{name: "unavailable Cross-seed instance skips the match", link: &dirScanLink{state: "offline"}, skipped: true, retry: true},
 		{name: "hash on a Source instance of the target", existing: true, link: &dirScanLink{fromSource: true}},
@@ -117,6 +119,9 @@ func TestTryMatchAndInject_PreAddCheck(t *testing.T) {
 			searchee := &Searchee{Name: name, Path: sourceFile, Files: []*ScannedFile{{Path: sourceFile, RelPath: name, Size: 4}}}
 
 			manager := &failingTorrentAdder{err: errors.New("add stopped by test")}
+			if tt.addDuplicate {
+				manager.err = &qbittorrent.DuplicateTorrentError{Existing: &qbt.Torrent{Hash: parsed.InfoHash, Name: name}}
+			}
 			qbit := adderQbit{torrentAdder: manager, existing: existing}
 			if tt.link != nil {
 				qbit.existingOn = 2
@@ -164,7 +169,7 @@ func TestTryMatchAndInject_PreAddCheck(t *testing.T) {
 			decision, decided := decisions[sourceFile]
 			require.Equal(t, !tt.retry, decided, "only an unavailable linked instance keeps the searchee pending")
 			switch {
-			case found:
+			case found || tt.addDuplicate:
 				require.Equal(t, models.DirScanFileStatusInQBittorrent, decision.status)
 			case cleared:
 				require.Equal(t, models.DirScanFileStatusError, decision.status, "the add fails in this test")

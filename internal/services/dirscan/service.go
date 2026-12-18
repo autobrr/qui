@@ -1949,6 +1949,10 @@ func (s *Service) tryMatchAndInject(
 	}
 
 	injectResult, err := s.injector.Inject(ctx, injectReq)
+	if err == nil && injectResult.Class == crossseed.ClassExists {
+		l.Debug().Str("name", searchee.Name).Str("hash", parsed.InfoHash).Msg("dirscan: already in qBittorrent")
+		return matchedCandidate(candidateRefused, crossseed.ClassExists, parsed, matchResult, result)
+	}
 	if err != nil {
 		l.Warn().Err(err).Str("name", searchee.Name).Msg("dirscan: failed to inject torrent")
 	} else {
