@@ -249,6 +249,15 @@ func conditionTreesForRule(rule *models.Automation) []*models.RuleCondition {
 		conditionFromMoveAction(conditions.Move),
 		conditionFromExternalProgramAction(conditions.ExternalProgram),
 	)
+	if action := conditions.AutoManagement; action != nil {
+		trees = append(trees, action.Condition)
+	}
+	if action := conditions.ExportToInstance; action != nil && action.Enabled {
+		trees = append(trees, action.Condition)
+	}
+	if action := conditions.TransferToInstance; action != nil && action.Enabled {
+		trees = append(trees, action.Condition)
+	}
 	for _, action := range conditions.TagActions() {
 		trees = append(trees, conditionFromTagAction(action))
 	}
