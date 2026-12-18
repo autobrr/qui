@@ -126,27 +126,13 @@ func NeedsFor(rules []*models.Automation) RuleNeeds {
 			}
 		}
 		needs.addSorting(rule.SortingConfig)
-		if rule.TrackerPattern != "" && rule.TrackerPattern != "*" {
-			needs.TrackerURLs = true
-		}
+		needs.addTrackers(rule)
 		if ruleUsesHardlinkSignatureGrouping(rule) {
 			needs.HardlinkSignature = true
 		}
 		if ac := rule.Conditions; ac != nil {
 			if del := ac.Delete; del != nil && del.Enabled && del.IncludeHardlinks && del.Mode == DeleteModeWithFilesIncludeCrossSeeds {
 				needs.HardlinkScope = true
-			}
-			if ruleTemplatesUseTrackerName(ac) {
-				needTrackerNames(&needs)
-			}
-			for _, tag := range ac.TagActions() {
-				if tag != nil && tag.Enabled && tag.UseTrackerAsTag {
-					needs.TrackerURLs = true
-					needs.TrackerNames = needs.TrackerNames || tag.UseDisplayName
-				}
-			}
-			if !needs.TrackerURLs && ruleUsesTrackerGroup(rule) {
-				needs.TrackerURLs = true
 			}
 			if ruleTemplatesUseSavePaths(ac) {
 				needs.SavePaths = true
@@ -155,6 +141,28 @@ func NeedsFor(rules []*models.Automation) RuleNeeds {
 		}
 	}
 	return needs
+}
+
+func (n *RuleNeeds) addTrackers(rule *models.Automation) {
+	if rule.TrackerPattern != "" && rule.TrackerPattern != "*" {
+		n.TrackerURLs = true
+	}
+	ac := rule.Conditions
+	if ac == nil {
+		return
+	}
+	if ruleTemplatesUseTrackerName(ac) {
+		needTrackerNames(n)
+	}
+	for _, tag := range ac.TagActions() {
+		if tag != nil && tag.Enabled && tag.UseTrackerAsTag {
+			n.TrackerURLs = true
+			n.TrackerNames = n.TrackerNames || tag.UseDisplayName
+		}
+	}
+	if !n.TrackerURLs && ruleUsesTrackerGroup(rule) {
+		n.TrackerURLs = true
+	}
 }
 
 func (n *RuleNeeds) addCrossSeedActions(ac *models.ActionConditions) {
