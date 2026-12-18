@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -549,4 +550,41 @@ func TestRun_WritesTheSkipEntryWhenSetupFailsForAnotherRule(t *testing.T) {
 	require.Len(t, activities, 1)
 	require.Equal(t, models.ActivityActionRuleSkipped, activities[0].Action)
 	require.Len(t, publisher.events, 1)
+}
+
+func TestUnreadableInstance(t *testing.T) {
+	svc, instanceID, _ := newSkipTestService(t, webAPIQbit46)
+	emptyStore, err := models.NewInstanceStore(testdb.NewMigratedSQLite(t, t.Name()+"-empty"), make([]byte, 32))
+	require.NoError(t, err)
+	svc.instanceStore = emptyStore
+
+	t.Run("preview fails instead of showing zero matches", func(t *testing.T) {
+		rule := parityCategoryRule(models.CategoryAction{})
+		rule.Owner = models.InstanceRuleOwner(instanceID)
+
+		preview, err := svc.PreviewCategoryRule(t.Context(), instanceID, rule, 10, 0)
+
+		require.ErrorIs(t, err, models.ErrInstanceNotFound, "preview: %+v", preview)
+		require.Nil(t, preview)
+	})
+
+	t.Run("only the version skip is reported and neither rule waits for its interval", func(t *testing.T) {
+		notifier := &recordingNotifier{}
+		svc.notifier = notifier
+		global := parityDeleteRule(DeleteModeKeepFiles, &models.RuleCondition{Field: FieldHardlinkScope, Operator: OperatorEqual, Value: "none"})
+		global.Owner = models.GlobalRuleOwner()
+		global.ID = 1
+		version := parityDeleteRule(DeleteModeKeepFiles, privateIs("false", false))
+		version.ID = 2
+
+		_, runErr := svc.applyRulesForInstance(t.Context(), instanceID, false, []*models.Automation{global, version}, false)
+
+		activities, err := svc.activityStore.ListByInstance(t.Context(), instanceID, 100)
+		require.NoError(t, err)
+		requireSkipEntry(t, activities, models.ActivityOutcomeSkipped, string(models.FieldPrivate), "qBittorrent 5.0+")
+		require.ErrorIs(t, runErr, models.ErrInstanceNotFound)
+		require.Empty(t, svc.lastRuleRun)
+		require.Len(t, notifier.events, 1)
+		require.Equal(t, notifications.EventAutomationsRunFailed, notifier.events[0].Type)
+	})
 }
