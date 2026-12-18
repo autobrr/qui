@@ -3458,8 +3458,8 @@ func (sm *SyncManager) TorrentRefsWithTrackers(ctx context.Context, instanceID i
 	return sm.torrentRefs(ctx, instanceID, TorrentRead{Freshness: TorrentsByAge(torrentResponseFreshWindow), PendingStates: true}, withTrackers)
 }
 
-func (sm *SyncManager) applyPendingStates(instanceID int, source torrentSnapshot, torrents []*qbt.Torrent) {
-	if expected := sm.pendingStates(instanceID, source.client, source.owner.LastSyncTime(), source.snapshot); len(expected) > 0 {
+func (sm *SyncManager) applyPendingStates(instanceID int, source torrentSnapshot, freshness TorrentFreshness, torrents []*qbt.Torrent) {
+	if expected := sm.pendingStates(instanceID, source, freshness); len(expected) > 0 {
 		for i, torrent := range torrents {
 			if state, ok := expected[torrent.Hash]; ok {
 				pending := *torrent
@@ -3472,14 +3472,22 @@ func (sm *SyncManager) applyPendingStates(instanceID int, source torrentSnapshot
 	log.Trace().Int("instanceID", instanceID).Int("torrents", len(torrents)).Msg("GetAllTorrentRefs: Read the Sync snapshot with pending states")
 }
 
-func (sm *SyncManager) pendingStates(instanceID int, client *Client, lastSyncTime time.Time, snapshot *qbt.SyncSnapshot) map[string]qbt.TorrentState {
+func (sm *SyncManager) pendingStates(instanceID int, source torrentSnapshot, freshness TorrentFreshness) map[string]qbt.TorrentState {
 	var expected map[string]qbt.TorrentState
-	if instanceUpdates := client.getOptimisticUpdates(); len(instanceUpdates) > 0 {
+	if instanceUpdates := source.client.getOptimisticUpdates(); len(instanceUpdates) > 0 {
 		expected = make(map[string]qbt.TorrentState, len(instanceUpdates))
+		canRetire := freshness.kind == torrentsFresh || (freshness.kind == torrentsByAge && freshness.maxAge <= torrentResponseFreshWindow)
+		if !canRetire {
+			for hash, update := range instanceUpdates {
+				expected[hash] = update.State
+			}
+			return expected
+		}
+		lastSyncTime := source.owner.LastSyncTime()
 		optimisticCount := 0
 		removedCount := 0
 
-		index := snapshotIndex(snapshot)
+		index := snapshotIndex(source.snapshot)
 		for hash, optimisticUpdate := range instanceUpdates {
 			id, _ := infohash.Parse(hash)
 			if torrent, exists := index.Torrent(id); exists {
@@ -3517,7 +3525,7 @@ func (sm *SyncManager) pendingStates(instanceID int, client *Client, lastSyncTim
 				}
 
 				if shouldClear {
-					client.clearOptimisticUpdate(hash)
+					source.client.clearOptimisticUpdate(hash)
 					removedCount++
 				} else {
 					log.Trace().
@@ -3536,7 +3544,7 @@ func (sm *SyncManager) pendingStates(instanceID int, client *Client, lastSyncTim
 					Str("action", optimisticUpdate.Action).
 					Time("optimisticAt", optimisticUpdate.UpdatedAt).
 					Msg("Clearing optimistic update - torrent no longer exists")
-				client.clearOptimisticUpdate(hash)
+				source.client.clearOptimisticUpdate(hash)
 				removedCount++
 			}
 		}

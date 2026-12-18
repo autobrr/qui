@@ -130,7 +130,7 @@ func (sm *SyncManager) torrentRefs(ctx context.Context, instanceID int, read Tor
 	}
 	refs := sm.selectRefs(instanceID, read.TorrentRefFilter, source.snapshot)
 	if read.PendingStates && source.snapshot != nil {
-		sm.applyPendingStates(instanceID, source, refs)
+		sm.applyPendingStates(instanceID, source, read.Freshness, refs)
 	}
 	return refs, lookup, nil
 }

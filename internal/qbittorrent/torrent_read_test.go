@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -18,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -106,6 +108,43 @@ func TestTorrentRefsApplyPendingStatesOnlyWhenRequested(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, refs, 1)
 		require.Equal(t, tc.want, refs[0].State)
+	}
+}
+
+func TestTorrentRefsKeepPendingPausesOnReadsWithoutTheTwoSecondLimit(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		freshness TorrentFreshness
+		keepPause bool
+	}{
+		{"cached", TorrentsCached(), true},
+		{"riding", TorrentsRidingSyncs(), true},
+		{"over two seconds", TorrentsByAge(2*time.Second + time.Nanosecond), true},
+		{"two seconds", TorrentsByAge(2 * time.Second), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			client, stub, sm, _ := newSyncedStubClient(t, "2.15.1")
+			ctx := t.Context()
+			require.NoError(t, client.SyncOwner().Sync(ctx))
+			stub.Add(qbtstub.Torrent{Hash: refHashNew, Name: "River"})
+			client.optimisticUpdates.Set(refHashNew, &OptimisticTorrentUpdate{
+				State: qbt.TorrentStatePausedUp, UpdatedAt: time.Now(), Action: "pause",
+			}, 30*time.Second)
+
+			refs, err := sm.TorrentRefs(ctx, 1, TorrentRead{Freshness: tc.freshness, PendingStates: true})
+			require.NoError(t, err)
+			require.Equal(t, []string{hashA}, refHashes(refs))
+			require.Equal(t, 1, stub.Syncs())
+
+			require.NoError(t, client.SyncOwner().Sync(ctx))
+			refs, err = sm.GetAllTorrentRefs(ctx, 1)
+			require.NoError(t, err)
+			i := slices.IndexFunc(refs, func(ref *qbt.Torrent) bool { return ref.Hash == refHashNew })
+			require.GreaterOrEqual(t, i, 0)
+			require.Equal(t, tc.keepPause, refs[i].State == qbt.TorrentStatePausedUp)
+		})
 	}
 }
 
