@@ -21,6 +21,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -801,11 +802,43 @@ func TestBulkDeleteNotifiesFilesChanged(t *testing.T) {
 	}
 }
 
+func TestBulkDeleteWarnsOnlyWhenTheFilesCacheDropFails(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files FilesManager
+		warns int
+	}{
+		{"drop fails", &failingRenameCache{stubFilesManager: &stubFilesManager{}}, 1},
+		{"drop works", &stubFilesManager{}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newTriggerRig(t)
+			r.add(r.perRelease(hashA, "tv"))
+			r.sm.SetFilesManager(tc.files)
+
+			lines := logbudget.Count(t, func() {
+				require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, false, userActor))
+			})
+			require.Equal(t, tc.warns, lines[logbudget.Line{Level: "warn", Message: "Failed to invalidate file cache after torrent deletion"}])
+		})
+	}
+}
+
 func (r *triggerRig) syncPending() bool {
 	r.sm.syncDebounceMu.Lock()
 	defer r.sm.syncDebounceMu.Unlock()
 	_, ok := r.sm.debouncedSyncTimers[r.instanceID]
 	return ok
+}
+
+func TestRemoveCategoriesStartsASync(t *testing.T) {
+	t.Parallel()
+	r := newTriggerRig(t)
+	r.add(r.perRelease(hashA, "tv"))
+
+	require.NoError(t, r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"movies"}, userActor))
+	require.True(t, r.syncPending(), "an accepted removal starts a sync")
+	require.Eventually(t, func() bool { return !r.syncPending() }, 5*time.Second, 10*time.Millisecond)
 }
 
 func TestEditPath(t *testing.T) {
