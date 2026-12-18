@@ -178,14 +178,14 @@ func (s *Service) CacheFiles(ctx context.Context, instanceID int, hash string, w
 	return s.CacheFilesBatch(ctx, instanceID, map[string]qbittorrent.CachedFilesWrite{hash: write})
 }
 
-func (s *Service) InvalidateCache(ctx context.Context, instanceID int, hash string) error {
-	if err := s.repo.DeleteTorrentCache(ctx, instanceID, []string{hash}); err != nil {
+func (s *Service) InvalidateCache(ctx context.Context, instanceID int, hashes []string) error {
+	if err := s.repo.DeleteTorrentCache(ctx, instanceID, hashes); err != nil {
 		return fmt.Errorf("failed to invalidate torrent cache: %w", err)
 	}
 
 	log.Trace().
 		Int("instanceID", instanceID).
-		Str("hash", hash).
+		Int("torrents", len(hashes)).
 		Msg("Invalidated torrent files cache")
 
 	return nil

@@ -18,33 +18,37 @@ import (
 
 func (sm *SyncManager) InvalidateFileCache(ctx context.Context, instanceID int, hash infohash.Hash) error {
 	defer sm.notifyFilesChanged(instanceID, hash.String())
-	return sm.dropCachedFiles(ctx, instanceID, hash, fileRename{})
+	return sm.dropCachedFiles(ctx, instanceID, []string{hash.String()}, fileRename{})
 }
 
 func (sm *SyncManager) NoteFileRename(ctx context.Context, instanceID int, hash infohash.Hash, kind ChangeKind, oldPath, newPath string) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), filesDropTimeout)
 	defer cancel()
 	defer sm.notifyFilesChanged(instanceID, hash.String())
-	if err := sm.dropCachedFiles(ctx, instanceID, hash, fileRename{kind, oldPath, newPath}); err != nil {
+	if err := sm.dropCachedFiles(ctx, instanceID, []string{hash.String()}, fileRename{kind, oldPath, newPath}); err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", hash.String()).
 			Msg("Failed to invalidate file cache after rename")
 	}
 }
 
-func (sm *SyncManager) dropCachedFiles(ctx context.Context, instanceID int, hash infohash.Hash, rename fileRename) error {
+const filesDropTimeout = 30 * time.Second
+
+func (sm *SyncManager) dropCachedFiles(ctx context.Context, instanceID int, hashes []string, rename fileRename) error {
 	fm := sm.getFilesManager()
-	if fm == nil {
+	if fm == nil || len(hashes) == 0 {
 		return nil
 	}
 	f := &sm.filesInvalidations
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	key := filesInvalidationKey{instanceID, hash.String()}
-	f.drop(key)
-	if rename.oldPath != "" && rename.newPath != "" {
-		f.expectRename(key, rename)
+	for _, hash := range hashes {
+		key := filesInvalidationKey{instanceID, hash}
+		f.drop(key)
+		if rename.oldPath != "" && rename.newPath != "" {
+			f.expectRename(key, rename)
+		}
 	}
-	return fm.InvalidateCache(ctx, instanceID, hash.String())
+	return fm.InvalidateCache(ctx, instanceID, hashes)
 }
 
 type filesInvalidations struct {

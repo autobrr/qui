@@ -394,7 +394,7 @@ func TestFilesCacheLockOrderPostgresIntegration(t *testing.T) {
 	}{
 		{"WritersAndInvalidations", 16, false, func(ctx context.Context, _ *database.DB, svc *Service, i int) error {
 			if i%2 == 0 {
-				return svc.InvalidateCache(ctx, 1, testHash("lock-hash-1"))
+				return svc.InvalidateCache(ctx, 1, []string{testHash("lock-hash-1")})
 			}
 			return svc.CacheFilesBatch(ctx, 1, twoHashes(int64(i)))
 		}},
@@ -414,7 +414,7 @@ func TestFilesCacheLockOrderPostgresIntegration(t *testing.T) {
 				}
 				return store.Delete(ctx, 1)
 			case i%2 == 0:
-				return svc.InvalidateCache(ctx, 1, testHash("lock-hash-1"))
+				return svc.InvalidateCache(ctx, 1, []string{testHash("lock-hash-1")})
 			default:
 				return svc.CacheFilesBatch(ctx, 1, twoHashes(int64(i)))
 			}

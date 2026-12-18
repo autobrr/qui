@@ -43,7 +43,7 @@ type FilesManager interface {
 	GetCachedFilesBatch(ctx context.Context, instanceID int, hashes []string, maxAge time.Duration) (map[string]qbt.TorrentFiles, []string, error)
 	GetCachedFilesBatchWithMeta(ctx context.Context, instanceID int, hashes []string) (map[string]CachedFilesEntry, error)
 	CacheFilesBatch(ctx context.Context, instanceID int, writes map[string]CachedFilesWrite) error
-	InvalidateCache(ctx context.Context, instanceID int, hash string) error
+	InvalidateCache(ctx context.Context, instanceID int, hashes []string) error
 }
 
 type CachedFilesWrite struct {
@@ -1220,7 +1220,6 @@ func (sm *SyncManager) editGated(ctx context.Context, instanceID int, hashes []s
 		},
 		send: func(_ context.Context, client *Client) (Sent, error) {
 			err := call(client, ids)
-			sm.noteEdit(instanceID)
 			return Sent{Accepted: err == nil}, err
 		},
 	})
@@ -1999,7 +1998,6 @@ func (sm *SyncManager) DeleteTorrents(ctx context.Context, instanceID int, hashe
 			if err := client.api.DeleteTorrentsCtx(ctx, canonicalHashes, deleteFiles); err != nil {
 				return Sent{}, err
 			}
-			sm.noteEdit(instanceID)
 			return Sent{Accepted: true}, nil
 		},
 	})

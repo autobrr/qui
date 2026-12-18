@@ -190,7 +190,7 @@ type failingRenameCache struct {
 	failWrite bool
 }
 
-func (fm *failingRenameCache) InvalidateCache(context.Context, int, string) error {
+func (fm *failingRenameCache) InvalidateCache(context.Context, int, []string) error {
 	return errors.New("delete failed")
 }
 

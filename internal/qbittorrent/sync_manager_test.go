@@ -1523,11 +1523,13 @@ func (fm *stubFilesManager) CacheFilesBatch(_ context.Context, _ int, writes map
 	return nil
 }
 
-func (fm *stubFilesManager) InvalidateCache(ctx context.Context, _ int, hash string) error {
+func (fm *stubFilesManager) InvalidateCache(ctx context.Context, _ int, hashes []string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	delete(fm.cached, hash)
+	for _, hash := range hashes {
+		delete(fm.cached, hash)
+	}
 	return nil
 }
 
@@ -1571,7 +1573,7 @@ func (fm *aliasingFilesManager) CacheFilesBatch(_ context.Context, _ int, writes
 	return nil
 }
 
-func (*aliasingFilesManager) InvalidateCache(context.Context, int, string) error {
+func (*aliasingFilesManager) InvalidateCache(context.Context, int, []string) error {
 	return nil
 }
 

@@ -819,7 +819,7 @@ func TestBulkDeleteWarnsOnlyWhenTheFilesCacheDropFails(t *testing.T) {
 			lines := logbudget.Count(t, func() {
 				require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, false, userActor))
 			})
-			require.Equal(t, tc.warns, lines[logbudget.Line{Level: "warn", Message: "Failed to invalidate file cache after torrent deletion"}])
+			require.Equal(t, tc.warns, lines[logbudget.Line{Level: "warn", Message: "Failed to drop the cached file list of a torrent after a write"}])
 		})
 	}
 }
