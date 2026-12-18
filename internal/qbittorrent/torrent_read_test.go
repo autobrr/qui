@@ -15,6 +15,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Masterminds/semver/v3"
+	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
@@ -75,21 +77,102 @@ func TestTorrentRefsRefreshesOnlyPastTheMaximumAge(t *testing.T) {
 	})
 }
 
+func TestTorrentReadsRetryAfterASyncLeavesOutATorrent(t *testing.T) {
+	t.Parallel()
+	initial := fmt.Sprintf(`{"rid":1,"full_update":true,"torrents":{%q:{"name":"Sky","added_on":1}}}`, refHashOld)
+	partial := fmt.Sprintf(`{"rid":2,"torrents":{%q:{"progress":1}}}`, refHashNew)
+	full := fmt.Sprintf(`{"rid":3,"full_update":true,"torrents":{%q:{"name":"Sky","added_on":1},%q:{"name":"River","added_on":2}},"trackers":{"https://river.example.invalid":[%[2]q]}}`, refHashOld, refHashNew)
+
+	t.Run("by age", func(t *testing.T) {
+		t.Parallel()
+		sm, owner, updates := newTorrentReadRig(initial, partial, full)
+		synctest.Test(t, func(t *testing.T) {
+			require.NoError(t, owner.Sync(t.Context()))
+			client := sm.clientPool.clients[1]
+			client.setVersion(semver.MustParse("2.15.1"))
+			client.optimisticUpdates = ttlcache.New[string, *OptimisticTorrentUpdate]()
+			defer client.optimisticUpdates.Close()
+			time.Sleep(2*time.Second + time.Nanosecond)
+			refs, trackers, err := sm.TorrentRefsWithTrackers(t.Context(), 1, true)
+			require.NoError(t, err)
+			require.ElementsMatch(t, []string{refHashOld, refHashNew}, refHashes(refs))
+			require.Equal(t, []qbt.TorrentTracker{{Url: "https://river.example.invalid"}}, trackers.Trackers(refHashNew))
+			require.Equal(t, int32(3), updates.Load())
+		})
+	})
+
+	t.Run("verified selection", func(t *testing.T) {
+		t.Parallel()
+		sm, owner, updates := newTorrentReadRig(initial, partial, full)
+		synctest.Test(t, func(t *testing.T) {
+			require.NoError(t, owner.Sync(t.Context()))
+			view := TorrentListView{InstanceID: 1, RequireFresh: true, WithHelperTorrents: true}
+			time.Sleep(2 * time.Second)
+			response, err := sm.ListTorrents(t.Context(), view)
+			require.NoError(t, err)
+			require.Equal(t, 1, response.Total)
+			require.Equal(t, int32(1), updates.Load())
+
+			time.Sleep(time.Nanosecond)
+			response, err = sm.ListTorrents(t.Context(), view)
+			require.NoError(t, err)
+			require.Equal(t, 2, response.Total)
+			require.Len(t, response.Torrents, 2)
+			require.Equal(t, int32(3), updates.Load())
+		})
+	})
+
+	t.Run("the full update request gets another partial response", func(t *testing.T) {
+		t.Parallel()
+		sm, owner, updates := newTorrentReadRig(initial, partial, partial)
+		require.NoError(t, owner.Sync(t.Context()))
+		refs, err := sm.TorrentRefs(t.Context(), 1, TorrentRead{Freshness: TorrentsByAge(0)})
+		require.ErrorContains(t, err, "refresh maindata after an update that left out new torrents:")
+		require.Nil(t, refs)
+		require.Equal(t, int32(3), updates.Load())
+	})
+}
+
+func TestVerifiedSelectionRejectsAnExpiredRefresh(t *testing.T) {
+	t.Parallel()
+	sm, _, updates := newTorrentReadRig(fmt.Sprintf(`{"rid":1,"full_update":true,"torrents":{%q:{"name":"Sky","added_on":1}}}`, refHashOld))
+	client := sm.clientPool.clients[1]
+	opts := qbt.DefaultSyncOptions()
+	var hold <-chan time.Time
+	opts.OnSyncUpdate = func(qbt.SyncUpdate) { <-hold }
+	client.syncManager = syncowner.New(client.api, opts)
+	synctest.Test(t, func(t *testing.T) {
+		hold = time.After(2*time.Second + time.Nanosecond)
+		response, err := sm.ListTorrents(t.Context(), TorrentListView{InstanceID: 1, RequireFresh: true})
+		require.Error(t, err)
+		require.Nil(t, response)
+		require.Equal(t, int32(1), updates.Load())
+	})
+}
+
 func TestCachedTorrentRefsKeepASnapshotThatLeftOutATorrent(t *testing.T) {
 	t.Parallel()
 	sm, owner, updates := newTorrentReadRig(
 		fmt.Sprintf(`{"rid":1,"full_update":true,"torrents":{%q:{"name":"Sky","added_on":1}}}`, refHashOld),
 		fmt.Sprintf(`{"rid":2,"torrents":{%q:{"progress":1}}}`, refHashNew),
+		fmt.Sprintf(`{"rid":3,"full_update":true,"torrents":{%q:{"name":"Sky","added_on":1},%q:{"name":"River","added_on":2}}}`, refHashOld, refHashNew),
 	)
 	synctest.Test(t, func(t *testing.T) {
 		require.NoError(t, owner.Sync(t.Context()))
 		require.NoError(t, owner.Sync(t.Context()))
 		require.True(t, owner.LeftOutTorrents(owner.SnapshotUnchecked()))
-		refs, err := sm.TorrentRefs(t.Context(), 1, TorrentRead{})
+		for _, freshness := range []TorrentFreshness{TorrentsCached(), TorrentsRidingSyncs(), TorrentsByAge(2 * time.Second)} {
+			refs, err := sm.TorrentRefs(t.Context(), 1, TorrentRead{Freshness: freshness})
+			require.NoError(t, err)
+			require.Equal(t, []string{refHashOld}, refHashes(refs))
+			synctest.Wait()
+			require.Equal(t, int32(2), updates.Load())
+		}
+
+		response, err := sm.ListTorrents(t.Context(), TorrentListView{InstanceID: 1, RequireFresh: true})
 		require.NoError(t, err)
-		require.Equal(t, []string{refHashOld}, refHashes(refs))
-		synctest.Wait()
-		require.Equal(t, int32(2), updates.Load())
+		require.Equal(t, 2, response.Total)
+		require.Equal(t, int32(3), updates.Load())
 	})
 }
 
