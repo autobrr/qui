@@ -52,14 +52,14 @@ func (m *partialPoolAdmissionSync) AddTorrent(ctx context.Context, instanceID in
 	return m.addResponse, err
 }
 
-func (m *partialPoolAdmissionSync) HasTorrentByAnyHash(context.Context, int, []infohash.Hash) (*qbt.Torrent, bool, error) {
+func (m *partialPoolAdmissionSync) TorrentRefsByHash(context.Context, int, []infohash.Hash, qbittorrent.TorrentFreshness) ([]*qbt.Torrent, error) {
 	m.hasCalls++
-	return m.resolved, m.resolved != nil, nil
+	return []*qbt.Torrent{m.resolved}, nil
 }
 
-func (m *partialPoolAdmissionSync) GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
+func (m *partialPoolAdmissionSync) TorrentRefs(ctx context.Context, instanceID int, read qbittorrent.TorrentRead) ([]*qbt.Torrent, error) {
 	if len(m.torrentSnapshots) == 0 {
-		return m.rootlessSavePathSyncManager.GetTorrentRefs(ctx, instanceID, filter)
+		return m.rootlessSavePathSyncManager.TorrentRefs(ctx, instanceID, read)
 	}
 	index := min(m.torrentSnapshotCalls, len(m.torrentSnapshots)-1)
 	m.torrentSnapshotCalls++

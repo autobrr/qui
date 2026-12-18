@@ -5,10 +5,8 @@ package crossseed
 
 import (
 	"context"
+	"database/sql"
 	"errors"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync"
@@ -21,8 +19,8 @@ import (
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
-	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/testutil/logbudget"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -82,7 +80,7 @@ type partialPoolPollingSyncManager struct {
 	checkingAfterRead int
 }
 
-func (m *partialPoolPollingSyncManager) GetTorrentRefs(context.Context, int, qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
+func (m *partialPoolPollingSyncManager) TorrentRefs(context.Context, int, qbittorrent.TorrentRead) ([]*qbt.Torrent, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.reads++
@@ -186,7 +184,7 @@ type scopedPartialPoolSyncManager struct {
 	actions               []string
 }
 
-func (m *scopedPartialPoolSyncManager) GetTorrentRefs(_ context.Context, instanceID int, _ qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
+func (m *scopedPartialPoolSyncManager) TorrentRefs(_ context.Context, instanceID int, _ qbittorrent.TorrentRead) ([]*qbt.Torrent, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.torrentsErrByInstance[instanceID]; err != nil {
@@ -2130,7 +2128,7 @@ func TestObservePartialPoolMembersRetainsPendingAdmissionWithoutAuthoritativeAbs
 	pool, member, err := store.RegisterPartialPoolMember(t.Context(), registration)
 	require.NoError(t, err)
 
-	service := &partialPoolCoordinator{automationStore: store, syncManager: &recheckResumeSyncManager{}}
+	service := &partialPoolCoordinator{automationStore: store, syncManager: &scopedPartialPoolSyncManager{torrentsErr: errors.New("update failed")}}
 	observed := service.observePartialPoolMembers(t.Context(), member.CreatedAt.Add(partialPoolRecheckGrace), pool, map[int]partialPoolTorrentInventory{
 		instanceID: {loaded: true, byAlias: map[string]*qbt.Torrent{}},
 	}, partialPoolAllLocal(pool))
@@ -2674,47 +2672,51 @@ func (*recheckResumeSyncManager) AwaitDirectoryContent(context.Context, int, str
 	return nil, nil
 }
 
-type snapshotPartialPoolSyncManager struct {
-	recheckResumeSyncManager
-	owner *syncowner.Owner
-}
+func TestObservePartialPoolMembersConfirmsMissingTorrent(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		leaveOutNew bool
+		gone        bool
+	}{
+		{name: "the update leaves out a new torrent", leaveOutNew: true},
+		{name: "the torrent is gone", gone: true},
+		{name: "the update includes the torrent"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			r := newFilesCacheRig(t)
+			r.stub.PartialUpdates, r.stub.LeaveOutNew = true, tc.leaveOutNew
+			store, err := models.NewCrossSeedStore(r.db, make([]byte, 32))
+			require.NoError(t, err)
+			pool, member, err := store.RegisterPartialPoolMember(ctx, partialPoolFilesystemRegistration(
+				r.instanceID, "source", models.CrossSeedPartialPoolModeReflink, r.stub.DefaultSavePath(),
+				models.CrossSeedPartialPoolMemberStatusWaiting, models.CrossSeedPartialPoolFileStatusMissing, nil,
+			))
+			require.NoError(t, err)
+			target, err := partialPoolLocalPath(member, member.Files[0])
+			require.NoError(t, err)
+			staging, _ := partialPoolReflinkStagingPaths(target)
+			require.NoError(t, ensurePartialPoolReflinkStagingRoot(staging))
 
-func (m *snapshotPartialPoolSyncManager) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) {
-	return m.owner, nil
-}
+			service := &partialPoolCoordinator{automationStore: store, syncManager: r.sm}
+			inventories := service.loadPartialPoolTorrentInventories(ctx, []*models.CrossSeedPartialPool{pool})
+			if !tc.gone {
+				r.stub.Add(qbtstub.Torrent{Hash: member.TorrentKey, Name: "Source"})
+			}
 
-func TestObservePartialPoolMembersKeepsMemberThatTheFreshSyncHolds(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/api/v2/app/webapiVersion":
-			_, _ = io.WriteString(w, "2.11.4")
-		case "/api/v2/sync/maindata":
-			_, _ = io.WriteString(w, `{"rid":1,"full_update":true,"torrents":{"`+fakeHash("source")+`":{"name":"Source","state":"stalledUP"}}}`)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	t.Cleanup(srv.Close)
-	owner := syncowner.New(qbt.NewClient(qbt.Config{Host: srv.URL}), qbt.DefaultSyncOptions())
-
-	store, instanceID := newPartialPoolFilesystemStore(t)
-	pool, _, err := store.RegisterPartialPoolMember(t.Context(), partialPoolFilesystemRegistration(
-		instanceID,
-		"source",
-		models.CrossSeedPartialPoolModeHardlink,
-		t.TempDir(),
-		models.CrossSeedPartialPoolMemberStatusWaiting,
-		models.CrossSeedPartialPoolFileStatusMissing,
-		nil,
-	))
-	require.NoError(t, err)
-
-	service := &partialPoolCoordinator{automationStore: store, syncManager: &snapshotPartialPoolSyncManager{owner: owner}}
-	observed := service.observePartialPoolMembers(t.Context(), pool.Members[0].CreatedAt.Add(partialPoolRecheckGrace), pool, map[int]partialPoolTorrentInventory{
-		instanceID: {loaded: true, byAlias: map[string]*qbt.Torrent{}},
-	}, partialPoolAllLocal(pool))
-	require.Contains(t, observed, pool.Members[0].ID, "the fresh sync still holds the torrent")
-
-	_, err = store.GetPartialPool(t.Context(), pool.ID)
-	require.NoError(t, err)
+			observed := service.observePartialPoolMembers(ctx, member.CreatedAt.Add(partialPoolRecheckGrace), pool, inventories, partialPoolAllLocal(pool))
+			saved, err := store.GetPartialPool(ctx, pool.ID)
+			if tc.gone {
+				require.Empty(t, observed)
+				require.Equal(t, models.CrossSeedPartialPoolMemberStatusRemoved, pool.Members[0].Status)
+				require.ErrorIs(t, err, sql.ErrNoRows)
+				require.NoDirExists(t, staging)
+				return
+			}
+			require.NoError(t, err)
+			require.Contains(t, observed, member.ID)
+			require.NotNil(t, partialPoolMemberByTorrentKey(saved, member.TorrentKey))
+			require.DirExists(t, staging)
+		})
+	}
 }
