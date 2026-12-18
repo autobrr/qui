@@ -484,12 +484,8 @@ func (c *Client) convertRssToResults(rss gojackett.Rss) []Result {
 			result.Size = size
 		}
 
-		if item.PubDate != "" {
-			if t, err := time.Parse(time.RFC1123Z, item.PubDate); err == nil {
-				result.PublishDate = t
-			} else if t, err := time.Parse(time.RFC1123, item.PubDate); err == nil {
-				result.PublishDate = t
-			}
+		if t, ok := parseRssPubDate(item.PubDate); ok {
+			result.PublishDate = t
 		}
 
 		if len(item.Category) > 0 {
@@ -503,26 +499,7 @@ func (c *Client) convertRssToResults(rss gojackett.Rss) []Result {
 				continue
 			}
 			attrMap[name] = attr.Value
-			switch name {
-			case "seeders":
-				if v, err := strconv.Atoi(attr.Value); err == nil {
-					result.Seeders = v
-				}
-			case "peers":
-				if v, err := strconv.Atoi(attr.Value); err == nil {
-					result.Peers = v
-				}
-			case "downloadvolumefactor":
-				if v, err := strconv.ParseFloat(attr.Value, 64); err == nil {
-					result.DownloadVolumeFactor = v
-				}
-			case "uploadvolumefactor":
-				if v, err := strconv.ParseFloat(attr.Value, 64); err == nil {
-					result.UploadVolumeFactor = v
-				}
-			case "imdb":
-				result.Imdb = attr.Value
-			}
+			applyTorznabAttr(&result, name, attr.Value)
 		}
 		result.Attributes = attrMap
 
@@ -530,6 +507,42 @@ func (c *Client) convertRssToResults(rss gojackett.Rss) []Result {
 	}
 
 	return results
+}
+
+func parseRssPubDate(pubDate string) (time.Time, bool) {
+	if pubDate == "" {
+		return time.Time{}, false
+	}
+	if t, err := time.Parse(time.RFC1123Z, pubDate); err == nil {
+		return t, true
+	}
+	if t, err := time.Parse(time.RFC1123, pubDate); err == nil {
+		return t, true
+	}
+	return time.Time{}, false
+}
+
+func applyTorznabAttr(result *Result, name, value string) {
+	switch name {
+	case "seeders":
+		if v, err := strconv.Atoi(value); err == nil {
+			result.Seeders = v
+		}
+	case "peers":
+		if v, err := strconv.Atoi(value); err == nil {
+			result.Peers = v
+		}
+	case "downloadvolumefactor":
+		if v, err := strconv.ParseFloat(value, 64); err == nil {
+			result.DownloadVolumeFactor = v
+		}
+	case "uploadvolumefactor":
+		if v, err := strconv.ParseFloat(value, 64); err == nil {
+			result.UploadVolumeFactor = v
+		}
+	case "imdb":
+		result.Imdb = value
+	}
 }
 
 type JackettIndexer struct {
