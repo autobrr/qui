@@ -98,6 +98,28 @@ func TestApplyRuleNow_HonorsFreeSpaceDeleteCooldown(t *testing.T) {
 	require.Empty(t, activities)
 }
 
+func TestApplyRuleNow_FreeSpaceDeleteResumesAtCooldownExpiry(t *testing.T) {
+	svc, instanceID := newRunNowService(t)
+	lastDelete := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	svc.lastFreeSpaceDeleteAt[instanceID] = lastDelete
+	expires := lastDelete.Add(freeSpaceDeleteCooldown)
+	now := expires.Add(-time.Nanosecond)
+	svc.clock = func() time.Time { return now }
+	rule := freeSpaceRule(DeleteModeWithFiles, "2000")
+
+	activities, err := svc.ApplyRuleNow(t.Context(), instanceID, rule)
+	require.NoError(t, err)
+	require.Empty(t, activities)
+
+	now = expires
+	activities, err = svc.ApplyRuleNow(t.Context(), instanceID, rule)
+	require.NoError(t, err)
+	require.Len(t, activities, 1)
+	require.Equal(t, models.ActivityActionDeletedCondition, activities[0].Action)
+	require.Equal(t, models.ActivityOutcomeSuccess, activities[0].Outcome)
+	require.Equal(t, parityHash, activities[0].Hash)
+}
+
 func TestRunLock_RejectsOverlappingRuns(t *testing.T) {
 	svc, instanceID := newRunNowService(t)
 	require.True(t, svc.tryLockRun(instanceID))

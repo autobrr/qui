@@ -1564,7 +1564,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		return nil, nil
 	}
 
-	now := time.Now()
+	now := s.now()
 	eligibleRules := make([]*models.Automation, 0, len(rules))
 	for _, rule := range rules {
 		if !rule.Enabled {
