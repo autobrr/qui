@@ -68,3 +68,20 @@ func TestPreparedRun_OneActionUsesItsRulesGroupsAndTrackers(t *testing.T) {
 	entered = run.enter(oneAction(byTracker, models.ActionConditions{Category: byTracker.Conditions.Category}))
 	require.True(t, EvaluateConditionWithContext(condition, first, entered.facts, 0))
 }
+
+func TestPreparedRun_CategoryPreviewIncludesTorrentsSharingFiles(t *testing.T) {
+	trigger := &qbt.Torrent{Hash: withMetaHash, Tags: "archive"}
+	member := &qbt.Torrent{Hash: magnetHash}
+	rule := parityCategoryRule(models.CategoryAction{IncludeCrossSeeds: true})
+	rule.ID = 7
+	run := testPreparedRun([]*models.Automation{rule}, runParts{
+		torrents: []*qbt.Torrent{trigger, member},
+		facts:    &EvalContext{SameInstanceContentByHash: sharedFiles([2]string{trigger.Hash, member.Hash})},
+		planRule: oneAction(rule, models.ActionConditions{Category: rule.Conditions.Category}),
+	})
+
+	plan, direct := (&Service{}).planPreview(t.Context(), 1, run)
+	require.ElementsMatch(t, []string{trigger.Hash, member.Hash}, plan.category.byTarget["archive"])
+	require.Contains(t, direct, trigger.Hash)
+	require.NotContains(t, direct, member.Hash)
+}

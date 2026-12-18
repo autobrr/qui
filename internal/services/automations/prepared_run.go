@@ -100,7 +100,7 @@ func (s *Service) readRun(ctx context.Context, instanceID int, torrents []*qbt.T
 	if err != nil {
 		return nil, err
 	}
-	if needs.FreeSpace || policy.preview {
+	if needs.FreeSpace {
 		if err := s.readRunLedgers(ctx, instanceID, instance, parts, options, policy); err != nil {
 			return nil, err
 		}
@@ -114,12 +114,11 @@ func (s *Service) readRun(ctx context.Context, instanceID int, torrents []*qbt.T
 		return parts, nil
 	}
 
-	parts.crossSeeds = buildCrossSeedGroups(parts.torrents, parts.facts)
 	if policy.keep != nil {
 		parts.planRule = oneAction(rules[0], *policy.keep)
 		rules = []*models.Automation{parts.planRule}
 	}
-	s.readRunFiles(ctx, instanceID, rules, parts)
+	s.readRunFiles(ctx, instanceID, rules, parts.facts)
 	if policy.skipWindow {
 		parts.window = s.skipWindow(instanceID, options.now)
 	}
@@ -200,15 +199,15 @@ func (s *Service) readRunFacts(ctx context.Context, instanceID int, parts *runPa
 	return instance, err
 }
 
-func (s *Service) readRunFiles(ctx context.Context, instanceID int, rules []*models.Automation, parts *runParts) {
+func (s *Service) readRunFiles(ctx context.Context, instanceID int, rules []*models.Automation, facts *EvalContext) {
 	if !rulesNeedCrossSeedFiles(rules) {
 		return
 	}
 	var hardlinks *HardlinkIndex
 	if rulesNeedHardlinkSignatureMap(rules) {
-		hardlinks = parts.facts.hardlinkIndex
+		hardlinks = facts.hardlinkIndex
 	}
-	s.loadCrossSeedFiles(ctx, instanceID, parts.crossSeeds, parts.facts, hardlinks)
+	s.loadCrossSeedFiles(ctx, instanceID, facts.crossSeeds, facts, hardlinks)
 }
 
 func assembleRun(parts *runParts) *preparedRun {
@@ -217,6 +216,7 @@ func assembleRun(parts *runParts) *preparedRun {
 		return run
 	}
 	rules := run.order.lastWins
+	run.crossSeeds = buildCrossSeedGroups(run.torrents, run.facts)
 	run.facts.freeSpaceLedgers = parts.ledgers
 	run.facts.trackers = parts.trackers
 	run.scope = newRuleScope(rules, parts.window, parts.trackers)
