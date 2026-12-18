@@ -568,6 +568,15 @@ func TestUnreadableInstance(t *testing.T) {
 		require.Nil(t, preview)
 	})
 
+	t.Run("preview reports a version skip without needing the instance", func(t *testing.T) {
+		rule := parityDeleteRule(DeleteModeKeepFiles, privateIs("false", false))
+
+		preview, err := svc.PreviewDeleteRule(t.Context(), instanceID, rule, 10, 0, "")
+
+		require.NoError(t, err)
+		require.Equal(t, &RuleSkip{Field: string(models.FieldPrivate), Requires: "qBittorrent 5.0+"}, preview.Skipped)
+	})
+
 	t.Run("only the version skip is reported and neither rule waits for its interval", func(t *testing.T) {
 		notifier := &recordingNotifier{}
 		svc.notifier = notifier
