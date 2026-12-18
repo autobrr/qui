@@ -53,9 +53,16 @@ type torrentSnapshot struct {
 	client   *Client
 	owner    *syncowner.Owner
 	snapshot *qbt.SyncSnapshot
+	trackers TrackerLookup
 }
 
-func (sm *SyncManager) torrentSnapshot(ctx context.Context, instanceID int, freshness TorrentFreshness, instanceName *string) (torrentSnapshot, error) {
+type snapshotOptions struct {
+	instanceNameOut *string
+	withTrackers    bool
+	verifySelection bool
+}
+
+func (sm *SyncManager) torrentSnapshot(ctx context.Context, instanceID int, freshness TorrentFreshness, opts snapshotOptions) (torrentSnapshot, error) {
 	var source torrentSnapshot
 	var err error
 	if freshness.kind == torrentsRidingSyncs {
@@ -64,8 +71,8 @@ func (sm *SyncManager) torrentSnapshot(ctx context.Context, instanceID int, fres
 			return torrentSnapshot{}, err
 		}
 	}
-	if instanceName != nil {
-		*instanceName, err = sm.lookupInstanceName(ctx, instanceID)
+	if opts.instanceNameOut != nil {
+		*opts.instanceNameOut, err = sm.lookupInstanceName(ctx, instanceID)
 		if err != nil {
 			return torrentSnapshot{}, err
 		}
@@ -77,41 +84,65 @@ func (sm *SyncManager) torrentSnapshot(ctx context.Context, instanceID int, fres
 		return source, nil
 	}
 
-	client, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	source.client, source.owner, err = sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return torrentSnapshot{}, err
 	}
+	if err := source.read(ctx, freshness, opts); err != nil {
+		return torrentSnapshot{}, err
+	}
+	return source, nil
+}
+
+func (s *torrentSnapshot) read(ctx context.Context, freshness TorrentFreshness, opts snapshotOptions) error {
+	refresh := s.owner.Sync
 	switch freshness.kind {
 	case torrentsCached, torrentsRidingSyncs:
-		return torrentSnapshot{client, owner, owner.Snapshot()}, nil
+		s.snapshot = s.owner.Snapshot()
+		return nil
 	case torrentsByAge:
-		if freshness.maxAge == 0 || time.Since(owner.LastSuccessfulSyncTime()) > freshness.maxAge {
-			if err := owner.Sync(ctx); err != nil {
-				return torrentSnapshot{}, fmt.Errorf("refresh maindata: %w", err)
+		if freshness.maxAge != 0 && time.Since(s.owner.LastSuccessfulSyncTime()) <= freshness.maxAge {
+			if s.load(opts.withTrackers, opts.verifySelection) {
+				return nil
 			}
 		}
 	case torrentsFresh:
-		if err := syncNextComplete(ctx, owner); err != nil {
-			return torrentSnapshot{}, err
-		}
+		refresh = s.owner.SyncNext
 	}
-	return torrentSnapshot{client, owner, owner.SnapshotUnchecked()}, nil
-}
 
-func syncNextComplete(ctx context.Context, owner *syncowner.Owner) error {
-	if err := owner.SyncNext(ctx); err != nil {
+	if err := refresh(ctx); err != nil {
 		return fmt.Errorf("refresh maindata: %w", err)
 	}
-	if !owner.LeftOutTorrents(owner.SnapshotUnchecked()) {
+	if s.load(opts.withTrackers, true) {
 		return nil
 	}
-	if err := owner.SyncNext(ctx); err != nil {
+	if err := refresh(ctx); err != nil {
 		return fmt.Errorf("refresh maindata after an update that left out new torrents: %w", err)
 	}
-	if owner.LeftOutTorrents(owner.SnapshotUnchecked()) {
+	if !s.load(opts.withTrackers, true) {
 		return errors.New("refresh maindata: the full update after an update that left out new torrents left out torrents too")
 	}
 	return nil
+}
+
+func (s *torrentSnapshot) load(withTrackers, requireComplete bool) bool {
+	for {
+		s.snapshot = s.owner.SnapshotUnchecked()
+		if requireComplete && s.owner.LeftOutTorrents(s.snapshot) {
+			return false
+		}
+		if !withTrackers || s.snapshot == nil || !s.client.Supports(CapTrackerHealth) {
+			return true
+		}
+		trackers := s.owner.GetTrackersUnchecked()
+		if s.snapshot != s.owner.SnapshotUnchecked() {
+			continue
+		}
+		if len(trackers) != 0 {
+			s.trackers = buildTrackerURLLookup(trackers, s.snapshot.Len())
+		}
+		return true
+	}
 }
 
 func (sm *SyncManager) TorrentRefs(ctx context.Context, instanceID int, read TorrentRead) ([]*qbt.Torrent, error) {
@@ -120,23 +151,19 @@ func (sm *SyncManager) TorrentRefs(ctx context.Context, instanceID int, read Tor
 }
 
 func (sm *SyncManager) torrentRefs(ctx context.Context, instanceID int, read TorrentRead, withTrackers bool) ([]*qbt.Torrent, TrackerLookup, error) {
-	source, err := sm.torrentSnapshot(ctx, instanceID, read.Freshness, nil)
+	source, err := sm.torrentSnapshot(ctx, instanceID, read.Freshness, snapshotOptions{withTrackers: withTrackers})
 	if err != nil {
 		return nil, nil, err
-	}
-	var lookup TrackerLookup
-	if withTrackers && source.client.Supports(CapTrackerHealth) {
-		source.snapshot, lookup = snapshotWithTrackers(source.owner)
 	}
 	refs := sm.selectRefs(instanceID, read.TorrentRefFilter, source.snapshot)
 	if read.PendingStates && source.snapshot != nil {
 		sm.applyPendingStates(instanceID, source, read.Freshness, refs)
 	}
-	return refs, lookup, nil
+	return refs, source.trackers, nil
 }
 
 func (sm *SyncManager) TorrentRefsByHash(ctx context.Context, instanceID int, hashes []infohash.Hash, freshness TorrentFreshness) ([]*qbt.Torrent, error) {
-	source, err := sm.torrentSnapshot(ctx, instanceID, freshness, nil)
+	source, err := sm.torrentSnapshot(ctx, instanceID, freshness, snapshotOptions{})
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +181,7 @@ func FirstTorrent(found []*qbt.Torrent) (*qbt.Torrent, bool) {
 
 func (sm *SyncManager) TorrentRows(ctx context.Context, instanceID int, freshness TorrentFreshness) ([]CrossInstanceTorrentView, error) {
 	var name string
-	source, err := sm.torrentSnapshot(ctx, instanceID, freshness, &name)
+	source, err := sm.torrentSnapshot(ctx, instanceID, freshness, snapshotOptions{instanceNameOut: &name})
 	if err != nil {
 		return nil, err
 	}

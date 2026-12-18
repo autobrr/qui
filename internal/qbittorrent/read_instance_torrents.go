@@ -45,7 +45,7 @@ func (sm *SyncManager) ridingSnapshot(ctx context.Context, instanceID int) (torr
 	if !rideOnSyncs(facts, time.Now()) {
 		return torrentSnapshot{}, nil
 	}
-	return torrentSnapshot{client, syncManager, snapshot}, nil
+	return torrentSnapshot{client: client, owner: syncManager, snapshot: snapshot}, nil
 }
 
 type rideFacts struct {
