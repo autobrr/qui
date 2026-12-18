@@ -5,6 +5,7 @@ package automations
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -73,6 +74,7 @@ type preparedRun struct {
 
 type runParts struct {
 	preparedRun
+	instance  *models.Instance
 	ledgers   map[int]*freeSpaceLedger
 	trackers  qbittorrent.TrackerLookup
 	window    map[string]struct{}
@@ -91,18 +93,19 @@ func (s *Service) readRun(ctx context.Context, instanceID int, torrents []*qbt.T
 	policy := options.policy()
 	parts := &runParts{scheduled: policy.scheduled}
 	parts.torrents, parts.claimed = s.splitClaimed(instanceID, torrents)
-	s.selectRunRules(ctx, instanceID, parts, rules, options, policy)
+	if err := s.selectRunRules(ctx, instanceID, parts, rules, options, policy); err != nil {
+		return nil, err
+	}
 	if parts.nothingToDo {
 		return parts, nil
 	}
 
 	needs := NeedsFor(parts.order.lastWins)
-	instance, err := s.readRunFacts(ctx, instanceID, parts, needs, policy.preview)
-	if err != nil {
+	if err := s.readRunFacts(ctx, instanceID, parts, needs); err != nil {
 		return nil, err
 	}
 	if needs.FreeSpace {
-		if err := s.readRunLedgers(ctx, instanceID, instance, parts, options, policy); err != nil {
+		if err := s.readRunLedgers(ctx, instanceID, parts, options, policy); err != nil {
 			return nil, err
 		}
 	}
@@ -127,37 +130,63 @@ func (s *Service) readRun(ctx context.Context, instanceID int, torrents []*qbt.T
 	return parts, nil
 }
 
-func (s *Service) selectRunRules(ctx context.Context, instanceID int, parts *runParts, rules []*models.Automation, options *runOptions, policy runPolicy) {
+func (s *Service) selectRunRules(ctx context.Context, instanceID int, parts *runParts, rules []*models.Automation, options *runOptions, policy runPolicy) error {
 	if policy.preview {
 		rule := prepareRuleForPreview(rules[0], instanceID)
-		if skip, ok := s.ruleSkipOnInstance(ctx, instanceID, rule); ok {
-			parts.skipped = []skippedRule{{RuleSkip: skip, rule: ruleRef{id: rule.ID, name: rule.Name}}}
-			parts.nothingToDo = true
-			return
-		}
 		if !rule.Enabled {
 			rule = new(*rule)
 			rule.Enabled = true
 		}
 		rules = []*models.Automation{rule}
 	} else {
-		rules, parts.skipped = s.skipRulesThatCannotRun(ctx, instanceID, rules, options.now)
-		parts.activities = s.recordRuleSkips(ctx, instanceID, parts.skipped, options.force, policy.skipOutcome == models.ActivityOutcomeDryRun)
+		rules = slices.Clone(rules)
+	}
+
+	filter := func(check func(*models.Automation) (RuleSkip, bool)) {
+		start := len(parts.skipped)
+		rules = slices.DeleteFunc(rules, func(rule *models.Automation) bool {
+			skip, ok := check(rule)
+			if ok {
+				parts.skipped = append(parts.skipped, skippedRule{RuleSkip: skip, rule: ruleRef{id: rule.ID, name: rule.Name}})
+			}
+			return ok
+		})
+		if !policy.preview && len(parts.skipped) > start {
+			activities := s.recordRuleSkips(ctx, instanceID, parts.skipped[start:], options.force, policy.skipOutcome == models.ActivityOutcomeDryRun)
+			parts.activities = append(parts.activities, activities...)
+		}
+	}
+	supports := s.instanceSupports(ctx, instanceID)
+	filter(func(rule *models.Automation) (RuleSkip, bool) { return versionSkipOf(rule, supports) })
+
+	empty := policy.stopOnEmpty && len(parts.torrents) == 0
+	if len(rules) > 0 && (!empty || slices.ContainsFunc(rules, needsAccessCheck)) {
+		instance, err := s.instanceStore.Get(ctx, instanceID)
+		if err != nil {
+			log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to get instance")
+			return err
+		}
+		parts.instance = instance
+		filter(func(rule *models.Automation) (RuleSkip, bool) { return accessSkipOf(rule, instance) })
 	}
 	parts.order = orderRun(rules)
-	if policy.stopOnEmpty && (len(parts.torrents) == 0 || len(rules) == 0) {
-		s.forgetSkips(instanceID, rules)
-		parts.nothingToDo = true
+	parts.nothingToDo = empty || len(rules) == 0
+	if !policy.preview {
+		s.stampSkippedRules(instanceID, parts.skipped, options.now)
+		if parts.nothingToDo {
+			s.forgetSkips(instanceID, rules)
+		}
 	}
+	return nil
 }
 
-func (s *Service) readRunLedgers(ctx context.Context, instanceID int, instance *models.Instance, parts *runParts, options *runOptions, policy runPolicy) error {
+func (s *Service) readRunLedgers(ctx context.Context, instanceID int, parts *runParts, options *runOptions, policy runPolicy) error {
 	usage := s.usageUnder
 	if policy.reuseUsage {
 		usage = s.previewUsageUnder
 	}
 	rules := parts.order.lastWins
-	ledgers, unread, err := s.buildFreeSpaceLedgers(ctx, instance, rules, policy.eligibleView, usage)
+	ledgers, unread, err := s.buildFreeSpaceLedgers(ctx, parts.instance, rules, policy.eligibleView, usage)
 	if err != nil {
 		return err
 	}
@@ -175,12 +204,12 @@ func (s *Service) readRunLedgers(ctx context.Context, instanceID int, instance *
 	return nil
 }
 
-func (s *Service) readRunFacts(ctx context.Context, instanceID int, parts *runParts, needs RuleNeeds, preview bool) (*models.Instance, error) {
+func (s *Service) readRunFacts(ctx context.Context, instanceID int, parts *runParts, needs RuleNeeds) error {
 	if needs.TrackerEntries || needs.TrackerURLs {
 		trackers, err := s.readTrackers(ctx, instanceID, parts.torrents, needs)
 		if err != nil {
 			log.Debug().Err(err).Int("instanceID", instanceID).Msg("automations: tracker data incomplete, skipping run")
-			return nil, err
+			return err
 		}
 		parts.trackers = trackers
 		if trackerDataMissing(parts.torrents, trackers) {
@@ -189,16 +218,9 @@ func (s *Service) readRunFacts(ctx context.Context, instanceID int, parts *runPa
 		}
 	}
 
-	instance, err := s.instanceStore.Get(ctx, instanceID)
-	if err != nil {
-		if !preview {
-			log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to get instance")
-			return nil, err
-		}
-		log.Warn().Err(err).Int("instanceID", instanceID).Msg("automations: failed to get instance for preview, proceeding without instance context")
-	}
-	parts.facts, _, err = s.buildEvalContext(ctx, instanceID, instance, parts.torrents, needs, parts.trackers, parts.claimed...)
-	return instance, err
+	var err error
+	parts.facts, _, err = s.buildEvalContext(ctx, instanceID, parts.instance, parts.torrents, needs, parts.trackers, parts.claimed...)
+	return err
 }
 
 func (s *Service) readRunFiles(ctx context.Context, instanceID int, rules []*models.Automation, facts *EvalContext) {

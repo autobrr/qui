@@ -177,8 +177,9 @@ func TestAGlobalRuleRunsOnAnInstanceWithLocalAccess(t *testing.T) {
 	rule := &models.Automation{Owner: models.GlobalRuleOwner(), Name: "missing files", TrackerPattern: "*", Enabled: true,
 		Conditions: deleteWhen(DeleteModeKeepFiles, &models.RuleCondition{Field: FieldHasMissingFiles, Operator: OperatorEqual, Value: "true"})}
 
-	skip, skipped := svc.ruleSkipOnInstance(t.Context(), instances[0], rule)
-	require.False(t, skipped, "skipped with %+v", skip)
+	preview, err := svc.PreviewDeleteRule(t.Context(), instances[0], rule, 10, 0, "")
+	require.NoError(t, err)
+	require.Nil(t, preview.Skipped)
 }
 
 func TestAGlobalRuleKeepsTheShapeChecks(t *testing.T) {
