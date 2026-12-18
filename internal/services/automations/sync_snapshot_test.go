@@ -117,6 +117,26 @@ func TestTrackerRulesMatchTheSameTorrentsFromTheLookup(t *testing.T) {
 	}
 }
 
+func TestUnscopedGroupSizeUsesTrackersFromTheDefaultGroup(t *testing.T) {
+	stub := newTrackerStub(t, "2.11.4")
+	stub.trackers = fmt.Sprintf(`{"https://alpha.example.invalid/announce":[%q,%q],"https://beta.example.invalid/announce":[%[1]q],"https://gamma.example.invalid/announce":[%[2]q]}`,
+		lookupHashTwoTrackers, lookupHashOneTracker)
+	svc, _, ids := newStubService(t, nil, stub)
+	rule := tagRuleWhen("*", &models.RuleCondition{Field: FieldGroupSize, Operator: OperatorEqual, Value: "2"})
+	rule.Conditions.Grouping = &models.GroupingConfig{
+		Groups: []models.GroupDefinition{{ID: GroupCrossSeedContentSavePath, Keys: []string{groupKeyTrackerDomain}}},
+	}
+	require.NoError(t, ValidateRule(rule, nil))
+	require.NoError(t, ConditionGroupIDsError(rule.Conditions))
+
+	preview, err := svc.PreviewTagRule(t.Context(), ids[0], rule, 100, 0)
+	require.NoError(t, err)
+	assert.Equal(t, 2, preview.TotalMatches)
+	activities, err := svc.ApplyRuleDryRun(t.Context(), ids[0], rule)
+	require.NoError(t, err)
+	require.ElementsMatch(t, []string{lookupHashTwoTrackers, lookupHashOneTracker}, dryRunActivityHashes(t, svc, ids[0], activities)["tag"])
+}
+
 func TestPassSeesAPauseBeforeTheNextSync(t *testing.T) {
 	svc, instanceID := newDryRunParityService(t, defaultParityFixture())
 	require.NoError(t, svc.syncManager.BulkAction(t.Context(), instanceID, []string{parityHash}, "pause"))

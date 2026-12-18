@@ -160,7 +160,7 @@ func (n *RuleNeeds) addTrackers(rule *models.Automation) {
 			n.TrackerNames = n.TrackerNames || tag.UseDisplayName
 		}
 	}
-	if !n.TrackerURLs && ruleUsesTrackerGroup(rule) {
+	if !n.TrackerURLs && ruleGroupsUseTracker(rule) {
 		n.TrackerURLs = true
 	}
 }
@@ -290,14 +290,11 @@ func ruleTemplatesUseTrackerName(ac *models.ActionConditions) bool {
 	return transfer != nil && transfer.Enabled && usesTracker(transfer.SavePath)
 }
 
-func ruleUsesTrackerGroup(rule *models.Automation) bool {
+func ruleGroupsUseTracker(rule *models.Automation) bool {
 	ac := rule.Conditions
 	usesTracker := func(id string) bool {
 		def := groupDefinition(ac.Grouping, strings.TrimSpace(id))
 		return def != nil && containsKey(def.Keys, groupKeyTrackerDomain)
-	}
-	if ac.Grouping != nil && usesTracker(ac.Grouping.DefaultGroupID) {
-		return true
 	}
 	if del := ac.Delete; del != nil && del.Enabled && usesTracker(del.GroupID) {
 		return true
@@ -308,9 +305,6 @@ func ruleUsesTrackerGroup(rule *models.Automation) bool {
 	if move := ac.Move; move != nil && move.Enabled && usesTracker(move.GroupID) {
 		return true
 	}
-	var usage groupingConditionUsage
-	for _, cond := range conditionTreesForRule(rule) {
-		collectGroupingConditionUsage(cond, &usage)
-	}
-	return slices.ContainsFunc(usage.groupIDs, usesTracker)
+	usage := groupingUsageForRule(rule)
+	return usesTracker(usage.defaultGroupID(ac.Grouping)) || slices.ContainsFunc(usage.groupIDs, usesTracker)
 }
