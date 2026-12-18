@@ -130,7 +130,7 @@ func (r *ruleScope) answer(rule *models.Automation, torrent *qbt.Torrent) scopeA
 	}
 	if len(r.noValue) > 0 {
 		for _, noValue := range r.noValue[rule.ID] {
-			if noValue(*torrent, r.evalCtx) {
+			if noValue(fieldsOf(torrent), r.evalCtx) {
 				return scopeNoValue
 			}
 		}
@@ -144,7 +144,7 @@ func (r *ruleScope) groupDropsMember(rule *models.Automation, members []string, 
 		return false
 	}
 	return slices.ContainsFunc(members, func(hash string) bool {
-		member := *torrentByHash[hash]
+		member := fieldsOf(torrentByHash[hash])
 		return slices.ContainsFunc(tests, func(noValue noValueTest) bool { return noValue(member, r.evalCtx) })
 	})
 }

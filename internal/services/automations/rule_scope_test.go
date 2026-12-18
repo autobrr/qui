@@ -253,3 +253,30 @@ func TestRuleScope_DomainDeduplicationAndFallback(t *testing.T) {
 		})
 	}
 }
+
+func TestRuleScope_PatternMatchesDomainsSeenInAnotherOrder(t *testing.T) {
+	first := scopeTestTorrent(withMetaHash, true, "alpha.example.invalid")
+	second := scopeTestTorrent(magnetHash, true, "beta.example.invalid")
+	scope := noSkipWindow()
+	alpha := &models.Automation{TrackerPattern: "alpha.example.invalid"}
+	beta := &models.Automation{TrackerPattern: "beta.example.invalid"}
+
+	require.Equal(t, scopeIn, scope.answer(alpha, &first))
+	require.Equal(t, scopeOtherTracker, scope.answer(alpha, &second))
+	require.Equal(t, scopeIn, scope.answer(beta, &second))
+	require.Equal(t, scopeOtherTracker, scope.answer(beta, &first))
+
+	both := &models.Automation{TrackerPattern: "*.example.invalid"}
+	require.Equal(t, scopeIn, scope.answer(both, &second))
+	require.Equal(t, scopeIn, scope.answer(both, &first))
+}
+
+func TestRuleScope_UsesTheSuppliedTrackerForTheSameHash(t *testing.T) {
+	scope := noSkipWindow()
+	before := scopeTestTorrent(withMetaHash, true, "alpha.example.invalid")
+	after := scopeTestTorrent(withMetaHash, true, "beta.example.invalid")
+	rule := &models.Automation{TrackerPattern: "beta.example.invalid"}
+
+	require.Equal(t, scopeOtherTracker, scope.answer(rule, &before))
+	require.Equal(t, scopeIn, scope.answer(rule, &after))
+}

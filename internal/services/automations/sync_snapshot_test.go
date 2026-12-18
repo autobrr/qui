@@ -67,7 +67,7 @@ func TestTrackerRulesMatchTheSameTorrentsFromTheLookup(t *testing.T) {
 		{name: "tracker list", rule: tagRuleWhen("*", trackersHaveBeta), want: []string{lookupHashTwoTrackers}},
 		{name: "negated tracker list", rule: tagRuleWhen("*", &models.RuleCondition{Field: FieldTrackers, Operator: models.OperatorNotContains, Value: "beta.example.invalid"}), want: []string{lookupHashOneTracker}},
 		{name: "tracker pattern", rule: tagRuleWhen("beta.example.invalid", &models.RuleCondition{Field: FieldTrackers, Operator: models.OperatorContains, Value: "example.invalid"}), want: []string{lookupHashTwoTrackers}},
-		{name: "tracker status", rule: tagRuleWhen("*", &models.RuleCondition{Field: FieldTrackerStatus, Operator: models.OperatorEqual, Value: "not_working"}), want: []string{lookupHashTwoTrackers}},
+		{name: "tracker status", rule: tagRuleWhen("*", &models.RuleCondition{Field: FieldTrackerStatus, Operator: models.OperatorEqual, Value: "error"}), want: []string{lookupHashTwoTrackers}},
 		{name: "tracker message", rule: tagRuleWhen("*", &models.RuleCondition{Field: FieldTrackerMessage, Operator: models.OperatorContains, Value: "timed out"}), want: []string{lookupHashTwoTrackers}},
 	}
 	versions := []struct {
@@ -152,7 +152,7 @@ func TestMixedPassUsesSyncedTrackersAfterExternalEdit(t *testing.T) {
 	hashes := dryRunActivityHashes(t, svc, id, activities)
 	assert.Empty(t, hashes["delete"])
 	assert.Equal(t, []string{lookupHashTwoTrackers}, hashes["category"])
-	assert.Equal(t, []string{lookupHashTwoTrackers}, hashes["tag"])
+	assert.Empty(t, hashes["tag"], "message rules wait for details of the new tracker")
 }
 
 func TestUnscopedGroupSizeUsesTrackersFromTheDefaultGroup(t *testing.T) {
@@ -222,4 +222,90 @@ func withTrackerLookup(ctx *EvalContext, torrent qbt.Torrent) *EvalContext {
 	out.trackers = trackerLookupOf(torrent)
 	out.trackerDetails = out.trackers
 	return &out
+}
+
+func TestDeleteIgnoresDetailsOfRemovedTrackers(t *testing.T) {
+	stub := newTrackerStub(t, webAPIQbit52)
+	stub.trackerInfo = strings.Replace(stub.trackerInfo, `"status":2,"msg":""`, `"status":2,"msg":"retired"`, 1)
+	svc, _, ids := newStubService(t, nil, stub)
+	id := ids[0]
+	message := &models.RuleCondition{Field: FieldTrackerMessage, Operator: models.OperatorContains, Value: "retired"}
+	preview, err := svc.PreviewTagRule(t.Context(), id, tagRuleWhen("*", message), 100, 0)
+	require.NoError(t, err)
+	require.Equal(t, 1, preview.TotalMatches)
+
+	stub.mu.Lock()
+	stub.trackers = strings.ReplaceAll(stub.trackers, "beta.example.invalid", "delta.example.invalid")
+	stub.trackerInfo = strings.ReplaceAll(strings.ReplaceAll(stub.trackerInfo, "beta.example.invalid", "delta.example.invalid"), "retired", "")
+	stub.mu.Unlock()
+	syncSealed(t, svc, id)
+
+	rule := parityDeleteRule(DeleteModeWithFiles, message)
+	rule.ID = 1
+	rule.TrackerPattern = "delta.example.invalid"
+	_, err = svc.applyRulesForInstance(t.Context(), id, true, []*models.Automation{rule}, false)
+	require.NoError(t, err)
+	require.Empty(t, runDeletedHashes(stub))
+
+	message.Negate = true
+	_, err = svc.applyRulesForInstance(t.Context(), id, true, []*models.Automation{rule}, false)
+	require.NoError(t, err)
+	require.Empty(t, runDeletedHashes(stub))
+
+	rule.Conditions.Delete.Condition = &models.RuleCondition{Field: FieldTrackerStatus, Operator: models.OperatorEqual, Value: "working", Negate: true}
+	_, err = svc.applyRulesForInstance(t.Context(), id, true, []*models.Automation{rule}, false)
+	require.NoError(t, err)
+	require.Empty(t, runDeletedHashes(stub))
+
+	rule.Conditions.Delete.Condition = &models.RuleCondition{Field: FieldTrackerStatus, Operator: models.OperatorEqual, Value: "error"}
+	draft := *rule
+	draft.Enabled = false
+	preview, err = svc.PreviewDeleteRule(t.Context(), id, &draft, 100, 0, "")
+	require.NoError(t, err)
+	require.Zero(t, preview.TotalMatches)
+
+	// A change in the announce flags triggers the normal detail refresh.
+	stub.mu.Lock()
+	stub.torrents = strings.Replace(stub.torrents, `"has_other_announce_error":true`, `"has_other_announce_error":false`, 1)
+	stub.mu.Unlock()
+	syncSealed(t, svc, id)
+	preview, err = svc.PreviewDeleteRule(t.Context(), id, &draft, 100, 0, "")
+	require.NoError(t, err)
+	require.Equal(t, 1, preview.TotalMatches)
+	_, err = svc.applyRulesForInstance(t.Context(), id, true, []*models.Automation{rule}, false)
+	require.NoError(t, err)
+	require.Equal(t, []string{lookupHashTwoTrackers}, runDeletedHashes(stub))
+}
+
+type syncDuringClaimCheck func()
+
+func (syncNow syncDuringClaimCheck) ClaimCheck(int) func(string) bool {
+	syncNow()
+	return nil
+}
+
+func TestDeleteDoesNotCombineOldAgeWithReplacementTrackers(t *testing.T) {
+	stub := newTrackerStub(t, webAPIQbit52)
+	stub.torrents = strings.Replace(stub.torrents, `"name":`, `"added_on":1,"name":`, 1)
+	svc, _, ids := newStubService(t, nil, stub)
+	id := ids[0]
+	rule := parityDeleteRule(DeleteModeWithFiles, &models.RuleCondition{Field: FieldAddedOn, Operator: models.OperatorGreaterThan, Value: "86400"})
+	rule.ID = 1
+	rule.TrackerPattern = "delta.example.invalid"
+	svc.SetClaimedTorrents(syncDuringClaimCheck(func() {
+		stub.mu.Lock()
+		stub.torrents = strings.Replace(stub.torrents, `"added_on":1`, fmt.Sprintf(`"added_on":%d`, svc.now().Unix()), 1)
+		stub.trackers = strings.ReplaceAll(stub.trackers, "beta.example.invalid", "delta.example.invalid")
+		stub.mu.Unlock()
+		syncSealed(t, svc, id)
+	}))
+	_, err := svc.applyRulesForInstance(t.Context(), id, true, []*models.Automation{rule}, false)
+	require.NoError(t, err)
+	require.Empty(t, runDeletedHashes(stub))
+
+	svc.SetClaimedTorrents(nil)
+	rule.Conditions.Delete.Condition = ratioBelow("1")
+	_, err = svc.applyRulesForInstance(t.Context(), id, true, []*models.Automation{rule}, false)
+	require.NoError(t, err)
+	require.Equal(t, []string{lookupHashTwoTrackers}, runDeletedHashes(stub))
 }

@@ -45,6 +45,7 @@ type EvalContext struct {
 
 	trackers                   qbittorrent.TrackerLookup
 	trackerDetails             qbittorrent.TrackerLookup
+	staleTrackerDetails        map[string]bool
 	health                     verdict.Reader
 	waited                     verdict.Waited
 	HardlinkScopeByHash        map[string]string

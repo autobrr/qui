@@ -1033,6 +1033,7 @@ func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance
 			log.Debug().Err(err).Int("instanceID", instanceID).Msg("automations: tracker data incomplete, skipping run")
 			return nil, nil, err
 		}
+		evalCtx.staleTrackerDetails = staleTrackerDetails(torrents, trackers, details)
 		evalCtx.trackerDetails = details
 	}
 	if instance != nil {
@@ -1123,11 +1124,7 @@ func (s *Service) PreviewDeleteRule(ctx context.Context, instanceID int, rule *m
 	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
 		return nil, err
 	}
-	torrents, err := s.syncManager.GetAllTorrentRefs(ctx, instanceID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get torrents: %w", err)
-	}
-	run, err := s.openRun(ctx, instanceID, torrents, []*models.Automation{rule}, runOptions{kind: deletePreview, view: previewView})
+	run, err := s.openInstanceRun(ctx, instanceID, []*models.Automation{rule}, runOptions{kind: deletePreview, view: previewView})
 	if err != nil {
 		return nil, err
 	}
@@ -1345,11 +1342,7 @@ func (s *Service) previewPlanPart(ctx context.Context, instanceID int, rule *mod
 	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
 		return nil, err
 	}
-	torrents, err := s.syncManager.GetAllTorrentRefs(ctx, instanceID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get torrents: %w", err)
-	}
-	run, err := s.openRun(ctx, instanceID, torrents, []*models.Automation{rule}, runOptions{kind: planPreview, keep: keep})
+	run, err := s.openInstanceRun(ctx, instanceID, []*models.Automation{rule}, runOptions{kind: planPreview, keep: keep})
 	if err != nil {
 		return nil, err
 	}
@@ -1632,20 +1625,11 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		}
 	}
 
-	torrents, err := s.syncManager.GetAllTorrentRefs(ctx, instanceID)
-	if err != nil {
-		log.Debug().Err(err).Int("instanceID", instanceID).Msg("automations: unable to fetch torrents")
-		s.notifyAutomationFailure(ctx, instanceID, err)
-		return nil, err
-	}
-	if len(scheduled.rules) > 0 {
-		s.settleOwedBlocks(ctx, instanceID, torrents)
-	}
 	options := runOptions{kind: liveRun, now: now, force: force, scheduled: scheduled}
 	if isDryRun {
 		options.kind = dryRun
 	}
-	run, err := s.openRun(ctx, instanceID, torrents, eligibleRules, options)
+	run, err := s.openInstanceRun(ctx, instanceID, eligibleRules, options)
 	if err != nil {
 		s.notifyAutomationFailure(ctx, instanceID, err)
 		return nil, err
@@ -1662,7 +1646,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		return skipActivities, nil
 	}
 
-	torrents = run.torrents
+	torrents := run.torrents
 	evalCtx, crossSeeds, scope := run.facts, run.crossSeeds, run.scope
 	rulesUsed, consideredTorrents := rulesWithTorrents(eligibleRules, torrents, scope)
 
@@ -3008,6 +2992,34 @@ func (s *Service) loadCategorySavePaths(ctx context.Context, instanceID int) map
 		return nil
 	}
 	return buildCategorySavePaths(categories, prefs.SavePath, rule)
+}
+
+func staleTrackerDetails(torrents []*qbt.Torrent, synced, details qbittorrent.TrackerLookup) map[string]bool {
+	stale := make(map[string]bool)
+	urls := make(map[string]struct{})
+	for _, torrent := range torrents {
+		current, rows := synced.Trackers(torrent.Hash), details.Trackers(torrent.Hash)
+		if len(current) == 1 && len(rows) == 1 && current[0].Url == rows[0].Url {
+			continue
+		}
+		clear(urls)
+		for _, row := range rows {
+			if !qbittorrent.IsPseudoTrackerLabel(row.Url) {
+				urls[row.Url] = struct{}{}
+			}
+		}
+		for _, tracker := range current {
+			if _, ok := urls[tracker.Url]; !ok {
+				stale[torrent.Hash] = true
+				break
+			}
+			delete(urls, tracker.Url)
+		}
+		if len(urls) != 0 {
+			stale[torrent.Hash] = true
+		}
+	}
+	return stale
 }
 
 func trackerDataMissing(torrents []*qbt.Torrent, trackers qbittorrent.TrackerLookup) bool {
