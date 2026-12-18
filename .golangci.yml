@@ -163,7 +163,7 @@ linters:
         - pattern: ^crossseed\.(splitTitleRescueResults|selectTitleRescueAttempts|Service\.attemptTitleRescueResults)$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
           msg: apply the search results for one source torrent through the source apply module in internal/services/crossseed/source_apply.go
-        - pattern: ^automations\.Service\.(readRun|selectRunRules|readRunFacts|readRunLedgers|readRunFiles|splitClaimed|skipRulesThatCannotRun|ruleSkipOnInstance|forgetSkips|readTrackers|buildEvalContext|buildFreeSpaceLedgers|leaveOutUnread|loadCrossSeedFiles|skipWindow)$
+        - pattern: ^automations\.Service\.(readRun|selectRunRules|readRunFacts|readRunLedgers|readRunFiles|splitClaimed|skipRulesThatCannotRun|ruleSkipOnInstance|forgetSkips|readTrackers|buildEvalContext|freeSpaceLedgers|leaveOutUnread|loadCrossSeedFiles|skipWindow)$
           pkg: ^github\.com/autobrr/qui/internal/services/automations$
           msg: open a Prepared run in internal/services/automations/prepared_run.go
         - pattern: ^(automations\.)?(assembleRun|orderRun|buildCrossSeedGroups|rulesNeedCrossSeedFiles|rulesNeedHardlinkSignatureMap|newRuleScope|askRuleFacts)$
@@ -172,6 +172,9 @@ linters:
         - pattern: ^(automations\.)?NeedsFor$
           pkg: ^github\.com/autobrr/qui/internal/services/automations$
           msg: open a Prepared run to collect the needs of the rules
+        - pattern: ^automations\.Service\.buildFreeSpaceLedgers$
+          pkg: ^github\.com/autobrr/qui/internal/services/automations$
+          msg: open a Prepared run to build free space ledgers
         - pattern: ^automations\.Service\.recordRuleSkips$
           pkg: ^github\.com/autobrr/qui/internal/services/automations$
           msg: open a Prepared run to record skipped rules
@@ -679,6 +682,10 @@ linters:
         linters:
           - forbidigo
         text: open a Prepared run to collect the needs
+      - path: ^internal/services/automations/free_space_ledger\.go$
+        linters:
+          - forbidigo
+        text: open a Prepared run to build free space ledgers
       - path: ^internal/services/automations/instance_condition\.go$
         linters:
           - forbidigo

@@ -15,10 +15,6 @@ import (
 	"github.com/autobrr/qui/internal/models"
 )
 
-func (s *Service) freeSpaceLedgers(ctx context.Context, instance *models.Instance, rules []*models.Automation, eligibleView bool) (map[int]*freeSpaceLedger, []skippedRule, error) {
-	return s.buildFreeSpaceLedgers(ctx, instance, rules, eligibleView, s.usageUnder)
-}
-
 func testFreeSpaceLedger(startBytes, freedBytes int64) *freeSpaceLedger {
 	return &freeSpaceLedger{startBytes: startBytes, freedBytes: freedBytes}
 }
