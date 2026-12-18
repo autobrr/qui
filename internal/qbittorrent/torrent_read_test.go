@@ -215,3 +215,17 @@ func TestTorrentRowsWhenASyncFinishesDuringTheInstanceNameLookup(t *testing.T) {
 		})
 	}
 }
+
+func TestCachedTorrentRowsStopWhenTheReadIsCancelledDuringTheInstanceNameLookup(t *testing.T) {
+	t.Parallel()
+	sm, _ := newRefRig(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	sm.instanceName = func(context.Context, int) (string, error) {
+		cancel()
+		return "seedbox", nil
+	}
+	rows, err := sm.TorrentRows(ctx, 1, TorrentsCached())
+	require.ErrorIs(t, err, context.Canceled)
+	require.Empty(t, rows)
+}

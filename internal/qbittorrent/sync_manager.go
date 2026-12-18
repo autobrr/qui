@@ -3459,7 +3459,7 @@ func (sm *SyncManager) TorrentRefsWithTrackers(ctx context.Context, instanceID i
 }
 
 func (sm *SyncManager) applyPendingStates(instanceID int, source torrentSnapshot, freshness TorrentFreshness, torrents []*qbt.Torrent) {
-	if expected := sm.pendingStates(instanceID, source, freshness); len(expected) > 0 {
+	if expected := sm.pendingStates(instanceID, source, freshness); len(expected) != 0 {
 		for i, torrent := range torrents {
 			if state, ok := expected[torrent.Hash]; ok {
 				pending := *torrent
@@ -3474,7 +3474,7 @@ func (sm *SyncManager) applyPendingStates(instanceID int, source torrentSnapshot
 
 func (sm *SyncManager) pendingStates(instanceID int, source torrentSnapshot, freshness TorrentFreshness) map[string]qbt.TorrentState {
 	var expected map[string]qbt.TorrentState
-	if instanceUpdates := source.client.getOptimisticUpdates(); len(instanceUpdates) > 0 {
+	if instanceUpdates := source.client.getOptimisticUpdates(); len(instanceUpdates) != 0 {
 		expected = make(map[string]qbt.TorrentState, len(instanceUpdates))
 		canRetire := freshness.kind == torrentsFresh || (freshness.kind == torrentsByAge && freshness.maxAge <= torrentResponseFreshWindow)
 		if !canRetire {
