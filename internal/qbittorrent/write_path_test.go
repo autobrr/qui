@@ -7,7 +7,9 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -18,91 +20,118 @@ import (
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
-func newWritePathRig(t *testing.T, fm FilesManager, hashes ...string) (*SyncManager, *qbtstub.Server) {
+type writePathRig struct {
+	sm      *SyncManager
+	stub    *qbtstub.Server
+	notices atomic.Int32
+}
+
+func newWritePathRig(t *testing.T, fm FilesManager, front func(stub http.Handler) http.Handler, hashes ...string) *writePathRig {
 	t.Helper()
 	root := t.TempDir()
-	stub := qbtstub.New(t, root)
+	r := &writePathRig{stub: qbtstub.New(t, root)}
 	for _, hash := range hashes {
-		stub.Add(qbtstub.Torrent{Hash: hash, Name: "Show.S01E01-GRP", SavePath: filepath.Join(root, hash),
+		r.stub.Add(qbtstub.Torrent{Hash: hash, Name: "Show.S01E01-GRP", SavePath: filepath.Join(root, hash),
 			Layout: qbtstub.NoRootFolder, Files: []string{"Show.S01E01.mkv"}})
 	}
-	client, err := NewClientWithTimeout(1, stub.URL, "", "", "", nil, nil, false, time.Second, time.Second)
+	url := r.stub.URL
+	if front != nil {
+		srv := httptest.NewServer(front(r.stub.Config.Handler))
+		t.Cleanup(srv.Close)
+		url = srv.URL
+	}
+	client, err := NewClientWithTimeout(1, url, "", "", "", nil, nil, false, time.Second, time.Second)
 	require.NoError(t, err)
 	t.Cleanup(client.optimisticUpdates.Close)
 	require.NoError(t, client.SyncOwner().Sync(t.Context()))
-	sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
-	sm.SetFilesManager(fm)
-	return sm, stub
+	r.sm = NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
+	t.Cleanup(r.sm.StopSyncsAfterWrites)
+	r.sm.SetFilesManager(fm)
+	r.sm.SetFilesChangedHandler(func(int, string) { r.notices.Add(1) })
+	return r
 }
 
 func TestAWriteThatFailedDropsTheCachedFileListOfItsKind(t *testing.T) {
 	t.Parallel()
+	setPriority := func(ctx context.Context, sm *SyncManager) error {
+		return sm.SetTorrentFilePriority(ctx, 1, hashA, []int{0}, 0, userActor)
+	}
+	refuse := func(stub *qbtstub.Server) { stub.Reject = http.StatusConflict }
 	for name, tc := range map[string]struct {
-		write func(ctx context.Context, sm *SyncManager) error
-		fail  func(stub *qbtstub.Server, cancel context.CancelFunc)
-		reads int
+		write   func(ctx context.Context, sm *SyncManager) error
+		refuse  func(stub *qbtstub.Server)
+		hang    string
+		reads   int
+		notices int32
 	}{
-		"qBittorrent refuses a file priority write": {
+		"qBittorrent refuses a file priority write":           {write: setPriority, refuse: refuse, reads: 1},
+		"the answer to a file priority write does not arrive": {write: setPriority, hang: "/api/v2/torrents/filePrio", reads: 1},
+		"qBittorrent refuses a file rename": {
 			write: func(ctx context.Context, sm *SyncManager) error {
-				return sm.SetTorrentFilePriority(ctx, 1, hashA, []int{0}, 0, userActor)
+				return sm.RenameTorrentFile(ctx, 1, hashA, "Show.S01E01.mkv", "Show.S01E01.720p.mkv", userActor)
 			},
-			fail:  func(stub *qbtstub.Server, _ context.CancelFunc) { stub.Reject = http.StatusConflict },
-			reads: 1,
-		},
-		"the answer to a file priority write does not arrive": {
-			write: func(ctx context.Context, sm *SyncManager) error {
-				return sm.SetTorrentFilePriority(ctx, 1, hashA, []int{0}, 0, userActor)
-			},
-			fail: func(stub *qbtstub.Server, cancel context.CancelFunc) {
-				stub.SetOnWrite(func(endpoint string) {
-					if endpoint == "torrents/filePrio" {
-						cancel()
-					}
-				})
-			},
-			reads: 1,
+			refuse: refuse, reads: 1, notices: 1,
 		},
 		"qBittorrent refuses a write with no Files cache step": {
 			write: func(ctx context.Context, sm *SyncManager) error {
 				return sm.SetCategory(ctx, 1, []string{hashA}, "movies", userActor)
 			},
-			fail:  func(stub *qbtstub.Server, _ context.CancelFunc) { stub.Reject = http.StatusConflict },
-			reads: 0,
+			refuse: refuse, reads: 0,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			cached := qbt.TorrentFiles{{Name: "Show.S01E01.mkv", Size: 1, Priority: 1}}
-			fm := &stubFilesManager{cached: map[string]qbt.TorrentFiles{hashA: cached}}
-			sm, stub := newWritePathRig(t, fm, hashA)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			tc.fail(stub, cancel)
+			var front func(http.Handler) http.Handler
+			if tc.hang != "" {
+				front = func(stub http.Handler) http.Handler {
+					return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						if r.URL.Path == tc.hang {
+							_ = r.ParseForm()
+							cancel()
+							<-r.Context().Done()
+							return
+						}
+						stub.ServeHTTP(w, r)
+					})
+				}
+			}
+			cached := qbt.TorrentFiles{{Name: "Show.S01E01.mkv", Size: 1, Priority: 1}}
+			rig := newWritePathRig(t, &stubFilesManager{cached: map[string]qbt.TorrentFiles{hashA: cached}}, front, hashA)
+			if tc.refuse != nil {
+				tc.refuse(rig.stub)
+			}
 
-			require.Error(t, tc.write(ctx, sm))
+			require.Error(t, tc.write(ctx, rig.sm))
 
-			stub.Reject = 0
-			_, err := sm.GetTorrentFilesBatch(t.Context(), 1, []string{hashA}, FileListRead{})
-			require.NoError(t, err)
-			require.Equal(t, tc.reads, stub.FileListReads(hashA))
+			rig.stub.Reject = 0
+			for range 2 {
+				_, err := rig.sm.GetTorrentFilesBatch(t.Context(), 1, []string{hashA}, FileListRead{})
+				require.NoError(t, err)
+			}
+			require.Equal(t, tc.reads, rig.stub.FileListReads(hashA), "the first read after the write asks qBittorrent, the second reads the cache")
+			require.Equal(t, tc.notices, rig.notices.Load())
 		})
 	}
 }
 
 func TestAFailedFilesCacheDropLogsDoNotGrowWithTheTorrents(t *testing.T) {
+	const perTorrent = "Failed to drop the cached file list of a torrent after a write"
 	deletes := func(count int) logbudget.Lines {
 		hashes := make([]string, count)
 		for i := range hashes {
 			hashes[i] = fmt.Sprintf("%040x", 0xb000+i)
 		}
 		fm := &failingRenameCache{stubFilesManager: &stubFilesManager{cached: map[string]qbt.TorrentFiles{}}}
-		sm, stub := newWritePathRig(t, fm, hashes...)
+		rig := newWritePathRig(t, fm, nil, hashes...)
 		lines := logbudget.Count(t, func() {
-			require.NoError(t, sm.DeleteTorrents(t.Context(), 1, hashes, false, userActor))
+			require.NoError(t, rig.sm.DeleteTorrents(t.Context(), 1, hashes, false, userActor))
+			rig.sm.StopSyncsAfterWrites()
 		})
-		require.Equal(t, 1, stub.Writes("torrents/delete"))
-		require.Equal(t, count, lines.Message("Failed to drop the cached file list of a torrent after a write"),
-			"each torrent reaches the line")
+		require.Equal(t, 1, rig.stub.Writes("torrents/delete"))
+		require.Equal(t, count, lines.Message(perTorrent), "each torrent reaches the line")
+		require.Equal(t, filesDropWarnings, lines[logbudget.Line{Level: "warn", Message: perTorrent}])
 		require.Equal(t, 1, lines.Message("Failed to drop the cached file lists of a write"))
 		return lines
 	}
