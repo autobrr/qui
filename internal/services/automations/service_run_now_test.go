@@ -5,6 +5,7 @@ package automations
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/activity"
+	"github.com/autobrr/qui/internal/services/notifications"
 )
 
 type recordingPublisher struct {
@@ -142,4 +144,22 @@ func TestManualRun_FinishesAfterTheCallerGoesAway(t *testing.T) {
 		require.Equal(t, models.ActivityActionPaused, stored[0].Action)
 		require.Equal(t, models.ActivityOutcomeSuccess, stored[0].Outcome)
 	})
+}
+
+func TestApplyRuleNow_ReportsOneFailureWhenTheRunCannotOpen(t *testing.T) {
+	svc, instanceID := newRunNowService(t)
+	notifier := &recordingNotifier{}
+	svc.notifier = notifier
+	failure := errors.New("snapshot unavailable")
+	svc.crossMatcher = unavailableCrossMatcher{err: failure}
+	rule := parityDeleteRule(DeleteModeWithFilesPreserveCrossSeeds, parityDeleteTag)
+
+	_, err := svc.ApplyRuleNow(t.Context(), instanceID, rule)
+
+	require.ErrorIs(t, err, failure)
+	require.Len(t, notifier.events, 1)
+	event := notifier.events[0]
+	require.Equal(t, notifications.EventAutomationsRunFailed, event.Type)
+	require.Equal(t, instanceID, event.InstanceID)
+	require.Equal(t, err.Error(), event.ErrorMessage)
 }

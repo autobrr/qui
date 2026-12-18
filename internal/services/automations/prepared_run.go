@@ -58,16 +58,17 @@ func (o *runOptions) policy() runPolicy {
 }
 
 type preparedRun struct {
-	torrents    []*qbt.Torrent
-	claimed     []*qbt.Torrent
-	order       runOrder
-	skipped     []skippedRule
-	activities  []*models.AutomationActivity
-	facts       *EvalContext
-	crossSeeds  *crossSeedGroups
-	scope       *ruleScope
-	planRule    *models.Automation
-	nothingToDo bool
+	torrents          []*qbt.Torrent
+	claimed           []*qbt.Torrent
+	order             runOrder
+	skipped           []skippedRule
+	activities        []*models.AutomationActivity
+	facts             *EvalContext
+	crossSeeds        *crossSeedGroups
+	scope             *ruleScope
+	planRule          *models.Automation
+	nothingToDo       bool
+	emptyAfterLedgers bool
 }
 
 type runParts struct {
@@ -111,6 +112,7 @@ func (s *Service) readRun(ctx context.Context, instanceID int, torrents []*qbt.T
 	}
 	if len(rules) == 0 {
 		parts.nothingToDo = true
+		parts.emptyAfterLedgers = true
 		return parts, nil
 	}
 

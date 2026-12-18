@@ -43,10 +43,6 @@ func newFreeSpaceLedger(rule *models.Automation, startBytes int64, eligibleView 
 	return ledger
 }
 
-func (s *Service) freeSpaceLedgers(ctx context.Context, instance *models.Instance, rules []*models.Automation, eligibleView bool) (map[int]*freeSpaceLedger, []skippedRule, error) {
-	return s.buildFreeSpaceLedgers(ctx, instance, rules, eligibleView, s.usageUnder)
-}
-
 func (s *Service) buildFreeSpaceLedgers(ctx context.Context, instance *models.Instance, rules []*models.Automation, eligibleView bool,
 	usageUnder func(context.Context, *models.Instance, string) (int64, error)) (map[int]*freeSpaceLedger, []skippedRule, error) {
 	ledgers := make(map[int]*freeSpaceLedger)
