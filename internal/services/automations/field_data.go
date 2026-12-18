@@ -179,6 +179,25 @@ func deleteKeepsFilesForOtherInstances(del *models.DeleteAction) bool {
 		(del.Mode == DeleteModeWithFilesPreserveCrossSeeds || del.Mode == DeleteModeWithFilesIncludeCrossSeeds)
 }
 
+type hardlinkUse struct {
+	single bool
+	cross  bool
+}
+
+func deleteUsesHardlinkData(rule *models.Automation) hardlinkUse {
+	if rule == nil || rule.Conditions == nil || rule.Conditions.Delete == nil {
+		return hardlinkUse{}
+	}
+	deleteOnly := *rule
+	deleteOnly.Enabled = true
+	deleteOnly.Conditions = &models.ActionConditions{Delete: rule.Conditions.Delete}
+	needs := NeedsFor([]*models.Automation{&deleteOnly})
+	return hardlinkUse{
+		single: rule.Conditions.Delete.IncludeHardlinks || needs.HardlinkScope || ruleUsesHardlinkSignatureGrouping(rule),
+		cross:  needs.HardlinkCrossScope,
+	}
+}
+
 func previewNeeds(rule *models.Automation) RuleNeeds {
 	enabled := *rule
 	enabled.Enabled = true
