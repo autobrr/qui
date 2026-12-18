@@ -423,6 +423,7 @@ qui processes torrents by their final score. The **Live impact preview** shows t
 ## Tracker matching
 
 You can also scope trackers with a **Tracker** condition, but the tracker pattern field remains available.
+On qBittorrent 5.1 and newer, qui matches the pattern against every tracker domain on the torrent.
 
 | Pattern | Example | Matches |
 | --- | --- | --- |

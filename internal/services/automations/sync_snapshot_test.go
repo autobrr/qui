@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
@@ -50,10 +51,18 @@ func tagRuleWhen(pattern string, cond *models.RuleCondition) *models.Automation 
 func TestTrackerRulesMatchTheSameTorrentsFromTheLookup(t *testing.T) {
 	trackersHaveBeta := &models.RuleCondition{Field: FieldTrackers, Operator: models.OperatorContains, Value: "beta.example.invalid"}
 	rules := []struct {
-		name string
-		rule *models.Automation
-		want []string
+		name  string
+		rule  *models.Automation
+		other *models.Automation
+		want  []string
 	}{
+		{name: "pattern alone", rule: tagRuleWhen("beta.example.invalid", nil), want: []string{lookupHashTwoTrackers}},
+		{
+			name:  "pattern alongside a tracker condition",
+			rule:  tagRuleWhen("beta.example.invalid", nil),
+			other: tagRuleWhen("*", &models.RuleCondition{Field: FieldTrackers, Operator: models.OperatorContains, Value: "absent.example.invalid"}),
+			want:  []string{lookupHashTwoTrackers},
+		},
 		{name: "tracker list", rule: tagRuleWhen("*", trackersHaveBeta), want: []string{lookupHashTwoTrackers}},
 		{name: "negated tracker list", rule: tagRuleWhen("*", &models.RuleCondition{Field: FieldTrackers, Operator: models.OperatorNotContains, Value: "beta.example.invalid"}), want: []string{lookupHashOneTracker}},
 		{name: "tracker pattern", rule: tagRuleWhen("beta.example.invalid", &models.RuleCondition{Field: FieldTrackers, Operator: models.OperatorContains, Value: "example.invalid"}), want: []string{lookupHashTwoTrackers}},
@@ -80,7 +89,7 @@ func TestTrackerRulesMatchTheSameTorrentsFromTheLookup(t *testing.T) {
 				want := tc.want
 				if version.noTrackers {
 					want = nil
-					if tc.rule.Conditions.Tags[0].Condition.Operator == models.OperatorNotContains {
+					if cond := tc.rule.Conditions.Tags[0].Condition; cond != nil && cond.Operator == models.OperatorNotContains {
 						want = []string{lookupHashTwoTrackers, lookupHashOneTracker}
 					}
 				}
@@ -91,9 +100,15 @@ func TestTrackerRulesMatchTheSameTorrentsFromTheLookup(t *testing.T) {
 				for _, example := range preview.Examples {
 					previewHashes = append(previewHashes, example.Hash)
 				}
-				require.ElementsMatch(t, want, previewHashes, "preview")
+				assert.ElementsMatch(t, want, previewHashes, "preview")
 
-				activities, err := svc.ApplyRuleDryRun(t.Context(), instanceID, tc.rule)
+				var activities []*models.AutomationActivity
+				if tc.other == nil {
+					activities, err = svc.ApplyRuleDryRun(t.Context(), instanceID, tc.rule)
+				} else {
+					tc.other.ID = 2
+					activities, err = svc.applyRulesForInstance(t.Context(), instanceID, true, []*models.Automation{tc.rule, tc.other}, true)
+				}
 				require.NoError(t, err)
 				require.ElementsMatch(t, want, dryRunActivityHashes(t, svc, instanceID, activities)["tag"], "dry run")
 				syncSealed(t, svc, instanceID)
