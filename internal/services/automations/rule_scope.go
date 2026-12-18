@@ -77,6 +77,7 @@ type ruleScope struct {
 	singleID    map[string]int
 	pairID      map[domainPair]int
 	multiID     map[string]int
+	multiByHash map[string]int
 	matches     map[string]*patternMatchCache
 
 	lastHash    string
@@ -187,6 +188,9 @@ func (r *ruleScope) domainForURL(rawURL string) string {
 }
 
 func (r *ruleScope) resolveDomainID(torrent *qbt.Torrent) int {
+	if id, ok := r.multiByHash[torrent.Hash]; ok {
+		return id
+	}
 	var d0, d1 string
 	var extra []string
 	if torrent.Tracker != "" {
@@ -209,7 +213,7 @@ func (r *ruleScope) resolveDomainID(torrent *qbt.Torrent) int {
 				d1 = d
 			case extra == nil:
 				extra = append(make([]string, 0, len(trackers)+1), d0, d1, d)
-			case !slices.Contains(extra, d):
+			default:
 				extra = append(extra, d)
 			}
 		}
@@ -230,7 +234,12 @@ func (r *ruleScope) resolveDomainID(torrent *qbt.Torrent) int {
 		return r.internPairDomain(d0, d1)
 	}
 	slices.Sort(extra)
-	return r.internMultiDomains(extra)
+	id := r.internMultiDomains(slices.Compact(extra))
+	if r.multiByHash == nil {
+		r.multiByHash = make(map[string]int)
+	}
+	r.multiByHash[torrent.Hash] = id
+	return id
 }
 
 func (r *ruleScope) internSingleDomain(d0 string) int {
