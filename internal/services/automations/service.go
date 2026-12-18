@@ -1027,6 +1027,14 @@ func (c *previewConfig) normalize() {
 func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance *models.Instance, torrents []*qbt.Torrent, needs RuleNeeds, trackers qbittorrent.TrackerLookup, claimed ...*qbt.Torrent) (*EvalContext, *HardlinkIndex, error) {
 	now := s.now()
 	evalCtx := &EvalContext{ReleaseParser: s.releaseParser, trackers: trackers, NowUnix: now.Unix(), hidesHashOrder: hidesHashOrder(ctx)}
+	if needs.TrackerEntries {
+		details, err := s.syncManager.TrackerDetails(ctx, instanceID, torrents)
+		if err != nil {
+			log.Debug().Err(err).Int("instanceID", instanceID).Msg("automations: tracker data incomplete, skipping run")
+			return nil, nil, err
+		}
+		evalCtx.trackerDetails = details
+	}
 	if instance != nil {
 		evalCtx.instanceKey = instance.SelectionKey
 		evalCtx.setFilesystemAccess(instance)
@@ -3000,13 +3008,6 @@ func (s *Service) loadCategorySavePaths(ctx context.Context, instanceID int) map
 		return nil
 	}
 	return buildCategorySavePaths(categories, prefs.SavePath, rule)
-}
-
-func (s *Service) readTrackers(ctx context.Context, instanceID int, torrents []*qbt.Torrent, needs RuleNeeds) (qbittorrent.TrackerLookup, error) {
-	if needs.TrackerEntries {
-		return s.syncManager.TrackerDetails(ctx, instanceID, torrents)
-	}
-	return s.syncManager.TrackerURLs(ctx, instanceID), nil
 }
 
 func trackerDataMissing(torrents []*qbt.Torrent, trackers qbittorrent.TrackerLookup) bool {

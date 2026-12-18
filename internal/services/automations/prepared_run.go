@@ -176,16 +176,11 @@ func (s *Service) readRunLedgers(ctx context.Context, instanceID int, instance *
 }
 
 func (s *Service) readRunFacts(ctx context.Context, instanceID int, parts *runParts, needs RuleNeeds, preview bool) (*models.Instance, error) {
-	if needs.TrackerEntries || needs.TrackerURLs {
-		trackers, err := s.readTrackers(ctx, instanceID, parts.torrents, needs)
-		if err != nil {
-			log.Debug().Err(err).Int("instanceID", instanceID).Msg("automations: tracker data incomplete, skipping run")
-			return nil, err
-		}
-		parts.trackers = trackers
-		if trackerDataMissing(parts.torrents, trackers) {
+	if needs.TrackerURLs || needs.TrackerEntries {
+		parts.trackers = s.syncManager.TrackerURLs(ctx, instanceID)
+		if trackerDataMissing(parts.torrents, parts.trackers) {
 			log.Debug().Int("instanceID", instanceID).Int("torrents", len(parts.torrents)).
-				Msg("automations: no tracker data for any torrent, tracker conditions will not match")
+				Msg("automations: no synced tracker URLs, using each torrent's tracker field")
 		}
 	}
 

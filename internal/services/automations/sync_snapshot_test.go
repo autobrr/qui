@@ -5,6 +5,7 @@ package automations
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -117,6 +118,43 @@ func TestTrackerRulesMatchTheSameTorrentsFromTheLookup(t *testing.T) {
 	}
 }
 
+func TestMixedPassUsesSyncedTrackersAfterExternalEdit(t *testing.T) {
+	stub := newTrackerStub(t, webAPIQbit52)
+	svc, _, ids := newStubService(t, nil, stub)
+	id := ids[0]
+	message := tagRuleWhen("*", &models.RuleCondition{Field: FieldTrackerMessage, Operator: models.OperatorContains, Value: "timed out"})
+	message.ID = 1
+	preview, err := svc.PreviewTagRule(t.Context(), id, message, 100, 0)
+	require.NoError(t, err)
+	require.Equal(t, 1, preview.TotalMatches)
+
+	stub.mu.Lock()
+	stub.trackers = strings.ReplaceAll(stub.trackers, "beta.example.invalid", "delta.example.invalid")
+	stub.trackerInfo = strings.ReplaceAll(stub.trackerInfo, "beta.example.invalid", "delta.example.invalid")
+	stub.mu.Unlock()
+	syncSealed(t, svc, id)
+
+	removed := parityDeleteRule(DeleteModeKeepFiles, ratioBelow("1"))
+	removed.ID = 2
+	removed.TrackerPattern = "beta.example.invalid"
+	added := &models.Automation{
+		ID: 3, Enabled: true, TrackerPattern: "*",
+		Conditions: &models.ActionConditions{Category: &models.CategoryAction{
+			Enabled: true, Category: "archive",
+			Condition: &models.RuleCondition{Field: FieldTrackers, Operator: models.OperatorContains, Value: "delta.example.invalid"},
+		}},
+	}
+	preview, err = svc.PreviewDeleteRule(t.Context(), id, removed, 100, 0, "")
+	require.NoError(t, err)
+	require.Zero(t, preview.TotalMatches)
+	activities, err := svc.applyRulesForInstance(t.Context(), id, true, []*models.Automation{message, removed, added}, true)
+	require.NoError(t, err)
+	hashes := dryRunActivityHashes(t, svc, id, activities)
+	assert.Empty(t, hashes["delete"])
+	assert.Equal(t, []string{lookupHashTwoTrackers}, hashes["category"])
+	assert.Equal(t, []string{lookupHashTwoTrackers}, hashes["tag"])
+}
+
 func TestUnscopedGroupSizeUsesTrackersFromTheDefaultGroup(t *testing.T) {
 	stub := newTrackerStub(t, "2.11.4")
 	stub.trackers = fmt.Sprintf(`{"https://alpha.example.invalid/announce":[%q,%q],"https://beta.example.invalid/announce":[%[1]q],"https://gamma.example.invalid/announce":[%[2]q]}`,
@@ -182,5 +220,6 @@ func withTrackerLookup(ctx *EvalContext, torrent qbt.Torrent) *EvalContext {
 		out = *ctx
 	}
 	out.trackers = trackerLookupOf(torrent)
+	out.trackerDetails = out.trackers
 	return &out
 }

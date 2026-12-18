@@ -44,6 +44,7 @@ type EvalContext struct {
 	moveChecks     map[moveCheckKey]checkedMove
 
 	trackers                   qbittorrent.TrackerLookup
+	trackerDetails             qbittorrent.TrackerLookup
 	health                     verdict.Reader
 	waited                     verdict.Waited
 	HardlinkScopeByHash        map[string]string
@@ -779,7 +780,10 @@ func compareString(value string, cond *RuleCondition) bool {
 }
 
 func compareTrackers(torrent qbt.Torrent, cond *RuleCondition, ctx *EvalContext) bool {
-	trackers := ctx.trackersOf(torrent.Hash)
+	var trackers []qbt.TorrentTracker
+	if ctx != nil {
+		trackers = ctx.trackers.Trackers(torrent.Hash)
+	}
 	candidates := make([]string, 0, len(trackers)*3+3)
 	candidates = append(candidates, trackerCandidates(torrent.Tracker, ctx)...)
 	for _, tracker := range trackers {
@@ -789,7 +793,7 @@ func compareTrackers(torrent qbt.Torrent, cond *RuleCondition, ctx *EvalContext)
 }
 
 func compareTrackerStatuses(torrent qbt.Torrent, cond *RuleCondition, ctx *EvalContext) bool {
-	for _, tracker := range ctx.trackersOf(torrent.Hash) {
+	for _, tracker := range ctx.trackerDetailsOf(torrent.Hash) {
 		if qbittorrent.IsPseudoTrackerLabel(tracker.Url) {
 			continue
 		}
@@ -845,7 +849,7 @@ func matchesTrackerStatusValue(status int, value string) bool {
 }
 
 func compareTrackerMessages(torrent qbt.Torrent, cond *RuleCondition, ctx *EvalContext) bool {
-	for _, tracker := range ctx.trackersOf(torrent.Hash) {
+	for _, tracker := range ctx.trackerDetailsOf(torrent.Hash) {
 		if qbittorrent.IsPseudoTrackerLabel(tracker.Url) {
 			continue
 		}
@@ -1167,9 +1171,9 @@ func splitTags(raw string) iter.Seq[string] {
 	}
 }
 
-func (ctx *EvalContext) trackersOf(hash string) []qbt.TorrentTracker {
+func (ctx *EvalContext) trackerDetailsOf(hash string) []qbt.TorrentTracker {
 	if ctx == nil {
 		return nil
 	}
-	return ctx.trackers.Trackers(hash)
+	return ctx.trackerDetails.Trackers(hash)
 }
