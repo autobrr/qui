@@ -702,9 +702,11 @@ func TestAProxiedWriteSnapshotsWithinTheProxyBudget(t *testing.T) {
 	defer cancel()
 
 	start := time.Now()
+	sent := false
 	err := r.sm.Write(ctx, r.instanceID, Change{Kind: ChangeDeleteWithFiles}.On([]string{hashA, hashB}), Actor{Kind: ActorClientProxy},
-		func(context.Context) (Sent, error) { return Sent{}, nil })
+		func(context.Context) (Sent, error) { sent = true; return Sent{}, nil })
 	require.NoError(t, err)
+	require.True(t, sent, "a write that passes the change gate is sent")
 	require.Less(t, time.Since(start), 2*time.Second, "a proxied write waits for the proxy budget, not for the budget of qui's own writes")
 }
 
