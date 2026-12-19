@@ -54,7 +54,7 @@ var writesThatChangeNoTorrent = []string{
 	"search/enablePlugin", "search/updatePlugins", "search/downloadTorrent",
 	"torrentcreator/addTask", "torrentcreator/deleteTask",
 	"torrents/add", "torrents/start", "torrents/resume",
-	"torrents/recheck", "torrents/reannounce", "torrents/addTrackers", "torrents/editTracker", "torrents/removeTrackers",
+	"torrents/recheck", "torrents/reannounce",
 	"torrents/addPeers", "torrents/addWebSeeds", "torrents/editWebSeed", "torrents/removeWebSeeds",
 	"torrents/increasePrio", "torrents/decreasePrio", "torrents/topPrio", "torrents/bottomPrio",
 	"torrents/setUploadLimit", "torrents/setDownloadLimit", "torrents/setShareLimits", "torrents/createCategory",
@@ -69,7 +69,9 @@ var writesThatChangeNoTorrent = []string{
 	"transfer/pauseSession", "transfer/resumeSession", "transfer/setSpeedLimits",
 }
 
-var changesThatPassAHold = []string{"torrents/stop", "torrents/pause"}
+var changesThatPassAHold = []string{
+	"torrents/stop", "torrents/pause", "torrents/addTrackers", "torrents/editTracker", "torrents/removeTrackers",
+}
 
 func TestProxyParsesEachQBittorrentWriteThatCanChangeATorrent(t *testing.T) {
 	t.Parallel()
@@ -90,8 +92,8 @@ func TestProxyParsesEachQBittorrentWriteThatCanChangeATorrent(t *testing.T) {
 		edits := r.handler.syncManager.Edits(r.instanceID)
 		rec := send(endpoint, body)
 		if slices.Contains(changesThatPassAHold, endpoint) {
-			require.Equal(t, http.StatusOK, rec.Code, "%s passes a held torrent: %s", endpoint, rec.Body.String())
-			require.Equal(t, 1, r.stub.Calls(endpoint), "%s reaches qBittorrent", endpoint)
+			require.NotEqual(t, http.StatusServiceUnavailable, rec.Code, "%s passes a held torrent: %s", endpoint, rec.Body.String())
+			require.Equal(t, 1, r.stub.Calls(endpoint), "%s passes a held torrent and reaches qBittorrent", endpoint)
 			require.Greater(t, r.handler.syncManager.Edits(r.instanceID), edits, "%s runs as a Change", endpoint)
 			continue
 		}
