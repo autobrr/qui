@@ -50,6 +50,19 @@ type HoldsOwn struct {
 	Own Own `json:"own"`
 }
 
+type OwnReader struct {
+	Set bool
+}
+
+func (o *OwnReader) UnmarshalJSON([]byte) error {
+	o.Set = true
+	return nil
+}
+
+type HoldsOwnReader struct {
+	Own OwnReader `json:"own"`
+}
+
 type RequiredOmitted struct {
 	Note string `json:"note,omitempty" api:"required"`
 }
@@ -139,7 +152,8 @@ func TestGeneratorStops(t *testing.T) {
 		handler http.Handler
 		want    string
 	}{
-		{"a type that writes its own JSON without a stated shape", tables, shape.Handle(exit, echo[HoldsOwn]), "shapegen_test.Own writes its own JSON and states no wire shape"},
+		{"a type that writes its own JSON without a stated shape", tables, shape.Handle(exit, echo[HoldsOwn]), "shapegen_test.Own reads or writes its own JSON and states no wire shape"},
+		{"a type that reads its own JSON without a stated shape", tables, shape.Handle(exit, echo[HoldsOwnReader]), "shapegen_test.OwnReader reads or writes its own JSON and states no wire shape"},
 		{"a table row that names no field", shapegen.Tables{Notes: map[string]map[string]string{"shapegen_test.Noted": {"missing": `desc:"text"`}}}, shape.Handle(exit, echo[Noted]), "shapegen_test.Noted.missing, which names no field"},
 		{"a required mark on a field with an omit option", tables, shape.Handle(exit, echo[RequiredOmitted]), "shapegen_test.RequiredOmitted.note: a required field has an omit option"},
 		{"a tag for listed values on a type that is no closed set", tables, shape.Handle(exit, echo[ListedPlain]), "shapegen_test.ListedPlain.sort: a field that lists its values has the type string, which is no listed closed set"},
@@ -250,13 +264,13 @@ func TestAnswersFitTheirShape(t *testing.T) {
 	}{
 		{"a list that answers null fits", `{"id":1,"name":"a","color":"red","parent":null,"children":null,"plain":2,"key":"k"}`, true},
 		{"a field the shape lacks", `{"name":"a","extra":1}`, false},
-		{"a value outside the closed set", `{"color":"green"}`, false},
-		{"null where the Go type cannot be null", `{"plain":null}`, false},
+		{"a value outside the closed set", `{"name":"a","color":"green"}`, false},
+		{"null where the Go type cannot be null", `{"name":"a","plain":null}`, false},
+		{"a required field left out", `{"id":1,"color":"red"}`, false},
+		{"only the required field", `{"name":"a"}`, true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			var value any
-			require.NoError(t, json.Unmarshal([]byte(row.body), &value))
-			require.Equal(t, row.fits, len(set.Fits(set.Of(answer.Answer), value)) == 0)
+			require.Equal(t, row.fits, len(set.Fits(set.Of(answer.Answer), []byte(row.body))) == 0)
 		})
 	}
 }

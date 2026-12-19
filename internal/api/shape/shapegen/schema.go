@@ -146,9 +146,9 @@ func scalar(value any) *yaml.Node {
 	return node
 }
 
-func (s *Schema) Plain() any {
-	var plain any
-	if err := s.Node().Decode(&plain); err != nil {
+func (s *Schema) plain() *tree {
+	plain := &tree{}
+	if err := plain.UnmarshalYAML(s.Node()); err != nil {
 		return nil
 	}
 	return plain

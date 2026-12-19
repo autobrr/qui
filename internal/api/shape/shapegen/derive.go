@@ -81,13 +81,13 @@ func (s *Set) fail(format string, args ...any) *Schema {
 
 var (
 	timeType      = reflect.TypeFor[time.Time]()
-	marshalers    = []reflect.Type{reflect.TypeFor[json.Marshaler](), reflect.TypeFor[encoding.TextMarshaler](), reflect.TypeFor[jsonv2.MarshalerTo]()}
+	ownJSON       = []reflect.Type{reflect.TypeFor[json.Marshaler](), reflect.TypeFor[encoding.TextMarshaler](), reflect.TypeFor[jsonv2.MarshalerTo](), reflect.TypeFor[json.Unmarshaler](), reflect.TypeFor[encoding.TextUnmarshaler](), reflect.TypeFor[jsonv2.UnmarshalerFrom]()}
 	wireShaper    = reflect.TypeFor[WireShaper]()
 	incognitoKind = []string{"torrentName", "hash", "tracker", "trackerMessage", "savePath", "filePath", "category", "tag", "tags", "comment", "createdBy", "peerAddress", "reason"}
 )
 
-func writesOwnJSON(t reflect.Type) bool {
-	for _, m := range marshalers {
+func ownsItsJSON(t reflect.Type) bool {
+	for _, m := range ownJSON {
 		if t.Implements(m) || reflect.PointerTo(t).Implements(m) {
 			return true
 		}
@@ -113,8 +113,8 @@ func (s *Set) of(t reflect.Type) *Schema {
 		wire := reflect.Zero(t).Interface().(WireShaper).WireShape()
 		return &wire
 	}
-	if writesOwnJSON(t) {
-		return s.fail("%s writes its own JSON and states no wire shape beside its writer", t)
+	if ownsItsJSON(t) {
+		return s.fail("%s reads or writes its own JSON and states no wire shape beside its reader or writer", t)
 	}
 	switch t.Kind() {
 	case reflect.Bool:

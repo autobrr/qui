@@ -4,7 +4,6 @@
 package api
 
 import (
-	"encoding/json/v2"
 	"net/http"
 	"net/url"
 	"strings"
@@ -100,9 +99,7 @@ func TestReadKeyGetsNoPlantedSecret(t *testing.T) {
 		if statement.Answer == nil || status < 200 || status >= 300 {
 			return
 		}
-		var answer any
-		require.NoError(t, json.Unmarshal([]byte(response), &answer), "%s %s", route.Method, route.Path)
-		assert.Empty(t, shapes.Fits(shapes.Of(statement.Answer), answer), "%s %s answers outside its shape", route.Method, route.Path)
+		assert.Empty(t, shapes.Fits(shapes.Of(statement.Answer), []byte(response)), "%s %s answers outside its shape", route.Method, route.Path)
 	}
 
 	shownToSession := map[string]bool{}

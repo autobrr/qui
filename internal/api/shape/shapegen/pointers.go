@@ -17,14 +17,20 @@ var pathParam = regexp.MustCompile(`\{([^}]+)\}`)
 
 type media struct {
 	Content map[string]struct {
-		Schema any `yaml:"schema"`
+		Schema *tree `yaml:"schema"`
 	} `yaml:"content"`
 }
 
 type pathEntry struct {
-	Parameters  []map[string]any `yaml:"parameters"`
+	Parameters  []parameter      `yaml:"parameters"`
 	RequestBody *media           `yaml:"requestBody"`
 	Responses   map[string]media `yaml:"responses"`
+}
+
+type parameter struct {
+	Ref  string `yaml:"$ref"`
+	Name string `yaml:"name"`
+	In   string `yaml:"in"`
 }
 
 type pointerCheck struct {
@@ -93,7 +99,7 @@ func (c *pointerCheck) fail(format string, args ...any) {
 }
 
 func (c *pointerCheck) body(entry *pathEntry) {
-	var written any
+	var written *tree
 	if entry.RequestBody != nil {
 		written = entry.RequestBody.Content["application/json"].Schema
 	}
@@ -122,20 +128,20 @@ func (c *pointerCheck) answers(entry *pathEntry) {
 	}
 }
 
-func (c *pointerCheck) pointsAt(what string, written any, stated *Schema) {
-	diff := Differences(stated.Plain(), written)
+func (c *pointerCheck) pointsAt(what string, written *tree, stated *Schema) {
+	diff := differences(stated.plain(), written)
 	if len(diff) == 0 {
 		return
 	}
 	key := " " + what
 	name, named := strings.CutPrefix(stated.Ref, refPrefix)
-	if w, ok := written.(map[string]any); !ok || !named || w["$ref"] != nil {
+	if written == nil || written.object == nil || !named || written.object["$ref"] != nil {
 		for _, d := range diff {
 			c.fail("%s: %s", key, d)
 		}
 		return
 	}
-	inPlace := Differences(c.set.shapes[name].Plain(), written)
+	inPlace := differences(c.set.shapes[name].plain(), written)
 	row, listed := c.rows[c.op.Key()+key]
 	c.used[c.op.Key()+key] = listed
 	switch {
@@ -151,12 +157,12 @@ func (c *pointerCheck) pointsAt(what string, written any, stated *Schema) {
 func (c *pointerCheck) parameters(d *Description, entry *pathEntry) {
 	var documented []string
 	for _, param := range entry.Parameters {
-		if ref, ok := param["$ref"].(string); ok {
-			shared := d.doc.Components.Parameters[strings.TrimPrefix(ref, "#/components/parameters/")]
-			param = map[string]any{"name": shared.Name, "in": shared.In}
+		if param.Ref != "" {
+			shared := d.doc.Components.Parameters[strings.TrimPrefix(param.Ref, "#/components/parameters/")]
+			param = parameter{Name: shared.Name, In: shared.In}
 		}
-		if param["in"] == "path" {
-			documented = append(documented, fmt.Sprint(param["name"]))
+		if param.In == "path" {
+			documented = append(documented, param.Name)
 		}
 	}
 	matches := pathParam.FindAllStringSubmatch(c.op.Route, -1)

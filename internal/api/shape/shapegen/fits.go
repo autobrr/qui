@@ -4,15 +4,20 @@
 package shapegen
 
 import (
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 )
 
-func (s *Set) Fits(schema *Schema, answer any) []string {
+func (s *Set) Fits(schema *Schema, answer []byte) []string {
+	value := &tree{}
+	if err := jsonv2.Unmarshal(answer, value); err != nil {
+		return []string{"answer: not JSON: " + err.Error()}
+	}
 	var problems []string
-	s.fits("answer", schema, answer, &problems)
+	s.fits("answer", schema, value, &problems)
 	return problems
 }
 
@@ -35,8 +40,17 @@ func (s *Set) properties(schema *Schema) map[string]*Schema {
 	return out
 }
 
-func (s *Set) fits(path string, schema *Schema, value any, problems *[]string) {
-	if value == nil {
+func (s *Set) required(schema *Schema) []string {
+	schema = s.resolve(schema)
+	out := slices.Clone(schema.Required)
+	for _, part := range schema.AllOf {
+		out = append(out, s.required(part)...)
+	}
+	return out
+}
+
+func (s *Set) fits(path string, schema *Schema, value *tree, problems *[]string) {
+	if value.isNull() {
 		if !schema.canBeNull {
 			*problems = append(*problems, path+": null, and the shape cannot be null")
 		}
@@ -47,30 +61,35 @@ func (s *Set) fits(path string, schema *Schema, value any, problems *[]string) {
 	if len(schema.AllOf) > 0 {
 		kind = "object"
 	}
-	switch v := value.(type) {
-	case map[string]any:
-		s.fitsObject(path, schema, kind, v, problems)
-	case []any:
+	switch {
+	case value.object != nil:
+		s.fitsObject(path, schema, kind, value.object, problems)
+	case value.isList:
 		if kind != "array" && kind != "" {
 			*problems = append(*problems, fmt.Sprintf("%s: a list, and the shape is %s", path, kind))
 			return
 		}
-		for i, item := range v {
+		for i, item := range value.list {
 			if schema.Items != nil {
 				s.fits(fmt.Sprintf("%s[%d]", path, i), schema.Items, item, problems)
 			}
 		}
 	default:
-		fitsScalar(path, schema, kind, v, problems)
+		fitsScalar(path, schema, kind, value.value, problems)
 	}
 }
 
-func (s *Set) fitsObject(path string, schema *Schema, kind string, v map[string]any, problems *[]string) {
+func (s *Set) fitsObject(path string, schema *Schema, kind string, v map[string]*tree, problems *[]string) {
 	if kind != "object" {
 		if kind != "" {
 			*problems = append(*problems, fmt.Sprintf("%s: an object, and the shape is %s", path, kind))
 		}
 		return
+	}
+	for _, name := range s.required(schema) {
+		if _, ok := v[name]; !ok {
+			*problems = append(*problems, path+"."+name+": missing, and the shape requires it")
+		}
 	}
 	props := s.properties(schema)
 	for _, key := range slices.Sorted(maps.Keys(v)) {

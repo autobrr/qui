@@ -38,7 +38,7 @@ type Description struct {
 	written   []byte
 	region    []byte
 	doc       document
-	writtenOf map[string]any
+	writtenOf map[string]*tree
 }
 
 type document struct {
@@ -48,7 +48,7 @@ type document struct {
 			Name string `yaml:"name"`
 			In   string `yaml:"in"`
 		} `yaml:"parameters"`
-		Schemas map[string]any `yaml:"schemas"`
+		Schemas map[string]*tree `yaml:"schemas"`
 	} `yaml:"components"`
 }
 
@@ -138,7 +138,7 @@ func (d *Description) CheckShapes(set *Set, known []KnownDifference) []string {
 			}
 			continue
 		}
-		diff := Differences(set.shapes[name].Plain(), written)
+		diff := differences(set.shapes[name].plain(), written)
 		switch {
 		case len(diff) == 0 && listed:
 			problems = append(problems, name+" no longer differs from its Go shape: delete its row from the list of known differences and its hand-written shape")

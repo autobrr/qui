@@ -6,64 +6,72 @@ package shapegen
 import (
 	"fmt"
 	"maps"
-	"reflect"
 	"slices"
 	"strings"
 )
 
-func Differences(generated, written any) []string {
+func differences(generated, written *tree) []string {
 	var out []string
 	differ("", normalize(generated), normalize(written), &out)
 	return out
 }
 
-func normalize(v any) any {
-	switch v := v.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(v))
-		for key, value := range v {
-			if key == "required" {
-				if list, ok := value.([]any); ok {
-					sorted := slices.Clone(list)
-					slices.SortFunc(sorted, func(a, b any) int { return strings.Compare(fmt.Sprint(a), fmt.Sprint(b)) })
-					out[key] = sorted
-					continue
-				}
+func normalize(t *tree) *tree {
+	switch {
+	case t == nil:
+		return nil
+	case t.object != nil:
+		out := &tree{object: make(map[string]*tree, len(t.object))}
+		for key, child := range t.object {
+			if key == "required" && child.isList {
+				sorted := slices.Clone(child.list)
+				slices.SortFunc(sorted, func(a, b *tree) int { return strings.Compare(a.String(), b.String()) })
+				out.object[key] = &tree{isList: true, list: sorted}
+				continue
 			}
-			out[key] = normalize(value)
+			out.object[key] = normalize(child)
 		}
 		return out
-	case []any:
-		out := make([]any, len(v))
-		for i, value := range v {
-			out[i] = normalize(value)
+	case t.isList:
+		out := &tree{isList: true, list: make([]*tree, len(t.list))}
+		for i, item := range t.list {
+			out.list[i] = normalize(item)
 		}
 		return out
 	default:
-		return v
+		return t
 	}
 }
 
-func differ(path string, generated, written any, out *[]string) {
-	if gList, ok := generated.([]any); ok {
-		if wList, ok := written.([]any); ok && len(gList) == len(wList) && allMaps(gList) && allMaps(wList) {
-			for i := range gList {
-				differ(fmt.Sprintf("%s[%d]", path, i), gList[i], wList[i], out)
-			}
-			return
-		}
-	}
-	g, gMap := generated.(map[string]any)
-	w, wMap := written.(map[string]any)
-	if !gMap || !wMap {
-		if !reflect.DeepEqual(generated, written) {
+func differ(path string, generated, written *tree, out *[]string) {
+	if generated == nil || written == nil {
+		if generated != written {
 			*out = append(*out, fmt.Sprintf("%s: the API description has %s, the Go shape has %s", where(path), show(written), show(generated)))
 		}
 		return
 	}
-	for _, key := range slices.Sorted(maps.Keys(merged(g, w))) {
-		gv, inG := g[key]
-		wv, inW := w[key]
+	if generated.isList && written.isList && len(generated.list) == len(written.list) && allObjects(generated.list) && allObjects(written.list) {
+		for i := range generated.list {
+			differ(fmt.Sprintf("%s[%d]", path, i), generated.list[i], written.list[i], out)
+		}
+		return
+	}
+	if generated.object == nil || written.object == nil {
+		if !generated.equal(written) {
+			*out = append(*out, fmt.Sprintf("%s: the API description has %s, the Go shape has %s", where(path), show(written), show(generated)))
+		}
+		return
+	}
+	keys := slices.Sorted(maps.Keys(generated.object))
+	for key := range written.object {
+		if _, ok := generated.object[key]; !ok {
+			keys = append(keys, key)
+		}
+	}
+	slices.Sort(keys)
+	for _, key := range keys {
+		gv, inG := generated.object[key]
+		wv, inW := written.object[key]
 		next := key
 		if path != "" {
 			next = path + "." + key
@@ -79,19 +87,13 @@ func differ(path string, generated, written any, out *[]string) {
 	}
 }
 
-func allMaps(list []any) bool {
-	for _, v := range list {
-		if _, ok := v.(map[string]any); !ok {
+func allObjects(list []*tree) bool {
+	for _, item := range list {
+		if item.object == nil {
 			return false
 		}
 	}
 	return true
-}
-
-func merged(a, b map[string]any) map[string]any {
-	out := maps.Clone(a)
-	maps.Copy(out, b)
-	return out
 }
 
 func where(path string) string {
@@ -101,13 +103,9 @@ func where(path string) string {
 	return path
 }
 
-func show(v any) string {
-	if m, ok := v.(map[string]any); ok {
-		parts := make([]string, 0, len(m))
-		for _, key := range slices.Sorted(maps.Keys(m)) {
-			parts = append(parts, key+": "+show(m[key]))
-		}
-		return "{" + strings.Join(parts, ", ") + "}"
+func show(t *tree) string {
+	if t == nil {
+		return "<nil>"
 	}
-	return fmt.Sprintf("%v", v)
+	return t.String()
 }
