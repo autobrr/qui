@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/rs/zerolog/log"
@@ -76,6 +77,9 @@ func (s *seasonPackCooldowns) wait(ctx context.Context, pack seasonPackIdentity)
 	} else if cooldown, found := s.get(ctx, models.SeasonPackCooldownRelease, pack.release); found &&
 		now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait)) && s.candidates.heldUsableEpisodes(ctx, pack.name, pack.eligible) <= cooldown.UsableEpisodes {
 		hold, waits = seasonPackHold{scope: cooldown.Scope, until: cooldown.FailedAt.Add(seasonPackCooldownWait)}, true
+	} else if cooldown, found := s.skipRecheckHold(ctx, pack, now); found &&
+		s.skipRecheckOn(ctx) && s.candidates.heldUsableEpisodes(ctx, pack.name, pack.eligible) <= cooldown.UsableEpisodes {
+		hold, waits = seasonPackHold{scope: cooldown.Scope, until: cooldown.FailedAt.Add(seasonPackCooldownWait)}, true
 	}
 	if waits {
 		event := log.Trace().Str("torrentName", pack.name).Str("scope", string(hold.scope))
@@ -86,6 +90,29 @@ func (s *seasonPackCooldowns) wait(ctx context.Context, pack seasonPackIdentity)
 		}
 	}
 	return hold, waits
+}
+
+func (s *seasonPackCooldowns) skipRecheckHold(ctx context.Context, pack seasonPackIdentity, now time.Time) (models.SeasonPackCooldown, bool) {
+	for _, instance := range pack.eligible {
+		cooldown, found := s.get(ctx, models.SeasonPackCooldownSkipRecheck, skipRecheckHoldKey(instance.ID, pack.release))
+		if found && now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait)) {
+			return cooldown, true
+		}
+	}
+	return models.SeasonPackCooldown{}, false
+}
+
+func (s *seasonPackCooldowns) skipRecheckOn(ctx context.Context) bool {
+	settings, err := s.candidates.GetAutomationSettings(ctx)
+	if err != nil {
+		log.Warn().Err(err).Msg("season pack: Skip recheck setting for the cooldown not read")
+		return false
+	}
+	return settings.SkipRecheck
+}
+
+func skipRecheckHoldKey(instanceID int, release string) string {
+	return strconv.Itoa(instanceID) + ":" + release
 }
 
 func (s *seasonPackCooldowns) get(ctx context.Context, scope models.SeasonPackCooldownScope, key string) (models.SeasonPackCooldown, bool) {
@@ -104,7 +131,7 @@ func (s *seasonPackCooldowns) record(ctx context.Context, pack seasonPackIdentit
 	if !starts || s.store == nil {
 		return
 	}
-	if cooldown.Scope == models.SeasonPackCooldownRelease {
+	if cooldown.Scope != models.SeasonPackCooldownTorrent {
 		cooldown.UsableEpisodes = s.candidates.heldUsableEpisodes(ctx, pack.name, pack.eligible)
 	}
 	cooldown.FailedAt = time.Now().UTC()
@@ -148,6 +175,8 @@ func seasonPackCooldownOf(pack seasonPackIdentity, result *seasonPackApplyResult
 	switch cooldown := result.outcome.Cooldown(); {
 	case cooldown == packoutcome.ReleaseCooldown:
 		return models.SeasonPackCooldown{Scope: models.SeasonPackCooldownRelease, Key: pack.release}, true
+	case cooldown == packoutcome.SkipRecheckHold:
+		return models.SeasonPackCooldown{Scope: models.SeasonPackCooldownSkipRecheck, Key: skipRecheckHoldKey(result.instanceID, pack.release)}, true
 	case cooldown == packoutcome.NoCooldown, pack.hash.IsZero():
 		return models.SeasonPackCooldown{}, false
 	default:

@@ -160,6 +160,7 @@ func TestLibraryScanSeasonGroupSearchSkipsAWaitingPackWithoutUsingATry(t *testin
 		wantDownloads []string
 	}{
 		{name: "a release cooldown skips before the download", outcome: packoutcome.TooFewUsableEpisodes, wantDownloads: []string{"fresh-a", "fresh-b", "fresh-c"}},
+		{name: "a Skip recheck hold skips before the download", outcome: packoutcome.NeedsRecheck, wantDownloads: []string{"fresh-a", "fresh-b", "fresh-c"}},
 		{name: "a pack blocked on every instance found after the download uses no try", blocked: true, wantDownloads: []string{"cooled", "fresh-a", "fresh-b", "fresh-c"}},
 	}
 	for _, tt := range tests {
@@ -171,6 +172,7 @@ func TestLibraryScanSeasonGroupSearchSkipsAWaitingPackWithoutUsingATry(t *testin
 				blocklist = blocklistWithPack(t, base64.StdEncoding.EncodeToString(cooled))
 			}
 			r := newCooldownRigWithBlocklist(t, blocklist)
+			r.settings.SkipRecheck = true
 			if !tt.blocked {
 				r.failWith(seasonPackApplyResult{outcome: tt.outcome})
 				r.rss(t, cooldownPack, cooled, "")

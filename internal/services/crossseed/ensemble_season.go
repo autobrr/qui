@@ -357,7 +357,7 @@ func (s *Service) ensembleListingSkip(ctx context.Context, instanceID int, res j
 		}
 	}
 	if hold, waits := s.cooldowns.wait(ctx, s.listingSeasonPack(ctx, res.Title, res.InfoHashV1, res.InfoHashV2, []int{instanceID})); waits {
-		if hold.scope == models.SeasonPackCooldownRelease {
+		if hold.scope != models.SeasonPackCooldownTorrent {
 			attemptedNames[normName] = struct{}{}
 		}
 		return ensembleHoldReason(hold.forGood, false)
