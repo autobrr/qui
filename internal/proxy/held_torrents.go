@@ -53,6 +53,25 @@ func (h *Handler) handleRemoveTrackers(w http.ResponseWriter, r *http.Request) {
 	h.forwardUngated(w, r, trackerEditChange(true))
 }
 
+func (h *Handler) handleStop(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		h.ServeHTTP(w, r)
+		return
+	}
+	body, err := bufferRequestBody(r)
+	if err != nil {
+		log.Warn().Err(err).Int("instanceId", GetInstanceIDFromContext(r.Context())).Str("path", redact.ProxyPath(r.URL.Path)).Msg("Failed to read request body")
+		http.Error(w, "Failed to read request body", http.StatusInternalServerError)
+		return
+	}
+	if form, readable := bodyForm(r, body); !readable || len(form) == 0 {
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		h.proxy.ServeHTTP(w, r)
+		return
+	}
+	h.forwardChange(w, r, body, stopChange)
+}
+
 func (h *Handler) forwardAdmitted(w http.ResponseWriter, r *http.Request, parse changeParse) {
 	if body, ok := readWriteBody(w, r); ok {
 		h.forwardChange(w, r, body, parse)
@@ -186,6 +205,10 @@ func deleteChange(form qbtForm) (qbittorrent.Change, bool, error) {
 		kind = qbittorrent.ChangeDeleteWithFiles
 	}
 	return qbittorrent.Change{Kind: kind}.On(hashesIn(form, "hashes")), true, nil
+}
+
+func stopChange(form qbtForm) (qbittorrent.Change, bool, error) {
+	return qbittorrent.Change{Kind: qbittorrent.ChangeStop}.On(hashesIn(form, "hashes")), true, nil
 }
 
 func setLocationChange(form qbtForm) (qbittorrent.Change, bool, error) {

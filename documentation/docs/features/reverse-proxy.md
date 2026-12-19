@@ -165,6 +165,7 @@ These endpoints proxy to qBittorrent and update qui's local state:
 | `/api/v2/torrents/rename` | Forwards to qBittorrent unchanged |
 | `/api/v2/torrents/filePrio` | Forwards to qBittorrent, invalidates the file cache |
 | `/api/v2/torrents/removeCategories` | Forwards to qBittorrent unchanged |
+| `/api/v2/torrents/stop`, `/api/v2/torrents/pause` | Forwards to qBittorrent unchanged, starts the [Unregistered since](./automations.md#unregistered-wait) of the stopped torrents over |
 | `/api/v2/app/setPreferences` | Forwards to qBittorrent, invalidates the cached preferences |
 | `/api/v2/torrents/addTrackers` | Forwards to qBittorrent, updates the tracker health counts, starts the [Unregistered wait](./automations.md#unregistered-wait) over |
 | `/api/v2/torrents/editTracker` | Forwards to qBittorrent, updates the tracker health counts, starts the [Unregistered wait](./automations.md#unregistered-wait) over |
@@ -172,7 +173,7 @@ These endpoints proxy to qBittorrent and update qui's local state:
 
 qui answers a write in this table once it has updated the cached file lists, tracker health counts, and preferences that the write changes, so a read that the client sends next shows those. `torrents/info` comes from the torrent list that qui syncs from qBittorrent, and a write does not sync it: a new name, category, or save path shows there after the next sync.
 
-qui accepts `/api/v2/torrents/add`, `/api/v2/app/setPreferences`, and each other write in this table below `/api/v2/torrents/` only as a POST request, as qBittorrent 4.5 and later do. A request with another method gets `405 Method Not Allowed`, and qui sends nothing to qBittorrent. qui forwards the three tracker writes unchanged when they come with another method or with a body that it cannot read.
+qui accepts `/api/v2/torrents/add`, `/api/v2/app/setPreferences`, and each other write in this table below `/api/v2/torrents/` only as a POST request, as qBittorrent 4.5 and later do. A request with another method gets `405 Method Not Allowed`, and qui sends nothing to qBittorrent. A stop or pause with another method, or with a body that qui cannot read, goes to qBittorrent unchanged, and qui updates nothing. The same holds for the three tracker writes.
 
 qui removes leftover folders only after qBittorrent answers with success, and only on an instance with **Local file access** or on a [remote instance](./ssh-access.md). A request sent as a URL-encoded form and one sent as a multipart form both count. See [Deleting and moving torrents](./torrent-management.md#deleting-and-moving-torrents).
 

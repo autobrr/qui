@@ -36,6 +36,7 @@ type trackerHealthStep uint8
 const (
 	trackerHealthKept trackerHealthStep = iota
 	trackerHealthEdited
+	trackerHealthStopped
 )
 
 type afterWrite struct {
@@ -58,6 +59,8 @@ func (k ChangeKind) afterWrite() afterWrite {
 		return afterWrite{preferences: true}
 	case ChangeTrackerEdit:
 		return afterWrite{trackerHealth: trackerHealthEdited, trackers: true}
+	case ChangeStop:
+		return afterWrite{trackerHealth: trackerHealthStopped}
 	case ChangeSetSavePath, ChangeSetDownloadPath, ChangeSetCategory, ChangeAutoTMMOn, ChangeAutoTMMOff,
 		ChangeRenameTorrent, ChangeEditCategory, ChangeRemoveCategories:
 		return afterWrite{}
@@ -67,7 +70,7 @@ func (k ChangeKind) afterWrite() afterWrite {
 
 func (c Change) gated() bool {
 	switch c.Kind {
-	case ChangeTrackerEdit:
+	case ChangeTrackerEdit, ChangeStop:
 		return false
 	case ChangeSetPreferences:
 		return c.DefaultPaths.set()
@@ -143,8 +146,12 @@ func (sm *SyncManager) runWrite(ctx context.Context, instanceID int, change Chan
 	if steps.trackers {
 		sm.editTrackers(instanceID, client, change.Trackers, torrents.hashes)
 	}
-	if steps.trackerHealth == trackerHealthEdited {
-		sm.clearTrackerHealthAndRefetch(ctx, instanceID, torrents.hashes)
+	switch steps.trackerHealth {
+	case trackerHealthEdited:
+		sm.clearTrackerHealthAndRefetch(context.WithoutCancel(ctx), instanceID, torrents.hashes)
+	case trackerHealthStopped:
+		sm.forgetTrackerHealth(context.WithoutCancel(ctx), instanceID, torrents.hashes, false)
+	case trackerHealthKept:
 	}
 	if steps.delete {
 		sm.removeHashFromAllTrackerMappings(instanceID, torrents.hashes)

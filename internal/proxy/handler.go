@@ -647,6 +647,8 @@ func (h *Handler) Routes(r chi.Router) {
 		} {
 			pr.Post(path, handle)
 		}
+		pr.HandleFunc("/api/v2/torrents/stop", h.handleStop)
+		pr.HandleFunc("/api/v2/torrents/pause", h.handleStop)
 
 		pr.HandleFunc("/", h.ServeHTTP)
 		pr.HandleFunc("/*", h.ServeHTTP)

@@ -53,7 +53,7 @@ var writesThatChangeNoTorrent = []string{
 	"search/start", "search/stop", "search/delete", "search/installPlugin", "search/uninstallPlugin",
 	"search/enablePlugin", "search/updatePlugins", "search/downloadTorrent",
 	"torrentcreator/addTask", "torrentcreator/deleteTask",
-	"torrents/add", "torrents/start", "torrents/stop", "torrents/pause", "torrents/resume",
+	"torrents/add", "torrents/start", "torrents/resume",
 	"torrents/recheck", "torrents/reannounce",
 	"torrents/addPeers", "torrents/addWebSeeds", "torrents/editWebSeed", "torrents/removeWebSeeds",
 	"torrents/increasePrio", "torrents/decreasePrio", "torrents/topPrio", "torrents/bottomPrio",
@@ -69,12 +69,14 @@ var writesThatChangeNoTorrent = []string{
 	"transfer/pauseSession", "transfer/resumeSession", "transfer/setSpeedLimits",
 }
 
-var ungatedChanges = []string{"torrents/addTrackers", "torrents/editTracker", "torrents/removeTrackers"}
+var changesThatPassAHold = []string{
+	"torrents/stop", "torrents/pause", "torrents/addTrackers", "torrents/editTracker", "torrents/removeTrackers",
+}
 
 func TestProxyParsesEachQBittorrentWriteThatCanChangeATorrent(t *testing.T) {
 	t.Parallel()
-	for _, endpoint := range writesThatChangeNoTorrent {
-		require.Contains(t, qbtWriteEndpoints, endpoint, "a write that changes no torrent is a qBittorrent write endpoint")
+	for _, endpoint := range slices.Concat(writesThatChangeNoTorrent, changesThatPassAHold) {
+		require.Contains(t, qbtWriteEndpoints, endpoint, "a listed write is a qBittorrent write endpoint")
 	}
 	r := newHeldProxyRig(t)
 	send := r.routed()
@@ -89,9 +91,10 @@ func TestProxyParsesEachQBittorrentWriteThatCanChangeATorrent(t *testing.T) {
 	for _, endpoint := range qbtWriteEndpoints {
 		edits := r.handler.syncManager.Edits(r.instanceID)
 		rec := send(endpoint, body)
-		if slices.Contains(ungatedChanges, endpoint) {
-			require.Equal(t, 1, r.stub.Calls(endpoint), "%s names a Change that no Hold blocks, so the proxy forwards it", endpoint)
-			require.Equal(t, edits+1, r.handler.syncManager.Edits(r.instanceID), "%s names a Change, so qui notes the edit", endpoint)
+		if slices.Contains(changesThatPassAHold, endpoint) {
+			require.NotEqual(t, http.StatusServiceUnavailable, rec.Code, "%s passes a held torrent: %s", endpoint, rec.Body.String())
+			require.Equal(t, 1, r.stub.Calls(endpoint), "%s passes a held torrent and reaches qBittorrent", endpoint)
+			require.Greater(t, r.handler.syncManager.Edits(r.instanceID), edits, "%s runs as a Change", endpoint)
 			continue
 		}
 		if slices.Contains(writesThatChangeNoTorrent, endpoint) {

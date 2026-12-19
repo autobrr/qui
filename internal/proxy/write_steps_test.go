@@ -44,6 +44,7 @@ type writeKind struct {
 	edited  bool
 	folder  string
 	prefs   bool
+	stopped bool
 }
 
 var quiActor = qbittorrent.Actor{Kind: qbittorrent.ActorUser}
@@ -238,6 +239,15 @@ func eachWriteKind() []writeKind {
 			edited: true,
 		},
 		{
+			name: "stop",
+			qui: func(r *proxyRig, sm *qbittorrent.SyncManager) error {
+				return sm.BulkAction(r.t.Context(), r.instanceID, []string{proxyHashA}, "pause")
+			},
+			route: "torrents/stop", handle: func(h *Handler) http.HandlerFunc { return h.handleStop },
+			body:    func(*proxyRig) string { return "hashes=" + proxyHashA },
+			stopped: true,
+		},
+		{
 			name: "remove categories",
 			qui: func(r *proxyRig, sm *qbittorrent.SyncManager) error {
 				return sm.RemoveCategories(r.t.Context(), r.instanceID, []string{"movies"}, quiActor)
@@ -338,7 +348,7 @@ func TestAWriteThroughTheProxyLeavesTheStateOfTheSameWriteInQui(t *testing.T) {
 					require.Contains(t, []int{http.StatusOK, http.StatusNoContent}, rec.Code, rec.Body.String())
 				}
 
-				r.requireSince(proxyHashA, !kind.deleted && !kind.edited, "a delete and a tracker edit start Unregistered since over")
+				r.requireSince(proxyHashA, !kind.deleted && !kind.edited && !kind.stopped, "a delete, a tracker edit and a stop start Unregistered since over")
 				wantUnregistered := 1
 				if kind.deleted || kind.edited {
 					wantUnregistered = 0

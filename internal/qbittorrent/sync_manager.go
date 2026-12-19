@@ -1949,6 +1949,9 @@ func (sm *SyncManager) BulkAction(ctx context.Context, instanceID int, hashes []
 	if action == "delete" || action == "deleteWithFiles" {
 		return fmt.Errorf("bulk action %s needs an actor, use DeleteTorrents", action)
 	}
+	if action == "pause" {
+		return sm.stopTorrents(ctx, instanceID, hashes)
+	}
 	client, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return err
@@ -1962,11 +1965,6 @@ func (sm *SyncManager) BulkAction(ctx context.Context, instanceID int, hashes []
 	sm.applyOptimisticCacheUpdate(instanceID, targetHashes, action, nil)
 
 	switch action {
-	case "pause":
-		err = client.api.PauseCtx(ctx, canonicalHashes)
-		if err == nil {
-			sm.forgetTrackerHealth(ctx, instanceID, canonicalHashes, false)
-		}
 	case "resume":
 		err = client.api.ResumeCtx(ctx, canonicalHashes)
 	case "recheck":
@@ -1996,6 +1994,32 @@ func (sm *SyncManager) BulkAction(ctx context.Context, instanceID int, hashes []
 	}
 
 	return err
+}
+
+func (sm *SyncManager) stopTorrents(ctx context.Context, instanceID int, hashes []string) error {
+	var canonicalHashes []string
+	var targetHashes []infohash.Hash
+	return sm.write(ctx, instanceID, Change{Kind: ChangeStop}, Actor{Kind: ActorUser}, writeCall{
+		check: func(ctx context.Context, client *Client) (Change, error) {
+			syncManager := client.SyncOwner()
+			if syncManager == nil {
+				return Change{}, errSyncOwnerMissing
+			}
+			targets, err := sm.bulkTargets(ctx, instanceID, syncManager, hashes, "pause")
+			if err != nil {
+				return Change{}, err
+			}
+			canonicalHashes, targetHashes = targetIDs(targets)
+			return Change{Kind: ChangeStop, Hashes: targetHashes}, nil
+		},
+		send: func(ctx context.Context, client *Client) (Sent, error) {
+			client.applyOptimisticCacheUpdate(targetHashes, "pause", nil)
+			if err := client.api.PauseCtx(ctx, canonicalHashes); err != nil {
+				return Sent{}, err
+			}
+			return Sent{Accepted: true}, nil
+		},
+	})
 }
 
 func (sm *SyncManager) DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor Actor) error {
