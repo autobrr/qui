@@ -6,7 +6,6 @@ package qbittorrent
 import (
 	"context"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -315,26 +314,41 @@ func (cp *ClientPool) getClient(ctx context.Context, instanceID int, timeout tim
 }
 
 func (cp *ClientPool) createClientWithTimeout(ctx context.Context, instanceID int, timeout time.Duration) (*Client, error) {
-	instanceLock := cp.getInstanceLock(instanceID)
-	instanceLock.Lock()
-	defer instanceLock.Unlock()
-
+	lock := cp.getInstanceLock(instanceID)
+	lock.Lock()
 	cp.mu.RLock()
-	remainingBackoff := cp.backoffRemainingLocked(instanceID)
-	inBackoff := remainingBackoff > 0
+	remaining := cp.backoffRemainingLocked(instanceID)
+	existing := cp.clients[instanceID]
 	cp.mu.RUnlock()
 
-	if inBackoff {
-		return nil, &InstanceHealthBlockerError{Kind: InstanceHealthBlockerBackoff, InstanceID: instanceID, RetryAfter: remainingBackoff}
+	if remaining > 0 {
+		lock.Unlock()
+		return nil, &InstanceHealthBlockerError{Kind: InstanceHealthBlockerBackoff, InstanceID: instanceID, RetryAfter: remaining}
+	}
+	if existing != nil {
+		lock.Unlock()
+		return existing, nil
+	}
+
+	client, err := cp.addClient(ctx, instanceID, timeout)
+	lock.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	if err := client.StartSyncManager(ctx); err != nil {
+		log.Warn().Err(err).Int("instanceID", instanceID).Msg("Failed to start sync manager")
 	}
 
 	cp.mu.RLock()
-	if client, exists := cp.clients[instanceID]; exists {
-		cp.mu.RUnlock()
-		return client, nil
+	if cp.syncManager != nil && cp.clients[instanceID] == client {
+		cp.syncManager.StartTrackerHealthRefresh(instanceID)
 	}
 	cp.mu.RUnlock()
 
+	return client, nil
+}
+
+func (cp *ClientPool) addClient(ctx context.Context, instanceID int, timeout time.Duration) (*Client, error) {
 	instance, err := cp.instanceStore.Get(ctx, instanceID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get instance: %w", err)
@@ -380,6 +394,10 @@ func (cp *ClientPool) createClientWithTimeout(ctx context.Context, instanceID in
 	}
 
 	cp.mu.Lock()
+	if cp.closed {
+		cp.mu.Unlock()
+		return nil, ErrPoolClosed
+	}
 	if len(cp.syncEventSinks) > 0 {
 		client.SetSyncEventSink(cp.syncEventSinks)
 	}
@@ -394,16 +412,6 @@ func (cp *ClientPool) createClientWithTimeout(ctx context.Context, instanceID in
 	if addedHandler != nil {
 		client.SetTorrentAddedHandler(addedHandler)
 	}
-
-	if err := client.StartSyncManager(ctx); err != nil {
-		log.Warn().Err(err).Int("instanceID", instanceID).Msg("Failed to start sync manager")
-	}
-
-	cp.mu.RLock()
-	if cp.syncManager != nil && !cp.closed {
-		cp.syncManager.StartTrackerHealthRefresh(instanceID)
-	}
-	cp.mu.RUnlock()
 
 	return client, nil
 }
@@ -431,10 +439,21 @@ func (cp *ClientPool) RemoveClient(instanceID int) {
 	instanceLock.Lock()
 
 	cp.mu.Lock()
+	client := cp.clients[instanceID]
+	if client != nil {
+		client.SetSyncEventSink(nil)
+		if owner := client.SyncOwner(); owner != nil {
+			owner.Stop()
+			cp.background.Go(owner.Wait)
+		}
+	}
 	delete(cp.clients, instanceID)
 	sm := cp.syncManager
 	cp.mu.Unlock()
 
+	if client != nil {
+		client.syncEvents.Wait()
+	}
 	if sm != nil {
 		sm.StopTrackerHealthRefresh(instanceID)
 		sm.filesInvalidations.forgetInstance(instanceID)
@@ -500,29 +519,6 @@ func (cp *ClientPool) performHealthChecks() {
 			}
 		})
 	}
-}
-
-type SyncedSpeed struct {
-	InstanceID int
-	SyncedAt   time.Time
-	Up, Down   int64
-}
-
-func (cp *ClientPool) SyncedSpeeds() []SyncedSpeed {
-	cp.mu.RLock()
-	clients := slices.Collect(maps.Values(cp.clients))
-	cp.mu.RUnlock()
-
-	speeds := make([]SyncedSpeed, 0, len(clients))
-	for _, client := range clients {
-		syncedAt := client.GetLastSyncUpdate()
-		state := client.GetCachedServerState()
-		if syncedAt.IsZero() || state == nil {
-			continue
-		}
-		speeds = append(speeds, SyncedSpeed{InstanceID: client.GetInstanceID(), SyncedAt: syncedAt, Up: state.UpInfoSpeed, Down: state.DlInfoSpeed})
-	}
-	return speeds
 }
 
 func (cp *ClientPool) GetCache() *ttlcache.Cache[string, *TorrentResponse] {

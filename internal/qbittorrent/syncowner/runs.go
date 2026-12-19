@@ -26,12 +26,29 @@ func newRun() *syncRun {
 	return &syncRun{done: make(chan struct{})}
 }
 
+func (o *Owner) Poll(ctx context.Context) error {
+	if stream := o.connecting.Load(); stream != nil {
+		if o.sync.SnapshotUnchecked() == nil {
+			return wait(ctx, stream.initial)
+		}
+		return nil
+	}
+	if o.sync.Streaming() {
+		return nil
+	}
+	return o.Sync(ctx)
+}
+
 func (o *Owner) Sync(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	o.mu.Lock()
-	run := o.startLocked(context.WithoutCancel(ctx), false)
+	if o.background.Err() != nil {
+		o.mu.Unlock()
+		return context.Canceled
+	}
+	run := o.startLocked(ctx, false)
 	o.mu.Unlock()
 	return wait(ctx, run)
 }
@@ -41,12 +58,16 @@ func (o *Owner) SyncNext(ctx context.Context) error {
 		return err
 	}
 	o.mu.Lock()
+	if o.background.Err() != nil {
+		o.mu.Unlock()
+		return context.Canceled
+	}
 	run := o.running
 	if run == nil {
-		run = o.startLocked(context.WithoutCancel(ctx), false)
+		run = o.startLocked(ctx, false)
 	} else {
 		if o.next == nil {
-			o.next, o.nextCtx = o.queuedLocked(), context.WithoutCancel(ctx)
+			o.next, o.nextCtx = o.queuedLocked(), ctx
 		}
 		run = o.next
 	}
@@ -69,6 +90,9 @@ func wait(ctx context.Context, run *syncRun) error {
 func (o *Owner) SyncAfterAdd() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if o.background.Err() != nil || o.receiving() {
+		return
+	}
 	o.addShownAt = time.Now().Add(addSyncDelay)
 	o.scheduleLocked()
 }
@@ -85,16 +109,39 @@ func (o *Owner) PendingSync(dueWithin time.Duration) <-chan struct{} {
 	return nil
 }
 
-func (o *Owner) Close() {
+func (o *Owner) Stop() {
 	o.mu.Lock()
-	if o.due != nil && o.due.syncRun != o.next && o.due.timer.Stop() {
-		close(o.due.done)
+	defer o.mu.Unlock()
+	o.stop()
+	if o.due != nil {
+		o.due.timer.Stop()
+		if o.due.syncRun != o.next {
+			close(o.due.done)
+		}
 		o.due = nil
 	}
-	o.mu.Unlock()
-	for next := o.nextSync(); next != nil; next = o.nextSync() {
-		<-next
+	if o.next != nil {
+		o.next.err = context.Canceled
+		close(o.next.done)
+		o.next, o.nextCtx = nil, nil
 	}
+}
+
+func (o *Owner) Wait() {
+	o.mu.Lock()
+	stream, running := o.stream, o.running
+	o.mu.Unlock()
+	if stream != nil {
+		<-stream.done
+	}
+	if running != nil {
+		<-running.done
+	}
+}
+
+func (o *Owner) Close() {
+	o.Stop()
+	o.Wait()
 }
 
 func (o *Owner) RefreshStale() {
@@ -103,7 +150,7 @@ func (o *Owner) RefreshStale() {
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.due == nil && o.stale() {
+	if o.background.Err() == nil && o.due == nil && o.stale() {
 		o.startLocked(o.background, true)
 	}
 }
@@ -130,12 +177,18 @@ func (o *Owner) nextSync() <-chan struct{} {
 		return o.running.done
 	case o.due != nil:
 		return o.due.done
+	case o.stream != nil:
+		select {
+		case <-o.stream.initial.done:
+		default:
+			return o.stream.initial.done
+		}
 	}
 	return nil
 }
 
 func (o *Owner) stale() bool {
-	return o.readsSync && time.Since(o.sync.LastSyncTime()) > o.interval
+	return o.readsSync && time.Since(o.sync.LastSyncTime()) > o.interval && !o.receiving()
 }
 
 func (o *Owner) startLocked(ctx context.Context, background bool) *syncRun {
@@ -185,7 +238,7 @@ func (o *Owner) execute(ctx context.Context, run *syncRun, background bool) {
 			panic(run.panicked)
 		}
 	}()
-	run.err = o.sync.Sync(ctx)
+	run.err = o.sync.Sync(context.WithoutCancel(ctx))
 }
 
 func (o *Owner) scheduleLocked() {

@@ -10,6 +10,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -130,6 +131,52 @@ func TestNewCacheMetadata(t *testing.T) {
 			require.Equal(t, tt.lastSuccessful.Add(torrentResponseFreshWindow).Format(time.RFC3339), meta.NextRefresh)
 		})
 	}
+}
+
+func TestQuietStreamKeepsTheListAndSpeedsCurrent(t *testing.T) {
+	api := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
+	client := &Client{api: api, instanceID: 1, appInfoCache: &AppInfo{}}
+	opts := qbt.DefaultSyncOptions()
+	opts.OnSyncUpdate = client.handleSyncUpdate
+	client.syncManager = syncowner.New(api, opts)
+	pool := &ClientPool{clients: map[int]*Client{1: client}}
+	sm := NewSyncManager(pool, nil)
+
+	synctest.Test(t, func(t *testing.T) {
+		defer client.syncManager.Close()
+		client.appInfoFetchedAt = time.Now()
+		serveInProcess(api, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/api/v2/sync/maindata" {
+				http.NotFound(w, r)
+				return
+			}
+			time.Sleep(time.Second)
+			_, _ = io.WriteString(w, `{"rid":1,"full_update":true,"server_state":{"up_info_speed":9}}`)
+		}))
+		disconnect := qbtstub.ServeQuietStream(api.GetHTTPClient(), `{"rid":1,"full_update":true,"server_state":{"up_info_speed":7}}`)
+		require.Empty(t, pool.SyncedSpeeds())
+		require.NoError(t, client.StartSyncManager(t.Context()))
+		updated := client.GetLastSyncUpdate()
+		require.Equal(t, time.Now(), updated)
+		time.Sleep(150 * time.Second)
+
+		check := func(stale bool, syncedAt time.Time, speed int64) {
+			t.Helper()
+			list, err := sm.ListTorrents(t.Context(), TorrentListView{InstanceID: 1, CacheOnly: true})
+			require.NoError(t, err)
+			require.NotNil(t, list.CacheMetadata)
+			assert.Equal(t, stale, list.CacheMetadata.IsStale)
+			assert.Equal(t, []SyncedSpeed{{InstanceID: 1, SyncedAt: syncedAt, Up: speed}}, pool.SyncedSpeeds())
+		}
+		check(false, time.Now(), 7)
+		assert.Equal(t, updated, client.GetLastSyncUpdate())
+		disconnect()
+		synctest.Wait()
+		check(true, updated, 7)
+		time.Sleep(time.Second)
+		synctest.Wait()
+		check(false, time.Now(), 9)
+	})
 }
 
 func TestTrackerMappingFromMainData(t *testing.T) {
@@ -3720,6 +3767,12 @@ func TestResumeWhenCompletePollersShareSync(t *testing.T) {
 
 func TestResumeWhenCompleteNeedsTwoSyncs(t *testing.T) {
 	t.Parallel()
+	t.Run("polling", func(t *testing.T) { checkResumeAfterTwoSyncs(t, false) })
+	t.Run("quiet stream", func(t *testing.T) { checkResumeAfterTwoSyncs(t, true) })
+}
+
+func checkResumeAfterTwoSyncs(t *testing.T, streaming bool) {
+	t.Helper()
 
 	const hash = "0000000000000000000000000000000000000001"
 	maindata := `{"rid":1,"full_update":true,"torrents":{"` + hash + `": {"name":"t", "state":"stoppedUP", "amount_left": 0}}}`
@@ -3757,7 +3810,14 @@ func TestResumeWhenCompleteNeedsTwoSyncs(t *testing.T) {
 			}
 		}))
 
-		require.NoError(t, client.syncManager.Sync(t.Context()))
+		if streaming {
+			qbtstub.ServeQuietStream(qbtClient.GetHTTPClient(), maindata)
+			t.Cleanup(client.syncManager.Close)
+			require.NoError(t, client.StartSyncManager(t.Context()))
+			require.True(t, client.syncManager.Streaming())
+		} else {
+			require.NoError(t, client.syncManager.Sync(t.Context()))
+		}
 		callsBefore := int(maindataCalls.Load())
 
 		sm.ResumeWhenComplete(1, []string{hash}, ResumeWhenCompleteOptions{CheckInterval: 100 * time.Millisecond, Timeout: timeout})

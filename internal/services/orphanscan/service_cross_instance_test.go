@@ -24,8 +24,8 @@ type stubHealthChecker struct {
 	lastSync time.Time
 }
 
-func (s stubHealthChecker) IsHealthy() bool              { return s.healthy }
-func (s stubHealthChecker) GetLastSyncUpdate() time.Time { return s.lastSync }
+func (s stubHealthChecker) IsHealthy() bool                 { return s.healthy }
+func (s stubHealthChecker) SnapshotFreshThrough() time.Time { return s.lastSync }
 
 func remoteInstance(id int, host string, port int) *models.Instance {
 	return &models.Instance{
