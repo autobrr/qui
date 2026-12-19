@@ -159,7 +159,7 @@ func TestExecuteScan_UnreadableTorrentFolderListsNoFolder(t *testing.T) {
 	run, err := f.store.GetRun(t.Context(), f.runID)
 	require.NoError(t, err)
 	require.True(t, run.Partial, "run message: %s", run.ErrorMessage)
-	require.Equal(t, "preview_ready", run.Status, "a partial run does not clean up by itself")
+	require.Equal(t, "preview_ready", string(run.Status), "a partial run does not clean up by itself")
 	require.Contains(t, run.ErrorMessage, broken)
 	require.FileExists(t, junk)
 }
@@ -250,14 +250,14 @@ func TestExecuteDeletion_FolderIdentityReadFailures(t *testing.T) {
 			run, err := f.store.GetRun(t.Context(), f.runID)
 			require.NoError(t, err)
 			if tc.wantFailedRun != "" {
-				require.Equal(t, "failed", run.Status)
+				require.Equal(t, "failed", string(run.Status))
 				require.Contains(t, run.ErrorMessage, tc.wantFailedRun)
 				require.Contains(t, run.ErrorMessage, broken)
 				require.DirExists(t, movie)
 				require.DirExists(t, leftover)
 				return
 			}
-			require.Equal(t, "completed", run.Status, "run error: %s", run.ErrorMessage)
+			require.Equal(t, "completed", string(run.Status), "run error: %s", run.ErrorMessage)
 			require.NoDirExists(t, leftover)
 			if tc.wantMovie == "" {
 				require.NoDirExists(t, movie)
@@ -304,7 +304,7 @@ func TestExecuteDeletion_ReadsOnlyTheTorrentPathsOfWhatItLists(t *testing.T) {
 
 			run, err := f.store.GetRun(t.Context(), f.runID)
 			require.NoError(t, err)
-			require.Equal(t, "completed", run.Status, "run error: %s", run.ErrorMessage)
+			require.Equal(t, "completed", string(run.Status), "run error: %s", run.ErrorMessage)
 			require.NoFileExists(t, listed)
 		})
 	}
@@ -355,7 +355,7 @@ func TestExecuteScan_RemoteExecTierKeepsEmptyFolderATorrentReachesThroughAnAlias
 	addTorrentAfterScan(f.svc, sftpPath(root), qbt.Torrent{SavePath: sftpPath(alias)}, "x.mkv")
 	before := findBatches(server)
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	statuses := fileStatuses(t, f.store, run.ID)
 	require.Contains(t, statuses, sftpPath(leftover))
 	require.NotContains(t, statuses, sftpPath(movie))
@@ -365,7 +365,7 @@ func TestExecuteScan_RemoteExecTierKeepsEmptyFolderATorrentReachesThroughAnAlias
 
 	addTorrentAfterScan(f.svc, sftpPath(root), qbt.Torrent{SavePath: sftpPath(filepath.Join(t.TempDir(), "elsewhere"))}, "x.mkv")
 	run = f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.Contains(t, fileStatuses(t, f.store, run.ID), sftpPath(movie), "the scan lists it")
 	addTorrentAfterScan(f.svc, sftpPath(root), qbt.Torrent{SavePath: sftpPath(alias)}, "x.mkv")
 	f.svc.executeDeletion(t.Context(), 1, run.ID)
@@ -388,7 +388,7 @@ func TestExecuteScan_SFTPTierListsEmptyFolderBySpelling(t *testing.T) {
 	addTorrentAfterScan(f.svc, sftpPath(root), qbt.Torrent{SavePath: sftpPath(alias)}, "x.mkv")
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.Contains(t, fileStatuses(t, f.store, run.ID), sftpPath(movie))
 	require.False(t, run.Partial, "run message: %s", run.ErrorMessage)
 }
@@ -472,7 +472,7 @@ func TestExecuteDeletion_FilesOnlyRunErrorNamesOnlyFiles(t *testing.T) {
 
 	run, err := f.store.GetRun(t.Context(), f.runID)
 	require.NoError(t, err)
-	require.Equal(t, "failed", run.Status)
+	require.Equal(t, "failed", string(run.Status))
 	require.Contains(t, run.ErrorMessage, "could not check which files torrents use")
 	require.FileExists(t, junk)
 }

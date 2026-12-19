@@ -9,3 +9,4 @@ documentation/docs/_partials/_automations-json-reference.mdx text eol=lf
 internal/qbittorrent/testdata/single_instance_sort.golden text eol=lf
 web/src/lib/preference-catalog-keys.json text eol=lf
 web/feature-map.json text eol=lf
+internal/web/swagger/openapi.yaml text eol=lf

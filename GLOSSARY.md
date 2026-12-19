@@ -22,6 +22,12 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Stand-in**: A Hidden form that a client can send back, and that qui turns into the full value again. It is the scheme and host of a link with a short hash, a hash alone, or a Hash stand-in. _Avoid_: short form, token, alias.
 - **Secret shape**: The declaration, in the package that owns a type, that the type holds a secret of one Secret kind, with its Hidden form. _Avoid_: mask, redactor, serializer.
 
+## Operation shapes
+
+- **Operation shape**: What one Operation takes and answers on the wire: its path parameters, its query parameters, its body and its answers, or the frames of a stream. _Avoid_: schema, contract, DTO, payload type.
+- **API description**: The machine-readable description of every documented Operation. The API reference page shows it, and the Operation tools read it. _Avoid_: swagger, schema file.
+- **Incognito kind**: The class of identifying value that Incognito mode masks, such as a torrent name, a tracker address or a save path. _Avoid_: sensitive field, brand.
+
 ## Torrent filtering
 
 - **Sidebar filters**: Torrent conditions shown in the filter sidebar, including status, category, tag, tracker, and Expression filters. _Avoid_: All filters when referring only to sidebar filters.
