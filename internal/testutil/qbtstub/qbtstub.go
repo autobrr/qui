@@ -771,12 +771,16 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			t.SavePath, t.DownloadPath = save, p
 		}
 	case "torrents/rename":
-		if t, ok := s.torrent(param("hash")); ok && param("name") != "" {
+		t, ok := s.torrent(param("hash"))
+		switch {
+		case !ok:
+			w.WriteHeader(http.StatusNotFound)
+		case param("name") == "":
+			w.WriteHeader(http.StatusConflict)
+		default:
 			t.Name = param("name")
 			s.rid++
-			return
 		}
-		w.WriteHeader(http.StatusConflict)
 	case "torrents/setCategory":
 		category := param("category")
 		if _, ok := s.categories[category]; !ok && category != "" {
