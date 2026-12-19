@@ -26,7 +26,6 @@ var unregisteredTracker = []qbt.TorrentTracker{{
 	Url: "https://tracker.example.invalid/announce", Status: qbt.TrackerStatusNotWorking, Message: "Unregistered torrent",
 }}
 
-// writeKind sends one kind of Change through a write method of qui and through the route of the Client proxy.
 type writeKind struct {
 	name    string
 	setup   func(r *proxyRig) qbtstub.Torrent
@@ -224,7 +223,6 @@ func (r *proxyRig) unregistered() int {
 	return response.Counts.Status["unregistered"]
 }
 
-// watchTrackerHealth runs a Tracker health pass, so that the sidebar counts the torrent as Unregistered.
 func (r *proxyRig) watchTrackerHealth() {
 	r.t.Helper()
 	sm := r.handler.syncManager
