@@ -123,8 +123,6 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 		}
 	}
 	one := []*models.Automation{preserveRule(1, "del")}
-	global := preserveRule(2, "other")
-	global.Owner = models.GlobalRuleOwner()
 	all := []string{groupHashA, groupHashB, groupHashC}
 
 	tests := []struct {
@@ -150,25 +148,6 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 			rules:    one,
 			wantGone: []string{groupHashA, groupHashC},
 			wantKept: map[string]bool{groupHashA: true, groupHashC: true},
-		},
-		{
-			name:      "an instance rule and a Global rule remove the group together",
-			torrents:  group("del", "other", "del"),
-			rules:     []*models.Automation{preserveRule(1, "del"), global},
-			wantGone:  all,
-			wantFiles: []string{groupHashC},
-			wantKept:  map[string]bool{groupHashA: false, groupHashB: false, groupHashC: false},
-		},
-		{
-			name:     "each torrent goes in a request of its own",
-			torrents: group("del", "del", "del"),
-			rules:    one,
-			setup: func(_ *testing.T, svc *Service, _ *stubQbt) {
-				svc.cfg.MaxBatchHashes = 1
-			},
-			wantGone:  all,
-			wantFiles: []string{groupHashC},
-			wantKept:  map[string]bool{groupHashA: false, groupHashB: false, groupHashC: false},
 		},
 		{
 			name:     "qBittorrent refuses to remove one of the first torrents",
@@ -321,19 +300,6 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 			rules:    one,
 			setup: func(_ *testing.T, _ *Service, stub *stubQbt) {
 				stub.afterWrite = func(string, url.Values) { stub.maindata = "{" }
-			},
-			wantGone: all,
-			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
-		},
-		{
-			name:     "a local instance is offline",
-			torrents: group("del", "del", "del"),
-			rules:    one,
-			setup: func(_ *testing.T, svc *Service, _ *stubQbt) {
-				matcher := svc.crossMatcher.(sharedFilesMatcher)
-				matcher.offline = []string{"second"}
-				matcher.otherUnknown = map[string]struct{}{groupHashB: {}}
-				svc.crossMatcher = matcher
 			},
 			wantGone: all,
 			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},

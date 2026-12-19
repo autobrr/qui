@@ -22,7 +22,7 @@ A FREE_SPACE rule counts the files of the last torrent one time in its Projected
 
 - A failed or skipped removal gives the earlier result: the files stay, and the torrent that stayed keeps its data.
 - A run that removes the files of a whole group sends one more torrent list request to qBittorrent.
-- A cross-seed that arrives after that second read and before qBittorrent removes the files still loses its data. The same gap exists for every delete with files.
+- A cross-seed that arrives after that second read and before qBittorrent removes the files still loses its data. So does a torrent that another instance adds on the same files after the run read the other instances. The same gaps exist for every delete with files.
 - A file that only one torrent of the group has stays on disk when that torrent is not the last one.
 - A group that a preserve rule and another kind of delete remove together keeps its files: a keep-files rule or a Scheduled delete decides the files of its own torrent.
 - The preview of one rule counts nothing for a group that two rules remove together, because it passes only the rule that the user edits.
