@@ -45,6 +45,8 @@ Automatic assembly uses the same settings as the webhook flow: the coverage thre
 
 When an automatic attempt fails, RSS, library search runs, and completion skip that pack for 12 hours, or until you seed more of its episodes, and record no new run. A pack with no playable episode files is skipped for good, while autobrr and a manual apply can still try it.
 
+When **Skip recheck** stops a pack because it needs a recheck, RSS, library search runs, and completion skip that pack for 12 hours, or until you seed more of its episodes or turn **Skip recheck** off. This wait applies only to the instance that stopped the pack, so another instance can still add it.
+
 :::note
 Automatic assembly also extends library search runs. If a show has three or more seeded episodes of one season and no seeded pack, the search run queries your Torznab indexers for the season pack and assembles a match through the same pipeline. A run that picks only OPS/RED sites skips this search, because it asks no Torznab indexer. If you want to search for season packs without single-episode searches, enable **Skip individual episodes** in the Library Scan form.
 :::

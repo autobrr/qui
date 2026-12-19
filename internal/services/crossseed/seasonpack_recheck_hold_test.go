@@ -1,0 +1,120 @@
+// Copyright (c) 2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package crossseed
+
+import (
+	"context"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
+)
+
+func TestASkipRecheckRefusalHoldsThePackOnTheInstanceThatRefused(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		outcome packoutcome.Outcome
+		then    func(t *testing.T, r *cooldownRig, pack []byte)
+	}{
+		{name: "an incomplete pack waits", outcome: packoutcome.NeedsRecheck},
+		{name: "a pack with a Fix tag waits", outcome: packoutcome.NeedsRecheckFixTag},
+		{name: "turning Skip recheck off ends the wait", outcome: packoutcome.NeedsRecheck, then: func(t *testing.T, r *cooldownRig, pack []byte) {
+			r.settings.SkipRecheck = false
+			r.rss(t, cooldownPack, pack, "")
+			require.Equal(t, 2, r.tries(), "the next RSS run asks the season pack add again")
+		}},
+		{name: "the wait ends after 12 hours", outcome: packoutcome.NeedsRecheck, then: func(t *testing.T, r *cooldownRig, pack []byte) {
+			r.age(t, 12*time.Hour+time.Minute)
+			r.rss(t, cooldownPack, pack, "")
+			require.Equal(t, 2, r.tries())
+		}},
+		{name: "the wait ends once more episodes are usable", outcome: packoutcome.NeedsRecheck, then: func(t *testing.T, r *cooldownRig, pack []byte) {
+			r.hold("Harbor.Lights.S02E04.1080p.WEB.DDP5.1.H264-LUMA")
+			r.rss(t, cooldownPack, pack, "")
+			require.Equal(t, 2, r.tries())
+		}},
+		{name: "a Library Scan of another instance asks the season pack add", outcome: packoutcome.NeedsRecheck, then: func(t *testing.T, r *cooldownRig, pack []byte) {
+			held := r.holdOn(r.addInstance(2), "Harbor.Lights.S02E05.1080p.WEB.DDP5.1.H264-LUMA")
+			r.sourceSearchOn(t, triggerSeededSearch, 2, held[0], cooldownPack, pack)
+			require.Equal(t, 2, r.tries(), "a refusal on the first instance does not hold the pack on the second")
+		}},
+		{name: "an RSS run adds to the instance that did not refuse, and waits once both refused", outcome: packoutcome.NeedsRecheck, then: func(t *testing.T, r *cooldownRig, pack []byte) {
+			r.holdOn(r.addInstance(2), "Harbor.Lights.S02E06.1080p.WEB.DDP5.1.H264-LUMA")
+			r.settings.TargetInstanceIDs = []int{r.instance.ID, 2}
+			r.add.script = func(_ context.Context, req seasonPackRequest) (*seasonPackApplyResult, error) {
+				return &seasonPackApplyResult{outcome: packoutcome.NeedsRecheck, instanceID: req.instanceIDs[len(req.instanceIDs)-1]}, nil
+			}
+			r.rss(t, cooldownPack, pack, "")
+			require.Equal(t, 2, r.tries(), "the second instance has no hold")
+			require.Equal(t, []int{2}, r.add.Requests()[1].instanceIDs, "the held instance is left out of the add")
+
+			requireWaitedOut(t, r.rss(t, cooldownPack, pack, ""), cooldownPack)
+			require.Equal(t, 2, r.tries(), "every instance that the run adds to is held")
+		}},
+		{name: "a failure on the instance that is not held saves only the episodes of that instance", outcome: packoutcome.NeedsRecheck, then: func(t *testing.T, r *cooldownRig, pack []byte) {
+			r.holdOn(r.addInstance(2), "Amber.Quay.S01E01.1080p.WEB.H264-GRP9")
+			r.settings.TargetInstanceIDs = []int{r.instance.ID, 2}
+			r.add.script = func(_ context.Context, req seasonPackRequest) (*seasonPackApplyResult, error) {
+				return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes, instanceID: req.instanceIDs[len(req.instanceIDs)-1]}, nil
+			}
+			r.rss(t, cooldownPack, pack, "")
+			require.Equal(t, []int{2}, r.add.Requests()[1].instanceIDs)
+
+			r.settings.SkipRecheck = false
+			r.rss(t, cooldownPack, pack, "")
+			require.Equal(t, 3, r.tries(), "the release cooldown of the second instance counts none of the episodes of the held first instance")
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			r := newCooldownRig(t)
+			r.settings.SkipRecheck = true
+			r.failWith(seasonPackApplyResult{outcome: tt.outcome})
+			pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+
+			r.rss(t, cooldownPack, pack, "")
+			require.Equal(t, 1, r.tries(), "the first RSS run tries the pack")
+			out := r.rss(t, cooldownPack, pack, "")
+			require.Equal(t, 1, r.tries(), "the second RSS run waits and does not ask the season pack add again")
+			requireWaitedOut(t, out, cooldownPack)
+
+			if tt.then != nil {
+				tt.then(t, r, pack)
+			}
+		})
+	}
+}
+
+func TestASkipRecheckHoldEndsWhenTheRefusingInstanceHoldsMoreEpisodes(t *testing.T) {
+	t.Parallel()
+	r := newCooldownRig(t)
+	r.settings.SkipRecheck = true
+	r.holdOn(r.addInstance(2),
+		"Harbor.Lights.S02E05.1080p.WEB.DDP5.1.H264-LUMA",
+		"Harbor.Lights.S02E06.1080p.WEB.DDP5.1.H264-LUMA",
+		"Harbor.Lights.S02E07.1080p.WEB.DDP5.1.H264-LUMA")
+	r.settings.TargetInstanceIDs = []int{r.instance.ID, 2}
+	r.failWith(seasonPackApplyResult{outcome: packoutcome.NeedsRecheck})
+	pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+
+	r.rss(t, cooldownPack, pack, "")
+	require.Equal(t, 1, r.tries(), "the first instance refuses while the second holds more episodes")
+
+	r.hold("Harbor.Lights.S02E04.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E05.1080p.WEB.DDP5.1.H264-LUMA")
+	r.sourceSearch(t, triggerSeededSearch, cooldownPack, pack)
+	require.Equal(t, 2, r.tries(), "new episodes on the refusing instance end its hold")
+}
+
+func (r *cooldownRig) addInstance(id int) *models.Instance {
+	instance := cloneFakeInstance(r.instance)
+	instance.ID, instance.Name = id, fmt.Sprintf("instance-%d", id)
+	r.svc.instanceStore.(*fakeInstanceStore).instances[id] = instance
+	return instance
+}
