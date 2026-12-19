@@ -20,6 +20,7 @@ const (
 	ReleaseCooldown
 	TorrentCooldown
 	TorrentHeldForGood
+	SkipRecheckHold
 )
 
 type Outcome struct {
@@ -51,8 +52,8 @@ var (
 	CoverageCheckFailed       = declare("coverage_check_failed", RunFailed, runresult.Error, NoCooldown)
 	TooFewUsableEpisodes      = declare("drifted", RunFailed, runresult.BelowThreshold, ReleaseCooldown)
 	LayoutMismatch            = declare("layout_mismatch", RunFailed, runresult.Error, TorrentCooldown)
-	NeedsRecheck              = declare("skipped_recheck", RunSkipped, runresult.SkippedRecheck, NoCooldown)
-	NeedsRecheckFixTag        = declare("skipped_recheck_fix_tag", RunSkipped, runresult.SkippedRecheckFixTag, NoCooldown)
+	NeedsRecheck              = declare("skipped_recheck", RunSkipped, runresult.SkippedRecheck, SkipRecheckHold)
+	NeedsRecheckFixTag        = declare("skipped_recheck_fix_tag", RunSkipped, runresult.SkippedRecheckFixTag, SkipRecheckHold)
 	AddRefused                = declare("add_failed", RunFailed, runresult.Error, NoCooldown)
 	ManualNoEpisodeFiles      = declare("no_episode_files", RunFailed, runresult.Error, NoCooldown)
 	ManualNoFilesystemAccess  = declare("no_filesystem_access", RunFailed, runresult.Error, NoCooldown)
