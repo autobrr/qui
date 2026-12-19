@@ -7,9 +7,11 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -28,6 +30,28 @@ const (
 	ColorBlue Color = "blue"
 )
 
+type TwoRequired struct {
+	A string `json:"a" api:"required"`
+	B string `json:"b" api:"required"`
+}
+
+type Started struct {
+	RunID int64 `json:"runId"`
+}
+
+type Input struct {
+	Name string `json:"name"`
+}
+
+type Output struct {
+	Done bool `json:"done"`
+}
+
+type Extended struct {
+	Base  `api:"allOf"`
+	Extra string `json:"extra"`
+}
+
 type Base struct {
 	ID int64 `json:"id" format:"int64"`
 }
@@ -38,6 +62,7 @@ type Node struct {
 	Color    Color  `json:"color" api:"enum"`
 	Parent   *Node  `json:"parent" api:"nullable"`
 	Children []Node `json:"children"`
+	Raw      []byte `json:"raw"`
 	Plain    int    `json:"plain"`
 	Key      string `json:"key" api:"writeOnly"`
 }
@@ -127,6 +152,7 @@ func TestDerivationRules(t *testing.T) {
 		name, field, want string
 	}{
 		{"an embedded struct is flattened", "id", "type: integer\nformat: int64\n"},
+		{"a byte slice is a string", "raw", "type: string\n"},
 		{"a recursive type points at its own shape", "children", "type: array\nitems:\n    $ref: '#/components/schemas/Node'\n"},
 		{"a closed set lists its Go values", "color", "type: string\nenum: [red, blue]\n"},
 		{"a can be null mark", "parent", "$ref: '#/components/schemas/Node'\nnullable: true\n"},
@@ -180,6 +206,35 @@ func TestComparisonGoesKeywordByKeyword(t *testing.T) {
 	problems := description(t, written).CheckShapes(set, nil)
 	require.Len(t, problems, 1)
 	require.Contains(t, problems[0], "properties.key.writeOnly: the API description has true, the Go shape has none")
+}
+
+func TestComparisonReadsRequiredAsASet(t *testing.T) {
+	set := derive(t, tables, map[string]http.Handler{"/api/two": shape.Handle(exit, echo[TwoRequired])})
+	require.NoError(t, set.Err())
+	written := "    TwoRequired:\n      type: object\n      required: [b, a]\n      properties:\n        a:\n          type: string\n        b:\n          type: string\n"
+	require.Equal(t, []string{"TwoRequired equals its Go shape: delete the hand-written shape, so that the generator writes it"}, description(t, written).CheckShapes(set, nil))
+}
+
+func TestComparisonNamesTheListItemThatDiffers(t *testing.T) {
+	set := derive(t, tables, map[string]http.Handler{"/api/extended": shape.Handle(exit, echo[Extended])})
+	require.NoError(t, set.Err())
+	written := "    Extended:\n      allOf:\n        - $ref: '#/components/schemas/Other'\n        - type: object\n          properties:\n            extra:\n              type: string\n"
+	problems := description(t, written).CheckShapes(set, nil)
+	require.Len(t, problems, 1)
+	require.Contains(t, problems[0], "allOf[0].$ref: the API description has #/components/schemas/Other, the Go shape has #/components/schemas/Base")
+}
+
+func TestDeriveTakesEachStatedShape(t *testing.T) {
+	start := shape.Handle(exit, func(w http.ResponseWriter, r *http.Request, io shape.IO[shape.None, Started]) {
+		io.Respond(w, r, http.StatusAccepted, Started{})
+	})
+	change := shape.Handle(exit, func(w http.ResponseWriter, r *http.Request, io shape.IO[Input, Output]) {
+		io.Respond(w, r, http.StatusOK, Output{})
+	})
+	hidden := shape.Undescribed(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	set := derive(t, tables, map[string]http.Handler{"/api/start": start, "/api/change": change, "/api/hidden": hidden})
+	require.NoError(t, set.Err())
+	require.ElementsMatch(t, []string{"Input", "Output", "Started"}, slices.Collect(maps.Keys(set.Shapes())))
 }
 
 func TestKnownDifferences(t *testing.T) {
@@ -267,6 +322,7 @@ func TestAnswersFitTheirShape(t *testing.T) {
 		{"a value outside the closed set", `{"name":"a","color":"green"}`, false},
 		{"null where the Go type cannot be null", `{"name":"a","plain":null}`, false},
 		{"a required field left out", `{"id":1,"color":"red"}`, false},
+		{"a fraction where the shape is an integer", `{"name":"a","id":1.5}`, false},
 		{"only the required field", `{"name":"a"}`, true},
 	} {
 		t.Run(row.name, func(t *testing.T) {

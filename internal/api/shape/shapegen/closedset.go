@@ -97,10 +97,7 @@ func specValues(spec *ast.ValueSpec, typeName string) ([]string, error) {
 		if !name.IsExported() {
 			continue
 		}
-		var lit *ast.BasicLit
-		if i < len(spec.Values) {
-			lit, _ = spec.Values[i].(*ast.BasicLit)
-		}
+		lit, _ := spec.Values[i].(*ast.BasicLit)
 		if lit == nil || lit.Kind != token.STRING {
 			return nil, fmt.Errorf("%s of type %s has a value that is not a string literal", name.Name, typeName)
 		}

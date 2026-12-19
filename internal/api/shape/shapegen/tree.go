@@ -26,8 +26,8 @@ func (t *tree) UnmarshalYAML(node *yaml.Node) error {
 	case yaml.AliasNode:
 		return t.UnmarshalYAML(node.Alias)
 	case yaml.MappingNode:
-		t.object = make(map[string]*tree, len(node.Content)/2)
-		for i := 0; i+1 < len(node.Content); i += 2 {
+		t.object = map[string]*tree{}
+		for i := 0; i < len(node.Content); i += 2 {
 			child := &tree{}
 			if err := child.UnmarshalYAML(node.Content[i+1]); err != nil {
 				return err
