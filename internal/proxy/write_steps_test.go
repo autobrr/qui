@@ -38,6 +38,7 @@ type writeKind struct {
 	deleted bool
 	folder  string
 	prefs   bool
+	stopped bool
 }
 
 var quiActor = qbittorrent.Actor{Kind: qbittorrent.ActorUser}
@@ -203,6 +204,15 @@ func eachWriteKind() []writeKind {
 			prefs: true,
 		},
 		{
+			name: "stop",
+			qui: func(r *proxyRig, sm *qbittorrent.SyncManager) error {
+				return sm.BulkAction(r.t.Context(), r.instanceID, []string{proxyHashA}, "pause")
+			},
+			route: "torrents/stop", handle: func(h *Handler) http.HandlerFunc { return h.handleStop },
+			body:    func(*proxyRig) string { return "hashes=" + proxyHashA },
+			stopped: true,
+		},
+		{
 			name: "remove categories",
 			qui: func(r *proxyRig, sm *qbittorrent.SyncManager) error {
 				return sm.RemoveCategories(r.t.Context(), r.instanceID, []string{"movies"}, quiActor)
@@ -254,7 +264,9 @@ func TestAWriteThroughTheProxyLeavesTheStateOfTheSameWriteInQui(t *testing.T) {
 				}
 				torrent.Trackers = unregisteredTracker
 				r.add(torrent)
+				sm.SetUnregisteredSinceStore(models.NewUnregisteredSinceStore(r.db))
 				r.watchTrackerHealth()
+				require.True(t, r.unregisteredSince(proxyHashA), "the first pass starts the Unregistered since")
 				r.fileListRead()
 				_, err := sm.GetAppPreferences(t.Context(), r.instanceID)
 				require.NoError(t, err)
@@ -276,6 +288,7 @@ func TestAWriteThroughTheProxyLeavesTheStateOfTheSameWriteInQui(t *testing.T) {
 					wantUnregistered = 0
 				}
 				require.Equal(t, wantUnregistered, r.unregistered(), "the Unregistered count of the sidebar")
+				require.Equal(t, !kind.deleted && !kind.stopped, r.unregisteredSince(proxyHashA), "the Unregistered since")
 				r.fileListRead()
 				wantFileReads := fileReads
 				if kind.files {
