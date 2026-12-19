@@ -4,7 +4,6 @@
 package automations
 
 import (
-	"cmp"
 	"context"
 	"iter"
 	"slices"
@@ -52,20 +51,12 @@ func runRemovesWholeGroup(evalCtx *EvalContext, sharers []string, removed func(h
 
 func (d *deletionSelection) markWholeGroups(evalCtx *EvalContext) {
 	sharesOnly := func(hash string) bool { return len(d.byHash[hash].sharers) > 0 }
-	var position map[string]int
 	for _, hash := range d.order {
 		entry := d.byHash[hash]
 		if entry.group != nil || !runRemovesWholeGroup(evalCtx, entry.sharers, sharesOnly) {
 			continue
 		}
-		if position == nil {
-			position = make(map[string]int, len(d.order))
-			for i, selected := range d.order {
-				position[selected] = i
-			}
-		}
-		group := &wholeGroup{members: slices.Clone(entry.sharers)}
-		slices.SortFunc(group.members, func(a, b string) int { return cmp.Compare(position[a], position[b]) })
+		group := &wholeGroup{members: entry.sharers}
 		group.last = largestTorrent(group.members, evalCtx.CrossSeedFilesByHash)
 		for _, member := range group.members {
 			selected := d.byHash[member]
@@ -133,6 +124,7 @@ func (s *Service) stillSharedInInstance(ctx context.Context, instanceID int, del
 		read    bool
 		failed  bool
 		present map[string]struct{}
+		moved   map[string]struct{}
 		arrived []string
 	)
 	return func(last selectedDeletion) bool {
@@ -144,6 +136,7 @@ func (s *Service) stillSharedInInstance(ctx context.Context, instanceID int, del
 				log.Warn().Err(err).Int("instanceID", instanceID).Msg("automations: could not read the instance again, keeping the files of the groups that the run removes whole")
 			}
 			present = make(map[string]struct{})
+			moved = make(map[string]struct{})
 			for _, torrent := range current {
 				if deletions.byHash[torrent.Hash].group != nil {
 					present[torrent.Hash] = struct{}{}
@@ -153,11 +146,15 @@ func (s *Service) stillSharedInInstance(ctx context.Context, instanceID int, del
 				case !known:
 					arrived = append(arrived, sharedPathKey(torrent))
 				case start.ContentPath != torrent.ContentPath || start.SavePath != torrent.SavePath:
+					moved[torrent.Hash] = struct{}{}
 					arrived = append(arrived, sharedPathKey(torrent), movedPathKey(start, torrent))
 				}
 			}
 		}
 		if failed {
+			return true
+		}
+		if _, lastMoved := moved[last.hash]; lastMoved {
 			return true
 		}
 		for _, member := range last.group.members {

@@ -279,6 +279,18 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
 		},
 		{
+			name:     "the last torrent moves while the run removes the group",
+			torrents: group("del", "del", "del"),
+			rules:    one,
+			setup: func(_ *testing.T, _ *Service, stub *stubQbt) {
+				stub.afterWrite = func(string, url.Values) {
+					stub.torrents = withStubTorrent(stub.torrents, groupHashC, strings.ReplaceAll(groupEntry, "/data/old", "/other"))
+				}
+			},
+			wantGone: all,
+			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
+		},
+		{
 			name:     "a torrent of another release arrives while the run removes the group",
 			torrents: group("del", "del", "del"),
 			rules:    one,
@@ -420,7 +432,7 @@ func TestApplyRules_AGroupThatAFreeSpaceRuleHelpsRemoveStartsTheCooldown(t *test
 }
 
 func TestApplyRules_TheWarningOfGroupsThatKeepTheirFilesDoesNotGrowWithTheGroups(t *testing.T) {
-	run := func(groups int) logbudget.Lines {
+	run := func(groups int, refuse bool) logbudget.Lines {
 		torrents := make([]stubTorrent, 0, 2*groups)
 		for i := range groups {
 			name := fmt.Sprintf("Quiet.Coast.S01E%02d.1080p.WEB-DL-GRP", i+1)
@@ -430,16 +442,17 @@ func TestApplyRules_TheWarningOfGroupsThatKeepTheirFilesDoesNotGrowWithTheGroups
 			)
 		}
 		svc, instanceID, stub := newWriteStubService(t, torrents)
-		stub.refuse = func(path string, _ url.Values) bool { return path == "torrents/delete" }
+		stub.refuse = func(path string, _ url.Values) bool { return refuse && path == "torrents/delete" }
 
 		return logbudget.CountWhere(t, func(text string) bool { return strings.Contains(text, "a torrent that shares them stayed") }, func() {
 			_, err := svc.applyRulesForInstance(t.Context(), instanceID, true, []*models.Automation{preserveRule(1, "del")}, false)
 			require.NoError(t, err)
 		})
 	}
-	small, large := run(2), run(30)
+	small, large := run(2, true), run(30, true)
 	require.NotEmpty(t, small)
 	logbudget.AssertFlat(t, small, large)
+	require.Empty(t, run(2, false), "a run that removes each group whole writes no warning")
 }
 
 func TestApplyRules_TheFirstTorrentsOfAGroupGetTheirActivityEntriesWhenTheRunIsCancelled(t *testing.T) {

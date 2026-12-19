@@ -93,7 +93,7 @@ func TestDeletionSelection_FreeSpacePreserveCountsAGroupThatTheRunRemovesWhole(t
 			torrents := []qbt.Torrent{
 				{Hash: groupHashA, Tags: tt.tags[0], Size: shared + extra, AddedOn: 1000, SavePath: "/data", ContentPath: "/data/movie"},
 				{Hash: groupHashB, Tags: tt.tags[1], Size: shared + small, AddedOn: 2000, SavePath: "/data", ContentPath: "/data/movie"},
-				{Hash: groupHashC, Tags: tt.tags[2], Size: shared, AddedOn: 3000, SavePath: "/data", ContentPath: "/data/movie"},
+				{Hash: groupHashC, Tags: tt.tags[2], Size: shared, AddedOn: 3000, SavePath: "/data/movie", ContentPath: "/data/movie"},
 				{Hash: groupHashD, Tags: tt.tags[3], Size: alone, AddedOn: 4000, SavePath: "/data", ContentPath: "/data/other"},
 			}
 			file := qbt.TorrentFile{Name: "movie/main.mkv", Size: shared}
@@ -102,7 +102,7 @@ func TestDeletionSelection_FreeSpacePreserveCountsAGroupThatTheRunRemovesWhole(t
 				CrossSeedFilesByHash: map[string]qbt.TorrentFiles{
 					groupHashA: {file, {Name: "movie/main.nfo", Size: extra}},
 					groupHashB: {file, {Name: "movie/other.nfo", Size: small}},
-					groupHashC: {file},
+					groupHashC: {{Name: "main.mkv", Size: shared}},
 				},
 				SameInstanceContentByHash: sharingByContentPath(torrents),
 			}
