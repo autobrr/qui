@@ -13,6 +13,11 @@ import (
 
 type ActiveTrackers map[string]string
 
+type TrackerURLCount struct {
+	URL   string `json:"url"`
+	Count int    `json:"count"`
+}
+
 var (
 	torrentPlain = []string{"Category", "Comment", "CreatedBy", "ContentPath", "DownloadPath", "Hash", "InfohashV1", "InfohashV2", "Name", "SavePath", "ShareLimitAction", "ShareLimitsMode", "Tags"}
 	rowPlain     = slices.Concat(torrentPlain, []string{"QuiHelper", "CopyGroup.ID", "CopyGroup.FirstSorted.Hash"})
@@ -58,6 +63,11 @@ var (
 		return hidden
 	})
 
+	trackerURLCountShape = secrets.NewShape(secrets.TrackerPasskey, func(entry TrackerURLCount) TrackerURLCount {
+		entry.URL = secrets.Origin(entry.URL)
+		return entry
+	})
+
 	torrentMagnetResponseShape = secrets.NewShape(secrets.TrackerPasskey, func(r TorrentMagnetResponse) TorrentMagnetResponse {
 		hidden := make([]string, len(r.Values))
 		for i, magnet := range r.Values {
@@ -82,7 +92,7 @@ var (
 )
 
 func SecretShapes() []secrets.AnyShape {
-	return []secrets.AnyShape{trackersShape, webSeedShape, creationTaskShape, activeTrackersShape, torrentShape, torrentViewShape, crossInstanceTorrentViewShape, torrentResponseShape, torrentMagnetResponseShape, rssItemsShape, rssRuleShape, rssMatchingArticlesShape}
+	return []secrets.AnyShape{trackersShape, webSeedShape, creationTaskShape, activeTrackersShape, trackerURLCountShape, torrentShape, torrentViewShape, crossInstanceTorrentViewShape, torrentResponseShape, torrentMagnetResponseShape, rssItemsShape, rssRuleShape, rssMatchingArticlesShape}
 }
 
 func (r *TorrentResponse) hideRowsFor(a secrets.Audience) {

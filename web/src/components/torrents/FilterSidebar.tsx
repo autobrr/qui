@@ -352,7 +352,6 @@ const FilterSidebarComponent = ({
     instanceId,
     instanceIds,
     readOnly,
-    supportsTrackerHealth,
     subcategoriesEnabled,
     categories,
     hasReceivedCategoriesData,

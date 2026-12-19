@@ -368,7 +368,6 @@
       "multipleUrlsHelp": "发现多个 Tracker URL，请选择要更新的那个。",
       "currentUrlPlaceholder": "例如 http://{{tracker}}:6969/announce",
       "currentUrlNoDetectedHelp": "输入完整的 Tracker URL，包括 announce 路径",
-      "currentUrlDetectedHelp": "已根据检测到的 URL 预填。如有需要请编辑（例如不同的协议）。",
       "newUrl": "新的完整 Tracker URL",
       "newUrlPlaceholder": "例如 http://{{tracker}}:6969/announce?passkey=new_key",
       "newUrlHelp": "输入新的完整 URL（通常带有更新后的 passkey）",
@@ -381,7 +380,6 @@
       "confirm": "更新 Tracker",
       "confirmCount_one": "更新 {{count}} 个种子",
       "confirmCount_other": "更新 {{count}} 个种子",
-      "scanningProgress": "正在检查种子：{{done}} / {{total}}…",
       "convertingProgress": "正在转换 {{done}} / {{total}}…"
     },
     "shareLimit": {

@@ -70,6 +70,17 @@ func TestTrackerShapesGiveTheHiddenFormOfToday(t *testing.T) {
 		},
 		{"nil active tracker map", ActiveTrackers(nil), ActiveTrackers(nil)},
 		{
+			"tracker url counts",
+			[]TrackerURLCount{
+				{URL: shapeTestTracker, Count: 5},
+				{URL: shapeTestSecond, Count: 2},
+			},
+			[]TrackerURLCount{
+				{URL: shapeTestOrigin, Count: 5},
+				{URL: "udp://second.example.invalid:1337", Count: 2},
+			},
+		},
+		{
 			"creation task",
 			qbt.TorrentCreationTask{TaskID: "task", SourcePath: "/data/Show.S01", Comment: "Show", Trackers: []string{shapeTestTracker, shapeTestSecond}, URLSeeds: []string{shapeTestSeed}},
 			qbt.TorrentCreationTask{TaskID: "task", SourcePath: "/data/Show.S01", Comment: "Show", Trackers: []string{shapeTestOrigin, "udp://second.example.invalid:1337"}, URLSeeds: []string{"https://seed.example.invalid"}},

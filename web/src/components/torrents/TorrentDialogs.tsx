@@ -27,7 +27,7 @@ import {
 } from "@/lib/tag-editor"
 import { cn } from "@/lib/utils"
 import { usePathAutocomplete } from "@/hooks/usePathAutocomplete"
-import type { Category, InstanceCapabilities, Torrent } from "@/types"
+import type { Category, InstanceCapabilities, Torrent, TrackerAddress } from "@/types"
 import { skipToken, useQuery } from "@tanstack/react-query"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { AlertTriangle, Loader2, Plus } from "lucide-react"
@@ -1191,24 +1191,39 @@ function isHttpsVersionOf(candidateURL: string, url: string): boolean {
   }
 }
 
+function resolveOldTrackerURL(urls: readonly string[], draft: string | null): string {
+  if (urls.length === 1) return urls[0]
+  if (draft !== null) {
+    if (urls.length === 0 || draft === "" || urls.includes(draft)) return draft
+    if (draft.startsWith("http://")) {
+      const httpsMatch = urls.find((url) => isHttpsVersionOf(url, draft))
+      if (httpsMatch) return httpsMatch
+    }
+  }
+  return urls[0] ?? ""
+}
+
+export interface TrackerURLOption {
+  url: TrackerAddress
+  count?: number
+}
+
 interface EditTrackerDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  instanceId: number
   tracker: string
-  trackerURLs?: string[]
+  trackerURLs?: readonly TrackerURLOption[]
   loadingURLs?: boolean
   selectedHashes: string[]
   onConfirm: (oldURL: string, newURL: string) => void
   isPending?: boolean
   torrentCount?: number
-  scanProgress?: ScanProgress
   onConvertHttpToHttps?: () => void
   isConverting?: boolean
-  convertProgress?: ScanProgress
+  convertProgress?: ConvertProgress
 }
 
-interface ScanProgress {
+interface ConvertProgress {
   done: number
   total: number
 }
@@ -1216,7 +1231,6 @@ interface ScanProgress {
 export const EditTrackerDialog = memo(function EditTrackerDialog({
   open,
   onOpenChange,
-  instanceId: _instanceId, // eslint-disable-line @typescript-eslint/no-unused-vars
   tracker,
   trackerURLs = [],
   loadingURLs = false,
@@ -1224,7 +1238,6 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
   onConfirm,
   isPending = false,
   torrentCount,
-  scanProgress,
   onConvertHttpToHttps,
   isConverting = false,
   convertProgress,
@@ -1232,38 +1245,23 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
   const shownTracker = incognito.tracker(tracker)
-  const maskOldURL = incognito.on && trackerURLs.length === 1
-  const [oldURL, setOldURL] = useState("")
+  const urls = trackerURLs.map((entry) => entry.url)
+  const maskOldURL = incognito.on && urls.length === 1
+  const [oldURLDraft, setOldURLDraft] = useState<string | null>(null)
   const [newURL, setNewURL] = useState("")
-  const wasOpen = useRef(false)
+  const [wasOpen, setWasOpen] = useState(open)
   const cancelRef = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => {
-    if (open && !wasOpen.current) {
-      if (trackerURLs && trackerURLs.length > 0) {
-        setOldURL(trackerURLs[0])
-      } else {
-        setOldURL("")
-      }
-      setNewURL("")
-    }
-    wasOpen.current = open
-  }, [open, tracker, trackerURLs])
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    setOldURLDraft(null)
+    setNewURL("")
+  }
 
-  useEffect(() => {
-    if (!open) return
-    if (trackerURLs.includes(oldURL)) return
-    if (oldURL.startsWith("http://")) {
-      const httpsMatch = trackerURLs.find((url) => isHttpsVersionOf(url, oldURL))
-      if (httpsMatch) {
-        setOldURL(httpsMatch)
-        return
-      }
-    }
-    if (trackerURLs.length > 0) {
-      setOldURL(trackerURLs[0])
-    }
-  }, [open, oldURL, trackerURLs])
+  const oldURL = resolveOldTrackerURL(urls, oldURLDraft)
+  if (open && oldURLDraft === null && oldURL !== "") {
+    setOldURLDraft(oldURL)
+  }
 
   const handleConfirm = useCallback((): void => {
     if (oldURL.trim() && newURL.trim()) {
@@ -1271,20 +1269,11 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
     }
   }, [oldURL, newURL, onConfirm])
 
-  const handleCancel = useCallback((): void => {
-    setOldURL("")
-    setNewURL("")
-    onOpenChange(false)
-  }, [onOpenChange])
-
   const hashCount = selectedHashes.length
   const isFilteredMode = hashCount === 0
-  const confirmCount = hashCount || torrentCount
-
-  const hasHttpUrls = useMemo(
-    () => trackerURLs.some((url) => url.startsWith("http://")),
-    [trackerURLs]
-  )
+  const selectedEntry = trackerURLs.find((entry) => entry.url === oldURL.trim())
+  const confirmCount = hashCount || (selectedEntry ? selectedEntry.count : torrentCount)
+  const hasHttpUrls = urls.some((url) => url.startsWith("http://"))
 
   return (
     <ResponsiveDialog
@@ -1301,11 +1290,11 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
       }}
       footer={
         <DialogActions>
-          <Button ref={cancelRef} variant="outline" onClick={handleCancel} disabled={isPending}>{t("dialogs.editTracker.cancel")}</Button>
+          <Button ref={cancelRef} variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>{t("dialogs.editTracker.cancel")}</Button>
           <Button
             onClick={handleConfirm}
             pending={isPending}
-            disabled={!oldURL.trim() || !newURL.trim() || oldURL === newURL || loadingURLs || isConverting}
+            disabled={!oldURL.trim() || !newURL.trim() || oldURL.trim() === newURL.trim() || loadingURLs || isConverting}
           >
             {confirmCount ? t("dialogs.editTracker.confirmCount", { count: confirmCount }) : t("dialogs.editTracker.confirm")}
           </Button>
@@ -1318,18 +1307,19 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
           {loadingURLs ? (
             <div className="flex items-center justify-center py-3 text-sm text-muted-foreground">
               <span className="animate-pulse">
-                {scanProgress ? t("dialogs.editTracker.scanningProgress", { done: scanProgress.done, total: scanProgress.total }) : t("dialogs.editTracker.loadingUrls")}
+                {t("dialogs.editTracker.loadingUrls")}
               </span>
             </div>
-          ) : trackerURLs && trackerURLs.length > 1 ? (
+          ) : urls.length > 1 ? (
             <div className="space-y-2">
               <select
+                id="oldURL"
                 className="w-full px-3 py-2 text-sm font-mono border rounded-md bg-background"
                 value={oldURL}
-                onChange={(e) => setOldURL(e.target.value)}
+                onChange={(e) => setOldURLDraft(e.target.value)}
               >
                 <option value="">{t("dialogs.editTracker.selectTrackerUrl")}</option>
-                {trackerURLs.map((url) => (
+                {urls.map((url) => (
                   <option key={url} value={url}>
                     {incognito.tracker(url)}
                   </option>
@@ -1344,19 +1334,14 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
               <Input
                 id="oldURL"
                 value={maskOldURL ? incognito.tracker(oldURL) : oldURL}
-                onChange={(e) => setOldURL(e.target.value)}
-                readOnly={maskOldURL}
-                placeholder={trackerURLs.length === 0 ? t("dialogs.editTracker.currentUrlPlaceholder", { tracker: shownTracker }) : ""}
+                onChange={(e) => setOldURLDraft(e.target.value)}
+                readOnly={urls.length === 1}
+                placeholder={urls.length === 0 ? t("dialogs.editTracker.currentUrlPlaceholder", { tracker: shownTracker }) : ""}
                 className="font-mono text-sm"
               />
-              {trackerURLs.length === 0 && (
+              {urls.length === 0 && (
                 <p className="text-xs text-muted-foreground">
                   {t("dialogs.editTracker.currentUrlNoDetectedHelp")}
-                </p>
-              )}
-              {trackerURLs.length === 1 && (
-                <p className="text-xs text-muted-foreground">
-                  {t("dialogs.editTracker.currentUrlDetectedHelp")}
                 </p>
               )}
             </>

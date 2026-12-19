@@ -368,7 +368,6 @@
       "multipleUrlsHelp": "여러 트래커 URL을 찾았습니다. 업데이트할 URL을 선택하세요.",
       "currentUrlPlaceholder": "예: http://{{tracker}}:6969/announce",
       "currentUrlNoDetectedHelp": "announce 경로를 포함한 전체 트래커 URL을 입력하세요",
-      "currentUrlDetectedHelp": "감지된 URL에서 미리 채워졌습니다. 필요하면 편집하세요(예: 다른 체계).",
       "newUrl": "새 전체 트래커 URL",
       "newUrlPlaceholder": "예: http://{{tracker}}:6969/announce?passkey=new_key",
       "newUrlHelp": "새 전체 URL을 입력하세요(일반적으로 업데이트된 패스키 포함)",
@@ -381,7 +380,6 @@
       "confirm": "트래커 업데이트",
       "confirmCount_one": "토렌트 {{count}}개 업데이트",
       "confirmCount_other": "토렌트 {{count}}개 업데이트",
-      "scanningProgress": "토렌트 확인 중: {{total}}개 중 {{done}}개…",
       "convertingProgress": "{{total}}개 중 {{done}}개 변환 중…"
     },
     "shareLimit": {

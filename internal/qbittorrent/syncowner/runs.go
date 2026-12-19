@@ -148,13 +148,14 @@ func (o *Owner) startLocked(ctx context.Context, background bool) *syncRun {
 		o.due.timer.Stop()
 		o.due = nil
 	}
-	o.lastStart = time.Now()
+	started := time.Now()
+	o.lastStart = started
 	if !o.lastStart.Before(o.addShownAt) {
 		o.addShownAt = time.Time{}
 	}
 	o.running = run
 	o.scheduleLocked()
-	go o.execute(ctx, run, background)
+	go o.execute(ctx, run, started, background)
 	return run
 }
 
@@ -168,10 +169,13 @@ func (o *Owner) queuedLocked() *syncRun {
 	return newRun()
 }
 
-func (o *Owner) execute(ctx context.Context, run *syncRun, background bool) {
+func (o *Owner) execute(ctx context.Context, run *syncRun, started time.Time, background bool) {
 	defer func() {
 		run.panicked = recover()
 		o.mu.Lock()
+		if run.panicked == nil && run.err == nil {
+			o.lastSuccessfulStart = started
+		}
 		o.running = nil
 		switch {
 		case o.next != nil:

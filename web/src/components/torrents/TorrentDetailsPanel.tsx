@@ -743,9 +743,8 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
       <EditTrackerDialog
         open={showEditTrackerDialog}
         onOpenChange={setShowEditTrackerDialog}
-        instanceId={instanceId}
         tracker={trackerToEdit ? getTrackerDomain(trackerToEdit.url) : ""}
-        trackerURLs={trackerToEdit ? [trackerToEdit.url] : []}
+        trackerURLs={trackerToEdit ? [{ url: trackerToEdit.url }] : []}
         selectedHashes={torrent ? [torrent.hash] : []}
         onConfirm={handleEditTrackerConfirm}
       />
