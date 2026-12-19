@@ -332,10 +332,11 @@ func (s *Server) recheck(t *Torrent) {
 
 func (s *Server) filePrio(w http.ResponseWriter, param func(string) string) {
 	t, ok := s.torrent(param("hash"))
-	if !ok || t.add == nil {
+	if !ok {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
+	priorities := s.priorities(t)
 	priority, err := strconv.Atoi(param("priority"))
 	if err != nil || !slices.Contains([]int{0, 1, 6, 7}, priority) {
 		w.WriteHeader(http.StatusBadRequest)
@@ -347,12 +348,22 @@ func (s *Server) filePrio(w http.ResponseWriter, param func(string) string) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		if index < 0 || index >= len(t.add.priorities) {
+		if index < 0 || index >= len(priorities) {
 			w.WriteHeader(http.StatusConflict)
 			return
 		}
-		t.add.priorities[index] = priority
+		priorities[index] = priority
 	}
+}
+
+func (s *Server) priorities(t *Torrent) []int {
+	if t.add != nil {
+		return t.add.priorities
+	}
+	if t.priorities == nil {
+		t.priorities = slices.Repeat([]int{1}, len(s.fileNames(t)))
+	}
+	return t.priorities
 }
 
 func (s *Server) FilePriorities(hash string) []int {

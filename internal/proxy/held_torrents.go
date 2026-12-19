@@ -5,9 +5,11 @@ package proxy
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"io"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -22,13 +24,6 @@ import (
 )
 
 type changeParse func(form qbtForm) (change qbittorrent.Change, changes bool, err error)
-
-type admittedWrite struct {
-	body    []byte
-	form    qbtForm
-	change  *qbittorrent.Change
-	release func()
-}
 
 func (h *Handler) handleRenameTorrent(w http.ResponseWriter, r *http.Request) {
 	h.forwardAdmitted(w, r, hashChange(qbittorrent.ChangeRenameTorrent))
@@ -53,62 +48,65 @@ func (h *Handler) forwardAdmitted(w http.ResponseWriter, r *http.Request, parse 
 		http.Error(w, "Failed to read request body", http.StatusInternalServerError)
 		return
 	}
-	write, ok := h.admitWrite(w, r, body, parse)
-	if !ok {
-		return
-	}
-	defer write.release()
-	h.forwardWithFolderCleanup(w, r, write)
+	h.forwardChange(w, r, body, parse)
 }
 
-func (h *Handler) admitWrite(w http.ResponseWriter, r *http.Request, body []byte, parse changeParse) (admittedWrite, bool) {
+func (h *Handler) forwardChange(w http.ResponseWriter, r *http.Request, body []byte, parse changeParse) {
 	ctx := r.Context()
 	instanceID := GetInstanceIDFromContext(ctx)
 	keyName := GetClientAPIKeyFromContext(ctx).ClientName
+	actor := qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy, KeyName: keyName}
 	logger := log.With().Int("instanceId", instanceID).Str("client", keyName).Str("path", redact.ProxyPath(r.URL.Path)).Logger()
-	write := admittedWrite{body: body, release: func() {}}
+	forward := func(w http.ResponseWriter) {
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		h.proxy.ServeHTTP(w, r)
+	}
 
 	var change qbittorrent.Change
 	var changes bool
 	form, readable := bodyForm(r, body)
 	var parseErr error
 	if readable {
-		write.form = qbtForm(form)
-		change, changes, parseErr = parse(write.form)
+		change, changes, parseErr = parse(qbtForm(form))
 	}
 	if !readable || parseErr != nil {
-		_, release, err := h.syncManager.LockWrites(ctx, []int{instanceID}, qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy, KeyName: keyName})
+		_, release, err := h.syncManager.LockWrites(ctx, []int{instanceID}, actor)
 		if err != nil {
 			logger.Warn().Err(err).Msg("Refused a proxied write while it waited for the start of a Transfer or a Share")
 			http.Error(w, "qui cannot check whether a Transfer or a Share holds this torrent", http.StatusServiceUnavailable)
-			return write, false
+			return
 		}
-		if !h.syncManager.HasGateWork(instanceID) {
-			write.release = release
-			return write, true
+		defer release()
+		if h.syncManager.HasGateWork(instanceID) {
+			logger.Warn().Msg("Refused a proxied write that qui cannot read")
+			http.Error(w, "qui cannot read the torrents of this request", http.StatusBadRequest)
+			return
 		}
-		release()
-		logger.Warn().Msg("Refused a proxied write that qui cannot read")
-		http.Error(w, "qui cannot read the torrents of this request", http.StatusBadRequest)
-		return write, false
+		forward(w)
+		return
 	}
 	if !changes {
-		return write, true
+		forward(w)
+		return
 	}
 
-	release, err := h.syncManager.Admit(ctx, instanceID, change, qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy, KeyName: keyName})
-	if err == nil {
-		write.change, write.release = &change, release
-		return write, true
+	sent := false
+	err := h.syncManager.Write(ctx, instanceID, change, actor, func(context.Context) (qbittorrent.Sent, error) {
+		sent = true
+		rec := &statusRecorder{ResponseWriter: w}
+		forward(rec)
+		return qbittorrent.Sent{Accepted: rec.status == http.StatusOK}, nil
+	})
+	if err == nil || sent {
+		return
 	}
 	if checkErr, ok := errors.AsType[*qbittorrent.HoldCheckError](err); ok {
 		logger.Warn().Str("error", redact.String(checkErr.Err.Error())).Msg("Refused a proxied write because qui cannot check its torrents for a Transfer or a Share")
 		http.Error(w, "qui cannot check whether a Transfer or a Share holds this torrent", http.StatusServiceUnavailable)
-		return write, false
+		return
 	}
 	logger.Warn().Err(err).Msg("Refused a proxied write to a torrent that a Transfer or a Share holds")
 	http.Error(w, err.Error(), http.StatusConflict)
-	return write, false
 }
 
 func hashesIn(form qbtForm, field string) []string {
@@ -118,6 +116,13 @@ func hashesIn(form qbtForm, field string) []string {
 func hashChange(kind qbittorrent.ChangeKind) changeParse {
 	return func(form qbtForm) (qbittorrent.Change, bool, error) {
 		return qbittorrent.Change{Kind: kind}.On(hashesIn(form, "hash")), true, nil
+	}
+}
+
+func renameChange(kind qbittorrent.ChangeKind) changeParse {
+	return func(form qbtForm) (qbittorrent.Change, bool, error) {
+		change := qbittorrent.Change{Kind: kind, OldPath: form.get("oldPath"), NewPath: form.get("newPath")}
+		return change.On(hashesIn(form, "hash")), true, nil
 	}
 }
 
@@ -193,9 +198,6 @@ func preferencesChange(form qbtForm) (qbittorrent.Change, bool, error) {
 	}
 	if paths.TempPath, err = sentPath(sent.TempPath); err != nil {
 		return qbittorrent.Change{}, false, err
-	}
-	if paths.SavePath == nil && paths.TempPath == nil {
-		return qbittorrent.Change{}, false, nil
 	}
 	return qbittorrent.Change{Kind: qbittorrent.ChangeSetPreferences, DefaultPaths: paths}, true, nil
 }

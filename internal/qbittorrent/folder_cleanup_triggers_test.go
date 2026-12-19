@@ -671,9 +671,8 @@ func TestFolderCleanupPrepareReturnsPastAHungStat(t *testing.T) {
 		t.Run(fmt.Sprintf("proxied=%v", proxied), func(t *testing.T) {
 			t.Parallel()
 			r, backend := hungRig(t)
-			prepare := r.sm.PrepareFolderCleanup
-			if proxied {
-				prepare = r.sm.PrepareProxiedFolderCleanup
+			prepare := func(ctx context.Context, instanceID int, op Change) FolderCleanupBatch {
+				return r.sm.prepareFolderCleanup(ctx, instanceID, op, proxied)
 			}
 
 			start := time.Now()
