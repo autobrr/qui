@@ -44,6 +44,21 @@ func TestASkipRecheckRefusalHoldsThePackOnTheInstanceThatRefused(t *testing.T) {
 			r.sourceSearchOn(t, triggerSeededSearch, other.ID, held[0], cooldownPack, pack)
 			require.Equal(t, 2, r.tries(), "a refusal on the first instance does not hold the pack on the second")
 		}},
+		{name: "a later refusal on another instance keeps the pack waiting", outcome: packoutcome.NeedsRecheck, then: func(t *testing.T, r *cooldownRig, pack []byte) {
+			other := cloneFakeInstance(r.instance)
+			other.ID, other.Name = 2, "second"
+			r.svc.instanceStore.(*fakeInstanceStore).instances[other.ID] = other
+			r.settings.TargetInstanceIDs = append(r.settings.TargetInstanceIDs, other.ID)
+			r.holdOn(other, "Harbor.Lights.S02E06.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E07.1080p.WEB.DDP5.1.H264-LUMA")
+			r.mu.Lock()
+			r.outcome = seasonPackApplyResult{outcome: packoutcome.NeedsRecheck, instanceID: other.ID}
+			r.mu.Unlock()
+			r.rss(t, cooldownPack, pack, "")
+			require.Equal(t, 2, r.tries(), "the second instance holds more episodes than the first refusal counted")
+
+			requireWaitedOut(t, r.rss(t, cooldownPack, pack, ""), cooldownPack)
+			require.Equal(t, 2, r.tries(), "the hold with the most episodes counts")
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

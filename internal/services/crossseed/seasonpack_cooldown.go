@@ -93,13 +93,14 @@ func (s *seasonPackCooldowns) wait(ctx context.Context, pack seasonPackIdentity)
 }
 
 func (s *seasonPackCooldowns) skipRecheckHold(ctx context.Context, pack seasonPackIdentity, now time.Time) (models.SeasonPackCooldown, bool) {
+	hold, held := models.SeasonPackCooldown{}, false
 	for _, instance := range pack.eligible {
 		cooldown, found := s.get(ctx, models.SeasonPackCooldownSkipRecheck, skipRecheckHoldKey(instance.ID, pack.release))
-		if found && now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait)) {
-			return cooldown, true
+		if found && now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait)) && (!held || cooldown.UsableEpisodes > hold.UsableEpisodes) {
+			hold, held = cooldown, true
 		}
 	}
-	return models.SeasonPackCooldown{}, false
+	return hold, held
 }
 
 func (s *seasonPackCooldowns) skipRecheckOn(ctx context.Context) bool {
