@@ -16,6 +16,7 @@ import (
 
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/testutil/logbudget"
@@ -59,7 +60,7 @@ func newCooldownRigWithBlocklist(t *testing.T, blocklist *models.CrossSeedBlockl
 	store, err := models.NewCrossSeedStore(db, make([]byte, 32))
 	require.NoError(t, err)
 	r := &cooldownRig{db: db, store: store, torznab: newTorznabServer(t, 10), instance: instance, settings: settings}
-	r.outcome = seasonPackApplyResult{reason: "drifted", instanceID: instance.ID}
+	r.outcome = seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes, instanceID: instance.ID}
 	r.add = newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -174,7 +175,7 @@ func requireWaitedOut(t *testing.T, out rssOutcome, title string) {
 func TestRSS_AnAddedPackStartsNoCooldown(t *testing.T) {
 	t.Parallel()
 	r := newCooldownRig(t)
-	r.failWith(seasonPackApplyResult{applied: true})
+	r.failWith(seasonPackApplyResult{outcome: packoutcome.Applied})
 	pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
 	r.rss(t, cooldownPack, pack, "")
 	r.rss(t, cooldownPack, pack, torrentHashOf(t, pack))
@@ -266,7 +267,7 @@ func TestRSS_AReleaseCooldownTracksTheMostEpisodesOnOneInstance(t *testing.T) {
 		if r.tries() == 1 {
 			r.holdOn(other, "Harbor.Lights.S02E07.1080p.WEB.DDP5.1.H264-LUMA")
 		}
-		return &seasonPackApplyResult{reason: "drifted", instanceID: r.instance.ID}, nil
+		return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes, instanceID: r.instance.ID}, nil
 	}
 
 	pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
@@ -303,7 +304,7 @@ func TestRSS_AnotherFailedPackKeepsAWaitingPackWaiting(t *testing.T) {
 func TestRSS_ATorrentCooldownHoldsOnlyThatTorrent(t *testing.T) {
 	t.Parallel()
 	r := newCooldownRig(t)
-	r.failWith(seasonPackApplyResult{reason: "already_exists"})
+	r.failWith(seasonPackApplyResult{outcome: packoutcome.AlreadyExists})
 	failed := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
 	r.rss(t, cooldownPack, failed, "")
 	require.Equal(t, 1, r.tries())
@@ -326,7 +327,7 @@ func TestRSS_ATorrentCooldownHoldsOnlyThatTorrent(t *testing.T) {
 func TestRSS_APackWithNoPlayableFilesIsHeldForGood(t *testing.T) {
 	t.Parallel()
 	r := newCooldownRig(t)
-	r.failWith(seasonPackApplyResult{reason: "invalid_torrent", message: seasonPackNoEpisodeFiles})
+	r.failWith(seasonPackApplyResult{outcome: packoutcome.NoPlayableEpisodes, message: seasonPackNoEpisodeFiles})
 	pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
 	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, r.rss(t, cooldownPack, pack, "").status)
 	require.Equal(t, 1, r.tries())
@@ -349,7 +350,7 @@ func TestRSS_APackWithNoPlayableFilesIsHeldForGood(t *testing.T) {
 func TestRSS_AnInvalidTorrentWithPlayableFilesStartsNoCooldown(t *testing.T) {
 	t.Parallel()
 	r := newCooldownRig(t)
-	r.failWith(seasonPackApplyResult{reason: "invalid_torrent", message: "torrent could not be decoded"})
+	r.failWith(seasonPackApplyResult{outcome: packoutcome.UnreadableTorrent, message: "torrent could not be decoded"})
 	pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
 	r.rss(t, cooldownPack, pack, "")
 	r.rss(t, cooldownPack, pack, torrentHashOf(t, pack))
