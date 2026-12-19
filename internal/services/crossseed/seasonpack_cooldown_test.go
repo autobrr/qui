@@ -378,17 +378,21 @@ func TestRSS_ADirectCrossSeedOfAWaitingPackIsStillAdded(t *testing.T) {
 
 func (r *cooldownRig) sourceSearch(t *testing.T, waiting trigger, title string, torrent []byte) models.CrossSeedSearchResult {
 	t.Helper()
+	return r.sourceSearchOn(t, waiting, r.instance.ID, r.held[0], title, torrent)
+}
+
+func (r *cooldownRig) sourceSearchOn(t *testing.T, waiting trigger, instanceID int, source qbt.Torrent, title string, torrent []byte) models.CrossSeedSearchResult {
+	t.Helper()
 	r.listings++
-	source := r.held[0]
 	match := TorrentSearchResult{
 		Indexer:     "Example",
 		IndexerID:   10,
 		Title:       title,
 		DownloadURL: r.torznab.serve(fmt.Sprintf("source-%d.torrent", r.listings), torrent),
 		SearchDecision: searchDecisionProvenance{Class: searchCandidateClassStrict}.
-			bindSource(r.instance.ID, mustParseHash(t, source.Hash)),
+			bindSource(instanceID, mustParseHash(t, source.Hash)),
 	}
-	entries, err := r.svc.applySourceSearchResults(t.Context(), r.instance.ID, &source, &TorrentSearchResponse{Results: []TorrentSearchResult{match}}, defaultsFor(waiting, r.settings), time.Now().UTC())
+	entries, err := r.svc.applySourceSearchResults(t.Context(), instanceID, &source, &TorrentSearchResponse{Results: []TorrentSearchResult{match}}, defaultsFor(waiting, r.settings), time.Now().UTC())
 	require.NoError(t, err)
 	require.Len(t, entries, 1)
 	return entries[0].result
