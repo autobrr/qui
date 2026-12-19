@@ -6,6 +6,8 @@ package orphanscan
 import (
 	"errors"
 	"time"
+
+	"github.com/autobrr/qui/internal/models"
 )
 
 var ErrScanInProgress = errors.New("scan already in progress for this instance")
@@ -88,7 +90,7 @@ type Settings struct {
 	GracePeriodMinutes  int
 	IgnorePaths         []string
 	ScanIntervalHours   int
-	PreviewSort         string
+	PreviewSort         models.OrphanScanPreviewSort
 	MaxFilesPerRun      int
 	AutoCleanupEnabled  bool
 	AutoCleanupMaxFiles int

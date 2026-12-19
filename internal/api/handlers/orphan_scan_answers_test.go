@@ -35,7 +35,7 @@ func TestOrphanScan_AnswersKeepTheirBytes(t *testing.T) {
 	require.NoError(t, err)
 	canceled := send(http.MethodDelete, fmt.Sprintf("/api/instances/%d/orphan-scan/runs/%d", canceling.ID, pending))
 	require.Equal(t, http.StatusOK, canceled.Code, canceled.Body.String())
-	require.Equal(t, "{\"status\":\"canceled\"}\n", canceled.Body.String())
+	require.Equal(t, fmt.Appendf(nil, "{\"status\":%q}\n", "canceled"), canceled.Body.Bytes())
 
 	confirming := newOrphanScanInstance(t, instances, models.FilesystemModeLocal)
 	preview, err := store.CreateRunIfNoActive(t.Context(), confirming.ID, "manual")
@@ -45,7 +45,7 @@ func TestOrphanScan_AnswersKeepTheirBytes(t *testing.T) {
 	require.NoError(t, store.UpdateRunStatus(t.Context(), preview, "preview_ready"))
 	confirmed := send(http.MethodPost, fmt.Sprintf("/api/instances/%d/orphan-scan/runs/%d/confirm", confirming.ID, preview))
 	require.Equal(t, http.StatusAccepted, confirmed.Code, confirmed.Body.String())
-	require.Equal(t, "{\"status\":\"deleting\"}\n", confirmed.Body.String())
+	require.Equal(t, fmt.Appendf(nil, "{\"status\":%q}\n", "deleting"), confirmed.Body.Bytes())
 	service.WaitForRuns()
 
 	scanning := newOrphanScanInstance(t, instances, models.FilesystemModeLocal)
@@ -54,5 +54,5 @@ func TestOrphanScan_AnswersKeepTheirBytes(t *testing.T) {
 	runs, err := store.ListRuns(t.Context(), scanning.ID, 1)
 	require.NoError(t, err)
 	require.Len(t, runs, 1)
-	require.Equal(t, fmt.Sprintf("{\"runId\":%d}\n", runs[0].ID), started.Body.String())
+	require.Equal(t, fmt.Appendf(nil, "{\"runId\":%d}\n", runs[0].ID), started.Body.Bytes())
 }

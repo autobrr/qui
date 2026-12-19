@@ -23,6 +23,24 @@ linters:
     - errchkjson
     - gocognit
     - contextcheck
+    - forbidigo
   settings:
     gocognit:
       min-complexity: 30
+    # A handler reads its JSON body and writes its JSON answer through its
+    # shape.IO entry, so that its Operation shape states both. Held while the
+    # handlers move (ADR 0130).
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^(handlers\.)?RespondJSON$
+          pkg: ^github\.com/autobrr/qui/internal/api/handlers$
+          msg: a handler writes its JSON answer with Respond of its shape.IO entry (ADR 0130)
+        - pattern: ^json\.(NewDecoder|UnmarshalRead|UnmarshalDecode)$
+          pkg: ^encoding/json(/v2)?$
+          msg: a handler reads its JSON body with a reader of its shape.IO entry (ADR 0130)
+  exclusions:
+    rules:
+      - path-except: ^internal/api/handlers/
+        linters:
+          - forbidigo

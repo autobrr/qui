@@ -136,7 +136,7 @@ func TestExecuteDeletion_DirectoriesCountTowardsTheRunOutcome(t *testing.T) {
 	run, err := f.store.GetRun(t.Context(), f.runID)
 	require.NoError(t, err)
 	require.NoDirExists(t, f.abandoned, "the directory should still have been removed")
-	require.Equal(t, "completed", run.Status, "a run that removed a directory did work, whatever the files did")
+	require.Equal(t, "completed", string(run.Status), "a run that removed a directory did work, whatever the files did")
 	require.Equal(t, 1, run.FoldersDeleted, "the folder count must survive into the run")
 	require.Equal(t, 0, run.FilesDeleted)
 	require.Contains(t, run.ErrorMessage, "1 item(s)", "the failed file still has to be reported as a warning")
@@ -172,7 +172,7 @@ func TestExecuteDeletion_FailsOnAnInvalidIgnorePath(t *testing.T) {
 
 	run, err := f.store.GetRun(t.Context(), f.runID)
 	require.NoError(t, err)
-	require.Equal(t, "failed", run.Status)
+	require.Equal(t, "failed", string(run.Status))
 	require.Contains(t, run.ErrorMessage, "invalid ignore paths")
 	require.FileExists(t, f.strayFile, "nothing may be deleted under an invalid ignore path")
 	require.FileExists(t, f.orphanInCategory, "nothing may be deleted under an invalid ignore path")
@@ -256,7 +256,7 @@ func TestExecuteDeletion_ProtectsAnotherInstanceThatOverlapsThePreviewedRoots(t 
 
 	run, err := store.GetRun(t.Context(), runID)
 	require.NoError(t, err)
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	files, err := store.GetFilesForDeletion(t.Context(), runID)
 	require.NoError(t, err)
