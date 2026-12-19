@@ -52,6 +52,10 @@ type SelfEmbedded struct {
 	Name string `json:"name"`
 }
 
+type OnlyBase struct {
+	Base `api:"allOf"`
+}
+
 type Extended struct {
 	Base  `api:"allOf"`
 	Extra string `json:"extra"`
@@ -236,6 +240,12 @@ func TestComparisonNamesTheListItemThatDiffers(t *testing.T) {
 	problems := description(t, written).CheckShapes(set, nil)
 	require.Len(t, problems, 1)
 	require.Contains(t, problems[0], "allOf[0].$ref: the API description has #/components/schemas/Other, the Go shape has #/components/schemas/Base")
+}
+
+func TestAllOfWithoutOwnFieldsListsOnlyItsParts(t *testing.T) {
+	set := derive(t, tables, map[string]http.Handler{"/api/only": shape.Handle(exit, echo[OnlyBase])})
+	require.NoError(t, set.Err())
+	require.Equal(t, "allOf:\n    - $ref: '#/components/schemas/Base'\n", plain(t, set.Shapes()["OnlyBase"]))
 }
 
 func TestDeriveTakesEachStatedShape(t *testing.T) {
