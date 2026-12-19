@@ -694,6 +694,20 @@ func TestFolderCleanupPrepareReturnsPastAHungStat(t *testing.T) {
 	}
 }
 
+func TestAProxiedWriteSnapshotsWithinTheProxyBudget(t *testing.T) {
+	t.Parallel()
+	r, _ := hungRig(t)
+	r.sm.folderCleanup.Load().prepareBudget = time.Minute
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	start := time.Now()
+	err := r.sm.Write(ctx, r.instanceID, Change{Kind: ChangeDeleteWithFiles}.On([]string{hashA, hashB}), Actor{Kind: ActorClientProxy},
+		func(context.Context) (Sent, error) { return Sent{}, nil })
+	require.NoError(t, err)
+	require.Less(t, time.Since(start), 2*time.Second, "a proxied write waits for the proxy budget, not for the budget of qui's own writes")
+}
+
 func TestFolderCleanupBulkDeletePastAHungStat(t *testing.T) {
 	t.Parallel()
 	r, _ := hungRig(t)

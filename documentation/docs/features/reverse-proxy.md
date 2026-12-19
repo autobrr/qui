@@ -167,7 +167,7 @@ These endpoints proxy to qBittorrent and update qui's local state:
 | `/api/v2/torrents/removeCategories` | Forwards to qBittorrent unchanged |
 | `/api/v2/app/setPreferences` | Forwards to qBittorrent, invalidates the cached preferences |
 
-qui answers a write in this table once it has updated its own caches, so a read that the client sends next shows the change.
+qui answers a write in this table once it has updated the cached file lists, tracker health counts, and preferences that the write changes, so a read that the client sends next shows those. `torrents/info` comes from the torrent list that qui syncs from qBittorrent, and a write does not sync it: a new name, category, or save path shows there after the next sync.
 
 qui accepts `/api/v2/torrents/add`, `/api/v2/app/setPreferences`, and each write in this table below `/api/v2/torrents/` only as a POST request, as qBittorrent 4.5 and later do. A request with another method gets `405 Method Not Allowed`, and qui sends nothing to qBittorrent.
 

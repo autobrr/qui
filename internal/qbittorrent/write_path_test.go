@@ -147,6 +147,24 @@ func TestAFailedFilesCacheDropLogsDoNotGrowWithTheTorrents(t *testing.T) {
 	logbudget.AssertFlat(t, deletes(20), deletes(200))
 }
 
+func TestAPreferenceSaveDropsTheCachedPreferences(t *testing.T) {
+	t.Parallel()
+	rig := newWritePathRig(t, &stubFilesManager{}, nil)
+	client, err := rig.sm.clientPool.GetClient(t.Context(), 1)
+	require.NoError(t, err)
+	_, err = client.GetAppPreferences(t.Context())
+	require.NoError(t, err)
+	_, err = client.GetAppPreferences(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, 1, rig.stub.Calls("app/preferences"), "the second read comes from the cache")
+
+	require.NoError(t, rig.sm.Write(t.Context(), 1, Change{Kind: ChangeSetPreferences}, userActor,
+		func(context.Context) (Sent, error) { return Sent{Accepted: true}, nil }))
+	_, err = client.GetAppPreferences(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, 2, rig.stub.Calls("app/preferences"))
+}
+
 func TestARenameOfAHybridTorrentExpectsTheNewPathOnlyUnderTheHashThatQuiReads(t *testing.T) {
 	const hybridV2 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"
 	cached := qbt.TorrentFiles{{Name: "Show.S01E01.mkv", Size: 1, Priority: 1}}
