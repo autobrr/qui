@@ -47,6 +47,11 @@ type Output struct {
 	Done bool `json:"done"`
 }
 
+type SelfEmbedded struct {
+	*SelfEmbedded
+	Name string `json:"name"`
+}
+
 type Extended struct {
 	Base  `api:"allOf"`
 	Extra string `json:"extra"`
@@ -169,6 +174,15 @@ func TestDerivationRules(t *testing.T) {
 	t.Run("an Incognito kind", func(t *testing.T) {
 		require.Equal(t, "torrentName", node.Property("name").Incognito)
 	})
+}
+
+func TestSelfEmbeddedStructListsItsFieldsOnce(t *testing.T) {
+	set := derive(t, tables, map[string]http.Handler{"/api/self": shape.Handle(exit, echo[SelfEmbedded])})
+	require.NoError(t, set.Err())
+	wire, err := json.Marshal(SelfEmbedded{Name: "a"})
+	require.NoError(t, err)
+	require.JSONEq(t, `{"name":"a"}`, string(wire))
+	require.Equal(t, "type: object\nproperties:\n    name:\n        type: string\n", plain(t, set.Shapes()["SelfEmbedded"]))
 }
 
 func TestGeneratorStops(t *testing.T) {
@@ -323,6 +337,7 @@ func TestAnswersFitTheirShape(t *testing.T) {
 		{"null where the Go type cannot be null", `{"name":"a","plain":null}`, false},
 		{"a required field left out", `{"id":1,"color":"red"}`, false},
 		{"a fraction where the shape is an integer", `{"name":"a","id":1.5}`, false},
+		{"a whole number past the int64 range", `{"name":"a","id":9223372036854775808}`, true},
 		{"only the required field", `{"name":"a"}`, true},
 	} {
 		t.Run(row.name, func(t *testing.T) {

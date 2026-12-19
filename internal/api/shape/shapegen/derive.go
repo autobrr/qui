@@ -28,15 +28,16 @@ type WireShaper interface {
 }
 
 type Set struct {
-	tables Tables
-	shapes map[string]*Schema
-	names  map[reflect.Type]string
-	used   map[string]bool
-	errs   []error
+	tables  Tables
+	shapes  map[string]*Schema
+	names   map[reflect.Type]string
+	used    map[string]bool
+	walking map[reflect.Type]bool
+	errs    []error
 }
 
 func NewSet(tables Tables) *Set {
-	return &Set{tables: tables, shapes: map[string]*Schema{}, names: map[reflect.Type]string{}, used: map[string]bool{}}
+	return &Set{tables: tables, shapes: map[string]*Schema{}, names: map[reflect.Type]string{}, used: map[string]bool{}, walking: map[reflect.Type]bool{}}
 }
 
 func (s *Set) Shapes() map[string]*Schema {
@@ -216,6 +217,11 @@ func (s *Set) object(t reflect.Type) *Schema {
 }
 
 func (s *Set) fields(t reflect.Type, schema *Schema) {
+	if s.walking[t] {
+		return
+	}
+	s.walking[t] = true
+	defer delete(s.walking, t)
 	for f := range t.Fields() {
 		field, ok := jsonName(f)
 		if !ok {

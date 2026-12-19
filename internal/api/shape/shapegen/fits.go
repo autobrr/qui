@@ -7,6 +7,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 )
@@ -117,7 +118,7 @@ func fitsScalar(path string, schema *Schema, kind string, value any, problems *[
 		got, accepts = "a boolean", append(accepts, "boolean")
 	case float64:
 		got, accepts = "a number", append(accepts, "number", "integer")
-		if kind == "integer" && v != float64(int64(v)) {
+		if kind == "integer" && math.Trunc(v) != v {
 			*problems = append(*problems, fmt.Sprintf("%s: %v is not a whole number", path, v))
 		}
 	default:
