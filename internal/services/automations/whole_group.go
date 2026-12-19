@@ -148,7 +148,8 @@ func (s *Service) stillSharedInInstance(ctx context.Context, instanceID int, del
 				if deletions.byHash[torrent.Hash].group != nil {
 					present[torrent.Hash] = struct{}{}
 				}
-				if _, known := atRunStart[torrent.Hash]; !known {
+				start, known := atRunStart[torrent.Hash]
+				if !known || start.ContentPath != torrent.ContentPath || start.SavePath != torrent.SavePath {
 					arrived = append(arrived, sharedPathKey(torrent))
 				}
 			}

@@ -252,6 +252,18 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
 		},
 		{
+			name:     "a torrent that the run keeps moves into the path of the group while the run removes the group",
+			torrents: group("del", "del", "del"),
+			rules:    one,
+			setup: func(_ *testing.T, _ *Service, stub *stubQbt) {
+				stub.afterWrite = func(string, url.Values) {
+					stub.torrents = withStubTorrent(stub.torrents, groupHashD, groupEntry)
+				}
+			},
+			wantGone: all,
+			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
+		},
+		{
 			name:     "a torrent of another release arrives while the run removes the group",
 			torrents: group("del", "del", "del"),
 			rules:    one,
