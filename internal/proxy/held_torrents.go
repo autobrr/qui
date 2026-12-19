@@ -52,7 +52,7 @@ func (h *Handler) handleStop(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to read request body", http.StatusInternalServerError)
 		return
 	}
-	if _, readable := bodyForm(r, body); !readable {
+	if form, readable := bodyForm(r, body); !readable || len(form) == 0 {
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		h.proxy.ServeHTTP(w, r)
 		return

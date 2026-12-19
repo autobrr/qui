@@ -4,6 +4,7 @@
 package proxy
 
 import (
+	"context"
 	"net/http"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
 func (r *proxyRig) unregisteredSince(hash string) bool {
@@ -106,6 +108,7 @@ func TestAProxiedStopThatQuiCannotReadPassesThroughWithNoStep(t *testing.T) {
 	for name, req := range map[string]struct{ method, contentType, body string }{
 		"a GET":                           {http.MethodGet, "application/x-www-form-urlencoded", ""},
 		"a multipart body it cannot read": {http.MethodPost, "multipart/form-data; boundary=nothere", "hashes=" + proxyHashA},
+		"a body of another media type":    {http.MethodPost, "application/json", `{"hashes":"` + proxyHashA + `"}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -130,4 +133,22 @@ func TestAProxiedStopThatQuiCannotReadPassesAHeldTorrent(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, rec.Code, "a stop moves no file, so qui does not refuse a body it cannot read: %s", rec.Body.String())
 	require.Equal(t, 1, r.stub.Calls("torrents/stop"))
+}
+
+func TestAStopThatTheClientLeavesAfterQBittorrentAcceptsItRemovesTheStoredTime(t *testing.T) {
+	t.Parallel()
+	r := newUnregisteredProxyRig(t, proxyHashA)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	actor := qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy}
+
+	err := r.handler.syncManager.Write(ctx, r.instanceID, qbittorrent.Change{Kind: qbittorrent.ChangeStop}.On([]string{proxyHashA}), actor,
+		func(context.Context) (qbittorrent.Sent, error) {
+			cancel()
+			return qbittorrent.Sent{Accepted: true}, nil
+		})
+
+	require.NoError(t, err)
+	require.False(t, r.unregisteredSince(proxyHashA))
+	require.Empty(t, r.storedSince(), "the client left after qBittorrent accepted the stop, and the stored time goes too")
 }

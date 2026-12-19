@@ -134,7 +134,7 @@ func (sm *SyncManager) runWrite(ctx context.Context, instanceID int, change Chan
 	case trackerHealthEdited:
 		sm.clearTrackerHealthAndRefetch(ctx, instanceID, torrents.hashes)
 	case trackerHealthStopped:
-		sm.forgetTrackerHealth(ctx, instanceID, torrents.hashes, false)
+		sm.forgetTrackerHealth(context.WithoutCancel(ctx), instanceID, torrents.hashes, false)
 	case trackerHealthKept:
 	}
 	if steps.delete {
