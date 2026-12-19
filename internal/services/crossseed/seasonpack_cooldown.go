@@ -10,6 +10,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/releases"
@@ -108,12 +109,12 @@ func (s *seasonPackCooldowns) record(ctx context.Context, pack seasonPackIdentit
 	}
 	cooldown.FailedAt = time.Now().UTC()
 	if err := s.store.RecordSeasonPackCooldown(ctx, cooldown, cooldown.FailedAt.Add(-seasonPackCooldownWait)); err != nil {
-		log.Warn().Err(err).Str("torrentName", pack.name).Str("reason", result.reason).Msg("season pack: cooldown not recorded")
+		log.Warn().Err(err).Str("torrentName", pack.name).Str("reason", result.outcome.Code()).Msg("season pack: cooldown not recorded")
 	}
 }
 
 func (s *Service) recordSubmittedSeasonPackOutcome(ctx context.Context, req seasonPackRequest, result *seasonPackApplyResult) {
-	if result.applied {
+	if result.outcome.Applied() {
 		return
 	}
 	var hash infohash.Hash
@@ -129,7 +130,7 @@ func (s *Service) recordSubmittedSeasonPackOutcome(ctx context.Context, req seas
 }
 
 func (s *Service) recordPreparedSeasonPackOutcome(ctx context.Context, prep *seasonPackPrep, result *seasonPackApplyResult) {
-	if result.applied || seasonPackHeldForGood(result) && s.ownNameReadsEpisodes(prep.meta) {
+	if result.outcome.Applied() || seasonPackHeldForGood(result) && s.ownNameReadsEpisodes(prep.meta) {
 		return
 	}
 	s.cooldowns.record(ctx, s.seasonPackIdentity(prep.packName, primaryTorrentHash(prep.meta), prep.eligible), result)
@@ -141,23 +142,21 @@ func (s *Service) ownNameReadsEpisodes(meta TorrentMetadata) bool {
 }
 
 func seasonPackCooldownOf(pack seasonPackIdentity, result *seasonPackApplyResult) (models.SeasonPackCooldown, bool) {
-	switch {
-	case result == nil || result.applied:
+	if result == nil {
 		return models.SeasonPackCooldown{}, false
-	case result.reason == "drifted":
-		return models.SeasonPackCooldown{Scope: models.SeasonPackCooldownRelease, Key: pack.release}, true
-	case pack.hash.IsZero():
-		return models.SeasonPackCooldown{}, false
-	case result.reason == "layout_mismatch", result.reason == "already_exists":
-		return models.SeasonPackCooldown{Scope: models.SeasonPackCooldownTorrent, Key: pack.hash.String()}, true
-	case seasonPackHeldForGood(result):
-		return models.SeasonPackCooldown{Scope: models.SeasonPackCooldownTorrent, Key: pack.hash.String(), HeldForGood: true}, true
 	}
-	return models.SeasonPackCooldown{}, false
+	switch cooldown := result.outcome.Cooldown(); {
+	case cooldown == packoutcome.ReleaseCooldown:
+		return models.SeasonPackCooldown{Scope: models.SeasonPackCooldownRelease, Key: pack.release}, true
+	case cooldown == packoutcome.NoCooldown, pack.hash.IsZero():
+		return models.SeasonPackCooldown{}, false
+	default:
+		return models.SeasonPackCooldown{Scope: models.SeasonPackCooldownTorrent, Key: pack.hash.String(), HeldForGood: cooldown == packoutcome.TorrentHeldForGood}, true
+	}
 }
 
 func seasonPackHeldForGood(result *seasonPackApplyResult) bool {
-	return result != nil && result.reason == "invalid_torrent" && result.message == seasonPackNoEpisodeFiles
+	return result != nil && result.outcome.Cooldown() == packoutcome.TorrentHeldForGood
 }
 
 func (s *seasonPackCooldowns) skip(ctx context.Context, pack seasonPackIdentity, response *CrossSeedResponse) bool {

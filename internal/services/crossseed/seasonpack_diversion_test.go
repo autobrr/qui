@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/runhistory"
@@ -144,10 +145,10 @@ func TestCrossSeed_DivertsSeasonPackToAssembly(t *testing.T) {
 
 			seasonPackAdd := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
 				if !tt.applied {
-					return &seasonPackApplyResult{reason: "below_threshold"}, nil
+					return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes}, nil
 				}
 				return &seasonPackApplyResult{
-					applied:    true,
+					outcome:    packoutcome.Applied,
 					instanceID: instance.ID,
 					matched:    1,
 					total:      3,
@@ -212,7 +213,7 @@ func TestSelectedHashDoesNotDivertAFailedAddToAssembly(t *testing.T) {
 		Settings:  fixedSettings{settings: settings},
 	})
 	packs := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
-		return &seasonPackApplyResult{instanceID: instance.ID, applied: true, matched: 1, total: 10}, nil
+		return &seasonPackApplyResult{instanceID: instance.ID, outcome: packoutcome.Applied, matched: 1, total: 10}, nil
 	})
 	realInjection(svc).seasonPackAdd = packs
 
@@ -254,7 +255,7 @@ func TestMaybeDivertSeasonPack_ResolvesInstanceNameOnAppend(t *testing.T) {
 	settings.SeasonPackAutomationEnabled = true
 
 	seasonPackAdd := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
-		return &seasonPackApplyResult{applied: true, instanceID: 1, matched: 2, total: 3}, nil
+		return &seasonPackApplyResult{outcome: packoutcome.Applied, instanceID: 1, matched: 2, total: 3}, nil
 	})
 	svc := testService(t, Parts{
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{
@@ -298,7 +299,7 @@ func TestMaybeDivertSeasonPack_NamesTheCrossSeedInstance(t *testing.T) {
 
 	check := new(runhistory.Recheck)
 	seasonPackAdd := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
-		return &seasonPackApplyResult{applied: true, instanceID: 1, addedInstanceID: 2, matched: 3, total: 3, recheck: check}, nil
+		return &seasonPackApplyResult{outcome: packoutcome.Applied, instanceID: 1, addedInstanceID: 2, matched: 3, total: 3, recheck: check}, nil
 	})
 	svc := testService(t, Parts{
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{
@@ -422,12 +423,12 @@ func TestPrepareSeasonPack_AutonomousGating(t *testing.T) {
 		autonomous        bool
 		webhookEnabled    bool
 		automationEnabled bool
-		wantReason        string
+		wantRefusal       packoutcome.Outcome
 	}{
-		{"autonomous requires automation toggle", true, true, false, "disabled"},
-		{"autonomous admitted by automation toggle", true, false, true, "invalid_payload"},
-		{"webhook requires webhook toggle", false, false, true, "disabled"},
-		{"webhook admitted by webhook toggle", false, true, false, "invalid_payload"},
+		{"autonomous requires automation toggle", true, true, false, packoutcome.Disabled},
+		{"autonomous admitted by automation toggle", true, false, true, packoutcome.InvalidPayload},
+		{"webhook requires webhook toggle", false, false, true, packoutcome.Disabled},
+		{"webhook admitted by webhook toggle", false, true, false, packoutcome.InvalidPayload},
 	}
 
 	for _, tt := range tests {
@@ -440,10 +441,10 @@ func TestPrepareSeasonPack_AutonomousGating(t *testing.T) {
 
 			svc := testService(t, Parts{Settings: fixedSettings{settings: settings}})
 
-			prep, reason, _, err := svc.prepareSeasonPackLocally(context.Background(), "", "", nil, tt.autonomous, true)
+			prep, refusal, _, err := svc.prepareSeasonPackLocally(context.Background(), "", "", nil, tt.autonomous, true)
 			require.NoError(t, err)
 			require.Nil(t, prep)
-			require.Equal(t, tt.wantReason, reason)
+			require.Equal(t, tt.wantRefusal, refusal)
 		})
 	}
 }

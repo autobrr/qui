@@ -83,9 +83,9 @@ func (s *Service) webhookSeasonPackApply(ctx context.Context, input webhookCheck
 		return response, nil
 	}
 	prep.skipAutoResume = request.SkipAutoResume
-	if problem := s.readSeasonPackTorrent(prep, request.TorrentData); problem != "" {
-		s.recordApplyRun(ctx, prep.packName, "invalid_torrent", problem, 0, 0, 0, 0, 0, "")
-		s.recordPreparedSeasonPackOutcome(ctx, prep, &seasonPackApplyResult{reason: "invalid_torrent", message: problem})
+	if problem, text := s.readSeasonPackTorrent(prep, request.TorrentData); problem != seasonPackTorrentReadable {
+		s.recordApplyRun(ctx, prep.packName, problem.outcome(), text, 0, 0, 0, 0, 0, "")
+		s.recordPreparedSeasonPackOutcome(ctx, prep, &seasonPackApplyResult{outcome: problem.outcome(), message: text})
 		return response, nil
 	}
 	result, err := s.applyPreparedSeasonPack(ctx, prep, request.IndexerName)
@@ -93,13 +93,13 @@ func (s *Service) webhookSeasonPackApply(ctx context.Context, input webhookCheck
 		return nil, err
 	}
 	s.recordPreparedSeasonPackOutcome(ctx, prep, result)
-	response.Success = result.applied
-	if result.applied {
+	response.Success = result.outcome.Applied()
+	if response.Success {
 		response.Results = append(response.Results, s.seasonPackAddedResult(ctx, prep.packName, result))
 	} else if result.instanceID != 0 {
 		response.Results = append(response.Results, InstanceCrossSeedResult{
 			InstanceID: result.instanceID,
-			Status:     seasonPackRefusedStatus(result.reason),
+			Status:     result.outcome.Reason(),
 			Message:    result.message,
 		})
 	}
@@ -143,24 +143,4 @@ func (s *Service) applyNamelessSeasonPack(ctx context.Context, request *CrossSee
 		response.Results[i] = result
 	}
 	return nil
-}
-
-func seasonPackRefusedStatus(reason string) runresult.Reason {
-	switch reason {
-	case "already_exists":
-		return runresult.Exists
-	case "drifted", "below_threshold":
-		return runresult.BelowThreshold
-	case "blocked":
-		return runresult.Blocked
-	case "skipped_recheck":
-		return runresult.SkippedRecheck
-	case "skipped_recheck_fix_tag":
-		return runresult.SkippedRecheckFixTag
-	case runresult.CrossSeedUnavailable.String():
-		return runresult.CrossSeedUnavailable
-	case runresult.CrossSeedCannotSee.String():
-		return runresult.CrossSeedCannotSee
-	}
-	return runresult.Error
 }

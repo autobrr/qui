@@ -25,6 +25,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/linktree"
@@ -143,47 +144,47 @@ const seasonPackUnconfirmed = "files do not confirm a season pack"
 
 const seasonPackNoEpisodeFiles = "no playable episode files found in torrent"
 
-func (s *Service) prepareSeasonPackLocally(ctx context.Context, torrentName, torrentData string, instanceIDs []int, autonomous, needsTorrent bool) (*seasonPackPrep, string, string, error) {
+func (s *Service) prepareSeasonPackLocally(ctx context.Context, torrentName, torrentData string, instanceIDs []int, autonomous, needsTorrent bool) (*seasonPackPrep, packoutcome.Outcome, string, error) {
 	settings, err := s.GetAutomationSettings(ctx)
 	if err != nil {
-		return nil, "", "", fmt.Errorf("load automation settings: %w", err)
+		return nil, packoutcome.Outcome{}, "", fmt.Errorf("load automation settings: %w", err)
 	}
 	if autonomous {
 		if !settings.SeasonPackAutomationEnabled {
-			return nil, "disabled", "", nil
+			return nil, packoutcome.Disabled, "", nil
 		}
 	} else if !settings.SeasonPackEnabled {
-		return nil, "disabled", "", nil
+		return nil, packoutcome.Disabled, "", nil
 	}
 	switch {
 	case needsTorrent && (torrentName == "" || torrentData == ""):
-		return nil, "invalid_payload", "torrentName and torrentData are required", nil
+		return nil, packoutcome.InvalidPayload, "torrentName and torrentData are required", nil
 	case torrentName == "":
-		return nil, "invalid_payload", "torrentName is required", nil
+		return nil, packoutcome.InvalidPayload, "torrentName is required", nil
 	}
 
 	prep := newSeasonPackPrep(torrentName, s.matcher().parseSeasonPackName(torrentName), settings)
-	var problem string
+	problem, problemText := seasonPackTorrentReadable, ""
 	if prep != nil && needsTorrent {
-		problem = s.readSeasonPackTorrent(prep, torrentData)
+		problem, problemText = s.readSeasonPackTorrent(prep, torrentData)
 	}
-	if prep == nil || problem == seasonPackUnconfirmed || !needsTorrent && releases.SeasonNeedsFiles(prep.packRelease) {
-		return nil, "not_season_pack", fmt.Sprintf("release %q is not a season pack", torrentName), nil
+	if prep == nil || problem == seasonPackTorrentUnconfirmed || !needsTorrent && releases.SeasonNeedsFiles(prep.packRelease) {
+		return nil, packoutcome.NotSeasonPack, fmt.Sprintf("release %q is not a season pack", torrentName), nil
 	}
-	if problem != "" {
-		return nil, "invalid_torrent", problem, nil
+	if problem != seasonPackTorrentReadable {
+		return nil, problem.outcome(), problemText, nil
 	}
 
 	instances, resolveErr := s.resolveInstances(ctx, instanceIDs)
 	if resolveErr != nil {
-		return nil, "", "", fmt.Errorf("resolve instances: %w", resolveErr)
+		return nil, packoutcome.Outcome{}, "", fmt.Errorf("resolve instances: %w", resolveErr)
 	}
 
 	prep.eligible = filterLinkEligible(instances)
 	if len(prep.eligible) == 0 {
-		return nil, "no_eligible_instances", seasonPackNoEligibleInstances, nil
+		return nil, packoutcome.NoEligibleInstance, seasonPackNoEligibleInstances, nil
 	}
-	return prep, "", "", nil
+	return prep, packoutcome.Outcome{}, "", nil
 }
 
 func newSeasonPackPrep(name string, packRelease *rls.Release, settings *models.CrossSeedAutomationSettings) *seasonPackPrep {
@@ -202,27 +203,27 @@ func newSeasonPackPrep(name string, packRelease *rls.Release, settings *models.C
 	return prep
 }
 
-func (s *Service) readSeasonPackTorrent(prep *seasonPackPrep, torrentData string) (problem string) {
+func (s *Service) readSeasonPackTorrent(prep *seasonPackPrep, torrentData string) (seasonPackTorrentProblem, string) {
 	torrentBytes, err := base64.StdEncoding.DecodeString(torrentData)
 	if err != nil {
 		torrentBytes, err = decodeBase64Variants(torrentData)
 	}
 	if err != nil {
-		return "failed to decode torrent data"
+		return seasonPackTorrentUnreadable, "failed to decode torrent data"
 	}
 	meta, err := ParseTorrentMetadataWithInfo(torrentBytes)
 	if err != nil {
-		return "failed to parse torrent metadata"
+		return seasonPackTorrentUnreadable, "failed to parse torrent metadata"
 	}
 	if releases.SeasonNeedsFiles(prep.packRelease) && !isTVSeasonPack(s.readSeason(prep.packName, meta.Files).seasonPack()) {
-		return seasonPackUnconfirmed
+		return seasonPackTorrentUnconfirmed, seasonPackUnconfirmed
 	}
 	prep.torrentBytes, prep.meta = torrentBytes, meta
 	prep.packEpisodes = s.matcher().extractPackEpisodes(meta.Files, prep.packRelease)
 	if len(prep.packEpisodes) == 0 {
-		return seasonPackNoEpisodeFiles
+		return seasonPackTorrentNoEpisodeFiles, seasonPackNoEpisodeFiles
 	}
-	return ""
+	return seasonPackTorrentReadable, ""
 }
 
 func (s *Service) lookUpSeason(ctx context.Context, prep *seasonPackPrep) {
@@ -235,12 +236,12 @@ func (s *Service) lookUpSeason(ctx context.Context, prep *seasonPackPrep) {
 }
 
 func (s *Service) checkSeasonPack(ctx context.Context, req seasonPackRequest) (*seasonPackCheckResult, error) {
-	prep, reason, message, prepErr := s.prepareSeasonPackLocally(ctx, req.name, req.torrentData, req.instanceIDs, false, req.torrentData != "")
+	prep, refusal, message, prepErr := s.prepareSeasonPackLocally(ctx, req.name, req.torrentData, req.instanceIDs, false, req.torrentData != "")
 	if prep == nil {
 		if prepErr != nil {
 			return nil, prepErr
 		}
-		resp := &seasonPackCheckResult{reason: reason, message: message}
+		resp := &seasonPackCheckResult{reason: refusal.Code(), message: message}
 		resp.run = checkRun(req.name, resp, 0)
 		return resp, nil
 	}
@@ -314,13 +315,13 @@ func checkSeasonPackNoThreshold(torrentName string, matches []seasonPackCoverage
 }
 
 func (s *Service) applySeasonPack(ctx context.Context, req seasonPackRequest) (*seasonPackApplyResult, error) {
-	prep, reason, message, prepErr := s.prepareSeasonPackLocally(ctx, req.name, req.torrentData, req.instanceIDs, req.autonomous, true)
+	prep, refusal, message, prepErr := s.prepareSeasonPackLocally(ctx, req.name, req.torrentData, req.instanceIDs, req.autonomous, true)
 	if prep == nil {
 		if prepErr != nil {
 			return nil, prepErr
 		}
-		s.recordApplyRun(ctx, req.name, reason, message, 0, 0, 0, 0, 0, "")
-		return &seasonPackApplyResult{reason: reason, message: message}, nil
+		s.recordApplyRun(ctx, req.name, refusal, message, 0, 0, 0, 0, 0, "")
+		return &seasonPackApplyResult{outcome: refusal, message: message}, nil
 	}
 
 	return s.applyPreparedSeasonPack(ctx, prep, req.indexer)
@@ -345,9 +346,9 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 		route, routeErr := s.placement.routeOf(ctx, inst.ID)
 		if routeErr != nil {
 			status, message := routeFailure(routeErr)
-			reason := seasonPackRouteReason(status)
-			s.recordApplyRun(ctx, prep.packName, reason, message, inst.ID, route.receiverOf(0), 0, prep.totalEpisodes, 0, "")
-			return &seasonPackApplyResult{reason: reason, message: message, instanceID: inst.ID}, nil
+			outcome := seasonPackRouteOutcome(status)
+			s.recordApplyRun(ctx, prep.packName, outcome, message, inst.ID, route.receiverOf(0), 0, prep.totalEpisodes, 0, "")
+			return &seasonPackApplyResult{outcome: outcome, message: message, instanceID: inst.ID}, nil
 		}
 		receiverID := route.receiverOf(inst.ID)
 		routes[inst.ID] = route
@@ -366,22 +367,22 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 			if refusal.Message != existsInThisInstance {
 				message = refusal.Message
 			}
-			s.recordApplyRun(ctx, prep.packName, "already_exists", "", inst.ID, receiverID, 0, prep.totalEpisodes, 0, "")
-			return &seasonPackApplyResult{reason: "already_exists", message: message, instanceID: inst.ID}, nil
+			s.recordApplyRun(ctx, prep.packName, packoutcome.AlreadyExists, "", inst.ID, receiverID, 0, prep.totalEpisodes, 0, "")
+			return &seasonPackApplyResult{outcome: packoutcome.AlreadyExists, message: message, instanceID: inst.ID}, nil
 		default:
-			reason, message := "existing_check_failed", fmt.Sprintf("failed to check existing torrents on instance %d: %v", receiverID, refusal.Err)
+			outcome, message := packoutcome.ExistingCheckFailed, fmt.Sprintf("failed to check existing torrents on instance %d: %v", receiverID, refusal.Err)
 			if strings.HasPrefix(refusal.Message, blocklistCheckFailed) {
-				reason, message = "blocklist_check_failed", fmt.Sprintf("failed to check cross-seed blocklist on instance %d: %v", receiverID, refusal.Err)
+				outcome, message = packoutcome.BlocklistCheckFailed, fmt.Sprintf("failed to check cross-seed blocklist on instance %d: %v", receiverID, refusal.Err)
 			}
-			s.recordApplyRun(ctx, prep.packName, reason, message, inst.ID, receiverID, 0, prep.totalEpisodes, 0, "")
-			return &seasonPackApplyResult{reason: reason, message: message, instanceID: inst.ID}, nil
+			s.recordApplyRun(ctx, prep.packName, outcome, message, inst.ID, receiverID, 0, prep.totalEpisodes, 0, "")
+			return &seasonPackApplyResult{outcome: outcome, message: message, instanceID: inst.ID}, nil
 		}
 	}
 	if len(unblocked) == 0 {
 		blockedOn := routes[blockedID].receiverOf(blockedID)
-		s.recordApplyRun(ctx, prep.packName, "blocked", "", blockedID, blockedOn, 0, prep.totalEpisodes, 0, "")
+		s.recordApplyRun(ctx, prep.packName, packoutcome.Blocked, "", blockedID, blockedOn, 0, prep.totalEpisodes, 0, "")
 		return &seasonPackApplyResult{
-			reason:     "blocked",
+			outcome:    packoutcome.Blocked,
 			message:    fmt.Sprintf("torrent is on the cross-seed blocklist for instance %d", blockedOn),
 			instanceID: blockedID,
 		}, nil
@@ -393,9 +394,9 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 	matches, matchedTitles, _, err := s.computeCoverage(ctx, prep, lookup)
 	if err != nil {
 		message := err.Error()
-		s.recordApplyRun(ctx, prep.packName, "coverage_check_failed", message, 0, 0, 0, prep.totalEpisodes, 0, "")
+		s.recordApplyRun(ctx, prep.packName, packoutcome.CoverageCheckFailed, message, 0, 0, 0, prep.totalEpisodes, 0, "")
 		return &seasonPackApplyResult{
-			reason:  "coverage_check_failed",
+			outcome: packoutcome.CoverageCheckFailed,
 			message: message,
 		}, nil
 	}
@@ -407,9 +408,9 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 		if best != nil {
 			bestInstance, bestMatched, bestCoverage = best.instanceID, best.matched, best.coverage
 		}
-		s.recordApplyRun(ctx, prep.packName, "drifted", "no instance meets coverage threshold at apply time", bestInstance, routes[bestInstance].receiverOf(bestInstance), bestMatched, prep.totalEpisodes, bestCoverage, "")
+		s.recordApplyRun(ctx, prep.packName, packoutcome.TooFewUsableEpisodes, "no instance meets coverage threshold at apply time", bestInstance, routes[bestInstance].receiverOf(bestInstance), bestMatched, prep.totalEpisodes, bestCoverage, "")
 		return &seasonPackApplyResult{
-			reason:     "drifted",
+			outcome:    packoutcome.TooFewUsableEpisodes,
 			message:    "coverage no longer meets threshold",
 			instanceID: bestInstance,
 		}, nil
@@ -420,9 +421,9 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 	route := routes[winner.instanceID]
 	if route != nil {
 		if status, message, refused := s.placement.loadSource(ctx, route, winner.instanceID); refused {
-			reason := seasonPackRouteReason(status)
-			s.recordApplyRun(ctx, prep.packName, reason, message, winner.instanceID, route.crossSeed.ID, winner.matched, prep.totalEpisodes, winner.coverage, "")
-			return &seasonPackApplyResult{reason: reason, message: message, instanceID: winner.instanceID}, nil
+			outcome := seasonPackRouteOutcome(status)
+			s.recordApplyRun(ctx, prep.packName, outcome, message, winner.instanceID, route.crossSeed.ID, winner.matched, prep.totalEpisodes, winner.coverage, "")
+			return &seasonPackApplyResult{outcome: outcome, message: message, instanceID: winner.instanceID}, nil
 		}
 		inst = route.source
 		linkMode = determineLinkMode([]*models.Instance{inst}, inst.ID)
@@ -435,17 +436,10 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 
 	crossCategory := s.placement.resolveSeasonPackCategory(ctx, prep, indexer, episodes)
 	result, err := s.addSeasonPack(ctx, prep, inst, route, checks[inst.ID], planBuild, episodes, crossCategory, prep.settings.SeasonPackTags, linkMode, prep.packName)
-	if err == nil && result.applied {
+	if err == nil && result.outcome.Applied() {
 		pack.addedTo[result.addedInstanceID] = true
 	}
 	return result, err
-}
-
-func seasonPackRouteReason(status runresult.Reason) string {
-	if status == runresult.Error {
-		return "link_failed"
-	}
-	return status.String()
 }
 
 func seasonPackSavePath(route *candidateRoute, d fsops.PathDialect, baseDir, savePath string) (string, bool) {
@@ -460,22 +454,22 @@ func (s *Service) addSeasonPack(
 	episodes map[episodeIdentity]episodeMatch, crossCategory string, tags []string, linkMode, torrentName string,
 ) (*seasonPackApplyResult, error) {
 	receiverID := route.receiverOf(inst.ID)
-	fail := func(reason, cause, message string) (*seasonPackApplyResult, error) {
+	fail := func(outcome packoutcome.Outcome, cause, message string) (*seasonPackApplyResult, error) {
 		if rollbackErr := planBuild.tree.Rollback(ctx); rollbackErr != nil {
 			log.Warn().Err(rollbackErr).Str("torrentName", torrentName).Msg("season pack: failed to rollback after add failure")
 		}
-		s.recordApplyRun(ctx, torrentName, reason, cause, inst.ID, receiverID, len(episodes), prep.totalEpisodes, float64(len(episodes))/float64(prep.totalEpisodes), linkMode)
-		return &seasonPackApplyResult{reason: reason, message: message, instanceID: inst.ID}, nil
+		s.recordApplyRun(ctx, torrentName, outcome, cause, inst.ID, receiverID, len(episodes), prep.totalEpisodes, float64(len(episodes))/float64(prep.totalEpisodes), linkMode)
+		return &seasonPackApplyResult{outcome: outcome, message: message, instanceID: inst.ID}, nil
 	}
 	tree, d := planBuild.tree, planBuild.backend.Paths()
 	savePath, mapped := seasonPackSavePath(route, d, tree.BaseDir, tree.SavePath)
 	if !mapped {
 		message := "the cross-seed route has no row for base folder " + tree.BaseDir
-		return fail("link_failed", message, message)
+		return fail(packoutcome.LinkFailed, message, message)
 	}
 	if route != nil {
 		if status, message, refused := s.placement.checkVisible(ctx, route, d, tree.BaseDir, tree.Files[0].LinkPath); refused {
-			return fail(seasonPackRouteReason(status), message, message)
+			return fail(seasonPackRouteOutcome(status), message, message)
 		}
 	}
 
@@ -515,7 +509,7 @@ func (s *Service) addSeasonPack(
 		if added.Err != nil {
 			cause = added.Err.Error()
 		}
-		return fail("add_failed", cause, "failed to add torrent to qbittorrent")
+		return fail(packoutcome.AddRefused, cause, "failed to add torrent to qbittorrent")
 	}
 
 	message := ""
@@ -537,11 +531,11 @@ func (s *Service) addSeasonPack(
 
 	matched := len(episodes)
 	coverage := float64(matched) / float64(prep.totalEpisodes)
-	s.recordApplyRun(ctx, torrentName, "applied", message, inst.ID, receiverID, matched, prep.totalEpisodes, coverage, linkMode)
+	s.recordApplyRun(ctx, torrentName, packoutcome.Applied, message, inst.ID, receiverID, matched, prep.totalEpisodes, coverage, linkMode)
 
 	return &seasonPackApplyResult{
 		recheck:         added.Settled.recheck,
-		applied:         true,
+		outcome:         packoutcome.Applied,
 		message:         message,
 		instanceID:      inst.ID,
 		addedInstanceID: receiverID,
@@ -731,18 +725,9 @@ func (s *Service) failApply(
 	winner *seasonPackCoverage,
 	addedInstanceID int,
 ) (*seasonPackApplyResult, error) {
-	reason := "link_failed"
-	if errors.Is(err, errLayoutMismatch) {
-		reason = "layout_mismatch"
-	} else if errors.Is(err, errSkippedRecheck) {
-		reason = "skipped_recheck"
-	} else if errors.Is(err, errSkippedRecheckFixTag) {
-		reason = "skipped_recheck_fix_tag"
-	} else if errors.Is(err, errCoverageDrifted) {
-		reason = "drifted"
-	}
-	s.recordApplyRun(ctx, torrentName, reason, err.Error(), winner.instanceID, addedInstanceID, winner.matched, prep.totalEpisodes, winner.coverage, "")
-	return &seasonPackApplyResult{reason: reason, message: err.Error(), instanceID: winner.instanceID}, nil
+	outcome := seasonPackFailureOutcome(err)
+	s.recordApplyRun(ctx, torrentName, outcome, err.Error(), winner.instanceID, addedInstanceID, winner.matched, prep.totalEpisodes, winner.coverage, "")
+	return &seasonPackApplyResult{outcome: outcome, message: err.Error(), instanceID: winner.instanceID}, nil
 }
 
 func findInstance(instances []*models.Instance, id int) *models.Instance {
@@ -1624,40 +1609,4 @@ func checkRunNoThreshold(torrentName string, matchedEpisodes, instanceID int) *m
 		run.InstanceID = &instanceID
 	}
 	return run
-}
-
-func (s *Service) recordApplyRun(
-	ctx context.Context,
-	torrentName, reason, message string,
-	instanceID, addedInstanceID, matchedEpisodes, totalEpisodes int,
-	coverage float64,
-	linkMode string,
-) {
-	run := &models.SeasonPackRun{
-		TorrentName:     torrentName,
-		Phase:           "apply",
-		Reason:          reason,
-		Message:         message,
-		MatchedEpisodes: matchedEpisodes,
-		TotalEpisodes:   totalEpisodes,
-		Coverage:        coverage,
-		LinkMode:        linkMode,
-	}
-
-	switch reason {
-	case "applied":
-		run.Status = "applied"
-	case "already_exists", "blocked", "skipped_recheck", "skipped_recheck_fix_tag":
-		run.Status = "skipped"
-	default:
-		run.Status = "failed"
-	}
-
-	if instanceID > 0 {
-		run.InstanceID = &instanceID
-	}
-	if addedInstanceID > 0 {
-		run.AddedInstanceID = &addedInstanceID
-	}
-	saveSeasonPackRun(ctx, s.seasonPackRunStore, run)
 }

@@ -193,11 +193,11 @@ func (s *injection) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedReq
 		return
 	}
 	s.cooldowns.record(ctx, pack, resp)
-	if resp == nil || !resp.applied {
+	if resp == nil || !resp.outcome.Applied() {
 		if resp != nil {
 			log.Debug().
 				Str("torrentName", torrentName).
-				Str("reason", resp.reason).
+				Str("reason", resp.outcome.Code()).
 				Msg("Season pack diversion did not apply")
 			response.seasonPackHeldForGood = seasonPackHeldForGood(resp)
 		}

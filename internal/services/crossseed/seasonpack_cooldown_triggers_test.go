@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/stringutils"
@@ -154,11 +155,11 @@ func TestLibraryScanSeasonGroupSearchSkipsAWaitingPackWithoutUsingATry(t *testin
 	t.Parallel()
 	tests := []struct {
 		name          string
-		reason        string
+		outcome       packoutcome.Outcome
 		blocked       bool
 		wantDownloads []string
 	}{
-		{name: "a release cooldown skips before the download", reason: "drifted", wantDownloads: []string{"fresh-a", "fresh-b", "fresh-c"}},
+		{name: "a release cooldown skips before the download", outcome: packoutcome.TooFewUsableEpisodes, wantDownloads: []string{"fresh-a", "fresh-b", "fresh-c"}},
 		{name: "a pack blocked on every instance found after the download uses no try", blocked: true, wantDownloads: []string{"cooled", "fresh-a", "fresh-b", "fresh-c"}},
 	}
 	for _, tt := range tests {
@@ -171,7 +172,7 @@ func TestLibraryScanSeasonGroupSearchSkipsAWaitingPackWithoutUsingATry(t *testin
 			}
 			r := newCooldownRigWithBlocklist(t, blocklist)
 			if !tt.blocked {
-				r.failWith(seasonPackApplyResult{reason: tt.reason})
+				r.failWith(seasonPackApplyResult{outcome: tt.outcome})
 				r.rss(t, cooldownPack, cooled, "")
 			}
 			tries := r.tries()
@@ -210,7 +211,7 @@ func TestLibraryScanSeasonGroupSearchTriesAnotherCopyOfAHeldTorrent(t *testing.T
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			r := newCooldownRig(t)
-			r.failWith(seasonPackApplyResult{reason: "layout_mismatch"})
+			r.failWith(seasonPackApplyResult{outcome: packoutcome.LayoutMismatch})
 			cooled := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
 			r.rss(t, cooldownPack, cooled, "")
 			tries := r.tries()

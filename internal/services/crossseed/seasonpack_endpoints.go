@@ -89,8 +89,8 @@ func (s *Service) ApplySeasonPackWebhook(ctx context.Context, req *SeasonPackApp
 	}
 	s.recordSubmittedSeasonPackOutcome(ctx, packReq, result)
 	return &SeasonPackApplyResponse{
-		Applied:         result.applied,
-		Reason:          result.reason,
+		Applied:         result.outcome.Applied(),
+		Reason:          result.answerReason(),
 		Message:         result.message,
 		InstanceID:      result.instanceID,
 		AddedInstanceID: result.addedInstanceID,

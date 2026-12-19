@@ -71,7 +71,7 @@ func TestApplySeasonPack_TakenFolderNameGivesTheHashedFolder(t *testing.T) {
 			name: fix.packName, torrentData: fix.torrentData, instanceIDs: []int{inst.ID},
 		})
 		require.NoError(t, err)
-		require.True(t, result.applied, "%+v", result)
+		require.True(t, result.outcome.Applied(), "%+v", result)
 		require.Len(t, adds.added, 1)
 		return adds
 	}
@@ -149,7 +149,7 @@ func TestSeasonPackAddFailureLogsOnlyAFailedRollback(t *testing.T) {
 			})
 
 			require.NoError(t, err)
-			require.False(t, result.applied, "%+v", result)
+			require.False(t, result.outcome.Applied(), "%+v", result)
 			warned := strings.Contains(logs.String(), "season pack: failed to rollback after add failure")
 			require.Equal(t, tt.wantWarning, warned, logs.String())
 			if tt.wantWarning {
