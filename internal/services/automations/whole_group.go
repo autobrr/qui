@@ -145,7 +145,7 @@ func (s *Service) stillSharedInInstance(ctx context.Context, instanceID int, del
 				switch {
 				case !known:
 					arrived = append(arrived, sharedPathKey(torrent))
-				case start.ContentPath != torrent.ContentPath || start.SavePath != torrent.SavePath:
+				case start.ContentPath != torrent.ContentPath || start.SavePath != torrent.SavePath || start.AddedOn != torrent.AddedOn:
 					moved[torrent.Hash] = struct{}{}
 					arrived = append(arrived, sharedPathKey(torrent), movedPathKey(start, torrent))
 				}
