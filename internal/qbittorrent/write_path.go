@@ -158,6 +158,9 @@ func (sm *SyncManager) runWrite(ctx context.Context, instanceID int, change Chan
 }
 
 func (sm *SyncManager) editTrackers(instanceID int, client *Client, urls TrackerURLs, hashes []string) {
+	if len(hashes) == 0 {
+		return
+	}
 	if client != nil {
 		client.invalidateTrackerCache(hashes...)
 	}

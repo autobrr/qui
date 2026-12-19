@@ -98,11 +98,11 @@ func TestAProxiedTrackerEditOfEachTorrentRemovesEachUnregisteredSince(t *testing
 		body   string
 	}{
 		"add trackers to all": {func(h *Handler) http.HandlerFunc { return h.handleAddTrackers }, "torrents/addTrackers",
-			url.Values{"hash": {"all"}, "urls": {replacementURL}}.Encode()},
+			"hash=all&" + url.Values{"urls": {replacementURL}}.Encode()},
 		"add trackers to a list": {func(h *Handler) http.HandlerFunc { return h.handleAddTrackers }, "torrents/addTrackers",
 			url.Values{"hash": {proxyHashA + "|" + strings.ToUpper(proxyHashB)}, "urls": {replacementURL}}.Encode()},
 		"remove trackers from *": {func(h *Handler) http.HandlerFunc { return h.handleRemoveTrackers }, "torrents/removeTrackers",
-			url.Values{"hash": {"*"}, "urls": {unregisteredURL + "|" + otherUnregisteredURL}}.Encode()},
+			"hash=*&" + url.Values{"urls": {unregisteredURL + "|" + otherUnregisteredURL}}.Encode()},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -119,16 +119,22 @@ func TestAProxiedTrackerEditOfEachTorrentRemovesEachUnregisteredSince(t *testing
 	}
 }
 
-func TestAProxiedTrackerEditOfAnotherRouteKeepsUnregisteredSince(t *testing.T) {
+func TestOnlyTheRemoveRouteReadsStarAsAllTorrents(t *testing.T) {
 	t.Parallel()
-	r := newProxyRig(t)
-	r.unregisteredPair()
-
-	rec := r.post(r.handler.handleAddTrackers, "torrents/addTrackers", url.Values{"hash": {"*"}, "urls": {replacementURL}}.Encode())
-
-	require.Equal(t, http.StatusNotFound, rec.Code, "qBittorrent reads * only on the remove route")
-	r.requireSince(proxyHashA, true, "an add names no torrent with *")
-	r.requireSince(proxyHashB, true, "an add names no torrent with *")
+	values, err := url.ParseQuery("hash=*")
+	require.NoError(t, err)
+	form := qbtForm(values)
+	for name, tc := range map[string]struct {
+		star bool
+		all  bool
+	}{"add or edit": {false, false}, "remove": {true, true}} {
+		change, changes, err := trackerEditChange(tc.star)(form)
+		require.NoError(t, err, name)
+		require.True(t, changes, name)
+		require.Equal(t, qbittorrent.ChangeTrackerEdit, change.Kind, name)
+		require.Equal(t, tc.all, change.All, name)
+		require.Empty(t, change.Hashes, name)
+	}
 }
 
 func TestAProxiedTrackerEditThatQuiCannotReadIsForwardedWithNoStep(t *testing.T) {
