@@ -301,6 +301,10 @@ func TestEachWriteOfQuiCountsAsAnEdit(t *testing.T) {
 	counts("a new category", func() error { return r.sm.CreateCategory(t.Context(), 1, "new", "/data/new") }, false)
 	require.Equal(t, []string{"write torrents/createCategory"}, r.seen()[seen:], "the write gate asks qBittorrent nothing")
 	require.Equal(t, finished+1, r.sm.FinishedWrites(1), "a new category passes the write gate")
+	counts("a preference save that names no default path", func() error {
+		return r.sm.SetAppPreferences(t.Context(), 1, map[string]any{"dht": false}, userActor)
+	}, false)
+	require.Equal(t, finished+1, r.sm.FinishedWrites(1), "a preference save that names no default path passes no write gate")
 	counts("an added torrent", func() error {
 		_, err := r.sm.AddTorrent(t.Context(), 1, []byte("d4:infod4:name1:Xee"), nil)
 		return err

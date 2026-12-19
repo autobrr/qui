@@ -91,7 +91,7 @@ func (sm *SyncManager) write(ctx context.Context, instanceID int, change Change,
 		sm.noteDelete(instanceID, torrents, actor)
 	}
 
-	sent, err := call.send(ctx, client)
+	sent, err := sm.send(ctx, instanceID, client, change, torrents, steps.files, call.send)
 	if err != nil || !sent.Accepted {
 		return err
 	}
@@ -103,7 +103,7 @@ func (sm *SyncManager) write(ctx context.Context, instanceID int, change Change,
 	if steps.delete {
 		sm.removeHashFromAllTrackerMappings(instanceID, torrents)
 	}
-	sm.dropChangeFiles(ctx, instanceID, change, steps.files)
+	sm.dropChangeFiles(ctx, instanceID, change, torrents, steps.files)
 	if steps.preferences {
 		client.InvalidateAppPreferencesCache()
 	}
@@ -111,33 +111,55 @@ func (sm *SyncManager) write(ctx context.Context, instanceID int, change Change,
 	return nil
 }
 
-func (sm *SyncManager) dropChangeFiles(ctx context.Context, instanceID int, change Change, step filesStep) {
-	for _, hash := range change.Hashes {
-		var err error
-		switch step {
-		case filesKept:
-			return
-		case filesDrop:
-			err = sm.dropCachedFiles(ctx, instanceID, hash, fileRename{})
-		case filesDropWithNotice:
-			err = sm.InvalidateFileCache(ctx, instanceID, hash)
-		case filesRenameNote:
-			sm.NoteFileRename(ctx, instanceID, hash, change.Kind, change.OldPath, change.NewPath)
+func (sm *SyncManager) send(ctx context.Context, instanceID int, client *Client, change Change, torrents []string, files filesStep,
+	send func(ctx context.Context, client *Client) (Sent, error),
+) (sent Sent, err error) {
+	defer func() {
+		sm.noteEdit(instanceID)
+		if err != nil || !sent.Accepted {
+			sm.dropChangeFiles(ctx, instanceID, change, torrents, files.afterFailure())
 		}
-		if err != nil {
-			log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", hash.String()).
-				Msg(filesDropFailure(change.Kind))
-		}
-	}
+	}()
+	return send(ctx, client)
 }
 
-func filesDropFailure(kind ChangeKind) string {
-	switch kind {
-	case ChangeSetLocation:
-		return "Failed to invalidate file cache after location change"
-	case ChangeFilePriority:
-		return "Failed to invalidate file cache after priority change"
-	default:
-		return "Failed to invalidate file cache after torrent deletion"
+func (s filesStep) afterFailure() filesStep {
+	if s == filesRenameNote {
+		return filesDropWithNotice
 	}
+	return s
+}
+
+const filesDropWarnings = 10
+
+func (sm *SyncManager) dropChangeFiles(ctx context.Context, instanceID int, change Change, hashes []string, step filesStep) {
+	if step == filesKept || len(hashes) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), filesDropTimeout)
+	defer cancel()
+	var rename fileRename
+	if step == filesRenameNote {
+		rename = fileRename{change.Kind, change.OldPath, change.NewPath}
+	}
+	err := sm.dropCachedFiles(ctx, instanceID, hashes, rename)
+	if step != filesDrop {
+		for _, hash := range hashes {
+			sm.notifyFilesChanged(instanceID, hash)
+		}
+	}
+	if err == nil {
+		return
+	}
+	for i, hash := range hashes {
+		line := log.Trace()
+		if i < filesDropWarnings {
+			line = log.Warn()
+		}
+		line.Err(err).Int("instanceID", instanceID).Stringer("change", change.Kind).Str("hash", hash).
+			Msg("Failed to drop the cached file list of a torrent after a write")
+	}
+	log.Warn().Err(err).Int("instanceID", instanceID).Stringer("change", change.Kind).
+		Int("failed", len(hashes)).Int("torrents", len(hashes)).
+		Msg("Failed to drop the cached file lists of a write")
 }

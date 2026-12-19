@@ -688,6 +688,8 @@ func (r *Repository) DeleteTorrentCache(ctx context.Context, instanceID int, has
 		return nil
 	}
 
+	slices.Sort(validHashIDs)
+	postgres := dbinterface.DialectOf(r.db) == "postgres"
 	for batch := range slices.Chunk(validHashIDs, maxBatchItems) {
 		args := make([]any, 0, len(batch)+1)
 		args = append(args, instanceID)
@@ -695,6 +697,12 @@ func (r *Repository) DeleteTorrentCache(ctx context.Context, instanceID int, has
 			args = append(args, id)
 		}
 
+		if postgres {
+			lock := fmt.Sprintf(`SELECT torrent_hash_id FROM torrent_files_sync WHERE instance_id = ? AND torrent_hash_id IN (%s) ORDER BY torrent_hash_id FOR UPDATE`, buildPlaceholders(len(batch)))
+			if _, err = tx.ExecContext(ctx, lock, args...); err != nil {
+				return fmt.Errorf("DeleteTorrentCache: failed to lock sync info: %w", err)
+			}
+		}
 		query := fmt.Sprintf(`DELETE FROM torrent_files_sync WHERE instance_id = ? AND torrent_hash_id IN (%s)`, buildPlaceholders(len(batch)))
 		if _, err = tx.ExecContext(ctx, query, args...); err != nil {
 			return fmt.Errorf("DeleteTorrentCache: failed to delete sync info: %w", err)
