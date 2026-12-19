@@ -183,7 +183,11 @@ func (s *injection) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedReq
 			return
 		}
 		if addTo != nil {
-			instanceIDs = addTo
+			pack.eligible = addTo
+			instanceIDs = make([]int, 0, len(addTo))
+			for _, instance := range addTo {
+				instanceIDs = append(instanceIDs, instance.ID)
+			}
 		}
 	}
 

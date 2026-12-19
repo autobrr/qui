@@ -37,7 +37,7 @@ type seasonPackHold struct {
 	scope   models.SeasonPackCooldownScope
 	forGood bool
 	until   time.Time
-	addTo   []int
+	addTo   []*models.Instance
 }
 
 func (s *sourceReader) seasonPackIdentity(name string, hash infohash.Hash, eligible []*models.Instance) seasonPackIdentity {
@@ -94,7 +94,7 @@ func (s *seasonPackCooldowns) wait(ctx context.Context, pack seasonPackIdentity)
 	return hold, waits
 }
 
-func (s *seasonPackCooldowns) skipRecheckHolds(ctx context.Context, pack seasonPackIdentity, now time.Time) (free []int, until time.Time, held bool) {
+func (s *seasonPackCooldowns) skipRecheckHolds(ctx context.Context, pack seasonPackIdentity, now time.Time) (free []*models.Instance, until time.Time, held bool) {
 	for _, instance := range pack.eligible {
 		cooldown, found := s.get(ctx, models.SeasonPackCooldownSkipRecheck, skipRecheckHoldKey(instance.ID, pack.release))
 		ends := cooldown.FailedAt.Add(seasonPackCooldownWait)
@@ -103,7 +103,7 @@ func (s *seasonPackCooldowns) skipRecheckHolds(ctx context.Context, pack seasonP
 			held, until = true, ends
 			continue
 		}
-		free = append(free, instance.ID)
+		free = append(free, instance)
 	}
 	return free, until, held
 }
@@ -200,7 +200,7 @@ func seasonPackHeldForGood(result *seasonPackApplyResult) bool {
 	return result != nil && result.outcome.Cooldown() == packoutcome.TorrentHeldForGood
 }
 
-func (s *seasonPackCooldowns) skip(ctx context.Context, pack seasonPackIdentity, response *CrossSeedResponse) (addTo []int, skipped bool) {
+func (s *seasonPackCooldowns) skip(ctx context.Context, pack seasonPackIdentity, response *CrossSeedResponse) (addTo []*models.Instance, skipped bool) {
 	if s.blockedEverywhere(ctx, pack.eligible, pack.hash) {
 		log.Trace().Str("torrentName", pack.name).Msg("season pack: skipped, on the cross-seed blocklist of every instance")
 		response.seasonPackSkip = "Season pack " + pack.name + " is on the cross-seed blocklist of every instance"

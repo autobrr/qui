@@ -57,6 +57,19 @@ func TestASkipRecheckRefusalHoldsThePackOnTheInstanceThatRefused(t *testing.T) {
 			requireWaitedOut(t, r.rss(t, cooldownPack, pack, ""), cooldownPack)
 			require.Equal(t, 2, r.tries(), "every instance that the run adds to is held")
 		}},
+		{name: "a failure on the instance that is not held saves only the episodes of that instance", outcome: packoutcome.NeedsRecheck, then: func(t *testing.T, r *cooldownRig, pack []byte) {
+			r.holdOn(r.addInstance(2), "Amber.Quay.S01E01.1080p.WEB.H264-GRP9")
+			r.settings.TargetInstanceIDs = []int{r.instance.ID, 2}
+			r.add.script = func(_ context.Context, req seasonPackRequest) (*seasonPackApplyResult, error) {
+				return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes, instanceID: req.instanceIDs[len(req.instanceIDs)-1]}, nil
+			}
+			r.rss(t, cooldownPack, pack, "")
+			require.Equal(t, []int{2}, r.add.Requests()[1].instanceIDs)
+
+			r.settings.SkipRecheck = false
+			r.rss(t, cooldownPack, pack, "")
+			require.Equal(t, 3, r.tries(), "the release cooldown of the second instance counts none of the episodes of the held first instance")
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
