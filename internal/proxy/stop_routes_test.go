@@ -77,14 +77,13 @@ func TestAProxiedStopOfAllTorrentsRemovesTheUnregisteredSinceOfEach(t *testing.T
 
 func TestAStopMovesTheEditCountWhateverTheAnswer(t *testing.T) {
 	t.Parallel()
-	for name, stop := range map[string]func(r *proxyRig) error{
-		"pause in qui": func(r *proxyRig) error {
-			return r.handler.syncManager.BulkAction(r.t.Context(), r.instanceID, []string{proxyHashA}, "pause")
+	for name, stop := range map[string]func(r *proxyRig){
+		"pause in qui": func(r *proxyRig) {
+			require.Error(r.t, r.handler.syncManager.BulkAction(r.t.Context(), r.instanceID, []string{proxyHashA}, "pause"))
 		},
-		"proxied stop": func(r *proxyRig) error {
+		"proxied stop": func(r *proxyRig) {
 			rec := r.routed()("torrents/stop", "hashes="+proxyHashA)
 			require.Equal(r.t, http.StatusConflict, rec.Code, "the client gets the answer of qBittorrent")
-			return nil
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -93,7 +92,7 @@ func TestAStopMovesTheEditCountWhateverTheAnswer(t *testing.T) {
 			edits := r.handler.syncManager.Edits(r.instanceID)
 			r.stub.Reject = http.StatusConflict
 
-			_ = stop(r)
+			stop(r)
 
 			require.Equal(t, 1, r.stub.Writes("torrents/stop")+r.stub.Writes("torrents/pause"), "the stop reaches qBittorrent")
 			require.Greater(t, r.handler.syncManager.Edits(r.instanceID), edits, "a sent stop moves the edit count")
@@ -121,4 +120,14 @@ func TestAProxiedStopThatQuiCannotReadPassesThroughWithNoStep(t *testing.T) {
 			require.True(t, r.unregisteredSince(proxyHashA), "qui keeps the time")
 		})
 	}
+}
+
+func TestAProxiedStopThatQuiCannotReadPassesAHeldTorrent(t *testing.T) {
+	t.Parallel()
+	r := newHeldProxyRig(t)
+
+	rec := r.routedAs()(http.MethodPost, "torrents/stop", "multipart/form-data; boundary=nothere", "hashes="+heldV1)
+
+	require.Equal(t, http.StatusOK, rec.Code, "a stop moves no file, so qui does not refuse a body it cannot read: %s", rec.Body.String())
+	require.Equal(t, 1, r.stub.Calls("torrents/stop"))
 }
