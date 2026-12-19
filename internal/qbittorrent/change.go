@@ -31,6 +31,7 @@ const (
 	ChangeEditCategory
 	ChangeSetPreferences
 	ChangeRemoveCategories
+	ChangeStop
 )
 
 func (k ChangeKind) String() string {
@@ -65,6 +66,8 @@ func (k ChangeKind) String() string {
 		return "set preferences"
 	case ChangeRemoveCategories:
 		return "remove categories"
+	case ChangeStop:
+		return "stop"
 	}
 	return ""
 }
@@ -147,7 +150,7 @@ func (c Change) mayMove(d fsops.PathDialect, t *qbt.Torrent) bool {
 		return t.AutoManaged
 	case ChangeRemoveCategories:
 		return t.AutoManaged && c.inRemovedCategories(t)
-	case ChangeAutoTMMOff, ChangeRenameTorrent, ChangeFilePriority:
+	case ChangeAutoTMMOff, ChangeRenameTorrent, ChangeFilePriority, ChangeStop:
 		return false
 	}
 	return false
@@ -163,7 +166,7 @@ func (c Change) holdCounts(t *qbt.Torrent) bool {
 		return c.inRemovedCategories(t)
 	case ChangeDelete, ChangeDeleteWithFiles, ChangeSetLocation, ChangeSetSavePath, ChangeSetDownloadPath,
 		ChangeSetCategory, ChangeAutoTMMOn, ChangeAutoTMMOff, ChangeRenameTorrent, ChangeRenameFile,
-		ChangeRenameFolder, ChangeFilePriority:
+		ChangeRenameFolder, ChangeFilePriority, ChangeStop:
 		return true
 	}
 	return true
@@ -200,7 +203,7 @@ func (k ChangeKind) cleansFolders() bool {
 		ChangeAutoTMMOn, ChangeEditCategory:
 		return true
 	case ChangeDelete, ChangeAutoTMMOff, ChangeRenameTorrent, ChangeRenameFile, ChangeRenameFolder, ChangeFilePriority,
-		ChangeSetPreferences, ChangeRemoveCategories:
+		ChangeSetPreferences, ChangeRemoveCategories, ChangeStop:
 		return false
 	}
 	return false
@@ -215,7 +218,7 @@ func (k ChangeKind) shareEndReason() TorrentChange {
 	case ChangeSetLocation, ChangeSetSavePath, ChangeSetDownloadPath, ChangeSetCategory, ChangeAutoTMMOn,
 		ChangeEditCategory, ChangeSetPreferences, ChangeRemoveCategories:
 		return TorrentChangeMove
-	case ChangeAutoTMMOff, ChangeRenameTorrent, ChangeFilePriority:
+	case ChangeAutoTMMOff, ChangeRenameTorrent, ChangeFilePriority, ChangeStop:
 		return ""
 	}
 	return TorrentChangeMove

@@ -33,6 +33,7 @@ type trackerHealthStep uint8
 const (
 	trackerHealthKept trackerHealthStep = iota
 	trackerHealthEdited
+	trackerHealthStopped
 )
 
 type afterWrite struct {
@@ -52,6 +53,8 @@ func (k ChangeKind) afterWrite() afterWrite {
 		return afterWrite{files: filesRenameNote}
 	case ChangeSetPreferences:
 		return afterWrite{preferences: true}
+	case ChangeStop:
+		return afterWrite{trackerHealth: trackerHealthStopped}
 	case ChangeSetSavePath, ChangeSetDownloadPath, ChangeSetCategory, ChangeAutoTMMOn, ChangeAutoTMMOff,
 		ChangeRenameTorrent, ChangeEditCategory, ChangeRemoveCategories:
 		return afterWrite{}
@@ -60,7 +63,10 @@ func (k ChangeKind) afterWrite() afterWrite {
 }
 
 func (c Change) gated() bool {
-	return c.Kind != ChangeSetPreferences || c.DefaultPaths.set()
+	if c.Kind == ChangeSetPreferences {
+		return c.DefaultPaths.set()
+	}
+	return c.Kind != ChangeStop
 }
 
 type writeCall struct {
@@ -124,8 +130,12 @@ func (sm *SyncManager) runWrite(ctx context.Context, instanceID int, change Chan
 	}
 
 	queued := folders.Queue()
-	if steps.trackerHealth == trackerHealthEdited {
+	switch steps.trackerHealth {
+	case trackerHealthEdited:
 		sm.clearTrackerHealthAndRefetch(ctx, instanceID, torrents.hashes)
+	case trackerHealthStopped:
+		sm.forgetTrackerHealth(context.WithoutCancel(ctx), instanceID, torrents.hashes, false)
+	case trackerHealthKept:
 	}
 	if steps.delete {
 		sm.removeHashFromAllTrackerMappings(instanceID, torrents.hashes)
