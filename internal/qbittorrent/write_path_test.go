@@ -146,3 +146,25 @@ func TestAFailedFilesCacheDropLogsDoNotGrowWithTheTorrents(t *testing.T) {
 	}
 	logbudget.AssertFlat(t, deletes(20), deletes(200))
 }
+
+func TestARenameOfAHybridTorrentExpectsTheNewPathOnlyUnderTheHashThatQuiReads(t *testing.T) {
+	const hybridV2 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"
+	cached := qbt.TorrentFiles{{Name: "Show.S01E01.mkv", Size: 1, Priority: 1}}
+	fm := &stubFilesManager{cached: map[string]qbt.TorrentFiles{hashA: cached, hybridV2: cached}}
+	rig := newWritePathRig(t, fm, nil)
+	rig.stub.Add(qbtstub.Torrent{Hash: hashA, InfohashV1: hashA, InfohashV2: hybridV2, Name: "Show.S01E01-GRP",
+		SavePath: filepath.Join(t.TempDir(), hashA), Layout: qbtstub.NoRootFolder, Files: []string{"Show.S01E01.mkv"}})
+	client, err := rig.sm.clientPool.GetClient(t.Context(), 1)
+	require.NoError(t, err)
+	require.NoError(t, client.SyncOwner().Sync(t.Context()))
+
+	require.NoError(t, rig.sm.RenameTorrentFile(t.Context(), 1, hashA, "Show.S01E01.mkv", "Show.S01E01.Renamed.mkv", userActor))
+
+	require.NotContains(t, fm.cached, hashA)
+	require.NotContains(t, fm.cached, hybridV2, "the list cached under the other hash goes too")
+	f := &rig.sm.filesInvalidations
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	require.Contains(t, f.renames, filesInvalidationKey{1, hashA})
+	require.NotContains(t, f.renames, filesInvalidationKey{1, hybridV2}, "no read under the other hash ever confirms the rename")
+}

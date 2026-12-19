@@ -5,6 +5,7 @@ package qbittorrent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -145,8 +146,12 @@ func (sm *SyncManager) runWrite(ctx context.Context, instanceID int, change Chan
 }
 
 type writeTorrents struct {
-	hashes []string
-	files  []string
+	hashes  []string
+	aliases []string
+}
+
+func (t writeTorrents) files() []string {
+	return append(slices.Clip(t.hashes), t.aliases...)
 }
 
 func (sm *SyncManager) changeTorrents(ctx context.Context, instanceID int, change Change, steps afterWrite) writeTorrents {
@@ -169,7 +174,7 @@ func (sm *SyncManager) changeTorrents(ctx context.Context, instanceID int, chang
 		add(&found.hashes, t.Hash)
 		for _, raw := range [...]string{t.InfohashV1, t.InfohashV2} {
 			if hash, err := infohash.Parse(raw); err == nil {
-				add(&found.files, hash.String())
+				add(&found.aliases, hash.String())
 			}
 		}
 	}
@@ -184,14 +189,13 @@ func (sm *SyncManager) changeTorrents(ctx context.Context, instanceID int, chang
 			if index != nil {
 				if t, ok := index.Torrent(hash); ok {
 					addTorrent(t)
-					add(&found.files, hash.String())
+					add(&found.aliases, hash.String())
 					continue
 				}
 			}
 			add(&found.hashes, hash.String())
 		}
 	}
-	found.files = append(slices.Clip(found.hashes), found.files...)
 	return found
 }
 
@@ -217,7 +221,8 @@ func (s filesStep) afterFailure() filesStep {
 const filesDropWarnings = 10
 
 func (sm *SyncManager) dropChangeFiles(ctx context.Context, instanceID int, change Change, torrents writeTorrents, step filesStep) {
-	if step == filesKept || len(torrents.files) == 0 {
+	files := torrents.files()
+	if step == filesKept || len(files) == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), filesDropTimeout)
@@ -226,7 +231,13 @@ func (sm *SyncManager) dropChangeFiles(ctx context.Context, instanceID int, chan
 	if step == filesRenameNote {
 		rename = fileRename{change.Kind, change.OldPath, change.NewPath}
 	}
-	err := sm.dropCachedFiles(ctx, instanceID, torrents.files, rename)
+	var err error
+	if rename.oldPath == "" || len(torrents.aliases) == 0 {
+		err = sm.dropCachedFiles(ctx, instanceID, files, rename)
+	} else {
+		err = errors.Join(sm.dropCachedFiles(ctx, instanceID, torrents.hashes, rename),
+			sm.dropCachedFiles(ctx, instanceID, torrents.aliases, fileRename{}))
+	}
 	if step != filesDrop {
 		for _, hash := range torrents.hashes {
 			sm.notifyFilesChanged(instanceID, hash)
@@ -235,7 +246,7 @@ func (sm *SyncManager) dropChangeFiles(ctx context.Context, instanceID int, chan
 	if err == nil {
 		return
 	}
-	for i, hash := range torrents.files {
+	for i, hash := range files {
 		line := log.Trace()
 		if i < filesDropWarnings {
 			line = log.Warn()
@@ -244,6 +255,6 @@ func (sm *SyncManager) dropChangeFiles(ctx context.Context, instanceID int, chan
 			Msg("Failed to drop the cached file list of a torrent after a write")
 	}
 	log.Warn().Err(err).Int("instanceID", instanceID).Stringer("change", change.Kind).
-		Int("failed", len(torrents.files)).Int("torrents", len(torrents.files)).
+		Int("failed", len(files)).Int("torrents", len(files)).
 		Msg("Failed to drop the cached file lists of a write")
 }

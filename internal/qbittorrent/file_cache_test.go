@@ -19,7 +19,7 @@ import (
 )
 
 func (sm *SyncManager) noteRename(ctx context.Context, instanceID int, hash infohash.Hash, kind ChangeKind, oldPath, newPath string) {
-	torrents := writeTorrents{hashes: []string{hash.String()}, files: []string{hash.String()}}
+	torrents := writeTorrents{hashes: []string{hash.String()}}
 	sm.dropChangeFiles(ctx, instanceID, Change{Kind: kind, OldPath: oldPath, NewPath: newPath}, torrents, filesRenameNote)
 }
 
