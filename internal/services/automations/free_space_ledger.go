@@ -132,14 +132,14 @@ func (l *freeSpaceLedger) count(torrent qbt.Torrent, crossSeeds *crossSeedGroups
 	if !l.projects() {
 		return true
 	}
+	if l.deleteMode == DeleteModeWithFilesPreserveCrossSeeds {
+		l.countPreserve(torrent, crossSeeds, evalCtx)
+		return true
+	}
 	if !deleteFreesSpace(l.deleteMode, torrent, crossSeeds, evalCtx.CrossSeedFilesByHash) {
 		return true
 	}
 	switch l.deleteMode {
-	case DeleteModeWithFilesPreserveCrossSeeds:
-		if _, keep := otherInstanceKeepsFiles(evalCtx, torrent.Hash); keep {
-			return true
-		}
 	case DeleteModeWithFilesIncludeCrossSeeds:
 		return l.countCrossSeedGroup(torrent, crossSeeds, evalCtx)
 	case DeleteModeWithFiles:
@@ -149,6 +149,29 @@ func (l *freeSpaceLedger) count(torrent qbt.Torrent, crossSeeds *crossSeedGroups
 	}
 	l.freedBytes += torrent.Size
 	return true
+}
+
+func (l *freeSpaceLedger) countPreserve(torrent qbt.Torrent, crossSeeds *crossSeedGroups, evalCtx *EvalContext) {
+	sharers, keep := preserveSharers(torrent, crossSeeds, evalCtx.CrossSeedFilesByHash)
+	if !keep {
+		if _, keep := otherInstanceKeepsFiles(evalCtx, torrent.Hash); !keep {
+			l.freedBytes += torrent.Size
+		}
+		return
+	}
+	claimed := func(hash string) bool {
+		_, ok := evalCtx.preserveClaims[hash]
+		return ok
+	}
+	if !runRemovesWholeGroup(evalCtx, sharers, claimed) {
+		return
+	}
+	last := largestTorrent(sharers, evalCtx.CrossSeedFilesByHash)
+	for _, member := range crossSeeds.members(torrent.Hash) {
+		if member.Hash == last {
+			l.countFiles(*member, evalCtx.CrossSeedFilesByHash[last])
+		}
+	}
 }
 
 func (l *freeSpaceLedger) countFiles(torrent qbt.Torrent, files qbt.TorrentFiles) bool {

@@ -580,7 +580,7 @@ Remove torrents from qBittorrent. **Delete must be standalone.** You cannot comb
 | --- | --- |
 | `delete` | Remove from client, keep files |
 | `deleteWithFiles` | Remove with files |
-| `deleteWithFilesPreserveCrossSeeds` | Remove files, but keep them if qui detects cross-seeds |
+| `deleteWithFilesPreserveCrossSeeds` | Remove files when no other torrent shares them. qui also removes the files when one or more rules in this mode remove all torrents that share the files in one run. Otherwise, qui keeps the files. |
 | `deleteWithFilesIncludeCrossSeeds` | Remove files and also delete all cross-seeded torrents sharing the same files |
 
 Delete skips a torrent while qBittorrent checks it, because the progress of the torrent is not correct until the check ends. qui still deletes a checking torrent that another match pulls in, such as a cross-seed in `deleteWithFilesIncludeCrossSeeds` mode.
@@ -902,7 +902,7 @@ Automations detect cross-seeded torrents (same content and files) and can handle
 - **Unknown groups**: A move, or a category or tag action with **Include affected cross-seeds**, skips a group when a file check cannot complete.
 - **Nested save folders**: Automatic moves skip a group when its torrents have different save folders. Giving those torrents the same destination can separate their shared files.
 - **Delete rules**:
-  - If cross-seeds exist, use `deleteWithFilesPreserveCrossSeeds` to keep files.
+  - If cross-seeds exist, use `deleteWithFilesPreserveCrossSeeds`. qui keeps the files when another torrent that shares them stays. qui removes the files when one or more rules in this mode remove all torrents that share the files in one run.
   - Use `deleteWithFilesIncludeCrossSeeds` to delete matching torrents and all their cross-seeds together.
 - **Category rules**: Enable "Include affected cross-seeds" to move related torrents together.
 - **Blocking**: If cross-seeds are in protected categories, prevent category moves.
@@ -1324,16 +1324,21 @@ The preview expands and shows cross-seeds only in `Remove with files (include cr
 | --- | --- |
 | Remove with files | Full torrent size |
 | Preserve cross-seeds (no shared files) | Full torrent size |
-| Preserve cross-seeds (shared files) | 0 (files kept) |
+| Preserve cross-seeds (shared files, another torrent stays) | 0 (files kept) |
+| Preserve cross-seeds (shared files, the rule removes all of them) | 0 until the rule matches the last of them, then the files of the largest torrent one time |
 | Preserve or include cross-seeds (another instance needs the files, or is offline) | 0 (files kept) |
 
 **How preserve cross-seeds works:**
 
 - Two torrents are candidates when they have the same Content Path, or when one Content Path is inside the folder of the other torrent. They are also candidates when they have the same Save Path and one torrent has no subfolder. qui then compares their resolved file paths and sizes.
 - qui does not treat torrents in the same directory that use different files as cross-seeds. qui removes their files.
-- If torrents share files or the file comparison cannot complete, qui keeps the files.
-- When one run removes every torrent that shares the files, qui keeps the files because each torrent still sees the others in the list from the start of the run. Use [orphan scan](./orphan-scan.md) to remove the leftover files.
+- qui keeps the files when another torrent that shares them stays in qBittorrent, or when a rule in `delete` (keep files) mode removes one of them in the same run. qui also keeps the files when the file comparison cannot complete, when a torrent on another instance shares them, or when a local instance is offline and qui cannot check it.
+- When one run removes all torrents that share the files and one or more rules in this mode (including a Global rule) remove each torrent, qui removes the files too. Recent Activity shows "Files kept due to cross-seeds" only when qui keeps the files.
+- qui removes the other torrents without their files first, and removes the files with the last torrent only after removing every other torrent. The last torrent is the one with the most file data, so a season pack takes the files of its episode torrents with it.
+- If qBittorrent fails to remove a torrent, or a Transfer or a Share holds one, qui keeps the files so the torrent that stays keeps its data. A later run removes that torrent with its files when it still matches the rule and no other torrent shares the files.
+- A file that only one of the torrents has (for example, an extra `.nfo` file of one cross-seed) stays on disk when that torrent is not the last one. Use [orphan scan](./orphan-scan.md) to find such a file.
 - Only torrents whose files qui removes contribute to the free-space projection.
+- In the free-space projection, a group of torrents that share the files counts 0 when another torrent stays. When the rule matches the last torrent of the group, it counts the files of the largest torrent one time. The preview shows one rule alone, so when two rules remove a group together, the preview of each rule counts 0 for that group while the live run removes the files.
 
 With **Include hardlinked copies**, a free-space rule counts the complete group that deletion selects through shared paths and hardlinks. Each physical file counts once. The preview uses the same estimate.
 

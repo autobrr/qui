@@ -160,7 +160,7 @@
     "internal/services/automations/hardlink_index_routed_test.go": 1,
     "internal/services/automations/hardlink_index_test.go": 4,
     "internal/services/automations/missing_files_test.go": 6,
-    "internal/services/automations/processor_test.go": 138,
+    "internal/services/automations/processor_test.go": 131,
     "internal/services/automations/rule_order_test.go": 16,
     "internal/services/automations/rule_scope_test.go": 4,
     "internal/services/automations/rule_skip_test.go": 3,

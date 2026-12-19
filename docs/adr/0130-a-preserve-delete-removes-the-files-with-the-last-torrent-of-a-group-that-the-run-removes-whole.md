@@ -1,0 +1,27 @@
+---
+status: accepted
+date: 2026-12-19
+---
+
+# A preserve delete removes the files with the last torrent of a group that the run removes whole
+
+In the Delete mode that preserves cross-seeds, each Delete trigger kept its files when another torrent shared them, also when the same run removed that other torrent. A group that one run removed whole left its files on disk with no torrent (discussion #3873, issue #5479). The Deletion selection now marks a group whose torrents are all Delete triggers of preserve rules in one run, and the files of that group go.
+
+The live run removes the other torrents of the group without files first. It removes the last torrent with files only when every other torrent of the group left qBittorrent in that run. In every other case it removes the last torrent without files. The last torrent is the one with the most file bytes, so a season pack takes the files of its episode torrents with it.
+
+A FREE_SPACE rule counts the files of the last torrent one time in its Projected freed bytes, at the claim that completes the group. A file that only another torrent of the group has stays on disk, so the rule does not count it.
+
+## Considered options
+
+- **Keep the files and leave them to orphan scan.** This was the behavior before. Rejected: the mode says that it removes files, no torrent needs these files, and a FREE_SPACE rule frees nothing.
+- **Send every torrent of the group with files in one request, as include mode does.** Rejected: a Hold or a failed batch leaves a torrent in qBittorrent without its data.
+- **Delete the files from disk in qui after the torrents are gone.** Rejected: it needs local file access, and it is a second way to delete files beside qBittorrent and orphan scan.
+- **Decide in the live run only.** Rejected: the Dry run and the preview would read another selection than the run, the drift that ADR 0027 removed.
+
+## Consequences
+
+- A failed or skipped removal gives the earlier result: the files stay, and the torrent that stayed keeps its data.
+- A file that only one torrent of the group has stays on disk when that torrent is not the last one.
+- A group that a preserve rule and another kind of delete remove together keeps its files: a keep-files rule or a Scheduled delete decides the files of its own torrent.
+- The preview of one rule counts nothing for a group that two rules remove together, because it passes only the rule that the user edits.
+- Include mode still sends a whole group with files in one step. The same order would also make it safer. That is a separate change.

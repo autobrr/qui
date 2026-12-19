@@ -1756,7 +1756,6 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 				Msg("automations: skipped delete, hardlink state changed since the rule decided")
 		}
 	}
-	deletes := groupDeletesByRule(deletions)
 
 	if !isDryRun {
 		var cancel context.CancelFunc
@@ -1830,7 +1829,18 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 			return scheduled.deletion(ruleID, torrent, scope.tracker(torrent))
 		}
 	}
-	for _, group := range deletes {
+	recordDeleted := func(hash string, pending selectedDeletion) {
+		activity := deleteActivity(hash, pending, models.ActivityActionDeletedCondition, models.ActivityOutcomeSuccess, "condition matched")
+		summary.recordActivity(activity, 1)
+		if s.activityStore != nil {
+			if err := s.activityStore.Create(ctx, activity, nil); err != nil {
+				log.Warn().Err(err).Str("hash", hash).Int("instanceID", instanceID).Msg("automations: failed to record activity")
+			}
+		}
+	}
+	left := make(map[string]struct{}, len(deletions.byHash))
+	var waitingForLast []string
+	for group := range deletions.deletePasses(left) {
 		actor := qbittorrent.Actor{Kind: qbittorrent.ActorAutomation, RuleName: group.rule.name}
 		deleteFiles, modeErr := deleteFilesForMode(group.mode)
 		for _, batch := range limitHashBatch(group.hashes, s.cfg.MaxBatchHashes) {
@@ -1882,40 +1892,45 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 
 					if len(freeSpaceDeleteRuleIDs) > 0 {
 						for _, hash := range batch {
-							if pending, ok := deletions.byHash[hash]; ok {
-								if _, isFSRule := freeSpaceDeleteRuleIDs[pending.rule.id]; isFSRule {
-									s.mu.Lock()
-									s.lastFreeSpaceDeleteAt[instanceID] = now
-									s.mu.Unlock()
-									log.Debug().
-										Int("instanceID", instanceID).
-										Int("ruleID", pending.rule.id).
-										Dur("cooldown", freeSpaceDeleteCooldown).
-										Msg("automations: started FREE_SPACE delete cooldown")
-									break
-								}
+							removed := deletions.removedWith(hash)
+							if i := slices.IndexFunc(removed, func(pending selectedDeletion) bool {
+								_, isFSRule := freeSpaceDeleteRuleIDs[pending.rule.id]
+								return isFSRule
+							}); i >= 0 {
+								s.mu.Lock()
+								s.lastFreeSpaceDeleteAt[instanceID] = now
+								s.mu.Unlock()
+								log.Debug().
+									Int("instanceID", instanceID).
+									Int("ruleID", removed[i].rule.id).
+									Dur("cooldown", freeSpaceDeleteCooldown).
+									Msg("automations: started FREE_SPACE delete cooldown")
+								break
 							}
 						}
 					}
 				}
 
 				for _, hash := range batch {
+					left[hash] = struct{}{}
 					if pending, ok := deletions.byHash[hash]; ok {
 						torrent := torrentByHash[hash]
 						if schedule, ok := scheduled.scheduleOf(pending.rule.id, torrent); ok {
 							scheduledDone = append(scheduledDone, schedule.Torrent)
 						}
-						activity := deleteActivity(hash, pending, models.ActivityActionDeletedCondition, models.ActivityOutcomeSuccess, "condition matched")
-						summary.recordActivity(activity, 1)
-						if s.activityStore != nil {
-							if err := s.activityStore.Create(ctx, activity, nil); err != nil {
-								log.Warn().Err(err).Str("hash", hash).Int("instanceID", instanceID).Msg("automations: failed to record activity")
-							}
+						if pending.waitsForLastOfGroup() {
+							waitingForLast = append(waitingForLast, hash)
+							continue
 						}
+						recordDeleted(hash, pending)
 					}
 				}
 			}
 		}
+	}
+	deletions.settleGroups(left)
+	for _, hash := range waitingForLast {
+		recordDeleted(hash, deletions.byHash[hash])
 	}
 
 	if len(scheduledDone) > 0 {
@@ -2646,13 +2661,8 @@ func crossSeedGroupMembers(
 }
 
 func shouldPreserveCrossSeedFiles(torrent qbt.Torrent, crossSeeds *crossSeedGroups, filesByHash map[string]qbt.TorrentFiles) bool {
-	verifiedHashes, ok := crossSeedGroupMembers(
-		torrent,
-		crossSeeds.members(torrent.Hash),
-		nil,
-		cachedTorrentFilesFetcher(filesByHash),
-	)
-	return !ok || len(verifiedHashes) > 1
+	_, keep := preserveSharers(torrent, crossSeeds, filesByHash)
+	return keep
 }
 
 func (s *Service) verifyFileOverlap(ctx context.Context, instanceID int, torrent1, torrent2 qbt.Torrent, minOverlapPercent int) (bool, error) {

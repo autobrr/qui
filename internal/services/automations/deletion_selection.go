@@ -36,6 +36,8 @@ type selectedDeletion struct {
 	hardlinkCopy bool
 	logMsg       string
 	unregistered *unregisteredFacts
+	sharers      []string
+	group        *wholeGroup
 }
 
 func deleteFilesForMode(mode string) (bool, error) {
@@ -54,24 +56,28 @@ type ruleDeletes struct {
 	hashes []string
 }
 
-func groupDeletesByRule(sel *deletionSelection) []ruleDeletes {
+func (d *deletionSelection) groupDeletes(sendMode func(selectedDeletion) (mode string, send bool)) []ruleDeletes {
 	type key struct {
 		mode string
 		rule ruleRef
 	}
 	var groups []ruleDeletes
 	index := make(map[key]int)
-	for _, hash := range sel.order {
-		pending, queued := sel.byHash[hash]
+	for _, hash := range d.order {
+		pending, queued := d.byHash[hash]
 		if !queued {
 			continue
 		}
-		k := key{pending.batchMode, pending.rule}
+		mode, send := sendMode(pending)
+		if !send {
+			continue
+		}
+		k := key{mode, pending.rule}
 		i, ok := index[k]
 		if !ok {
 			i = len(groups)
 			index[k] = i
-			groups = append(groups, ruleDeletes{mode: pending.batchMode, rule: pending.rule})
+			groups = append(groups, ruleDeletes{mode: mode, rule: pending.rule})
 		}
 		groups[i].hashes = append(groups[i].hashes, hash)
 	}
@@ -79,6 +85,9 @@ func groupDeletesByRule(sel *deletionSelection) []ruleDeletes {
 }
 
 func (d selectedDeletion) filesKept() bool {
+	if d.group != nil {
+		return d.group.kept
+	}
 	return d.batchMode == DeleteModeKeepFiles
 }
 
@@ -123,6 +132,7 @@ func (s *Service) selectDeletions(ctx context.Context, instanceID int, in deleti
 		failedRules: make(map[int]error),
 	}
 	evalCtx := in.evalCtx
+	evalCtx.preserveClaims = make(map[string]struct{})
 	if evalCtx.torrentsByHash == nil && slices.ContainsFunc(in.rules, deleteExpandsGroups) {
 		evalCtx.torrentsByHash = make(map[string]*qbt.Torrent, len(in.torrents))
 		for _, torrent := range in.torrents {
@@ -182,6 +192,7 @@ func (s *Service) selectDeletions(ctx context.Context, instanceID int, in deleti
 		s.expandDeleteTrigger(ctx, instanceID, in, sel, *triggerTorrents[claim.hash], claim.rule, includedCrossSeeds, rejectedGroups)
 		sel.recordUnregistered(claim, evalCtx.waited)
 	}
+	sel.markWholeGroups(evalCtx)
 	sel.dropDeletedWaits()
 	return sel
 }
@@ -255,6 +266,9 @@ func claimDeleteTriggers(rule *models.Automation, in deletionSelectionInput, sel
 			continue
 		}
 		sel.due = append(sel.due, pendingKey{ruleID: rule.ID, hash: torrent.Hash})
+		if deleteMode == DeleteModeWithFilesPreserveCrossSeeds {
+			in.evalCtx.preserveClaims[torrent.Hash] = struct{}{}
+		}
 		if ledger.projects() {
 			readAhead.ask(in.torrents, i, inScope)
 			if !ledger.count(*torrent, in.crossSeeds, in.evalCtx) {
@@ -331,8 +345,16 @@ func (s *Service) expandDeleteTrigger(
 		}
 		addAll(hashes, DeleteModeWithFiles, logMsg, expanded.hardlinkCopySet)
 	case DeleteModeWithFilesPreserveCrossSeeds:
-		batchMode, logMsg := preserveCrossSeedsDelete(trigger, in)
-		addAll([]string{trigger.Hash}, batchMode, logMsg, nil)
+		batchMode, logMsg, sharers := preserveCrossSeedsDelete(trigger, in)
+		sel.add(selectedDeletion{
+			hash:       trigger.Hash,
+			rule:       ruleRef{id: rule.ID, name: rule.Name},
+			deleteMode: deleteMode,
+			batchMode:  batchMode,
+			trigger:    true,
+			logMsg:     logMsg,
+			sharers:    sharers,
+		})
 	case DeleteModeKeepFiles:
 		groupID := strings.TrimSpace(deleteAction.GroupID)
 		if groupID == "" {
@@ -373,12 +395,13 @@ func groupKeepsFilesForOtherInstances(evalCtx *EvalContext, hashes []string) (lo
 	return "", false
 }
 
-func preserveCrossSeedsDelete(trigger qbt.Torrent, in deletionSelectionInput) (batchMode, logMsg string) {
+func preserveCrossSeedsDelete(trigger qbt.Torrent, in deletionSelectionInput) (batchMode, logMsg string, sharers []string) {
 	if keepMsg, keep := otherInstanceKeepsFiles(in.evalCtx, trigger.Hash); keep {
-		return DeleteModeKeepFiles, keepMsg
+		return DeleteModeKeepFiles, keepMsg, nil
 	}
-	if shouldPreserveCrossSeedFiles(trigger, in.crossSeeds, in.evalCtx.CrossSeedFilesByHash) {
-		return DeleteModeKeepFiles, "automations: removing torrent (preserve cross-seeds - keeping files)"
+	sharers, keep := preserveSharers(trigger, in.crossSeeds, in.evalCtx.CrossSeedFilesByHash)
+	if keep {
+		return DeleteModeKeepFiles, "automations: removing torrent (preserve cross-seeds - keeping files)", sharers
 	}
-	return DeleteModeWithFiles, logMsgRemoveTorrentWithFiles
+	return DeleteModeWithFiles, logMsgRemoveTorrentWithFiles, nil
 }

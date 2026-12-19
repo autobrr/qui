@@ -84,10 +84,11 @@ func TestApplyRules_DeleteKeepsFilesThatAnotherInstanceNeeds(t *testing.T) {
 			wantFilesDeleted: []string{a, b},
 		},
 		{
-			name:        "a free space projection counts no space for kept files in preserve mode",
-			rule:        freeSpaceRule(DeleteModeWithFilesPreserveCrossSeeds),
-			shared:      set(b),
-			wantDeleted: []string{a, b, c},
+			name:             "a free space projection counts no space for kept files in preserve mode",
+			rule:             freeSpaceRule(DeleteModeWithFilesPreserveCrossSeeds),
+			shared:           set(b),
+			wantDeleted:      []string{a, b, c},
+			wantFilesDeleted: []string{a},
 		},
 		{
 			name:             "a free space projection counts no space for kept files in include mode",
