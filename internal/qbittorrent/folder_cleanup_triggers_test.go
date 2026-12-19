@@ -671,9 +671,8 @@ func TestFolderCleanupPrepareReturnsPastAHungStat(t *testing.T) {
 		t.Run(fmt.Sprintf("proxied=%v", proxied), func(t *testing.T) {
 			t.Parallel()
 			r, backend := hungRig(t)
-			prepare := r.sm.PrepareFolderCleanup
-			if proxied {
-				prepare = r.sm.PrepareProxiedFolderCleanup
+			prepare := func(ctx context.Context, instanceID int, op Change) FolderCleanupBatch {
+				return r.sm.prepareFolderCleanup(ctx, instanceID, op, proxied)
 			}
 
 			start := time.Now()
@@ -693,6 +692,22 @@ func TestFolderCleanupPrepareReturnsPastAHungStat(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAProxiedWriteSnapshotsWithinTheProxyBudget(t *testing.T) {
+	t.Parallel()
+	r, _ := hungRig(t)
+	r.sm.folderCleanup.Load().prepareBudget = time.Minute
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	start := time.Now()
+	sent := false
+	err := r.sm.Write(ctx, r.instanceID, Change{Kind: ChangeDeleteWithFiles}.On([]string{hashA, hashB}), Actor{Kind: ActorClientProxy},
+		func(context.Context) (Sent, error) { sent = true; return Sent{}, nil })
+	require.NoError(t, err)
+	require.True(t, sent, "a write that passes the change gate is sent")
+	require.Less(t, time.Since(start), 2*time.Second, "a proxied write waits for the proxy budget, not for the budget of qui's own writes")
 }
 
 func TestFolderCleanupBulkDeletePastAHungStat(t *testing.T) {

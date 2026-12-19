@@ -66,9 +66,11 @@ type Torrent struct {
 	CompletionOn int64
 	Uploaded     int64
 	Peers        []qbt.TorrentPeer
+	Trackers     []qbt.TorrentTracker
 	Moving       bool
 
 	movingFrom *Torrent
+	priorities []int
 	staleNames []string
 	staleLists int
 	add        *added
@@ -416,6 +418,8 @@ func (s *Server) apiFiles(t *Torrent) []map[string]any {
 		}
 		if t.add != nil {
 			size, priority = t.add.sizes[i], t.add.priorities[i]
+		} else if i < len(t.priorities) {
+			priority = t.priorities[i]
 		}
 		out = append(out, map[string]any{"index": i, "name": name, "size": size, "progress": 1, "priority": priority})
 	}
@@ -711,7 +715,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	case "torrents/info":
 		rows := []qbt.Torrent{}
 		for h, t := range s.torrents {
-			rows = append(rows, qbt.Torrent{Hash: h, Name: t.Name, SavePath: t.SavePath})
+			rows = append(rows, qbt.Torrent{Hash: h, Name: t.Name, SavePath: t.SavePath, Trackers: t.Trackers})
 		}
 		writeJSON(w, rows)
 	case "torrents/properties":
@@ -765,6 +769,17 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				s.move(t, dest)
 			}
 			t.SavePath, t.DownloadPath = save, p
+		}
+	case "torrents/rename":
+		t, ok := s.torrent(param("hash"))
+		switch {
+		case !ok:
+			w.WriteHeader(http.StatusNotFound)
+		case param("name") == "":
+			w.WriteHeader(http.StatusConflict)
+		default:
+			t.Name = param("name")
+			s.rid++
 		}
 	case "torrents/setCategory":
 		category := param("category")

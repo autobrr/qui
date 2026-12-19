@@ -5,9 +5,14 @@ package qbittorrent
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type Sent struct {
@@ -80,39 +85,126 @@ func (sm *SyncManager) write(ctx context.Context, instanceID int, change Change,
 			return err
 		}
 	}
+	return sm.runWrite(ctx, instanceID, change, actor, client, func(ctx context.Context) (Sent, error) {
+		return call.send(ctx, client)
+	})
+}
 
+func (sm *SyncManager) Write(ctx context.Context, instanceID int, change Change, actor Actor, send func(ctx context.Context) (Sent, error)) error {
+	if change.gated() {
+		release, err := sm.passGate(ctx, instanceID, change, actor)
+		if err != nil {
+			return err
+		}
+		defer release()
+	}
+	client, err := sm.clientPool.GetClientOffline(ctx, instanceID)
+	if err != nil {
+		client = nil
+	}
+	return sm.runWrite(ctx, instanceID, change, actor, client, send)
+}
+
+func (sm *SyncManager) runWrite(ctx context.Context, instanceID int, change Change, actor Actor, client *Client,
+	send func(ctx context.Context) (Sent, error),
+) error {
 	steps := change.Kind.afterWrite()
-	torrents := hashStrings(change.Hashes)
+	torrents := sm.changeTorrents(ctx, instanceID, change, steps)
 	var folders FolderCleanupBatch
 	if change.Kind.cleansFolders() {
-		folders = sm.PrepareFolderCleanup(ctx, instanceID, change)
+		folders = sm.prepareFolderCleanup(ctx, instanceID, change, actor.Kind == ActorClientProxy)
 	}
 	if steps.delete {
-		sm.noteDelete(instanceID, torrents, actor)
+		sm.noteDelete(instanceID, torrents.hashes, actor)
 	}
 
-	sent, err := sm.send(ctx, instanceID, client, change, torrents, steps.files, call.send)
+	sent, err := sm.send(ctx, instanceID, change, torrents, steps.files, send)
 	if err != nil || !sent.Accepted {
 		return err
 	}
 
-	folders.Queue()
+	queued := folders.Queue()
 	if steps.trackerHealth == trackerHealthEdited {
-		sm.clearTrackerHealthAndRefetch(ctx, instanceID, torrents)
+		sm.clearTrackerHealthAndRefetch(ctx, instanceID, torrents.hashes)
 	}
 	if steps.delete {
-		sm.removeHashFromAllTrackerMappings(instanceID, torrents)
+		sm.removeHashFromAllTrackerMappings(instanceID, torrents.hashes)
 	}
 	sm.dropChangeFiles(ctx, instanceID, change, torrents, steps.files)
-	if steps.preferences {
+	if steps.preferences && client != nil {
 		client.InvalidateAppPreferencesCache()
 	}
-	sm.syncAfterModification(instanceID, client, change.Kind.String())
+	sm.followWrite(instanceID, change, actor, client, queued)
 	return nil
 }
 
-func (sm *SyncManager) send(ctx context.Context, instanceID int, client *Client, change Change, torrents []string, files filesStep,
-	send func(ctx context.Context, client *Client) (Sent, error),
+func (sm *SyncManager) followWrite(instanceID int, change Change, actor Actor, client *Client, queued bool) {
+	switch {
+	case actor.Kind != ActorClientProxy:
+		if client != nil {
+			sm.syncAfterModification(instanceID, client, change.Kind.String())
+		}
+	case queued:
+		sm.HintMainDataRefresh(instanceID, "proxy_folder_cleanup")
+	}
+}
+
+type writeTorrents struct {
+	hashes  []string
+	aliases []string
+}
+
+func (t writeTorrents) files() []string {
+	return append(slices.Clip(t.hashes), t.aliases...)
+}
+
+func (sm *SyncManager) changeTorrents(ctx context.Context, instanceID int, change Change, steps afterWrite) writeTorrents {
+	if steps.files == filesKept && steps.trackerHealth == trackerHealthKept && !steps.delete {
+		return writeTorrents{}
+	}
+	var index torrentIndex
+	if _, owner, _, err := sm.readMainData(ctx, instanceID, mainDataReadCached); err == nil && owner != nil {
+		index = snapshotIndex(owner.SnapshotUnchecked())
+	}
+	var found writeTorrents
+	seen := make(map[string]struct{})
+	add := func(list *[]string, hash string) {
+		if _, dup := seen[hash]; hash != "" && !dup {
+			seen[hash] = struct{}{}
+			*list = append(*list, hash)
+		}
+	}
+	addTorrent := func(t *qbt.Torrent) {
+		add(&found.hashes, t.Hash)
+		for _, raw := range [...]string{t.InfohashV1, t.InfohashV2} {
+			if hash, err := infohash.Parse(raw); err == nil {
+				add(&found.aliases, hash.String())
+			}
+		}
+	}
+	if change.All {
+		if index != nil {
+			for _, t := range index.Matching(func(*qbt.Torrent) bool { return true }) {
+				addTorrent(t)
+			}
+		}
+	} else {
+		for _, hash := range change.Hashes {
+			if index != nil {
+				if t, ok := index.Torrent(hash); ok {
+					addTorrent(t)
+					add(&found.aliases, hash.String())
+					continue
+				}
+			}
+			add(&found.hashes, hash.String())
+		}
+	}
+	return found
+}
+
+func (sm *SyncManager) send(ctx context.Context, instanceID int, change Change, torrents writeTorrents, files filesStep,
+	send func(ctx context.Context) (Sent, error),
 ) (sent Sent, err error) {
 	defer func() {
 		sm.noteEdit(instanceID)
@@ -120,7 +212,7 @@ func (sm *SyncManager) send(ctx context.Context, instanceID int, client *Client,
 			sm.dropChangeFiles(ctx, instanceID, change, torrents, files.afterFailure())
 		}
 	}()
-	return send(ctx, client)
+	return send(ctx)
 }
 
 func (s filesStep) afterFailure() filesStep {
@@ -132,8 +224,9 @@ func (s filesStep) afterFailure() filesStep {
 
 const filesDropWarnings = 10
 
-func (sm *SyncManager) dropChangeFiles(ctx context.Context, instanceID int, change Change, hashes []string, step filesStep) {
-	if step == filesKept || len(hashes) == 0 {
+func (sm *SyncManager) dropChangeFiles(ctx context.Context, instanceID int, change Change, torrents writeTorrents, step filesStep) {
+	files := torrents.files()
+	if step == filesKept || len(files) == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), filesDropTimeout)
@@ -142,16 +235,22 @@ func (sm *SyncManager) dropChangeFiles(ctx context.Context, instanceID int, chan
 	if step == filesRenameNote {
 		rename = fileRename{change.Kind, change.OldPath, change.NewPath}
 	}
-	err := sm.dropCachedFiles(ctx, instanceID, hashes, rename)
+	var err error
+	if rename.oldPath == "" || len(torrents.aliases) == 0 {
+		err = sm.dropCachedFiles(ctx, instanceID, files, rename)
+	} else {
+		err = errors.Join(sm.dropCachedFiles(ctx, instanceID, torrents.hashes, rename),
+			sm.dropCachedFiles(ctx, instanceID, torrents.aliases, fileRename{}))
+	}
 	if step != filesDrop {
-		for _, hash := range hashes {
+		for _, hash := range torrents.hashes {
 			sm.notifyFilesChanged(instanceID, hash)
 		}
 	}
 	if err == nil {
 		return
 	}
-	for i, hash := range hashes {
+	for i, hash := range files {
 		line := log.Trace()
 		if i < filesDropWarnings {
 			line = log.Warn()
@@ -160,6 +259,6 @@ func (sm *SyncManager) dropChangeFiles(ctx context.Context, instanceID int, chan
 			Msg("Failed to drop the cached file list of a torrent after a write")
 	}
 	log.Warn().Err(err).Int("instanceID", instanceID).Stringer("change", change.Kind).
-		Int("failed", len(hashes)).Int("torrents", len(hashes)).
+		Int("failed", len(files)).Int("torrents", len(files)).
 		Msg("Failed to drop the cached file lists of a write")
 }

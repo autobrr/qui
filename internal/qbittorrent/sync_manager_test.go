@@ -3815,7 +3815,7 @@ func TestGetTorrentFilesBatch_CancelSavesFinishedLists(t *testing.T) {
 	require.Equal(t, files, fm.cached[cancelDoneHash], "the list that came back before the cancel is in the file cache")
 }
 
-func TestInvalidateFileCacheNotifiesFilesChanged(t *testing.T) {
+func TestAFilesCacheDropNotifiesFilesChanged(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -3836,14 +3836,14 @@ func TestInvalidateFileCacheNotifiesFilesChanged(t *testing.T) {
 				got = append(got, fmt.Sprintf("%d|%s", instanceID, hash))
 			})
 
-			require.NoError(t, sm.InvalidateFileCache(t.Context(), 3, testHash(tt.hash)))
+			require.NoError(t, dropFiles(t.Context(), sm, 3, tt.hash))
 
 			require.Equal(t, []string{tt.want}, got)
 		})
 	}
 }
 
-func TestInvalidateFileCacheNotifiesAfterFilesAreGone(t *testing.T) {
+func TestAFilesCacheDropNotifiesAfterFilesAreGone(t *testing.T) {
 	t.Parallel()
 
 	sm := &SyncManager{}
@@ -3854,7 +3854,7 @@ func TestInvalidateFileCacheNotifiesAfterFilesAreGone(t *testing.T) {
 		_, cachedAtNotify = fm.cached[pendingHashOther]
 	})
 
-	require.NoError(t, sm.InvalidateFileCache(t.Context(), 3, testHash(pendingHashOther)))
+	require.NoError(t, dropFiles(t.Context(), sm, 3, pendingHashOther))
 
 	require.False(t, cachedAtNotify, "a read that starts after the notify must not find the old file list")
 }

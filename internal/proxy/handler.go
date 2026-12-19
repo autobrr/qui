@@ -48,7 +48,6 @@ type Handler struct {
 	instanceStore     *models.InstanceStore
 	syncManager       *qbittorrent.SyncManager
 	writeNoter        writeNoter
-	deleteNoter       deleteNoter
 	addNoter          addNoter
 	reannounceCache   *reannounce.SettingsCache
 	reannounceService *reannounce.Service
@@ -73,10 +72,6 @@ type basicAuthCredentials struct {
 
 type writeNoter interface {
 	NoteWrite(instanceID int)
-}
-
-type deleteNoter interface {
-	NoteProxiedDelete(ctx context.Context, instanceID int, hashes []string, keyName string)
 }
 
 type sessionRefresher interface {
@@ -132,7 +127,6 @@ func NewHandler(clientPool *qbittorrent.ClientPool, clientAPIKeyStore *models.Cl
 		instanceStore:     instanceStore,
 		syncManager:       syncManager,
 		writeNoter:        syncManager,
-		deleteNoter:       syncManager,
 		addNoter:          syncManager,
 		reannounceCache:   cache,
 		reannounceService: svc,
@@ -1929,55 +1923,14 @@ func (h *Handler) handleSetLocation(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return
 	}
-	write, ok := h.admitWrite(w, r, bodyBytes, setLocationChange)
-	if !ok {
-		return
-	}
-	defer write.release()
-
-	hashes := r.Form.Get("hashes")
 
 	log.Debug().
 		Int("instanceId", instanceID).
 		Str("client", clientAPIKey.ClientName).
-		Str("hashes", hashes).
+		Str("hashes", r.Form.Get("hashes")).
 		Msg("Intercepting setLocation request for cache invalidation")
 
-	defer func() {
-		panicValue := recover()
-		if panicValue != nil {
-			log.Error().Interface("panic", panicValue).Int("instanceId", instanceID).
-				Msg("Recovered from panic during setLocation cache invalidation")
-		}
-
-		if hashes != "" {
-			invalidateCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-
-			hashList := strings.Split(hashes, "|")
-			failedInvalidations := 0
-			for _, hash := range infohash.ParseAll(hashList) {
-				if hash.IsZero() {
-					continue
-				}
-				if err := h.syncManager.InvalidateFileCache(invalidateCtx, instanceID, hash); err != nil {
-					failedInvalidations++
-					log.Warn().Err(err).Int("instanceId", instanceID).Str("hash", hash.String()).
-						Msg("Failed to invalidate file cache after setLocation")
-				}
-			}
-			if failedInvalidations > 0 {
-				log.Warn().Int("instanceId", instanceID).Int("failed", failedInvalidations).Int("total", len(hashList)).
-					Msg("Some file cache invalidations failed after setLocation - cache may be stale")
-			}
-		}
-
-		if panicValue != nil {
-			panic(panicValue)
-		}
-	}()
-
-	h.forwardWithFolderCleanup(w, r, write)
+	h.forwardChange(w, r, bodyBytes, setLocationChange)
 }
 
 func (h *Handler) handleReannounce(w http.ResponseWriter, r *http.Request) {
@@ -2057,56 +2010,23 @@ func (h *Handler) handleRenamePath(w http.ResponseWriter, r *http.Request, kind 
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return
 	}
-	write, ok := h.admitWrite(w, r, body, hashChange(kind))
-	if !ok {
-		return
-	}
-	defer write.release()
-
-	form := write.form
-	if len(form) == 0 {
-		form = qbtForm(r.Form)
-	}
-	rec := &statusRecorder{ResponseWriter: w}
-	defer func() {
-		id, err := infohash.Parse(form.get("hash"))
-		if err != nil {
-			return
-		}
-		if rec.status == http.StatusOK {
-			h.syncManager.NoteFileRename(r.Context(), instanceID, id, kind, form.get("oldPath"), form.get("newPath"))
-			return
-		}
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
-		defer cancel()
-		if err := h.syncManager.InvalidateFileCache(ctx, instanceID, id); err != nil {
-			log.Error().Err(err).Int("instanceId", instanceID).Str("hash", id.String()).
-				Msg("Failed to invalidate file cache after rename")
-		}
-	}()
-
-	r.Body = io.NopCloser(bytes.NewReader(body))
-	h.proxy.ServeHTTP(rec, r)
+	h.forwardChange(w, r, body, renameChange(kind))
 }
 
-func deleteHashes(r *http.Request, body []byte) ([]string, bool) {
-	if form, ok := parseQBTForm(r, body); ok {
-		return splitHashes(form.get("hashes")), true
+func deleteReadable(r *http.Request, body []byte) bool {
+	if _, ok := parseQBTForm(r, body); ok {
+		return true
 	}
 	mediaType, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaType != "multipart/form-data" {
-		return nil, false
+		return false
 	}
 	form, err := multipart.NewReader(bytes.NewReader(body), params["boundary"]).ReadForm(int64(len(body)))
 	if err != nil {
-		return nil, false
+		return false
 	}
 	defer func() { _ = form.RemoveAll() }()
-	values := form.Value["hashes"]
-	if len(values) == 0 {
-		return nil, false
-	}
-	return splitHashes(values[len(values)-1]), true
+	return len(form.Value["hashes"]) > 0
 }
 
 func (h *Handler) handleDeleteTorrents(w http.ResponseWriter, r *http.Request) {
@@ -2127,61 +2047,17 @@ func (h *Handler) handleDeleteTorrents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	noted, parsed := deleteHashes(r, bodyBytes)
-	if !parsed {
+	if !deleteReadable(r, bodyBytes) {
 		log.Warn().Int("instanceId", instanceID).Str("client", clientAPIKey.ClientName).
 			Msg("Refused a proxied delete that qui cannot read")
 		http.Error(w, "qui cannot read the torrents and the deleteFiles value of this delete", http.StatusBadRequest)
 		return
 	}
-	write, ok := h.admitWrite(w, r, bodyBytes, deleteChange)
-	if !ok {
-		return
-	}
-	defer write.release()
-
-	hashes := r.Form.Get("hashes")
-
 	log.Debug().
 		Int("instanceId", instanceID).
 		Str("client", clientAPIKey.ClientName).
-		Str("hashes", hashes).
+		Str("hashes", r.Form.Get("hashes")).
 		Msg("Intercepting delete request for cache invalidation")
 
-	defer func() {
-		panicValue := recover()
-		if panicValue != nil {
-			log.Error().Interface("panic", panicValue).Int("instanceId", instanceID).
-				Msg("Recovered from panic during delete cache invalidation")
-		}
-
-		if hashes != "" {
-			invalidateCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-
-			hashList := strings.Split(hashes, "|")
-			failedInvalidations := 0
-			for _, hash := range infohash.ParseAll(hashList) {
-				if hash.IsZero() {
-					continue
-				}
-				if err := h.syncManager.InvalidateFileCache(invalidateCtx, instanceID, hash); err != nil {
-					failedInvalidations++
-					log.Warn().Err(err).Int("instanceId", instanceID).Str("hash", hash.String()).
-						Msg("Failed to invalidate file cache after delete")
-				}
-			}
-			if failedInvalidations > 0 {
-				log.Warn().Int("instanceId", instanceID).Int("failed", failedInvalidations).Int("total", len(hashList)).
-					Msg("Some file cache invalidations failed after delete - cache may be stale")
-			}
-		}
-
-		if panicValue != nil {
-			panic(panicValue)
-		}
-	}()
-
-	h.deleteNoter.NoteProxiedDelete(ctx, instanceID, noted, clientAPIKey.ClientName)
-	h.forwardWithFolderCleanup(w, r, write)
+	h.forwardChange(w, r, bodyBytes, deleteChange)
 }

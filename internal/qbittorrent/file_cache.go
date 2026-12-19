@@ -12,24 +12,7 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
-
-	"github.com/autobrr/qui/pkg/infohash"
 )
-
-func (sm *SyncManager) InvalidateFileCache(ctx context.Context, instanceID int, hash infohash.Hash) error {
-	defer sm.notifyFilesChanged(instanceID, hash.String())
-	return sm.dropCachedFiles(ctx, instanceID, []string{hash.String()}, fileRename{})
-}
-
-func (sm *SyncManager) NoteFileRename(ctx context.Context, instanceID int, hash infohash.Hash, kind ChangeKind, oldPath, newPath string) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), filesDropTimeout)
-	defer cancel()
-	defer sm.notifyFilesChanged(instanceID, hash.String())
-	if err := sm.dropCachedFiles(ctx, instanceID, []string{hash.String()}, fileRename{kind, oldPath, newPath}); err != nil {
-		log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", hash.String()).
-			Msg("Failed to invalidate file cache after rename")
-	}
-}
 
 const filesDropTimeout = 30 * time.Second
 

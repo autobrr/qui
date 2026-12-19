@@ -240,7 +240,7 @@ func TestAnAdmittedProxyWriteHoldsTheLockUntilItsRelease(t *testing.T) {
 	r := newLockRig(t)
 	synctest.Test(t, func(t *testing.T) {
 		r.open(t)
-		release, err := r.sm.Admit(t.Context(), 1, Change{Kind: ChangeSetLocation, Path: "/data/movies"}.On([]string{lockHashA}), userActor)
+		release, err := r.sm.passGate(t.Context(), 1, Change{Kind: ChangeSetLocation, Path: "/data/movies"}.On([]string{lockHashA}), userActor)
 		require.NoError(t, err)
 		start := r.startTransfer(t.Context())
 		synctest.Wait()
