@@ -1206,6 +1206,13 @@ func countListed(hashes []infohash.Hash) func(torrentIndex) (int, int) {
 }
 
 func (sm *SyncManager) editGated(ctx context.Context, instanceID int, hashes []string, operation string, change Change, actor Actor, call func(client *Client, ids []string) error) error {
+	return sm.editChecked(ctx, instanceID, hashes, operation, change, actor, func(client *Client, ids []string) (Sent, error) {
+		err := call(client, ids)
+		return Sent{Accepted: err == nil}, err
+	})
+}
+
+func (sm *SyncManager) editChecked(ctx context.Context, instanceID int, hashes []string, operation string, change Change, actor Actor, send func(client *Client, ids []string) (Sent, error)) error {
 	var ids []string
 	return sm.write(ctx, instanceID, change.On(hashes), actor, writeCall{
 		check: func(_ context.Context, client *Client) (Change, error) {
@@ -1219,9 +1226,34 @@ func (sm *SyncManager) editGated(ctx context.Context, instanceID int, hashes []s
 			return change.On(ids), nil
 		},
 		send: func(_ context.Context, client *Client) (Sent, error) {
-			err := call(client, ids)
-			return Sent{Accepted: err == nil}, err
+			return send(client, ids)
 		},
+	})
+}
+
+func (sm *SyncManager) editEach(ctx context.Context, instanceID int, hashes []string, operation string, change Change, edit func(client *Client, id string) error) error {
+	return sm.editChecked(ctx, instanceID, hashes, "bulk "+operation, change, trackerEditor, func(client *Client, ids []string) (Sent, error) {
+		accepted := make([]string, 0, len(ids))
+		var lastErr error
+		for _, id := range ids {
+			if err := edit(client, id); err != nil {
+				log.Debug().Err(err).Str("hash", id).Str("operation", operation).Msg("Failed to edit the trackers of a torrent")
+				lastErr = err
+				continue
+			}
+			accepted = append(accepted, id)
+		}
+		if len(accepted) == 0 {
+			if lastErr != nil {
+				return Sent{}, fmt.Errorf("failed to %s: %w", operation, lastErr)
+			}
+			return Sent{}, fmt.Errorf("failed to %s", operation)
+		}
+		if failed := len(ids) - len(accepted); failed > 0 {
+			log.Error().Err(lastErr).Int("instanceID", instanceID).Int("updated", len(accepted)).Int("failed", failed).
+				Str("operation", operation).Msg("Failed to edit the trackers of some torrents")
+		}
+		return Sent{Accepted: true, Only: accepted}, nil
 	})
 }
 
@@ -4535,77 +4567,34 @@ func (sm *SyncManager) RenameTorrentFolder(ctx context.Context, instanceID int, 
 	})
 }
 
+var trackerEditor = Actor{Kind: ActorUser}
+
 func (sm *SyncManager) EditTorrentTracker(ctx context.Context, instanceID int, hash, oldURL, newURL string) error {
-	return sm.editTorrents(ctx, instanceID, []string{hash}, "edit tracker", func(client *Client, forwarded []string) error {
-		hash := forwarded[0]
-		if err := client.api.EditTrackerCtx(ctx, hash, oldURL, newURL); err != nil {
+	change := Change{Kind: ChangeTrackerEdit, Trackers: TrackerURLs{Old: oldURL, New: newURL}}
+	return sm.editGated(ctx, instanceID, []string{hash}, "edit tracker", change, trackerEditor, func(client *Client, forwarded []string) error {
+		if err := client.api.EditTrackerCtx(ctx, forwarded[0], oldURL, newURL); err != nil {
 			return fmt.Errorf("failed to edit tracker: %w", err)
 		}
-
-		client.invalidateTrackerCache(hash)
-
-		sm.recordTrackerTransition(client, oldURL, newURL, []string{hash})
-
-		if newDomain := sm.ExtractDomainFromURL(newURL); newDomain != "" && newDomain != "Unknown" {
-			trackericons.QueueFetch(newDomain, newURL)
-		}
-
-		oldDomain := sm.ExtractDomainFromURL(oldURL)
-		newDomain := sm.ExtractDomainFromURL(newURL)
-		if oldDomain != newDomain {
-			sm.updateTrackerMappingForEdit(instanceID, hash, oldDomain, newDomain)
-		}
-
-		sm.clearTrackerHealthAndRefetch(ctx, instanceID, []string{hash})
 		return nil
 	})
 }
 
 func (sm *SyncManager) AddTorrentTrackers(ctx context.Context, instanceID int, hash, urls string) error {
-	return sm.editTorrents(ctx, instanceID, []string{hash}, "add trackers", func(client *Client, forwarded []string) error {
-		hash := forwarded[0]
-		if err := client.api.AddTrackersCtx(ctx, hash, urls); err != nil {
+	change := Change{Kind: ChangeTrackerEdit, Trackers: TrackerURLs{Added: strings.Split(urls, "\n")}}
+	return sm.editGated(ctx, instanceID, []string{hash}, "add trackers", change, trackerEditor, func(client *Client, forwarded []string) error {
+		if err := client.api.AddTrackersCtx(ctx, forwarded[0], urls); err != nil {
 			return fmt.Errorf("failed to add trackers: %w", err)
 		}
-
-		client.invalidateTrackerCache(hash)
-
-		for trackerURL := range strings.SplitSeq(urls, "\n") {
-			trackerURL = strings.TrimSpace(trackerURL)
-			if trackerURL == "" {
-				continue
-			}
-			if domain := sm.ExtractDomainFromURL(trackerURL); domain != "" && domain != "Unknown" {
-				trackericons.QueueFetch(domain, trackerURL)
-				sm.addHashToTrackerMapping(instanceID, hash, domain)
-			}
-		}
-
-		sm.clearTrackerHealthAndRefetch(ctx, instanceID, []string{hash})
 		return nil
 	})
 }
 
 func (sm *SyncManager) RemoveTorrentTrackers(ctx context.Context, instanceID int, hash, urls string) error {
-	return sm.editTorrents(ctx, instanceID, []string{hash}, "remove trackers", func(client *Client, forwarded []string) error {
-		hash := forwarded[0]
-		if err := client.api.RemoveTrackersCtx(ctx, hash, urls); err != nil {
+	change := Change{Kind: ChangeTrackerEdit, Trackers: TrackerURLs{Removed: strings.Split(urls, "\n")}}
+	return sm.editGated(ctx, instanceID, []string{hash}, "remove trackers", change, trackerEditor, func(client *Client, forwarded []string) error {
+		if err := client.api.RemoveTrackersCtx(ctx, forwarded[0], urls); err != nil {
 			return fmt.Errorf("failed to remove trackers: %w", err)
 		}
-
-		client.invalidateTrackerCache(hash)
-
-		for trackerURL := range strings.SplitSeq(urls, "\n") {
-			trackerURL = strings.TrimSpace(trackerURL)
-			if trackerURL == "" {
-				continue
-			}
-			if domain := sm.ExtractDomainFromURL(trackerURL); domain != "" && domain != "Unknown" {
-				sm.removeHashFromTrackerMapping(instanceID, hash, domain)
-			}
-		}
-
-		sm.clearTrackerHealthAndRefetch(ctx, instanceID, []string{hash})
 		return nil
 	})
 }
@@ -4620,125 +4609,23 @@ func (sm *SyncManager) BulkEditTrackers(ctx context.Context, instanceID int, has
 		return err
 	}
 
-	return sm.editTorrents(ctx, instanceID, hashes, "bulk edit trackers", func(client *Client, hashes []string) error {
-		updatedHashes := make([]string, 0, len(hashes))
-
-		var lastErr error
-
-		for _, hash := range hashes {
-			if err := client.api.EditTrackerCtx(ctx, hash, oldURL, newURL); err != nil {
-				log.Debug().Err(err).Str("hash", hash).Msg("Failed to edit tracker for torrent")
-				lastErr = err
-				continue
-			}
-			updatedHashes = append(updatedHashes, hash)
-		}
-
-		if len(updatedHashes) == 0 {
-			if lastErr != nil {
-				return fmt.Errorf("failed to edit trackers: %w", lastErr)
-			}
-			return errors.New("failed to edit trackers")
-		}
-		if failed := len(hashes) - len(updatedHashes); failed > 0 {
-			log.Error().Err(lastErr).Int("instanceID", instanceID).Int("updated", len(updatedHashes)).Int("failed", failed).
-				Msg("Failed to edit trackers for some torrents")
-		}
-
-		client.invalidateTrackerCache(updatedHashes...)
-
-		sm.recordTrackerTransition(client, oldURL, newURL, updatedHashes)
-
-		oldDomain := sm.ExtractDomainFromURL(oldURL)
-		newDomain := sm.ExtractDomainFromURL(newURL)
-		if oldDomain != newDomain {
-			for _, hash := range updatedHashes {
-				sm.updateTrackerMappingForEdit(instanceID, hash, oldDomain, newDomain)
-			}
-		}
-
-		sm.clearTrackerHealthAndRefetch(ctx, instanceID, updatedHashes)
-		return nil
+	change := Change{Kind: ChangeTrackerEdit, Trackers: TrackerURLs{Old: oldURL, New: newURL}}
+	return sm.editEach(ctx, instanceID, hashes, "edit trackers", change, func(client *Client, hash string) error {
+		return client.api.EditTrackerCtx(ctx, hash, oldURL, newURL)
 	})
 }
 
 func (sm *SyncManager) BulkAddTrackers(ctx context.Context, instanceID int, hashes []string, urls string) error {
-	return sm.editTorrents(ctx, instanceID, hashes, "bulk add trackers", func(client *Client, hashes []string) error {
-		successfulHashes := make([]string, 0, len(hashes))
-		var lastErr error
-
-		for _, hash := range hashes {
-			if err := client.api.AddTrackersCtx(ctx, hash, urls); err != nil {
-				log.Debug().Err(err).Str("hash", hash).Msg("Failed to add trackers to torrent")
-				lastErr = err
-				continue
-			}
-			successfulHashes = append(successfulHashes, hash)
-		}
-
-		if len(successfulHashes) == 0 {
-			if lastErr != nil {
-				return fmt.Errorf("failed to add trackers: %w", lastErr)
-			}
-			return errors.New("failed to add trackers")
-		}
-		if failed := len(hashes) - len(successfulHashes); failed > 0 {
-			log.Error().Err(lastErr).Int("instanceID", instanceID).Int("updated", len(successfulHashes)).Int("failed", failed).
-				Msg("Failed to add trackers to some torrents")
-		}
-
-		client.invalidateTrackerCache(successfulHashes...)
-
-		for trackerURL := range strings.SplitSeq(urls, "\n") {
-			if domain := sm.ExtractDomainFromURL(strings.TrimSpace(trackerURL)); domain != "" && domain != "Unknown" {
-				for _, hash := range successfulHashes {
-					sm.addHashToTrackerMapping(instanceID, hash, domain)
-				}
-			}
-		}
-
-		sm.clearTrackerHealthAndRefetch(ctx, instanceID, successfulHashes)
-		return nil
+	change := Change{Kind: ChangeTrackerEdit, Trackers: TrackerURLs{Added: strings.Split(urls, "\n")}}
+	return sm.editEach(ctx, instanceID, hashes, "add trackers", change, func(client *Client, hash string) error {
+		return client.api.AddTrackersCtx(ctx, hash, urls)
 	})
 }
 
 func (sm *SyncManager) BulkRemoveTrackers(ctx context.Context, instanceID int, hashes []string, urls string) error {
-	return sm.editTorrents(ctx, instanceID, hashes, "bulk remove trackers", func(client *Client, hashes []string) error {
-		successfulHashes := make([]string, 0, len(hashes))
-		var lastErr error
-
-		for _, hash := range hashes {
-			if err := client.api.RemoveTrackersCtx(ctx, hash, urls); err != nil {
-				log.Debug().Err(err).Str("hash", hash).Msg("Failed to remove trackers from torrent")
-				lastErr = err
-				continue
-			}
-			successfulHashes = append(successfulHashes, hash)
-		}
-
-		if len(successfulHashes) == 0 {
-			if lastErr != nil {
-				return fmt.Errorf("failed to remove trackers: %w", lastErr)
-			}
-			return errors.New("failed to remove trackers")
-		}
-		if failed := len(hashes) - len(successfulHashes); failed > 0 {
-			log.Error().Err(lastErr).Int("instanceID", instanceID).Int("updated", len(successfulHashes)).Int("failed", failed).
-				Msg("Failed to remove trackers from some torrents")
-		}
-
-		client.invalidateTrackerCache(successfulHashes...)
-
-		for trackerURL := range strings.SplitSeq(urls, "\n") {
-			if domain := sm.ExtractDomainFromURL(strings.TrimSpace(trackerURL)); domain != "" && domain != "Unknown" {
-				for _, hash := range successfulHashes {
-					sm.removeHashFromTrackerMapping(instanceID, hash, domain)
-				}
-			}
-		}
-
-		sm.clearTrackerHealthAndRefetch(ctx, instanceID, successfulHashes)
-		return nil
+	change := Change{Kind: ChangeTrackerEdit, Trackers: TrackerURLs{Removed: strings.Split(urls, "\n")}}
+	return sm.editEach(ctx, instanceID, hashes, "remove trackers", change, func(client *Client, hash string) error {
+		return client.api.RemoveTrackersCtx(ctx, hash, urls)
 	})
 }
 

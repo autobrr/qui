@@ -41,14 +41,47 @@ func (h *Handler) handleSetPreferences(w http.ResponseWriter, r *http.Request) {
 	h.forwardAdmitted(w, r, preferencesChange)
 }
 
+func (h *Handler) handleAddTrackers(w http.ResponseWriter, r *http.Request) {
+	h.forwardUngated(w, r, trackerEditChange(false))
+}
+
+func (h *Handler) handleEditTracker(w http.ResponseWriter, r *http.Request) {
+	h.forwardUngated(w, r, trackerEditChange(false))
+}
+
+func (h *Handler) handleRemoveTrackers(w http.ResponseWriter, r *http.Request) {
+	h.forwardUngated(w, r, trackerEditChange(true))
+}
+
 func (h *Handler) forwardAdmitted(w http.ResponseWriter, r *http.Request, parse changeParse) {
+	if body, ok := readWriteBody(w, r); ok {
+		h.forwardChange(w, r, body, parse)
+	}
+}
+
+func (h *Handler) forwardUngated(w http.ResponseWriter, r *http.Request, parse changeParse) {
+	body, ok := readWriteBody(w, r)
+	if !ok {
+		return
+	}
+	if form, readable := bodyForm(r, body); readable {
+		if change, changes, err := parse(qbtForm(form)); err == nil && changes {
+			h.writeChange(w, r, body, change)
+			return
+		}
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	h.proxy.ServeHTTP(w, r)
+}
+
+func readWriteBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	body, err := bufferRequestBody(r)
 	if err != nil {
 		log.Warn().Err(err).Int("instanceId", GetInstanceIDFromContext(r.Context())).Str("path", redact.ProxyPath(r.URL.Path)).Msg("Failed to read request body")
 		http.Error(w, "Failed to read request body", http.StatusInternalServerError)
-		return
+		return nil, false
 	}
-	h.forwardChange(w, r, body, parse)
+	return body, true
 }
 
 func (h *Handler) forwardChange(w http.ResponseWriter, r *http.Request, body []byte, parse changeParse) {
@@ -89,12 +122,22 @@ func (h *Handler) forwardChange(w http.ResponseWriter, r *http.Request, body []b
 		forward(w)
 		return
 	}
+	h.writeChange(w, r, body, change)
+}
+
+func (h *Handler) writeChange(w http.ResponseWriter, r *http.Request, body []byte, change qbittorrent.Change) {
+	ctx := r.Context()
+	instanceID := GetInstanceIDFromContext(ctx)
+	keyName := GetClientAPIKeyFromContext(ctx).ClientName
+	actor := qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy, KeyName: keyName}
+	logger := log.With().Int("instanceId", instanceID).Str("client", keyName).Str("path", redact.ProxyPath(r.URL.Path)).Logger()
 
 	sent := false
 	err := h.syncManager.Write(ctx, instanceID, change, actor, func(context.Context) (qbittorrent.Sent, error) {
 		sent = true
 		rec := &statusRecorder{ResponseWriter: w}
-		forward(rec)
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		h.proxy.ServeHTTP(rec, r)
 		return qbittorrent.Sent{Accepted: rec.status == http.StatusOK}, nil
 	})
 	if err == nil || sent {
@@ -122,6 +165,17 @@ func hashChange(kind qbittorrent.ChangeKind) changeParse {
 func renameChange(kind qbittorrent.ChangeKind) changeParse {
 	return func(form qbtForm) (qbittorrent.Change, bool, error) {
 		change := qbittorrent.Change{Kind: kind, OldPath: form.get("oldPath"), NewPath: form.get("newPath")}
+		return change.On(hashesIn(form, "hash")), true, nil
+	}
+}
+
+func trackerEditChange(star bool) changeParse {
+	return func(form qbtForm) (qbittorrent.Change, bool, error) {
+		change := qbittorrent.Change{Kind: qbittorrent.ChangeTrackerEdit}
+		if star && form.get("hash") == "*" {
+			change.All = true
+			return change, true, nil
+		}
 		return change.On(hashesIn(form, "hash")), true, nil
 	}
 }

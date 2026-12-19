@@ -698,7 +698,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		writeJSON(w, map[string]any{"rid": s.rid, "full_update": full, "torrents": torrents, "categories": categories,
+		trackers := map[string][]string{}
+		for h, t := range s.torrents {
+			for _, tracker := range t.Trackers {
+				trackers[tracker.Url] = append(trackers[tracker.Url], h)
+			}
+		}
+		writeJSON(w, map[string]any{"rid": s.rid, "full_update": full, "torrents": torrents, "categories": categories, "trackers": trackers,
 			"server_state": map[string]any{"connection_status": "connected",
 				"last_external_address_v4": s.externalV4, "last_external_address_v6": s.externalV6, "free_space_on_disk": s.FreeSpace}})
 	case "sync/torrentPeers":
@@ -870,6 +876,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		s.pieceStatesOf(w, param)
 	case "torrents/addPeers":
 		s.addPeers(w, param)
+	case "torrents/addTrackers":
+		s.addTrackers(w, param)
+	case "torrents/editTracker":
+		s.editTracker(w, param)
+	case "torrents/removeTrackers":
+		s.removeTrackers(w, param)
 	case "app/getFreeSpaceAtPath":
 		s.freeSpaceAt(w, r)
 	case "app/setPreferences":

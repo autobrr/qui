@@ -54,7 +54,7 @@ var writesThatChangeNoTorrent = []string{
 	"search/enablePlugin", "search/updatePlugins", "search/downloadTorrent",
 	"torrentcreator/addTask", "torrentcreator/deleteTask",
 	"torrents/add", "torrents/start", "torrents/stop", "torrents/pause", "torrents/resume",
-	"torrents/recheck", "torrents/reannounce", "torrents/addTrackers", "torrents/editTracker", "torrents/removeTrackers",
+	"torrents/recheck", "torrents/reannounce",
 	"torrents/addPeers", "torrents/addWebSeeds", "torrents/editWebSeed", "torrents/removeWebSeeds",
 	"torrents/increasePrio", "torrents/decreasePrio", "torrents/topPrio", "torrents/bottomPrio",
 	"torrents/setUploadLimit", "torrents/setDownloadLimit", "torrents/setShareLimits", "torrents/createCategory",
@@ -68,6 +68,8 @@ var writesThatChangeNoTorrent = []string{
 	"torrents/fetchMetadata", "torrents/parseMetadata", "torrents/cancelFetchMetadata",
 	"transfer/pauseSession", "transfer/resumeSession", "transfer/setSpeedLimits",
 }
+
+var ungatedChanges = []string{"torrents/addTrackers", "torrents/editTracker", "torrents/removeTrackers"}
 
 func TestProxyParsesEachQBittorrentWriteThatCanChangeATorrent(t *testing.T) {
 	t.Parallel()
@@ -85,7 +87,13 @@ func TestProxyParsesEachQBittorrentWriteThatCanChangeATorrent(t *testing.T) {
 	}.Encode()
 
 	for _, endpoint := range qbtWriteEndpoints {
+		edits := r.handler.syncManager.Edits(r.instanceID)
 		rec := send(endpoint, body)
+		if slices.Contains(ungatedChanges, endpoint) {
+			require.Equal(t, 1, r.stub.Calls(endpoint), "%s names a Change that no Hold blocks, so the proxy forwards it", endpoint)
+			require.Equal(t, edits+1, r.handler.syncManager.Edits(r.instanceID), "%s names a Change, so qui notes the edit", endpoint)
+			continue
+		}
 		if slices.Contains(writesThatChangeNoTorrent, endpoint) {
 			require.NotContains(t, []int{http.StatusConflict, http.StatusServiceUnavailable}, rec.Code,
 				"%s changes no torrent, so the proxy forwards it: %s", endpoint, rec.Body.String())

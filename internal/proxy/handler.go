@@ -640,6 +640,13 @@ func (h *Handler) Routes(r chi.Router) {
 		for path, handle := range writes {
 			pr.Post(path, handle)
 		}
+		for path, handle := range map[string]http.HandlerFunc{
+			"/api/v2/torrents/addTrackers":    h.handleAddTrackers,
+			"/api/v2/torrents/editTracker":    h.handleEditTracker,
+			"/api/v2/torrents/removeTrackers": h.handleRemoveTrackers,
+		} {
+			pr.Post(path, handle)
+		}
 
 		pr.HandleFunc("/", h.ServeHTTP)
 		pr.HandleFunc("/*", h.ServeHTTP)

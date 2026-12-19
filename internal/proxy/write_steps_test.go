@@ -22,8 +22,13 @@ import (
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
+const (
+	unregisteredURL = "https://tracker.example.invalid/announce"
+	replacementURL  = "https://new.example.invalid/announce"
+)
+
 var unregisteredTracker = []qbt.TorrentTracker{{
-	Url: "https://tracker.example.invalid/announce", Status: qbt.TrackerStatusNotWorking, Message: "Unregistered torrent",
+	Url: unregisteredURL, Status: qbt.TrackerStatusNotWorking, Message: "Unregistered torrent",
 }}
 
 type writeKind struct {
@@ -36,6 +41,7 @@ type writeKind struct {
 	parts   bool
 	files   bool
 	deleted bool
+	edited  bool
 	folder  string
 	prefs   bool
 }
@@ -203,6 +209,35 @@ func eachWriteKind() []writeKind {
 			prefs: true,
 		},
 		{
+			name: "edit tracker",
+			qui: func(r *proxyRig, sm *qbittorrent.SyncManager) error {
+				return sm.EditTorrentTracker(r.t.Context(), r.instanceID, proxyHashA, unregisteredURL, replacementURL)
+			},
+			route: "torrents/editTracker", handle: func(h *Handler) http.HandlerFunc { return h.handleEditTracker },
+			body: func(*proxyRig) string {
+				return url.Values{"hash": {proxyHashA}, "origUrl": {unregisteredURL}, "newUrl": {replacementURL}}.Encode()
+			},
+			edited: true,
+		},
+		{
+			name: "add trackers",
+			qui: func(r *proxyRig, sm *qbittorrent.SyncManager) error {
+				return sm.AddTorrentTrackers(r.t.Context(), r.instanceID, proxyHashA, replacementURL)
+			},
+			route: "torrents/addTrackers", handle: func(h *Handler) http.HandlerFunc { return h.handleAddTrackers },
+			body:   func(*proxyRig) string { return url.Values{"hash": {proxyHashA}, "urls": {replacementURL}}.Encode() },
+			edited: true,
+		},
+		{
+			name: "remove trackers",
+			qui: func(r *proxyRig, sm *qbittorrent.SyncManager) error {
+				return sm.RemoveTorrentTrackers(r.t.Context(), r.instanceID, proxyHashA, unregisteredURL)
+			},
+			route: "torrents/removeTrackers", handle: func(h *Handler) http.HandlerFunc { return h.handleRemoveTrackers },
+			body:   func(*proxyRig) string { return url.Values{"hash": {proxyHashA}, "urls": {unregisteredURL}}.Encode() },
+			edited: true,
+		},
+		{
 			name: "remove categories",
 			qui: func(r *proxyRig, sm *qbittorrent.SyncManager) error {
 				return sm.RemoveCategories(r.t.Context(), r.instanceID, []string{"movies"}, quiActor)
@@ -223,12 +258,44 @@ func (r *proxyRig) unregistered() int {
 	return response.Counts.Status["unregistered"]
 }
 
-func (r *proxyRig) watchTrackerHealth() {
+func (r *proxyRig) watchTrackerHealth(hashes ...string) {
 	r.t.Helper()
+	if len(hashes) == 0 {
+		hashes = []string{proxyHashA}
+	}
 	sm := r.handler.syncManager
+	sm.SetUnregisteredSinceStore(models.NewUnregisteredSinceStore(r.db))
 	sm.StartTrackerHealthRefresh(r.instanceID)
 	r.t.Cleanup(func() { sm.StopTrackerHealthRefresh(r.instanceID) })
-	require.Eventually(r.t, func() bool { return r.unregistered() == 1 }, 10*time.Second, 10*time.Millisecond)
+	require.Eventually(r.t, func() bool {
+		if r.unregistered() != len(hashes) {
+			return false
+		}
+		for _, hash := range hashes {
+			if memory, stored := r.since(hash); !memory || !stored {
+				return false
+			}
+		}
+		return true
+	}, 10*time.Second, 10*time.Millisecond)
+}
+
+func (r *proxyRig) since(hash string) (memory, stored bool) {
+	r.t.Helper()
+	if snapshot := r.handler.syncManager.GetTrackerHealthSnapshot(r.instanceID); snapshot != nil {
+		_, memory = snapshot.UnregisteredSince(hash)
+	}
+	rows, err := models.NewUnregisteredSinceStore(r.db).ListUnregisteredSince(r.t.Context(), r.instanceID)
+	require.NoError(r.t, err)
+	_, stored = rows[hash]
+	return memory, stored
+}
+
+func (r *proxyRig) requireSince(hash string, want bool, msg string) {
+	r.t.Helper()
+	memory, stored := r.since(hash)
+	require.Equal(r.t, want, memory, "Unregistered since in memory: %s", msg)
+	require.Equal(r.t, want, stored, "the stored row of Unregistered since: %s", msg)
 }
 
 func (r *proxyRig) fileListRead() {
@@ -271,8 +338,9 @@ func TestAWriteThroughTheProxyLeavesTheStateOfTheSameWriteInQui(t *testing.T) {
 					require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 				}
 
+				r.requireSince(proxyHashA, !kind.deleted && !kind.edited, "a delete and a tracker edit start Unregistered since over")
 				wantUnregistered := 1
-				if kind.deleted {
+				if kind.deleted || kind.edited {
 					wantUnregistered = 0
 				}
 				require.Equal(t, wantUnregistered, r.unregistered(), "the Unregistered count of the sidebar")

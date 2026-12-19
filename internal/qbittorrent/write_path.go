@@ -8,15 +8,18 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/services/trackericons"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type Sent struct {
 	Accepted bool
+	Only     []string
 }
 
 type filesStep uint8
@@ -40,6 +43,7 @@ type afterWrite struct {
 	trackerHealth trackerHealthStep
 	delete        bool
 	preferences   bool
+	trackers      bool
 }
 
 func (k ChangeKind) afterWrite() afterWrite {
@@ -52,6 +56,8 @@ func (k ChangeKind) afterWrite() afterWrite {
 		return afterWrite{files: filesRenameNote}
 	case ChangeSetPreferences:
 		return afterWrite{preferences: true}
+	case ChangeTrackerEdit:
+		return afterWrite{trackerHealth: trackerHealthEdited, trackers: true}
 	case ChangeSetSavePath, ChangeSetDownloadPath, ChangeSetCategory, ChangeAutoTMMOn, ChangeAutoTMMOff,
 		ChangeRenameTorrent, ChangeEditCategory, ChangeRemoveCategories:
 		return afterWrite{}
@@ -60,7 +66,14 @@ func (k ChangeKind) afterWrite() afterWrite {
 }
 
 func (c Change) gated() bool {
-	return c.Kind != ChangeSetPreferences || c.DefaultPaths.set()
+	switch c.Kind {
+	case ChangeTrackerEdit:
+		return false
+	case ChangeSetPreferences:
+		return c.DefaultPaths.set()
+	default:
+		return true
+	}
 }
 
 type writeCall struct {
@@ -123,7 +136,13 @@ func (sm *SyncManager) runWrite(ctx context.Context, instanceID int, change Chan
 		return err
 	}
 
+	if sent.Only != nil {
+		torrents = sm.changeTorrents(ctx, instanceID, change.On(sent.Only), steps)
+	}
 	queued := folders.Queue()
+	if steps.trackers {
+		sm.editTrackers(instanceID, client, change.Trackers, torrents.hashes)
+	}
 	if steps.trackerHealth == trackerHealthEdited {
 		sm.clearTrackerHealthAndRefetch(ctx, instanceID, torrents.hashes)
 	}
@@ -136,6 +155,44 @@ func (sm *SyncManager) runWrite(ctx context.Context, instanceID int, change Chan
 	}
 	sm.followWrite(instanceID, change, actor, client, queued)
 	return nil
+}
+
+func (sm *SyncManager) editTrackers(instanceID int, client *Client, urls TrackerURLs, hashes []string) {
+	if client != nil {
+		client.invalidateTrackerCache(hashes...)
+	}
+	if urls.Old != "" || urls.New != "" {
+		sm.recordTrackerTransition(client, urls.Old, urls.New, hashes)
+		oldDomain, newDomain := sm.ExtractDomainFromURL(urls.Old), sm.ExtractDomainFromURL(urls.New)
+		if knownDomain(newDomain) {
+			trackericons.QueueFetch(newDomain, urls.New)
+		}
+		if oldDomain != newDomain {
+			for _, hash := range hashes {
+				sm.updateTrackerMappingForEdit(instanceID, hash, oldDomain, newDomain)
+			}
+		}
+	}
+	for _, trackerURL := range urls.Added {
+		trackerURL = strings.TrimSpace(trackerURL)
+		if domain := sm.ExtractDomainFromURL(trackerURL); knownDomain(domain) {
+			trackericons.QueueFetch(domain, trackerURL)
+			for _, hash := range hashes {
+				sm.addHashToTrackerMapping(instanceID, hash, domain)
+			}
+		}
+	}
+	for _, trackerURL := range urls.Removed {
+		if domain := sm.ExtractDomainFromURL(strings.TrimSpace(trackerURL)); knownDomain(domain) {
+			for _, hash := range hashes {
+				sm.removeHashFromTrackerMapping(instanceID, hash, domain)
+			}
+		}
+	}
+}
+
+func knownDomain(domain string) bool {
+	return domain != "" && domain != "Unknown"
 }
 
 func (sm *SyncManager) followWrite(instanceID int, change Change, actor Actor, client *Client, queued bool) {
