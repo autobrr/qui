@@ -171,16 +171,14 @@ func (sm *SyncManager) editTrackers(instanceID int, client *Client, urls Tracker
 	if client != nil {
 		client.invalidateTrackerCache(hashes...)
 	}
-	if urls.Old != "" || urls.New != "" {
-		sm.recordTrackerTransition(client, urls.Old, urls.New, hashes)
-		oldDomain, newDomain := sm.ExtractDomainFromURL(urls.Old), sm.ExtractDomainFromURL(urls.New)
-		if knownDomain(newDomain) {
-			trackericons.QueueFetch(newDomain, urls.New)
-		}
-		if oldDomain != newDomain {
-			for _, hash := range hashes {
-				sm.updateTrackerMappingForEdit(instanceID, hash, oldDomain, newDomain)
-			}
+	sm.recordTrackerTransition(client, urls.Old, urls.New, hashes)
+	oldDomain, newDomain := sm.ExtractDomainFromURL(urls.Old), sm.ExtractDomainFromURL(urls.New)
+	if knownDomain(newDomain) {
+		trackericons.QueueFetch(newDomain, urls.New)
+	}
+	if oldDomain != newDomain {
+		for _, hash := range hashes {
+			sm.updateTrackerMappingForEdit(instanceID, hash, oldDomain, newDomain)
 		}
 	}
 	for _, trackerURL := range urls.Added {
