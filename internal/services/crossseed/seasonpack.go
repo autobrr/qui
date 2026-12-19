@@ -1610,33 +1610,3 @@ func checkRunNoThreshold(torrentName string, matchedEpisodes, instanceID int) *m
 	}
 	return run
 }
-
-func (s *Service) recordApplyRun(
-	ctx context.Context,
-	torrentName string,
-	outcome packoutcome.Outcome,
-	message string,
-	instanceID, addedInstanceID, matchedEpisodes, totalEpisodes int,
-	coverage float64,
-	linkMode string,
-) {
-	run := &models.SeasonPackRun{
-		TorrentName:     torrentName,
-		Phase:           "apply",
-		Status:          string(outcome.RunStatus()),
-		Reason:          outcome.Code(),
-		Message:         message,
-		MatchedEpisodes: matchedEpisodes,
-		TotalEpisodes:   totalEpisodes,
-		Coverage:        coverage,
-		LinkMode:        linkMode,
-	}
-
-	if instanceID > 0 {
-		run.InstanceID = &instanceID
-	}
-	if addedInstanceID > 0 {
-		run.AddedInstanceID = &addedInstanceID
-	}
-	saveSeasonPackRun(ctx, s.seasonPackRunStore, run)
-}

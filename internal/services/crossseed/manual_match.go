@@ -22,6 +22,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -192,7 +193,7 @@ func (s *Service) manualPackScope(instance *models.Instance, meta TorrentMetadat
 			scope.assemblyUnavailable = unavailable.Code()
 		}
 		if scope.packEpisodeCount == 0 {
-			scope.assemblyUnavailable = "no_episode_files"
+			scope.assemblyUnavailable = packoutcome.ManualNoEpisodeFiles.Code()
 		}
 	}
 	return scope
