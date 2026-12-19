@@ -134,15 +134,19 @@ func (sm *SyncManager) runWrite(ctx context.Context, instanceID int, change Chan
 	if steps.preferences && client != nil {
 		client.InvalidateAppPreferencesCache()
 	}
+	sm.followWrite(instanceID, change, actor, client, queued)
+	return nil
+}
+
+func (sm *SyncManager) followWrite(instanceID int, change Change, actor Actor, client *Client, queued bool) {
 	switch {
 	case actor.Kind != ActorClientProxy:
 		if client != nil {
 			sm.syncAfterModification(instanceID, client, change.Kind.String())
 		}
 	case queued:
-		sm.HintMainDataRefresh(instanceID, "proxy_folder_cleanup") //nolint:contextcheck // the sync must outlive this request
+		sm.HintMainDataRefresh(instanceID, "proxy_folder_cleanup")
 	}
-	return nil
 }
 
 type writeTorrents struct {
