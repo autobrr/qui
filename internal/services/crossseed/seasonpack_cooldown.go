@@ -144,6 +144,7 @@ func (s *seasonPackCooldowns) record(ctx context.Context, pack seasonPackIdentit
 		if refused := findInstance(pack.eligible, result.instanceID); refused != nil {
 			cooldown.UsableEpisodes = s.candidates.heldUsableEpisodes(ctx, pack.name, []*models.Instance{refused})
 		}
+	case models.SeasonPackCooldownTorrent:
 	}
 	cooldown.FailedAt = time.Now().UTC()
 	if err := s.store.RecordSeasonPackCooldown(ctx, cooldown, cooldown.FailedAt.Add(-seasonPackCooldownWait)); err != nil {
