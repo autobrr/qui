@@ -1829,7 +1829,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 			return scheduled.deletion(ruleID, torrent, scope.tracker(torrent))
 		}
 	}
-	recordDeleted := func(hash string, pending selectedDeletion) {
+	recordDeleted := func(ctx context.Context, hash string, pending selectedDeletion) {
 		activity := deleteActivity(hash, pending, models.ActivityActionDeletedCondition, models.ActivityOutcomeSuccess, "condition matched")
 		summary.recordActivity(activity, 1)
 		if s.activityStore != nil {
@@ -1840,7 +1840,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 	}
 	left := make(map[string]struct{}, len(deletions.byHash))
 	var waitingForLast []string
-	for group := range deletions.deletePasses(left) {
+	for group := range deletions.deletePasses(left, s.stillSharedInInstance(ctx, instanceID, deletions, torrentByHash)) {
 		actor := qbittorrent.Actor{Kind: qbittorrent.ActorAutomation, RuleName: group.rule.name}
 		deleteFiles, modeErr := deleteFilesForMode(group.mode)
 		for _, batch := range limitHashBatch(group.hashes, s.cfg.MaxBatchHashes) {
@@ -1875,6 +1875,9 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 						undeleted.Add(parsed)
 					}
 					if pending, ok := deletions.byHash[hash]; ok {
+						if pending.group != nil {
+							pending.group.kept = true
+						}
 						activity := deleteActivity(hash, pending, models.ActivityActionDeleteFailed, models.ActivityOutcomeFailed, err.Error())
 						summary.recordActivity(activity, 1)
 						if s.activityStore != nil {
@@ -1922,15 +1925,19 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 							waitingForLast = append(waitingForLast, hash)
 							continue
 						}
-						recordDeleted(hash, pending)
+						recordDeleted(ctx, hash, pending)
 					}
 				}
 			}
 		}
 	}
-	deletions.settleGroups(left)
-	for _, hash := range waitingForLast {
-		recordDeleted(hash, deletions.byHash[hash])
+	deletions.settleGroups(instanceID, left)
+	if len(waitingForLast) > 0 {
+		recordCtx, cancelRecord := context.WithTimeout(context.WithoutCancel(ctx), scheduledDoneTimeout)
+		for _, hash := range waitingForLast {
+			recordDeleted(recordCtx, hash, deletions.byHash[hash])
+		}
+		cancelRecord()
 	}
 
 	if len(scheduledDone) > 0 {

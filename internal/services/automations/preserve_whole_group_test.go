@@ -4,7 +4,9 @@
 package automations
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -12,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -20,10 +23,12 @@ const (
 	groupHashB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	groupHashC = "cccccccccccccccccccccccccccccccccccccccc"
 	groupHashD = "dddddddddddddddddddddddddddddddddddddddd"
+	groupHashE = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
 
 	groupName = "Quiet.Coast.2020.1080p.BluRay.x264-GRP"
 	otherName = "Silent.Shore.2021.1080p.BluRay.x264-GRP"
 
+	groupEntry     = `{"name":"Quiet.Coast.2020.1080p.BluRay.x264-GRP","ratio":2,"progress":1,"size":1000,"state":"stoppedUP","save_path":"/data/old","content_path":"/data/old/Quiet.Coast.2020.1080p.BluRay.x264-GRP.mkv","tags":""}`
 	groupFile      = `{"index":0,"name":"Quiet.Coast.2020.1080p.BluRay.x264-GRP.mkv","size":1000,"progress":1,"priority":1}`
 	groupExtraFile = `{"index":1,"name":"Quiet.Coast.2020.1080p.BluRay.x264-GRP.nfo","size":10,"progress":1,"priority":1}`
 )
@@ -52,6 +57,34 @@ func (s *stubQbt) setFiles(hash string, files ...string) {
 	s.files[hash] = "[" + strings.Join(files, ",") + "]"
 }
 
+func withoutStubTorrents(torrents string, hashes []string) string {
+	var byHash map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(torrents), &byHash); err != nil {
+		return torrents
+	}
+	for _, hash := range hashes {
+		delete(byHash, hash)
+	}
+	out, err := json.Marshal(byHash)
+	if err != nil {
+		return torrents
+	}
+	return string(out)
+}
+
+func withStubTorrent(torrents, hash, entry string) string {
+	var byHash map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(torrents), &byHash); err != nil {
+		return torrents
+	}
+	byHash[hash] = json.RawMessage(entry)
+	out, err := json.Marshal(byHash)
+	if err != nil {
+		return torrents
+	}
+	return string(out)
+}
+
 func refuseDeleteOf(hash string) func(string, url.Values) bool {
 	return func(path string, form url.Values) bool {
 		return path == "torrents/delete" && strings.Contains(form.Get("hashes"), hash)
@@ -68,7 +101,7 @@ func deleteFilesKept(t *testing.T, svc *Service, instanceID int) map[string]bool
 	require.NoError(t, err)
 	kept := make(map[string]bool)
 	for _, activity := range activities {
-		if activity.Action != models.ActivityActionDeletedCondition {
+		if activity.Action != models.ActivityActionDeletedCondition && activity.Action != models.ActivityActionDeleteFailed {
 			continue
 		}
 		var details struct {
@@ -90,6 +123,8 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 		}
 	}
 	one := []*models.Automation{preserveRule(1, "del")}
+	global := preserveRule(2, "other")
+	global.Owner = models.GlobalRuleOwner()
 	all := []string{groupHashA, groupHashB, groupHashC}
 
 	tests := []struct {
@@ -117,9 +152,9 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 			wantKept: map[string]bool{groupHashA: true, groupHashC: true},
 		},
 		{
-			name:      "two rules remove the group together",
+			name:      "an instance rule and a Global rule remove the group together",
 			torrents:  group("del", "other", "del"),
-			rules:     []*models.Automation{preserveRule(1, "del"), preserveRule(2, "other")},
+			rules:     []*models.Automation{preserveRule(1, "del"), global},
 			wantGone:  all,
 			wantFiles: []string{groupHashC},
 			wantKept:  map[string]bool{groupHashA: false, groupHashB: false, groupHashC: false},
@@ -144,7 +179,7 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 				stub.refuse = refuseDeleteOf(groupHashA)
 			},
 			wantGone: []string{groupHashB, groupHashC},
-			wantKept: map[string]bool{groupHashB: true, groupHashC: true},
+			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
 		},
 		{
 			name:     "qBittorrent refuses to remove the last torrent",
@@ -154,7 +189,7 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 				stub.refuse = refuseDeleteOf(groupHashC)
 			},
 			wantGone: []string{groupHashA, groupHashB},
-			wantKept: map[string]bool{groupHashA: true, groupHashB: true},
+			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
 		},
 		{
 			name:     "a Hold keeps one of the first torrents",
@@ -175,6 +210,90 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 			setup: func(_ *testing.T, svc *Service, _ *stubQbt) {
 				matcher := svc.crossMatcher.(sharedFilesMatcher)
 				matcher.otherShared = map[string]struct{}{groupHashB: {}}
+				svc.crossMatcher = matcher
+			},
+			wantGone: all,
+			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
+		},
+		{
+			name:     "a cross-seed arrives while the run removes the group",
+			torrents: group("del", "del", "del"),
+			rules:    one,
+			setup: func(_ *testing.T, _ *Service, stub *stubQbt) {
+				stub.afterWrite = func(string, url.Values) {
+					stub.torrents = withStubTorrent(stub.torrents, groupHashE, groupEntry)
+				}
+			},
+			wantGone: all,
+			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
+		},
+		{
+			name:     "a torrent with no subfolder arrives in the save path while the run removes the group",
+			torrents: group("del", "del", "del"),
+			rules:    one,
+			setup: func(_ *testing.T, _ *Service, stub *stubQbt) {
+				stub.afterWrite = func(string, url.Values) {
+					stub.torrents = withStubTorrent(stub.torrents, groupHashE, strings.ReplaceAll(groupEntry, "/"+groupName+".mkv", ""))
+				}
+			},
+			wantGone: all,
+			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
+		},
+		{
+			name:     "a torrent arrives inside the path of the group while the run removes the group",
+			torrents: group("del", "del", "del"),
+			rules:    one,
+			setup: func(_ *testing.T, _ *Service, stub *stubQbt) {
+				stub.afterWrite = func(string, url.Values) {
+					stub.torrents = withStubTorrent(stub.torrents, groupHashE, strings.ReplaceAll(groupEntry, groupName+".mkv", groupName+".mkv/Extras"))
+				}
+			},
+			wantGone: all,
+			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
+		},
+		{
+			name:     "a torrent of another release arrives while the run removes the group",
+			torrents: group("del", "del", "del"),
+			rules:    one,
+			setup: func(_ *testing.T, _ *Service, stub *stubQbt) {
+				stub.afterWrite = func(string, url.Values) {
+					stub.torrents = withStubTorrent(stub.torrents, groupHashE, strings.ReplaceAll(groupEntry, groupName, otherName+".REPACK"))
+				}
+			},
+			wantGone:  all,
+			wantFiles: []string{groupHashC},
+			wantKept:  map[string]bool{groupHashA: false, groupHashB: false, groupHashC: false},
+		},
+		{
+			name:     "qBittorrent accepts the removal of one of the first torrents and keeps the torrent",
+			torrents: group("del", "del", "del"),
+			rules:    one,
+			setup: func(_ *testing.T, _ *Service, stub *stubQbt) {
+				stub.afterWrite = func(string, url.Values) {
+					stub.torrents = withStubTorrent(stub.torrents, groupHashA, groupEntry)
+				}
+			},
+			wantGone: all,
+			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
+		},
+		{
+			name:     "qui cannot read the instance again before it removes the files",
+			torrents: group("del", "del", "del"),
+			rules:    one,
+			setup: func(_ *testing.T, _ *Service, stub *stubQbt) {
+				stub.afterWrite = func(string, url.Values) { stub.maindata = "{" }
+			},
+			wantGone: all,
+			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
+		},
+		{
+			name:     "a local instance is offline",
+			torrents: group("del", "del", "del"),
+			rules:    one,
+			setup: func(_ *testing.T, svc *Service, _ *stubQbt) {
+				matcher := svc.crossMatcher.(sharedFilesMatcher)
+				matcher.offline = []string{"second"}
+				matcher.otherUnknown = map[string]struct{}{groupHashB: {}}
 				svc.crossMatcher = matcher
 			},
 			wantGone: all,
@@ -271,4 +390,48 @@ func TestApplyRules_AGroupThatAFreeSpaceRuleHelpsRemoveStartsTheCooldown(t *test
 			require.Equal(t, tt.wantCooldown, cooling)
 		})
 	}
+}
+
+func TestApplyRules_TheWarningOfGroupsThatKeepTheirFilesDoesNotGrowWithTheGroups(t *testing.T) {
+	run := func(groups int) logbudget.Lines {
+		torrents := make([]stubTorrent, 0, 2*groups)
+		for i := range groups {
+			name := fmt.Sprintf("Quiet.Coast.S01E%02d.1080p.WEB-DL-GRP", i+1)
+			torrents = append(torrents,
+				stubTorrent{fmt.Sprintf("%040x", 0xa000+i), name, "del", ""},
+				stubTorrent{fmt.Sprintf("%040x", 0xb000+i), name, "del", ""},
+			)
+		}
+		svc, instanceID, stub := newWriteStubService(t, torrents)
+		stub.refuse = func(path string, _ url.Values) bool { return path == "torrents/delete" }
+
+		return logbudget.CountWhere(t, func(text string) bool { return strings.Contains(text, "a torrent that shares them stayed") }, func() {
+			_, err := svc.applyRulesForInstance(t.Context(), instanceID, true, []*models.Automation{preserveRule(1, "del")}, false)
+			require.NoError(t, err)
+		})
+	}
+	small, large := run(2), run(30)
+	require.NotEmpty(t, small)
+	logbudget.AssertFlat(t, small, large)
+}
+
+func TestApplyRules_TheFirstTorrentsOfAGroupGetTheirActivityEntriesWhenTheRunIsCancelled(t *testing.T) {
+	svc, instanceID, stub := newWriteStubService(t, []stubTorrent{
+		{groupHashA, groupName, "del", ""},
+		{groupHashB, groupName, "del", ""},
+		{groupHashC, groupName, "del", ""},
+	})
+	stub.setFiles(groupHashC, groupFile, groupExtraFile)
+	ctx, cancel := context.WithCancel(t.Context())
+	stub.afterWrite = func(_ string, form url.Values) {
+		if form.Get("deleteFiles") == "true" {
+			cancel()
+		}
+	}
+
+	_, _ = svc.applyRulesForInstance(ctx, instanceID, true, []*models.Automation{preserveRule(1, "del")}, false)
+
+	kept := deleteFilesKept(t, svc, instanceID)
+	require.Contains(t, kept, groupHashA)
+	require.Contains(t, kept, groupHashB)
 }

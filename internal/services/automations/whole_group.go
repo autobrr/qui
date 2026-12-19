@@ -5,14 +5,21 @@ package automations
 
 import (
 	"cmp"
+	"context"
 	"iter"
 	"slices"
+	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
-const logMsgRemoveWholeGroup = "automations: removing torrent with files (the run removes every torrent that shares them)"
+const (
+	logMsgRemoveWholeGroup = "automations: removing torrent with files (the run removes every torrent that shares them)"
+	maxStayedHashesLogged  = 20
+)
 
 type wholeGroup struct {
 	members []string
@@ -83,14 +90,14 @@ func largestTorrent(hashes []string, filesByHash map[string]qbt.TorrentFiles) st
 	return largest
 }
 
-func (d *deletionSelection) deletePasses(left map[string]struct{}) iter.Seq[ruleDeletes] {
+func (d *deletionSelection) deletePasses(left map[string]struct{}, stillShared func(selectedDeletion) bool) iter.Seq[ruleDeletes] {
 	return func(yield func(ruleDeletes) bool) {
 		for _, deletes := range d.groupDeletes(beforeLastTorrents) {
 			if !yield(deletes) {
 				return
 			}
 		}
-		for _, deletes := range d.groupDeletes(d.lastTorrents(left)) {
+		for _, deletes := range d.groupDeletes(d.lastTorrents(left, stillShared)) {
 			if !yield(deletes) {
 				return
 			}
@@ -102,7 +109,7 @@ func beforeLastTorrents(pending selectedDeletion) (mode string, send bool) {
 	return pending.batchMode, !pending.isLastOfGroup()
 }
 
-func (d *deletionSelection) lastTorrents(left map[string]struct{}) func(selectedDeletion) (string, bool) {
+func (d *deletionSelection) lastTorrents(left map[string]struct{}, stillShared func(selectedDeletion) bool) func(selectedDeletion) (string, bool) {
 	return func(pending selectedDeletion) (mode string, send bool) {
 		if !pending.isLastOfGroup() {
 			return "", false
@@ -110,23 +117,101 @@ func (d *deletionSelection) lastTorrents(left map[string]struct{}) func(selected
 		for _, member := range pending.group.members {
 			if _, gone := left[member]; !gone && member != pending.hash {
 				pending.group.kept = true
-				log.Warn().Str("hash", pending.hash).Str("stayed", member).Str("ruleName", pending.rule.name).
-					Msg("automations: keeping the files of a group, a torrent that shares them stayed")
 				return DeleteModeKeepFiles, true
 			}
+		}
+		if stillShared(pending) {
+			pending.group.kept = true
+			return DeleteModeKeepFiles, true
 		}
 		return DeleteModeWithFiles, true
 	}
 }
 
-func (d *deletionSelection) settleGroups(left map[string]struct{}) {
-	for _, pending := range d.byHash {
-		if pending.group == nil {
+func (s *Service) stillSharedInInstance(ctx context.Context, instanceID int, deletions *deletionSelection, atRunStart map[string]*qbt.Torrent) func(selectedDeletion) bool {
+	var (
+		read    bool
+		failed  bool
+		present map[string]struct{}
+		arrived []string
+	)
+	return func(last selectedDeletion) bool {
+		if !read {
+			read = true
+			current, err := s.syncManager.GetTorrentRefsFresh(ctx, instanceID, qbittorrent.TorrentRefFilter{WithHelperTorrents: true})
+			if err != nil {
+				failed = true
+				log.Warn().Err(err).Int("instanceID", instanceID).Msg("automations: could not read the instance again, keeping the files of the groups that the run removes whole")
+			}
+			present = make(map[string]struct{})
+			for _, torrent := range current {
+				if deletions.byHash[torrent.Hash].group != nil {
+					present[torrent.Hash] = struct{}{}
+				}
+				if _, known := atRunStart[torrent.Hash]; !known {
+					arrived = append(arrived, sharedPathKey(torrent))
+				}
+			}
+		}
+		if failed {
+			return true
+		}
+		for _, member := range last.group.members {
+			if _, stays := present[member]; stays && member != last.hash {
+				return true
+			}
+		}
+		path := sharedPathKey(atRunStart[last.hash])
+		return slices.ContainsFunc(arrived, func(other string) bool { return pathsNest(path, other) })
+	}
+}
+
+func sharedPathKey(torrent *qbt.Torrent) string {
+	if torrent == nil {
+		return ""
+	}
+	path := torrent.ContentPath
+	if path == "" {
+		path = torrent.SavePath
+	}
+	return strings.TrimSuffix(normalizePath(path), "/")
+}
+
+func pathsNest(a, b string) bool {
+	if a == "" || b == "" {
+		return true
+	}
+	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
+}
+
+func (d *deletionSelection) settleGroups(instanceID int, left map[string]struct{}) {
+	var stayed []string
+	settled := make(map[*wholeGroup]struct{})
+	keptGroups := 0
+	for _, hash := range d.order {
+		group := d.byHash[hash].group
+		if group == nil {
 			continue
 		}
-		if _, gone := left[pending.group.last]; !gone {
-			pending.group.kept = true
+		if _, done := settled[group]; done {
+			continue
 		}
+		settled[group] = struct{}{}
+		before := len(stayed)
+		for _, member := range group.members {
+			if _, gone := left[member]; !gone {
+				stayed = append(stayed, member)
+			}
+		}
+		if len(stayed) > before {
+			group.kept = true
+			keptGroups++
+		}
+	}
+	if keptGroups > 0 {
+		log.Warn().Int("instanceID", instanceID).Int("groups", keptGroups).Int("stayedCount", len(stayed)).
+			Strs("stayed", stayed[:min(len(stayed), maxStayedHashesLogged)]).
+			Msg("automations: kept the files of groups that the run did not remove whole, a torrent that shares them stayed")
 	}
 }
 

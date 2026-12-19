@@ -7,7 +7,7 @@ date: 2026-12-19
 
 In the Delete mode that preserves cross-seeds, each Delete trigger kept its files when another torrent shared them, also when the same run removed that other torrent. A group that one run removed whole left its files on disk with no torrent (discussion #3873, issue #5479). The Deletion selection now marks a group whose torrents are all Delete triggers of preserve rules in one run, and the files of that group go.
 
-The live run removes the other torrents of the group without files first. It removes the last torrent with files only when every other torrent of the group left qBittorrent in that run. In every other case it removes the last torrent without files. The last torrent is the one with the most file bytes, so a season pack takes the files of its episode torrents with it.
+The live run removes the other torrents of the group without files first. It removes the last torrent with files only when every other torrent of the group left qBittorrent in that run. Before that removal it reads the torrent list of the instance again. It keeps the files when a torrent of the group is still there, when a torrent that arrived during the run has a content path that equals, holds, or lies inside the content path of the last torrent, or when the read fails. In every other case it removes the last torrent without files. The last torrent is the one with the most file bytes, so a season pack takes the files of its episode torrents with it.
 
 A FREE_SPACE rule counts the files of the last torrent one time in its Projected freed bytes, at the claim that completes the group. A file that only another torrent of the group has stays on disk, so the rule does not count it.
 
@@ -21,6 +21,8 @@ A FREE_SPACE rule counts the files of the last torrent one time in its Projected
 ## Consequences
 
 - A failed or skipped removal gives the earlier result: the files stay, and the torrent that stayed keeps its data.
+- A run that removes the files of a whole group sends one more torrent list request to qBittorrent.
+- A cross-seed that arrives after that second read and before qBittorrent removes the files still loses its data. The same gap exists for every delete with files.
 - A file that only one torrent of the group has stays on disk when that torrent is not the last one.
 - A group that a preserve rule and another kind of delete remove together keeps its files: a keep-files rule or a Scheduled delete decides the files of its own torrent.
 - The preview of one rule counts nothing for a group that two rules remove together, because it passes only the rule that the user edits.
