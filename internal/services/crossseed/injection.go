@@ -176,15 +176,22 @@ func (s *injection) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedReq
 		return
 	}
 	pack := s.seasonPackIdentity(torrentName, torrentHash, s.linkEligibleInstances(ctx, req.TargetInstanceIDs))
-	if req.waitsOutSeasonPackCooldown && s.cooldowns.skip(ctx, pack, response) {
-		return
+	instanceIDs := req.TargetInstanceIDs
+	if req.waitsOutSeasonPackCooldown {
+		addTo, skipped := s.cooldowns.skip(ctx, pack, response)
+		if skipped {
+			return
+		}
+		if addTo != nil {
+			instanceIDs = addTo
+		}
 	}
 
 	response.seasonPackTried = true
 	resp, err := s.seasonPackAdd.applySeasonPack(ctx, seasonPackRequest{
 		name:        torrentName,
 		torrentData: req.TorrentData,
-		instanceIDs: req.TargetInstanceIDs,
+		instanceIDs: instanceIDs,
 		indexer:     req.IndexerName,
 		autonomous:  true,
 	})

@@ -37,6 +37,7 @@ type seasonPackHold struct {
 	scope   models.SeasonPackCooldownScope
 	forGood bool
 	until   time.Time
+	addTo   []int
 }
 
 func (s *sourceReader) seasonPackIdentity(name string, hash infohash.Hash, eligible []*models.Instance) seasonPackIdentity {
@@ -77,9 +78,10 @@ func (s *seasonPackCooldowns) wait(ctx context.Context, pack seasonPackIdentity)
 	} else if cooldown, found := s.get(ctx, models.SeasonPackCooldownRelease, pack.release); found &&
 		now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait)) && s.candidates.heldUsableEpisodes(ctx, pack.name, pack.eligible) <= cooldown.UsableEpisodes {
 		hold, waits = seasonPackHold{scope: cooldown.Scope, until: cooldown.FailedAt.Add(seasonPackCooldownWait)}, true
-	} else if cooldown, found := s.skipRecheckHold(ctx, pack, now); found &&
-		s.skipRecheckOn(ctx) && s.candidates.heldUsableEpisodes(ctx, pack.name, pack.eligible) <= cooldown.UsableEpisodes {
-		hold, waits = seasonPackHold{scope: cooldown.Scope, until: cooldown.FailedAt.Add(seasonPackCooldownWait)}, true
+	} else if free, until, held := s.skipRecheckHolds(ctx, pack, now); held && len(free) == 0 {
+		hold, waits = seasonPackHold{scope: models.SeasonPackCooldownSkipRecheck, until: until}, true
+	} else if held {
+		hold.addTo = free
 	}
 	if waits {
 		event := log.Trace().Str("torrentName", pack.name).Str("scope", string(hold.scope))
@@ -92,15 +94,18 @@ func (s *seasonPackCooldowns) wait(ctx context.Context, pack seasonPackIdentity)
 	return hold, waits
 }
 
-func (s *seasonPackCooldowns) skipRecheckHold(ctx context.Context, pack seasonPackIdentity, now time.Time) (models.SeasonPackCooldown, bool) {
-	hold, held := models.SeasonPackCooldown{}, false
+func (s *seasonPackCooldowns) skipRecheckHolds(ctx context.Context, pack seasonPackIdentity, now time.Time) (free []int, until time.Time, held bool) {
 	for _, instance := range pack.eligible {
 		cooldown, found := s.get(ctx, models.SeasonPackCooldownSkipRecheck, skipRecheckHoldKey(instance.ID, pack.release))
-		if found && now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait)) && (!held || cooldown.UsableEpisodes > hold.UsableEpisodes) {
-			hold, held = cooldown, true
+		ends := cooldown.FailedAt.Add(seasonPackCooldownWait)
+		if found && now.Before(ends) && s.skipRecheckOn(ctx) &&
+			s.candidates.heldUsableEpisodes(ctx, pack.name, []*models.Instance{instance}) <= cooldown.UsableEpisodes {
+			held, until = true, ends
+			continue
 		}
+		free = append(free, instance.ID)
 	}
-	return hold, held
+	return free, until, held
 }
 
 func (s *seasonPackCooldowns) skipRecheckOn(ctx context.Context) bool {
@@ -132,8 +137,13 @@ func (s *seasonPackCooldowns) record(ctx context.Context, pack seasonPackIdentit
 	if !starts || s.store == nil {
 		return
 	}
-	if cooldown.Scope != models.SeasonPackCooldownTorrent {
+	switch cooldown.Scope {
+	case models.SeasonPackCooldownRelease:
 		cooldown.UsableEpisodes = s.candidates.heldUsableEpisodes(ctx, pack.name, pack.eligible)
+	case models.SeasonPackCooldownSkipRecheck:
+		if refused := findInstance(pack.eligible, result.instanceID); refused != nil {
+			cooldown.UsableEpisodes = s.candidates.heldUsableEpisodes(ctx, pack.name, []*models.Instance{refused})
+		}
 	}
 	cooldown.FailedAt = time.Now().UTC()
 	if err := s.store.RecordSeasonPackCooldown(ctx, cooldown, cooldown.FailedAt.Add(-seasonPackCooldownWait)); err != nil {
@@ -189,12 +199,12 @@ func seasonPackHeldForGood(result *seasonPackApplyResult) bool {
 	return result != nil && result.outcome.Cooldown() == packoutcome.TorrentHeldForGood
 }
 
-func (s *seasonPackCooldowns) skip(ctx context.Context, pack seasonPackIdentity, response *CrossSeedResponse) bool {
+func (s *seasonPackCooldowns) skip(ctx context.Context, pack seasonPackIdentity, response *CrossSeedResponse) (addTo []int, skipped bool) {
 	if s.blockedEverywhere(ctx, pack.eligible, pack.hash) {
 		log.Trace().Str("torrentName", pack.name).Msg("season pack: skipped, on the cross-seed blocklist of every instance")
 		response.seasonPackSkip = "Season pack " + pack.name + " is on the cross-seed blocklist of every instance"
 		response.seasonPackSkipReason = runresult.Blocked
-		return true
+		return nil, true
 	}
 	hold, waits := s.wait(ctx, pack)
 	if waits {
@@ -202,7 +212,7 @@ func (s *seasonPackCooldowns) skip(ctx context.Context, pack seasonPackIdentity,
 		response.seasonPackSkipReason = runresult.SeasonPackCooldown
 	}
 	response.seasonPackHeldForGood = hold.forGood
-	return waits
+	return hold.addTo, waits
 }
 
 func (s *seasonPackCooldowns) blockedEverywhere(ctx context.Context, eligible []*models.Instance, hash infohash.Hash) bool {

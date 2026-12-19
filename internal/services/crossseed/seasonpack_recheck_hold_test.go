@@ -4,11 +4,14 @@
 package crossseed
 
 import (
+	"context"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 )
 
@@ -37,27 +40,22 @@ func TestASkipRecheckRefusalHoldsThePackOnTheInstanceThatRefused(t *testing.T) {
 			require.Equal(t, 2, r.tries())
 		}},
 		{name: "a Library Scan of another instance asks the season pack add", outcome: packoutcome.NeedsRecheck, then: func(t *testing.T, r *cooldownRig, pack []byte) {
-			other := cloneFakeInstance(r.instance)
-			other.ID, other.Name = 2, "second"
-			r.svc.instanceStore.(*fakeInstanceStore).instances[other.ID] = other
-			held := r.holdOn(other, "Harbor.Lights.S02E05.1080p.WEB.DDP5.1.H264-LUMA")
-			r.sourceSearchOn(t, triggerSeededSearch, other.ID, held[0], cooldownPack, pack)
+			held := r.holdOn(r.addInstance(2), "Harbor.Lights.S02E05.1080p.WEB.DDP5.1.H264-LUMA")
+			r.sourceSearchOn(t, triggerSeededSearch, 2, held[0], cooldownPack, pack)
 			require.Equal(t, 2, r.tries(), "a refusal on the first instance does not hold the pack on the second")
 		}},
-		{name: "a later refusal on another instance keeps the pack waiting", outcome: packoutcome.NeedsRecheck, then: func(t *testing.T, r *cooldownRig, pack []byte) {
-			other := cloneFakeInstance(r.instance)
-			other.ID, other.Name = 2, "second"
-			r.svc.instanceStore.(*fakeInstanceStore).instances[other.ID] = other
-			r.settings.TargetInstanceIDs = append(r.settings.TargetInstanceIDs, other.ID)
-			r.holdOn(other, "Harbor.Lights.S02E06.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E07.1080p.WEB.DDP5.1.H264-LUMA")
-			r.mu.Lock()
-			r.outcome = seasonPackApplyResult{outcome: packoutcome.NeedsRecheck, instanceID: other.ID}
-			r.mu.Unlock()
+		{name: "an RSS run adds to the instance that did not refuse, and waits once both refused", outcome: packoutcome.NeedsRecheck, then: func(t *testing.T, r *cooldownRig, pack []byte) {
+			r.holdOn(r.addInstance(2), "Harbor.Lights.S02E06.1080p.WEB.DDP5.1.H264-LUMA")
+			r.settings.TargetInstanceIDs = []int{r.instance.ID, 2}
+			r.add.script = func(_ context.Context, req seasonPackRequest) (*seasonPackApplyResult, error) {
+				return &seasonPackApplyResult{outcome: packoutcome.NeedsRecheck, instanceID: req.instanceIDs[len(req.instanceIDs)-1]}, nil
+			}
 			r.rss(t, cooldownPack, pack, "")
-			require.Equal(t, 2, r.tries(), "the second instance holds more episodes than the first refusal counted")
+			require.Equal(t, 2, r.tries(), "the second instance has no hold")
+			require.Equal(t, []int{2}, r.add.Requests()[1].instanceIDs, "the held instance is left out of the add")
 
 			requireWaitedOut(t, r.rss(t, cooldownPack, pack, ""), cooldownPack)
-			require.Equal(t, 2, r.tries(), "the hold with the most episodes counts")
+			require.Equal(t, 2, r.tries(), "every instance that the run adds to is held")
 		}},
 	}
 	for _, tt := range tests {
@@ -79,4 +77,31 @@ func TestASkipRecheckRefusalHoldsThePackOnTheInstanceThatRefused(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestASkipRecheckHoldEndsWhenTheRefusingInstanceHoldsMoreEpisodes(t *testing.T) {
+	t.Parallel()
+	r := newCooldownRig(t)
+	r.settings.SkipRecheck = true
+	r.holdOn(r.addInstance(2),
+		"Harbor.Lights.S02E05.1080p.WEB.DDP5.1.H264-LUMA",
+		"Harbor.Lights.S02E06.1080p.WEB.DDP5.1.H264-LUMA",
+		"Harbor.Lights.S02E07.1080p.WEB.DDP5.1.H264-LUMA")
+	r.settings.TargetInstanceIDs = []int{r.instance.ID, 2}
+	r.failWith(seasonPackApplyResult{outcome: packoutcome.NeedsRecheck})
+	pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+
+	r.rss(t, cooldownPack, pack, "")
+	require.Equal(t, 1, r.tries(), "the first instance refuses while the second holds more episodes")
+
+	r.hold("Harbor.Lights.S02E04.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E05.1080p.WEB.DDP5.1.H264-LUMA")
+	r.sourceSearch(t, triggerSeededSearch, cooldownPack, pack)
+	require.Equal(t, 2, r.tries(), "new episodes on the refusing instance end its hold")
+}
+
+func (r *cooldownRig) addInstance(id int) *models.Instance {
+	instance := cloneFakeInstance(r.instance)
+	instance.ID, instance.Name = id, fmt.Sprintf("instance-%d", id)
+	r.svc.instanceStore.(*fakeInstanceStore).instances[id] = instance
+	return instance
 }
