@@ -138,7 +138,7 @@ func (h *Handler) writeChange(w http.ResponseWriter, r *http.Request, body []byt
 		rec := &statusRecorder{ResponseWriter: w}
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		h.proxy.ServeHTTP(rec, r)
-		return qbittorrent.Sent{Accepted: rec.status == http.StatusOK}, nil
+		return qbittorrent.Sent{Accepted: rec.status == http.StatusOK || rec.status == http.StatusNoContent}, nil
 	})
 	if err == nil || sent {
 		return

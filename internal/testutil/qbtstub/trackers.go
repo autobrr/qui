@@ -43,6 +43,7 @@ func (s *Server) addTrackers(w http.ResponseWriter, param func(string) string) {
 			}
 		}
 	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) editTracker(w http.ResponseWriter, param func(string) string) {
@@ -62,6 +63,7 @@ func (s *Server) editTracker(w http.ResponseWriter, param func(string) string) {
 	}
 	t.Trackers = slices.Clone(t.Trackers)
 	t.Trackers[i] = qbt.TorrentTracker{Url: replacement, Status: qbt.TrackerStatusNotContacted}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) removeTrackers(w http.ResponseWriter, param func(string) string) {
@@ -81,5 +83,7 @@ func (s *Server) removeTrackers(w http.ResponseWriter, param func(string) string
 	}
 	if !removed {
 		w.WriteHeader(http.StatusConflict)
+		return
 	}
+	w.WriteHeader(http.StatusNoContent)
 }

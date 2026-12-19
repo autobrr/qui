@@ -60,7 +60,7 @@ func TestAProxiedTrackerEditThatQBittorrentRefusesKeepsUnregisteredSince(t *test
 		url.Values{"hash": {proxyHashA}, "origUrl": {unregisteredURL}, "newUrl": {replacementURL}}.Encode())
 
 	require.Equal(t, http.StatusConflict, refused.Code, "qBittorrent finds no such tracker on the torrent")
-	require.Equal(t, http.StatusOK, accepted.Code)
+	require.Equal(t, http.StatusNoContent, accepted.Code, "qBittorrent 5 accepts a tracker write with 204")
 	r.requireSince(proxyHashB, true, "a refused tracker edit keeps the time")
 	r.requireSince(proxyHashA, false, "an accepted tracker edit removes the time")
 	require.Equal(t, edits+2, sm.Edits(r.instanceID), "each sent tracker edit moves the edit count, whatever the outcome")
@@ -77,14 +77,14 @@ func TestAProxiedTrackerEditThroughGETPassesWithNoStep(t *testing.T) {
 
 	get := send(http.MethodGet, "torrents/addTrackers?"+form, "")
 
-	require.Equal(t, http.StatusOK, get.Code, get.Body.String())
+	require.Equal(t, http.StatusNoContent, get.Code, get.Body.String())
 	require.Equal(t, 1, r.stub.Calls("torrents/addTrackers"), "a GET reaches qBittorrent as before")
 	r.requireSince(proxyHashA, true, "qui reads no tracker edit from a GET")
 	require.Equal(t, edits, sm.Edits(r.instanceID))
 
 	post := send(http.MethodPost, "torrents/addTrackers", form)
 
-	require.Equal(t, http.StatusOK, post.Code, post.Body.String())
+	require.Equal(t, http.StatusNoContent, post.Code, post.Body.String())
 	require.Equal(t, 2, r.stub.Calls("torrents/addTrackers"))
 	r.requireSince(proxyHashA, false, "the same edit through POST removes the time")
 	require.Equal(t, edits+1, sm.Edits(r.instanceID))
@@ -111,7 +111,7 @@ func TestAProxiedTrackerEditOfEachTorrentRemovesEachUnregisteredSince(t *testing
 
 			rec := r.post(tc.handle(r.handler), tc.route, tc.body)
 
-			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+			require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
 			r.requireSince(proxyHashA, false, name)
 			r.requireSince(proxyHashB, false, name)
 			require.Zero(t, r.unregistered())

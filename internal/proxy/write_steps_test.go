@@ -335,7 +335,7 @@ func TestAWriteThroughTheProxyLeavesTheStateOfTheSameWriteInQui(t *testing.T) {
 						contentType, body = multipartOf(t, body)
 					}
 					rec := r.postAs(kind.handle(r.handler), kind.route, contentType, body)
-					require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+					require.Contains(t, []int{http.StatusOK, http.StatusNoContent}, rec.Code, rec.Body.String())
 				}
 
 				r.requireSince(proxyHashA, !kind.deleted && !kind.edited, "a delete and a tracker edit start Unregistered since over")
