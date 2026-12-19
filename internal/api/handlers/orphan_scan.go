@@ -66,7 +66,7 @@ type OrphanScanSettingsPayload struct {
 	PreviewSort         *models.OrphanScanPreviewSort `json:"previewSort" api:"enum"`
 	MaxFilesPerRun      *int                          `json:"maxFilesPerRun" minimum:"1"`
 	AutoCleanupEnabled  *bool                         `json:"autoCleanupEnabled" desc:"Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first."`
-	AutoCleanupMaxFiles *int                          `json:"autoCleanupMaxFiles" minimum:"1" desc:"Max Files Threshold. Safety limit: if a scan finds more files than this threshold, it will skip auto-cleanup and require manual review. Directories do not count toward it."`
+	AutoCleanupMaxFiles *int                          `json:"autoCleanupMaxFiles" minimum:"1" desc:"Max Files Threshold. Safety limit: if a scheduled scan keeps more orphan entries in its preview than this threshold, it will skip auto-cleanup and require manual review. qui counts the entries after Max Items cuts the preview. Abandoned directories do not count toward it."`
 	ScanDefaultSavePath *bool                         `json:"scanDefaultSavePath"`
 	ScanCategoryPaths   *bool                         `json:"scanCategoryPaths" desc:"Cleared when scanDefaultSavePath is false"`
 	DeleteAbandonedDirs *bool                         `json:"deleteAbandonedDirs"`
