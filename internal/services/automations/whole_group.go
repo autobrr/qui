@@ -149,8 +149,11 @@ func (s *Service) stillSharedInInstance(ctx context.Context, instanceID int, del
 					present[torrent.Hash] = struct{}{}
 				}
 				start, known := atRunStart[torrent.Hash]
-				if !known || start.ContentPath != torrent.ContentPath || start.SavePath != torrent.SavePath {
+				switch {
+				case !known:
 					arrived = append(arrived, sharedPathKey(torrent))
+				case start.ContentPath != torrent.ContentPath || start.SavePath != torrent.SavePath:
+					arrived = append(arrived, sharedPathKey(torrent), movedPathKey(start, torrent))
 				}
 			}
 		}
@@ -175,6 +178,20 @@ func sharedPathKey(torrent *qbt.Torrent) string {
 	if path == "" {
 		path = torrent.SavePath
 	}
+	return pathKey(path)
+}
+
+func movedPathKey(start, current *qbt.Torrent) string {
+	from := pathKey(start.SavePath)
+	to := pathKey(current.SavePath)
+	content := pathKey(start.ContentPath)
+	if !strings.HasPrefix(content, from+"/") {
+		return to
+	}
+	return to + content[len(from):]
+}
+
+func pathKey(path string) string {
 	return strings.TrimSuffix(normalizePath(path), "/")
 }
 
