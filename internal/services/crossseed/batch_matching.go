@@ -15,7 +15,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/rls"
 	"github.com/rs/zerolog/log"
@@ -289,6 +288,9 @@ func (b *batchFiles) get(ctx context.Context, instanceID int, hash, savePath str
 
 func (b *batchFiles) getByKey(ctx context.Context, key string, instanceID int, hash, savePath string) (*batchFileData, bool) {
 	if data, ok := b.byKey[key]; ok {
+		if savePath != "" && data.data.paths == nil && data.unread == nil {
+			data.data = newSameDataFiles(savePath, data.files, normalizerForService(b.svc), b.allPaths)
+		}
 		return data, data.unread == nil
 	}
 	files, ok := b.fetched[key]
@@ -325,6 +327,14 @@ func (s *Service) selectAllCandidates(ctx context.Context, torrents []qbittorren
 	return picks
 }
 
+func (b *batchFiles) storeBatch(instanceID int, filesByHash map[string]qbt.TorrentFiles) {
+	for hash, files := range filesByHash {
+		key := cacheKeyForTorrentFiles(instanceID, hash)
+		b.fetched[key] = files
+		b.svc.torrentFilesCache.Delete(key)
+	}
+}
+
 func (b *batchFiles) prefetch(ctx context.Context, sourceInstanceID int, sources []qbittorrent.CrossInstanceTorrentView, pathGroups [][]int, picksBySource ...[][]*candidatePick) {
 	need := make(map[int]map[string]struct{})
 	add := func(instanceID int, hash string) {
@@ -358,11 +368,7 @@ func (b *batchFiles) prefetch(ctx context.Context, sourceInstanceID int, sources
 		if err != nil {
 			log.Debug().Err(err).Int("instanceID", instanceID).Msg("crossseed: some cross-match file lists could not be read")
 		}
-		for hash, files := range filesByHash {
-			key := cacheKeyForTorrentFiles(instanceID, hash)
-			b.fetched[key] = files
-			b.svc.torrentFilesCache.Set(key, cloneTorrentFiles(files), ttlcache.DefaultTTL)
-		}
+		b.storeBatch(instanceID, filesByHash)
 	}
 }
 
@@ -747,6 +753,7 @@ func (b *batchFiles) linkContext(ctx context.Context, source *qbt.Torrent, sourc
 	matchCtx, ok := b.links[key]
 	if !ok {
 		matchCtx = &localMatchContext{
+			batchFiles:            b.fetched,
 			ctx:                   ctx,
 			svc:                   b.svc,
 			sourceInstanceID:      sourceInstanceID,
@@ -984,8 +991,14 @@ func (s *Service) classifyCandidates(
 	if len(picks) == 0 || source.ContentPath == "" {
 		return result
 	}
+	matchPath := func(savePath string) string {
+		if sameInstance {
+			return savePath
+		}
+		return ""
+	}
 	sourceOf := sync.OnceValues(func() (batchFileData, error) {
-		data, ok := files.get(ctx, sourceInstanceID, source.Hash, source.SavePath)
+		data, ok := files.get(ctx, sourceInstanceID, source.Hash, matchPath(source.SavePath))
 		if !ok {
 			return data, fmt.Errorf("read the file list of torrent %s", source.Hash)
 		}
@@ -1006,7 +1019,7 @@ func (s *Service) classifyCandidates(
 			var candidateData batchFileData
 			ok := err == nil
 			if ok {
-				candidateData, ok = files.get(ctx, c.instanceID, c.hash, c.savePath)
+				candidateData, ok = files.get(ctx, c.instanceID, c.hash, matchPath(c.savePath))
 			}
 			if !ok {
 				result.unread = true

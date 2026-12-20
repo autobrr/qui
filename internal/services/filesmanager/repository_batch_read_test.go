@@ -48,17 +48,17 @@ func testBatchReadsMatchViews(t *testing.T, open testDBOpener) {
 		var files []CachedFile
 		var infos []SyncInfo
 		for instanceID := 1; instanceID <= 2; instanceID++ {
-			for _, hash := range []string{testHash("aaa111"), testHash("bbb222"), testHash("ccc333")} {
-				for idx := range 3 {
+			for hash, count := range map[string]int{testHash("aaa111"): 3, testHash("bbb222"): 41, testHash("ccc333"): 22} {
+				for idx := range count {
 					f := baseFile()
 					f.InstanceID = instanceID
 					f.TorrentHash = hash
-					f.FileIndex = 2 - idx
+					f.FileIndex = count - 1 - idx
 					f.Name = fmt.Sprintf("%s/%d/file%d.mkv", hash, instanceID, idx)
 					f.Size = int64(instanceID*100 + idx)
 					files = append(files, f)
 				}
-				infos = append(infos, SyncInfo{InstanceID: instanceID, TorrentHash: hash, TorrentProgress: 1, FileCount: 3})
+				infos = append(infos, SyncInfo{InstanceID: instanceID, TorrentHash: hash, TorrentProgress: 1, FileCount: count})
 			}
 		}
 		other := baseFile()
@@ -98,8 +98,11 @@ func testBatchReadsMatchViews(t *testing.T, open testDBOpener) {
 			require.Len(t, batchEntries, len(batchFiles))
 			for hash, entry := range batchEntries {
 				require.Len(t, entry.files, len(batchFiles[hash]))
-				for i := 1; i < len(entry.files); i++ {
-					require.Less(t, entry.files[i-1].FileIndex, entry.files[i].FileIndex, "getEntriesBatch order for %s on instance %d", hash, instanceID)
+				for i, file := range entry.files {
+					require.Equal(t, hash, file.TorrentHash)
+					require.Equal(t, hash, batchFiles[hash][i].TorrentHash)
+					require.Equal(t, i, file.FileIndex)
+					require.Equal(t, batchFiles[hash][i].Name, file.Name)
 				}
 			}
 

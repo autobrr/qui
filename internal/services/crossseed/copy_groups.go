@@ -391,7 +391,11 @@ func (l *copyGroupSearch) appendSliceLinks(
 		}
 		source := l.all[i]
 		sourceKey := l.keys[i]
-		sourceData, ok := l.held.getByKey(ctx, sourceKey, source.InstanceID, source.Hash, source.SavePath)
+		var sourcePath string
+		if slices.ContainsFunc(picks[i], func(p *candidatePick) bool { return p.entry.instanceID == source.InstanceID && p.nameOrRelease == "" }) {
+			sourcePath = source.SavePath
+		}
+		sourceData, ok := l.held.getByKey(ctx, sourceKey, source.InstanceID, source.Hash, sourcePath)
 		if !ok {
 			continue
 		}
@@ -399,7 +403,12 @@ func (l *copyGroupSearch) appendSliceLinks(
 		for _, p := range picks[i] {
 			c := l.places[p.entry.key()]
 			candidateKey := l.keys[c]
-			candidateData, ok := l.held.getByKey(ctx, candidateKey, p.entry.instanceID, p.entry.hash, p.entry.savePath)
+			sameInstance := p.entry.instanceID == source.InstanceID
+			var candidatePath string
+			if sameInstance && p.nameOrRelease == "" {
+				candidatePath = p.entry.savePath
+			}
+			candidateData, ok := l.held.getByKey(ctx, candidateKey, p.entry.instanceID, p.entry.hash, candidatePath)
 			if !ok {
 				continue
 			}
@@ -407,7 +416,7 @@ func (l *copyGroupSearch) appendSliceLinks(
 			pair := [2]string{sourceKey, candidateKey}
 			switch {
 			case slices.Equal(sourceData.data.sizes, candidateData.data.sizes) &&
-				localMatchTier(p.entry.instanceID == source.InstanceID, p.nameOrRelease, sourceData.data, candidateData.data, nil) != "":
+				localMatchTier(sameInstance, p.nameOrRelease, sourceData.data, candidateData.data, nil) != "":
 				*pairs = append(*pairs, pair)
 			case sharesFiles(sourceData, candidateData):
 				*shared = append(*shared, pair)

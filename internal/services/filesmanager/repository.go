@@ -81,6 +81,29 @@ func NewRepository(db dbinterface.Querier) *Repository {
 	return &Repository{db: db}
 }
 
+type fileBatch struct {
+	files   []CachedFile
+	scratch bool
+}
+
+func (b *fileBatch) add(file CachedFile) {
+	if len(b.files) == cap(b.files) {
+		b.scratch = true
+	}
+	b.files = append(b.files, file)
+}
+
+func (b *fileBatch) take() []CachedFile {
+	if b.scratch {
+		files := slices.Clone(b.files)
+		b.files = b.files[:0]
+		return slices.Clip(files)
+	}
+	files := slices.Clip(b.files)
+	b.files = b.files[len(b.files):]
+	return files
+}
+
 func (r *Repository) GetFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string][]CachedFile, error) {
 	cleaned := infohash.UniqueStrings(hashes)
 	if len(cleaned) == 0 {
@@ -102,19 +125,10 @@ func (r *Repository) GetFilesBatch(ctx context.Context, instanceID int, hashes [
 			return nil, err
 		}
 
-		type fileGroup struct {
-			hash  string
-			start int
-			end   int
-		}
-		batchFiles := make([]CachedFile, 0, len(batch)*4)
-		groups := make([]fileGroup, 0, len(batch))
-
+		group := fileBatch{files: make([]CachedFile, 0, len(batch)*4)}
+		var f CachedFile
+		var isSeed sql.NullInt64
 		for rows.Next() {
-			var (
-				f      CachedFile
-				isSeed sql.NullInt64
-			)
 			if err := rows.Scan(
 				&f.ID,
 				&f.InstanceID,
@@ -136,13 +150,11 @@ func (r *Repository) GetFilesBatch(ctx context.Context, instanceID int, hashes [
 
 			f.IsSeed = decodeNullableBoolFromInt(isSeed)
 
-			idx := len(batchFiles)
-			batchFiles = append(batchFiles, f)
-			if len(groups) == 0 || groups[len(groups)-1].hash != f.TorrentHash {
-				groups = append(groups, fileGroup{hash: f.TorrentHash, start: idx, end: idx + 1})
-			} else {
-				groups[len(groups)-1].end = idx + 1
+			if len(group.files) > 0 && group.files[0].TorrentHash != f.TorrentHash {
+				hash := group.files[0].TorrentHash
+				results[hash] = group.take()
 			}
+			group.add(f)
 		}
 
 		if err := rows.Close(); err != nil {
@@ -152,8 +164,9 @@ func (r *Repository) GetFilesBatch(ctx context.Context, instanceID int, hashes [
 			return nil, err
 		}
 
-		for _, g := range groups {
-			results[g.hash] = batchFiles[g.start:g.end:g.end]
+		if len(group.files) > 0 {
+			hash := group.files[0].TorrentHash
+			results[hash] = group.take()
 		}
 	}
 
@@ -175,23 +188,12 @@ func (r *Repository) getEntriesBatch(ctx context.Context, instanceID int, hashes
 			return nil, err
 		}
 
-		type entryGroup struct {
-			hash     string
-			syncedAt time.Time
-			print    *int64
-			start    int
-			end      int
-		}
-		batchFiles := make([]CachedFile, 0, len(batch)*4)
-		groups := make([]entryGroup, 0, len(batch))
-
+		group := fileBatch{files: make([]CachedFile, 0, len(batch)*4)}
+		entries := make([]cacheEntryRows, 0, len(batch))
+		f := CachedFile{InstanceID: instanceID}
+		var syncedAt time.Time
+		var stored, isSeed sql.NullInt64
 		for rows.Next() {
-			var (
-				f        = CachedFile{InstanceID: instanceID}
-				syncedAt time.Time
-				stored   sql.NullInt64
-				isSeed   sql.NullInt64
-			)
 			if err := rows.Scan(
 				&f.TorrentHash,
 				&syncedAt,
@@ -211,24 +213,19 @@ func (r *Repository) getEntriesBatch(ctx context.Context, instanceID int, hashes
 			}
 			f.IsSeed = decodeNullableBoolFromInt(isSeed)
 
-			idx := len(batchFiles)
-			batchFiles = append(batchFiles, f)
-			if len(groups) == 0 || groups[len(groups)-1].hash != f.TorrentHash {
-				var printVal *int64
+			if len(group.files) == 0 || group.files[0].TorrentHash != f.TorrentHash {
+				if len(group.files) > 0 {
+					entries[len(entries)-1].files = group.take()
+				}
+				entry := cacheEntryRows{syncedAt: syncedAt}
 				if stored.Valid {
 					v := stored.Int64
-					printVal = &v
+					entry.print = &v
 				}
-				groups = append(groups, entryGroup{
-					hash:     f.TorrentHash,
-					syncedAt: syncedAt,
-					print:    printVal,
-					start:    idx,
-					end:      idx + 1,
-				})
-			} else {
-				groups[len(groups)-1].end = idx + 1
+				entries = append(entries, entry)
+				results[f.TorrentHash] = &entries[len(entries)-1]
 			}
+			group.add(f)
 		}
 
 		if err := rows.Close(); err != nil {
@@ -238,14 +235,8 @@ func (r *Repository) getEntriesBatch(ctx context.Context, instanceID int, hashes
 			return nil, err
 		}
 
-		entries := make([]cacheEntryRows, len(groups))
-		for i, g := range groups {
-			entries[i] = cacheEntryRows{
-				files:    batchFiles[g.start:g.end:g.end],
-				print:    g.print,
-				syncedAt: g.syncedAt,
-			}
-			results[g.hash] = &entries[i]
+		if len(group.files) > 0 {
+			entries[len(entries)-1].files = group.take()
 		}
 	}
 
