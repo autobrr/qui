@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -149,6 +150,7 @@ func TestTransferTorrentFailsWithoutAWayBack(t *testing.T) {
 		forced         transfer.Way
 	}{
 		{name: "a source without file access", source: noAccess, target: overSFTP},
+		{name: "a target without file access", source: overSFTP, target: noAccess},
 		{name: "forced BitTorrent", source: overSFTP, target: overSFTP, forced: transfer.WayBitTorrent},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -170,6 +172,12 @@ func TestTransferTorrentFailsWithoutAWayBack(t *testing.T) {
 			r.requireNoHelpers(record)
 			require.True(t, r.seeding(r.source.ID, s.hash), "the torrent seeds on the source")
 			require.False(t, r.dst.Has(s.hash))
+
+			require.NoError(t, r.svc.Cancel(t.Context(), record.ID))
+			r.svc.Wait()
+			cancelled := r.get(record.ID)
+			require.False(t, cancelled.FinishedAt.IsZero())
+			require.Equal(t, tc.target == noAccess, strings.Contains(logOf(cancelled), "the files of the Transfer torrent stay there"))
 		})
 	}
 }

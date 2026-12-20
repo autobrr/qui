@@ -521,12 +521,16 @@ func TestCancelledTransferKeepsFilesUsedByAnotherTransferAfterRestart(t *testing
 				record := r.get(second)
 				require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 			}
+			r.sync.StopSyncsAfterWrites()
+			before := r.dst.Syncs()
 			_, err = r.instances.SetActiveState(t.Context(), r.source.ID, true)
 			require.NoError(t, err)
 			r.svc.Wake()
 			<-cancelled.held
+			syncs := r.dst.Syncs() - before
 			release()
 			r.svc.Wait()
+			require.Equal(t, 1, syncs, "cleanup reads the destination once for both file ownership and torrent membership")
 			require.False(t, r.get(id).FinishedAt.IsZero())
 			require.Equal(t, string(s.files[episode1]), tree(t, r.dstDir)[showName+"/"+episode1])
 			require.Equal(t, transfer.StateDone, r.get(second).State)
