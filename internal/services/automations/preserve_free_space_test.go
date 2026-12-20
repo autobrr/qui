@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -194,4 +195,20 @@ func TestApplyRules_OnlyTheRuleThatCountsTheGroupStartsTheCooldown(t *testing.T)
 			require.Equal(t, tt.wantCooldown, cooling)
 		})
 	}
+}
+
+func TestApplyRules_SkippedFilesDoNotStartTheFreeSpaceCooldown(t *testing.T) {
+	svc, instanceID, stub := newWriteStubService(t, []stubTorrent{
+		{groupHashA, groupName, "low", ""},
+		{groupHashB, groupName, "low", ""},
+	})
+	skipped := strings.Replace(groupFile, `"priority":1`, `"priority":0`, 1)
+	stub.setFiles(groupHashA, skipped)
+	stub.setFiles(groupHashB, skipped)
+	rule := freeSpaceRule(DeleteModeWithFilesPreserveCrossSeeds, "1500")
+
+	_, err := svc.applyRulesForInstance(t.Context(), instanceID, true, []*models.Automation{rule}, false)
+	require.NoError(t, err)
+	require.Len(t, stub.filesDeleted(), 1)
+	require.NotContains(t, svc.lastFreeSpaceDeleteAt, instanceID)
 }

@@ -126,13 +126,15 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 	all := []string{groupHashA, groupHashB, groupHashC}
 
 	tests := []struct {
-		name      string
-		torrents  []stubTorrent
-		rules     []*models.Automation
-		setup     func(t *testing.T, svc *Service, stub *stubQbt)
-		wantGone  []string
-		wantFiles []string
-		wantKept  map[string]bool
+		name                string
+		torrents            []stubTorrent
+		rules               []*models.Automation
+		setup               func(t *testing.T, svc *Service, stub *stubQbt)
+		wantGone            []string
+		wantFiles           []string
+		wantKept            map[string]bool
+		wantStayedWarnings  int
+		wantSkippedWarnings int
 	}{
 		{
 			name:      "one rule removes every torrent of the group",
@@ -157,8 +159,9 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 				svc.cfg.MaxBatchHashes = 1
 				stub.refuse = refuseDeleteOf(groupHashA)
 			},
-			wantGone: []string{groupHashB, groupHashC},
-			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
+			wantStayedWarnings: 1,
+			wantGone:           []string{groupHashB, groupHashC},
+			wantKept:           map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
 		},
 		{
 			name:     "qBittorrent refuses to remove the last torrent",
@@ -167,8 +170,9 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 			setup: func(_ *testing.T, _ *Service, stub *stubQbt) {
 				stub.refuse = refuseDeleteOf(groupHashC)
 			},
-			wantGone: []string{groupHashA, groupHashB},
-			wantKept: map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
+			wantStayedWarnings: 1,
+			wantGone:           []string{groupHashA, groupHashB},
+			wantKept:           map[string]bool{groupHashA: true, groupHashB: true, groupHashC: true},
 		},
 		{
 			name:     "a Hold keeps one of the first torrents",
@@ -179,8 +183,9 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 				require.NoError(t, err)
 				svc.syncManager.SetHolds(gateHolds{held: held})
 			},
-			wantGone: []string{groupHashA, groupHashC},
-			wantKept: map[string]bool{groupHashA: true, groupHashC: true},
+			wantStayedWarnings: 1,
+			wantGone:           []string{groupHashA, groupHashC},
+			wantKept:           map[string]bool{groupHashA: true, groupHashC: true},
 		},
 		{
 			name:     "a torrent on another instance shares the files of one torrent",
@@ -377,7 +382,8 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 					stub.setFiles(hash, groupFile, strings.Replace(groupExtraFile, ".nfo", ".srt", 1))
 				}
 			},
-			wantKept: map[string]bool{},
+			wantKept:            map[string]bool{},
+			wantSkippedWarnings: 1,
 		},
 		{
 			name:     "a keep-files rule removes one torrent of the group",
@@ -398,8 +404,12 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 				tt.setup(t, svc, stub)
 			}
 
-			_, err := svc.applyRulesForInstance(t.Context(), instanceID, true, tt.rules, false)
-			require.NoError(t, err)
+			lines := logbudget.Count(t, func() {
+				_, err := svc.applyRulesForInstance(t.Context(), instanceID, true, tt.rules, false)
+				require.NoError(t, err)
+			})
+			require.Equal(t, tt.wantSkippedWarnings, lines.Message("automations: skipped preserve deletes because no single torrent covers all shared files"))
+			require.Equal(t, tt.wantStayedWarnings, lines.Message("automations: kept the files of groups that the run did not remove whole, a torrent that shares them stayed"))
 
 			var gone, files []string
 			for _, request := range stub.deleteRequests() {
