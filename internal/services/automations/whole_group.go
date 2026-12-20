@@ -119,52 +119,66 @@ func (d *deletionSelection) lastTorrents(left map[string]struct{}, stillShared f
 	}
 }
 
+type secondRead struct {
+	keepAll bool
+	present map[string]struct{}
+	moved   map[string]struct{}
+	arrived []string
+}
+
 func (s *Service) stillSharedInInstance(ctx context.Context, instanceID int, deletions *deletionSelection, atRunStart map[string]*qbt.Torrent) func(selectedDeletion) bool {
-	var (
-		read    bool
-		failed  bool
-		present map[string]struct{}
-		moved   map[string]struct{}
-		arrived []string
-	)
+	var again *secondRead
 	return func(last selectedDeletion) bool {
-		if !read {
-			read = true
-			current, err := s.syncManager.GetTorrentRefsFresh(ctx, instanceID, qbittorrent.TorrentRefFilter{WithHelperTorrents: true})
-			if err != nil {
-				failed = true
-				log.Warn().Err(err).Int("instanceID", instanceID).Msg("automations: could not read the instance again, keeping the files of the groups that the run removes whole")
-			}
-			present = make(map[string]struct{})
-			moved = make(map[string]struct{})
-			for _, torrent := range current {
-				if deletions.byHash[torrent.Hash].group != nil {
-					present[torrent.Hash] = struct{}{}
-				}
-				start, known := atRunStart[torrent.Hash]
-				switch {
-				case !known:
-					arrived = append(arrived, sharedPathKey(torrent))
-				case start.ContentPath != torrent.ContentPath || start.SavePath != torrent.SavePath || start.AddedOn != torrent.AddedOn:
-					moved[torrent.Hash] = struct{}{}
-					arrived = append(arrived, sharedPathKey(torrent), movedPathKey(start, torrent))
-				}
-			}
+		if again == nil {
+			again = s.readInstanceAgain(ctx, instanceID, deletions, atRunStart)
 		}
-		if failed {
-			return true
-		}
-		if _, lastMoved := moved[last.hash]; lastMoved {
-			return true
-		}
-		for _, member := range last.group.members {
-			if _, stays := present[member]; stays && member != last.hash {
-				return true
-			}
-		}
-		path := sharedPathKey(atRunStart[last.hash])
-		return slices.ContainsFunc(arrived, func(other string) bool { return pathsNest(path, other) })
+		return again.keepsFilesOf(last, atRunStart)
 	}
+}
+
+func (s *Service) readInstanceAgain(ctx context.Context, instanceID int, deletions *deletionSelection, atRunStart map[string]*qbt.Torrent) *secondRead {
+	current, err := s.syncManager.GetTorrentRefsFresh(ctx, instanceID, qbittorrent.TorrentRefFilter{WithHelperTorrents: true})
+	if err != nil {
+		log.Warn().Err(err).Int("instanceID", instanceID).Msg("automations: could not read the instance again, keeping the files of the groups that the run removes whole")
+		return &secondRead{keepAll: true}
+	}
+	again := &secondRead{present: make(map[string]struct{}), moved: make(map[string]struct{})}
+	for _, torrent := range current {
+		if torrent.State == qbt.TorrentStateMoving {
+			again.keepAll = true
+		}
+		if deletions.byHash[torrent.Hash].group != nil {
+			again.present[torrent.Hash] = struct{}{}
+		}
+		start, known := atRunStart[torrent.Hash]
+		switch {
+		case !known:
+			again.arrived = append(again.arrived, sharedPathKey(torrent))
+		case start.ContentPath != torrent.ContentPath || start.SavePath != torrent.SavePath || start.AddedOn != torrent.AddedOn:
+			again.moved[torrent.Hash] = struct{}{}
+			again.arrived = append(again.arrived, sharedPathKey(torrent), movedPathKey(start, torrent))
+		}
+	}
+	if again.keepAll {
+		log.Info().Int("instanceID", instanceID).Msg("automations: qBittorrent is moving a torrent, keeping the files of the groups that the run removes whole")
+	}
+	return again
+}
+
+func (r *secondRead) keepsFilesOf(last selectedDeletion, atRunStart map[string]*qbt.Torrent) bool {
+	if r.keepAll {
+		return true
+	}
+	if _, lastMoved := r.moved[last.hash]; lastMoved {
+		return true
+	}
+	for _, member := range last.group.members {
+		if _, stays := r.present[member]; stays && member != last.hash {
+			return true
+		}
+	}
+	path := sharedPathKey(atRunStart[last.hash])
+	return slices.ContainsFunc(r.arrived, func(other string) bool { return pathsNest(path, other) })
 }
 
 func sharedPathKey(torrent *qbt.Torrent) string {
