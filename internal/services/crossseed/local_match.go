@@ -56,7 +56,7 @@ type localMatchContext struct {
 	fetched        bool
 	sourceFilesErr error
 	sourceFiles    qbt.TorrentFiles
-	sourceData     sameDataFiles
+	batchFiles     map[string]qbt.TorrentFiles
 
 	fileIDsFetched bool
 	sourceFileIDs  map[fsops.FileKey]struct{}
@@ -66,13 +66,20 @@ type localMatchContext struct {
 	verificationErr   error
 }
 
+func (m *localMatchContext) filesFor(instanceID int, hash string) (qbt.TorrentFiles, error) {
+	if files, ok := m.batchFiles[cacheKeyForTorrentFiles(instanceID, hash)]; ok {
+		return files, nil
+	}
+	return m.svc.getTorrentFilesCached(m.ctx, m.svc.syncManager, instanceID, hash)
+}
+
 func (m *localMatchContext) getSourceFiles() error {
 	if m.fetched {
 		return m.sourceFilesErr
 	}
 	m.fetched = true
 
-	srcFiles, err := m.svc.getTorrentFilesCached(m.ctx, m.svc.syncManager, m.sourceInstanceID, m.sourceHash)
+	srcFiles, err := m.filesFor(m.sourceInstanceID, m.sourceHash)
 	if err != nil {
 		m.sourceFilesErr = err
 		return err
@@ -95,9 +102,7 @@ func (m *localMatchContext) useSourceFiles(files qbt.TorrentFiles) {
 }
 
 func (m *localMatchContext) setSourceFiles(files qbt.TorrentFiles) {
-	normalizer := normalizerForService(m.svc)
-	m.sourceFiles = contentFiles(files, normalizer)
-	m.sourceData = newSameDataFiles(m.sourceSavePath, files, normalizer, false)
+	m.sourceFiles = contentFiles(files, normalizerForService(m.svc))
 }
 
 func (m *localMatchContext) getSourceFileIDs() map[fsops.FileKey]struct{} {
@@ -190,7 +195,7 @@ func (s *Service) localLinkedMatchType(
 		return ""
 	}
 
-	candidateFiles, ok := s.getLocalMatchCandidateFiles(matchCtx, candidate)
+	candidateFiles, ok := matchCtx.getLocalMatchCandidateFiles(candidate)
 	if !ok {
 		return ""
 	}
@@ -249,17 +254,16 @@ func (s *Service) localLinkedMatchType(
 	return ""
 }
 
-func (s *Service) getLocalMatchCandidateFiles(
-	matchCtx *localMatchContext,
+func (m *localMatchContext) getLocalMatchCandidateFiles(
 	candidate *qbittorrent.CrossInstanceTorrentView,
 ) (qbt.TorrentFiles, bool) {
-	candidateFiles, err := s.getTorrentFilesCached(matchCtx.ctx, s.syncManager, candidate.InstanceID, candidate.Hash)
+	candidateFiles, err := m.filesFor(candidate.InstanceID, candidate.Hash)
 	if err == nil && len(candidateFiles) == 0 {
 		err = fmt.Errorf("candidate torrent %s returned empty file list", candidate.Hash)
 	}
 	if err != nil {
-		if matchCtx.candidateFilesErr == nil {
-			matchCtx.candidateFilesErr = err
+		if m.candidateFilesErr == nil {
+			m.candidateFilesErr = err
 		}
 		return nil, false
 	}
