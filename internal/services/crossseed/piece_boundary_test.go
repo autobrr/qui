@@ -481,7 +481,7 @@ func TestHasUnsafeUnmaterializedPieces_TwoFilesWithOneRepairedName(t *testing.T)
 		pairs []catalogFilePair
 	}{
 		"matched by name":    {local: qbt.TorrentFiles{{Name: "test-root/Lección 2.mp4", Size: 53}, {Name: "test-root/Outro.mp4", Size: 32}}},
-		"matched by catalog": {pairs: []catalogFilePair{{fileMatchInstruction: fileMatchInstruction{sourceIndex: 1, sourcePath: source[1].Name}, candidateIndex: 2}}},
+		"matched by catalog": {pairs: []catalogFilePair{{sourceIndex: 1, sourcePath: source[1].Name, candidateIndex: 2}}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
