@@ -16695,80 +16695,6 @@ components:
         savePath:
           type: string
 
-    OrphanScanSettings:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        instanceId:
-          type: integer
-        enabled:
-          type: boolean
-          description: Whether scheduled orphan scanning is enabled
-        gracePeriodMinutes:
-          type: integer
-          description: Skip files modified within this many minutes
-        ignorePaths:
-          type: array
-          items:
-            type: string
-          description: Absolute paths to exclude from scanning
-        scanIntervalHours:
-          type: integer
-          description: Hours between scheduled scans
-        previewSort:
-          type: string
-          description: Sorting applied to the orphan preview list
-          enum: ["size_desc", "directory_size_desc"]
-        maxFilesPerRun:
-          type: integer
-          description: Maximum orphan entries, files and directories together, to record per run (prevents DB bloat)
-        scanDefaultSavePath:
-          type: boolean
-          description: Also scan qBittorrent's default save path, even when no torrent points into it
-        scanCategoryPaths:
-          type: boolean
-          description: Also scan every qBittorrent category destination; false when scanDefaultSavePath is false
-        deleteAbandonedDirs:
-          type: boolean
-          description: Report directories the run empties, so they can be removed with the orphan files
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-
-    OrphanScanSettingsUpdate:
-      type: object
-      properties:
-        enabled:
-          type: boolean
-        gracePeriodMinutes:
-          type: integer
-          minimum: 0
-        ignorePaths:
-          type: array
-          items:
-            type: string
-        scanIntervalHours:
-          type: integer
-          minimum: 1
-        previewSort:
-          type: string
-          enum: ["size_desc", "directory_size_desc"]
-        maxFilesPerRun:
-          type: integer
-          minimum: 1
-        scanDefaultSavePath:
-          type: boolean
-        scanCategoryPaths:
-          type: boolean
-          description: Cleared when scanDefaultSavePath is false
-        deleteAbandonedDirs:
-          type: boolean
-
     OrphanScanRun:
       type: object
       properties:
@@ -17974,6 +17900,93 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/OrphanScanFile'
+
+    OrphanScanSettings:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        instanceId:
+          type: integer
+        enabled:
+          type: boolean
+          description: Whether scheduled orphan scanning is enabled
+        gracePeriodMinutes:
+          type: integer
+          description: Skip files modified within this many minutes
+        ignorePaths:
+          type: array
+          description: Absolute paths to exclude from scanning
+          items:
+            type: string
+        scanIntervalHours:
+          type: integer
+          description: Hours between scheduled scans
+        previewSort:
+          type: string
+          description: Sorting applied to the orphan preview list
+          enum: [size_desc, directory_size_desc]
+        maxFilesPerRun:
+          type: integer
+          description: Maximum orphan entries, files and directories together, to record per run (prevents DB bloat)
+        autoCleanupEnabled:
+          type: boolean
+          description: Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first.
+        autoCleanupMaxFiles:
+          type: integer
+          description: 'Max Files Threshold. Safety limit: if a scheduled scan keeps more orphan entries in its preview than this threshold, it will skip auto-cleanup and require manual review. qui counts the entries after Max Items cuts the preview. Abandoned directories do not count toward it.'
+        scanDefaultSavePath:
+          type: boolean
+          description: Also scan qBittorrent's default save path, even when no torrent points into it
+        scanCategoryPaths:
+          type: boolean
+          description: Also scan every qBittorrent category destination; false when scanDefaultSavePath is false
+        deleteAbandonedDirs:
+          type: boolean
+          description: Report directories the run empties, so they can be removed with the orphan files
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    OrphanScanSettingsUpdate:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        gracePeriodMinutes:
+          type: integer
+          minimum: 0
+        ignorePaths:
+          type: array
+          items:
+            type: string
+        scanIntervalHours:
+          type: integer
+          minimum: 1
+        previewSort:
+          type: string
+          enum: [size_desc, directory_size_desc]
+        maxFilesPerRun:
+          type: integer
+          minimum: 1
+        autoCleanupEnabled:
+          type: boolean
+          description: Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first.
+        autoCleanupMaxFiles:
+          type: integer
+          description: 'Max Files Threshold. Safety limit: if a scheduled scan keeps more orphan entries in its preview than this threshold, it will skip auto-cleanup and require manual review. qui counts the entries after Max Items cuts the preview. Abandoned directories do not count toward it.'
+          minimum: 1
+        scanDefaultSavePath:
+          type: boolean
+        scanCategoryPaths:
+          type: boolean
+          description: Cleared when scanDefaultSavePath is false
+        deleteAbandonedDirs:
+          type: boolean
 
     OrphanScanStarted:
       type: object

@@ -26,8 +26,8 @@ type OrphanScanSettings struct {
 	ScanIntervalHours   int                   `json:"scanIntervalHours" desc:"Hours between scheduled scans"`
 	PreviewSort         OrphanScanPreviewSort `json:"previewSort" api:"enum" desc:"Sorting applied to the orphan preview list"`
 	MaxFilesPerRun      int                   `json:"maxFilesPerRun" desc:"Maximum orphan entries, files and directories together, to record per run (prevents DB bloat)"`
-	AutoCleanupEnabled  bool                  `json:"autoCleanupEnabled"`
-	AutoCleanupMaxFiles int                   `json:"autoCleanupMaxFiles"`
+	AutoCleanupEnabled  bool                  `json:"autoCleanupEnabled" desc:"Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first."`
+	AutoCleanupMaxFiles int                   `json:"autoCleanupMaxFiles" desc:"Max Files Threshold. Safety limit: if a scheduled scan keeps more orphan entries in its preview than this threshold, it will skip auto-cleanup and require manual review. qui counts the entries after Max Items cuts the preview. Abandoned directories do not count toward it."`
 	ScanDefaultSavePath bool                  `json:"scanDefaultSavePath" desc:"Also scan qBittorrent's default save path, even when no torrent points into it"`
 	ScanCategoryPaths   bool                  `json:"scanCategoryPaths" desc:"Also scan every qBittorrent category destination; false when scanDefaultSavePath is false"`
 	DeleteAbandonedDirs bool                  `json:"deleteAbandonedDirs" desc:"Report directories the run empties, so they can be removed with the orphan files"`

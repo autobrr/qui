@@ -10,12 +10,4 @@ var KnownDifferences = []KnownDifference{
 	{Shape: "OrphanScanRun", What: []string{
 		"properties.errorMessage.nullable: the API description has true, the Go shape has none",
 	}},
-	{Shape: "OrphanScanSettings", What: []string{
-		"properties.autoCleanupEnabled: the API description has none, the Go shape has {type: boolean}",
-		"properties.autoCleanupMaxFiles: the API description has none, the Go shape has {type: integer}",
-	}},
-	{Shape: "OrphanScanSettingsUpdate", What: []string{
-		"properties.autoCleanupEnabled: the API description has none, the Go shape has {type: boolean}",
-		"properties.autoCleanupMaxFiles: the API description has none, the Go shape has {type: integer}",
-	}},
 }
