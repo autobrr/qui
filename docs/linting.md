@@ -138,7 +138,7 @@ The counter reads one file at a time. It counts a sleep in a function that runs 
 - The value of a key, a variable, or a field whose name ends in `hash` or `hashes`, in any letter case, also before `V1` or `V2`: `Hash: "h1"`, `req.TargetHashes = []string{"e01", "full"}`, `"infohash_v2": "zz"`. In a list, each string counts.
 - A key of a map literal under a name that ends in `ByHash` or starts with `HashTo`: `HashToDomains: map[string]...{"h1": ...}`.
 
-An empty string and a string with a space in it do not count. A test of a string that is no hash gives the string a name that says so, such as `notHex`, and passes the name.
+An empty string and a string with a space in it do not count. A name for another kind of hash, such as `KeyHash` or `titleHash`, does not count: `otherHashWords` in `testhash.go` lists the words. A test of a string that is no hash gives the string a name that says so, such as `notHex`, and passes the name.
 
 The counter reads only the syntax tree. It does not see a hash that code builds, as `"hash" + strconv.Itoa(i)`, an argument of a helper, or a map under any other name. A reviewer still reads those.
 
