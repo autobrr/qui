@@ -196,7 +196,7 @@ func (e *exportJob) run(ctx context.Context) (res ExportResult, ended bool) {
 	added := e.svc.adder.Add(ctx, e.addRequest(data))
 	if added.Failure != torrentadd.AddRefused {
 		e.rec.Steps = append(e.rec.Steps, Step{Name: stepAdded, At: e.svc.deps.Now()})
-		e.save(context.WithoutCancel(ctx))
+		_ = e.save(context.WithoutCancel(ctx))
 	}
 	switch {
 	case ctx.Err() != nil:
