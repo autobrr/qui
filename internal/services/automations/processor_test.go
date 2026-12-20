@@ -1048,50 +1048,6 @@ func TestDeletionSelection_FreeSpaceWithKeepFilesDoesNotStopEarly(t *testing.T) 
 	require.Equal(t, int64(0), evalCtx.freeSpaceLedgers[rule.ID].projectedFreedBytes(), "the Projected freed bytes should remain 0 for keep-files mode")
 }
 
-func TestDeletionSelection_FreeSpaceWithPreserveCrossSeedsDoesNotCountCrossSeedFiles(t *testing.T) {
-	torrents := []qbt.Torrent{
-		{Hash: "a", Name: "torrent1", Size: 30000000000, AddedOn: 1000, SavePath: "/data", ContentPath: "/data/movie"},
-		{Hash: "b", Name: "torrent2", Size: 30000000000, AddedOn: 2000, SavePath: "/data", ContentPath: "/data/movie"},
-		{Hash: "c", Name: "torrent3", Size: 30000000000, AddedOn: 3000, SavePath: "/data", ContentPath: "/data/movie"},
-		{Hash: "d", Name: "torrent4", Size: 20000000000, AddedOn: 4000, SavePath: "/data", ContentPath: "/data/other"},
-	}
-
-	rule := &models.Automation{
-		ID:             1,
-		Enabled:        true,
-		TrackerPattern: "*",
-		Conditions: &models.ActionConditions{
-			SchemaVersion: "1",
-			Delete: &models.DeleteAction{
-				Enabled: true,
-				Mode:    models.DeleteModeWithFilesPreserveCrossSeeds,
-				Condition: &models.RuleCondition{
-					Field:    models.FieldFreeSpace,
-					Operator: models.OperatorLessThan,
-					Value:    "50000000000",
-				},
-			},
-		},
-	}
-
-	evalCtx := &EvalContext{
-		freeSpaceLedgers: testFreeSpaceLedgers(10000000000, rule),
-		CrossSeedFilesByHash: map[string]qbt.TorrentFiles{
-			"a": {{Name: "movie/main.mkv", Size: 30000000000}},
-			"b": {{Name: "movie/main.mkv", Size: 30000000000}},
-			"c": {{Name: "movie/main.mkv", Size: 30000000000}},
-		},
-	}
-
-	evalCtx.SameInstanceContentByHash = sharingByContentPath(torrents)
-	states := selectTestDeletions(t, []*models.Automation{rule}, torrents, evalCtx).triggers
-
-	require.Len(t, states, 4, "expected 4 torrents to be marked for deletion")
-
-	require.Equal(t, int64(20000000000), evalCtx.freeSpaceLedgers[rule.ID].projectedFreedBytes(),
-		"only torrent4 (no cross-seed) should contribute to the Projected freed bytes")
-}
-
 func TestDeletionSelection_PreserveCrossSeedsCountsUnrelatedSharedPath(t *testing.T) {
 	const torrentSize = int64(10_000)
 
@@ -2314,11 +2270,10 @@ func TestDeletionSelection_PreserveCrossSeedsKeepsExtraFilesSibling(t *testing.T
 			Delete: &models.DeleteAction{
 				Enabled: true,
 				Mode:    models.DeleteModeWithFilesPreserveCrossSeeds,
-				Condition: &models.RuleCondition{
-					Field:    models.FieldFreeSpace,
-					Operator: models.OperatorLessThan,
-					Value:    "1000000",
-				},
+				Condition: &models.RuleCondition{Operator: models.OperatorAnd, Conditions: []*models.RuleCondition{
+					{Field: models.FieldFreeSpace, Operator: models.OperatorLessThan, Value: "1000000"},
+					{Field: models.FieldRatio, Operator: models.OperatorGreaterThan, Value: "2"},
+				}},
 			},
 		},
 	}
@@ -2326,6 +2281,7 @@ func TestDeletionSelection_PreserveCrossSeedsKeepsExtraFilesSibling(t *testing.T
 	evalCtx.freeSpaceLedgers = testFreeSpaceLedgers(0, rule)
 	selection := selectTestDeletions(t, []*models.Automation{rule}, torrents, evalCtx)
 
+	require.Equal(t, map[string]struct{}{"single": {}}, selection.triggers)
 	require.True(t, selection.byHash["single"].filesKept())
 	require.Zero(t, evalCtx.freeSpaceLedgers[rule.ID].projectedFreedBytes(), "the delete keeps the mkv that the folder torrent still seeds")
 	require.True(t, shouldPreserveCrossSeedFiles(torrents[0], buildCrossSeedGroups(torrentRefs(torrents), evalCtx), evalCtx.CrossSeedFilesByHash))

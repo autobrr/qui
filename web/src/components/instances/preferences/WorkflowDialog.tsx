@@ -103,7 +103,7 @@ import { createPortal, flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { AutomationActivityRunDialog } from "./AutomationActivityRunDialog"
-import { DeletePreviewCounts } from "./DeletePreviewCounts"
+import { DeleteFilesBadge, DeletePreviewCounts } from "./DeletePreviewCounts"
 import { DeleteWaitField } from "./DeleteWaitField"
 import { useGlobalInstanceSelection, useTagRemovalCheck } from "./useGlobalInstanceSelection"
 import { GlobalInstanceSelection } from "./GlobalInstanceSelection"
@@ -4099,9 +4099,12 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                       {livePreviewResult.examples.some(example => example.waitsUntil === undefined) ? (
                         <div className="space-y-1">
                           {livePreviewResult.examples.filter(example => example.waitsUntil === undefined).map((example) => (
-                            <TruncatedText key={example.hash} className="block text-xs text-foreground/90">
-                              {incognito.torrentName(example)}
-                            </TruncatedText>
+                            <div key={example.hash} className="flex items-center gap-2">
+                              <TruncatedText className="block min-w-0 flex-1 text-xs text-foreground/90">
+                                {incognito.torrentName(example)}
+                              </TruncatedText>
+                              <DeleteFilesBadge filesKept={example.filesKept} />
+                            </div>
                           ))}
                         </div>
                       ) : !livePreviewResult.waitingCount && (

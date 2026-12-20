@@ -86,14 +86,31 @@ describe("WorkflowPreviewDialog", () => {
     expect(screen.getByText("queryBuilder.ruleSkip")).toBeTruthy()
   })
 
-  const row = (hash: string, waitsUntil?: number) => ({
-    name: hash, hash, size: 1, ratio: 1, seedingTime: 1, tracker: "tracker.example", category: "", tags: "", state: "stalledUP", addedOn: 1,
+  const row = (name: string, hash: string, waitsUntil?: number) => ({
+    name, hash, size: 1, ratio: 1, seedingTime: 1, tracker: "tracker.example", category: "", tags: "", state: "stalledUP", addedOn: 1,
     uploaded: 0, downloaded: 0, numSeeds: 0, numComplete: 0, numLeechs: 0, numIncomplete: 0, progress: 1, availability: 0,
     timeActive: 0, lastActivity: 0, completionOn: 0, totalSize: 1, waitsUntil,
   })
 
+  it("shows the file decision for each delete and leaves waiting rows alone", () => {
+    const examples = [
+      { ...row("whole", "a".repeat(40)), filesKept: false },
+      { ...row("partial", "b".repeat(40)), filesKept: true },
+      row("later", "c".repeat(40), 4102444800),
+    ]
+    render(<WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={dialogPreview({ result: { totalMatches: 2, waitingCount: 1, examples } })} />)
+
+    const names = screen.getAllByRole("row").slice(1).map(tr => within(tr).getAllByRole("cell")[1].textContent)
+    expect(names).toEqual(["wholepreferences.workflowsOverview.withFiles", "partialpreferences.workflowsOverview.filesKept", "later"])
+  })
+
   it("says for each row whether the rule deletes it now or when its wait ends", () => {
-    const preview = { totalMatches: 1, waitingCount: 3, examples: [row("due"), row("waiting", 4102444800), row("tracker down", 1)] }
+    const examples = [
+      row("due", "a".repeat(40)),
+      row("waiting", "b".repeat(40), 4102444800),
+      row("tracker down", "c".repeat(40), 1),
+    ]
+    const preview = { totalMatches: 1, waitingCount: 3, examples }
     render(<WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={dialogPreview({ result: preview })} />)
 
     const cells = screen.getAllByRole("row").slice(1).map(tr => within(tr).getAllByRole("cell")).map(td => [td[1].textContent, td[5].textContent])
@@ -108,7 +125,7 @@ describe("WorkflowPreviewDialog", () => {
 
   it("shows no planted torrent name, tracker, category or path in incognito mode", () => {
     incognito.mode = [true, () => {}]
-    const planted = { ...row("0123456789abcdef0123456789abcdef01234567"), name: "Planted.Show.S01.1080p-GRP", tracker: "planted-tracker.example.invalid", category: "planted-category", contentPath: "/data/planted-path" }
+    const planted = { ...row("Planted.Show.S01.1080p-GRP", "0123456789abcdef0123456789abcdef01234567"), tracker: "planted-tracker.example.invalid", category: "planted-category", contentPath: "/data/planted-path" }
     render(<TooltipProvider><WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={dialogPreview({ result: { totalMatches: 1, examples: [planted] } })} /></TooltipProvider>)
 
     const table = screen.getByRole("table")
@@ -119,7 +136,7 @@ describe("WorkflowPreviewDialog", () => {
   })
 
   it("shows no deletes column when no torrent waits", () => {
-    render(<WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={dialogPreview({ result: { totalMatches: 1, examples: [row("due")] } })} />)
+    render(<WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={dialogPreview({ result: { totalMatches: 1, examples: [row("due", "a".repeat(40))] } })} />)
 
     expect(screen.getByText("due")).toBeTruthy()
     expect(screen.queryByText("preferences.workflowPreview.deletes")).toBeNull()
