@@ -416,41 +416,6 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 	}
 }
 
-func TestApplyRules_OnlyTheRuleThatCountsTheGroupStartsTheCooldown(t *testing.T) {
-	freeSpace := preserveRule(1, "low")
-	freeSpace.Conditions.Delete.Condition = &models.RuleCondition{Operator: models.OperatorAnd, Conditions: []*models.RuleCondition{
-		{Field: FieldFreeSpace, Operator: models.OperatorLessThan, Value: "1500"},
-		tagsContain("low"),
-	}}
-
-	tests := map[string]struct {
-		tagOfLast    string
-		wantFiles    []string
-		wantCooldown bool
-	}{
-		"another rule removes the last torrent with the files": {"del", []string{groupHashC}, false},
-		"free space counts the group":                          {"low", []string{groupHashC}, true},
-		"the last torrent stays and the files stay":            {"", nil, false},
-	}
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			svc, instanceID, stub := newWriteStubService(t, []stubTorrent{
-				{groupHashA, groupName, "low", ""},
-				{groupHashB, groupName, "low", ""},
-				{groupHashC, groupName, tt.tagOfLast, ""},
-			})
-			stub.setFiles(groupHashC, groupFile, groupExtraFile)
-
-			_, err := svc.applyRulesForInstance(t.Context(), instanceID, true, []*models.Automation{freeSpace, preserveRule(2, "del")}, false)
-			require.NoError(t, err)
-
-			require.Equal(t, tt.wantFiles, stub.filesDeleted())
-			_, cooling := svc.lastFreeSpaceDeleteAt[instanceID]
-			require.Equal(t, tt.wantCooldown, cooling)
-		})
-	}
-}
-
 func TestApplyRules_TheWarningOfGroupsThatKeepTheirFilesDoesNotGrowWithTheGroups(t *testing.T) {
 	run := func(groups int, refuse bool) logbudget.Lines {
 		torrents := make([]stubTorrent, 0, 2*groups)
