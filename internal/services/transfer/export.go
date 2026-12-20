@@ -265,7 +265,7 @@ func (e *exportJob) end(ctx context.Context, reason string, remove bool) ExportR
 				e.logf("Failed: %s", reason)
 				e.rec.State = StateFailed
 				e.rec.Steps = append(e.rec.Steps, Step{Name: stepCleanUp, At: e.svc.deps.Now()})
-				e.save(ctx)
+				_ = e.save(ctx)
 			}
 			e.removeFromTarget(ctx)
 		} else {
@@ -285,7 +285,7 @@ func (e *exportJob) cancel(ctx context.Context) ExportResult {
 		e.logf("Cancelled.")
 		e.rec.State = StateCancelled
 		e.rec.Steps = append(e.rec.Steps, Step{Name: stepCleanUp, At: e.svc.deps.Now()})
-		e.save(ctx)
+		_ = e.save(ctx)
 	}
 	if e.reached(stepAdded) {
 		e.removeFromTarget(ctx)

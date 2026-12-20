@@ -101,7 +101,7 @@ func (j *job) land(ctx context.Context) error {
 			waited = true
 			j.rec.State = StateWaiting
 			j.logf("Waits for Transfer %d, which writes at the same path on %s.", other, j.target.Name)
-			j.save(ctx)
+			_ = j.save(ctx)
 		}
 		select {
 		case <-ctx.Done():
@@ -111,7 +111,7 @@ func (j *job) land(ctx context.Context) error {
 	}
 	if waited {
 		j.rec.State = StateCopying
-		j.save(ctx)
+		_ = j.save(ctx)
 	}
 	return nil
 }
