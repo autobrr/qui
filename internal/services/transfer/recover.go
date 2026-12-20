@@ -321,10 +321,9 @@ func (j *job) cleanTarget(ctx context.Context) {
 		j.logf("qui cannot tell which files it placed on %s, so it keeps the files that it wrote there: %v", j.target.Name, err)
 		return
 	}
+	j.removeTemporaryFiles(ctx)
 	folders := map[string]struct{}{}
 	for _, f := range j.files {
-		j.remove(ctx, j.tempName(f.rel), j.tempName(f.rel)+incompleteExt)
-		j.remove(ctx, j.linkName(f.rel), j.linkName(f.rel)+incompleteExt)
 		if !keepPlaced && slices.Contains(placed, f.rel) {
 			j.remove(ctx, f.rel)
 		}
@@ -335,6 +334,53 @@ func (j *job) cleanTarget(ctx context.Context) {
 	for _, dir := range slices.SortedFunc(maps.Keys(folders), func(a, b string) int { return strings.Count(b, "/") - strings.Count(a, "/") }) {
 		_ = j.root.Remove(ctx, dir)
 	}
+}
+
+func (j *job) removeTemporaryFiles(ctx context.Context) {
+	byDir := make(map[string][]string)
+	for _, f := range j.files {
+		dir := path.Dir(f.rel)
+		byDir[dir] = append(byDir[dir], f.rel)
+	}
+	remote := models.FilesystemAccessMode(j.target) == models.FilesystemModeRemote
+	for dir, files := range byDir {
+		var present map[string]bool
+		if remote && len(files) > 1 {
+			present = j.cleanupEntries(ctx, dir)
+			if present != nil && len(present) == 0 {
+				continue
+			}
+		}
+		for _, rel := range files {
+			temp, link := j.tempName(rel), j.linkName(rel)
+			for _, name := range []string{temp, temp + incompleteExt, link, link + incompleteExt} {
+				if present == nil || present[fsops.NormalizePath(j.rootPaths, path.Base(name))] {
+					j.remove(ctx, name)
+				}
+			}
+		}
+	}
+}
+
+func (j *job) cleanupEntries(ctx context.Context, dir string) map[string]bool {
+	if dir != "." {
+		info, err := j.root.Lstat(ctx, dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			return map[string]bool{}
+		}
+		if err != nil || !info.IsDir {
+			return nil
+		}
+	}
+	entries, err := j.dstFiles.ReadDir(ctx, j.targetPath(dir))
+	if err != nil {
+		return nil
+	}
+	names := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		names[fsops.NormalizePath(j.rootPaths, entry.Name)] = true
+	}
+	return names
 }
 
 func (j *job) placedFiles(ctx context.Context) ([]string, error) {
@@ -484,6 +530,7 @@ func (j *job) cleanupRoot(ctx context.Context) bool {
 		j.logf("qui cannot open the save path %s on %s, so it leaves the files that it wrote there: %v", j.rootDir, j.target.Name, err)
 		return false
 	}
+	j.dstFiles = files
 	return true
 }
 

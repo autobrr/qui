@@ -694,3 +694,50 @@ func TestTransferTorrentWaitsForARecheckOnCompletionOnTheTarget(t *testing.T) {
 	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 	require.Equal(t, transfer.WayBitTorrent, record.Way)
 }
+
+func TestCancelChecksRemoteTemporaryFilesByFolder(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		listingFails bool
+	}{
+		{name: "the target lists the folder"},
+		{name: "the listing fails", listingFails: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRigOn(t, overSFTP, overSFTP)
+			r.connect()
+			r.src.Unreachable, r.dst.Unreachable = true, true
+			sizes := make([]int, 32)
+			for i := range sizes {
+				sizes[i] = 32 + i
+			}
+			s := newSeason(t, sizes...)
+			r.seed(s)
+			req := r.request(s)
+			req.Options.ForcedWay = transfer.WayBitTorrent
+			failed := r.run(req)
+			require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
+
+			write(t, filepath.Join(r.dstDir, showName), map[string][]byte{
+				fmt.Sprintf("%s.qui-transfer-%d.!qB", episode1, failed.ID): []byte("partial"),
+				fmt.Sprintf("%s.qui-link-%d", episode2, failed.ID):         []byte("link"),
+				episode1:                      []byte("theirs"),
+				episode2 + ".qui-transfer-99": []byte("another transfer"),
+			})
+			r.disk.lostAt = func(op, _ string) bool { return tc.listingFails && op == "readdir" }
+			before := r.dstSSH.SFTPRequests()
+			require.NoError(t, r.svc.Cancel(t.Context(), failed.ID))
+			r.svc.Wait()
+			requests := r.dstSSH.SFTPRequests() - before
+
+			require.Equal(t, map[string]string{
+				showName + "/" + episode1:                      "theirs",
+				showName + "/" + episode2 + ".qui-transfer-99": "another transfer",
+			}, tree(t, r.dstDir))
+			require.False(t, r.get(failed.ID).FinishedAt.IsZero())
+			if !tc.listingFails {
+				require.Less(t, requests, len(sizes), "cleanup should not check every possible temporary name over SFTP")
+			}
+		})
+	}
+}
