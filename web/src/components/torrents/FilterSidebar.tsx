@@ -53,7 +53,6 @@ import {
   ListChevronsUpDown,
   MoveRight,
   PlayCircle,
-  Plus,
   RotateCw,
   StopCircle,
   Upload,
@@ -65,6 +64,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { useTranslation } from "react-i18next"
 import { CategoryTree } from "./CategoryTree"
 import { FilterClearButton } from "./FilterClearButton"
+import { FilterSectionActions } from "./FilterSectionActions"
 import {
   CategoryItemContextMenu,
   FilterItemDialogs,
@@ -1570,45 +1570,15 @@ const FilterSidebarComponent = ({
               </AccordionTrigger>
               <AccordionContent inert={isStaleData} className={forcedContentClass}>
                 <div className="flex flex-col gap-0">
-                  <div className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", filterItemClass)}>
-                    <Tooltip disabled={!isReadOnly}>
-                      <TooltipTrigger asChild>
-                        <span className={cn("inline-flex", isReadOnly && "cursor-not-allowed")} tabIndex={isReadOnly ? 0 : undefined}>
-                          <button
-                            className={cn("flex items-center gap-1.5 transition-colors", isReadOnly ? "pointer-events-none opacity-60" : "hover:text-foreground")}
-                            disabled={isReadOnly}
-                            onClick={management.openCreateCategory}
-                          >
-                            <Plus className="h-3 w-3" />
-                            <span>{t("filterSidebar.createCategory")}</span>
-                          </button>
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent>{t("filterSidebar.unavailableUnifiedView")}</TooltipContent>
-                    </Tooltip>
-                    {hiddenCategoryCount > 0 && (
-                      <>
-                        <span className="text-muted-foreground/40">•</span>
-                        <button
-                          type="button"
-                          className="flex items-center gap-1.5 hover:text-foreground transition-colors"
-                          onClick={() => setShowHiddenCategories((prev) => !prev)}
-                        >
-                          {showHiddenCategories ? (
-                            <>
-                              <ListChevronsDownUp className="h-3.5 w-3.5" />
-                              <span>{t("filterSidebar.hideEmpty")}</span>
-                            </>
-                          ) : (
-                            <>
-                              <ListChevronsUpDown className="h-3.5 w-3.5" />
-                              <span>{t("filterSidebar.showEmptyCount", { count: hiddenCategoryCount })}</span>
-                            </>
-                          )}
-                        </button>
-                      </>
-                    )}
-                  </div>
+                  <FilterSectionActions
+                    createLabel={t("filterSidebar.createCategory")}
+                    onCreate={management.openCreateCategory}
+                    readOnly={isReadOnly}
+                    hiddenCount={hiddenCategoryCount}
+                    showHidden={showHiddenCategories}
+                    onToggleHidden={() => setShowHiddenCategories((prev) => !prev)}
+                    dense={viewMode === "dense"}
+                  />
 
                   <div className={viewMode === "dense" ? "mb-1" : "mb-2"}>
                     <SearchInput
@@ -1875,45 +1845,15 @@ const FilterSidebarComponent = ({
               </AccordionTrigger>
               <AccordionContent inert={isStaleData} className={forcedContentClass}>
                 <div className="flex flex-col gap-0">
-                  <div className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", filterItemClass)}>
-                    <Tooltip disabled={!isReadOnly}>
-                      <TooltipTrigger asChild>
-                        <span className={cn("inline-flex", isReadOnly && "cursor-not-allowed")} tabIndex={isReadOnly ? 0 : undefined}>
-                          <button
-                            className={cn("flex items-center gap-1.5 transition-colors", isReadOnly ? "pointer-events-none opacity-60" : "hover:text-foreground")}
-                            disabled={isReadOnly}
-                            onClick={management.openCreateTag}
-                          >
-                            <Plus className="h-3 w-3" />
-                            <span>{t("filterSidebar.createTag")}</span>
-                          </button>
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent>{t("filterSidebar.unavailableUnifiedView")}</TooltipContent>
-                    </Tooltip>
-                    {hiddenTagCount > 0 && (
-                      <>
-                        <span className="text-muted-foreground/40">•</span>
-                        <button
-                          type="button"
-                          className="flex items-center gap-1.5 hover:text-foreground transition-colors"
-                          onClick={() => setShowHiddenTags((prev) => !prev)}
-                        >
-                          {showHiddenTags ? (
-                            <>
-                              <ListChevronsDownUp className="h-3.5 w-3.5" />
-                              <span>{t("filterSidebar.hideEmpty")}</span>
-                            </>
-                          ) : (
-                            <>
-                              <ListChevronsUpDown className="h-3.5 w-3.5" />
-                              <span>{t("filterSidebar.showEmptyCount", { count: hiddenTagCount })}</span>
-                            </>
-                          )}
-                        </button>
-                      </>
-                    )}
-                  </div>
+                  <FilterSectionActions
+                    createLabel={t("filterSidebar.createTag")}
+                    onCreate={management.openCreateTag}
+                    readOnly={isReadOnly}
+                    hiddenCount={hiddenTagCount}
+                    showHidden={showHiddenTags}
+                    onToggleHidden={() => setShowHiddenTags((prev) => !prev)}
+                    dense={viewMode === "dense"}
+                  />
 
                   <div className={viewMode === "dense" ? "mb-1" : "mb-2"}>
                     <SearchInput
