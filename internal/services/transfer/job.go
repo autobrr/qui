@@ -503,7 +503,7 @@ func (j *job) end(ctx context.Context, runErr error) {
 	j.rec.FailureClass, j.rec.FailureReason = class, reason
 	if class == FailurePermanent {
 		j.logf("Failed: %s", reason)
-		if err := j.cleanUp(ctx, StateFailed); err == nil {
+		if err := j.cleanUp(ctx, StateFailed); err == nil && j.rec.State == StateFailed {
 			j.notify(ctx, notifications.EventTransferFailed)
 		}
 		return
@@ -570,7 +570,10 @@ func (j *job) cleanUp(ctx context.Context, state State) error {
 func (j *job) finishCleanup(ctx context.Context) error {
 	j.cleanup(ctx)
 	if j.rec.State != StateCancelled {
-		return j.finish(ctx, j.rec.State)
+		if j.svc.commit(j.rec.ID, ErrFinished) {
+			return j.finish(ctx, j.rec.State)
+		}
+		j.logf("Cancelled.")
 	}
 	if ctx.Err() != nil {
 		j.logf("Cleanup timed out. Check both instances for files or torrents left behind.")

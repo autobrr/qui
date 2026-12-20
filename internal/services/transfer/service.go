@@ -132,7 +132,7 @@ func (g *queueGroups) FindSourceMatches(ctx context.Context, instanceID int, has
 type run struct {
 	cancel    context.CancelFunc
 	cancelled bool
-	committed bool
+	cancelErr error
 	meter     *meter
 	targetID  int
 }
@@ -464,10 +464,8 @@ func (s *Service) Cancel(ctx context.Context, id int64) error {
 		})
 		return nil
 	case !held:
-	case r.committed && record.Kind == KindExport:
-		return ErrFinished
-	case r.committed:
-		return ErrCancelTooLate
+	case r.cancelErr != nil:
+		return r.cancelErr
 	case r.cancelled:
 		return nil
 	case r.cancel != nil:
@@ -561,7 +559,7 @@ func (s *Service) cancelled(id int64) bool {
 	return ok && r.cancelled
 }
 
-func (s *Service) commit(id int64) bool {
+func (s *Service) commit(id int64, cancelErr error) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r, ok := s.runs[id]
@@ -571,7 +569,7 @@ func (s *Service) commit(id int64) bool {
 	if r.cancelled {
 		return false
 	}
-	r.committed = true
+	r.cancelErr = cancelErr
 	return true
 }
 

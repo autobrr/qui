@@ -246,7 +246,7 @@ func (e *exportJob) mark(ctx context.Context, state State, name string) error {
 }
 
 func (e *exportJob) end(ctx context.Context, reason string, remove bool) ExportResult {
-	if !e.svc.commit(e.rec.ID) {
+	if !e.svc.commit(e.rec.ID, ErrFinished) {
 		return e.cancel(ctx)
 	}
 	ctx, cancel := cleanupContext(ctx)
