@@ -27,14 +27,23 @@ func (b stopOnReadDir) ReadDir(ctx context.Context, _ string) ([]fsops.DirEntry,
 	return nil, ctx.Err()
 }
 
-func TestCancelReleasesTheTorrentWhenCleanupTimesOut(t *testing.T) {
+func TestCleanupTimeoutReleasesTheTorrent(t *testing.T) {
+	for _, state := range []State{StateCancelled, StateFailed} {
+		t.Run(string(state), func(t *testing.T) {
+			checkCleanupTimeout(t, state)
+		})
+	}
+}
+
+func checkCleanupTimeout(t *testing.T, state State) {
+	t.Helper()
 	db := testdb.NewMigratedSQLite(t, "transfer-cleanup")
 	store, err := NewStore(t.Context(), db)
 	require.NoError(t, err)
 	hash, err := infohash.Parse("abcdef0123456789abcdef0123456789abcdef01")
 	require.NoError(t, err)
 	record := &Record{
-		Kind: KindTransfer, State: StateCancelled, SourceInstanceID: 1, TargetInstanceID: 2,
+		Kind: KindTransfer, State: state, SourceInstanceID: 1, TargetInstanceID: 2,
 		Members: []Member{{Hash: hash, TargetInstanceID: 2}},
 		Steps:   []Step{{Name: stepPrepare}, {Name: stepCleanUp}},
 	}
@@ -54,13 +63,13 @@ func TestCancelReleasesTheTorrentWhenCleanupTimesOut(t *testing.T) {
 	defer j.release()
 	j.parts = []*part{}
 	j.files = []*groupFile{{rel: "one.mkv"}, {rel: "two.mkv"}}
-	require.NoError(t, j.finishCleanup(ctx))
+	j.finishCleanup(ctx)
 
 	reopened, err := NewStore(t.Context(), db)
 	require.NoError(t, err)
 	saved, err := reopened.Get(t.Context(), record.ID)
 	require.NoError(t, err)
-	require.Equal(t, StateCancelled, saved.State)
+	require.Equal(t, state, saved.State)
 	require.False(t, saved.FinishedAt.IsZero())
 	require.False(t, store.IsClaimed(1, hash))
 	require.False(t, reopened.IsClaimed(1, hash))

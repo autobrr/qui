@@ -462,7 +462,7 @@ func (j *job) rollBack(ctx context.Context) {
 	}
 	_ = j.checkInstances(ctx)
 	j.logf("Cancelled.")
-	_ = j.cleanUp(ctx, StateCancelled)
+	j.cleanUp(ctx, StateCancelled)
 }
 
 func (j *job) cleanUpAgain(ctx context.Context) {
@@ -470,9 +470,7 @@ func (j *job) cleanUpAgain(ctx context.Context) {
 	defer cancel()
 	defer j.release()
 	_ = j.checkInstances(ctx)
-	if err := j.finishCleanup(ctx); err == nil && j.rec.State == StateFailed {
-		j.notify(ctx, notifications.EventTransferFailed)
-	}
+	j.finishCleanup(ctx)
 }
 
 func (j *job) end(ctx context.Context, runErr error) {
@@ -503,9 +501,7 @@ func (j *job) end(ctx context.Context, runErr error) {
 	j.rec.FailureClass, j.rec.FailureReason = class, reason
 	if class == FailurePermanent {
 		j.logf("Failed: %s", reason)
-		if err := j.cleanUp(ctx, StateFailed); err == nil && j.rec.State == StateFailed {
-			j.notify(ctx, notifications.EventTransferFailed)
-		}
+		j.cleanUp(ctx, StateFailed)
 		return
 	}
 
@@ -562,19 +558,17 @@ func (j *job) save(ctx context.Context) error {
 	return err
 }
 
-func (j *job) cleanUp(ctx context.Context, state State) error {
+func (j *job) cleanUp(ctx context.Context, state State) {
 	j.rec.State = state
 	j.rec.Steps = append(j.rec.Steps, Step{Name: stepCleanUp, At: j.svc.deps.Now()})
 	_ = j.save(ctx)
-	return j.finishCleanup(ctx)
+	j.finishCleanup(ctx)
 }
 
-func (j *job) finishCleanup(ctx context.Context) error {
+func (j *job) finishCleanup(ctx context.Context) {
 	j.cleanup(ctx)
-	if j.rec.State != StateCancelled {
-		if j.svc.commit(j.rec.ID, ErrFinished) {
-			return j.finish(ctx, j.rec.State)
-		}
+	if j.rec.State != StateCancelled && !j.svc.commit(j.rec.ID, ErrFinished) {
+		j.rec.State = StateCancelled
 		j.logf("Cancelled.")
 	}
 	if ctx.Err() != nil {
@@ -582,13 +576,15 @@ func (j *job) finishCleanup(ctx context.Context) error {
 	}
 	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
-	return j.finish(finishCtx, StateCancelled)
+	if err := j.finish(finishCtx, j.rec.State); err == nil && j.rec.State == StateFailed {
+		j.notify(finishCtx, notifications.EventTransferFailed)
+	}
 }
 
 func (j *job) finish(ctx context.Context, state State) error {
 	j.rec.State = state
 	j.rec.Steps = append(j.rec.Steps, Step{Name: string(state), At: j.svc.deps.Now()})
-	if err := j.save(ctx); err != nil && state == StateCancelled && j.rec.Kind == KindTransfer {
+	if err := j.save(ctx); err != nil && state != StateDone && j.rec.Kind == KindTransfer {
 		return err
 	}
 	if err := j.svc.deps.Store.Finish(ctx, j.rec.ID, state); err != nil {
