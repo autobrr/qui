@@ -159,6 +159,16 @@ func TestFindCopyGroups(t *testing.T) {
 			want: [][]string{{"1|" + a, "1|" + b, "1|" + c}},
 		},
 		{
+			name: "a single episode matches a renamed pack before its content path refreshes",
+			torrents: []copyGroupFixture{
+				{instanceID: 1, hash: a, name: cgPack, savePath: "/data", content: "/data/previous-folder",
+					files: wanted(qbt.TorrentFiles{{Name: cgPack + "/" + cgEpisode1, Size: 1000}})},
+				{instanceID: 1, hash: b, name: strings.TrimSuffix(cgEpisode1, ".mkv"), savePath: "/data/" + cgPack, content: "/data/" + cgPack + "/" + cgEpisode1,
+					files: wanted(qbt.TorrentFiles{{Name: cgEpisode1, Size: 1000}})},
+			},
+			want: [][]string{{"1|" + a, "1|" + b}},
+		},
+		{
 			name: "a pack with its episodes in one folder",
 			torrents: []copyGroupFixture{
 				inFolder(a, cgPack, "/data", cgPackFiles()),
