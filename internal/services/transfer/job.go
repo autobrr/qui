@@ -470,8 +470,7 @@ func (j *job) cleanUpAgain(ctx context.Context) {
 	defer cancel()
 	defer j.release()
 	_ = j.checkInstances(ctx)
-	j.cleanup(ctx)
-	if err := j.finish(ctx, j.rec.State); err == nil && j.rec.State == StateFailed {
+	if err := j.finishCleanup(ctx); err == nil && j.rec.State == StateFailed {
 		j.notify(ctx, notifications.EventTransferFailed)
 	}
 }
@@ -565,8 +564,20 @@ func (j *job) cleanUp(ctx context.Context, state State) error {
 	j.rec.State = state
 	j.rec.Steps = append(j.rec.Steps, Step{Name: stepCleanUp, At: j.svc.deps.Now()})
 	j.save(ctx)
+	return j.finishCleanup(ctx)
+}
+
+func (j *job) finishCleanup(ctx context.Context) error {
 	j.cleanup(ctx)
-	return j.finish(ctx, state)
+	if j.rec.State != StateCancelled {
+		return j.finish(ctx, j.rec.State)
+	}
+	if ctx.Err() != nil {
+		j.logf("Cleanup timed out. Check both instances for files or torrents left behind.")
+	}
+	finishCtx, cancel := cleanupContext(ctx)
+	defer cancel()
+	return j.finish(finishCtx, StateCancelled)
 }
 
 func (j *job) finish(ctx context.Context, state State) error {
