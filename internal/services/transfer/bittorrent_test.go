@@ -698,16 +698,21 @@ func TestTransferTorrentWaitsForARecheckOnCompletionOnTheTarget(t *testing.T) {
 func TestCancelChecksRemoteTemporaryFilesByFolder(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
+		files        int
+		missing      bool
+		wantListing  bool
 		listingFails bool
 	}{
-		{name: "the target lists the folder"},
-		{name: "the listing fails", listingFails: true},
+		{name: "the target lists the folder", files: 32, wantListing: true},
+		{name: "the folder is missing", files: 32, missing: true},
+		{name: "one file needs no folder listing", files: 1},
+		{name: "the listing fails", files: 32, wantListing: true, listingFails: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRigOn(t, overSFTP, overSFTP)
 			r.connect()
 			r.src.Unreachable, r.dst.Unreachable = true, true
-			sizes := make([]int, 32)
+			sizes := make([]int, tc.files)
 			for i := range sizes {
 				sizes[i] = 32 + i
 			}
@@ -718,24 +723,37 @@ func TestCancelChecksRemoteTemporaryFilesByFolder(t *testing.T) {
 			failed := r.run(req)
 			require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
 
-			write(t, filepath.Join(r.dstDir, showName), map[string][]byte{
-				fmt.Sprintf("%s.qui-transfer-%d.!qB", episode1, failed.ID): []byte("partial"),
-				fmt.Sprintf("%s.qui-link-%d", episode2, failed.ID):         []byte("link"),
-				episode1:                      []byte("theirs"),
-				episode2 + ".qui-transfer-99": []byte("another transfer"),
-			})
-			r.disk.lostAt = func(op, _ string) bool { return tc.listingFails && op == "readdir" }
+			want := map[string]string{}
+			if !tc.missing {
+				files := map[string][]byte{
+					fmt.Sprintf("%s.qui-transfer-%d.!qB", episode1, failed.ID): []byte("partial"),
+					episode1:                      []byte("theirs"),
+					episode2 + ".qui-transfer-99": []byte("another transfer"),
+				}
+				if tc.files > 1 {
+					files[fmt.Sprintf("%s.qui-link-%d", episode2, failed.ID)] = []byte("link")
+				}
+				write(t, filepath.Join(r.dstDir, showName), files)
+				want[showName+"/"+episode1] = "theirs"
+				want[showName+"/"+episode2+".qui-transfer-99"] = "another transfer"
+			}
+			var listed atomic.Bool
+			r.disk.lostAt = func(op, _ string) bool {
+				if op == "readdir" {
+					listed.Store(true)
+					return tc.listingFails
+				}
+				return false
+			}
 			before := r.dstSSH.SFTPRequests()
 			require.NoError(t, r.svc.Cancel(t.Context(), failed.ID))
 			r.svc.Wait()
 			requests := r.dstSSH.SFTPRequests() - before
 
-			require.Equal(t, map[string]string{
-				showName + "/" + episode1:                      "theirs",
-				showName + "/" + episode2 + ".qui-transfer-99": "another transfer",
-			}, tree(t, r.dstDir))
+			require.Equal(t, want, tree(t, r.dstDir))
+			require.Equal(t, tc.wantListing, listed.Load(), "folder listing during cleanup")
 			require.False(t, r.get(failed.ID).FinishedAt.IsZero())
-			if !tc.listingFails {
+			if tc.files > 1 && !tc.listingFails {
 				require.Less(t, requests, len(sizes), "cleanup should not check every possible temporary name over SFTP")
 			}
 		})
