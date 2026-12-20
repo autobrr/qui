@@ -950,6 +950,7 @@ type PreviewTorrent struct {
 	IsUnregistered bool    `json:"isUnregistered,omitempty"`
 	IsCrossSeed    bool    `json:"isCrossSeed,omitempty"`
 	IsHardlinkCopy bool    `json:"isHardlinkCopy,omitempty"`
+	FilesKept      *bool   `json:"filesKept,omitempty"`
 
 	NumSeeds           int64    `json:"numSeeds"`
 	NumComplete        int64    `json:"numComplete"`
@@ -1306,7 +1307,9 @@ func buildDeletePreviewResult(
 			continue
 		}
 		score := computePreviewScore(torrent, rule, evalCtx, scoreByHash)
-		result.Examples = append(result.Examples, buildPreviewTorrent(torrent, scope.tracker(torrent), evalCtx, isCrossSeed, selected.hardlinkCopy, score))
+		row := buildPreviewTorrent(torrent, scope.tracker(torrent), evalCtx, isCrossSeed, selected.hardlinkCopy, score)
+		row.FilesKept = new(selected.filesKept())
+		result.Examples = append(result.Examples, row)
 	}
 
 	addWaitingPreviewRows(result, torrents, selection, evalCtx, cfg, rule, scoreByHash, scope, matchIndex)
@@ -1895,17 +1898,17 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 
 					if len(freeSpaceDeleteRuleIDs) > 0 {
 						for _, hash := range batch {
-							removed := deletions.removedWith(hash)
-							if i := slices.IndexFunc(removed, func(pending selectedDeletion) bool {
-								_, isFSRule := freeSpaceDeleteRuleIDs[pending.rule.id]
-								return isFSRule
-							}); i >= 0 {
+							rule := deletions.byHash[hash].cooldownRule()
+							if rule == nil {
+								continue
+							}
+							if _, ok := freeSpaceDeleteRuleIDs[rule.id]; ok {
 								s.mu.Lock()
 								s.lastFreeSpaceDeleteAt[instanceID] = now
 								s.mu.Unlock()
 								log.Debug().
 									Int("instanceID", instanceID).
-									Int("ruleID", removed[i].rule.id).
+									Int("ruleID", rule.id).
 									Dur("cooldown", freeSpaceDeleteCooldown).
 									Msg("automations: started FREE_SPACE delete cooldown")
 								break
@@ -3258,9 +3261,17 @@ func (s *Service) recordDryRunActivities(
 		}
 	}
 
-	if len(deletions) > 0 {
-		hashes := slices.Collect(maps.Keys(deletions))
-		createActivity(models.ActivityActionDeletedCondition, map[string]any{"count": len(hashes)}, func() []models.ActivityTorrent {
+	for _, kept := range []bool{false, true} {
+		var hashes []string
+		for _, hash := range plan.deletions.order {
+			if deletions[hash].filesKept() == kept {
+				hashes = append(hashes, hash)
+			}
+		}
+		if len(hashes) == 0 {
+			continue
+		}
+		createActivity(models.ActivityActionDeletedCondition, map[string]any{"count": len(hashes), "filesKept": kept}, func() []models.ActivityTorrent {
 			return buildRunItemsFromHashes(hashes, torrentByHash, scope)
 		})
 	}

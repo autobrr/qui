@@ -96,13 +96,13 @@ func TestDeletionSelection_FreeSpacePreserveCountsAGroupThatTheRunRemovesWhole(t
 				{Hash: groupHashC, Tags: tt.tags[2], Size: shared, AddedOn: 3000, SavePath: "/data/movie", ContentPath: "/data/movie"},
 				{Hash: groupHashD, Tags: tt.tags[3], Size: alone, AddedOn: 4000, SavePath: "/data", ContentPath: "/data/other"},
 			}
-			file := qbt.TorrentFile{Name: "movie/main.mkv", Size: shared}
+			file := qbt.TorrentFile{Name: "movie/main.mkv", Size: shared, Priority: 1}
 			evalCtx := &EvalContext{
 				freeSpaceLedgers: testFreeSpaceLedgers(start, tt.rules...),
 				CrossSeedFilesByHash: map[string]qbt.TorrentFiles{
-					groupHashA: {file, {Name: "movie/main.nfo", Size: extra}},
-					groupHashB: {file, {Name: "movie/other.nfo", Size: small}},
-					groupHashC: {{Name: "main.mkv", Size: shared}},
+					groupHashA: {file, {Name: "movie/main.nfo", Size: extra, Priority: 1}},
+					groupHashB: {file, {Name: "movie/other.nfo", Size: small, Priority: 1}},
+					groupHashC: {{Name: "main.mkv", Size: shared, Priority: 1}},
 				},
 				SameInstanceContentByHash: sharingByContentPath(torrents),
 			}
@@ -120,6 +120,43 @@ func TestDeletionSelection_FreeSpacePreserveCountsAGroupThatTheRunRemovesWhole(t
 				kept[hash] = selected.filesKept()
 			}
 			require.Equal(t, tt.wantKept, kept)
+		})
+	}
+}
+
+func TestPreserveLastTorrentCoversSharedFilesInSelectionOrder(t *testing.T) {
+	rule := freeSpaceRule(DeleteModeWithFilesPreserveCrossSeeds, "500000000")
+	torrents := []qbt.Torrent{
+		{Hash: groupHashA, Name: "1", SavePath: "/d", ContentPath: "/d/f"},
+		{Hash: groupHashB, Name: "3", SavePath: "/d", ContentPath: "/d/f"},
+		{Hash: groupHashC, Name: "2", SavePath: "/d", ContentPath: "/d/f"},
+		{Hash: groupHashD, Name: "4", Size: 450000000, SavePath: "/d", ContentPath: "/d/g"},
+	}
+	movie := qbt.TorrentFile{Name: "f/movie", Size: 100000000, Priority: 1, Progress: 1}
+	skipped := qbt.TorrentFile{Name: "f/skipped", Size: 500000000}
+	extra := qbt.TorrentFile{Name: "f/subs", Size: 5, Priority: 1, Progress: 1}
+	other := qbt.TorrentFile{Name: "f/other", Size: 5, Priority: 1, Progress: 1}
+	for _, tt := range []struct {
+		name                 string
+		first, second, third qbt.TorrentFiles
+		last                 string
+	}{
+		{"a skipped file adds no bytes", qbt.TorrentFiles{movie, skipped}, qbt.TorrentFiles{movie, extra, {Name: "f/ignored", Size: 50}}, qbt.TorrentFiles{movie}, groupHashC},
+		{"the first of two equal packs wins", qbt.TorrentFiles{movie}, qbt.TorrentFiles{movie, extra}, qbt.TorrentFiles{movie, other}, groupHashC},
+		{"the last torrent must cover the shared extra", qbt.TorrentFiles{movie, extra}, qbt.TorrentFiles{movie, {Name: "f/unique", Size: 10, Priority: 1}}, qbt.TorrentFiles{movie, extra}, groupHashA},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ev := &EvalContext{
+				freeSpaceLedgers:          testFreeSpaceLedgers(0, rule),
+				SameInstanceContentByHash: sharingByContentPath(torrents),
+				CrossSeedFilesByHash: map[string]qbt.TorrentFiles{
+					groupHashA: tt.first, groupHashC: tt.second, groupHashB: tt.third,
+				},
+			}
+			sel := selectTestDeletions(t, []*models.Automation{rule}, torrents, ev)
+			require.Equal(t, []string{groupHashA, groupHashC, groupHashB, groupHashD}, sel.order)
+			require.Equal(t, int64(550000005), ev.freeSpaceLedgers[1].projectedFreedBytes())
+			require.True(t, sel.byHash[tt.last].isLastOfGroup())
 		})
 	}
 }

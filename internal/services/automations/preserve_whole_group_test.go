@@ -351,6 +351,35 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 			wantKept:  map[string]bool{groupHashA: false, groupHashB: false, groupHashC: false},
 		},
 		{
+			name:     "a missing last torrent shares a batch with a successful delete",
+			torrents: []stubTorrent{{groupHashA, groupName, "del", ""}, {groupHashC, groupName, "del", ""}, {groupHashB, otherName, "del", ""}, {groupHashD, otherName, "del", ""}},
+			rules:    one,
+			setup: func(_ *testing.T, _ *Service, stub *stubQbt) {
+				stub.setFiles(groupHashD, strings.ReplaceAll(groupFile, groupName, otherName), strings.ReplaceAll(groupExtraFile, groupName, otherName))
+				stub.afterWrite = func(_ string, form url.Values) {
+					if form.Get("deleteFiles") == "false" {
+						stub.torrents = withoutStubTorrents(stub.torrents, []string{groupHashC})
+					}
+				}
+			},
+			wantGone:  []string{groupHashA, groupHashB, groupHashD},
+			wantFiles: []string{groupHashD},
+			wantKept:  map[string]bool{groupHashA: true, groupHashB: false, groupHashD: false},
+		},
+		{
+			name:     "no torrent can remove both shared extras",
+			torrents: []stubTorrent{{groupHashA, groupName, "del", ""}, {groupHashB, groupName, "del", ""}, {groupHashC, groupName, "del", ""}, {groupHashD, groupName, "del", ""}},
+			rules:    one,
+			setup: func(_ *testing.T, _ *Service, stub *stubQbt) {
+				stub.setFiles(groupHashA, groupFile, groupExtraFile)
+				stub.setFiles(groupHashB, groupFile, groupExtraFile)
+				for _, hash := range []string{groupHashC, groupHashD} {
+					stub.setFiles(hash, groupFile, strings.Replace(groupExtraFile, ".nfo", ".srt", 1))
+				}
+			},
+			wantKept: map[string]bool{},
+		},
+		{
 			name:     "a keep-files rule removes one torrent of the group",
 			torrents: group("keep", "del", "del"),
 			rules: []*models.Automation{
@@ -387,7 +416,7 @@ func TestApplyRules_PreserveRemovesTheFilesOfAGroupThatTheRunRemovesWhole(t *tes
 	}
 }
 
-func TestApplyRules_AGroupThatAFreeSpaceRuleHelpsRemoveStartsTheCooldown(t *testing.T) {
+func TestApplyRules_OnlyTheRuleThatCountsTheGroupStartsTheCooldown(t *testing.T) {
 	freeSpace := preserveRule(1, "low")
 	freeSpace.Conditions.Delete.Condition = &models.RuleCondition{Operator: models.OperatorAnd, Conditions: []*models.RuleCondition{
 		{Field: FieldFreeSpace, Operator: models.OperatorLessThan, Value: "1500"},
@@ -399,7 +428,8 @@ func TestApplyRules_AGroupThatAFreeSpaceRuleHelpsRemoveStartsTheCooldown(t *test
 		wantFiles    []string
 		wantCooldown bool
 	}{
-		"another rule removes the last torrent with the files": {"del", []string{groupHashC}, true},
+		"another rule removes the last torrent with the files": {"del", []string{groupHashC}, false},
+		"free space counts the group":                          {"low", []string{groupHashC}, true},
 		"the last torrent stays and the files stay":            {"", nil, false},
 	}
 	for name, tt := range tests {
@@ -464,4 +494,37 @@ func TestApplyRules_TheFirstTorrentsOfAGroupGetTheirActivityEntriesWhenTheRunIsC
 	kept := deleteFilesKept(t, svc, instanceID)
 	require.Contains(t, kept, groupHashA)
 	require.Contains(t, kept, groupHashB)
+}
+
+func TestPreservePreviewAndDryRunShowWhichFilesStay(t *testing.T) {
+	svc, id, _ := newWriteStubService(t, []stubTorrent{
+		{groupHashA, groupName, "del", ""}, {groupHashB, groupName, "del", ""},
+		{groupHashC, otherName, "del", ""}, {groupHashD, otherName, "keep", ""},
+	})
+	rule := preserveRule(1, "del")
+	want := map[string]bool{groupHashA: false, groupHashB: false, groupHashC: true}
+	preview, err := svc.PreviewDeleteRule(t.Context(), id, rule, 100, 0, "needed")
+	require.NoError(t, err)
+	rows := make(map[string]bool)
+	for _, item := range preview.Examples {
+		require.NotNil(t, item.FilesKept)
+		rows[item.Hash] = *item.FilesKept
+	}
+	require.Equal(t, want, rows)
+	activities, err := svc.ApplyRuleDryRun(t.Context(), id, rule)
+	require.NoError(t, err)
+	clear(rows)
+	for _, a := range activities {
+		var details struct {
+			FilesKept *bool `json:"filesKept"`
+		}
+		require.NoError(t, json.Unmarshal(a.Details, &details))
+		require.NotNil(t, details.FilesKept)
+		page, err := svc.GetActivityRun(t.Context(), id, a.ID, 100, 0)
+		require.NoError(t, err)
+		for _, item := range page.Items {
+			rows[item.Hash] = *details.FilesKept
+		}
+	}
+	require.Equal(t, want, rows)
 }

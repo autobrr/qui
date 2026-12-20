@@ -406,6 +406,7 @@ export interface AutomationPreviewTorrent {
   isUnregistered?: boolean
   isCrossSeed?: boolean
   isHardlinkCopy?: boolean
+  filesKept?: boolean
   hardlinkScope?: string
   hardlinkCrossScope?: string
   numSeeds: number

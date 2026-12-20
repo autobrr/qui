@@ -132,7 +132,7 @@ func (s *Service) selectDeletions(ctx context.Context, instanceID int, in deleti
 		failedRules: make(map[int]error),
 	}
 	evalCtx := in.evalCtx
-	evalCtx.preserveClaims = make(map[string]struct{})
+	evalCtx.preserveClaims = make(map[string]preserveClaim)
 	if evalCtx.torrentsByHash == nil && slices.ContainsFunc(in.rules, deleteExpandsGroups) {
 		evalCtx.torrentsByHash = make(map[string]*qbt.Torrent, len(in.torrents))
 		for _, torrent := range in.torrents {
@@ -267,7 +267,7 @@ func claimDeleteTriggers(rule *models.Automation, in deletionSelectionInput, sel
 		}
 		sel.due = append(sel.due, pendingKey{ruleID: rule.ID, hash: torrent.Hash})
 		if deleteMode == DeleteModeWithFilesPreserveCrossSeeds {
-			in.evalCtx.preserveClaims[torrent.Hash] = struct{}{}
+			in.evalCtx.preserveClaims[torrent.Hash] = preserveClaim{torrent: torrent, order: len(in.evalCtx.preserveClaims)}
 		}
 		if ledger.projects() {
 			readAhead.ask(in.torrents, i, inScope)

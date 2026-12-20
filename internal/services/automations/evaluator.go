@@ -56,7 +56,7 @@ type EvalContext struct {
 	InstanceHasTrustedIdentity bool
 	freeSpaceLedgers           map[int]*freeSpaceLedger
 	activeFreeSpace            *freeSpaceLedger
-	preserveClaims             map[string]struct{}
+	preserveClaims             map[string]preserveClaim
 	CrossSeedFilesByHash       map[string]qbt.TorrentFiles
 	HardlinkSignatureByHash    map[string]string
 

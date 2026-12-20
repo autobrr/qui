@@ -92,6 +92,14 @@ describe("WorkflowPreviewDialog", () => {
     timeActive: 0, lastActivity: 0, completionOn: 0, totalSize: 1, waitsUntil,
   })
 
+  it("shows the file decision for each delete and leaves waiting rows alone", () => {
+    const examples = [{ ...row("whole"), filesKept: false }, { ...row("partial"), filesKept: true }, row("later", 4102444800)]
+    render(<WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={dialogPreview({ result: { totalMatches: 2, waitingCount: 1, examples } })} />)
+
+    const names = screen.getAllByRole("row").slice(1).map(tr => within(tr).getAllByRole("cell")[1].textContent)
+    expect(names).toEqual(["wholepreferences.workflowsOverview.withFiles", "partialpreferences.workflowsOverview.filesKept", "later"])
+  })
+
   it("says for each row whether the rule deletes it now or when its wait ends", () => {
     const preview = { totalMatches: 1, waitingCount: 3, examples: [row("due"), row("waiting", 4102444800), row("tracker down", 1)] }
     render(<WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={dialogPreview({ result: preview })} />)

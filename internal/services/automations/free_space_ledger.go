@@ -166,11 +166,16 @@ func (l *freeSpaceLedger) countPreserve(torrent qbt.Torrent, crossSeeds *crossSe
 	if !runRemovesWholeGroup(evalCtx, sharers, claimed) {
 		return
 	}
-	last := largestTorrent(sharers, evalCtx.CrossSeedFilesByHash)
-	for _, member := range crossSeeds.members(torrent.Hash) {
-		if member.Hash == last {
-			l.countFiles(*member, evalCtx.CrossSeedFilesByHash[last])
-		}
+	last := evalCtx.lastTorrent(sharers)
+	if last == "" {
+		return
+	}
+	before := l.freedBytes
+	l.countFiles(*evalCtx.preserveClaims[last].torrent, evalCtx.CrossSeedFilesByHash[last])
+	if l.freedBytes > before {
+		claim := evalCtx.preserveClaims[torrent.Hash]
+		claim.counted = true
+		evalCtx.preserveClaims[torrent.Hash] = claim
 	}
 }
 
@@ -179,6 +184,9 @@ func (l *freeSpaceLedger) countFiles(torrent qbt.Torrent, files qbt.TorrentFiles
 		return false
 	}
 	for _, file := range files {
+		if l.deleteMode == DeleteModeWithFilesPreserveCrossSeeds && file.Priority == 0 {
+			continue
+		}
 		path := resolvedTorrentFilePath(torrent, file.Name)
 		if counted := l.countedPaths[path]; file.Size > counted {
 			l.freedBytes += file.Size - counted

@@ -20,10 +20,18 @@ const (
 	maxStayedHashesLogged  = 20
 )
 
+type preserveClaim struct {
+	torrent *qbt.Torrent
+	order   int
+	counted bool
+}
+
 type wholeGroup struct {
-	members []string
-	last    string
-	kept    bool
+	countedBy *ruleRef
+	missing   bool
+	members   []string
+	last      string
+	kept      bool
 }
 
 func preserveSharers(torrent qbt.Torrent, crossSeeds *crossSeedGroups, filesByHash map[string]qbt.TorrentFiles) (sharers []string, keep bool) {
@@ -51,34 +59,70 @@ func runRemovesWholeGroup(evalCtx *EvalContext, sharers []string, removed func(h
 
 func (d *deletionSelection) markWholeGroups(evalCtx *EvalContext) {
 	sharesOnly := func(hash string) bool { return len(d.byHash[hash].sharers) > 0 }
+	skipped := 0
 	for _, hash := range d.order {
 		entry := d.byHash[hash]
 		if entry.group != nil || !runRemovesWholeGroup(evalCtx, entry.sharers, sharesOnly) {
 			continue
 		}
 		group := &wholeGroup{members: entry.sharers}
-		group.last = largestTorrent(group.members, evalCtx.CrossSeedFilesByHash)
+		group.last = evalCtx.lastTorrent(group.members)
+		if group.last == "" {
+			skipped++
+			for _, member := range group.members {
+				delete(d.byHash, member)
+			}
+			continue
+		}
 		for _, member := range group.members {
 			selected := d.byHash[member]
+			if evalCtx.preserveClaims[member].counted {
+				group.countedBy = new(selected.rule)
+			}
 			selected.group = group
 			selected.logMsg = logMsgRemoveWholeGroup
 			d.byHash[member] = selected
 		}
 	}
+	if skipped > 0 {
+		d.order = slices.DeleteFunc(d.order, func(hash string) bool { _, ok := d.byHash[hash]; return !ok })
+		log.Warn().Int("groups", skipped).Msg("automations: skipped preserve deletes because no single torrent covers all shared files")
+	}
 }
 
-func largestTorrent(hashes []string, filesByHash map[string]qbt.TorrentFiles) string {
-	largest, most := "", int64(-1)
-	for _, hash := range hashes {
-		var bytes int64
-		for _, file := range filesByHash[hash] {
-			bytes += file.Size
-		}
-		if bytes > most {
-			largest, most = hash, bytes
+func (e *EvalContext) lastTorrent(hashes []string) string {
+	var shared int
+	owners := make(map[string]int)
+	if len(hashes) > 2 {
+		for _, hash := range hashes {
+			for _, file := range e.CrossSeedFilesByHash[hash] {
+				key := resolvedTorrentFilePath(*e.preserveClaims[hash].torrent, file.Name)
+				owners[key]++
+				if owners[key] == 2 {
+					shared++
+				}
+			}
 		}
 	}
-	return largest
+	last := ""
+	var most int64
+	for _, hash := range hashes {
+		claim := e.preserveClaims[hash]
+		var bytes int64
+		covered := 0
+		for _, file := range e.CrossSeedFilesByHash[hash] {
+			if file.Priority != 0 {
+				bytes += file.Size
+			}
+			if shared > 0 && owners[resolvedTorrentFilePath(*claim.torrent, file.Name)] > 1 {
+				covered++
+			}
+		}
+		if covered == shared && (last == "" || bytes > most || bytes == most && claim.order < e.preserveClaims[last].order) {
+			last, most = hash, bytes
+		}
+	}
+	return last
 }
 
 func (d *deletionSelection) deletePasses(left map[string]struct{}, stillShared func(selectedDeletion) bool) iter.Seq[ruleDeletes] {
@@ -113,7 +157,7 @@ func (d *deletionSelection) lastTorrents(left map[string]struct{}, stillShared f
 		}
 		if stillShared(pending) {
 			pending.group.kept = true
-			return DeleteModeKeepFiles, true
+			return DeleteModeKeepFiles, !pending.group.missing
 		}
 		return DeleteModeWithFiles, true
 	}
@@ -166,6 +210,12 @@ func (s *Service) readInstanceAgain(ctx context.Context, instanceID int, deletio
 }
 
 func (r *secondRead) keepsFilesOf(last selectedDeletion, atRunStart map[string]*qbt.Torrent) bool {
+	if r.present != nil {
+		if _, ok := r.present[last.hash]; !ok {
+			last.group.missing = true
+			return true
+		}
+	}
 	if r.keepAll {
 		return true
 	}
@@ -228,7 +278,7 @@ func (d *deletionSelection) settleGroups(instanceID int, left map[string]struct{
 		settled[group] = struct{}{}
 		before := len(stayed)
 		for _, member := range group.members {
-			if _, gone := left[member]; !gone {
+			if _, gone := left[member]; !gone && (!group.missing || member != group.last) {
 				stayed = append(stayed, member)
 			}
 		}
@@ -252,19 +302,9 @@ func (d selectedDeletion) waitsForLastOfGroup() bool {
 	return d.group != nil && d.group.last != d.hash
 }
 
-func (d *deletionSelection) removedWith(hash string) []selectedDeletion {
-	pending, ok := d.byHash[hash]
-	if !ok {
-		return nil
+func (d selectedDeletion) cooldownRule() *ruleRef {
+	if d.group != nil {
+		return d.group.countedBy
 	}
-	if !pending.isLastOfGroup() {
-		return []selectedDeletion{pending}
-	}
-	removed := make([]selectedDeletion, 0, len(pending.group.members))
-	for _, member := range pending.group.members {
-		if selected, ok := d.byHash[member]; ok {
-			removed = append(removed, selected)
-		}
-	}
-	return removed
+	return &d.rule
 }

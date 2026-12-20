@@ -11726,6 +11726,9 @@ components:
                 type: boolean
               isHardlinkCopy:
                 type: boolean
+              filesKept:
+                type: boolean
+                description: Whether the planned delete keeps the files. Omitted for waiting torrents and other actions.
               score:
                 type: number
               waitsUntil:
