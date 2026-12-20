@@ -20,7 +20,7 @@ type landing struct {
 
 func (j *job) landing() landing {
 	d := j.rootPaths
-	l := landing{sourceID: j.source.ID, targetID: j.target.ID, paths: d, tops: map[string]struct{}{}}
+	l := landing{sourceID: j.rec.SourceInstanceID, targetID: j.target.ID, paths: d, tops: map[string]struct{}{}}
 	for _, p := range j.parts {
 		for _, f := range p.plan {
 			if f.pad {

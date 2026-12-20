@@ -313,6 +313,9 @@ func (j *job) cleanTarget(ctx context.Context) {
 		j.logf("qui cannot read the names of the files of %s, so it leaves the files that it wrote on %s.", j.torrents("the"), j.target.Name)
 		return
 	}
+	if j.root == nil && j.reached(stepPlace) && !keepPlaced {
+		keepPlaced = !j.canRemovePlaced(ctx)
+	}
 	if !j.cleanupRoot(ctx) {
 		return
 	}
@@ -322,12 +325,15 @@ func (j *job) cleanTarget(ctx context.Context) {
 		return
 	}
 	j.removeTemporaryFiles(ctx)
+	if keepPlaced {
+		return
+	}
 	folders := map[string]struct{}{}
 	for _, f := range j.files {
 		if ctx.Err() != nil {
 			return
 		}
-		if !keepPlaced && slices.Contains(placed, f.rel) {
+		if slices.Contains(placed, f.rel) {
 			j.remove(ctx, f.rel)
 		}
 		for dir := path.Dir(f.rel); dir != "."; dir = path.Dir(dir) {
@@ -340,6 +346,33 @@ func (j *job) cleanTarget(ctx context.Context) {
 		}
 		_ = j.root.Remove(ctx, dir)
 	}
+}
+
+func (j *job) canRemovePlaced(ctx context.Context) bool {
+	own := j.landing()
+	if _, left := j.svc.land(j.rec.ID, own); left != nil {
+		j.logf("qui keeps the files on %s because another Transfer can use them.", j.target.Name)
+		return false
+	}
+	torrents, err := j.svc.deps.Sync.GetTorrentRefsFresh(ctx, j.target.ID, qbittorrent.TorrentRefFilter{})
+	if err != nil {
+		j.logf("qui cannot check which torrents use the files on %s, so it keeps the files: %v", j.target.Name, err)
+		return false
+	}
+	used := landing{targetID: j.target.ID, paths: j.rootPaths, tops: make(map[string]struct{}, len(torrents))}
+	for _, t := range torrents {
+		content := cmp.Or(t.ContentPath, t.SavePath)
+		if !j.rootPaths.IsAbs(content) {
+			j.logf("qui cannot check the path of a torrent on %s, so it keeps the files.", j.target.Name)
+			return false
+		}
+		used.tops[fsops.NormalizePath(j.rootPaths, content)] = struct{}{}
+	}
+	if own.meets(used) {
+		j.logf("qui keeps the files on %s because another torrent can use them.", j.target.Name)
+		return false
+	}
+	return true
 }
 
 func (j *job) removeTemporaryFiles(ctx context.Context) {

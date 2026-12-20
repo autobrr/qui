@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -475,4 +476,61 @@ func countSteps(record *transfer.Record, name string) int {
 		}
 	}
 	return n
+}
+
+func TestCancelledTransferKeepsFilesUsedByAnotherTransferAfterRestart(t *testing.T) {
+	for _, step := range []string{"add", "done"} {
+		t.Run(step, func(t *testing.T) {
+			r := newRig(t)
+			s := newShow(t, showName)
+			r.seed(s)
+			runCrashChild(t, crash{DB: r.dbPath, Request: r.request(s), At: "after:add"}, newCrashChild(), false)
+			var id int64
+			require.NoError(t, r.db.QueryRowContext(t.Context(), "SELECT id FROM torrent_transfers").Scan(&id))
+			first := r.get(id)
+			first.State = transfer.StateCancelled
+			if step == "done" {
+				first.Steps = append(first.Steps, transfer.Step{Name: "clean up"},
+					transfer.Step{Name: "remove the placed files", Detail: `["` + showName + "/" + episode1 + `"]`})
+			}
+			require.NoError(t, r.store.Save(t.Context(), first))
+			_, err := r.instances.SetActiveState(t.Context(), r.source.ID, false)
+			require.NoError(t, err)
+
+			other := r.newCrossSeeds("other source")
+			data, hash := singleFileTorrent(t, episode1, s.files[episode1])
+			write(t, other.dir, map[string][]byte{episode1: s.files[episode1]})
+			other.stub.Seed(data, other.dir)
+			cancelled := newHoldAt(r.db, "cancelled")
+			adding := newHoldAt(cancelled, "add")
+			release := sync.OnceFunc(func() { close(adding.release) })
+			if step == "done" {
+				release()
+			}
+			close(cancelled.release)
+			r.restartOn(adding)
+			t.Cleanup(release)
+			req := transfer.Request{SourceInstanceID: other.inst.ID, TargetInstanceID: r.target.ID, Hash: hash}
+			req.Placement.SavePath = transfer.Given(filepath.Join(r.dstDir, showName))
+			second, err := r.svc.Start(t.Context(), req)
+			require.NoError(t, err)
+			if step == "add" {
+				<-adding.held
+			} else {
+				r.svc.Wait()
+				record := r.get(second)
+				require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+			}
+			_, err = r.instances.SetActiveState(t.Context(), r.source.ID, true)
+			require.NoError(t, err)
+			r.svc.Wake()
+			<-cancelled.held
+			release()
+			r.svc.Wait()
+			require.False(t, r.get(id).FinishedAt.IsZero())
+			require.Equal(t, string(s.files[episode1]), tree(t, r.dstDir)[showName+"/"+episode1])
+			require.Equal(t, transfer.StateDone, r.get(second).State)
+			require.True(t, r.dst.Has(hash))
+		})
+	}
 }
