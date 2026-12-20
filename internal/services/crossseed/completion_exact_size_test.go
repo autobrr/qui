@@ -81,6 +81,7 @@ func TestExecuteCompletionSearchPropagatesExactSizeDecision(t *testing.T) {
 
 	var captured *CrossSeedRequest
 	service := testService(t, Parts{
+		Settings:  fixedSettings{settings: settings},
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
 		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
 			{
@@ -97,7 +98,6 @@ func TestExecuteCompletionSearchPropagatesExactSizeDecision(t *testing.T) {
 		}),
 	})
 	service.asyncFilteringCache = filterCache
-	service.settingsSource = fixedSettings{settings: settings}
 	service.injection = newInjectionStandIn(func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
 		captured = request
 		return &CrossSeedResponse{Success: true}, nil

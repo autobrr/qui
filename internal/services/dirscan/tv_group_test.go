@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/go-torrent/metainfo"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
@@ -194,4 +195,54 @@ func TestProcessRootSearchee_TVGroupSkip(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestProcessRootSearchee_ExistingSeasonPack(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	db := testdb.NewMigratedSQLite(t, "dirscan-existing-pack")
+	indexers, err := models.NewTorznabIndexerStore(db, []byte("01234567890123456789012345678901"))
+	require.NoError(t, err)
+	indexer, err := indexers.Create(ctx, "Indexer", "http://indexer.example.invalid", "api-key", nil, nil, true, 0, 30)
+	require.NoError(t, err)
+
+	root := &Searchee{Name: "Example.Show.S01", Path: t.TempDir()}
+	pack := &metainfo.Info{Name: root.Name, PieceLength: 16384, Pieces: make([]byte, 20)}
+	for _, name := range []string{"Example.Show.S01E01.mkv", "Example.Show.S01E02.mkv"} {
+		root.Files = append(root.Files, &ScannedFile{Path: filepath.Join(root.Path, name), RelPath: name, Size: 1000})
+		pack.Files = append(pack.Files, metainfo.FileInfo{Path: []string{name}, Length: 1000})
+	}
+	data := buildTorrentBytes(t, pack)
+	parsed, err := ParseTorrentBytes(data)
+	require.NoError(t, err)
+	cache := models.NewTorznabTorrentCacheStore(db)
+	t.Cleanup(cache.WaitTouches)
+	require.NoError(t, cache.Store(ctx, &models.TorznabTorrentCacheEntry{
+		IndexerID: indexer.ID, CacheKey: "pack", TorrentData: data,
+	}))
+
+	searcher := &episodeSearcher{indexerID: indexer.ID, season: []jackett.SearchResult{{
+		Title: root.Name, IndexerID: indexer.ID, GUID: "pack", DownloadURL: "http://indexer.example.invalid/pack", Size: pack.TotalLength(),
+	}}}
+	parser := NewParser(nil)
+	qbit := adderQbit{existing: &qbt.Torrent{Hash: parsed.InfoHash, Name: root.Name}}
+	svc := &Service{
+		parser:         parser,
+		searcher:       NewSearcher(searcher, parser),
+		searchGate:     searchGate{interval: time.Nanosecond},
+		jackettService: jackett.NewService(indexers, jackett.WithTorrentCache(cache)),
+		adder:          crossseed.NewAdder(qbit, nil, nil, nil, nil, nil),
+	}
+
+	items := buildSearcheeWorkItems(fsops.HostPaths, root, parser)
+	dir := &models.DirScanDirectory{ID: 1, TargetInstanceID: 1}
+	settings := &models.DirScanSettings{MatchMode: models.MatchModeStrict}
+	l := zerolog.Nop()
+	matches, added := svc.processRootSearchee(ctx, dir, localScanTarget(), root, items, &seedingIndex{}, nil,
+		map[tvGroupKey]struct{}{}, settings, NewMatcher(MatchModeStrict, 0), 0, 0, 0, map[int]struct{}{indexer.ID: {}}, &l)
+
+	require.Equal(t, 1, matches)
+	require.Zero(t, added)
+	require.Equal(t, []string{"season", "E01", "E02"}, searcher.searched)
 }

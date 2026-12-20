@@ -17,6 +17,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/releases"
@@ -52,22 +53,23 @@ type ManualAssembleResponse struct {
 	LinkMode        string                 `json:"link_mode"`
 }
 
-func manualAssemblyUnavailableReason(inst *models.Instance) string {
+func manualAssemblyUnavailable(inst *models.Instance) (packoutcome.Outcome, bool) {
 	if len(filterLinkEligible([]*models.Instance{inst})) != 0 {
-		return ""
+		return packoutcome.Outcome{}, false
 	}
 	switch {
 	case !models.FilesystemCapabilitiesOf(inst).Write:
-		return "no_filesystem_access"
+		return packoutcome.ManualNoFilesystemAccess, true
 	case !inst.UseHardlinks && !inst.UseReflinks:
-		return "no_link_mode"
+		return packoutcome.ManualNoLinkMode, true
 	default:
-		return "no_base_directory"
+		return packoutcome.ManualNoBaseDirectory, true
 	}
 }
 
 type manualAssemblePlan struct {
 	response *ManualAssembleResponse
+	refusal  packoutcome.Outcome
 	prep     *seasonPackPrep
 	instance *models.Instance
 	route    *candidateRoute
@@ -94,7 +96,7 @@ func (s *Service) ApplyManualAssemble(ctx context.Context, req *ManualAssembleRe
 	resp, prep, inst := planned.response, planned.prep, planned.instance
 	receiverID := planned.route.receiverOf(inst.ID)
 	if !resp.Ready {
-		s.recordApplyRun(ctx, prep.meta.Name, resp.Reason, resp.Message, inst.ID, receiverID, resp.MatchedEpisodes, resp.TotalEpisodes, resp.Coverage, resp.LinkMode)
+		s.recordApplyRun(ctx, prep.meta.Name, planned.refusal, resp.Message, inst.ID, receiverID, resp.MatchedEpisodes, resp.TotalEpisodes, resp.Coverage, resp.LinkMode)
 		return resp, nil
 	}
 	check, refusal := s.adder.Check(ctx, receiverID, AddFacts{ManualAssembly: true}, collectHashes(prep.meta)...)
@@ -102,16 +104,17 @@ func (s *Service) ApplyManualAssemble(ctx context.Context, req *ManualAssembleRe
 		if refusal.Status != runresult.Exists {
 			return nil, refusal.Err
 		}
-		resp.Ready, resp.Reason = false, "already_exists"
-		s.recordApplyRun(ctx, prep.meta.Name, resp.Reason, "", inst.ID, receiverID, resp.MatchedEpisodes, resp.TotalEpisodes, resp.Coverage, resp.LinkMode)
+		resp.Ready, resp.Reason = false, packoutcome.AlreadyExists.Code()
+		s.recordApplyRun(ctx, prep.meta.Name, packoutcome.AlreadyExists, "", inst.ID, receiverID, resp.MatchedEpisodes, resp.TotalEpisodes, resp.Coverage, resp.LinkMode)
 		return resp, nil
 	}
 	if err := createSeasonPackTree(ctx, planned.build); err != nil {
-		resp.Ready, resp.Reason, resp.Message = false, "link_failed", err.Error()
+		outcome := packoutcome.LinkFailed
 		if errors.Is(err, errLayoutMismatch) {
-			resp.Reason = "layout_mismatch"
+			outcome = packoutcome.LayoutMismatch
 		}
-		s.recordApplyRun(ctx, prep.meta.Name, resp.Reason, resp.Message, inst.ID, receiverID, resp.MatchedEpisodes, resp.TotalEpisodes, resp.Coverage, resp.LinkMode)
+		resp.Ready, resp.Reason, resp.Message = false, outcome.Code(), err.Error()
+		s.recordApplyRun(ctx, prep.meta.Name, outcome, resp.Message, inst.ID, receiverID, resp.MatchedEpisodes, resp.TotalEpisodes, resp.Coverage, resp.LinkMode)
 		return resp, nil //nolint:nilerr // resp reports the link failure as link_failed
 	}
 	tree := planned.build.tree
@@ -120,7 +123,7 @@ func (s *Service) ApplyManualAssemble(ctx context.Context, req *ManualAssembleRe
 	if err != nil {
 		return nil, err
 	}
-	resp.Applied, resp.Reason, resp.Message = result.applied, result.reason, result.message
+	resp.Applied, resp.Reason, resp.Message = result.outcome.Applied(), result.answerReason(), result.message
 	return resp, nil
 }
 
@@ -128,7 +131,7 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	if req.InstanceID <= 0 {
 		return nil, fmt.Errorf("%w: instance_id must be a positive integer", ErrInvalidRequest)
 	}
-	torrentBytes, err := s.decodeTorrentData(req.TorrentData)
+	torrentBytes, err := decodeTorrentData(req.TorrentData)
 	if err != nil {
 		return nil, fmt.Errorf("%w: invalid torrent data: %w", ErrInvalidRequest, err)
 	}
@@ -136,7 +139,7 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	if err != nil {
 		return nil, fmt.Errorf("%w: invalid torrent: %w", ErrInvalidRequest, err)
 	}
-	packRelease := s.matcher().parseSeasonPackName(meta.Name)
+	packRelease := s.readSeason(meta.Name, meta.Files).seasonPack()
 	if !isTVSeasonPack(packRelease) {
 		return nil, fmt.Errorf("%w: upload is not a season pack", ErrInvalidRequest)
 	}
@@ -151,7 +154,7 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	if err != nil {
 		return nil, err
 	}
-	route, inst, routeStatus, routeMessage, routeRefused, err := s.manualAssembleRoute(ctx, inst)
+	route, inst, routeStatus, routeMessage, routeRefused, err := s.placement.manualAssembleRoute(ctx, inst)
 	if err != nil {
 		return nil, err
 	}
@@ -170,11 +173,11 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 		resp.MissingBytes += file.Size
 	}
 	if routeRefused {
-		resp.Reason, resp.Message = seasonPackRouteReason(routeStatus), routeMessage
+		planned.refuse(seasonPackRouteOutcome(routeStatus), routeMessage)
 		return planned, nil
 	}
 	if prep.totalEpisodes == 0 {
-		resp.Reason = "no_episode_files"
+		planned.refuse(packoutcome.ManualNoEpisodeFiles, "")
 		return planned, nil
 	}
 	cached, err := s.syncManager.GetCachedInstanceTorrents(ctx, inst.ID)
@@ -203,8 +206,8 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	} else {
 		candidates = s.manualTargetCandidates(inst.ID, prep, hashes, torrents, packRelease)
 	}
-	if reason := manualAssemblyUnavailableReason(inst); reason != "" {
-		resp.Reason = reason
+	if unavailable, refused := manualAssemblyUnavailable(inst); refused {
+		planned.refuse(unavailable, "")
 		return planned, nil
 	}
 	plan, episodes, planErr := s.planSeasonPack(ctx, prep, inst, route, candidates, resp.LinkMode, "")
@@ -214,13 +217,13 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	resp.Targets = appendManualAssembleTargets(resp.Targets, hashes, prep.rejected, torrents, episodes)
 	resp.MatchedEpisodes = len(episodes)
 	resp.Coverage = float64(len(episodes)) / float64(prep.totalEpisodes)
-	resp.DefaultCategory = s.resolveSeasonPackCategory(ctx, prep, "", episodes)
-	setManualAssemblePlanResult(resp, route, plan, planErr)
+	resp.DefaultCategory = s.placement.resolveSeasonPackCategory(ctx, prep, "", episodes)
+	planned.setPlanResult(plan, planErr)
 	planned.build, planned.episodes = plan, episodes
 	return planned, nil
 }
 
-func (s *Service) manualAssembleRoute(ctx context.Context, inst *models.Instance) (route *candidateRoute, source *models.Instance, status runresult.Reason, message string, refused bool, err error) {
+func (s *placement) manualAssembleRoute(ctx context.Context, inst *models.Instance) (route *candidateRoute, source *models.Instance, status runresult.Reason, message string, refused bool, err error) {
 	route, routeErr := s.routeOf(ctx, inst.ID)
 	switch {
 	case routeErr != nil && route == nil:
@@ -332,20 +335,26 @@ func appendManualAssembleTargets(targets []ManualAssembleTarget, hashes []string
 	return targets
 }
 
-func setManualAssemblePlanResult(resp *ManualAssembleResponse, route *candidateRoute, plan *seasonPackPlanBuild, planErr error) {
+func (p *manualAssemblePlan) refuse(refusal packoutcome.Outcome, message string) {
+	p.refusal = refusal
+	p.response.Reason, p.response.Message = refusal.Code(), message
+}
+
+func (p *manualAssemblePlan) setPlanResult(plan *seasonPackPlanBuild, planErr error) {
+	resp := p.response
 	if plan != nil {
 		resp.LinkedBytes = plan.linkedBytes
 		resp.MissingBytes = plan.totalBytes - plan.linkedBytes
 		if plan.plan != nil {
-			resp.Destination, _ = seasonPackSavePath(route, plan.backend.Paths(), plan.plan.BaseDir, plan.plan.SavePath)
+			resp.Destination, _ = seasonPackSavePath(p.route, plan.backend.Paths(), plan.plan.BaseDir, plan.plan.SavePath)
 		}
 	}
-	if planErr != nil {
-		resp.Reason, resp.Message = "layout_mismatch", planErr.Error()
-		if errors.Is(planErr, errUnsafePieceBoundary) {
-			resp.Reason = "unsafe_piece_boundary"
-		}
-	} else {
+	switch {
+	case errors.Is(planErr, errUnsafePieceBoundary):
+		p.refuse(packoutcome.ManualUnsafePieceBoundary, planErr.Error())
+	case planErr != nil:
+		p.refuse(packoutcome.LayoutMismatch, planErr.Error())
+	default:
 		resp.Ready = true
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
@@ -97,17 +98,17 @@ func newUsableEpisodeRig(t *testing.T, tc usableEpisodeCase, torznab *jackett.Se
 		settings.WebhookSourceExcludeTags = []string{tc.excludeTag}
 	}
 	add := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
-		return &seasonPackApplyResult{reason: "drifted", instanceID: instance.ID}, nil
+		return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes, instanceID: instance.ID}, nil
 	})
 	svc := testService(t, Parts{
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 		Sync: newFakeSyncManager(instance, []qbt.Torrent{held}, map[string]qbt.TorrentFiles{
 			held.Hash: {{Name: held.Name + ".mkv", Size: held.Size}},
 		}),
-		Torznab: torznab,
+		Torznab:  torznab,
+		Settings: fixedSettings{settings: settings},
 	})
-	svc.settingsSource = fixedSettings{settings: settings}
-	svc.seasonPackAdd = add
+	realInjection(svc).seasonPackAdd = add
 	packName := cmp.Or(tc.pack, usablePackName)
 	return &usableEpisodeRig{
 		svc:      svc,

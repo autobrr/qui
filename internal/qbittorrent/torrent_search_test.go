@@ -32,6 +32,18 @@ func TestTorrentSearchExcludedTermHidesMatchesOnNameCategoryAndTags(t *testing.T
 	assert.Equal(t, want, searchedNames(torrents, "!x265"))
 }
 
+func TestTorrentSearchExactNameOverridesExclusions(t *testing.T) {
+	torrents := []qbt.Torrent{
+		{Name: "Cloud Harbor -Sora-Raws (CR)"},
+		{Name: "Cloud Harbor -Sora-Raws (CR) Remux"},
+		{Name: "Cloud Harbor (CR)"},
+		{Name: "Cloud Harbor (CR) Extras", Tags: "Cloud Harbor -Sora-Raws (CR)"},
+	}
+
+	got := searchedNames(torrents, "cloud harbor -sora-raws (cr)")
+	assert.Equal(t, []string{"Cloud Harbor -Sora-Raws (CR)", "Cloud Harbor (CR)"}, got)
+}
+
 func TestTorrentSearchExcludedTermRules(t *testing.T) {
 	torrents := []qbt.Torrent{
 		{Name: "Some.Movie.2020.mkv", Hash: "0f1e2d3c"},

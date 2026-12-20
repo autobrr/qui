@@ -65,7 +65,7 @@ import {
   Trash2,
   X
 } from "lucide-react"
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { AddTorrentDialog } from "./AddTorrentDialog"
 import { MobileTorrentActionsSheet } from "./mobile-actions/MobileTorrentActionsSheet"
@@ -87,6 +87,7 @@ import { usePersistedCompactViewState, type ViewMode } from "@/hooks/usePersiste
 import { useSubcategoriesEnabled } from "@/hooks/usePreferenceValues"
 import { withSortedField } from "@/lib/copy-groups"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
+import { useNow } from "@/hooks/useNow"
 import { type IncognitoView, useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { formatSpeedWithUnit, useSpeedUnits, type SpeedUnit } from "@/lib/speedUnits"
 import { unitLabel } from "@/lib/unit-format"
@@ -234,15 +235,89 @@ const getTrackerDisplayMeta = (tracker?: string) => {
   }
 }
 
-function SwipeableCard({
+interface SwipeableCardProps {
+  torrent: Torrent
+  selectionKey: string
+  copyGroup: CopyGroupRow<Torrent>
+  sortedField: string
+  onToggleCopyGroup: (id: string) => void
+  isSelected: boolean
+  isBusy: boolean
+  onSelect: (key: string, selected: boolean) => void
+  onTorrentSelect?: (torrent: Torrent) => void
+  onPrefetchDetails: (torrent: Torrent) => void
+  onLongPress: (torrent: Torrent) => void
+  swipeOpen: boolean
+  onSwipeOpenChange: (key: string, open: boolean) => void
+  onSwipeAction: (pick: BulkActionId) => void
+  onSwipeDeleteIntent: () => void
+  incognito: IncognitoView
+  selectionMode: boolean
+  speedUnit: SpeedUnit
+  viewMode: ViewMode
+  supportsTrackerHealth: boolean
+  trackerIcons?: Record<string, string>
+  trackerCustomizationLookup?: TrackerCustomizationLookup
+  canHover: boolean
+}
+
+function areCopyGroupsEqual(prev: CopyGroupRow<Torrent>, next: CopyGroupRow<Torrent>): boolean {
+  if (prev === next) return true
+  return (
+    prev.groupId === next.groupId &&
+    prev.open === next.open &&
+    prev.copies === next.copies &&
+    prev.hiddenProblem === next.hiddenProblem &&
+    prev.hiddenTicks === next.hiddenTicks &&
+    prev.sortedTorrent === next.sortedTorrent &&
+    prev.nestedCopy === next.nestedCopy
+  )
+}
+
+function areSwipeableCardPropsEqual(prev: SwipeableCardProps, next: SwipeableCardProps): boolean {
+  return (
+    prev.torrent === next.torrent &&
+    prev.selectionKey === next.selectionKey &&
+    areCopyGroupsEqual(prev.copyGroup, next.copyGroup) &&
+    prev.sortedField === next.sortedField &&
+    prev.onToggleCopyGroup === next.onToggleCopyGroup &&
+    prev.isSelected === next.isSelected &&
+    prev.isBusy === next.isBusy &&
+    prev.onSelect === next.onSelect &&
+    prev.onTorrentSelect === next.onTorrentSelect &&
+    prev.onPrefetchDetails === next.onPrefetchDetails &&
+    prev.onLongPress === next.onLongPress &&
+    prev.swipeOpen === next.swipeOpen &&
+    prev.onSwipeOpenChange === next.onSwipeOpenChange &&
+    prev.onSwipeAction === next.onSwipeAction &&
+    prev.onSwipeDeleteIntent === next.onSwipeDeleteIntent &&
+    prev.incognito === next.incognito &&
+    prev.selectionMode === next.selectionMode &&
+    prev.speedUnit === next.speedUnit &&
+    prev.viewMode === next.viewMode &&
+    prev.supportsTrackerHealth === next.supportsTrackerHealth &&
+    prev.trackerIcons === next.trackerIcons &&
+    prev.trackerCustomizationLookup === next.trackerCustomizationLookup &&
+    prev.canHover === next.canHover
+  )
+}
+
+function AddedAgo({ addedOn }: { addedOn: number }) {
+  const { t } = useTranslation("torrents")
+  useNow()
+  return t("mobileCards.added", { time: formatRelativeTime(addedOn) })
+}
+
+const SwipeableCard = memo(function SwipeableCard({
   torrent: cardTorrent,
+  selectionKey,
   copyGroup,
   sortedField,
   onToggleCopyGroup,
   isSelected,
   isBusy,
   onSelect,
-  onClick,
+  onTorrentSelect,
   onPrefetchDetails,
   onLongPress,
   swipeOpen,
@@ -257,30 +332,7 @@ function SwipeableCard({
   trackerIcons,
   trackerCustomizationLookup,
   canHover,
-}: {
-  torrent: Torrent
-  copyGroup: CopyGroupRow<Torrent>
-  sortedField: string
-  onToggleCopyGroup: (id: string) => void
-  isSelected: boolean
-  isBusy: boolean
-  onSelect: (selected: boolean) => void
-  onClick: () => void
-  onPrefetchDetails: (torrent: Torrent) => void
-  onLongPress: (torrent: Torrent) => void
-  swipeOpen: boolean
-  onSwipeOpenChange: (open: boolean) => void
-  onSwipeAction: (pick: BulkActionId) => void
-  onSwipeDeleteIntent: () => void
-  incognito: IncognitoView
-  selectionMode: boolean
-  speedUnit: SpeedUnit
-  viewMode: ViewMode
-  supportsTrackerHealth: boolean
-  trackerIcons?: Record<string, string>
-  trackerCustomizationLookup?: TrackerCustomizationLookup
-  canHover: boolean
-}) {
+}: SwipeableCardProps) {
   const { t } = useTranslation("torrents")
   const torrent = useMemo(
     () => withSortedField(cardTorrent, copyGroup.sortedTorrent, sortedField),
@@ -290,7 +342,15 @@ function SwipeableCard({
   const [longPressTimer, setLongPressTimer] = useState<number | null>(null)
   const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null)
   const [hasMoved, setHasMoved] = useState(false)
-  const { trackRef, actionsRef, actionsMounted, trackProps } = useSwipeActions({ open: swipeOpen, onOpenChange: onSwipeOpenChange, disabled: selectionMode })
+  const handleSwipeOpenChange = useCallback(
+    (open: boolean) => onSwipeOpenChange(selectionKey, open),
+    [onSwipeOpenChange, selectionKey]
+  )
+  const handleCardSelect = useCallback(
+    (checked: boolean) => onSelect(selectionKey, checked),
+    [onSelect, selectionKey]
+  )
+  const { trackRef, actionsRef, actionsMounted, trackProps } = useSwipeActions({ open: swipeOpen, onOpenChange: handleSwipeOpenChange, disabled: selectionMode })
 
   const handleTouchStart = (e: React.TouchEvent) => {
     if (selectionMode) return
@@ -403,9 +463,9 @@ function SwipeableCard({
       onPointerDown={!selectionMode ? handleCardPointerDown : undefined}
       onClick={() => {
         if (selectionMode) {
-          onSelect(!isSelected)
+          onSelect(selectionKey, !isSelected)
         } else {
-          onClick()
+          onTorrentSelect?.(cardTorrent)
         }
       }}
     >
@@ -421,7 +481,7 @@ function SwipeableCard({
         >
           <Checkbox
             checked={isSelected}
-            onCheckedChange={onSelect}
+            onCheckedChange={handleCardSelect}
             className="h-5 w-5"
             onClick={(e) => e.stopPropagation()}
           />
@@ -629,7 +689,7 @@ function SwipeableCard({
 
           {isComplete && !hasSpeeds ? (
             <span className="text-muted-foreground flex-shrink-0">
-              {t("mobileCards.added", { time: formatRelativeTime(torrent.added_on) })}
+              <AddedAgo addedOn={torrent.added_on} />
             </span>
           ) : (
             <div className="flex items-center gap-2 flex-shrink-0">
@@ -711,7 +771,7 @@ function SwipeableCard({
       )}
     </div>
   )
-}
+}, areSwipeableCardPropsEqual)
 
 function SwipeActions({ stopped, dense, onAction, onDeleteIntent }: {
   stopped: boolean
@@ -1042,14 +1102,6 @@ export function TorrentCardsMobile({
     }
   }, [viewMode, virtualizer])
 
-  useEffect(() => {
-    if (virtualizer && torrents.length > 0) {
-      setTimeout(() => {
-        virtualizer.measure()
-      }, 0)
-    }
-  }, [torrents, virtualizer])
-
 
 
   const queryClient = useQueryClient()
@@ -1307,17 +1359,18 @@ export function TorrentCardsMobile({
               >
                 <SwipeableCard
                   torrent={torrent}
+                  selectionKey={selectionIdentity}
                   copyGroup={describeCopyGroupRow(torrent)}
                   sortedField={backendSortField}
                   onToggleCopyGroup={toggleGroup}
                   isSelected={isSelected}
                   isBusy={busyKeys.size > 0 && busyKeys.has(torrentEditKey(getTorrentTargetInstanceId(torrent, instanceId), torrent.hash))}
-                  onSelect={(selected) => handleSelect(selectionIdentity, selected)}
-                  onClick={() => onTorrentSelect?.(torrent)}
+                  onSelect={handleSelect}
+                  onTorrentSelect={onTorrentSelect}
                   onPrefetchDetails={prefetchDetails}
                   onLongPress={handleLongPress}
                   swipeOpen={!selectionMode && swipedKey === selectionIdentity}
-                  onSwipeOpenChange={(open) => setCardSwiped(selectionIdentity, open)}
+                  onSwipeOpenChange={setCardSwiped}
                   onSwipeAction={pickSwipeAction}
                   onSwipeDeleteIntent={warmDelete}
                   incognito={incognito}

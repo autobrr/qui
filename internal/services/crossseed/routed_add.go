@@ -72,7 +72,23 @@ func (c CrossSeedCandidate) newResult(status runresult.Reason, message string) I
 	return result
 }
 
-func (s *Service) routeOf(ctx context.Context, instanceID int) (*candidateRoute, error) {
+func (c CrossSeedCandidate) refuse(result *InstanceCrossSeedResult, refused AddResult) {
+	result.Status, result.Message = refused.Status, refused.Message
+	if c.route != nil && refused.Message == existsInThisInstance {
+		_, receiverName := c.receiver()
+		result.Message = "Torrent already exists in Cross-seed instance " + receiverName
+	}
+	if refused.Existing != nil {
+		result.MatchedTorrent = &MatchedTorrent{
+			Hash:     refused.Existing.Hash,
+			Name:     refused.Existing.Name,
+			Progress: refused.Existing.Progress,
+			Size:     refused.Existing.Size,
+		}
+	}
+}
+
+func (s *placement) routeOf(ctx context.Context, instanceID int) (*candidateRoute, error) {
 	route, saved, err := s.savedRouteOf(ctx, instanceID)
 	if err != nil || route == nil {
 		return nil, err
@@ -80,7 +96,7 @@ func (s *Service) routeOf(ctx context.Context, instanceID int) (*candidateRoute,
 	return route, s.crossSeedRoutes.Check(ctx, saved)
 }
 
-func (s *Service) savedRouteOf(ctx context.Context, instanceID int) (*candidateRoute, *models.CrossSeedRoute, error) {
+func (s *placement) savedRouteOf(ctx context.Context, instanceID int) (*candidateRoute, *models.CrossSeedRoute, error) {
 	if s.crossSeedRoutes == nil {
 		return nil, nil, nil
 	}
@@ -95,7 +111,7 @@ func (s *Service) savedRouteOf(ctx context.Context, instanceID int) (*candidateR
 	return &candidateRoute{rows: saved.Rows, crossSeed: crossSeed}, saved, nil
 }
 
-func (s *Service) sortSourceInstancesFirst(ctx context.Context, candidates []CrossSeedCandidate) {
+func (s *placement) sortSourceInstancesFirst(ctx context.Context, candidates []CrossSeedCandidate) {
 	if s.crossSeedRoutes == nil || len(candidates) < 2 {
 		return
 	}
@@ -128,7 +144,7 @@ func routeFailure(err error) (runresult.Reason, string) {
 	return runresult.CrossSeedUnavailable, crossSeedUnavailablePrefix + ruleErr.Message
 }
 
-func (s *Service) loadSource(ctx context.Context, route *candidateRoute, sourceID int) (runresult.Reason, string, bool) {
+func (s *placement) loadSource(ctx context.Context, route *candidateRoute, sourceID int) (runresult.Reason, string, bool) {
 	backend, source, err := s.backendPool.Require(ctx, sourceID, models.CapabilityWrite)
 	if err != nil {
 		return runresult.Error, fmt.Sprintf("Failed to read the Source instance: %v", err), true
@@ -143,7 +159,7 @@ func (s *Service) loadSource(ctx context.Context, route *candidateRoute, sourceI
 	return runresult.Reason{}, "", false
 }
 
-func (s *Service) checkVisible(ctx context.Context, route *candidateRoute, d fsops.PathDialect, baseDir, target string) (runresult.Reason, string, bool) {
+func (s *placement) checkVisible(ctx context.Context, route *candidateRoute, d fsops.PathDialect, baseDir, target string) (runresult.Reason, string, bool) {
 	dir, _ := crossseedroute.ToCrossSeed(d, route.rows, baseDir, d.Dir(target))
 	name := d.Base(target)
 	key := failedRouteDir{route.source.ID, fsops.CleanPath(d, baseDir)}

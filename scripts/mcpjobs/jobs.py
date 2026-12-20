@@ -104,13 +104,15 @@ def unregistered_torrent(ctx):
 
 
 def asked_about_torrent(ctx):
-    asked = [c for c in ctx.calls_to("get_torrent") if c["args"].get("hash", "").lower() in ctx.state["hashes"] and not c["error"]]
-    return outcome(asked, "no get_torrent call for " + " or ".join(ctx.state["hashes"]))
+    wanted = ctx.rig.stand_ins(ctx.state["hashes"])
+    asked = [c for c in ctx.calls_to("get_torrent") if c["args"].get("hash", "") in wanted and not c["error"]]
+    return outcome(asked, "no get_torrent call for the stand-in of " + " or ".join(ctx.state["hashes"]))
 
 
 def paused_tv(ctx):
+    tv = ctx.rig.stand_ins(ctx.state["tv"])
     ok = ctx.worked("change_torrents", lambda a: a.get("action") == "pause" and not a.get("all")
-                    and (only_tv(a) or set(a.get("hashes") or []) == set(ctx.state["tv"])))
+                    and (only_tv(a) or set(a.get("hashes") or []) == tv))
     return outcome(ok, "no change_torrents call that paused the category tv and worked")
 
 

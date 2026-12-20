@@ -34,13 +34,22 @@ type rssNames struct {
 
 type rssRestorer struct {
 	audience secrets.Audience
+	sent     func(string) string
 	load     func() (qbt.RSSItems, error)
+}
+
+func (rr rssRestorer) standIn(sent string) string {
+	if rr.sent == nil {
+		return sent
+	}
+	return rr.sent(sent)
 }
 
 func (h *RSSHandler) restoreRSSNames(w http.ResponseWriter, r *http.Request, instanceID int, names rssNames) bool {
 	ctx := r.Context()
-	withArticles := names.articleID != nil && secrets.IsStandIn(*names.articleID)
-	restorer := rssRestorer{audience: middleware.AudienceOf(r), load: sync.OnceValues(func() (qbt.RSSItems, error) {
+	sent := func(text string) string { return middleware.SentStandIn(r, text) }
+	withArticles := names.articleID != nil && secrets.IsStandIn(sent(*names.articleID))
+	restorer := rssRestorer{audience: middleware.AudienceOf(r), sent: sent, load: sync.OnceValues(func() (qbt.RSSItems, error) {
 		return h.syncManager.GetRSSItems(ctx, instanceID, withArticles)
 	})}
 	return respondRSSRestore(w, restorer.restore(names), instanceID)
@@ -98,7 +107,7 @@ func (rr rssRestorer) restoreFeedURL(feedURL *string) error {
 	if feedURL == nil {
 		return nil
 	}
-	restored, err := secrets.Restore(rr.audience, secrets.TrackerPasskey, *feedURL, func() ([]string, error) {
+	restored, err := secrets.Restore(rr.audience, secrets.TrackerPasskey, rr.standIn(*feedURL), func() ([]string, error) {
 		items, err := rr.load()
 		if err != nil {
 			return nil, err
@@ -122,7 +131,7 @@ func (rr rssRestorer) restorePath(path *string, keepLast bool) error {
 		resolve = parts[:len(parts)-1]
 	}
 	for i, part := range resolve {
-		name, err := secrets.Restore(rr.audience, secrets.TrackerPasskey, part, func() ([]string, error) {
+		name, err := secrets.Restore(rr.audience, secrets.TrackerPasskey, rr.standIn(part), func() ([]string, error) {
 			level, err := rr.level(parts[:i])
 			if err != nil {
 				return nil, err
@@ -169,7 +178,7 @@ func (rr rssRestorer) restoreDest(source string, dest *string) error {
 		parent, last = "", *dest
 	}
 	_, name, _ := strings.CutLast(`\`+source, `\`)
-	restored, err := secrets.Restore(rr.audience, secrets.TrackerPasskey, last, func() ([]string, error) {
+	restored, err := secrets.Restore(rr.audience, secrets.TrackerPasskey, rr.standIn(last), func() ([]string, error) {
 		return []string{name}, nil
 	})
 	switch {
@@ -184,7 +193,7 @@ func (rr rssRestorer) restoreDest(source string, dest *string) error {
 }
 
 func (rr rssRestorer) restoreArticleID(path string, id *string) error {
-	restored, err := secrets.Restore(rr.audience, secrets.TrackerPasskey, *id, func() ([]string, error) {
+	restored, err := secrets.Restore(rr.audience, secrets.TrackerPasskey, rr.standIn(*id), func() ([]string, error) {
 		parts := strings.Split(path, `\`)
 		level, err := rr.level(parts[:len(parts)-1])
 		if err != nil {

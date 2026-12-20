@@ -39,7 +39,7 @@ import (
 
 type torrentAdder interface {
 	AddTorrent(ctx context.Context, instanceID int, fileContent []byte, options map[string]string) (*qbt.TorrentAddResponse, error)
-	AddTorrentFromURLs(ctx context.Context, instanceID int, urls []string, options map[string]string) (*qbt.TorrentAddResponse, error)
+	AddTorrentFromURL(ctx context.Context, instanceID int, url string, options map[string]string) (*qbt.TorrentAddResponse, error)
 	GetAppPreferences(ctx context.Context, instanceID int) (qbt.AppPreferences, error)
 }
 
@@ -271,6 +271,7 @@ func (h *TorrentsHandler) ListTorrents(w http.ResponseWriter, r *http.Request) {
 		UniqueSize:         uniqueSizeParam(r),
 		CacheOnly:          preferCached,
 		Audience:           middleware.AudienceOf(r),
+		HidesHash:          middleware.HasNoAudience(r),
 		WithHelperTorrents: true,
 	})
 	if err != nil {
@@ -421,8 +422,9 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 				return
 			}
 
+			byHash := infohash.Compare(middleware.HasNoAudience(r))
 			slices.SortFunc(torrents, func(a, b *qbt.Torrent) int {
-				return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Hash, b.Hash))
+				return cmp.Or(strings.Compare(a.Name, b.Name), byHash(a.Hash, b.Hash))
 			})
 			requestedHashes := buildExcludeHashSet(targetsByInstance[targetInstanceID])
 			requestedCount += len(targetsByInstance[targetInstanceID])
@@ -673,12 +675,7 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 	}
 	var torrentFiles []uploadedTorrent
 	var urls []string
-
-	type fileReadFailure struct {
-		filename string
-		err      string
-	}
-	var fileReadFailures []fileReadFailure
+	var tally addTally
 
 	if r.MultipartForm != nil && r.MultipartForm.File != nil {
 		fileHeaders := r.MultipartForm.File["torrent"]
@@ -687,7 +684,7 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 				file, err := fileHeader.Open()
 				if err != nil {
 					log.Warn().Err(err).Str("filename", fileHeader.Filename).Msg("Failed to open torrent file")
-					fileReadFailures = append(fileReadFailures, fileReadFailure{filename: fileHeader.Filename, err: "Failed to open file"})
+					tally.unread(fileHeader.Filename, "Failed to open file")
 					continue
 				}
 				defer file.Close()
@@ -695,7 +692,7 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 				fileContent, err := io.ReadAll(file)
 				if err != nil {
 					log.Warn().Err(err).Str("filename", fileHeader.Filename).Msg("Failed to read torrent file")
-					fileReadFailures = append(fileReadFailures, fileReadFailure{filename: fileHeader.Filename, err: "Failed to read file"})
+					tally.unread(fileHeader.Filename, "Failed to read file")
 					continue
 				}
 				torrentFiles = append(torrentFiles, uploadedTorrent{filename: fileHeader.Filename, content: fileContent})
@@ -808,20 +805,6 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var addedCount int
-	var failedCount int
-	var lastError error
-	type failedURL struct {
-		URL   string `json:"url"`
-		Error string `json:"error"`
-	}
-	var failedURLs []failedURL
-	type failedFile struct {
-		Filename string `json:"filename"`
-		Error    string `json:"error"`
-	}
-	var failedFiles []failedFile
-
 	if len(torrentFiles) > 0 {
 		for i, torrentFile := range torrentFiles {
 			if ctx.Err() != nil {
@@ -829,21 +812,14 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 
-			if _, err := h.torrentAdder.AddTorrent(ctx, instanceID, torrentFile.content, options); err != nil {
-				if respondIfInstanceDisabled(w, err, instanceID, "torrents:add") {
-					return
-				}
-				log.Debug().Err(err).Int("instanceID", instanceID).Int("fileIndex", i).Msg("Failed to add torrent file")
-				failedFiles = append(failedFiles, failedFile{Filename: torrentFile.filename, Error: err.Error()})
-				failedCount++
-				lastError = err
-			} else {
-				addedCount++
+			_, err := h.torrentAdder.AddTorrent(ctx, instanceID, torrentFile.content, options)
+			if respondIfInstanceDisabled(w, err, instanceID, "torrents:add") {
+				return
 			}
-		}
-		for _, f := range fileReadFailures {
-			failedFiles = append(failedFiles, failedFile{Filename: f.filename, Error: f.err})
-			failedCount++
+			if err != nil {
+				log.Debug().Err(err).Int("instanceID", instanceID).Int("fileIndex", i).Msg("Failed to add torrent file")
+			}
+			tally.file(torrentFile.filename, err)
 		}
 	} else if len(urls) > 0 {
 		if indexerID > 0 {
@@ -863,36 +839,19 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 				}
 
 				if ctx.Err() != nil {
-					failedURLs = append(failedURLs, failedURL{URL: url, Error: errURLNotTried.Error()})
-					failedCount++
-					lastError = errURLNotTried
+					tally.link(url, errURLNotTried)
 					continue
 				}
 
 				if strings.HasPrefix(strings.ToLower(url), "magnet:") {
-					resp, err := h.torrentAdder.AddTorrentFromURLs(ctx, instanceID, []string{url}, options)
-					if err != nil {
-						if respondIfInstanceDisabled(w, err, instanceID, "torrents:addFromURLs") {
-							return
-						}
-						log.Debug().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(url)).Msg("Failed to add magnet link")
-						failedURLs = append(failedURLs, failedURL{URL: url, Error: err.Error()})
-						failedCount++
-						lastError = err
-					} else if err := torrentURLAddFailureError(resp); err != nil {
-						log.Debug().
-							Int("instanceID", instanceID).
-							Str("url", redact.URLString(url)).
-							Int64("successCount", resp.SuccessCount).
-							Int64("failureCount", resp.FailureCount).
-							Int64("pendingCount", resp.PendingCount).
-							Msg("qBittorrent reported failed magnet link add")
-						failedURLs = append(failedURLs, failedURL{URL: url, Error: err.Error()})
-						failedCount++
-						lastError = err
-					} else {
-						addedCount++
+					_, err := h.torrentAdder.AddTorrentFromURL(ctx, instanceID, url, options)
+					if respondIfInstanceDisabled(w, err, instanceID, "torrents:addFromURLs") {
+						return
 					}
+					if err != nil {
+						log.Debug().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(url)).Msg("Failed to add magnet link")
+					}
+					tally.link(url, err)
 					continue
 				}
 
@@ -904,49 +863,29 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 					var magnetErr *jackett.MagnetDownloadError
 					if errors.As(err, &magnetErr) && magnetErr.MagnetURL != "" {
 						magnetURL := strings.TrimSpace(magnetErr.MagnetURL)
-						resp, err := h.torrentAdder.AddTorrentFromURLs(ctx, instanceID, []string{magnetURL}, options)
-						if err != nil {
-							if respondIfInstanceDisabled(w, err, instanceID, "torrents:addFromURLs") {
-								return
-							}
-							log.Debug().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(magnetURL)).Msg("Failed to add magnet link from indexer redirect")
-							failedURLs = append(failedURLs, failedURL{URL: url, Error: err.Error()})
-							failedCount++
-							lastError = err
-						} else if err := torrentURLAddFailureError(resp); err != nil {
-							log.Debug().
-								Int("instanceID", instanceID).
-								Str("url", redact.URLString(magnetURL)).
-								Int64("successCount", resp.SuccessCount).
-								Int64("failureCount", resp.FailureCount).
-								Int64("pendingCount", resp.PendingCount).
-								Msg("qBittorrent reported failed magnet link from indexer redirect")
-							failedURLs = append(failedURLs, failedURL{URL: url, Error: err.Error()})
-							failedCount++
-							lastError = err
-						} else {
-							addedCount++
+						_, err := h.torrentAdder.AddTorrentFromURL(ctx, instanceID, magnetURL, options)
+						if respondIfInstanceDisabled(w, err, instanceID, "torrents:addFromURLs") {
+							return
 						}
+						if err != nil {
+							log.Debug().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(magnetURL)).Msg("Failed to add magnet link from indexer redirect")
+						}
+						tally.link(url, err)
 						continue
 					}
 					log.Debug().Err(err).Int("indexerID", indexerID).Int("instanceID", instanceID).Str("url", redact.URLString(url)).Msg("Failed to download torrent from indexer")
-					failedURLs = append(failedURLs, failedURL{URL: url, Error: err.Error()})
-					failedCount++
-					lastError = err
+					tally.link(url, err)
 					continue
 				}
 
-				if _, err := h.torrentAdder.AddTorrent(ctx, instanceID, torrentBytes, options); err != nil {
-					if respondIfInstanceDisabled(w, err, instanceID, "torrents:add") {
-						return
-					}
-					log.Debug().Err(err).Int("instanceID", instanceID).Int("indexerID", indexerID).Str("url", redact.URLString(url)).Msg("Failed to add downloaded torrent")
-					failedURLs = append(failedURLs, failedURL{URL: url, Error: err.Error()})
-					failedCount++
-					lastError = err
-				} else {
-					addedCount++
+				_, err = h.torrentAdder.AddTorrent(ctx, instanceID, torrentBytes, options)
+				if respondIfInstanceDisabled(w, err, instanceID, "torrents:add") {
+					return
 				}
+				if err != nil {
+					log.Debug().Err(err).Int("instanceID", instanceID).Int("indexerID", indexerID).Str("url", redact.URLString(url)).Msg("Failed to add downloaded torrent")
+				}
+				tally.link(url, err)
 			}
 			if skippedEmpty > 0 {
 				log.Debug().Int("skippedEmpty", skippedEmpty).Int("instanceID", instanceID).
@@ -962,39 +901,18 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 				}
 
 				if ctx.Err() != nil {
-					failedURLs = append(failedURLs, failedURL{URL: url, Error: errURLNotTried.Error()})
-					failedCount++
-					lastError = errURLNotTried
+					tally.link(url, errURLNotTried)
 					continue
 				}
 
-				resp, err := h.torrentAdder.AddTorrentFromURLs(ctx, instanceID, []string{url}, options)
+				_, err := h.torrentAdder.AddTorrentFromURL(ctx, instanceID, url, options)
+				if respondIfInstanceDisabled(w, err, instanceID, "torrents:addFromURLs") {
+					return
+				}
 				if err != nil {
-					if respondIfInstanceDisabled(w, err, instanceID, "torrents:addFromURLs") {
-						return
-					}
 					log.Debug().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(url)).Msg("Failed to add torrent from URL")
-					failedURLs = append(failedURLs, failedURL{URL: url, Error: err.Error()})
-					failedCount++
-					lastError = err
-					continue
 				}
-
-				if err := torrentURLAddFailureError(resp); err != nil {
-					log.Debug().
-						Int("instanceID", instanceID).
-						Str("url", redact.URLString(url)).
-						Int64("successCount", resp.SuccessCount).
-						Int64("failureCount", resp.FailureCount).
-						Int64("pendingCount", resp.PendingCount).
-						Msg("qBittorrent reported failed URL add")
-					failedURLs = append(failedURLs, failedURL{URL: url, Error: err.Error()})
-					failedCount++
-					lastError = err
-					continue
-				}
-
-				addedCount++
+				tally.link(url, err)
 			}
 			if skippedEmpty > 0 {
 				log.Debug().Int("skippedEmpty", skippedEmpty).Int("instanceID", instanceID).
@@ -1003,49 +921,10 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if failedCount > 0 {
-		log.Error().Err(lastError).Int("instanceID", instanceID).Int("added", addedCount).Int("failed", failedCount).
-			Msg("Failed to add torrents")
-	}
-
-	if failedCount > 0 && addedCount == 0 {
-		RespondError(w, http.StatusInternalServerError, fmt.Sprintf("Failed to add all torrents: %v", lastError))
-		return
-	}
-
-	log.Debug().Int("instanceID", instanceID).Msg("Torrent added - next request will get fresh data from sync manager")
-
-	var message string
-	if failedCount > 0 {
-		message = fmt.Sprintf("Added %d torrent(s), %d failed", addedCount, failedCount)
-	} else if addedCount > 1 {
-		message = fmt.Sprintf("%d torrents added successfully", addedCount)
-	} else {
-		message = "Torrent added successfully"
-	}
-
-	response := map[string]any{
-		"message": message,
-		"added":   addedCount,
-		"failed":  failedCount,
-	}
-	if len(failedURLs) > 0 {
-		response["failedURLs"] = failedURLs
-	}
-	if len(failedFiles) > 0 {
-		response["failedFiles"] = failedFiles
-	}
-	RespondJSON(w, r, http.StatusCreated, response)
+	tally.respond(w, r, instanceID)
 }
 
 var errURLNotTried = errors.New("request timed out before qui tried this URL")
-
-func torrentURLAddFailureError(resp *qbt.TorrentAddResponse) error {
-	if resp == nil || resp.FailureCount == 0 {
-		return nil
-	}
-	return errors.New("qBittorrent rejected torrent URL")
-}
 
 type BulkActionRequest struct {
 	Hashes                   []string                   `json:"hashes"`
@@ -1160,7 +1039,7 @@ func selectAllTorrents(r *http.Request, syncManager *qbittorrent.SyncManager, mo
 		InstanceID: scope, Unified: scope == allInstancesID, InstanceIDs: instanceIDs,
 		Sort: sort, Order: order, Search: search, Filters: filters,
 		CacheOnly: mode == selectionCached, RequireFresh: mode == selectionVerified,
-		Audience: middleware.AudienceOf(r), WithHelperTorrents: true,
+		Audience: middleware.AudienceOf(r), HidesHash: middleware.HasNoAudience(r), WithHelperTorrents: true,
 	}
 	response, err := syncManager.ListTorrents(ctx, view)
 	if err != nil {
@@ -2738,6 +2617,7 @@ func (h *TorrentsHandler) ListCrossInstanceTorrents(w http.ResponseWriter, r *ht
 		SidebarCounts:      true,
 		CopyGroups:         groupCopiesParam(r),
 		Audience:           middleware.AudienceOf(r),
+		HidesHash:          middleware.HasNoAudience(r),
 		WithHelperTorrents: true,
 	})
 	if err != nil {

@@ -78,12 +78,15 @@ func TestWebhookApplyReportsWhyAPackWasNotAssembled(t *testing.T) {
 		status string
 		class  crossseed.ResultClass
 	}{
+		"already exists":                           {"exists", crossseed.ClassExists},
 		"blocked":                                  {"blocked", crossseed.ClassSkipped},
 		"existing check fails":                     {"error", crossseed.ClassFailed},
+		"blocklist check fails":                    {"error", crossseed.ClassFailed},
 		"cross-seed instance unavailable":          {"crossseed_instance_unavailable", crossseed.ClassFailed},
 		"cross-seed instance cannot see the files": {"crossseed_instance_cannot_see_data", crossseed.ClassFailed},
 		"below threshold":                          {"below_threshold", crossseed.ClassSkipped},
 		"layout mismatch":                          {"error", crossseed.ClassFailed},
+		"link fails":                               {"error", crossseed.ClassFailed},
 		"recheck skipped":                          {"skipped_recheck", crossseed.ClassSkipped},
 		"add fails":                                {"error", crossseed.ClassFailed},
 	}

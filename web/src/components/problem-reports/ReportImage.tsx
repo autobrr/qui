@@ -16,7 +16,7 @@ export function ReportImageField({ controls, anonymous }: { controls: ReportImag
   const inputRef = useRef<HTMLInputElement>(null)
   if (!controls.available) {
     return anonymous ? (
-      <div aria-disabled="true" className="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground opacity-60">
+      <div aria-disabled="true" className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <ImagePlus className="h-4 w-4 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1">{t("problemReports.image.signInFirst")}</span>
       </div>

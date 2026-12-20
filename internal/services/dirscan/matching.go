@@ -12,6 +12,7 @@ import (
 
 	"github.com/autobrr/go-torrent/metainfo"
 
+	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/pathutil"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
@@ -115,32 +116,38 @@ func (m *Matcher) Match(searchee *Searchee, torrentFiles []TorrentFile) *MatchRe
 	return result
 }
 
+type indexedTorrentFile struct {
+	index     int
+	file      TorrentFile
+	normName  string
+	normReady bool
+}
+
 func (m *Matcher) matchStrict(searchee *Searchee, torrentFiles []TorrentFile, result *MatchResult) {
-	torrentByName := make(map[string][]TorrentFile)
-	for _, tf := range torrentFiles {
+	torrentByName := make(map[string][]indexedTorrentFile, len(torrentFiles))
+	for i, tf := range torrentFiles {
 		key := normalizeFileName(tf.Path)
-		torrentByName[key] = append(torrentByName[key], tf)
+		torrentByName[key] = append(torrentByName[key], indexedTorrentFile{index: i, file: tf})
 	}
 
-	matchedTorrentFiles := make(map[int]bool)
+	matchedTorrentFiles := make([]bool, len(torrentFiles))
 
 	for _, sf := range searchee.Files {
 		key := normalizeFileName(sf.RelPath)
 		candidates := torrentByName[key]
 
 		matched := false
-		for i, tf := range candidates {
-			tfIdx := findTorrentFileIndex(torrentFiles, tf)
-			if matchedTorrentFiles[tfIdx] {
+		for i, cand := range candidates {
+			if matchedTorrentFiles[cand.index] {
 				continue
 			}
 
-			if sizesMatchExactly(sf.Size, tf.Size) {
+			if sizesMatchExactly(sf.Size, cand.file.Size) {
 				result.MatchedFiles = append(result.MatchedFiles, MatchedFilePair{
 					SearcheeFile: sf,
-					TorrentFile:  tf,
+					TorrentFile:  cand.file,
 				})
-				matchedTorrentFiles[tfIdx] = true
+				matchedTorrentFiles[cand.index] = true
 				torrentByName[key] = append(candidates[:i], candidates[i+1:]...)
 				matched = true
 				break
@@ -152,94 +159,74 @@ func (m *Matcher) matchStrict(searchee *Searchee, torrentFiles []TorrentFile, re
 		}
 	}
 
-	for i, tf := range torrentFiles {
-		if !matchedTorrentFiles[i] {
-			result.UnmatchedTorrentFiles = append(result.UnmatchedTorrentFiles, tf)
-		}
-	}
+	collectUnmatchedTorrentFiles(torrentFiles, matchedTorrentFiles, result)
 }
 
 func (m *Matcher) matchFlexible(searchee *Searchee, torrentFiles []TorrentFile, result *MatchResult) {
 	torrentBySize := buildTorrentSizeMap(torrentFiles)
 
-	matchedTorrentFiles := make(map[int]bool)
+	matchedTorrentFiles := make([]bool, len(torrentFiles))
 
 	for _, sf := range searchee.Files {
-		match := m.findFlexibleMatch(sf, torrentFiles, torrentBySize, matchedTorrentFiles)
-		if match == nil {
+		match, ok := m.takeFlexibleMatch(sf, torrentBySize)
+		if !ok {
 			result.UnmatchedSearcheeFiles = append(result.UnmatchedSearcheeFiles, sf)
 			continue
 		}
 
-		tfIdx := findTorrentFileIndex(torrentFiles, *match)
 		result.MatchedFiles = append(result.MatchedFiles, MatchedFilePair{
 			SearcheeFile: sf,
-			TorrentFile:  *match,
+			TorrentFile:  match.file,
 		})
-		matchedTorrentFiles[tfIdx] = true
+		matchedTorrentFiles[match.index] = true
 	}
 
 	collectUnmatchedTorrentFiles(torrentFiles, matchedTorrentFiles, result)
 }
 
-func buildTorrentSizeMap(torrentFiles []TorrentFile) map[int64][]TorrentFile {
-	m := make(map[int64][]TorrentFile)
-	for _, tf := range torrentFiles {
-		m[tf.Size] = append(m[tf.Size], tf)
+func buildTorrentSizeMap(torrentFiles []TorrentFile) map[int64][]indexedTorrentFile {
+	m := make(map[int64][]indexedTorrentFile, len(torrentFiles))
+	for i, tf := range torrentFiles {
+		m[tf.Size] = append(m[tf.Size], indexedTorrentFile{index: i, file: tf})
 	}
 	return m
 }
 
-func (m *Matcher) findFlexibleMatch(
+func (m *Matcher) takeFlexibleMatch(
 	sf *ScannedFile,
-	torrentFiles []TorrentFile,
-	torrentBySize map[int64][]TorrentFile,
-	matchedTorrentFiles map[int]bool,
-) *TorrentFile {
-	candidates := m.findSizeCandidates(sf, torrentFiles, torrentBySize, matchedTorrentFiles)
+	torrentBySize map[int64][]indexedTorrentFile,
+) (indexedTorrentFile, bool) {
+	candidates := torrentBySize[sf.Size]
 	if len(candidates) == 0 {
-		return nil
+		return indexedTorrentFile{}, false
 	}
-	return selectBestCandidate(sf, candidates)
+
+	selectedIdx := selectBestCandidateIndex(sf, candidates)
+	chosen := candidates[selectedIdx]
+	torrentBySize[sf.Size] = append(candidates[:selectedIdx], candidates[selectedIdx+1:]...)
+	return chosen, true
 }
 
-func (m *Matcher) findSizeCandidates(
-	sf *ScannedFile,
-	torrentFiles []TorrentFile,
-	torrentBySize map[int64][]TorrentFile,
-	matchedTorrentFiles map[int]bool,
-) []TorrentFile {
-	var candidates []TorrentFile
-	for size, files := range torrentBySize {
-		if !sizesMatchExactly(sf.Size, size) {
-			continue
-		}
-		for _, tf := range files {
-			tfIdx := findTorrentFileIndex(torrentFiles, tf)
-			if !matchedTorrentFiles[tfIdx] {
-				candidates = append(candidates, tf)
-			}
-		}
-	}
-	return candidates
-}
-
-func selectBestCandidate(sf *ScannedFile, candidates []TorrentFile) *TorrentFile {
+func selectBestCandidateIndex(sf *ScannedFile, candidates []indexedTorrentFile) int {
 	if len(candidates) == 1 {
-		return &candidates[0]
+		return 0
 	}
 
 	sfKey := normalizeFileName(sf.RelPath)
 	for i := range candidates {
-		if normalizeFileName(candidates[i].Path) == sfKey {
-			return &candidates[i]
+		if !candidates[i].normReady {
+			candidates[i].normName = normalizeFileName(candidates[i].file.Path)
+			candidates[i].normReady = true
+		}
+		if candidates[i].normName == sfKey {
+			return i
 		}
 	}
 
-	return &candidates[0]
+	return 0
 }
 
-func collectUnmatchedTorrentFiles(torrentFiles []TorrentFile, matched map[int]bool, result *MatchResult) {
+func collectUnmatchedTorrentFiles(torrentFiles []TorrentFile, matched []bool, result *MatchResult) {
 	for i, tf := range torrentFiles {
 		if !matched[i] {
 			result.UnmatchedTorrentFiles = append(result.UnmatchedTorrentFiles, tf)
@@ -251,6 +238,18 @@ func sizesMatchExactly(size1, size2 int64) bool {
 	return size1 == size2
 }
 
+var fileNameSepReplacer = strings.NewReplacer(
+	".", " ",
+	"_", " ",
+	"-", " ",
+	"[", " ",
+	"]", " ",
+	"(", " ",
+	")", " ",
+	"{", " ",
+	"}", " ",
+)
+
 func normalizeFileName(path string) string {
 	name := filepath.Base(path)
 	ext := strings.ToLower(filepath.Ext(name))
@@ -260,17 +259,7 @@ func normalizeFileName(path string) string {
 		base = cleaned
 	}
 
-	base = strings.NewReplacer(
-		".", " ",
-		"_", " ",
-		"-", " ",
-		"[", " ",
-		"]", " ",
-		"(", " ",
-		")", " ",
-		"{", " ",
-		"}", " ",
-	).Replace(base)
+	base = fileNameSepReplacer.Replace(base)
 	base = cleanExtraSpaces(base)
 
 	normalized := stringutils.NormalizeForMatching(base)
@@ -280,15 +269,6 @@ func normalizeFileName(path string) string {
 	}
 
 	return normalized + " " + ext
-}
-
-func findTorrentFileIndex(files []TorrentFile, target TorrentFile) int {
-	for i, f := range files {
-		if f.Path == target.Path && f.Size == target.Size {
-			return i
-		}
-	}
-	return -1
 }
 
 func CalculateTotalSize(searchee *Searchee) int64 {
@@ -328,14 +308,13 @@ func ParseTorrentBytes(data []byte) (*ParsedTorrent, error) {
 		}
 	}
 
+	v1, v2 := infohash.OfMetaInfo(mi, &info)
 	parsed := &ParsedTorrent{
 		Name:        name,
-		InfoHash:    mi.HashInfoBytes().HexString(),
+		InfoHash:    v1.String(),
+		InfoHashV2:  v2.String(),
 		PieceLength: info.PieceLength,
 		PieceCount:  info.NumPieces(),
-	}
-	if info.HasV2() {
-		parsed.InfoHashV2 = metainfo.HashV2Bytes(mi.InfoBytes).HexString()
 	}
 
 	var offset int64

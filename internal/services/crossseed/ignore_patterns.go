@@ -17,13 +17,3 @@ var DefaultIgnoredExtensions = []string{
 
 	".txt",
 }
-
-var DefaultIgnoredPathKeywords = []string{
-	"sample",
-	"!sample",
-	"proof",
-	"extras",
-	"bonus",
-	"trailer",
-	"featurette",
-}

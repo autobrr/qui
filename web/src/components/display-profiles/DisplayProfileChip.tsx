@@ -22,17 +22,19 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
-import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { cn } from "@/lib/utils"
 
 import { useNamedDisplayProfiles } from "./display-profile-names"
 import { DisplayProfileGlyph, DisplayProfileTile } from "./DisplayProfileTile"
 import { NewDisplayProfileDialog } from "./NewDisplayProfileDialog"
 
-export function DisplayProfileChip() {
+interface DisplayProfileChipProps {
+  compact?: boolean
+}
+
+export function DisplayProfileChip({ compact = false }: DisplayProfileChipProps) {
   const { t } = useTranslation("torrents")
   const { profiles, active, settled, pick } = useNamedDisplayProfiles()
-  const wide = useMediaQuery("(min-width: 1024px)")
   const [menuOpen, setMenuOpen] = useState(false)
   const [newProfileOpen, setNewProfileOpen] = useState(false)
   const activeRowRef = useRef<HTMLDivElement>(null)
@@ -59,18 +61,23 @@ export function DisplayProfileChip() {
                   size="sm"
                   aria-label={t("displayProfiles.chipAriaLabel", { name: active.name })}
                   className={cn(
-                    "hidden h-6 gap-1 rounded-full border px-1.5 text-xs md:inline-flex lg:px-2",
+                    "inline-flex h-6 shrink-0 items-center justify-center gap-1 rounded-full border text-xs",
+                    compact ? "w-6 px-0" : "px-2",
                     menuOpen ? "bg-accent text-foreground" : "text-muted-foreground hover:text-accent-foreground"
                   )}
                 >
                   <DisplayProfileGlyph profile={active} />
-                  <span className="hidden max-w-[8rem] truncate lg:inline">{active.name}</span>
-                  <ChevronUp aria-hidden="true" className="hidden size-3 opacity-60 lg:block" />
+                  {!compact && (
+                    <>
+                      <span className="max-w-[8rem] truncate">{active.name}</span>
+                      <ChevronUp aria-hidden="true" className="size-3 opacity-60" />
+                    </>
+                  )}
                 </Button>
               </DropdownMenuTrigger>
             </TooltipTrigger>
           </FeatureNotice>
-          {!wide && !menuOpen && <TooltipContent>{active.name}</TooltipContent>}
+          {compact && !menuOpen && <TooltipContent>{active.name}</TooltipContent>}
         </Tooltip>
         <DropdownMenuContent
           side="top"

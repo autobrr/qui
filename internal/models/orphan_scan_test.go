@@ -37,7 +37,7 @@ func TestOrphanScanStore_CompletionRequiresWarning(t *testing.T) {
 	require.ErrorContains(t, store.UpdateRunCompleted(ctx, runID, 1, 2, 100, warning), "warning write failed")
 	run, err := store.GetRun(ctx, runID)
 	require.NoError(t, err)
-	require.Equal(t, "deleting", run.Status)
+	require.Equal(t, "deleting", string(run.Status))
 	require.Equal(t, "Scan path unavailable", run.ErrorMessage)
 	require.Zero(t, run.FilesDeleted)
 	require.Zero(t, run.FoldersDeleted)
@@ -49,7 +49,7 @@ func TestOrphanScanStore_CompletionRequiresWarning(t *testing.T) {
 	require.NoError(t, store.UpdateRunCompleted(ctx, runID, 1, 2, 100, warning))
 	run, err = store.GetRun(ctx, runID)
 	require.NoError(t, err)
-	require.Equal(t, "completed", run.Status)
+	require.Equal(t, "completed", string(run.Status))
 	require.True(t, run.Partial)
 	require.Equal(t, warning, run.ErrorMessage)
 	require.Equal(t, 1, run.FilesDeleted)
@@ -173,7 +173,7 @@ func TestOrphanScanStore_FailPreviewReadyRunLeavesOtherStatusesAlone(t *testing.
 	require.False(t, failed)
 	run, err := store.GetRun(ctx, runID)
 	require.NoError(t, err)
-	require.Equal(t, "deleting", run.Status, "a racing confirm must not fail a live deletion")
+	require.Equal(t, "deleting", string(run.Status), "a racing confirm must not fail a live deletion")
 
 	require.NoError(t, store.UpdateRunStatus(ctx, runID, "preview_ready"))
 	failed, err = store.FailPreviewReadyRun(ctx, runID, "stale")
@@ -181,7 +181,7 @@ func TestOrphanScanStore_FailPreviewReadyRunLeavesOtherStatusesAlone(t *testing.
 	require.True(t, failed)
 	run, err = store.GetRun(ctx, runID)
 	require.NoError(t, err)
-	require.Equal(t, "failed", run.Status)
+	require.Equal(t, "failed", string(run.Status))
 	require.Equal(t, "stale", run.ErrorMessage)
 }
 
@@ -221,7 +221,7 @@ func runRemotePreviewReplacement(t *testing.T, newDB func(testing.TB, string) *d
 	status := func(runID int64) string {
 		run, err := store.GetRun(ctx, runID)
 		require.NoError(t, err)
-		return run.Status
+		return string(run.Status)
 	}
 
 	t.Run("remote preview without identity is canceled", func(t *testing.T) {

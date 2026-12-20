@@ -39,6 +39,9 @@
     }
   },
   "src/components/command-palette/useTorrentResults.test.ts": {
+    "qui/fixture-hash": {
+      "count": 1
+    },
     "qui/no-partial-media-query-mock": {
       "count": 1
     }
@@ -317,6 +320,16 @@
       "count": 1
     }
   },
+  "src/components/instances/preferences/WorkflowDialog.global.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 1
+    }
+  },
+  "src/components/instances/preferences/WorkflowDialog.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 2
+    }
+  },
   "src/components/instances/preferences/WorkflowDialog.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 15
@@ -348,6 +361,21 @@
     },
     "shadcn/no-restyle": {
       "count": 51
+    }
+  },
+  "src/components/instances/preferences/WorkflowsOverview.globalEdit.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 4
+    }
+  },
+  "src/components/instances/preferences/WorkflowsOverview.pendingDeletes.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 7
+    }
+  },
+  "src/components/instances/preferences/WorkflowsOverview.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 7
     }
   },
   "src/components/instances/preferences/WorkflowsOverview.tsx": {
@@ -515,22 +543,6 @@
       "count": 1
     }
   },
-  "src/components/problem-reports/ProblemReportDialog.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "qui/button-icon-size": {
-      "count": 2
-    },
-    "shadcn/no-arbitrary-values": {
-      "count": 2
-    }
-  },
-  "src/components/problem-reports/ReportSubject.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    }
-  },
   "src/components/problem-reports/SenderMenu.tsx": {
     "qui/button-icon-size": {
       "count": 4
@@ -661,7 +673,7 @@
   },
   "src/components/settings/LogSettingsPanel.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 7
+      "count": 4
     },
     "qui/no-direct-effect": {
       "count": 2
@@ -708,6 +720,11 @@
       "count": 1
     }
   },
+  "src/components/shares/ShareDialog.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 4
+    }
+  },
   "src/components/shares/ShareDialog.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -721,9 +738,19 @@
       "count": 1
     }
   },
+  "src/components/shares/SharesTab.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 2
+    }
+  },
   "src/components/spreadsheet/SpreadsheetFormulaBar.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
+    }
+  },
+  "src/components/statistics/DeletedTorrents.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 2
     }
   },
   "src/components/statistics/DeletedTorrents.tsx": {
@@ -868,17 +895,9 @@
       "count": 1
     }
   },
-  "src/components/themes/ThemeMenuDialog.tsx": {
-    "qui/no-direct-effect": {
-      "count": 1
-    }
-  },
   "src/components/themes/ThemeSelector.tsx": {
     "qui/button-icon-size": {
       "count": 3
-    },
-    "qui/no-direct-effect": {
-      "count": 1
     }
   },
   "src/components/torrents/AddTorrentDialog.tsx": {
@@ -921,9 +940,6 @@
     "qui/button-icon-size": {
       "count": 2
     },
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 13
     }
@@ -933,6 +949,11 @@
       "count": 2
     }
   },
+  "src/components/torrents/CrossSeedDialog.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 5
+    }
+  },
   "src/components/torrents/CrossSeedDialog.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -940,14 +961,16 @@
     "qui/button-icon-size": {
       "count": 7
     },
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "react-refresh/only-export-components": {
       "count": 1
     },
     "shadcn/no-restyle": {
       "count": 20
+    }
+  },
+  "src/components/torrents/CrossSeedDialog.wait.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 1
     }
   },
   "src/components/torrents/CrossSeedWarning.tsx": {
@@ -966,8 +989,13 @@
       "count": 3
     }
   },
-  "src/components/torrents/DiscScanToasts.tsx": {
-    "qui/no-direct-effect": {
+  "src/components/torrents/DeleteTorrentDialog.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 1
+    }
+  },
+  "src/components/torrents/DiscScanToasts.test.tsx": {
+    "qui/fixture-hash": {
       "count": 1
     }
   },
@@ -992,6 +1020,11 @@
       "count": 2
     }
   },
+  "src/components/torrents/ManualCrossSeedDialog.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 4
+    }
+  },
   "src/components/torrents/ManualCrossSeedDialog.tsx": {
     "qui/no-direct-effect": {
       "count": 1
@@ -1010,6 +1043,11 @@
       "count": 1
     }
   },
+  "src/components/torrents/TorrentCardsMobile.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 8
+    }
+  },
   "src/components/torrents/TorrentCardsMobile.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 4
@@ -1021,7 +1059,7 @@
       "count": 1
     },
     "qui/no-direct-effect": {
-      "count": 8
+      "count": 7
     },
     "shadcn/no-arbitrary-values": {
       "count": 3
@@ -1049,6 +1087,16 @@
       "count": 2
     }
   },
+  "src/components/torrents/TorrentDetailsPanel.tabs.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 4
+    }
+  },
+  "src/components/torrents/TorrentDetailsPanel.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 1
+    }
+  },
   "src/components/torrents/TorrentDetailsPanel.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
@@ -1072,6 +1120,16 @@
       "count": 1
     }
   },
+  "src/components/torrents/TorrentDialogs.panel.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 1
+    }
+  },
+  "src/components/torrents/TorrentDialogs.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 3
+    }
+  },
   "src/components/torrents/TorrentDialogs.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
@@ -1086,6 +1144,11 @@
       "count": 6
     },
     "shadcn/no-restyle": {
+      "count": 2
+    }
+  },
+  "src/components/torrents/TorrentDiscReportDialog.test.tsx": {
+    "qui/fixture-hash": {
       "count": 2
     }
   },
@@ -1123,6 +1186,11 @@
       "count": 2
     }
   },
+  "src/components/torrents/TorrentTableColumns.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 3
+    }
+  },
   "src/components/torrents/TorrentTableColumns.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -1139,7 +1207,7 @@
       "count": 3
     },
     "qui/button-icon-size": {
-      "count": 16
+      "count": 7
     },
     "qui/disable-reason": {
       "count": 1
@@ -1150,16 +1218,23 @@
     "qui/no-direct-effect": {
       "count": 4
     },
-    "shadcn/no-arbitrary-values": {
-      "count": 3
-    },
     "shadcn/no-restyle": {
-      "count": 29
+      "count": 5
     }
   },
   "src/components/torrents/bulk-actions/BulkActionProvider.tsx": {
     "qui/no-direct-effect": {
       "count": 3
+    }
+  },
+  "src/components/torrents/bulk-actions/__tests__/BulkActionProvider.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 134
+    }
+  },
+  "src/components/torrents/bulk-actions/__tests__/bulk-action-state.test.ts": {
+    "qui/fixture-hash": {
+      "count": 36
     }
   },
   "src/components/torrents/bulk-actions/bulk-action-state.ts": {
@@ -1181,11 +1256,21 @@
       "count": 1
     }
   },
+  "src/components/torrents/details/GeneralTabHorizontal.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 1
+    }
+  },
   "src/components/torrents/details/MobileDetails.tsx": {
     "shadcn/no-restyle": {
       "count": 1
     },
     "shadcn/require-static-classes": {
+      "count": 1
+    }
+  },
+  "src/components/torrents/details/MobileGeneralTab.test.tsx": {
+    "qui/fixture-hash": {
       "count": 1
     }
   },
@@ -1212,6 +1297,16 @@
       "count": 1
     }
   },
+  "src/components/torrents/details/optimistic-edits.test.ts": {
+    "qui/fixture-hash": {
+      "count": 3
+    }
+  },
+  "src/components/torrents/details/useDetailEdits.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 4
+    }
+  },
   "src/components/torrents/filter-sidebar/FilterSidebarFlyout.tsx": {
     "qui/no-key-listener": {
       "count": 1
@@ -1220,6 +1315,11 @@
   "src/components/torrents/filter-sidebar/useCategoryExpansion.ts": {
     "qui/no-direct-effect": {
       "count": 1
+    }
+  },
+  "src/components/torrents/mobile-actions/MobileTorrentActionsSheet.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 5
     }
   },
   "src/components/torrents/mobile-actions/MobileTorrentActionsSheet.tsx": {
@@ -1250,6 +1350,26 @@
       "count": 1
     }
   },
+  "src/components/torrents/table/__tests__/CompactRow.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 9
+    }
+  },
+  "src/components/torrents/table/__tests__/TorrentTableOptimized.smoke.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 13
+    }
+  },
+  "src/components/torrents/table/__tests__/TorrentTableRow.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 2
+    }
+  },
+  "src/components/torrents/tag-baseline.test.ts": {
+    "qui/fixture-hash": {
+      "count": 3
+    }
+  },
   "src/components/torrents/torrentLimitDialogHelpers.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -1273,6 +1393,11 @@
       "count": 7
     }
   },
+  "src/components/transfers/TransferDetailsDialog.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 2
+    }
+  },
   "src/components/transfers/TransferDetailsDialog.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -1282,6 +1407,11 @@
     },
     "shadcn/no-restyle": {
       "count": 4
+    }
+  },
+  "src/components/transfers/TransferDialog.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 3
     }
   },
   "src/components/transfers/TransferDialog.tsx": {
@@ -1307,6 +1437,11 @@
       "count": 4
     }
   },
+  "src/components/transfers/TransfersTab.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 5
+    }
+  },
   "src/components/transfers/TransfersTab.tsx": {
     "shadcn/no-restyle": {
       "count": 4
@@ -1314,6 +1449,11 @@
   },
   "src/components/transfers/tabs.ts": {
     "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "src/components/transfers/transfer-display.test.ts": {
+    "qui/fixture-hash": {
       "count": 1
     }
   },
@@ -1433,6 +1573,11 @@
       "count": 2
     }
   },
+  "src/contexts/SyncStreamContext.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 2
+    }
+  },
   "src/contexts/SyncStreamContext.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 15
@@ -1470,6 +1615,36 @@
   "src/demo/stream.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
+    }
+  },
+  "src/hooks/torrent-table/__tests__/useTorrentSelection.test.ts": {
+    "qui/fixture-hash": {
+      "count": 3
+    }
+  },
+  "src/hooks/torrent-table/__tests__/useTorrentSelectionDerivations.test.ts": {
+    "qui/fixture-hash": {
+      "count": 3
+    }
+  },
+  "src/hooks/torrent-table/__tests__/useTorrentTableArrowNavigation.test.ts": {
+    "qui/fixture-hash": {
+      "count": 5
+    }
+  },
+  "src/hooks/torrent-table/__tests__/useTorrentTableColumns.test.ts": {
+    "qui/fixture-hash": {
+      "count": 3
+    }
+  },
+  "src/hooks/torrent-table/__tests__/useTorrentTableHotkeys.test.ts": {
+    "qui/fixture-hash": {
+      "count": 2
+    }
+  },
+  "src/hooks/torrent-table/__tests__/useTorrentTableNotifications.test.ts": {
+    "qui/fixture-hash": {
+      "count": 6
     }
   },
   "src/hooks/torrent-table/useColumnDnd.ts": {
@@ -1557,6 +1732,11 @@
       "count": 3
     }
   },
+  "src/hooks/useCrossSeedSearch.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 50
+    }
+  },
   "src/hooks/useCrossSeedSearch.tsx": {
     "qui/layer-order": {
       "count": 1
@@ -1566,6 +1746,11 @@
     },
     "react-hooks/exhaustive-deps": {
       "count": 2
+    }
+  },
+  "src/hooks/useCrossSeedWarning.test.ts": {
+    "qui/fixture-hash": {
+      "count": 7
     }
   },
   "src/hooks/useCrossSeedWarning.ts": {
@@ -1594,6 +1779,11 @@
   "src/hooks/useDirScan.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
+    }
+  },
+  "src/hooks/useDiscScans.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 2
     }
   },
   "src/hooks/useDynamicFavicon.ts": {
@@ -1778,6 +1968,11 @@
       "count": 5
     }
   },
+  "src/hooks/useTorrentDetailTab.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 20
+    }
+  },
   "src/hooks/useTorrentDetailTab.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 4
@@ -1789,9 +1984,29 @@
       "count": 2
     }
   },
+  "src/hooks/useTorrentExporter.archiveProgress.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 1
+    }
+  },
+  "src/hooks/useTorrentExporter.test.ts": {
+    "qui/fixture-hash": {
+      "count": 14
+    }
+  },
+  "src/hooks/useTorrentExporter.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 43
+    }
+  },
   "src/hooks/useTorrentExporter.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
+    }
+  },
+  "src/hooks/useTorrentListController.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 12
     }
   },
   "src/hooks/useTorrentListEscape.ts": {
@@ -1800,6 +2015,11 @@
     },
     "qui/no-key-listener": {
       "count": 1
+    }
+  },
+  "src/hooks/useTorrentsList.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 144
     }
   },
   "src/hooks/useTorrentsList.ts": {
@@ -1834,6 +2054,61 @@
     },
     "shadcn/no-arbitrary-values": {
       "count": 2
+    }
+  },
+  "src/lib/__tests__/api.crossseed.test.ts": {
+    "qui/fixture-hash": {
+      "count": 11
+    }
+  },
+  "src/lib/__tests__/api.export.test.ts": {
+    "qui/fixture-hash": {
+      "count": 1
+    }
+  },
+  "src/lib/__tests__/api.instances.test.ts": {
+    "qui/fixture-hash": {
+      "count": 2
+    }
+  },
+  "src/lib/__tests__/api.mutations.test.ts": {
+    "qui/fixture-hash": {
+      "count": 3
+    }
+  },
+  "src/lib/__tests__/backup-restore.test.ts": {
+    "qui/fixture-hash": {
+      "count": 6
+    }
+  },
+  "src/lib/__tests__/cross-instance-torrents.test.ts": {
+    "qui/fixture-hash": {
+      "count": 6
+    }
+  },
+  "src/lib/__tests__/cross-seed-utils.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 8
+    }
+  },
+  "src/lib/__tests__/pending-torrent-edits.test.ts": {
+    "qui/fixture-hash": {
+      "count": 10
+    }
+  },
+  "src/lib/__tests__/torrent-selection.test.ts": {
+    "qui/fixture-hash": {
+      "count": 28
+    }
+  },
+  "src/lib/__tests__/torrent-utils.test.ts": {
+    "qui/fixture-hash": {
+      "count": 30
+    }
+  },
+  "src/lib/__tests__/workflow-activity.test.ts": {
+    "qui/fixture-hash": {
+      "count": 1
     }
   },
   "src/lib/add-torrent-urls.ts": {
@@ -1894,6 +2169,11 @@
       "count": 3
     }
   },
+  "src/lib/cross-instance-torrents.test.ts": {
+    "qui/fixture-hash": {
+      "count": 5
+    }
+  },
   "src/lib/cross-instance-torrents.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 6
@@ -1925,6 +2205,11 @@
   "src/lib/filter-views.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
+    }
+  },
+  "src/lib/incognito/incognito.test.ts": {
+    "qui/fixture-hash": {
+      "count": 4
     }
   },
   "src/lib/instance-marks.ts": {
@@ -1997,6 +2282,11 @@
       "count": 1
     }
   },
+  "src/lib/torrent-field-request.test.ts": {
+    "qui/fixture-hash": {
+      "count": 11
+    }
+  },
   "src/lib/torrent-selection.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -2013,6 +2303,11 @@
   "src/lib/torrent-table/row-height.ts": {
     "qui/layer-order": {
       "count": 1
+    }
+  },
+  "src/lib/torrent-utils.test.ts": {
+    "qui/fixture-hash": {
+      "count": 4
     }
   },
   "src/lib/tracker-customizations-manage.ts": {
@@ -2073,6 +2368,16 @@
     },
     "qui/no-direct-effect": {
       "count": 4
+    }
+  },
+  "src/pages/InstanceBackups.restore.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 1
+    }
+  },
+  "src/pages/InstanceBackups.test.tsx": {
+    "qui/fixture-hash": {
+      "count": 6
     }
   },
   "src/pages/InstanceBackups.tsx": {

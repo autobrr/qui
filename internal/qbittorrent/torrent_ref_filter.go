@@ -60,19 +60,11 @@ func (f TorrentRefFilter) Select(snapshot *qbt.SyncSnapshot) []*qbt.Torrent {
 }
 
 func (sm *SyncManager) GetTorrentRefs(ctx context.Context, instanceID int, filter TorrentRefFilter) ([]*qbt.Torrent, error) {
-	_, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
-	if err != nil {
-		return nil, err
-	}
-	return sm.selectRefs(instanceID, filter, owner.Snapshot()), nil
+	return sm.TorrentRefs(ctx, instanceID, TorrentRead{TorrentRefFilter: filter, Freshness: TorrentsCached()})
 }
 
 func (sm *SyncManager) GetTorrentsByHashFresh(ctx context.Context, instanceID int, hashes []infohash.Hash) ([]*qbt.Torrent, error) {
-	owner, err := sm.syncFresh(ctx, instanceID)
-	if err != nil {
-		return nil, err
-	}
-	return NewHashIndex(owner.SnapshotUnchecked()).Torrents(hashes), nil
+	return sm.TorrentRefsByHash(ctx, instanceID, hashes, TorrentsFresh())
 }
 
 func (sm *SyncManager) selectRefs(instanceID int, filter TorrentRefFilter, snapshot *qbt.SyncSnapshot) []*qbt.Torrent {

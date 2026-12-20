@@ -27,26 +27,79 @@ const (
 	scopeNotScheduled
 )
 
+type domainPair struct {
+	first  string
+	second string
+}
+
+type patternMatchCache struct {
+	include []string
+	exclude []string
+	results []uint8
+}
+
+func newPatternMatchCache(pattern string) *patternMatchCache {
+	include, exclude := trackerPatternTokens(pattern)
+	return &patternMatchCache{
+		include: include,
+		exclude: exclude,
+	}
+}
+
+func (c *patternMatchCache) match(id int, domains []string) bool {
+	if id < len(c.results) {
+		if state := c.results[id]; state != 0 {
+			return state == 2
+		}
+	} else {
+		grown := make([]uint8, max(id+1, len(c.results)*2))
+		copy(grown, c.results)
+		c.results = grown
+	}
+	matched := matchesTrackerTokens(c.include, c.exclude, domains)
+	if matched {
+		c.results[id] = 2
+	} else {
+		c.results[id] = 1
+	}
+	return matched
+}
+
 type ruleScope struct {
+	evalCtx   *EvalContext
 	skipped   map[string]struct{}
 	trackers  qbittorrent.TrackerLookup
-	noValue   map[int][]func(qbt.Torrent) bool
-	keyByHash map[string]string
-	domains   map[string][]string
-	matches   map[string]map[string]bool
+	noValue   map[int][]noValueTest
 	scheduled scheduledRules
+
+	domainByURL map[string]string
+	domainSets  [][]string
+	singleID    map[string]int
+	pairID      map[domainPair]int
+	multiID     map[string]int
+	multiByHash map[string]int
+	matches     map[string]*patternMatchCache
+
+	lastHash    string
+	lastTracker string
+	lastID      int
+	lastValid   bool
+
+	lastPattern      string
+	lastPatternCache *patternMatchCache
 
 	globalMove bool
 }
 
 func newRuleScope(rules []*models.Automation, skipped map[string]struct{}, trackers qbittorrent.TrackerLookup) *ruleScope {
 	r := &ruleScope{
-		skipped:   skipped,
-		trackers:  trackers,
-		noValue:   make(map[int][]func(qbt.Torrent) bool),
-		keyByHash: make(map[string]string),
-		domains:   make(map[string][]string),
-		matches:   make(map[string]map[string]bool),
+		skipped:     skipped,
+		trackers:    trackers,
+		noValue:     make(map[int][]noValueTest),
+		domainByURL: make(map[string]string),
+		domainSets:  [][]string{{}},
+		singleID:    make(map[string]int),
+		matches:     make(map[string]*patternMatchCache),
 	}
 	for _, rule := range rules {
 		if rule.Owner.Global() && rule.Conditions != nil && rule.Conditions.Move != nil && rule.Conditions.Move.Enabled {
@@ -62,8 +115,10 @@ func newRuleScope(rules []*models.Automation, skipped map[string]struct{}, track
 }
 
 func (r *ruleScope) answer(rule *models.Automation, torrent *qbt.Torrent) scopeAnswer {
-	if _, skipped := r.skipped[torrent.Hash]; skipped {
-		return scopeSkipWindow
+	if len(r.skipped) > 0 {
+		if _, skipped := r.skipped[torrent.Hash]; skipped {
+			return scopeSkipWindow
+		}
 	}
 	if isScheduledRule(rule) {
 		if _, ok := r.scheduled.scheduleOf(rule.ID, torrent); !ok {
@@ -73,9 +128,11 @@ func (r *ruleScope) answer(rule *models.Automation, torrent *qbt.Torrent) scopeA
 	if !r.matchesPattern(rule.TrackerPattern, torrent) {
 		return scopeOtherTracker
 	}
-	for _, noValue := range r.noValue[rule.ID] {
-		if noValue(*torrent) {
-			return scopeNoValue
+	if len(r.noValue) > 0 {
+		for _, noValue := range r.noValue[rule.ID] {
+			if noValue(fieldsOf(torrent), r.evalCtx) {
+				return scopeNoValue
+			}
 		}
 	}
 	return scopeIn
@@ -87,13 +144,13 @@ func (r *ruleScope) groupDropsMember(rule *models.Automation, members []string, 
 		return false
 	}
 	return slices.ContainsFunc(members, func(hash string) bool {
-		member := *torrentByHash[hash]
-		return slices.ContainsFunc(tests, func(noValue func(qbt.Torrent) bool) bool { return noValue(member) })
+		member := fieldsOf(torrentByHash[hash])
+		return slices.ContainsFunc(tests, func(noValue noValueTest) bool { return noValue(member, r.evalCtx) })
 	})
 }
 
 func (r *ruleScope) trackerDomains(torrent *qbt.Torrent) []string {
-	return r.domains[r.domainKey(torrent)]
+	return r.domainSets[r.domainID(torrent)]
 }
 
 func (r *ruleScope) tracker(torrent *qbt.Torrent) string {
@@ -103,43 +160,146 @@ func (r *ruleScope) tracker(torrent *qbt.Torrent) string {
 	return ""
 }
 
-func (r *ruleScope) domainKey(torrent *qbt.Torrent) string {
-	key, ok := r.keyByHash[torrent.Hash]
-	if !ok {
-		domains := collectTrackerDomains(torrent, r.trackers.Trackers(torrent.Hash))
-		key = strings.Join(domains, ",")
-		r.keyByHash[torrent.Hash] = key
-		r.domains[key] = domains
+func (r *ruleScope) domainID(torrent *qbt.Torrent) int {
+	if r.lastValid && torrent.Hash == r.lastHash && torrent.Tracker == r.lastTracker {
+		return r.lastID
 	}
-	return key
+	id := r.resolveDomainID(torrent)
+	r.lastHash = torrent.Hash
+	r.lastTracker = torrent.Tracker
+	r.lastID = id
+	r.lastValid = true
+	return id
+}
+
+func (r *ruleScope) domainForURL(rawURL string) string {
+	if rawURL == "" {
+		return ""
+	}
+	if domain, ok := r.domainByURL[rawURL]; ok {
+		return domain
+	}
+	domain := qbittorrent.ExtractDomainFromURL(rawURL)
+	if domain == "Unknown" {
+		domain = ""
+	}
+	r.domainByURL[rawURL] = domain
+	return domain
+}
+
+func (r *ruleScope) resolveDomainID(torrent *qbt.Torrent) int {
+	if id, ok := r.multiByHash[torrent.Hash]; ok {
+		return id
+	}
+	var d0, d1 string
+	var extra []string
+	if torrent.Tracker != "" {
+		d0 = r.domainForURL(torrent.Tracker)
+	}
+	if len(r.trackers) > 0 {
+		trackers := r.trackers[torrent.Hash]
+		for _, tr := range trackers {
+			if tr.Url == "" || tr.Url == torrent.Tracker {
+				continue
+			}
+			d := r.domainForURL(tr.Url)
+			if d == "" || d == d0 || d == d1 {
+				continue
+			}
+			switch {
+			case d0 == "":
+				d0 = d
+			case d1 == "":
+				d1 = d
+			case extra == nil:
+				extra = append(make([]string, 0, len(trackers)+1), d0, d1, d)
+			default:
+				extra = append(extra, d)
+			}
+		}
+	}
+	if d0 == "" && torrent.Tracker != "" {
+		d0 = sanitizeTrackerHost(torrent.Tracker)
+	}
+	if d0 == "" {
+		return 0
+	}
+	if d1 == "" {
+		return r.internSingleDomain(d0)
+	}
+	if extra == nil {
+		if d1 < d0 {
+			d0, d1 = d1, d0
+		}
+		return r.internPairDomain(d0, d1)
+	}
+	slices.Sort(extra)
+	id := r.internMultiDomains(slices.Compact(extra))
+	if r.multiByHash == nil {
+		r.multiByHash = make(map[string]int)
+	}
+	r.multiByHash[torrent.Hash] = id
+	return id
+}
+
+func (r *ruleScope) internSingleDomain(d0 string) int {
+	if id, ok := r.singleID[d0]; ok {
+		return id
+	}
+	id := len(r.domainSets)
+	r.domainSets = append(r.domainSets, slices.Clip([]string{d0}))
+	r.singleID[d0] = id
+	return id
+}
+
+func (r *ruleScope) internPairDomain(d0, d1 string) int {
+	key := domainPair{first: d0, second: d1}
+	if r.pairID == nil {
+		r.pairID = make(map[domainPair]int)
+	} else if id, ok := r.pairID[key]; ok {
+		return id
+	}
+	id := len(r.domainSets)
+	r.domainSets = append(r.domainSets, slices.Clip([]string{d0, d1}))
+	r.pairID[key] = id
+	return id
+}
+
+func (r *ruleScope) internMultiDomains(domains []string) int {
+	key := strings.Join(domains, "\x00")
+	if r.multiID == nil {
+		r.multiID = make(map[string]int)
+	} else if id, ok := r.multiID[key]; ok {
+		return id
+	}
+	id := len(r.domainSets)
+	r.domainSets = append(r.domainSets, slices.Clip(domains))
+	r.multiID[key] = id
+	return id
 }
 
 func (r *ruleScope) matchesPattern(pattern string, torrent *qbt.Torrent) bool {
 	if pattern == "*" {
 		return true
 	}
-	key := r.domainKey(torrent)
-	byKey := r.matches[pattern]
-	if byKey == nil {
-		byKey = make(map[string]bool)
-		r.matches[pattern] = byKey
-	}
-	matched, ok := byKey[key]
-	if !ok {
-		matched = matchesTracker(pattern, r.domains[key])
-		byKey[key] = matched
-	}
-	return matched
-}
-
-func matchesTracker(pattern string, domains []string) bool {
-	if pattern == "*" {
-		return true
-	}
 	if pattern == "" {
 		return false
 	}
-	include, exclude := trackerPatternTokens(pattern)
+	pc := r.lastPatternCache
+	if pc == nil || r.lastPattern != pattern {
+		pc = r.matches[pattern]
+		if pc == nil {
+			pc = newPatternMatchCache(pattern)
+			r.matches[pattern] = pc
+		}
+		r.lastPattern = pattern
+		r.lastPatternCache = pc
+	}
+	id := r.domainID(torrent)
+	return pc.match(id, r.domainSets[id])
+}
+
+func matchesTrackerTokens(include, exclude, domains []string) bool {
 	matches := func(token string) bool { return tokenMatchesDomain(token, domains) }
 	if slices.ContainsFunc(exclude, matches) {
 		return false
@@ -188,38 +348,6 @@ func tokenMatchesDomain(token string, domains []string) bool {
 		}
 	}
 	return false
-}
-
-func collectTrackerDomains(t *qbt.Torrent, trackers []qbt.TorrentTracker) []string {
-	domainSet := make(map[string]struct{})
-
-	if t.Tracker != "" {
-		if domain := qbittorrent.ExtractDomainFromURL(t.Tracker); domain != "" && domain != "Unknown" {
-			domainSet[domain] = struct{}{}
-		}
-	}
-
-	for _, tr := range trackers {
-		if tr.Url == "" {
-			continue
-		}
-		if domain := qbittorrent.ExtractDomainFromURL(tr.Url); domain != "" && domain != "Unknown" {
-			domainSet[domain] = struct{}{}
-		}
-	}
-
-	if len(domainSet) == 0 && t.Tracker != "" {
-		if domain := sanitizeTrackerHost(t.Tracker); domain != "" {
-			domainSet[domain] = struct{}{}
-		}
-	}
-
-	domains := make([]string, 0, len(domainSet))
-	for d := range domainSet {
-		domains = append(domains, d)
-	}
-	slices.Sort(domains)
-	return domains
 }
 
 func (s *Service) skipWindow(instanceID int, now time.Time) map[string]struct{} {

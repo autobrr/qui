@@ -139,10 +139,11 @@ type cgHarness struct {
 
 func cgTest(t *testing.T, instanceIDs []int, body func(t *testing.T, h *cgHarness)) {
 	t.Helper()
-	svc := newTestService(t)
-	updates := syncsnap.NewSource()
+	h := newCGHarness(t, syncsnap.NewSource(), instanceIDs...)
 	synctest.Test(t, func(t *testing.T) {
-		h := newCGHarness(t, svc, updates, instanceIDs...)
+		h.t = t
+		h.job = newCopyGroupsJob(h.svc, h.sync)
+		h.svc.copyGroups = h.job
 		defer h.svc.StopCopyGroups()
 		body(t, h)
 	})
@@ -154,7 +155,7 @@ func (h *cgHarness) GetSettings(context.Context) (*models.CrossSeedAutomationSet
 	return models.DefaultCrossSeedAutomationSettings(), h.settingsErr
 }
 
-func newCGHarness(t *testing.T, svc *Service, updates *syncsnap.Source, instanceIDs ...int) *cgHarness {
+func newCGHarness(t *testing.T, updates *syncsnap.Source, instanceIDs ...int) *cgHarness {
 	t.Helper()
 	h := &cgHarness{
 		t:       t,
@@ -170,11 +171,7 @@ func newCGHarness(t *testing.T, svc *Service, updates *syncsnap.Source, instance
 		h.sync.synced[id] = true
 		h.sync.files[id] = map[string]qbt.TorrentFiles{}
 	}
-	h.svc = svc
-	h.svc.instanceStore = h.instances
-	h.svc.settingsSource = h
-	h.job = newCopyGroupsJob(h.svc, h.sync)
-	h.svc.copyGroups = h.job
+	h.svc = testService(t, Parts{Instances: h.instances, Settings: h})
 	return h
 }
 
@@ -564,6 +561,7 @@ func TestCopyGroupsJob_NoRequestForATorrentWithoutACopy(t *testing.T) {
 func TestCopyGroupsJob_RebuildAtTheLimit(t *testing.T) {
 	pairTest(t, []int{1}, func(t *testing.T, h *cgHarness) {
 		h.firstMap()
+		batches := len(h.batches(1))
 		h.add(1, cgD, "/data/d", cgOld, cgPackFiles())
 		h.sync.mu.Lock()
 		h.sync.batchHang[1] = 1
@@ -571,7 +569,7 @@ func TestCopyGroupsJob_RebuildAtTheLimit(t *testing.T) {
 
 		h.wait(copyGroupsTick)
 		h.wait(localReadFillTimeout - time.Second)
-		require.Len(t, h.batches(1), 3, "no second run during a run")
+		require.Len(t, h.batches(1), batches+1, "no second run during a run")
 		require.Equal(t, 1, h.publishes(), "a rebuild at the limit publishes nothing")
 
 		h.wait(copyGroupsTick + time.Second)
@@ -1047,4 +1045,13 @@ func TestCopyGroupsJob_SlicesReadASharedPathGroupOnce(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, asked, len(fixtures))
+}
+
+func TestCopyGroupsJob_FirstMapReadsFilesOnce(t *testing.T) {
+	pairTest(t, []int{1}, func(t *testing.T, h *cgHarness) {
+		h.firstMap()
+		require.Len(t, h.batches(1), 1, "firstRead links are reused by the initial rebuild")
+		require.Equal(t, 1, h.requested(1, cgA))
+		require.Equal(t, 1, h.requested(1, cgB))
+	})
 }

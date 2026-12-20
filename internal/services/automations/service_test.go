@@ -1211,6 +1211,7 @@ func TestCrossSeedGroupMembers(t *testing.T) {
 }
 
 func TestRuleUsesHardlinkSignatureGrouping(t *testing.T) {
+	hardlinks := &models.RuleCondition{Field: models.FieldGroupSize, GroupID: GroupHardlinkSignature, Operator: models.OperatorGreaterThan, Value: "1"}
 	tests := []struct {
 		name string
 		rule *models.Automation
@@ -1281,6 +1282,27 @@ func TestRuleUsesHardlinkSignatureGrouping(t *testing.T) {
 					},
 				},
 			},
+			want: true,
+		},
+		{
+			name: "turn off Auto management by hardlink group size",
+			rule: stepRule(1, &models.ActionConditions{
+				AutoManagement: &models.AutoManagementAction{Enabled: false, Condition: hardlinks},
+			}),
+			want: true,
+		},
+		{
+			name: "Export to Instance by hardlink group size",
+			rule: stepRule(1, &models.ActionConditions{
+				ExportToInstance: &models.ExportToInstanceAction{Enabled: true, Condition: hardlinks},
+			}),
+			want: true,
+		},
+		{
+			name: "Transfer to Instance by hardlink group size",
+			rule: stepRule(1, &models.ActionConditions{
+				TransferToInstance: &models.TransferToInstanceAction{Enabled: true, Condition: hardlinks},
+			}),
 			want: true,
 		},
 		{

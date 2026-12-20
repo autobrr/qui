@@ -92,7 +92,7 @@ func (s *Service) ListPendingDeletes(ctx context.Context, instanceID int) (*Pend
 			group.Torrents = append(group.Torrents, entry)
 		}
 		slices.SortFunc(group.Torrents, func(a, b PendingDeleteTorrent) int {
-			return cmp.Or(cmp.Compare(a.DeletesAt, b.DeletesAt), cmp.Compare(a.Hash, b.Hash))
+			return cmp.Or(cmp.Compare(a.DeletesAt, b.DeletesAt), infohash.CompareHidden(a.Hash, b.Hash))
 		})
 		list.Rules = append(list.Rules, group)
 	}

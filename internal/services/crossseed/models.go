@@ -13,6 +13,7 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/runhistory"
+	"github.com/autobrr/qui/pkg/releases"
 )
 
 const (
@@ -74,6 +75,7 @@ type MatchedTorrent struct {
 }
 
 type TorrentInfo struct {
+	season            *releases.SeasonRead
 	InstanceID        int             `json:"instance_id,omitempty"`
 	InstanceName      string          `json:"instance_name,omitempty"`
 	Hash              string          `json:"hash,omitempty"`

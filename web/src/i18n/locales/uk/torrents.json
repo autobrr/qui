@@ -1263,10 +1263,14 @@
     "torrentCount_one": "{{count}} торент",
     "torrentCount_other": "{{count}} торенти",
     "torrentsLoaded": "Завантажено торенти {{loaded}} з {{total}}",
+    "loadedRatio": "{{loaded}} / {{total}}",
     "scrollForMore": "(прокрутіть, щоб дізнатися більше)",
     "freeSpace": "Вільне місце (типовий шлях)",
     "switchToBits": "Перейти на біт в секунду (біт/с)",
     "switchToBytes": "Перейти до байтів за секунду (B/s)",
+    "speedUnit": "Одиниця швидкості",
+    "sessionDownload": "Завантажено за сеанс",
+    "sessionUpload": "Вивантажено за сеанс",
     "altSpeedOn": "Альтернативні обмеження швидкості: увімк",
     "altSpeedOff": "Альтернативні обмеження швидкості: вимкнено",
     "altSpeedUnknown": "Статус альтернативних обмежень швидкості невідомий",
@@ -1278,6 +1282,7 @@
       "dense": "Щільний",
       "stacked": "Складені"
     },
+    "viewModeAriaLabel": "Режим перегляду: {{mode}}",
     "incognitoOn": "Інкогніто ввімкнено",
     "incognitoOff": "Інкогніто вимкнено",
     "connectionConnectable": "Підключається",
@@ -1286,6 +1291,7 @@
     "connectionAriaLabel": "Статус підключення qBittorrent: {{status}}",
     "connectionAriaLabelUnknown": "Статус підключення qBittorrent невідомий",
     "external": "зовнішній",
+    "moreControls": "Більше стану та елементів керування",
     "streamStatus": {
       "crossInstance": {
         "label": "Міжінстанційне опитування",
@@ -1764,6 +1770,7 @@
       "addedOne": "Торент успішно додано",
       "addedMany": "{{count}} торентів успішно додано",
       "failedMany": "Не вдалося додати торент(и) {{count}}",
+      "alreadyInQBittorrent": "Уже є в qBittorrent як «{{name}}»",
       "partialSuccess": "Додано {{added}}, не вдалося {{failed}}",
       "batchFailed": "Додано {{added}} з {{total}} торентів",
       "batchFailedDescription": "Пакет {{batch}} з {{batches}} не вдалося додати: {{error}}. Решта лишається у списку, тож їх можна додати знову.",

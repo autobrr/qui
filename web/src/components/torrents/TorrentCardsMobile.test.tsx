@@ -21,6 +21,7 @@ import {
   pickDisplayProfile
 } from "@/lib/client-settings"
 import { DEFAULT_DISPLAY_PROFILE_ID } from "@/lib/display-profiles"
+import { formatSpeedWithUnit } from "@/lib/speedUnits"
 import { formatBytes } from "@/lib/utils"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import type { Torrent, TorrentFilters } from "@/types"
@@ -51,6 +52,7 @@ const virtualizerHook = vi.hoisted(() => ({
     getTotalSize: () => number
   }, sync: boolean) => void),
   estimateSize: undefined as undefined | (() => number),
+  measure: undefined as undefined | ReturnType<typeof vi.fn>,
 }))
 
 vi.mock("react-i18next", async (importOriginal) => {
@@ -95,6 +97,7 @@ vi.mock("@tanstack/react-virtual", () => {
     measure: vi.fn(),
     scrollToOffset: vi.fn(),
   }
+  virtualizerHook.measure = virtualizer.measure
   return {
     useVirtualizer: (options: {
       count: number
@@ -290,6 +293,20 @@ beforeEach(() => {
   scenario.isLoadingMore = false
   publishedSwitching = undefined
   picks.length = 0
+})
+
+describe("TorrentCardsMobile Add torrent dialog", () => {
+  it("opens again on the tab that it showed when it closed", async () => {
+    const view = renderCards(flatRows(1), { addTorrentModalOpen: true, onAddTorrentModalChange: vi.fn() })
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: /addTorrentDialog\.url/ }))
+    await waitFor(() => expect(screen.getByRole("tab", { name: /addTorrentDialog\.url/ }).getAttribute("aria-selected")).toBe("true"))
+
+    view.rerender(<TorrentCardsMobile instanceId={1} addTorrentModalOpen={false} onAddTorrentModalChange={vi.fn()} filters={makeFilters()} />)
+    await waitFor(() => expect(screen.queryByRole("tab", { name: /addTorrentDialog\.url/ })).toBeNull())
+    view.rerender(<TorrentCardsMobile instanceId={1} addTorrentModalOpen onAddTorrentModalChange={vi.fn()} filters={makeFilters()} />)
+
+    expect((await screen.findByRole("tab", { name: /addTorrentDialog\.url/ })).getAttribute("aria-selected")).toBe("true")
+  })
 })
 
 describe("TorrentCardsMobile Group copies switch", () => {
@@ -581,6 +598,23 @@ describe("TorrentCardsMobile Compact card", () => {
     expect(text).toContain(formatBytes(2 * GIB))
     expect(text).not.toContain(" / ")
     expect(text).not.toContain("%")
+  })
+
+  it("moves the added time of an unchanged idle torrent on while other torrents update", () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"] })
+    vi.setSystemTime(NOW * 1000)
+    const idle = makeTorrent({ hash: "a".repeat(40), name: "Foxtrot Release", progress: 1, size: 2 * GIB, downloaded: 2 * GIB, state: "stoppedUP", added_on: ADDED_ON })
+    const busy = makeTorrent({ hash: "b".repeat(40), name: "India Release", progress: 0.5, dlspeed: 1024, state: "downloading", added_on: ADDED_ON })
+    const view = renderCards([idle, busy])
+
+    act(() => { vi.advanceTimersByTime(2 * 60 * 60 * 1000) })
+    virtualizerHook.measure?.mockClear()
+    view.showRows([idle, { ...busy, dlspeed: 2048 }])
+    act(() => { vi.advanceTimersByTime(200) })
+
+    expect(cardText(view.container, "Foxtrot Release")).toContain("mobileCards.added {\"time\":\"23 hours ago\"}")
+    expect(cardText(view.container, "India Release")).toContain(formatSpeedWithUnit(2048, "bytes"))
+    expect(virtualizerHook.measure).not.toHaveBeenCalled()
   })
 
   it("shows the upload speed on a complete seeding torrent, and no percent and no added time", () => {

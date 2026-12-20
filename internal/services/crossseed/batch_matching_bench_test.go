@@ -152,3 +152,59 @@ func BenchmarkFindCopyGroups(b *testing.B) {
 		svc.releaseCache, svc.stringNormalizer = warmCache, warmNormalizer
 	})
 }
+
+func BenchmarkFindCopyGroupsIncremental(b *testing.B) {
+	previousLevel := zerolog.GlobalLevel()
+	zerolog.SetGlobalLevel(zerolog.InfoLevel)
+	b.Cleanup(func() { zerolog.SetGlobalLevel(previousLevel) })
+	torrents, files := benchCopyGroupInput()
+	key := make([]byte, 32)
+	svc := newTestService(b)
+	_, baseLinks, err := svc.FindCopyGroups(b.Context(), torrents, heldCopyGroupFiles(files, nil), nil, nil, key)
+	require.NoError(b, err)
+
+	changedName := "Quiet.Harbor.0001.2019.1080p.BluRay.x264-GRP"
+	changedHash := "d" + fmt.Sprintf("%039d", 1)
+	changedFiles := qbt.TorrentFiles{
+		{Name: changedName + "/" + changedName + ".mkv", Size: 5001},
+		{Name: changedName + "/" + changedName + ".nfo", Size: 10},
+	}
+	torrents[1] = append(torrents[1], qbittorrent.CrossInstanceTorrentView{
+		TorrentView: &qbittorrent.TorrentView{Torrent: &qbt.Torrent{
+			Hash: changedHash, Name: changedName, SavePath: "/data/d", ContentPath: "/data/d/" + changedName,
+			Size: sourceFilesTotalSize(changedFiles), AddedOn: 999999,
+		}},
+		InstanceID: 1,
+	})
+	files[1][changedHash] = changedFiles
+	read := heldCopyGroupFiles(files, nil)
+
+	b.ReportAllocs()
+	for b.Loop() {
+		groups, _, err := svc.FindCopyGroups(b.Context(), torrents, read, baseLinks, nil, key)
+		if err != nil || len(groups) != 2000 {
+			b.Fatalf("found %d groups, err %v, want 2000", len(groups), err)
+		}
+	}
+}
+
+func BenchmarkFindCopyGroupsSliced(b *testing.B) {
+	previousLevel := zerolog.GlobalLevel()
+	zerolog.SetGlobalLevel(zerolog.InfoLevel)
+	b.Cleanup(func() { zerolog.SetGlobalLevel(previousLevel) })
+	torrents, files := benchCopyGroupInput()
+	key := make([]byte, 32)
+	svc := newTestService(b)
+	read := heldCopyGroupFiles(files, nil)
+	_, _, err := svc.FindCopyGroups(b.Context(), torrents, read, nil, nil, key)
+	require.NoError(b, err)
+	job := &copyGroupsJob{svc: svc, key: key, sliceFrom: 1000}
+
+	b.ReportAllocs()
+	for b.Loop() {
+		groups, _, err := job.findInSlices(b.Context(), torrents, read, nil, nil, func() {})
+		if err != nil || len(groups) != 2000 {
+			b.Fatalf("found %d groups, err %v, want 2000", len(groups), err)
+		}
+	}
+}

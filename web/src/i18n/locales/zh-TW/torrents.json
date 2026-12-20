@@ -1023,10 +1023,14 @@
     "loadingMore": "正在載入更多種子...",
     "torrentCount_other": "{{count}} 個種子",
     "torrentsLoaded": "已載入 {{loaded}}/{{total}} 個種子",
+    "loadedRatio": "{{loaded}} / {{total}}",
     "scrollForMore": "（捲動載入更多）",
     "freeSpace": "可用空間（預設路徑）",
     "switchToBits": "切換到每秒位元（bps）",
     "switchToBytes": "切換到每秒位元組（B/s）",
+    "speedUnit": "速度單位",
+    "sessionDownload": "本次工作階段下載",
+    "sessionUpload": "本次工作階段上傳",
     "altSpeedOn": "備用速度限制：已開啟",
     "altSpeedOff": "備用速度限制：已關閉",
     "altSpeedUnknown": "備用速度限制狀態未知",
@@ -1038,6 +1042,7 @@
       "dense": "緊湊",
       "stacked": "堆疊"
     },
+    "viewModeAriaLabel": "檢視模式：{{mode}}",
     "incognitoOn": "隱身模式開",
     "incognitoOff": "隱身模式關",
     "connectionConnectable": "可連線",
@@ -1046,6 +1051,7 @@
     "connectionAriaLabel": "qBittorrent 連線狀態：{{status}}",
     "connectionAriaLabelUnknown": "qBittorrent 連線狀態未知",
     "external": "外部",
+    "moreControls": "更多狀態與控制",
     "streamStatus": {
       "crossInstance": {
         "label": "跨實例輪詢",
@@ -1474,6 +1480,7 @@
       "addedOne": "種子新增成功",
       "addedMany": "{{count}} 個種子新增成功",
       "failedMany": "新增 {{count}} 個種子失敗",
+      "alreadyInQBittorrent": "已在 qBittorrent 中，名稱為「{{name}}」",
       "partialSuccess": "已新增 {{added}} 個，失敗 {{failed}} 個",
       "batchFailed": "已新增 {{added}} 個，共 {{total}} 個種子",
       "batchFailedDescription": "第 {{batch}} 批（共 {{batches}} 批）失敗：{{error}}。其餘檔案仍在清單中，可以再次新增。",

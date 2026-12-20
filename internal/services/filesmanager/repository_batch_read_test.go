@@ -85,6 +85,24 @@ func testBatchReadsMatchViews(t *testing.T, open testDBOpener) {
 			require.NotEmpty(t, wantFiles)
 			require.Equal(t, wantFiles, gotFiles, "files rows, instance %d", instanceID)
 
+			batchFiles, err := repo.GetFilesBatch(ctx, instanceID, input)
+			require.NoError(t, err)
+			for hash, cached := range batchFiles {
+				for i := 1; i < len(cached); i++ {
+					require.Less(t, cached[i-1].FileIndex, cached[i].FileIndex, "GetFilesBatch order for %s on instance %d", hash, instanceID)
+				}
+			}
+
+			batchEntries, err := repo.getEntriesBatch(ctx, instanceID, input)
+			require.NoError(t, err)
+			require.Len(t, batchEntries, len(batchFiles))
+			for hash, entry := range batchEntries {
+				require.Len(t, entry.files, len(batchFiles[hash]))
+				for i := 1; i < len(entry.files); i++ {
+					require.Less(t, entry.files[i-1].FileIndex, entry.files[i].FileIndex, "getEntriesBatch order for %s on instance %d", hash, instanceID)
+				}
+			}
+
 			wantSync := queryRows(ctx, t, db, fmt.Sprintf(viewSyncInfoBatchQuery, placeholders), args)
 			gotSync := queryRows(ctx, t, db, fmt.Sprintf(syncInfoBatchQuery, placeholders), args)
 			require.NotEmpty(t, wantSync)

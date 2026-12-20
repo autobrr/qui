@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
+	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -15,9 +17,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/runhistory"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -141,10 +145,10 @@ func TestCrossSeed_DivertsSeasonPackToAssembly(t *testing.T) {
 
 			seasonPackAdd := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
 				if !tt.applied {
-					return &seasonPackApplyResult{reason: "below_threshold"}, nil
+					return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes}, nil
 				}
 				return &seasonPackApplyResult{
-					applied:    true,
+					outcome:    packoutcome.Applied,
 					instanceID: instance.ID,
 					matched:    1,
 					total:      3,
@@ -154,11 +158,10 @@ func TestCrossSeed_DivertsSeasonPackToAssembly(t *testing.T) {
 			svc := testService(t, Parts{
 				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{1: instance}},
 				Sync:      newFakeSyncManager(instance, tt.libraryTorrents, tt.libraryFiles),
+				Settings:  fixedSettings{settings: settings},
 			})
-			svc.settingsSource = fixedSettings{settings: settings}
-			svc.seasonPackAdd = seasonPackAdd
+			realInjection(svc).seasonPackAdd = seasonPackAdd
 
-			withLinkAdder(svc)
 			resp, err := svc.CrossSeed(context.Background(), &CrossSeedRequest{
 				TorrentData:            packB64,
 				TargetInstanceIDs:      []int{instance.ID},
@@ -194,6 +197,57 @@ func TestCrossSeed_DivertsSeasonPackToAssembly(t *testing.T) {
 	}
 }
 
+func TestSelectedHashDoesNotDivertAFailedAddToAssembly(t *testing.T) {
+	instance := &models.Instance{ID: 1, Name: "main", IsActive: true}
+	chosen := qbt.Torrent{Hash: fakeHash(cooldownEpisode), Name: cooldownEpisode, Progress: 1, Size: 1 << 20, SavePath: t.TempDir()}
+	held := newFakeSyncManager(instance, []qbt.Torrent{chosen}, map[string]qbt.TorrentFiles{
+		chosen.Hash: {{Name: chosen.Name + ".mkv", Size: chosen.Size}},
+	})
+	client := &adderFake{serviceSync: &applyFakeSyncManager{held}, addErr: errors.New("client refused the selected add")}
+	settings := models.DefaultCrossSeedAutomationSettings()
+	settings.SeasonPackAutomationEnabled = true
+	settings.FindIndividualEpisodes = true
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync:      client,
+		Settings:  fixedSettings{settings: settings},
+	})
+	packs := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
+		return &seasonPackApplyResult{instanceID: instance.ID, outcome: packoutcome.Applied, matched: 1, total: 10}, nil
+	})
+	realInjection(svc).seasonPackAdd = packs
+
+	pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+	req := CrossSeedRequest{
+		TorrentData:       base64.StdEncoding.EncodeToString(pack),
+		TargetInstanceIDs: []int{instance.ID},
+		ManualTargetHash:  chosen.Hash,
+	}
+	var direct *CrossSeedResponse
+	selection := logbudget.CountWhere(t, func(line string) bool {
+		return strings.Contains(line, `"manualTargetHash":"`+chosen.Hash+`"`)
+	}, func() {
+		var err error
+		direct, err = svc.CrossSeed(t.Context(), &req)
+		require.NoError(t, err)
+	})
+	require.NotEmpty(t, selection, "a failed manual add identifies the chosen target in the log")
+	require.False(t, direct.Success)
+	require.Len(t, direct.Results, 1)
+	require.Equal(t, runresult.Error, direct.Results[0].Status)
+	require.Contains(t, direct.Results[0].Message, client.addErr.Error())
+	require.Equal(t, []int{instance.ID}, client.instanceIDs)
+	require.Empty(t, packs.Requests())
+
+	req.ManualTargetHash = ""
+	logbudget.AssertSilent(t, func() {
+		auto, err := svc.CrossSeed(t.Context(), &req)
+		require.NoError(t, err)
+		require.True(t, auto.Success)
+	}, "manualTargetHash")
+	require.Len(t, packs.Requests(), 1)
+}
+
 func TestMaybeDivertSeasonPack_ResolvesInstanceNameOnAppend(t *testing.T) {
 	t.Parallel()
 
@@ -201,22 +255,22 @@ func TestMaybeDivertSeasonPack_ResolvesInstanceNameOnAppend(t *testing.T) {
 	settings.SeasonPackAutomationEnabled = true
 
 	seasonPackAdd := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
-		return &seasonPackApplyResult{applied: true, instanceID: 1, matched: 2, total: 3}, nil
+		return &seasonPackApplyResult{outcome: packoutcome.Applied, instanceID: 1, matched: 2, total: 3}, nil
 	})
 	svc := testService(t, Parts{
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{
 			1: {ID: 1, Name: "main"},
 		}},
+		Settings: fixedSettings{settings: settings},
 	})
-	svc.settingsSource = fixedSettings{settings: settings}
-	svc.seasonPackAdd = seasonPackAdd
+	realInjection(svc).seasonPackAdd = seasonPackAdd
 
 	response := &CrossSeedResponse{
 		Results: []InstanceCrossSeedResult{
 			{InstanceID: 2, InstanceName: "other", Success: false, Status: runresult.NoMatch},
 		},
 	}
-	svc.maybeDivertSeasonPack(context.Background(), &CrossSeedRequest{TorrentData: "cGFjaw==", TargetInstanceIDs: []int{1, 2}, IndexerName: "tracker"}, "Show.Title.S01.1080p.WEB.H264-GRP", infohash.Hash{}, response)
+	realInjection(svc).maybeDivertSeasonPack(context.Background(), &CrossSeedRequest{TorrentData: "cGFjaw==", TargetInstanceIDs: []int{1, 2}, IndexerName: "tracker"}, "Show.Title.S01.1080p.WEB.H264-GRP", infohash.Hash{}, response)
 
 	requests := seasonPackAdd.Requests()
 	require.Len(t, requests, 1)
@@ -245,19 +299,19 @@ func TestMaybeDivertSeasonPack_NamesTheCrossSeedInstance(t *testing.T) {
 
 	check := new(runhistory.Recheck)
 	seasonPackAdd := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
-		return &seasonPackApplyResult{applied: true, instanceID: 1, addedInstanceID: 2, matched: 3, total: 3, recheck: check}, nil
+		return &seasonPackApplyResult{outcome: packoutcome.Applied, instanceID: 1, addedInstanceID: 2, matched: 3, total: 3, recheck: check}, nil
 	})
 	svc := testService(t, Parts{
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{
 			1: {ID: 1, Name: "main"},
 			2: {ID: 2, Name: "seedbox"},
 		}},
+		Settings: fixedSettings{settings: settings},
 	})
-	svc.settingsSource = fixedSettings{settings: settings}
-	svc.seasonPackAdd = seasonPackAdd
+	realInjection(svc).seasonPackAdd = seasonPackAdd
 
 	response := &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, InstanceName: "main", Status: runresult.NoMatch}}}
-	svc.maybeDivertSeasonPack(context.Background(), &CrossSeedRequest{TorrentData: "cGFjaw==", TargetInstanceIDs: []int{1, 2}, IndexerName: "tracker"}, "Show.Title.S01.1080p.WEB.H264-GRP", infohash.Hash{}, response)
+	realInjection(svc).maybeDivertSeasonPack(context.Background(), &CrossSeedRequest{TorrentData: "cGFjaw==", TargetInstanceIDs: []int{1, 2}, IndexerName: "tracker"}, "Show.Title.S01.1080p.WEB.H264-GRP", infohash.Hash{}, response)
 
 	requests := seasonPackAdd.Requests()
 	require.Len(t, requests, 1)
@@ -369,12 +423,12 @@ func TestPrepareSeasonPack_AutonomousGating(t *testing.T) {
 		autonomous        bool
 		webhookEnabled    bool
 		automationEnabled bool
-		wantReason        string
+		wantRefusal       packoutcome.Outcome
 	}{
-		{"autonomous requires automation toggle", true, true, false, "disabled"},
-		{"autonomous admitted by automation toggle", true, false, true, "invalid_payload"},
-		{"webhook requires webhook toggle", false, false, true, "disabled"},
-		{"webhook admitted by webhook toggle", false, true, false, "invalid_payload"},
+		{"autonomous requires automation toggle", true, true, false, packoutcome.Disabled},
+		{"autonomous admitted by automation toggle", true, false, true, packoutcome.InvalidPayload},
+		{"webhook requires webhook toggle", false, false, true, packoutcome.Disabled},
+		{"webhook admitted by webhook toggle", false, true, false, packoutcome.InvalidPayload},
 	}
 
 	for _, tt := range tests {
@@ -385,13 +439,12 @@ func TestPrepareSeasonPack_AutonomousGating(t *testing.T) {
 			settings.SeasonPackEnabled = tt.webhookEnabled
 			settings.SeasonPackAutomationEnabled = tt.automationEnabled
 
-			svc := testService(t, Parts{})
-			svc.settingsSource = fixedSettings{settings: settings}
+			svc := testService(t, Parts{Settings: fixedSettings{settings: settings}})
 
-			prep, reason, _, err := svc.prepareSeasonPackLocally(context.Background(), "", "", nil, tt.autonomous, true)
+			prep, refusal, _, err := svc.prepareSeasonPackLocally(context.Background(), "", "", nil, tt.autonomous, true)
 			require.NoError(t, err)
 			require.Nil(t, prep)
-			require.Equal(t, tt.wantReason, reason)
+			require.Equal(t, tt.wantRefusal, refusal)
 		})
 	}
 }

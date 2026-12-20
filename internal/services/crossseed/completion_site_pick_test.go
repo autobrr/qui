@@ -120,6 +120,7 @@ func newCompletionSitePickRig(t *testing.T, asks *sitePickAsks) (*Service, *qbt.
 	}, ttlcache.DefaultTTL)
 
 	service := testService(t, Parts{
+		Settings:     fixedSettings{settings: settings},
 		Instances:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "music"}}},
 		GazelleRoute: fakeGazelleRoute(gazelleAPI.URL, http.DefaultTransport),
 		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
@@ -133,6 +134,5 @@ func newCompletionSitePickRig(t *testing.T, asks *sitePickAsks) (*Service, *qbt.
 		CrossSeedStore: store,
 	})
 	service.asyncFilteringCache = filterCache
-	service.settingsSource = fixedSettings{settings: settings}
 	return service, &source, settings
 }

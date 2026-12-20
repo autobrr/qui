@@ -1097,10 +1097,14 @@
     "torrentCount_one": "{{count}} torrent",
     "torrentCount_other": "{{count}} torrents",
     "torrentsLoaded": "{{loaded}} sur {{total}} torrents chargés",
+    "loadedRatio": "{{loaded}} / {{total}}",
     "scrollForMore": "(défiler pour plus)",
     "freeSpace": "Espace libre (chemin par défaut)",
     "switchToBits": "Basculer en bits par seconde (bps)",
     "switchToBytes": "Basculer en octets par seconde (o/s)",
+    "speedUnit": "Unité de vitesse",
+    "sessionDownload": "Téléchargement (session)",
+    "sessionUpload": "Envoi (session)",
     "altSpeedOn": "Vitesses alternatives : Activées",
     "altSpeedOff": "Vitesses alternatives : Désactivées",
     "altSpeedUnknown": "Statut inconnu",
@@ -1112,6 +1116,7 @@
       "dense": "Dense",
       "stacked": "Empilé"
     },
+    "viewModeAriaLabel": "Mode de vue : {{mode}}",
     "incognitoOn": "Incognito activé",
     "incognitoOff": "Incognito désactivé",
     "connectionConnectable": "Connectable",
@@ -1120,6 +1125,7 @@
     "connectionAriaLabel": "Statut de connexion qBittorrent : {{status}}",
     "connectionAriaLabelUnknown": "Statut de connexion inconnu",
     "external": "Externe",
+    "moreControls": "Plus d’état et de contrôles",
     "streamStatus": {
       "crossInstance": {
         "label": "Interrogation multi-instances",
@@ -1566,6 +1572,7 @@
       "addedOne": "Torrent ajouté avec succès",
       "addedMany": "{{count}} torrents ajoutés avec succès",
       "failedMany": "Échec de l'ajout de {{count}} torrent(s)",
+      "alreadyInQBittorrent": "Déjà dans qBittorrent sous le nom « {{name}} »",
       "partialSuccess": "{{added}} ajouté(s), {{failed}} en échec",
       "batchFailed": "{{added}} torrents ajoutés sur {{total}}",
       "batchFailedDescription": "Le lot {{batch}} sur {{batches}} a échoué : {{error}}. Le reste reste dans la liste pour un nouvel essai.",

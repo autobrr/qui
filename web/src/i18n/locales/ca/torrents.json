@@ -592,10 +592,14 @@
     "torrentCount_one": "{{count}} torrent",
     "torrentCount_other": "{{count}} torrents",
     "torrentsLoaded": "{{loaded}} de {{total}} torrents carregats",
+    "loadedRatio": "{{loaded}} / {{total}}",
     "scrollForMore": "(desplaça't per veure'n més)",
     "freeSpace": "Espai lliure (camí predeterminat)",
     "switchToBits": "Canvia a bits per segon (bps)",
     "switchToBytes": "Canvia a bytes per segon (B/s)",
+    "speedUnit": "Unitat de velocitat",
+    "sessionDownload": "Baixada de la sessió",
+    "sessionUpload": "Pujada de la sessió",
     "altSpeedOn": "Límits de velocitat alternatius: activats",
     "altSpeedOff": "Límits de velocitat alternatius: desactivats",
     "altSpeedUnknown": "Estat desconegut dels límits de velocitat alternatius",
@@ -607,6 +611,7 @@
       "dense": "Densa",
       "stacked": "Apilada"
     },
+    "viewModeAriaLabel": "Mode de visualització: {{mode}}",
     "incognitoOn": "Mode incògnit activat",
     "incognitoOff": "Mode incògnit desactivat",
     "connectionConnectable": "Connectable",
@@ -615,6 +620,7 @@
     "connectionAriaLabel": "Estat de la connexió a qBittorrent: {{status}}",
     "connectionAriaLabelUnknown": "Estat desconegut de la connexió a qBittorrent",
     "external": "Externa",
+    "moreControls": "Més estat i controls",
     "streamStatus": {
       "crossInstance": {
         "label": "Sondeig entre instàncies",
@@ -1871,6 +1877,7 @@
       "addedOne": "S'ha afegit el torrent correctament",
       "addedMany": "S'han afegit {{count}} torrents correctament",
       "failedMany": "No s'han pogut afegir {{count}} torrent(s)",
+      "alreadyInQBittorrent": "Ja és a qBittorrent com a \"{{name}}\"",
       "partialSuccess": "Se n'han afegit {{added}} i {{failed}} han fallat",
       "batchFailed": "S'han afegit {{added}} de {{total}} torrents",
       "batchFailedDescription": "El lot {{batch}} de {{batches}} ha fallat: {{error}}. La resta queden a la llista per tornar-los a afegir.",

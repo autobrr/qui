@@ -9,4 +9,5 @@ const (
 	Username Key = iota
 	APIKey
 	NoAudience
+	LinkMark
 )

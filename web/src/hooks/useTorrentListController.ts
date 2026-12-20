@@ -12,7 +12,7 @@ import { EMPTY_LOAD_MORE_WINDOW, LOAD_MORE_STEP, loadMoreWindowReducer } from "@
 import { combineFilterExpr, isCrossSeedExpr } from "@/lib/torrent-filters"
 import type { Torrent, TorrentFilters, TorrentResponse } from "@/types"
 import { useQueryClient } from "@tanstack/react-query"
-import { useCallback, useMemo, useReducer, useState } from "react"
+import { useCallback, useMemo, useReducer, useRef, useState } from "react"
 
 export { TORRENT_STREAM_POLL_INTERVAL_SECONDS } from "@/hooks/useTorrentsList"
 
@@ -100,15 +100,19 @@ export function useTorrentListController({
     dispatch({ type: "pageLoaded" })
   }
 
-  const reportNearEnd = () => {
-    if (loadMoreWindow.loadedRows + LOAD_MORE_STEP >= loadMoreWindow.listLength) {
-      loadNextPage()
+  const nearEndStateRef = useRef({ loadMoreWindow, loadNextPage, hasLoadedAll })
+  nearEndStateRef.current = { loadMoreWindow, loadNextPage, hasLoadedAll }
+
+  const reportNearEnd = useCallback(() => {
+    const { loadMoreWindow: currentWindow, loadNextPage: loadNext, hasLoadedAll: loadedAll } = nearEndStateRef.current
+    if (currentWindow.loadedRows + LOAD_MORE_STEP >= currentWindow.listLength) {
+      loadNext()
     }
-    const event = { type: "nearEnd", hasMorePages: !hasLoadedAll } as const
-    if (loadMoreWindowReducer(loadMoreWindow, event) !== loadMoreWindow) {
+    const event = { type: "nearEnd", hasMorePages: !loadedAll } as const
+    if (loadMoreWindowReducer(currentWindow, event) !== currentWindow) {
       dispatch(event)
     }
-  }
+  }, [])
 
   const findUnloadedTorrent = async (excluded: ReadonlySet<string>, signal: AbortSignal) => {
     if (hasLoadedAll) return

@@ -423,6 +423,7 @@ qui processes torrents by their final score. The **Live impact preview** shows t
 ## Tracker matching
 
 You can also scope trackers with a **Tracker** condition, but the tracker pattern field remains available.
+On qBittorrent 5.1 and newer, qui matches the pattern against every tracker domain on the torrent.
 
 | Pattern | Example | Matches |
 | --- | --- | --- |
@@ -598,7 +599,7 @@ The editor shows **Unregistered for at least** (hours or days, set to 2 days) on
 
 A delete rule on **Tracker message** or **Tracker status** alone, for example `Tracker message contains unregistered`, reads the raw tracker answer and gets no wait: it deletes on the first match. When an `AND` joins such a condition with **Unregistered**, the rule waits for the Unregistered condition. The editor shows a hint under each such condition of a delete rule. To get the wait, use **Unregistered**.
 
-- **Unregistered since:** qui stores in its database when it first sees a torrent as unregistered. Restarts of qui or qBittorrent and tracker downtime do not move it. It starts over when a tracker works again (DHT, PeX, and LSD do not count), the torrent stops, you edit its trackers in qui, or it leaves the client.
+- **Unregistered since:** qui stores in its database when it first sees a torrent as unregistered. Restarts of qui or qBittorrent and tracker downtime do not move it. It starts over when a tracker works again (DHT, PeX, and LSD do not count), the torrent stops, you edit its trackers in qui or through the [reverse proxy](./reverse-proxy.md), or it leaves the client. A stop in qui or through the reverse proxy counts at once. A stop in another app counts only when qui's tracker read, every 60 seconds, sees the torrent stopped: if the torrent starts again before that read, qui keeps the old time. To start the wait over for sure, stop the torrent in qui or through the reverse proxy.
 - **Live check:** Past its wait, a torrent whose tracker is down waits until the tracker answers unregistered again. Before a live delete, qui re-reads those trackers from qBittorrent and keeps working torrents. If that read fails, qui skips those deletes until the next run; other delete rules (ratio) still delete.
 - **Stopped torrents and startup:** Stopped torrents never become due because qBittorrent forgets tracker answers on stop, so a pause rule stops delete rules from deleting them. After startup, rules with a wait above 0 skip an instance until its first tracker health pass loads stored times (about a minute); the preview says to try again in a minute.
 - **Conditions and other rules:** A rule deletes for `Unregistered` only when it matches both with **Unregistered since** set and after the wait with a live unregistered answer. `Unregistered is not true` keeps waiting torrents; an `OR` matching another condition deletes at once. Another delete rule (ratio below 1) or a **Delete trigger** past its wait pulling in a cross-seed, hardlink copy, or group member still deletes a waiting torrent. All-or-none group deletes (`atomic: "all"`, keep-files with `groupId`) hold while one member waits.
@@ -1146,7 +1147,11 @@ This configuration works because `HARDLINK_SCOPE_CROSS != outside_qbittorrent` m
 
 ## Season pack status
 
-The `SEASON_PACK_STATUS` field tells you whether a torrent is a season pack, an episode that a season pack in the client already covers, or an episode with no such pack. qui builds the set of season packs from the torrent names it already has in memory. It sends no extra requests to qBittorrent, and it builds the set only when a rule uses the field.
+The `SEASON_PACK_STATUS` field tells you whether a torrent is a season pack, an episode that a season pack in the client already covers, or an episode with no such pack.
+
+For ambiguous names such as `Copper.Season.2.2008`, qui reads the qBittorrent file list and counts only the episodes it finds there. If the list is missing or inconclusive, qui skips the affected torrents for that rule, even with `is not` or `NOT`.
+
+In this example, `Copper.E01.mkv` and `Copper.E02.mkv` count as `S02E01` and `S02E02`. If the files use [absolute numbering](./cross-seed/season-packs.md#anime-absolute-numbering), qui can still identify the pack but skips episodes whose coverage it cannot verify.
 
 | Value | Meaning |
 | --- | --- |

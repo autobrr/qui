@@ -112,6 +112,7 @@ type routedRig struct {
 	svc       *Service
 	sync      *routedSync
 	settler   *Settler
+	settings  *models.CrossSeedAutomationSettings
 	instances *models.InstanceStore
 	routes    *models.CrossSeedRouteStore
 	source    *models.Instance
@@ -122,6 +123,13 @@ type routedRig struct {
 }
 
 func newRoutedRig(t *testing.T, crossSeedDown bool) *routedRig {
+	t.Helper()
+	r, parts := routedParts(t, crossSeedDown)
+	r.start(parts)
+	return r
+}
+
+func routedParts(t *testing.T, crossSeedDown bool) (*routedRig, Parts) {
 	t.Helper()
 	ctx := t.Context()
 	tmp := t.TempDir()
@@ -167,18 +175,23 @@ func newRoutedRig(t *testing.T, crossSeedDown bool) *routedRig {
 	r.writeDownloads(r.files)
 
 	r.settler = NewSettler(&settleFake{}, nil)
-	r.svc = testService(t, Parts{
+	r.settings = models.DefaultCrossSeedAutomationSettings()
+	r.settings.AutoResumeMaxDownloadMB = int(adderBudget >> 20)
+	return r, Parts{
 		Instances:       r.instances,
 		Sync:            r.sync,
 		Blocklist:       models.NewCrossSeedBlocklistStore(r.db),
 		Settler:         r.settler,
+		Settings:        fixedSettings{settings: r.settings},
 		BackendPool:     fsops.NewPool(r.instances, local.NewBackend()),
 		CrossSeedRoutes: routes,
-	})
-	r.svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
-	r.svc.visibleRetryDelay = time.Nanosecond
-	r.svc.adder = NewAdder(r.sync, r.svc.blocklistStore, r.settler, routes, func(context.Context) int64 { return adderBudget }, r.svc.RunExternalProgram)
-	return r
+	}
+}
+
+func (r *routedRig) start(parts Parts) {
+	r.t.Helper()
+	r.svc = testService(r.t, parts)
+	r.svc.placement.visibleRetryDelay = time.Nanosecond
 }
 
 func (r *routedRig) updateSource(params *models.InstanceUpdateParams) {
@@ -226,7 +239,7 @@ func (r *routedRig) add(req *CrossSeedRequest, addedTo map[int]struct{}, sourceF
 	if req == nil {
 		req = &CrossSeedRequest{}
 	}
-	return r.svc.processCrossSeedCandidate(r.ctx, r.candidate(), []byte("torrent"), mustParseHash(r.t, adderV1), infohash.Hash{}, routedName,
+	return realInjection(r.svc).singleAdd.process(r.ctx, r.candidate(), []byte("torrent"), mustParseHash(r.t, adderV1), infohash.Hash{}, routedName,
 		req, r.svc.releaseCache.Parse(routedName), sourceFiles, nil, addedTo)
 }
 
@@ -345,7 +358,7 @@ func TestRoutedAddMapsSubfolders(t *testing.T) {
 func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 	tests := []struct {
 		name       string
-		setup      func(r *routedRig)
+		setup      func(r *routedRig, parts *Parts)
 		files      qbt.TorrentFiles
 		req        *CrossSeedRequest
 		wantStatus string
@@ -353,16 +366,16 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 	}{
 		{
 			name: "Source instance left link mode",
-			setup: func(r *routedRig) {
-				r.svc.backendPool = fsops.NewPool(leftLinkMode{r.instances}, local.NewBackend())
+			setup: func(r *routedRig, parts *Parts) {
+				parts.BackendPool = fsops.NewPool(leftLinkMode{r.instances}, local.NewBackend())
 			},
 			wantStatus: runresult.CrossSeedUnavailable.String(),
 			wantMsg:    "Cross-seed instance unavailable: lib must use hardlink or reflink mode to route its cross-seeds",
 		},
 		{
 			name: "Source instance left local mode",
-			setup: func(r *routedRig) {
-				r.svc.backendPool = fsops.NewPoolWithRemote(leftLocalMode{r.instances}, local.NewBackend(), func(*models.Instance) fsops.Backend {
+			setup: func(r *routedRig, parts *Parts) {
+				parts.BackendPool = fsops.NewPoolWithRemote(leftLocalMode{r.instances}, local.NewBackend(), func(*models.Instance) fsops.Backend {
 					return local.NewBackend()
 				})
 			},
@@ -371,15 +384,15 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 		},
 		{
 			name: "instance read fails",
-			setup: func(r *routedRig) {
-				r.svc.backendPool = fsops.NewPool(failingInstances{}, local.NewBackend())
+			setup: func(r *routedRig, parts *Parts) {
+				parts.BackendPool = fsops.NewPool(failingInstances{}, local.NewBackend())
 			},
 			wantStatus: "error",
 			wantMsg:    "Failed to read the Source instance: load instance 1: boom",
 		},
 		{
 			name: "no base folder matches",
-			setup: func(r *routedRig) {
+			setup: func(r *routedRig, parts *Parts) {
 				require.NoError(t, os.WriteFile(filepath.Join(filepath.Dir(r.links), "blocker"), nil, 0o600))
 				r.links = filepath.Join(filepath.Dir(r.links), "blocker", "links")
 				r.updateSource(&models.InstanceUpdateParams{HardlinkBaseDir: new(r.links)})
@@ -390,24 +403,24 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 		},
 		{
 			name: "link error",
-			setup: func(r *routedRig) {
-				r.svc.backendPool = fsops.NewPool(r.instances, crossDeviceBackend{local.NewBackend(), []string{r.links}})
+			setup: func(r *routedRig, parts *Parts) {
+				parts.BackendPool = fsops.NewPool(r.instances, crossDeviceBackend{local.NewBackend(), []string{r.links}})
 			},
 			wantStatus: "hardlink_error",
 			wantMsg:    "Failed to create hardlink tree",
 		},
 		{
 			name: "unsupported filesystem",
-			setup: func(r *routedRig) {
+			setup: func(r *routedRig, parts *Parts) {
 				r.updateSource(&models.InstanceUpdateParams{UseHardlinks: new(false), UseReflinks: new(true)})
-				r.svc.backendPool = fsops.NewPool(r.instances, &faultyLinkBackend{Backend: local.NewBackend()})
+				parts.BackendPool = fsops.NewPool(r.instances, &faultyLinkBackend{Backend: local.NewBackend()})
 			},
 			wantStatus: "reflink_error",
 			wantMsg:    "reflink not supported: no clones here",
 		},
 		{
 			name: "existing target",
-			setup: func(r *routedRig) {
+			setup: func(r *routedRig, parts *Parts) {
 				require.NoError(t, os.MkdirAll(filepath.Join(r.links, routedName), 0o755))
 				stranger := filepath.Join(r.links, pathutil.HashedIsolationFolder(adderV1, routedName), filepath.FromSlash(r.files[0].Name))
 				require.NoError(t, os.MkdirAll(filepath.Dir(stranger), 0o755))
@@ -418,7 +431,7 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 		},
 		{
 			name:       "failed add on the Cross-seed instance",
-			setup:      func(r *routedRig) { r.sync.addErr = errors.New("boom") },
+			setup:      func(r *routedRig, parts *Parts) { r.sync.addErr = errors.New("boom") },
 			wantStatus: "hardlink_error",
 			wantMsg:    "Failed to add torrent: boom",
 		},
@@ -432,10 +445,11 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := newRoutedRig(t, false)
+			r, parts := routedParts(t, false)
 			if tt.setup != nil {
-				tt.setup(r)
+				tt.setup(r, &parts)
 			}
+			r.start(parts)
 
 			result := r.add(tt.req, nil, tt.files)
 
@@ -602,16 +616,12 @@ func TestRoutedAddKeepsTheRecheckOfARelaxedMatch(t *testing.T) {
 }
 
 func TestRoutedAddStaysOutOfThePartialPool(t *testing.T) {
-	r := newRoutedRig(t, false)
+	r, parts := routedParts(t, false)
 	store, err := models.NewCrossSeedStore(r.db, []byte("01234567890123456789012345678901"))
 	require.NoError(t, err)
-	r.svc.partialPool = &partialPoolCoordinator{
-		instanceStore:   r.instances,
-		automationStore: store,
-		settings: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: true}, nil
-		},
-	}
+	parts.CrossSeedStore = store
+	r.settings.PooledPartialCompletionEnabled = true
+	r.start(parts)
 	sourceFiles := append(qbt.TorrentFiles{}, r.files...)
 	sourceFiles = append(sourceFiles, qbt.TorrentFile{Name: routedName + "/" + routedName + ".nfo", Size: 1})
 	require.True(t, r.svc.partialPool.joinEnabled(t.Context(), r.source, true, &CrossSeedRequest{}, false), "the pool takes an add that is not routed")
@@ -661,7 +671,7 @@ func TestRoutedAddMatchOnTheCrossSeedInstanceStaysThere(t *testing.T) {
 			candidate := r.candidate()
 			candidate.InstanceID, candidate.InstanceName = r.crossSeed.ID, r.crossSeed.Name
 
-			result := r.svc.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, adderV1), infohash.Hash{}, routedName,
+			result := realInjection(r.svc).singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, adderV1), infohash.Hash{}, routedName,
 				&CrossSeedRequest{}, r.svc.releaseCache.Parse(routedName), r.files, nil, nil)
 
 			assert.Equal(t, tt.wantStatus, result.Status.String(), result.Message)
@@ -855,7 +865,7 @@ func TestRoutedCandidatesPutSourceInstancesFirst(t *testing.T) {
 				{InstanceID: r.source.ID, InstanceName: "lib"},
 			}
 
-			r.svc.sortSourceInstancesFirst(t.Context(), candidates)
+			r.svc.placement.sortSourceInstancesFirst(t.Context(), candidates)
 
 			names := make([]string, len(candidates))
 			for i, c := range candidates {
@@ -882,7 +892,7 @@ func TestLibraryScanNeedsTheCrossSeedInstance(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := newRoutedRig(t, tt.down)
+			r, parts := routedParts(t, tt.down)
 			if tt.noRoute {
 				require.NoError(t, r.routes.Delete(t.Context(), r.source.ID))
 			}
@@ -892,7 +902,8 @@ func TestLibraryScanNeedsTheCrossSeedInstance(t *testing.T) {
 			}
 			store, err := models.NewCrossSeedStore(r.db, []byte("01234567890123456789012345678901"))
 			require.NoError(t, err)
-			r.svc.automationStore, r.svc.settingsSource = store, store
+			parts.CrossSeedStore, parts.Settings = store, store
+			r.start(parts)
 
 			_, err = r.svc.StartSearchRun(t.Context(), SearchRunOptions{InstanceID: r.source.ID})
 

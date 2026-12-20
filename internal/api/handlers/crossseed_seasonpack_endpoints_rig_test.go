@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -318,7 +319,8 @@ func newSeasonPackEndpointRig(t *testing.T, tc *seasonPackEndpointCase, held hel
 		MetadataCredentials:   func(context.Context) (string, string, error) { return "", "", nil },
 	})
 	testutil.SetUnexportedField(t, r.svc, "metadataService", (*metadata.Service)(nil))
-	testutil.SetUnexportedField(t, r.svc, "visibleRetryDelay", time.Nanosecond)
+	placement := testutil.UnexportedField(t, reflect.ValueOf(r.svc).Elem(), "placement")
+	testutil.UnexportedField(t, placement, "visibleRetryDelay").Set(reflect.ValueOf(time.Nanosecond))
 
 	handler := NewCrossSeedHandler(r.svc, nil, r.instances, runs, routes, nil)
 	open := func(next http.Handler) http.Handler { return next }

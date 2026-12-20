@@ -10,7 +10,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	jsonv2 "encoding/json/v2"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"io"
@@ -48,7 +48,6 @@ type Handler struct {
 	instanceStore     *models.InstanceStore
 	syncManager       *qbittorrent.SyncManager
 	writeNoter        writeNoter
-	deleteNoter       deleteNoter
 	addNoter          addNoter
 	reannounceCache   *reannounce.SettingsCache
 	reannounceService *reannounce.Service
@@ -73,10 +72,6 @@ type basicAuthCredentials struct {
 
 type writeNoter interface {
 	NoteWrite(instanceID int)
-}
-
-type deleteNoter interface {
-	NoteProxiedDelete(ctx context.Context, instanceID int, hashes []string, keyName string)
 }
 
 type sessionRefresher interface {
@@ -132,7 +127,6 @@ func NewHandler(clientPool *qbittorrent.ClientPool, clientAPIKeyStore *models.Cl
 		instanceStore:     instanceStore,
 		syncManager:       syncManager,
 		writeNoter:        syncManager,
-		deleteNoter:       syncManager,
 		addNoter:          syncManager,
 		reannounceCache:   cache,
 		reannounceService: svc,
@@ -307,84 +301,272 @@ func (h *Handler) handleSyncMainData(w http.ResponseWriter, r *http.Request) {
 		Str("client", clientAPIKey.ClientName).
 		Msg("Proxying sync/maindata request")
 
-	buf := h.bufferPool.Get()
-	crwBody := buf[:0]
-	crw := &capturingResponseWriter{
+	sw := &syncMainDataResponseWriter{
 		ResponseWriter: w,
-		body:           crwBody,
 		statusCode:     http.StatusOK,
 	}
-	defer func() {
-		if buf != nil {
-			h.bufferPool.Put(buf[:cap(buf)])
-		}
-	}()
+	defer sw.close()
 
-	h.proxy.ServeHTTP(crw, r)
+	h.proxy.ServeHTTP(sw, r)
 
-	if crw.statusCode == http.StatusOK && len(crw.body) > 0 {
-		var mainData mainDataHint
-		if err := crw.readMainDataHint(&mainData); err != nil {
-			log.Error().
-				Err(err).
-				Int("instanceId", instanceID).
-				Msg("Failed to parse sync/maindata response")
-			return
-		}
+	mainData, hasBody, err := sw.finish()
+	if !hasBody {
+		return
+	}
+	if err != nil {
+		log.Error().
+			Err(err).
+			Int("instanceId", instanceID).
+			Msg("Failed to parse sync/maindata response")
+		return
+	}
 
-		isFullUpdate := mainData.FullUpdate || (mainData.RID == 0 && len(mainData.Torrents) > 0)
+	isFullUpdate := mainData.FullUpdate || (mainData.RID == 0 && mainData.HasTorrents)
 
-		if isFullUpdate {
-			h.syncManager.HintMainDataRefresh(instanceID, "proxy_sync_maindata")
-			log.Trace().
-				Int("instanceId", instanceID).
-				Int64("rid", mainData.RID).
-				Int("torrentCount", len(mainData.Torrents)).
-				Bool("hasServerState", mainData.ServerState != (qbt.ServerState{})).
-				Int("categoryCount", len(mainData.Categories)).
-				Int("tagCount", len(mainData.Tags)).
-				Msg("Queued maindata refresh hint from full sync/maindata response")
-		} else {
-			log.Trace().
-				Int("instanceId", instanceID).
-				Int64("rid", mainData.RID).
-				Msg("Skipping incremental sync/maindata update")
-		}
+	if isFullUpdate {
+		h.syncManager.HintMainDataRefresh(instanceID, "proxy_sync_maindata")
+		log.Trace().
+			Int("instanceId", instanceID).
+			Int64("rid", mainData.RID).
+			Bool("fullUpdate", mainData.FullUpdate).
+			Bool("hasTorrents", mainData.HasTorrents).
+			Msg("Queued maindata refresh hint from full sync/maindata response")
+	} else {
+		log.Trace().
+			Int("instanceId", instanceID).
+			Int64("rid", mainData.RID).
+			Msg("Skipping incremental sync/maindata update")
 	}
 }
 
 type mainDataHint struct {
-	RID         int64               `json:"rid"`
-	FullUpdate  bool                `json:"full_update"`
-	Torrents    map[string]struct{} `json:"torrents"`
-	ServerState qbt.ServerState     `json:"server_state"`
-	Categories  map[string]struct{} `json:"categories"`
-	Tags        []string            `json:"tags"`
+	RID         int64
+	FullUpdate  bool
+	HasTorrents bool
 }
 
-func (crw *capturingResponseWriter) readMainDataHint(hint *mainDataHint) error {
-	var body io.Reader = bytes.NewReader(crw.body)
-	if strings.EqualFold(crw.contentEncoding, "gzip") {
+type mainDataHintResult struct {
+	hint mainDataHint
+	err  error
+}
+
+type syncMainDataResponseWriter struct {
+	http.ResponseWriter
+	statusCode      int
+	headerWritten   bool
+	contentEncoding string
+	pw              *io.PipeWriter
+	pipeClosed      bool
+	done            chan mainDataHintResult
+}
+
+func (sw *syncMainDataResponseWriter) Unwrap() http.ResponseWriter {
+	return sw.ResponseWriter
+}
+
+func (sw *syncMainDataResponseWriter) WriteHeader(statusCode int) {
+	if !sw.headerWritten {
+		sw.statusCode = statusCode
+		sw.contentEncoding = sw.Header().Get("Content-Encoding")
+		sw.headerWritten = true
+	}
+	sw.ResponseWriter.WriteHeader(statusCode)
+}
+
+func (sw *syncMainDataResponseWriter) Write(b []byte) (int, error) {
+	if !sw.headerWritten {
+		sw.contentEncoding = sw.Header().Get("Content-Encoding")
+		sw.headerWritten = true
+	}
+	n, err := sw.ResponseWriter.Write(b)
+	if n > 0 && sw.statusCode == http.StatusOK && !sw.pipeClosed {
+		sw.startParser()
+		if _, pipeErr := sw.pw.Write(b[:n]); pipeErr != nil {
+			sw.pipeClosed = true
+		}
+	}
+	return n, err
+}
+
+func (sw *syncMainDataResponseWriter) startParser() {
+	if sw.pw != nil {
+		return
+	}
+	pr, pw := io.Pipe()
+	sw.pw = pw
+	sw.done = make(chan mainDataHintResult, 1)
+	encoding := sw.contentEncoding
+	go func() {
+		defer pr.Close()
+		hint, err := readMainDataHint(pr, encoding)
+		sw.done <- mainDataHintResult{hint: hint, err: err}
+	}()
+}
+
+func (sw *syncMainDataResponseWriter) close() {
+	if sw.pw == nil {
+		return
+	}
+	_ = sw.pw.Close()
+	<-sw.done
+	sw.pw = nil
+}
+
+func (sw *syncMainDataResponseWriter) finish() (mainDataHint, bool, error) {
+	if sw.pw == nil {
+		return mainDataHint{}, false, nil
+	}
+	_ = sw.pw.Close()
+	res := <-sw.done
+	sw.pw = nil
+	return res.hint, true, res.err
+}
+
+func readMainDataHint(r io.Reader, contentEncoding string) (mainDataHint, error) {
+	body := r
+	if strings.EqualFold(contentEncoding, "gzip") {
 		reader, err := gzip.NewReader(body)
 		if err != nil {
-			return err
+			return mainDataHint{}, err
 		}
 		defer reader.Close()
 		body = reader
 	}
-	return jsonv2.UnmarshalRead(body, hint, json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false))
+
+	dec := jsontext.NewDecoder(body, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return mainDataHint{}, err
+	}
+	if tok.Kind() == 'n' {
+		return mainDataHint{}, expectJSONEOF(dec)
+	}
+	if tok.Kind() != '{' {
+		return mainDataHint{}, fmt.Errorf("unexpected JSON token %v for maindata", tok.Kind())
+	}
+
+	var hint mainDataHint
+	for dec.PeekKind() != '}' {
+		keyTok, err := dec.ReadToken()
+		if err != nil {
+			return mainDataHint{}, err
+		}
+		if err := readMainDataField(dec, keyTok.String(), &hint); err != nil {
+			return mainDataHint{}, err
+		}
+	}
+	if _, err := dec.ReadToken(); err != nil {
+		return mainDataHint{}, err
+	}
+	if err := expectJSONEOF(dec); err != nil {
+		return mainDataHint{}, err
+	}
+	return hint, nil
+}
+
+func readMainDataField(dec *jsontext.Decoder, key string, hint *mainDataHint) error {
+	switch key {
+	case "rid":
+		return readMainDataRID(dec, hint)
+	case "full_update":
+		return readMainDataFullUpdate(dec, hint)
+	case "torrents":
+		if hint.FullUpdate {
+			return dec.SkipValue()
+		}
+		nonEmpty, err := scanTorrentsNonEmpty(dec)
+		if err != nil {
+			return err
+		}
+		hint.HasTorrents = nonEmpty
+		return nil
+	default:
+		return dec.SkipValue()
+	}
+}
+
+func readMainDataRID(dec *jsontext.Decoder, hint *mainDataHint) error {
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return err
+	}
+	switch tok.Kind() {
+	case '0':
+		rid, err := tok.Int()
+		if err != nil {
+			return err
+		}
+		hint.RID = rid
+		return nil
+	case 'n':
+		return nil
+	default:
+		return fmt.Errorf("unexpected JSON token %v for rid", tok.Kind())
+	}
+}
+
+func readMainDataFullUpdate(dec *jsontext.Decoder, hint *mainDataHint) error {
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return err
+	}
+	switch tok.Kind() {
+	case 't', 'f':
+		hint.FullUpdate = tok.Bool()
+		return nil
+	case 'n':
+		return nil
+	default:
+		return fmt.Errorf("unexpected JSON token %v for full_update", tok.Kind())
+	}
+}
+
+func scanTorrentsNonEmpty(dec *jsontext.Decoder) (bool, error) {
+	switch dec.PeekKind() {
+	case '{':
+		if _, err := dec.ReadToken(); err != nil {
+			return false, err
+		}
+		nonEmpty := dec.PeekKind() != '}'
+		for dec.PeekKind() != '}' {
+			if err := dec.SkipValue(); err != nil {
+				return false, err
+			}
+			if err := dec.SkipValue(); err != nil {
+				return false, err
+			}
+		}
+		if _, err := dec.ReadToken(); err != nil {
+			return false, err
+		}
+		return nonEmpty, nil
+	case 'n':
+		_, err := dec.ReadToken()
+		return false, err
+	default:
+		return false, fmt.Errorf("unexpected JSON token %v for torrents", dec.PeekKind())
+	}
+}
+
+func expectJSONEOF(dec *jsontext.Decoder) error {
+	tok, err := dec.ReadToken()
+	if errors.Is(err, io.EOF) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("unexpected trailing JSON token %v", tok.Kind())
 }
 
 type capturingResponseWriter struct {
 	http.ResponseWriter
-	body            []byte
-	statusCode      int
-	contentEncoding string
+	body       []byte
+	statusCode int
 }
 
 func (crw *capturingResponseWriter) WriteHeader(statusCode int) {
 	crw.statusCode = statusCode
-	crw.contentEncoding = crw.Header().Get("Content-Encoding")
 	crw.ResponseWriter.WriteHeader(statusCode)
 }
 
@@ -458,6 +640,15 @@ func (h *Handler) Routes(r chi.Router) {
 		for path, handle := range writes {
 			pr.Post(path, handle)
 		}
+		for path, handle := range map[string]http.HandlerFunc{
+			"/api/v2/torrents/addTrackers":    h.handleAddTrackers,
+			"/api/v2/torrents/editTracker":    h.handleEditTracker,
+			"/api/v2/torrents/removeTrackers": h.handleRemoveTrackers,
+		} {
+			pr.Post(path, handle)
+		}
+		pr.HandleFunc("/api/v2/torrents/stop", h.handleStop)
+		pr.HandleFunc("/api/v2/torrents/pause", h.handleStop)
 
 		pr.HandleFunc("/", h.ServeHTTP)
 		pr.HandleFunc("/*", h.ServeHTTP)
@@ -1741,55 +1932,14 @@ func (h *Handler) handleSetLocation(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return
 	}
-	write, ok := h.admitWrite(w, r, bodyBytes, setLocationChange)
-	if !ok {
-		return
-	}
-	defer write.release()
-
-	hashes := r.Form.Get("hashes")
 
 	log.Debug().
 		Int("instanceId", instanceID).
 		Str("client", clientAPIKey.ClientName).
-		Str("hashes", hashes).
+		Str("hashes", r.Form.Get("hashes")).
 		Msg("Intercepting setLocation request for cache invalidation")
 
-	defer func() {
-		panicValue := recover()
-		if panicValue != nil {
-			log.Error().Interface("panic", panicValue).Int("instanceId", instanceID).
-				Msg("Recovered from panic during setLocation cache invalidation")
-		}
-
-		if hashes != "" {
-			invalidateCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-
-			hashList := strings.Split(hashes, "|")
-			failedInvalidations := 0
-			for _, hash := range infohash.ParseAll(hashList) {
-				if hash.IsZero() {
-					continue
-				}
-				if err := h.syncManager.InvalidateFileCache(invalidateCtx, instanceID, hash); err != nil {
-					failedInvalidations++
-					log.Warn().Err(err).Int("instanceId", instanceID).Str("hash", hash.String()).
-						Msg("Failed to invalidate file cache after setLocation")
-				}
-			}
-			if failedInvalidations > 0 {
-				log.Warn().Int("instanceId", instanceID).Int("failed", failedInvalidations).Int("total", len(hashList)).
-					Msg("Some file cache invalidations failed after setLocation - cache may be stale")
-			}
-		}
-
-		if panicValue != nil {
-			panic(panicValue)
-		}
-	}()
-
-	h.forwardWithFolderCleanup(w, r, write)
+	h.forwardChange(w, r, bodyBytes, setLocationChange)
 }
 
 func (h *Handler) handleReannounce(w http.ResponseWriter, r *http.Request) {
@@ -1850,139 +2000,42 @@ func (h *Handler) handleReannounce(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleRenameFile(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	instanceID := GetInstanceIDFromContext(ctx)
-	clientAPIKey := GetClientAPIKeyFromContext(ctx)
-
-	bodyBytes, err := bufferRequestBody(r)
-	if err != nil {
-		log.Warn().Err(err).Int("instanceId", instanceID).Msg("Failed to read renameFile body")
-		http.Error(w, "Failed to read request body", http.StatusInternalServerError)
-		return
-	}
-
-	if err := r.ParseForm(); err != nil {
-		log.Warn().Err(err).Int("instanceId", instanceID).Msg("Failed to parse renameFile form")
-		http.Error(w, "Invalid form data", http.StatusBadRequest)
-		return
-	}
-	write, ok := h.admitWrite(w, r, bodyBytes, hashChange(qbittorrent.ChangeRenameFile))
-	if !ok {
-		return
-	}
-	defer write.release()
-
-	hash := r.Form.Get("hash")
-
-	log.Debug().
-		Int("instanceId", instanceID).
-		Str("client", clientAPIKey.ClientName).
-		Str("hash", hash).
-		Msg("Intercepting renameFile request for cache invalidation")
-
-	defer func() {
-		panicValue := recover()
-		if panicValue != nil {
-			log.Error().Interface("panic", panicValue).Int("instanceId", instanceID).
-				Msg("Recovered from panic during renameFile cache invalidation")
-		}
-
-		if id, err := infohash.Parse(hash); err == nil {
-			invalidateCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-
-			if err := h.syncManager.InvalidateFileCache(invalidateCtx, instanceID, id); err != nil {
-				log.Error().Err(err).Int("instanceId", instanceID).Str("hash", hash).
-					Msg("CRITICAL: Failed to invalidate file cache after renameFile - cache is now stale")
-			}
-		}
-
-		if panicValue != nil {
-			panic(panicValue)
-		}
-	}()
-
-	r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
-
-	h.proxy.ServeHTTP(w, r)
+	h.handleRenamePath(w, r, qbittorrent.ChangeRenameFile)
 }
 
 func (h *Handler) handleRenameFolder(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	instanceID := GetInstanceIDFromContext(ctx)
-	clientAPIKey := GetClientAPIKeyFromContext(ctx)
+	h.handleRenamePath(w, r, qbittorrent.ChangeRenameFolder)
+}
 
-	bodyBytes, err := bufferRequestBody(r)
+func (h *Handler) handleRenamePath(w http.ResponseWriter, r *http.Request, kind qbittorrent.ChangeKind) {
+	instanceID := GetInstanceIDFromContext(r.Context())
+	body, err := bufferRequestBody(r)
 	if err != nil {
-		log.Warn().Err(err).Int("instanceId", instanceID).Msg("Failed to read renameFolder body")
+		log.Warn().Err(err).Int("instanceId", instanceID).Msg("Failed to read rename body")
 		http.Error(w, "Failed to read request body", http.StatusInternalServerError)
 		return
 	}
-
 	if err := r.ParseForm(); err != nil {
-		log.Warn().Err(err).Int("instanceId", instanceID).Msg("Failed to parse renameFolder form")
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return
 	}
-	write, ok := h.admitWrite(w, r, bodyBytes, hashChange(qbittorrent.ChangeRenameFolder))
-	if !ok {
-		return
-	}
-	defer write.release()
-
-	hash := r.Form.Get("hash")
-
-	log.Debug().
-		Int("instanceId", instanceID).
-		Str("client", clientAPIKey.ClientName).
-		Str("hash", hash).
-		Msg("Intercepting renameFolder request for cache invalidation")
-
-	defer func() {
-		panicValue := recover()
-		if panicValue != nil {
-			log.Error().Interface("panic", panicValue).Int("instanceId", instanceID).
-				Msg("Recovered from panic during renameFolder cache invalidation")
-		}
-
-		if id, err := infohash.Parse(hash); err == nil {
-			invalidateCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-
-			if err := h.syncManager.InvalidateFileCache(invalidateCtx, instanceID, id); err != nil {
-				log.Error().Err(err).Int("instanceId", instanceID).Str("hash", hash).
-					Msg("CRITICAL: Failed to invalidate file cache after renameFolder - cache is now stale")
-			}
-		}
-
-		if panicValue != nil {
-			panic(panicValue)
-		}
-	}()
-
-	r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
-
-	h.proxy.ServeHTTP(w, r)
+	h.forwardChange(w, r, body, renameChange(kind))
 }
 
-func deleteHashes(r *http.Request, body []byte) ([]string, bool) {
-	if form, ok := parseQBTForm(r, body); ok {
-		return splitHashes(form.get("hashes")), true
+func deleteReadable(r *http.Request, body []byte) bool {
+	if _, ok := parseQBTForm(r, body); ok {
+		return true
 	}
 	mediaType, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaType != "multipart/form-data" {
-		return nil, false
+		return false
 	}
 	form, err := multipart.NewReader(bytes.NewReader(body), params["boundary"]).ReadForm(int64(len(body)))
 	if err != nil {
-		return nil, false
+		return false
 	}
 	defer func() { _ = form.RemoveAll() }()
-	values := form.Value["hashes"]
-	if len(values) == 0 {
-		return nil, false
-	}
-	return splitHashes(values[len(values)-1]), true
+	return len(form.Value["hashes"]) > 0
 }
 
 func (h *Handler) handleDeleteTorrents(w http.ResponseWriter, r *http.Request) {
@@ -2003,61 +2056,17 @@ func (h *Handler) handleDeleteTorrents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	noted, parsed := deleteHashes(r, bodyBytes)
-	if !parsed {
+	if !deleteReadable(r, bodyBytes) {
 		log.Warn().Int("instanceId", instanceID).Str("client", clientAPIKey.ClientName).
 			Msg("Refused a proxied delete that qui cannot read")
 		http.Error(w, "qui cannot read the torrents and the deleteFiles value of this delete", http.StatusBadRequest)
 		return
 	}
-	write, ok := h.admitWrite(w, r, bodyBytes, deleteChange)
-	if !ok {
-		return
-	}
-	defer write.release()
-
-	hashes := r.Form.Get("hashes")
-
 	log.Debug().
 		Int("instanceId", instanceID).
 		Str("client", clientAPIKey.ClientName).
-		Str("hashes", hashes).
+		Str("hashes", r.Form.Get("hashes")).
 		Msg("Intercepting delete request for cache invalidation")
 
-	defer func() {
-		panicValue := recover()
-		if panicValue != nil {
-			log.Error().Interface("panic", panicValue).Int("instanceId", instanceID).
-				Msg("Recovered from panic during delete cache invalidation")
-		}
-
-		if hashes != "" {
-			invalidateCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-
-			hashList := strings.Split(hashes, "|")
-			failedInvalidations := 0
-			for _, hash := range infohash.ParseAll(hashList) {
-				if hash.IsZero() {
-					continue
-				}
-				if err := h.syncManager.InvalidateFileCache(invalidateCtx, instanceID, hash); err != nil {
-					failedInvalidations++
-					log.Warn().Err(err).Int("instanceId", instanceID).Str("hash", hash.String()).
-						Msg("Failed to invalidate file cache after delete")
-				}
-			}
-			if failedInvalidations > 0 {
-				log.Warn().Int("instanceId", instanceID).Int("failed", failedInvalidations).Int("total", len(hashList)).
-					Msg("Some file cache invalidations failed after delete - cache may be stale")
-			}
-		}
-
-		if panicValue != nil {
-			panic(panicValue)
-		}
-	}()
-
-	h.deleteNoter.NoteProxiedDelete(ctx, instanceID, noted, clientAPIKey.ClientName)
-	h.forwardWithFolderCleanup(w, r, write)
+	h.forwardChange(w, r, bodyBytes, deleteChange)
 }

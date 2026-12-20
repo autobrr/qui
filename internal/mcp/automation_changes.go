@@ -91,14 +91,14 @@ type dryRunAutomationOutput struct {
 var dryRunAutomationSchemas = sync.OnceValues(automationChangeSchemas[dryRunAutomationInput, dryRunAutomationOutput](false))
 
 var dryRunAutomationTool = namedTool{
-	name:       "dry_run_automation",
+	name:       dryRunAutomationName,
 	operations: []string{routeDryRunAutomation},
 	add: func(server *sdk.Server, c toolCaller) {
 		in, out := dryRunAutomationSchemas()
 		sdk.AddTool(server, &sdk.Tool{
 			Name: c.tool,
 			Description: "Runs a drafted Automation rule once as a Dry run, with any action, and gives what it would do now. It saves no rule and changes no torrent. " +
-				"qui records the result in the Recent Activity as a Dry run. To see which torrents a delete, category or tag action matches, use preview_automation. With global, it runs a drafted Global rule on the instance of instance_id.",
+				"qui records the result in the Recent Activity as a Dry run. To see which torrents a delete, category or tag action matches, use preview_automation. With global, it runs a drafted Global rule on the instance of instance_id. Among torrents that the sort of the rule leaves equal, a run of the saved rule may take another order than this answer.",
 			Annotations:  &sdk.ToolAnnotations{DestructiveHint: new(false), OpenWorldHint: new(false)},
 			InputSchema:  in,
 			OutputSchema: out,
@@ -153,7 +153,7 @@ const (
 var saveAutomationSchemas = sync.OnceValues(automationChangeSchemas[saveAutomationInput, saveAutomationOutput](true))
 
 var saveAutomationTool = namedTool{
-	name:       "save_automation",
+	name:       saveAutomationName,
 	operations: []string{routeCreateAutomation, routeUpdateAutomation, routeListAutomations},
 	add: func(server *sdk.Server, c toolCaller) {
 		in, out := saveAutomationSchemas()

@@ -61,11 +61,16 @@ func joinLines(lines []fixtureLine) string {
 	return text.String()
 }
 
+var cutLogLinks = strings.NewReplacer(
+	"https://tracker.example.invalid/announce?passkey=REDACTED", "https://tracker.example.invalid/...",
+	"https://user:REDACTED@qbit.example.invalid:8080", "https://qbit.example.invalid:8080/...",
+)
+
 func scrubbed(text string) string {
 	var out strings.Builder
 	for line := range strings.SplitAfterSeq(text, "\n") {
 		body, ended := strings.CutSuffix(line, "\n")
-		out.WriteString(redact.Text(body))
+		out.WriteString(cutLogLinks.Replace(redact.Text(body)))
 		if ended {
 			out.WriteString("\n")
 		}
@@ -183,7 +188,7 @@ func TestMCPReadLogsJoinsPiecesToTheScrubbedFile(t *testing.T) {
 	rig := newLogsRig(t, text)
 	want := scrubbed(text)
 	require.NotEqual(t, want, text)
-	require.Contains(t, want, "passkey=REDACTED")
+	require.Contains(t, want, "Failed to fetch https://tracker.example.invalid/...")
 
 	for _, file := range logFiles {
 		t.Run(file, func(t *testing.T) {
@@ -255,8 +260,11 @@ func TestMCPReadLogsScrubsAPlantedSecret(t *testing.T) {
 				require.NotContains(t, got, secret)
 				require.Empty(t, readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":%q}`, file, secret)).Text, "a text search finds %s", secret)
 			}
-			found := readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":"passkey=redacted"}`, file)).Text
+			found := readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":"announce failed"}`, file)).Text
 			require.Equal(t, scrubbed(strings.SplitAfter(text, "\n")[5]), found)
+			for _, cut := range []string{"passkey=redacted", "/announce", "announce?"} {
+				require.Empty(t, readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":%q}`, file, cut)).Text, "a text search finds %s, which the MCP client does not get", cut)
+			}
 		})
 	}
 }

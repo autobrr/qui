@@ -346,16 +346,20 @@ func TestMCPWriteOperationTurnsAStandInBackIntoTheFullValue(t *testing.T) {
 	session := rig.mcpClient(t, rig.key(t, models.AllPermissions()...))
 	feedKey := rig.plantedValue(t, "RSS feed key")
 
+	fullFeed := "https://rss.example.invalid/rss/" + feedKey + "/feed.xml"
+	read := callTool(t, session, "read_operation", `{"operation":"GET /instances/{instanceID}/rss/rules","path":{"instanceID":1}}`)
 	rules := structured[struct {
 		Answer map[string]struct {
 			AffectedFeeds []string `json:"affectedFeeds"`
 		} `json:"answer"`
-	}](t, callTool(t, session, "read_operation", `{"operation":"GET /instances/{instanceID}/rss/rules","path":{"instanceID":1}}`))
+	}](t, read)
 	feeds := rules.Answer["rule"].AffectedFeeds
 	require.NotEmpty(t, feeds)
 	standIn := feeds[0]
-	require.True(t, secrets.IsStandIn(standIn), "the MCP client gets the feed as a Stand-in: %q", standIn)
+	require.Regexp(t, `^https://rss\.example\.invalid#qui-[a-z2-7]{7}$`, standIn, "the MCP client gets the feed as a Stand-in with a mark that only this qui can make")
 	require.NotContains(t, standIn, feedKey)
+	_, guessable, _ := strings.Cut(secrets.StandIn(fullFeed), "#")
+	require.NotContains(t, toolText(read), guessable, "the answer holds the mark that anyone can work out from a guessed feed URL")
 
 	result := callTool(t, session, "write_operation", `{"operation":"POST /instances/{instanceID}/rss/rules","path":{"instanceID":1},`+
 		`"body":{"name":"rule","rule":{"enabled":true,"mustContain":"Show","affectedFeeds":["`+standIn+`"]}}}`)
@@ -363,7 +367,7 @@ func TestMCPWriteOperationTurnsAStandInBackIntoTheFullValue(t *testing.T) {
 
 	saved, _ := rig.stubRecord()
 	require.NotEmpty(t, saved)
-	require.Contains(t, saved[len(saved)-1], "https://rss.example.invalid/rss/"+feedKey+"/feed.xml", "qBittorrent gets the full feed URL")
+	require.Contains(t, saved[len(saved)-1], fullFeed, "qBittorrent gets the full feed URL")
 }
 
 func TestMCPRunOperationChecksASeasonPackByReleaseName(t *testing.T) {

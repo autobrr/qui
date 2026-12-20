@@ -110,6 +110,17 @@ class Rig:
     def instance(self):
         return next(i for i in self.qui("GET", "/instances") if i["id"] == self.instance_id)
 
+    def stand_ins(self, hashes):
+        call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "read_operation", "arguments": {
+            "operation": "POST /instances/{instanceID}/torrents/field", "path": {"instanceID": self.instance_id},
+            "body": {"field": "hash", "hashes": list(hashes)}}}}
+        status, _, body = self.raw("POST", "/api/mcp", json.dumps(call), {
+            "X-API-Key": self.key, "Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
+        result = json.loads(body).get("result") or {} if status == 200 else {}
+        if result.get("isError") or "structuredContent" not in result:
+            raise RuntimeError("qui gave no stand-ins for %s: %d %s" % (hashes, status, body[:300]))
+        return set(result["structuredContent"]["answer"]["values"])
+
     def rules(self):
         return self.qui("GET", "/instances/%d/automations" % self.instance_id)
 

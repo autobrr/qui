@@ -75,7 +75,7 @@ func TestMCPChangeTorrentsRefusesACallThatQBittorrentMustNotReceive(t *testing.T
 		{"no hashes, no filter and no all", `{"instance_id":1,"action":"pause"}`, "name the torrents to change"},
 		{"an empty filter", `{"instance_id":1,"action":"pause","filter":{}}`, "name the torrents to change"},
 		{"a filter and all", `{"instance_id":1,"action":"pause","filter":{"categories":["tv"]},"all":true}`, "name the torrents one way only"},
-		{"a word that is no info hash", `{"instance_id":1,"action":"pause","hashes":["Show.Alpha.S01"]}`, "is not an info hash"},
+		{"a word that is no torrent hash", `{"instance_id":1,"action":"pause","hashes":["Show.Alpha.S01"]}`, "is not a torrent hash"},
 		{"a broken Expression filter", `{"instance_id":1,"action":"pause","filter":{"expression":"Ratio >"}}`, "the Expression filter does not compile"},
 		{"tracker removal", `{"instance_id":1,"action":"removeTrackers","all":true,"options":{"trackerURLs":"` + listTrackerA + `"}}`, "change_torrents never removes trackers"},
 		{"a share limit that removes torrents", `{"instance_id":1,"action":"setShareLimit","all":true,"options":{"ratioLimit":0,"shareLimitAction":"Remove"}}`, "change_torrents never sets a limit that can remove torrents"},

@@ -458,8 +458,13 @@ func (m *pairSyncManager) GetCachedInstanceTorrents(context.Context, int) ([]qbi
 }
 
 func pairService(tb testing.TB, files map[string]qbt.TorrentFiles, source qbt.Torrent, candidate qbittorrent.CrossInstanceTorrentView) *Service {
+	tb.Helper()
+	return testService(tb, pairParts(files, source, candidate))
+}
+
+func pairParts(files map[string]qbt.TorrentFiles, source qbt.Torrent, candidate qbittorrent.CrossInstanceTorrentView) Parts {
 	instances := newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true})
-	return testService(tb, Parts{
+	return Parts{
 		Instances: instances,
 		Sync: &pairSyncManager{
 			files:     files,
@@ -467,7 +472,7 @@ func pairService(tb testing.TB, files map[string]qbt.TorrentFiles, source qbt.To
 			candidate: candidate,
 		},
 		BackendPool: fsops.NewPool(instances, local.NewBackend()),
-	})
+	}
 }
 
 func TestFindCrossSeeds_ReflinkVerificationError(t *testing.T) {

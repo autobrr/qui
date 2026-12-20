@@ -85,13 +85,6 @@ func (sm *SyncManager) HasGateWork(instanceID int) bool {
 	return (holds != nil && holds.HoldsAny(instanceID)) || (ender != nil && ender.SharesActive(instanceID))
 }
 
-func (sm *SyncManager) Admit(ctx context.Context, instanceID int, change Change, actor Actor) (release func(), err error) {
-	if release, err = sm.passGate(ctx, instanceID, change, actor); err != nil {
-		return func() {}, err
-	}
-	return release, nil
-}
-
 func (sm *SyncManager) passGate(ctx context.Context, instanceID int, change Change, actor Actor) (release func(), err error) {
 	finish, err := sm.lockWrite(ctx, instanceID, actor)
 	if err != nil {

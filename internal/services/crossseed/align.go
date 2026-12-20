@@ -32,7 +32,7 @@ type fileMatchInstruction struct {
 	candidatePath string
 }
 
-func (s *Service) alignCrossSeed(
+func (s *singleAdd) alignCrossSeed(
 	ctx context.Context,
 	instanceID int,
 	torrentHash infohash.Hash,

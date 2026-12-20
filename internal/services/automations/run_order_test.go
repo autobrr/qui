@@ -282,3 +282,86 @@ func TestApplyRules_ExportSeesStartOfRunTorrent(t *testing.T) {
 	}
 	require.Equal(t, []string{"/target/old"}, savePaths)
 }
+
+func TestApplyRule_IsGroupedSelectsOnlyTheUnpairedTorrent(t *testing.T) {
+	const torrents = `{
+		"` + stepHashA + `":{"name":"first","state":"stalledUP","progress":1,"size":10,"save_path":"/data","content_path":"/data/pair"},
+		"` + stepHashB + `":{"name":"second","state":"stalledUP","progress":1,"size":10,"save_path":"/data","content_path":"/data/pair"},
+		"` + stepHashC + `":{"name":"solo","state":"stalledUP","progress":1,"size":10,"save_path":"/data","content_path":"/data/solo"}
+	}`
+	cond := &models.RuleCondition{Field: models.FieldIsGrouped, GroupID: GroupCrossSeedContentSavePath, Operator: models.OperatorEqual, Value: "false"}
+	for _, tc := range []struct {
+		action     models.ActivityAction
+		conditions models.ActionConditions
+	}{
+		{models.ActivityActionAutoManaged, models.ActionConditions{
+			AutoManagement: &models.AutoManagementAction{Enabled: true, Condition: cond},
+		}},
+		{models.ActivityActionExportedToInstance, models.ActionConditions{
+			ExportToInstance: &models.ExportToInstanceAction{Enabled: true, SavePath: "/target/{{ .Name }}", Condition: cond},
+		}},
+		{models.ActivityActionTransferredToInstance, models.ActionConditions{
+			TransferToInstance: &models.TransferToInstanceAction{Enabled: true, SavePath: "/target", Condition: cond},
+		}},
+	} {
+		t.Run(string(tc.action), func(t *testing.T) {
+			source, target := newStubQbt(t, torrents), newStubQbt(t, `{}`)
+			target.torrentsAfterAdd = `{"` + stepHashC + `":{"name":"solo","state":"stalledUP","progress":1,"size":10,"save_path":"/target/solo"}}`
+			svc, db, ids := newStubService(t, nil, source, target)
+			runner := &transfers{}
+			if export := tc.conditions.ExportToInstance; export != nil {
+				exportOnTransfers(t, svc, db)
+				export.TargetInstanceID = ids[1]
+			}
+			if transfer := tc.conditions.TransferToInstance; transfer != nil {
+				svc.SetTransferRunner(runner)
+				transfer.TargetInstanceID = ids[1]
+			}
+			rule := stepRule(1, &tc.conditions)
+			checkItems := func(t *testing.T, activity *models.AutomationActivity) {
+				t.Helper()
+				page, err := svc.GetActivityRun(t.Context(), ids[0], activity.ID, 10, 0)
+				require.NoError(t, err)
+				require.Len(t, page.Items, 1)
+				require.Equal(t, stepHashC, page.Items[0].Hash)
+			}
+			t.Run("dry run", func(t *testing.T) {
+				dry, err := svc.ApplyRuleDryRun(t.Context(), ids[0], rule)
+				require.NoError(t, err)
+				require.Empty(t, source.recordedWrites())
+				require.Empty(t, target.recordedWrites())
+				require.Empty(t, runner.hashes())
+				require.Len(t, dry, 1)
+				require.Equal(t, tc.action, dry[0].Action)
+				require.Equal(t, models.ActivityOutcomeDryRun, dry[0].Outcome)
+				checkItems(t, dry[0])
+			})
+			t.Run("live", func(t *testing.T) {
+				live, err := svc.ApplyRuleNow(t.Context(), ids[0], rule)
+				require.NoError(t, err)
+				switch {
+				case tc.conditions.AutoManagement != nil:
+					writes := source.recordedWrites()
+					require.Len(t, writes, 1)
+					require.Equal(t, "torrents/setAutoManagement", writes[0].path)
+					require.Equal(t, stepHashC, writes[0].form.Get("hashes"))
+				case tc.conditions.ExportToInstance != nil:
+					writes := target.recordedWrites()
+					require.Len(t, writes, 1)
+					require.Equal(t, "torrents/add", writes[0].path)
+					require.Equal(t, "/target/solo", writes[0].form.Get("savepath"))
+				case tc.conditions.TransferToInstance != nil:
+					require.Equal(t, []string{stepHashC}, runner.hashes())
+				}
+				require.Len(t, live, 1)
+				require.Equal(t, tc.action, live[0].Action)
+				require.Equal(t, models.ActivityOutcomeSuccess, live[0].Outcome, live[0].Reason)
+				if tc.conditions.AutoManagement != nil {
+					checkItems(t, live[0])
+				} else {
+					require.Equal(t, stepHashC, live[0].Hash)
+				}
+			})
+		})
+	}
+}

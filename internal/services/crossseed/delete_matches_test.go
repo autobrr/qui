@@ -15,6 +15,8 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 )
@@ -34,6 +36,20 @@ const (
 )
 
 func deleteMatchService(tb testing.TB, torrents ...crossMatchFixture) (*Service, *tierSyncManager) {
+	tb.Helper()
+	sm := deleteMatchLibrary(torrents...)
+	return testService(tb, localMatchParts(sm)), sm
+}
+
+func localMatchParts(sync serviceSync, instances ...*models.Instance) Parts {
+	if len(instances) == 0 {
+		instances = []*models.Instance{{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true}}
+	}
+	store := newOrderedInstanceStore(instances...)
+	return Parts{Sync: sync, Instances: store, BackendPool: fsops.NewPool(store, local.NewBackend())}
+}
+
+func deleteMatchLibrary(torrents ...crossMatchFixture) *tierSyncManager {
 	sm := &tierSyncManager{
 		files:      make(map[string]qbt.TorrentFiles),
 		candidates: make(map[int][]qbittorrent.CrossInstanceTorrentView),
@@ -42,10 +58,7 @@ func deleteMatchService(tb testing.TB, torrents ...crossMatchFixture) (*Service,
 		sm.files[torrent.view.Hash] = torrent.files
 		sm.candidates[torrent.view.InstanceID] = append(sm.candidates[torrent.view.InstanceID], torrent.view)
 	}
-	svc := hardlinkTestService(tb, nil)
-	svc.syncManager = sm
-	svc.instanceStore = newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true})
-	return svc, sm
+	return sm
 }
 
 func findDeleteMatches(t *testing.T, svc *Service, hashes ...string) ([]LocalMatch, error) {
@@ -162,12 +175,12 @@ func TestOnlyTheTransferPlanSkipsACrossSeedThatVanished(t *testing.T) {
 
 			selected := withTotalSize(crossMatchTorrent(1, crossA, name, dir, content, files))
 			sharer := withTotalSize(crossMatchTorrent(tt.instance, crossC, name, dir, content, files))
-			svc, sm := deleteMatchService(t, selected, sharer)
-			svc.instanceStore = newOrderedInstanceStore(
+			sm := deleteMatchLibrary(selected, sharer)
+			sync := goneSyncManager{tierSyncManager: sm, gone: crossC}
+			svc := testService(t, localMatchParts(sync,
 				&models.Instance{ID: 1, Name: "home", IsActive: true, HasLocalFilesystemAccess: true},
 				&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
-			)
-			svc.syncManager = goneSyncManager{tierSyncManager: sm, gone: crossC}
+			))
 
 			response, err := tt.find(svc)
 

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 )
 
 func TestLinkTreeSeamsAdmitRemoteInstance(t *testing.T) {
@@ -34,11 +35,11 @@ func TestLinkTreeSeamsAdmitRemoteInstance(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			assert.Equal(t, tc.writable, len(filterLinkEligible([]*models.Instance{tc.instance})) == 1, "season pack link eligibility")
 
-			wantReason := "no_filesystem_access"
-			if tc.writable {
-				wantReason = ""
+			unavailable, refused := manualAssemblyUnavailable(tc.instance)
+			assert.Equal(t, !tc.writable, refused, "manual assembly refused")
+			if refused {
+				assert.Equal(t, packoutcome.ManualNoFilesystemAccess, unavailable, "manual assembly reason")
 			}
-			assert.Equal(t, wantReason, manualAssemblyUnavailableReason(tc.instance), "manual assembly reason")
 		})
 	}
 }

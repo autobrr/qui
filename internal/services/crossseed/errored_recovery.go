@@ -113,8 +113,14 @@ const (
 	recheckDropped
 )
 
+type recoverySync interface {
+	GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
+	GetAppPreferences(ctx context.Context, instanceID int) (qbt.AppPreferences, error)
+	BulkAction(ctx context.Context, instanceID int, hashes []string, action string) error
+}
+
 type erroredRecovery struct {
-	s                     *Service
+	syncManager           recoverySync
 	instanceID            int
 	minCompletionProgress float64
 	allHashes             []string
@@ -122,7 +128,7 @@ type erroredRecovery struct {
 	states                map[string]*torrentRecoveryState
 }
 
-func (s *Service) recoverErroredTorrents(ctx context.Context, instanceID int, torrents []*qbt.Torrent) error {
+func recoverErroredTorrents(ctx context.Context, syncManager recoverySync, instanceID int, torrents []*qbt.Torrent) error {
 	erroredTorrents := filterErroredTorrents(torrents)
 	if len(erroredTorrents) == 0 {
 		return nil
@@ -134,14 +140,14 @@ func (s *Service) recoverErroredTorrents(ctx context.Context, instanceID int, to
 		Msg("Found errored torrents, attempting batched recovery")
 
 	r := &erroredRecovery{
-		s:                     s,
+		syncManager:           syncManager,
 		instanceID:            instanceID,
 		minCompletionProgress: 1.0 - defaultSizeMismatchTolerancePercent/100.0,
 	}
-	cacheTimeout := s.erroredRecoveryCacheTimeout(ctx, instanceID)
+	cacheTimeout := r.cacheTimeout(ctx)
 	r.track(erroredTorrents)
 
-	if err := s.syncManager.BulkAction(ctx, instanceID, r.allHashes, "pause"); err != nil {
+	if err := syncManager.BulkAction(ctx, instanceID, r.allHashes, "pause"); err != nil {
 		return fmt.Errorf("pause errored torrents: %w", err)
 	}
 
@@ -179,10 +185,10 @@ func filterErroredTorrents(torrents []*qbt.Torrent) []*qbt.Torrent {
 	return erroredTorrents
 }
 
-func (s *Service) erroredRecoveryCacheTimeout(ctx context.Context, instanceID int) time.Duration {
-	appPrefs, err := s.syncManager.GetAppPreferences(ctx, instanceID)
+func (r *erroredRecovery) cacheTimeout(ctx context.Context) time.Duration {
+	appPrefs, err := r.syncManager.GetAppPreferences(ctx, r.instanceID)
 	if err != nil {
-		log.Warn().Err(err).Int("instanceID", instanceID).Msg("Failed to get app preferences, using default cache timeout")
+		log.Warn().Err(err).Int("instanceID", r.instanceID).Msg("Failed to get app preferences, using default cache timeout")
 		appPrefs.DiskCacheTTL = 60
 	}
 
@@ -208,7 +214,7 @@ func (r *erroredRecovery) resumeRecovered(ctx context.Context, hashes []string, 
 		return
 	}
 
-	if err := r.s.syncManager.BulkAction(ctx, r.instanceID, hashes, "resume"); err != nil {
+	if err := r.syncManager.BulkAction(ctx, r.instanceID, hashes, "resume"); err != nil {
 		log.Warn().Err(err).Int("count", len(hashes)).Msg(failMsg)
 	}
 	for _, hash := range hashes {
@@ -264,7 +270,7 @@ func (r *erroredRecovery) batchRecheck(ctx context.Context, hashes []string) (co
 		r.states[h].checkingStartTime = time.Time{}
 	}
 
-	if err := r.s.syncManager.BulkAction(ctx, r.instanceID, hashes, "recheck"); err != nil {
+	if err := r.syncManager.BulkAction(ctx, r.instanceID, hashes, "recheck"); err != nil {
 		log.Warn().Err(err).Int("instanceID", r.instanceID).Msg("Failed to trigger batch recheck")
 		return nil, hashes
 	}
@@ -317,7 +323,7 @@ func (r *erroredRecovery) fetchPending(ctx context.Context, pending map[string]b
 		pendingHashes = append(pendingHashes, h)
 	}
 
-	currentTorrents, err := r.s.syncManager.GetTorrentRefs(ctx, r.instanceID, qbittorrent.TorrentRefFilter{Hashes: infohash.ParseAll(pendingHashes)})
+	currentTorrents, err := r.syncManager.GetTorrentRefs(ctx, r.instanceID, qbittorrent.TorrentRefFilter{Hashes: infohash.ParseAll(pendingHashes)})
 	if err != nil {
 		return nil, err
 	}
@@ -392,11 +398,11 @@ func (r *erroredRecovery) retryErrored(ctx context.Context, hash string, current
 		Int("retry", state.errorRetries).
 		Msg("Torrent in error state, retrying recheck")
 
-	if err := r.s.syncManager.BulkAction(ctx, r.instanceID, []string{hash}, "pause"); err != nil {
+	if err := r.syncManager.BulkAction(ctx, r.instanceID, []string{hash}, "pause"); err != nil {
 		log.Warn().Err(err).Str("hash", hash).Msg("Failed to pause errored torrent for retry")
 	}
 	time.Sleep(500 * time.Millisecond)
-	if err := r.s.syncManager.BulkAction(ctx, r.instanceID, []string{hash}, "recheck"); err != nil {
+	if err := r.syncManager.BulkAction(ctx, r.instanceID, []string{hash}, "recheck"); err != nil {
 		log.Warn().Err(err).Str("hash", hash).Msg("Failed to recheck errored torrent for retry")
 	}
 	return recheckPending

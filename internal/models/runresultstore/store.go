@@ -80,11 +80,12 @@ type RunRef struct {
 }
 
 type Filter struct {
-	Class    string
-	Reason   string
-	Query    string
-	AfterSeq int64
-	UpToSeq  int64
+	Class     string
+	Reason    string
+	Query     string
+	NamesOnly bool
+	AfterSeq  int64
+	UpToSeq   int64
 }
 
 type Store struct {
@@ -354,6 +355,11 @@ func filterClause(kind Kind, runID int64, filter Filter) (string, []any) {
 	words := strings.Fields(strings.ToLower(filter.Query))
 	for _, word := range words[:min(len(words), maxSearchWords)] {
 		pattern := "%" + escapeLike(word) + "%"
+		if filter.NamesOnly {
+			clauses = append(clauses, `(LOWER(release_title) LIKE ? ESCAPE '!' OR LOWER(torrent_name) LIKE ? ESCAPE '!')`)
+			args = append(args, pattern, pattern)
+			continue
+		}
 		clauses = append(clauses, `(LOWER(release_title) LIKE ? ESCAPE '!' OR LOWER(torrent_name) LIKE ? ESCAPE '!' OR LOWER(detail) LIKE ? ESCAPE '!')`)
 		args = append(args, pattern, pattern, pattern)
 	}

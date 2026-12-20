@@ -4,8 +4,6 @@
 package proxy
 
 import (
-	"bytes"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -24,21 +22,6 @@ func (r *statusRecorder) WriteHeader(code int) {
 }
 
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
-
-func (h *Handler) forwardWithFolderCleanup(w http.ResponseWriter, r *http.Request, write admittedWrite) {
-	ctx := r.Context()
-	instanceID := GetInstanceIDFromContext(ctx)
-	var folders qbittorrent.FolderCleanupBatch
-	if write.change != nil && urlEncoded(r) {
-		folders = h.syncManager.PrepareProxiedFolderCleanup(ctx, instanceID, *write.change)
-	}
-	rec := &statusRecorder{ResponseWriter: w}
-	r.Body = io.NopCloser(bytes.NewReader(write.body))
-	h.proxy.ServeHTTP(rec, r)
-	if rec.status == http.StatusOK && folders.Queue() {
-		h.syncManager.HintMainDataRefresh(instanceID, "proxy_folder_cleanup")
-	}
-}
 
 type qbtForm url.Values
 
@@ -63,10 +46,6 @@ func parseQBTForm(r *http.Request, body []byte) (qbtForm, bool) {
 func urlEncoded(r *http.Request) bool {
 	return r.Method == http.MethodPost &&
 		strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/x-www-form-urlencoded")
-}
-
-func splitHashes(list string) []string {
-	return strings.Split(list, "|")
 }
 
 func (h *Handler) handleSetCategory(w http.ResponseWriter, r *http.Request) {

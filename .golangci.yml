@@ -156,13 +156,28 @@ linters:
           msg: read the RED/OPS sites through the site table in internal/services/crossseed/gazellemusic/sites.go
         - pattern: ^crossseed\.instanceProvider\.List$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
-          msg: select active cross-seed instances with Service.resolveInstances in internal/services/crossseed/service.go
+          msg: select active cross-seed instances with sourceReader.resolveInstances in internal/services/crossseed/service.go
         - pattern: ^crossseed\.(isSourceMovingOrChecking|isSourceErrored)$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
           msg: ask the Source gate in internal/services/crossseed/source_gate.go
         - pattern: ^crossseed\.(splitTitleRescueResults|selectTitleRescueAttempts|Service\.attemptTitleRescueResults)$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
           msg: apply the search results for one source torrent through the source apply module in internal/services/crossseed/source_apply.go
+        - pattern: ^automations\.Service\.(readRun|selectRunRules|readRunFacts|readRunLedgers|readRunFiles|splitClaimed|skipRulesThatCannotRun|ruleSkipOnInstance|forgetSkips|readTrackers|buildEvalContext|freeSpaceLedgers|leaveOutUnread|loadCrossSeedFiles|skipWindow)$
+          pkg: ^github\.com/autobrr/qui/internal/services/automations$
+          msg: open a Prepared run in internal/services/automations/prepared_run.go
+        - pattern: ^(automations\.)?(assembleRun|orderRun|buildCrossSeedGroups|rulesNeedCrossSeedFiles|rulesNeedHardlinkSignatureMap|newRuleScope|askRuleFacts)$
+          pkg: ^github\.com/autobrr/qui/internal/services/automations$
+          msg: open a Prepared run in internal/services/automations/prepared_run.go
+        - pattern: ^(automations\.)?NeedsFor$
+          pkg: ^github\.com/autobrr/qui/internal/services/automations$
+          msg: open a Prepared run to collect the needs of the rules
+        - pattern: ^automations\.Service\.buildFreeSpaceLedgers$
+          pkg: ^github\.com/autobrr/qui/internal/services/automations$
+          msg: open a Prepared run to build free space ledgers
+        - pattern: ^automations\.Service\.recordRuleSkips$
+          pkg: ^github\.com/autobrr/qui/internal/services/automations$
+          msg: open a Prepared run to record skipped rules
         - pattern: ^automations\.CrossMatcher\.OpenCrossMatchSession$
           pkg: ^github\.com/autobrr/qui/internal/services/automations$
           msg: ask the run session in internal/services/automations/run_session.go for Shared-file groups (ADR 0042)
@@ -224,15 +239,21 @@ linters:
         - pattern: ^fsops\.Backend\.(HardlinkTree|ReflinkTree|RemoveTree)$
           pkg: ^github\.com/autobrr/qui/internal/fsops$
           msg: build and remove link trees through the link tree module in internal/services/linktree
-        - pattern: ^\(?\*?crossseed\.Service\)?\.CrossSeed$
+        - pattern: ^\(?\*?crossseed\.(Service\)?\.CrossSeed|injection\)?\.inject)$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
           msg: a Trigger reaches the Injection through the required part Service.injection, which the constructor fills (ADR 0099)
+        - pattern: ^\(?\*?crossseed\.singleAdd\)?\.process$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
+          msg: only the Injection processes a candidate directly, use Service.injection (ADR 0099)
         - pattern: ^models\.(NewTransferHistoryStore|TransferHistoryStore\.\w+)$
           pkg: ^github\.com/autobrr/qui/internal/models$
           msg: only the Transfer history module in internal/services/transferhistory calls the history store
         - pattern: ^models\.CrossSeedStore\.\w*PartialPool\w*$
           pkg: ^github\.com/autobrr/qui/internal/models$
           msg: ask the partial pool coordinator in internal/services/crossseed/partial_pool.go
+        - pattern: ^crossseed\.partialPoolSync\.BulkAction$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
+          msg: send pool commands through partial_pool_control.go and use reviewPartialPoolMember for admission changes
         - pattern: ^(sql\.(Open|OpenDB)|pgxpool\.(New|NewWithConfig)|(pgx|pgconn)\.(Connect|ConnectConfig|ConnectWithOptions)|stdlib\.(OpenDB|OpenDBFromPool|GetConnector|GetPoolConnector)|sqlite\.NewConnector)$
           pkg: ^(database/sql|github\.com/jackc/pgx/v5(/pgconn|/pgxpool|/stdlib)?|modernc\.org/sqlite)$
           msg: open SQLite and Postgres connections through internal/database, which sets the UTC time-zone handling
@@ -478,6 +499,10 @@ linters:
         linters:
           - forbidigo
         text: a Trigger reaches the Injection through the required part
+      - path: ^internal/services/crossseed/injection\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: only the Injection processes a candidate directly
 
       - path: ^internal/services/linktree/|^internal/services/transfer/local\.go$
         linters:
@@ -499,7 +524,8 @@ linters:
       # Only the edit path in the sync manager edits torrents. Only code inside
       # internal/qbittorrent can reach the go-qbittorrent client, and the rule
       # does not guard the sync manager file itself: a new edit method there must
-      # go through editTorrents.
+      # go through editTorrents, or through the write path in write_path.go when
+      # it names a Change.
       - path: internal/qbittorrent/sync_manager\.go$|_test\.go$
         linters:
           - forbidigo
@@ -648,6 +674,24 @@ linters:
           - forbidigo
         text: ADR 0072
 
+      - path: ^internal/services/automations/prepared_run\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: open a Prepared run
+
+      - path: ^internal/services/automations/field_data\.go$
+        linters:
+          - forbidigo
+        text: open a Prepared run to collect the needs
+      - path: ^internal/services/automations/free_space_ledger\.go$
+        linters:
+          - forbidigo
+        text: open a Prepared run to build free space ledgers
+      - path: ^internal/services/automations/instance_condition\.go$
+        linters:
+          - forbidigo
+        text: open a Prepared run to record skipped rules
+
       # Only the run session reads Shared-file groups in automations (ADR 0042).
       - path: internal/services/automations/run_session\.go$|internal/services/crossseed/|_test\.go$
         linters:
@@ -729,6 +773,10 @@ linters:
         linters:
           - forbidigo
         text: partial pool coordinator
+      - path: ^internal/services/crossseed/partial_pool_control\.go$
+        linters:
+          - forbidigo
+        text: send pool commands through partial_pool_control
 
       # Only the Transfer history module and the store itself call the history store.
       - path: ^internal/services/transferhistory/|^internal/models/transfer_history\.go$

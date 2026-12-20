@@ -100,6 +100,8 @@ func TestProxyRefusesADeleteThatQuiCannotRead(t *testing.T) {
 		"multipart without its closing boundary": {"multipart/form-data; boundary=rig",
 			"--rig\r\nContent-Disposition: form-data; name=\"hashes\"\r\n\r\n" + proxyHashA + "\r\n" +
 				"--rig\r\nContent-Disposition: form-data; name=\"deleteFiles\"\r\n\r\ntrue\r\n"},
+		"multipart without a hashes field": {"multipart/form-data; boundary=rig",
+			"--rig\r\nContent-Disposition: form-data; name=\"deleteFiles\"\r\n\r\ntrue\r\n--rig--\r\n"},
 		"urlencoded type with a suffix": {"application/x-www-form-urlencodedx",
 			"hashes=" + proxyHashA + "&deleteFiles=true&x=1;2"},
 	}

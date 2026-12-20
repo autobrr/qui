@@ -1097,10 +1097,14 @@
     "torrentCount_one": "{{count}} torrent",
     "torrentCount_other": "{{count}} torrents",
     "torrentsLoaded": "{{loaded}} de {{total}} torrents carregados",
+    "loadedRatio": "{{loaded}} / {{total}}",
     "scrollForMore": "(role para mais)",
     "freeSpace": "Espaço livre (caminho padrão)",
     "switchToBits": "Mudar para bits por segundo (bps)",
     "switchToBytes": "Mudar para bytes por segundo (B/s)",
+    "speedUnit": "Unidade de velocidade",
+    "sessionDownload": "Download da sessão",
+    "sessionUpload": "Upload da sessão",
     "altSpeedOn": "Limites de velocidade alternativos: Ligado",
     "altSpeedOff": "Limites de velocidade alternativos: Desligado",
     "altSpeedUnknown": "Status dos limites alternativos desconhecido",
@@ -1112,6 +1116,7 @@
       "dense": "Denso",
       "stacked": "Empilhado"
     },
+    "viewModeAriaLabel": "Modo de visualização: {{mode}}",
     "incognitoOn": "Modo anônimo ligado",
     "incognitoOff": "Modo anônimo desligado",
     "connectionConnectable": "Conectável",
@@ -1120,6 +1125,7 @@
     "connectionAriaLabel": "Status da conexão qBittorrent: {{status}}",
     "connectionAriaLabelUnknown": "Status da conexão qBittorrent desconhecido",
     "external": "Externo",
+    "moreControls": "Mais status e controles",
     "streamStatus": {
       "crossInstance": {
         "label": "Polling entre instâncias",
@@ -1566,6 +1572,7 @@
       "addedOne": "Torrent adicionado com sucesso",
       "addedMany": "{{count}} torrents adicionados com sucesso",
       "failedMany": "Falha ao adicionar {{count}} torrent(s)",
+      "alreadyInQBittorrent": "Já está no qBittorrent como \"{{name}}\"",
       "partialSuccess": "Adicionados {{added}}, falharam {{failed}}",
       "batchFailed": "Adicionados {{added}} de {{total}} torrents",
       "batchFailedDescription": "O lote {{batch}} de {{batches}} falhou: {{error}}. O restante fica na lista para você adicionar de novo.",

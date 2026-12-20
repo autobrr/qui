@@ -4,6 +4,7 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 const (
@@ -26,7 +28,7 @@ const (
 
 type deleteTorrentsInput struct {
 	InstanceID    int            `json:"instance_id" jsonschema:"the ID of the instance, from list_instances"`
-	Hashes        []string       `json:"hashes,omitempty" jsonschema:"delete the torrents with these info hashes"`
+	Hashes        []string       `json:"hashes,omitempty" jsonschema:"delete the torrents with these hashes, as search_torrents gives them"`
 	Filter        *torrentFilter `json:"filter,omitzero" jsonschema:"delete the torrents that match this filter, as search_torrents picks them"`
 	All           bool           `json:"all,omitzero" jsonschema:"delete every torrent of the instance"`
 	DeleteFiles   bool           `json:"delete_files" jsonschema:"true also deletes the files of the torrents from the disk; false keeps the files"`
@@ -177,6 +179,9 @@ func filesRefusal(ctx context.Context, c toolCaller, instance string, hashes []s
 	if len(shared.Matches) == 0 {
 		return nil
 	}
+	slices.SortStableFunc(shared.Matches, func(a, b sharingTorrent) int {
+		return cmp.Or(strings.Compare(a.Name, b.Name), infohash.CompareHidden(a.Hash, b.Hash))
+	})
 	named := make([]string, 0, min(len(shared.Matches), sharersNamedInARefusal))
 	for _, m := range shared.Matches[:cap(named)] {
 		named = append(named, fmt.Sprintf("%s (%s on instance %d, %s)", m.Name, m.Hash, m.InstanceID, m.InstanceName))

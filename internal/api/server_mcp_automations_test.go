@@ -97,6 +97,7 @@ func TestMCPListAutomationActivity(t *testing.T) {
 
 	all := structured[mcpActivityAnswer](t, callTool(t, session, "list_automation_activity", mcpToolInputs["list_automation_activity"]))
 	require.False(t, all.More)
+	deletedTorrent := standInFor(t, session, stubHashA)
 	paused := 0
 	deleted := false
 	for _, entry := range all.Activity {
@@ -105,7 +106,7 @@ func TestMCPListAutomationActivity(t *testing.T) {
 		case string(models.ActivityActionPaused):
 			paused++
 		case string(models.ActivityActionDeletedCondition):
-			deleted = entry.Hash == stubHashA && entry.RuleName == "unregistered" && entry.Outcome == string(models.ActivityOutcomeSuccess)
+			deleted = entry.Hash == deletedTorrent && entry.RuleName == "unregistered" && entry.Outcome == string(models.ActivityOutcomeSuccess)
 		}
 	}
 	require.Equal(t, 2, paused)
@@ -133,7 +134,7 @@ func TestMCPPreviewAutomation(t *testing.T) {
 	}](t, callTool(t, session, "preview_automation", mcpToolInputs["preview_automation"]))
 	require.Equal(t, 1, preview.TotalMatches)
 	require.Len(t, preview.Torrents, 1)
-	require.Equal(t, stubHashA, preview.Torrents[0].Hash)
+	require.Equal(t, standInFor(t, session, stubHashA), preview.Torrents[0].Hash)
 	require.Equal(t, stubReleaseName, preview.Torrents[0].Name)
 
 	rulesAfter, err := rig.deps.AutomationStore.List(t.Context(), models.InstanceRuleOwner(1))

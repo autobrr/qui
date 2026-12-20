@@ -1023,10 +1023,14 @@
     "loadingMore": "正在加载更多种子...",
     "torrentCount_other": "{{count}} 个种子",
     "torrentsLoaded": "已加载 {{loaded}}/{{total}} 个种子",
+    "loadedRatio": "{{loaded}} / {{total}}",
     "scrollForMore": "（滚动加载更多）",
     "freeSpace": "可用空间（默认路径）",
     "switchToBits": "切换到每秒比特（bps）",
     "switchToBytes": "切换到每秒字节（B/s）",
+    "speedUnit": "速度单位",
+    "sessionDownload": "本次会话下载",
+    "sessionUpload": "本次会话上传",
     "altSpeedOn": "备用速度限制：已开启",
     "altSpeedOff": "备用速度限制：已关闭",
     "altSpeedUnknown": "备用速度限制状态未知",
@@ -1038,6 +1042,7 @@
       "dense": "紧凑",
       "stacked": "堆叠"
     },
+    "viewModeAriaLabel": "视图模式：{{mode}}",
     "incognitoOn": "隐身模式开",
     "incognitoOff": "隐身模式关",
     "connectionConnectable": "可连接",
@@ -1046,6 +1051,7 @@
     "connectionAriaLabel": "qBittorrent 连接状态：{{status}}",
     "connectionAriaLabelUnknown": "qBittorrent 连接状态未知",
     "external": "外部",
+    "moreControls": "更多状态与控制",
     "streamStatus": {
       "crossInstance": {
         "label": "跨实例轮询",
@@ -1474,6 +1480,7 @@
       "addedOne": "种子添加成功",
       "addedMany": "{{count}} 个种子添加成功",
       "failedMany": "添加 {{count}} 个种子失败",
+      "alreadyInQBittorrent": "已在 qBittorrent 中，名称为“{{name}}”",
       "partialSuccess": "已添加 {{added}} 个，失败 {{failed}} 个",
       "batchFailed": "已添加 {{added}} 个，共 {{total}} 个种子",
       "batchFailedDescription": "第 {{batch}} 批（共 {{batches}} 批）失败：{{error}}。其余文件仍在列表中，可以再次添加。",

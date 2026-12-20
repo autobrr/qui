@@ -4,12 +4,12 @@
 package crossseed
 
 import (
-	"cmp"
 	"context"
 	"crypto/rand"
 	"hash/maphash"
 	"maps"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -154,7 +154,7 @@ func (j *copyGroupsJob) forget(instanceID int, hash string) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.marks++
-	j.forgotten[cacheKeyForTorrentFiles(instanceID, hash)] = j.marks
+	j.forgotten[torrentFileKey(instanceID, hash)] = j.marks
 }
 
 func (j *copyGroupsJob) forgetAll() {
@@ -271,7 +271,7 @@ func (j *copyGroupsJob) tick(ctx context.Context) bool {
 		}
 	}
 	for _, id := range first {
-		go j.firstRead(ctx, id, known, run.links)
+		go j.firstRead(ctx, id, known, run.links, run.marks)
 	}
 	if len(run.torrents) == 0 && j.ids == nil && listFailed && !slices.ContainsFunc(active, func(id int) bool { return synced[id] }) {
 		j.ids = map[int]map[string]uint64{}
@@ -360,7 +360,9 @@ func (j *copyGroupsJob) readFiles(ctx context.Context, instanceID int, torrents 
 		hashes = append(hashes, hash)
 		wanted = append(wanted, t)
 	}
-	files, err := j.sync.GetTorrentFilesBatch(ctx, instanceID, hashes, copyGroupsFileRead)
+	read := copyGroupsFileRead
+	read.OnStale = j.forget
+	files, err := j.sync.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, nil, ctxErr
 	}
@@ -381,20 +383,22 @@ func (j *copyGroupsJob) readFiles(ctx context.Context, instanceID int, torrents 
 	return files, failed, nil
 }
 
-func (j *copyGroupsJob) firstRead(ctx context.Context, instanceID int, known map[int][]qbittorrent.CrossInstanceTorrentView, links *CopyLinks) {
+func (j *copyGroupsJob) firstRead(ctx context.Context, instanceID int, known map[int][]qbittorrent.CrossInstanceTorrentView, links *CopyLinks, startMarks uint64) {
 	ctx, cancel := context.WithTimeout(ctx, localReadFillTimeout)
 	defer cancel()
 	failed := map[string]time.Time{}
 	settings, err := j.svc.GetAutomationSettings(ctx)
+	var computed *CopyLinks
 	if err == nil {
-		_, _, err = j.findInSlices(ctx, known, func(ctx context.Context, id int, torrents []qbittorrent.CrossInstanceTorrentView) (map[string]qbt.TorrentFiles, error) {
+		seed := linksForOtherInstances(known, instanceID, links)
+		_, computed, err = j.findInSlices(ctx, known, func(ctx context.Context, id int, torrents []qbittorrent.CrossInstanceTorrentView) (map[string]qbt.TorrentFiles, error) {
 			if id != instanceID {
 				return nil, nil
 			}
 			files, unread, err := j.readFiles(ctx, id, torrents)
 			maps.Copy(failed, unread)
 			return files, err
-		}, links, settings.CategoryMappingRules, func() {})
+		}, seed, settings.CategoryMappingRules, func() {})
 	}
 
 	j.mu.Lock()
@@ -404,12 +408,33 @@ func (j *copyGroupsJob) firstRead(ctx context.Context, instanceID int, known map
 		log.Debug().Err(err).Int("instanceID", instanceID).Msg("crossseed: the first Copy groups read of an instance stopped")
 		return
 	}
+	if j.links == nil && !j.rebuilding && len(j.record) == 0 && startMarks >= j.allForgotten && j.builtMarks >= j.allForgotten && computed != nil {
+		j.links = computed.forInstance(instanceID)
+	}
 	j.failed[instanceID] = failed
 	j.record[instanceID] = struct{}{}
 	j.firstReadEnded = true
 	if !j.rebuilding {
 		j.wakeLoop()
 	}
+}
+
+func linksForOtherInstances(known map[int][]qbittorrent.CrossInstanceTorrentView, instanceID int, links *CopyLinks) *CopyLinks {
+	prints := map[string]copyGroupsPrint{}
+	for id, list := range known {
+		if id == instanceID {
+			continue
+		}
+		prefix := strconv.Itoa(id) + "|"
+		for i := range list {
+			prints[prefix+list[i].Hash] = newCopyGroupsPrint(list[i].Torrent)
+		}
+	}
+	var reads localReads
+	if links != nil {
+		reads = links.reads
+	}
+	return &CopyLinks{prints: prints, reads: reads}
 }
 
 type copyGroupsReader struct {
@@ -558,110 +583,7 @@ func (j *copyGroupsJob) findInSlices(
 	rules []models.CategoryMappingRule,
 	nextSlice func(),
 ) ([]CopyGroup, *CopyLinks, error) {
-	isChanged := func(t qbittorrent.CrossInstanceTorrentView) bool {
-		return last == nil || last.prints[cacheKeyForTorrentFiles(t.InstanceID, t.Hash)] != newCopyGroupsPrint(t.Torrent)
-	}
-	changed := 0
-	for _, list := range torrents {
-		for i := range list {
-			if isChanged(list[i]) {
-				changed++
-			}
-		}
-	}
-	if changed <= j.sliceFrom {
-		return j.svc.FindCopyGroups(ctx, torrents, read, last, rules, j.key)
-	}
-	size := (changed + copyGroupsSlices - 1) / copyGroupsSlices
-
-	prints := make(map[string]copyGroupsPrint, changed)
-	for _, list := range torrents {
-		for i := range list {
-			prints[cacheKeyForTorrentFiles(list[i].InstanceID, list[i].Hash)] = newCopyGroupsPrint(list[i].Torrent)
-		}
-	}
-	links := last
-	if links == nil {
-		links = &CopyLinks{}
-	}
-	var unread []string
-	var groups []CopyGroup
-	for n, slice := range copyGroupSlices(torrents, isChanged, size) {
-		if n > 0 {
-			nextSlice()
-		}
-		for _, t := range slice {
-			delete(prints, cacheKeyForTorrentFiles(t.InstanceID, t.Hash))
-		}
-		var err error
-		groups, links, err = j.svc.FindCopyGroups(ctx, torrents, read,
-			&CopyLinks{prints: prints, pairs: links.pairs, shared: links.shared, sizes: links.sizes, reads: links.reads}, rules, j.key)
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, t := range slice {
-			prints[cacheKeyForTorrentFiles(t.InstanceID, t.Hash)] = newCopyGroupsPrint(t.Torrent)
-		}
-		for key := range prints {
-			if _, ok := links.prints[key]; !ok {
-				unread = append(unread, key)
-			}
-		}
-	}
-	for _, key := range unread {
-		delete(links.prints, key)
-	}
-	return groups, links, nil
-}
-
-func copyGroupSlices(torrents map[int][]qbittorrent.CrossInstanceTorrentView, isChanged func(qbittorrent.CrossInstanceTorrentView) bool, size int) [][]qbittorrent.CrossInstanceTorrentView {
-	byName := func(a, b qbittorrent.CrossInstanceTorrentView) int {
-		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.InstanceID, b.InstanceID), cmp.Compare(a.Hash, b.Hash))
-	}
-	var sets [][]qbittorrent.CrossInstanceTorrentView
-	for _, list := range torrents {
-		parent := make([]int, len(list))
-		for i := range parent {
-			parent[i] = i
-		}
-		root := func(i int) int {
-			for parent[i] != i {
-				parent[i] = parent[parent[i]]
-				i = parent[i]
-			}
-			return i
-		}
-		for _, group := range sharedPathGroups(list) {
-			group = slices.DeleteFunc(group, func(i int) bool { return !isChanged(list[i]) })
-			for _, i := range group {
-				parent[root(i)] = root(group[0])
-			}
-		}
-		members := map[int][]qbittorrent.CrossInstanceTorrentView{}
-		for i := range list {
-			if isChanged(list[i]) {
-				members[root(i)] = append(members[root(i)], list[i])
-			}
-		}
-		for _, set := range members {
-			slices.SortFunc(set, byName)
-		}
-		sets = slices.AppendSeq(sets, maps.Values(members))
-	}
-	slices.SortFunc(sets, func(a, b []qbittorrent.CrossInstanceTorrentView) int { return byName(a[0], b[0]) })
-
-	var all [][]qbittorrent.CrossInstanceTorrentView
-	var slice []qbittorrent.CrossInstanceTorrentView
-	for _, set := range sets {
-		slice = append(slice, set...)
-		if len(slice) >= size {
-			all, slice = append(all, slice), nil
-		}
-	}
-	if len(slice) > 0 {
-		all = append(all, slice)
-	}
-	return all
+	return j.svc.findCopyGroups(ctx, torrents, read, last, rules, j.key, j.sliceFrom, nextSlice)
 }
 
 type copyGroupsRead struct {

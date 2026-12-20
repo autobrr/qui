@@ -76,8 +76,7 @@ func TestCatalogApplyObligations(t *testing.T) {
 			if strings.HasPrefix(tt.name, "renames") {
 				files[0].Name = "Mira Calder - Morning Is Near (1992) [FLAC]/renamed.flac"
 			}
-			svc, base, candidate := newRenameOnlyService(t, &models.Instance{ID: 1}, catalogSourceHash, meta.Name, files, meta.HashV1.String(), meta.Files)
-			source := candidate.Torrents[0]
+			base, source := renameOnlySource(catalogSourceHash, meta.Name, files, meta.HashV1.String(), meta.Files)
 			source.Size, source.TotalSize = 110, 110
 			listing := "Different listing"
 			if tt.listing != "" {
@@ -87,13 +86,13 @@ func TestCatalogApplyObligations(t *testing.T) {
 			if tt.kind == gazellemusic.MatchHash {
 				match.TargetHash, match.QueriedHash = meta.HashV1, meta.HashV1
 			}
+			sync := &catalogReplaySync{renameOnlySyncManager: base, source: source}
+			svc := renameService(t, &models.Instance{ID: 1}, Parts{Sync: sync})
 			p, err := svc.gazelleDecision(1, source, files, match)
 			require.NoError(t, err)
 			if tt.listing != "" {
 				require.True(t, p.Relaxed.has(differenceGroup), "actual discovery must record the parsed group difference")
 			}
-			sync := &catalogReplaySync{renameOnlySyncManager: base, source: source}
-			useCatalogReplaySync(svc, sync)
 			r := &CrossSeedRequest{TorrentData: base64.StdEncoding.EncodeToString(data), TargetInstanceIDs: []int{1}, SearchDecision: p}
 			if tt.mutate != nil {
 				tt.mutate(sync, r)
@@ -173,13 +172,12 @@ func TestCatalogFileOrderUsesPathAndSize(t *testing.T) {
 			if tt.reorder {
 				current[0], current[1] = current[1], current[0]
 			}
-			svc, base, candidate := newRenameOnlyService(t, &models.Instance{ID: 1}, sourceMeta.HashV1.String(), "A completely different local display name", current, targetMeta.HashV1.String(), targetMeta.Files)
-			source := candidate.Torrents[0]
+			base, source := renameOnlySource(sourceMeta.HashV1.String(), "A completely different local display name", current, targetMeta.HashV1.String(), targetMeta.Files)
 			source.Size, source.TotalSize = 6, 6
+			sync := &catalogReplaySync{renameOnlySyncManager: base, source: source, sourceBytes: sourceBytes}
+			svc := renameService(t, &models.Instance{ID: 1}, Parts{Sync: sync})
 			p, err := svc.gazelleDecision(1, source, current, &gazellemusic.Match{Kind: gazellemusic.MatchHash, Host: "orpheus.network", TorrentID: 7, Size: 6, Title: "Tracker listing", TargetHash: targetMeta.HashV1, QueriedHash: targetMeta.HashV1})
 			require.NoError(t, err)
-			sync := &catalogReplaySync{renameOnlySyncManager: base, source: source, sourceBytes: sourceBytes}
-			useCatalogReplaySync(svc, sync)
 			response, err := svc.CrossSeed(t.Context(), &CrossSeedRequest{TorrentData: base64.StdEncoding.EncodeToString(targetBytes), TargetInstanceIDs: []int{1}, SearchDecision: p, SkipRecheck: tt.skip, StartPaused: new(false)})
 			require.NoError(t, err)
 
@@ -226,8 +224,7 @@ func TestCatalogMappedAlignmentStartsPaused(t *testing.T) {
 				if shape == "flattened source" {
 					name = sourceMeta.Name
 				}
-				svc, base, candidate := newRenameOnlyService(t, &models.Instance{ID: 1}, sourceMeta.HashV1.String(), name, current, targetMeta.HashV1.String(), targetMeta.Files)
-				source := candidate.Torrents[0]
+				base, source := renameOnlySource(sourceMeta.HashV1.String(), name, current, targetMeta.HashV1.String(), targetMeta.Files)
 				total := sourceFilesTotalSize(current)
 				source.Size, source.TotalSize = total, total
 				savePath := filepath.Join(t.TempDir(), "data")
@@ -236,10 +233,10 @@ func TestCatalogMappedAlignmentStartsPaused(t *testing.T) {
 				if shape == "flattened source" {
 					source.ContentPath = savePath
 				}
+				sync := &catalogReplaySync{renameOnlySyncManager: base, source: source}
+				svc := renameService(t, &models.Instance{ID: 1}, Parts{Sync: sync})
 				p, err := svc.gazelleDecision(1, source, current, &gazellemusic.Match{Kind: gazellemusic.MatchHash, Host: "orpheus.network", TorrentID: 7, Size: total, Title: "Listing", TargetHash: targetMeta.HashV1, QueriedHash: targetMeta.HashV1})
 				require.NoError(t, err)
-				sync := &catalogReplaySync{renameOnlySyncManager: base, source: source}
-				useCatalogReplaySync(svc, sync)
 				response, err := svc.CrossSeed(t.Context(), &CrossSeedRequest{TorrentData: base64.StdEncoding.EncodeToString(targetBytes), TargetInstanceIDs: []int{1}, SearchDecision: p, SkipRecheck: skip, StartPaused: new(false)})
 				require.NoError(t, err)
 				require.True(t, response.Success, "%+v", response.Results)
