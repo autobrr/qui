@@ -113,10 +113,11 @@ func TestPlan_RefusesALinkAtThePathOfAnotherTorrentFile(t *testing.T) {
 		link    string
 		refused bool
 	}{
-		"another file has the path of a link":            {[]string{e1, e2, e1}, e1, true},
-		"another file has the path of a link with a dot": {[]string{e1, e2, dotted}, e1, true},
-		"another file has the path of a dotted link":     {[]string{e1, e2, dotted}, dotted, true},
-		"two files that stay unlinked have one path":     {[]string{e1, e2, "Show.S01/.pad/8", "Show.S01/.pad/8"}, e1, false},
+		"another file has the path of a link":                 {[]string{e1, e2, e1}, e1, true},
+		"another file has the path of a link with a dot":      {[]string{e1, e2, dotted}, e1, true},
+		"another file has the path of a dotted link":          {[]string{e1, e2, dotted}, dotted, true},
+		"another file has the path of a link in another case": {[]string{e1, e2, "Show.S01/E1.mkv"}, e1, true},
+		"two files that stay unlinked have one path":          {[]string{e1, e2, "Show.S01/.pad/8", "Show.S01/.pad/8"}, e1, false},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

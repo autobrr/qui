@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
 	"slices"
 	"strings"
 
@@ -77,10 +76,10 @@ func Plan(ctx context.Context, req Request) (*TreePlan, error) {
 	paths := slices.Clone(req.Torrent.Files)
 	filesAt := make(map[string]int, len(paths))
 	for _, name := range paths {
-		filesAt[path.Clean(name)]++
+		filesAt[fsops.NormalizePath(fsops.SlashPaths, name)]++
 	}
 	for _, link := range req.Links {
-		if filesAt[path.Clean(link.TorrentPath)] > 1 {
+		if filesAt[fsops.NormalizePath(fsops.SlashPaths, link.TorrentPath)] > 1 {
 			return nil, &Error{Kind: InvalidPlan, Err: fmt.Errorf("%w: %s", ErrSharedPath, link.TorrentPath)}
 		}
 		if link.SourcePath == "" {

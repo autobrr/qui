@@ -177,6 +177,8 @@ func TestShouldAcceptDirScanMatch_RefusesAFileWhosePathAnotherFileHas(t *testing
 			{Path: []string{"Lecci\xf3n 1.mp4"}, Length: 1000005},
 			{Path: []string{"Lecci\xf3n 2.mp4"}, Length: 9000},
 			{Path: []string{"Outro.mp4"}, Length: 1000000},
+			{Path: []string{"Intro.mp4"}, Length: 800000},
+			{Path: []string{"intro.mp4"}, Length: 9001},
 		},
 	}))
 	require.NoError(t, err)
@@ -188,6 +190,7 @@ func TestShouldAcceptDirScanMatch_RefusesAFileWhosePathAnotherFileHas(t *testing
 	}{
 		"Lecci_.mp4": {1000005, false},
 		"Outro.mp4":  {1000000, true},
+		"Intro.mp4":  {800000, false},
 	} {
 		t.Run(local, func(t *testing.T) {
 			searchee := &Searchee{Name: "Course", Files: []*ScannedFile{{Path: "/data/Course/" + local, RelPath: local, Size: want.size}}}

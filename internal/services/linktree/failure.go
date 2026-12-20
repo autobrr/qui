@@ -23,7 +23,7 @@ const (
 	CreateFailed
 )
 
-var ErrSharedPath = errors.New("two files of the torrent have the same path, and qBittorrent would write one over the other")
+var ErrSharedPath = errors.New("two files of the torrent have the same path, ignoring upper and lower case, and qBittorrent can write one over the other")
 
 type Error struct {
 	Kind    FailureKind

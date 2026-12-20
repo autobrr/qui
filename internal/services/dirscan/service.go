@@ -2186,10 +2186,10 @@ func shouldAcceptDirScanMatch(match *MatchResult, parsed *ParsedTorrent, setting
 func matchedPathOfTwoFiles(match *MatchResult, parsed *ParsedTorrent) string {
 	filesAt := make(map[string]int, len(parsed.Files))
 	for _, f := range parsed.Files {
-		filesAt[f.Path]++
+		filesAt[fsops.NormalizePath(fsops.SlashPaths, f.Path)]++
 	}
 	for _, pair := range match.MatchedFiles {
-		if filesAt[pair.TorrentFile.Path] > 1 {
+		if filesAt[fsops.NormalizePath(fsops.SlashPaths, pair.TorrentFile.Path)] > 1 {
 			return pair.TorrentFile.Path
 		}
 	}
