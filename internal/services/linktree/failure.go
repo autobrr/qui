@@ -23,6 +23,8 @@ const (
 	CreateFailed
 )
 
+var ErrSharedPath = errors.New("two files of the torrent have the same path, and qBittorrent would write one over the other")
+
 type Error struct {
 	Kind    FailureKind
 	Partial bool

@@ -209,7 +209,7 @@ func ParseTorrentMetadataWithInfo(torrentBytes []byte) (TorrentMetadata, error) 
 		return TorrentMetadata{}, fmt.Errorf("failed to unmarshal torrent info: %w", err)
 	}
 
-	name := pathutil.TorrentPathName(infoVal.Name)
+	name := pathutil.TorrentPathName(infoVal.BestName())
 	hashV1, hashV2 := infohash.OfMetaInfo(mi, &infoVal)
 
 	if name == "" {

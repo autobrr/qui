@@ -7,7 +7,9 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"strings"
 
@@ -73,7 +75,14 @@ func Plan(ctx context.Context, req Request) (*TreePlan, error) {
 		return nil, &Error{Kind: InvalidPlan, Err: errors.New("no files to link")}
 	}
 	paths := slices.Clone(req.Torrent.Files)
+	filesAt := make(map[string]int, len(paths))
+	for _, name := range paths {
+		filesAt[path.Clean(name)]++
+	}
 	for _, link := range req.Links {
+		if filesAt[path.Clean(link.TorrentPath)] > 1 {
+			return nil, &Error{Kind: InvalidPlan, Err: fmt.Errorf("%w: %s", ErrSharedPath, link.TorrentPath)}
+		}
 		if link.SourcePath == "" {
 			return nil, &Error{Kind: InvalidPlan, Err: errors.New("no source file for " + link.TorrentPath)}
 		}

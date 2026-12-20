@@ -12,12 +12,14 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/go-torrent/metainfo"
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/linktree"
 	"github.com/autobrr/qui/pkg/hardlinktree"
 	"github.com/autobrr/qui/pkg/pathutil"
 )
@@ -68,6 +70,9 @@ func buildPartialPoolFileDescriptors(info *metainfo.Info) ([]partialPoolFileDesc
 		if !duplicate {
 			seen[key] = len(descriptors)
 		} else {
+			if slices.ContainsFunc([]int{previous, len(descriptors)}, func(i int) bool { return hasInvalidUTF8(&descriptorInfo.Files[i]) }) {
+				return nil, fmt.Errorf("%w: %s", linktree.ErrSharedPath, relativePath)
+			}
 			descriptors[previous].PiecesRoot = ""
 		}
 
@@ -85,6 +90,10 @@ func buildPartialPoolFileDescriptors(info *metainfo.Info) ([]partialPoolFileDesc
 		descriptors = append(descriptors, descriptor)
 	}
 	return descriptors, nil
+}
+
+func hasInvalidUTF8(file *metainfo.FileInfo) bool {
+	return slices.ContainsFunc(file.BestPath(), func(component string) bool { return !utf8.ValidString(component) })
 }
 
 func partialPoolV2Roots(info *metainfo.Info) map[string]partialPoolV2Leaf {

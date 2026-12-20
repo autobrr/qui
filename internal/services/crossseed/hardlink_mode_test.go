@@ -4,6 +4,7 @@
 package crossseed
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -1014,6 +1015,52 @@ func TestProcessHardlinkMode_SkipsBelowMaterializedCoverageThreshold(t *testing.
 	require.Contains(t, result.Result.Message, "matched files cover")
 	require.Contains(t, result.Result.Message, "below required 95.0% threshold")
 	require.Nil(t, sync.addedOptions, "torrent should not be added below threshold")
+}
+
+func TestProcessHardlinkMode_SkipsALinkAtThePathOfAMissingFile(t *testing.T) {
+	root := t.TempDir()
+	downloads := filepath.Join(root, "downloads")
+	require.NoError(t, os.MkdirAll(filepath.Join(downloads, "Course"), 0o755))
+	library := filepath.Join(downloads, "Course", "Lección 1.mp4")
+	require.NoError(t, os.WriteFile(library, bytes.Repeat([]byte("a"), 1000), 0o600))
+	torrent := buildMultiFileTorrent(t, "Course", 16384, map[string][]byte{
+		"Lecci\xf3n 1.mp4": bytes.Repeat([]byte("a"), 1000),
+		"Lecci\xf3n 2.mp4": []byte("b"),
+	})
+	meta, err := ParseTorrentMetadataWithInfo(torrent)
+	require.NoError(t, err)
+	sync := &rootlessSavePathSyncManager{}
+	store := &mockInstanceStore{instances: map[int]*models.Instance{1: {
+		ID:                       1,
+		Name:                     "qbt1",
+		HasLocalFilesystemAccess: true,
+		UseHardlinks:             true,
+		FallbackToRegularMode:    true,
+		HardlinkBaseDir:          filepath.Join(root, "hardlinks"),
+	}}}
+	s := testService(t, Parts{Instances: store, Sync: sync, BackendPool: fsops.NewPool(store, local.NewBackend())})
+
+	result := realInjection(s).singleAdd.processHardlinkMode(
+		t.Context(),
+		linkCheck(t, 1, hash123),
+		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
+		torrent,
+		hash123,
+		meta.Name,
+		&CrossSeedRequest{},
+		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloads, "Course")},
+		"partial-contains",
+		meta.Files,
+		qbt.TorrentFiles{{Name: "Course/Lección 1.mp4", Size: 1000}},
+		&qbt.TorrentProperties{SavePath: downloads},
+		"category",
+		"category.cross",
+	)
+
+	require.True(t, result.Used, "the add must not fall back to regular mode")
+	require.Equal(t, runresult.Rejected, result.Result.Status)
+	require.Contains(t, result.Result.Message, "Course/Lecci_.mp4")
+	require.Nil(t, sync.addedOptions)
 }
 
 func TestProcessReflinkMode_SkipsBelowMaterializedCoverageThreshold(t *testing.T) {
