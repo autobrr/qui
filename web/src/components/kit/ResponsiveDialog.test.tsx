@@ -5,12 +5,16 @@
 
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { useState } from "react"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
 
 import { OTHER_DIALOG } from "@/components/command-palette/CommandPalette"
 import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { ResponsiveCommand, ResponsiveCommandItem, ResponsiveCommandList, ResponsiveCommandPopover } from "@/components/ui/responsive-command-popover"
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { stubPhone } from "@/test/stubPhone"
 
 import { BottomSheet, ResponsiveDialog, type PanelKind, type ResponsiveDialogProps } from "./ResponsiveDialog"
@@ -32,6 +36,14 @@ function shape() {
   if (document.querySelector("[data-slot=\"dialog-content\"]")) return "dialog"
   return "none"
 }
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
+})
+
+afterEach(() => {
+  Reflect.deleteProperty(Element.prototype, "scrollIntoView")
+})
 
 describe("ResponsiveDialog", () => {
   it.each([
@@ -230,6 +242,165 @@ describe("ResponsiveDialog", () => {
     expect(shape()).toBe("sheet")
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Draft" }).value).toBe("unsaved-edit")
     expect(document.activeElement).toBe(input)
+  })
+
+  it("closes only an open picker on the first outside click on desktop, then the dialog on the second", async () => {
+    stubPhone("desktop")
+    function DialogWithPicker() {
+      const [dialogOpen, setDialogOpen] = useState(true)
+      const [pickerOpen, setPickerOpen] = useState(false)
+      const [draft, setDraft] = useState("")
+      return (
+        <ResponsiveDialog kind="form" open={dialogOpen} onOpenChange={setDialogOpen} title="Add Torrent">
+          <input aria-label="Save path" value={draft} onChange={event => setDraft(event.target.value)} />
+          <ResponsiveCommandPopover
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            title="Tags"
+            trigger={<Button type="button">Add tags</Button>}
+          >
+            <ResponsiveCommand>
+              <ResponsiveCommandList>
+                <ResponsiveCommandItem value="movies">Movies</ResponsiveCommandItem>
+              </ResponsiveCommandList>
+            </ResponsiveCommand>
+          </ResponsiveCommandPopover>
+        </ResponsiveDialog>
+      )
+    }
+
+    render(<DialogWithPicker />)
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Save path" })
+    fireEvent.change(input, { target: { value: "/downloads" } })
+    fireEvent.click(screen.getByRole("button", { name: "Add tags" }))
+    screen.getByRole("option", { name: "Movies" })
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+
+    expect(screen.queryByRole("option", { name: "Movies" })).toBeNull()
+    expect(screen.getByRole("dialog")).toBeTruthy()
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Save path" }).value).toBe("/downloads")
+
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("closes only a non-modal menu dismissed on pointerdown before closing the desktop dialog", async () => {
+    stubPhone("desktop")
+    function DialogWithMenu() {
+      const [dialogOpen, setDialogOpen] = useState(true)
+      const [menuOpen, setMenuOpen] = useState(false)
+      return (
+        <ResponsiveDialog kind="form" open={dialogOpen} onOpenChange={setDialogOpen} title="Edit">
+          <DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
+            <DropdownMenuTrigger asChild>
+              <Button type="button">Actions</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem>Pause</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </ResponsiveDialog>
+      )
+    }
+
+    render(<DialogWithMenu />)
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Actions" }), { button: 0, ctrlKey: false })
+    screen.getByRole("menuitem", { name: "Pause" })
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+
+    expect(screen.queryByRole("menuitem", { name: "Pause" })).toBeNull()
+    expect(screen.getByRole("dialog")).toBeTruthy()
+
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("closes only an open picker on Escape on desktop", async () => {
+    stubPhone("desktop")
+    function DialogWithPicker() {
+      const [dialogOpen, setDialogOpen] = useState(true)
+      const [pickerOpen, setPickerOpen] = useState(false)
+      return (
+        <ResponsiveDialog kind="form" open={dialogOpen} onOpenChange={setDialogOpen} title="Add Torrent">
+          <ResponsiveCommandPopover
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            title="Tags"
+            trigger={<Button type="button">Add tags</Button>}
+          >
+            <ResponsiveCommand>
+              <ResponsiveCommandList>
+                <ResponsiveCommandItem value="movies">Movies</ResponsiveCommandItem>
+              </ResponsiveCommandList>
+            </ResponsiveCommand>
+          </ResponsiveCommandPopover>
+        </ResponsiveDialog>
+      )
+    }
+
+    render(<DialogWithPicker />)
+    fireEvent.click(screen.getByRole("button", { name: "Add tags" }))
+    screen.getByRole("option", { name: "Movies" })
+
+    fireEvent.keyDown(document.body, { key: "Escape" })
+
+    expect(screen.queryByRole("option", { name: "Movies" })).toBeNull()
+    expect(screen.getByRole("dialog")).toBeTruthy()
+  })
+
+  it("closes only an open popover on the first outside click of a side sheet", async () => {
+    function SheetWithPopover() {
+      const [sheetOpen, setSheetOpen] = useState(true)
+      const [popoverOpen, setPopoverOpen] = useState(false)
+      return (
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+          <SheetContent side="right" aria-describedby={undefined}>
+            <SheetTitle>Details</SheetTitle>
+            <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+              <PopoverTrigger asChild>
+                <Button type="button">Filter</Button>
+              </PopoverTrigger>
+              <PopoverContent>Options</PopoverContent>
+            </Popover>
+          </SheetContent>
+        </Sheet>
+      )
+    }
+
+    render(<SheetWithPopover />)
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }))
+    screen.getByText("Options")
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+
+    expect(screen.queryByText("Options")).toBeNull()
+    expect(screen.getByRole("dialog")).toBeTruthy()
+
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 })
 

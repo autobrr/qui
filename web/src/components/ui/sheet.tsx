@@ -8,13 +8,18 @@ import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { usePanelOpen } from "@/hooks/useCloseOnBack"
+import { NestedLayerProvider, useNestedLayer, useNestedLayerHost, usePanelOpen } from "@/hooks/useCloseOnBack"
 import { cn } from "@/lib/utils"
 import { StatusBarTint } from "@/components/ui/status-bar-tint"
 
 function Sheet(props: React.ComponentProps<typeof SheetPrimitive.Root>) {
   const panel = usePanelOpen(props)
-  return <SheetPrimitive.Root data-slot="sheet" {...props} {...panel} />
+  const layer = useNestedLayerHost()
+  return (
+    <NestedLayerProvider value={layer}>
+      <SheetPrimitive.Root data-slot="sheet" {...props} {...panel} />
+    </NestedLayerProvider>
+  )
 }
 
 function SheetTrigger({
@@ -62,6 +67,7 @@ function SheetContent({
   side = "right",
   hideClose = false,
   overlayClassName,
+  onPointerDownOutside,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
@@ -69,6 +75,7 @@ function SheetContent({
   overlayClassName?: string
 }) {
   const { t } = useTranslation("common")
+  const layer = useNestedLayer()
 
   return (
     <SheetPortal>
@@ -88,6 +95,13 @@ function SheetContent({
             "inset-x-0 bottom-0 h-auto border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
           className
         )}
+        onPointerDownOutside={(event) => {
+          if (layer?.hasOpenChild(event.detail.originalEvent)) {
+            event.preventDefault()
+            return
+          }
+          onPointerDownOutside?.(event)
+        }}
         {...props}
       >
         {side !== "bottom" && <StatusBarTint />}
