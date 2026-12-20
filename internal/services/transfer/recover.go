@@ -324,6 +324,9 @@ func (j *job) cleanTarget(ctx context.Context) {
 	j.removeTemporaryFiles(ctx)
 	folders := map[string]struct{}{}
 	for _, f := range j.files {
+		if ctx.Err() != nil {
+			return
+		}
 		if !keepPlaced && slices.Contains(placed, f.rel) {
 			j.remove(ctx, f.rel)
 		}
@@ -332,6 +335,9 @@ func (j *job) cleanTarget(ctx context.Context) {
 		}
 	}
 	for _, dir := range slices.SortedFunc(maps.Keys(folders), func(a, b string) int { return strings.Count(b, "/") - strings.Count(a, "/") }) {
+		if ctx.Err() != nil {
+			return
+		}
 		_ = j.root.Remove(ctx, dir)
 	}
 }
@@ -344,6 +350,9 @@ func (j *job) removeTemporaryFiles(ctx context.Context) {
 	}
 	remote := models.FilesystemAccessMode(j.target) == models.FilesystemModeRemote
 	for dir, files := range byDir {
+		if ctx.Err() != nil {
+			return
+		}
 		var present map[string]bool
 		if remote && len(files) > 1 {
 			present = j.cleanupEntries(ctx, dir)
@@ -354,6 +363,9 @@ func (j *job) removeTemporaryFiles(ctx context.Context) {
 		for _, rel := range files {
 			temp, link := j.tempName(rel), j.linkName(rel)
 			for _, name := range []string{temp, temp + incompleteExt, link, link + incompleteExt} {
+				if ctx.Err() != nil {
+					return
+				}
 				if present == nil || present[fsops.NormalizePath(j.rootPaths, path.Base(name))] {
 					j.remove(ctx, name)
 				}

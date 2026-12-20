@@ -10,9 +10,22 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/internal/fsops/local"
+	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/infohash"
 )
+
+type stopOnReadDir struct {
+	fsops.Backend
+	cancel context.CancelFunc
+}
+
+func (b stopOnReadDir) ReadDir(ctx context.Context, _ string) ([]fsops.DirEntry, error) {
+	b.cancel()
+	return nil, ctx.Err()
+}
 
 func TestCancelReleasesTheTorrentWhenCleanupTimesOut(t *testing.T) {
 	db := testdb.NewMigratedSQLite(t, "transfer-cleanup")
@@ -29,9 +42,19 @@ func TestCancelReleasesTheTorrentWhenCleanupTimesOut(t *testing.T) {
 	require.True(t, store.IsClaimed(1, hash))
 
 	svc := &Service{deps: Deps{Store: store, Now: time.Now}}
-	expired, cancel := context.WithDeadline(t.Context(), time.Time{})
+	j := svc.newJob(record)
+	j.target = &models.Instance{ID: 2, SSHHost: "target.test", SSHKeyEncrypted: "key", SSHHostKeyEncrypted: "pin"}
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	require.NoError(t, svc.newJob(record).finishCleanup(expired))
+	files := local.NewBackend()
+	j.dstFiles = stopOnReadDir{Backend: files, cancel: cancel}
+	j.rootDir, j.rootPaths = t.TempDir(), files.Paths()
+	j.root, err = files.OpenRoot(ctx, j.rootDir)
+	require.NoError(t, err)
+	defer j.release()
+	j.parts = []*part{}
+	j.files = []*groupFile{{rel: "one.mkv"}, {rel: "two.mkv"}}
+	require.NoError(t, j.finishCleanup(ctx))
 
 	reopened, err := NewStore(t.Context(), db)
 	require.NoError(t, err)
@@ -41,6 +64,6 @@ func TestCancelReleasesTheTorrentWhenCleanupTimesOut(t *testing.T) {
 	require.False(t, saved.FinishedAt.IsZero())
 	require.False(t, store.IsClaimed(1, hash))
 	require.False(t, reopened.IsClaimed(1, hash))
-	require.NotEmpty(t, saved.Log)
-	require.Contains(t, saved.Log[len(saved.Log)-1].Message, "timed out")
+	require.Len(t, saved.Log, 1)
+	require.Contains(t, saved.Log[0].Message, "timed out")
 }
