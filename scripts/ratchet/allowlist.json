@@ -128,7 +128,6 @@
     "internal/services/jackett/service.go": 6,
     "internal/services/license/license_service.go": 2,
     "internal/services/orphanscan/service.go": 4,
-    "internal/services/orphanscan/walker.go": 1,
     "internal/services/reannounce/service.go": 2,
     "internal/services/trackericons/service.go": 1,
     "internal/testutil/qbtstub/qbtstub.go": 1,
