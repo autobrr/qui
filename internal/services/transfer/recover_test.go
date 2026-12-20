@@ -512,11 +512,11 @@ func TestTransferCancelRemovesNothingFromACrossSeedInstanceThatMovedDuringTheRun
 		require.NoError(t, err)
 		require.NoError(t, r.svc.Cancel(t.Context(), <-ids))
 	})
-	cs.stub.OnWrite = func(endpoint string) {
+	cs.stub.SetOnWrite(func(endpoint string) {
 		if endpoint == "torrents/start" {
 			moveAndCancel()
 		}
-	}
+	})
 
 	id, err := r.svc.Start(t.Context(), r.request(s))
 	require.NoError(t, err)
@@ -571,7 +571,7 @@ func TestTransferRollbackStartsOnlyWhatQuiStopped(t *testing.T) {
 			r.seed(s)
 			episode := r.seedEpisode(s)
 			require.NoError(t, r.sync.BulkAction(t.Context(), r.source.ID, []string{episode}, "pause"))
-			r.dst.OnWrite = func(endpoint string) {
+			r.dst.SetOnWrite(func(endpoint string) {
 				r.dst.Reject = 0
 				switch {
 				case endpoint != "torrents/start":
@@ -580,7 +580,7 @@ func TestTransferRollbackStartsOnlyWhatQuiStopped(t *testing.T) {
 				default:
 					_ = os.Remove(filepath.Join(r.dstDir, showName, episode2))
 				}
-			}
+			})
 
 			var id int64
 			if tc.restart || tc.killAtStop {
@@ -588,14 +588,14 @@ func TestTransferRollbackStartsOnlyWhatQuiStopped(t *testing.T) {
 				child := newCrashChild()
 				if tc.killAtStop {
 					plan.At = ""
-					r.src.OnWrite = func(endpoint string) {
+					r.src.SetOnWrite(func(endpoint string) {
 						if endpoint == "torrents/stop" {
 							child.kill(t)
 						}
-					}
+					})
 				}
 				runCrashChild(t, plan, child, tc.killAtStop)
-				r.src.OnWrite = nil
+				r.src.SetOnWrite(nil)
 				r.restart()
 				r.svc.Wait()
 				require.NoError(t, r.db.QueryRowContext(t.Context(), `SELECT id FROM torrent_transfers`).Scan(&id))
@@ -656,11 +656,11 @@ func TestTransferCancel(t *testing.T) {
 			s := newShow(t, showName)
 			r.seed(s)
 			ids := make(chan int64, 1)
-			r.src.OnWrite = func(endpoint string) {
+			r.src.SetOnWrite(func(endpoint string) {
 				if endpoint == "torrents/stop" {
 					require.NoError(t, r.svc.Cancel(t.Context(), <-ids))
 				}
-			}
+			})
 			req := r.request(s)
 			req.Options.After = after
 			id, err := r.svc.Start(t.Context(), req)
@@ -683,11 +683,11 @@ func TestTransferCancel(t *testing.T) {
 		r.seed(s)
 		ids := make(chan int64, 1)
 		var cancelErr error
-		r.src.OnWrite = func(endpoint string) {
+		r.src.SetOnWrite(func(endpoint string) {
 			if endpoint == "torrents/delete" {
 				cancelErr = r.svc.Cancel(t.Context(), <-ids)
 			}
-		}
+		})
 		id, err := r.svc.Start(t.Context(), r.request(s))
 		require.NoError(t, err)
 		ids <- id
@@ -727,19 +727,19 @@ func TestTransferCancel(t *testing.T) {
 		r := newRig(t)
 		s := newShow(t, showName)
 		r.seed(s)
-		r.dst.OnWrite = func(endpoint string) {
+		r.dst.SetOnWrite(func(endpoint string) {
 			r.dst.Reject = 0
 			if endpoint == "torrents/start" {
 				r.dst.Reject = http.StatusInternalServerError
 			}
-		}
+		})
 		ids := make(chan int64, 1)
 		cancel := sync.OnceFunc(func() { require.NoError(t, r.svc.Cancel(t.Context(), <-ids)) })
-		r.src.OnWrite = func(endpoint string) {
+		r.src.SetOnWrite(func(endpoint string) {
 			if endpoint == "torrents/start" {
 				cancel()
 			}
-		}
+		})
 		id, err := r.svc.Start(t.Context(), r.request(s))
 		require.NoError(t, err)
 		ids <- id

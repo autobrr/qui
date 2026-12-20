@@ -81,30 +81,32 @@ type Server struct {
 
 	exec ExecMode
 
-	mu             sync.Mutex
-	latency        time.Duration
-	maxConns       int
-	fsync          bool
-	stderr         int
-	sftpMode       SFTPMode
-	dials          int
-	auths          int
-	accepts        int
-	channels       int
-	keepalives     int
-	requests       int
-	inFlight       int
-	maxInFlight    int
-	holdFor        int
-	holding        bool
-	held           chan struct{}
-	commands       [][]string
-	live           map[*ssh.ServerConn]struct{}
-	admitted       map[*ssh.ServerConn]int
-	reads          []ReadRange
-	readIndex      map[readKey]int
-	sessionWaiters []chan struct{}
-	dropOnExec     *execDrop
+	mu               sync.Mutex
+	latency          time.Duration
+	maxConns         int
+	fsync            bool
+	stderr           int
+	sftpMode         SFTPMode
+	dials            int
+	auths            int
+	accepts          int
+	channels         int
+	keepalives       int
+	requests         int
+	inFlight         int
+	maxInFlight      int
+	opensAndReads    map[openOrRead]struct{}
+	maxOpensAndReads int
+	holdFor          int
+	holding          bool
+	held             chan struct{}
+	commands         [][]string
+	live             map[*ssh.ServerConn]struct{}
+	admitted         map[*ssh.ServerConn]int
+	reads            []ReadRange
+	readIndex        map[readKey]int
+	sessionWaiters   []chan struct{}
+	dropOnExec       *execDrop
 
 	wg sync.WaitGroup
 
@@ -122,7 +124,7 @@ func NewServer(t testing.TB, hostKey ssh.Signer, exec ExecMode) *Server {
 	t.Helper()
 
 	server := &Server{exec: exec, HostKey: hostKey.PublicKey(), live: map[*ssh.ServerConn]struct{}{},
-		admitted: map[*ssh.ServerConn]int{}, readIndex: map[readKey]int{}, stallRelease: make(chan struct{}), stalled: make(chan struct{}),
+		admitted: map[*ssh.ServerConn]int{}, readIndex: map[readKey]int{}, opensAndReads: map[openOrRead]struct{}{}, stallRelease: make(chan struct{}), stalled: make(chan struct{}),
 		held: make(chan struct{})}
 	server.releaseStall = sync.OnceFunc(func() { close(server.stallRelease) })
 	server.releaseHeld = sync.OnceFunc(func() { close(server.held) })
@@ -232,6 +234,12 @@ func (s *Server) MaxInFlight() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.maxInFlight
+}
+
+func (s *Server) MaxOpensAndReadsInFlight() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.maxOpensAndReads
 }
 
 func (s *Server) ReleaseStall() {
@@ -385,6 +393,7 @@ func (s *Server) handleSession(conn *ssh.ServerConn, channel ssh.Channel, reques
 
 func (s *Server) serveSFTP(conn *ssh.ServerConn, channel ssh.Channel) {
 	cutter := &requestCutter{Channel: channel, conn: conn, server: s}
+	defer s.forgetOpensAndReads(cutter)
 	s.mu.Lock()
 	latency := s.latency
 	hold := s.holdFor > 0
@@ -398,7 +407,7 @@ func (s *Server) serveSFTP(conn *ssh.ServerConn, channel ssh.Channel) {
 		cutter.Channel = &requestRewriter{Channel: channel, fsync: cutter.fsync}
 	}
 	if latency > 0 || hold {
-		cutter.latency = newLatencyWriter(channel, latency, s, &s.wg)
+		cutter.latency = newLatencyWriter(cutter, latency, &s.wg)
 		defer cutter.latency.close()
 	}
 	server, err := sftp.NewServer(cutter)
@@ -784,7 +793,7 @@ func (t *requestCutter) Read(p []byte) (int, error) {
 		if p[0] == fxpWrite {
 			t.server.holdFromWrite()
 		}
-		t.server.requested()
+		t.server.requested(t, p[:n])
 		if p[0] == fxpRead {
 			t.server.read(t.conn, p[:n])
 		}
@@ -825,9 +834,15 @@ type readKey struct {
 }
 
 const (
+	fxpOpen  = 3
 	fxpRead  = 5
 	fxpWrite = 6
 )
+
+type openOrRead struct {
+	channel *requestCutter
+	id      uint32
+}
 
 func (s *Server) ReadRanges() []ReadRange {
 	s.mu.Lock()
@@ -859,26 +874,42 @@ func (s *Server) read(conn *ssh.ServerConn, body []byte) {
 	s.reads[i].From, s.reads[i].To = min(s.reads[i].From, offset), max(s.reads[i].To, end)
 }
 
-func (s *Server) requested() {
+func (s *Server) requested(channel *requestCutter, request []byte) {
 	s.mu.Lock()
 	s.requests++
 	s.inFlight++
 	s.maxInFlight = max(s.maxInFlight, s.inFlight)
+	if len(request) >= 5 && (request[0] == fxpOpen || request[0] == fxpRead) {
+		s.opensAndReads[openOrRead{channel: channel, id: binary.BigEndian.Uint32(request[1:5])}] = struct{}{}
+		s.maxOpensAndReads = max(s.maxOpensAndReads, len(s.opensAndReads))
+	}
 	if s.holding && s.inFlight >= s.holdFor {
 		s.releaseHeld()
 	}
 	s.mu.Unlock()
 }
 
-func (s *Server) answered() {
+func (s *Server) forgetOpensAndReads(channel *requestCutter) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for request := range s.opensAndReads {
+		if request.channel == channel {
+			delete(s.opensAndReads, request)
+		}
+	}
+}
+
+func (s *Server) answered(channel *requestCutter, reply []byte) {
 	s.mu.Lock()
 	s.inFlight--
+	if len(reply) >= 9 {
+		delete(s.opensAndReads, openOrRead{channel: channel, id: binary.BigEndian.Uint32(reply[5:9])})
+	}
 	s.mu.Unlock()
 }
 
 type latencyWriter struct {
-	w      io.Writer
-	server *Server
+	cutter *requestCutter
 	delay  time.Duration
 	queue  chan delayed
 	done   chan struct{}
@@ -891,8 +922,8 @@ type delayed struct {
 	answer bool
 }
 
-func newLatencyWriter(w io.Writer, delay time.Duration, server *Server, wg *sync.WaitGroup) *latencyWriter {
-	c := &latencyWriter{w: w, server: server, delay: delay, queue: make(chan delayed, 1024), done: make(chan struct{})}
+func newLatencyWriter(cutter *requestCutter, delay time.Duration, wg *sync.WaitGroup) *latencyWriter {
+	c := &latencyWriter{cutter: cutter, delay: delay, queue: make(chan delayed, 1024), done: make(chan struct{})}
 	wg.Go(c.forward)
 	return c
 }
@@ -910,7 +941,7 @@ func (c *latencyWriter) forward() {
 				timer.Stop()
 				return
 			}
-			if held := c.server.answerGate(); held != nil {
+			if held := c.cutter.server.answerGate(); held != nil {
 				select {
 				case <-held:
 				case <-c.done:
@@ -918,9 +949,9 @@ func (c *latencyWriter) forward() {
 				}
 			}
 			if d.answer {
-				c.server.answered()
+				c.cutter.server.answered(c.cutter, d.data)
 			}
-			if _, err := c.w.Write(d.data); err != nil {
+			if _, err := c.cutter.Channel.Write(d.data); err != nil {
 				c.once.Do(func() { close(c.done) })
 				return
 			}
@@ -1050,7 +1081,7 @@ func (t *requestCutter) send(p []byte, answer bool) error {
 		return t.latency.write(p, answer)
 	}
 	if answer {
-		t.server.answered()
+		t.server.answered(t, p)
 	}
 	_, err := t.Channel.Write(p)
 	return err
