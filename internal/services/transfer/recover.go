@@ -293,11 +293,17 @@ func (j *job) cleanup(ctx context.Context) {
 }
 
 func (j *job) cleanTarget(ctx context.Context) {
+	blind := j.rec.Way == WayBitTorrent && models.FilesystemAccessMode(j.target) == models.FilesystemModeNone
+	hasGroup := !blind && j.readGroup(ctx)
 	keepPlaced := false
 	if j.reached(stepPlace) {
+		var present map[string]bool
+		if j.root == nil && hasGroup {
+			present, keepPlaced = j.checkPlaced(ctx)
+		}
 		for i := range j.rec.Members {
 			m := &j.rec.Members[i]
-			keep, err := j.removeMember(ctx, m)
+			keep, err := j.removeMember(ctx, m, present)
 			if err != nil {
 				j.logf("qui cannot remove %s, so it keeps the files on %s: %v", m.Name, j.target.Name, err)
 				return
@@ -305,11 +311,11 @@ func (j *job) cleanTarget(ctx context.Context) {
 			keepPlaced = keepPlaced || keep
 		}
 	}
-	if j.rec.Way == WayBitTorrent && models.FilesystemAccessMode(j.target) == models.FilesystemModeNone {
+	if blind {
 		j.logf("qui cannot reach the files on %s, so the files of the Transfer torrent stay there.", j.target.Name)
 		return
 	}
-	if !j.readGroup(ctx) {
+	if !hasGroup {
 		j.logf("qui cannot read the names of the files of %s, so it leaves the files that it wrote on %s.", j.torrents("the"), j.target.Name)
 		return
 	}
@@ -321,11 +327,16 @@ func (j *job) cleanTarget(ctx context.Context) {
 		j.logf("qui cannot tell which files it placed on %s, so it keeps the files that it wrote there: %v", j.target.Name, err)
 		return
 	}
+	j.removeTemporaryFiles(ctx)
+	if keepPlaced {
+		return
+	}
 	folders := map[string]struct{}{}
 	for _, f := range j.files {
-		j.remove(ctx, j.tempName(f.rel), j.tempName(f.rel)+incompleteExt)
-		j.remove(ctx, j.linkName(f.rel), j.linkName(f.rel)+incompleteExt)
-		if !keepPlaced && slices.Contains(placed, f.rel) {
+		if ctx.Err() != nil {
+			return
+		}
+		if slices.Contains(placed, f.rel) {
 			j.remove(ctx, f.rel)
 		}
 		for dir := path.Dir(f.rel); dir != "."; dir = path.Dir(dir) {
@@ -333,8 +344,101 @@ func (j *job) cleanTarget(ctx context.Context) {
 		}
 	}
 	for _, dir := range slices.SortedFunc(maps.Keys(folders), func(a, b string) int { return strings.Count(b, "/") - strings.Count(a, "/") }) {
+		if ctx.Err() != nil {
+			return
+		}
 		_ = j.root.Remove(ctx, dir)
 	}
+}
+
+func (j *job) checkPlaced(ctx context.Context) (present map[string]bool, keep bool) {
+	own := j.landing()
+	if _, left := j.svc.land(j.rec.ID, own); left != nil {
+		j.logf("qui keeps the files on %s because another Transfer can use them.", j.target.Name)
+		return nil, true
+	}
+	torrents, err := j.svc.deps.Sync.GetTorrentRefsFresh(ctx, j.target.ID, qbittorrent.TorrentRefFilter{})
+	if err != nil {
+		j.logf("qui cannot check which torrents use the files on %s, so it keeps the files: %v", j.target.Name, err)
+		return nil, true
+	}
+	present = make(map[string]bool, len(j.rec.Members))
+	for _, m := range j.rec.Members {
+		if m.TargetInstanceID == j.target.ID {
+			present[m.Hash.String()] = false
+		}
+	}
+	used := landing{targetID: j.target.ID, paths: j.rootPaths, tops: make(map[string]struct{}, len(torrents))}
+	for _, t := range torrents {
+		if _, member := present[t.Hash]; member {
+			present[t.Hash] = true
+			continue
+		}
+		content := cmp.Or(t.ContentPath, t.SavePath)
+		if !j.rootPaths.IsAbs(content) {
+			keep = true
+			continue
+		}
+		used.tops[fsops.NormalizePath(j.rootPaths, content)] = struct{}{}
+	}
+	if keep || own.meets(used) {
+		j.logf("qui keeps the files on %s because another torrent can use them.", j.target.Name)
+		return present, true
+	}
+	return present, false
+}
+
+func (j *job) removeTemporaryFiles(ctx context.Context) {
+	byDir := make(map[string][]string)
+	for _, f := range j.files {
+		dir := path.Dir(f.rel)
+		byDir[dir] = append(byDir[dir], f.rel)
+	}
+	remote := models.FilesystemAccessMode(j.target) == models.FilesystemModeRemote
+	for dir, files := range byDir {
+		if ctx.Err() != nil {
+			return
+		}
+		var present map[string]bool
+		if remote && len(files) > 1 {
+			present = j.cleanupEntries(ctx, dir)
+			if present != nil && len(present) == 0 {
+				continue
+			}
+		}
+		for _, rel := range files {
+			temp, link := j.tempName(rel), j.linkName(rel)
+			for _, name := range []string{temp, temp + incompleteExt, link, link + incompleteExt} {
+				if ctx.Err() != nil {
+					return
+				}
+				if present == nil || present[fsops.NormalizePath(j.rootPaths, path.Base(name))] {
+					j.remove(ctx, name)
+				}
+			}
+		}
+	}
+}
+
+func (j *job) cleanupEntries(ctx context.Context, dir string) map[string]bool {
+	if dir != "." {
+		info, err := j.root.Lstat(ctx, dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			return map[string]bool{}
+		}
+		if err != nil || !info.IsDir {
+			return nil
+		}
+	}
+	entries, err := j.dstFiles.ReadDir(ctx, j.targetPath(dir))
+	if err != nil {
+		return nil
+	}
+	names := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		names[fsops.NormalizePath(j.rootPaths, entry.Name)] = true
+	}
+	return names
 }
 
 func (j *job) placedFiles(ctx context.Context) ([]string, error) {
@@ -370,7 +474,7 @@ func (j *job) absent(ctx context.Context, names ...string) bool {
 	return true
 }
 
-func (j *job) removeMember(ctx context.Context, m *Member) (keep bool, err error) {
+func (j *job) removeMember(ctx context.Context, m *Member, onTarget map[string]bool) (keep bool, err error) {
 	inst := j.target
 	if m.TargetInstanceID != j.target.ID {
 		if j.crossSeed, err = j.svc.instance(ctx, m.TargetInstanceID); err != nil {
@@ -384,7 +488,10 @@ func (j *job) removeMember(ctx context.Context, m *Member) (keep bool, err error
 			return true, nil
 		}
 	}
-	present, err := j.svc.has(ctx, inst.ID, m.Hash)
+	present, checked := onTarget[m.Hash.String()]
+	if inst.ID != j.target.ID || !checked {
+		present, err = j.svc.has(ctx, inst.ID, m.Hash)
+	}
 	switch {
 	case err != nil:
 		return false, err
@@ -484,6 +591,7 @@ func (j *job) cleanupRoot(ctx context.Context) bool {
 		j.logf("qui cannot open the save path %s on %s, so it leaves the files that it wrote there: %v", j.rootDir, j.target.Name, err)
 		return false
 	}
+	j.dstFiles = files
 	return true
 }
 

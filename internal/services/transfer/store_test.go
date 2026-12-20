@@ -284,6 +284,29 @@ func TestSaveKeepsTheProgressPostgresIntegration(t *testing.T) {
 	})
 }
 
+func TestALateSaveKeepsTheCancelAndTheStepsForCleanupPostgresIntegration(t *testing.T) {
+	t.Parallel()
+	engines(t, func(t *testing.T, db *database.DB) {
+		store := open(t, db)
+		running := group("aaaa")
+		require.NoError(t, store.Create(t.Context(), running))
+		cancel := *running
+		cancel.State = transfer.StateCancelled
+		require.NoError(t, store.Save(t.Context(), &cancel))
+
+		running.State = transfer.StateFailed
+		running.RetryAt = time.Now().Add(time.Hour)
+		running.Steps = append(running.Steps, transfer.Step{Name: "added", Detail: hashOf("aaaa").String()})
+		require.NoError(t, store.Save(t.Context(), running))
+
+		saved, err := open(t, db).Get(t.Context(), running.ID)
+		require.NoError(t, err)
+		require.Equal(t, transfer.StateCancelled, saved.State)
+		require.True(t, saved.RetryAt.IsZero())
+		require.Equal(t, running.Steps, saved.Steps)
+	})
+}
+
 func normalizeSteps(steps []transfer.Step) []transfer.Step {
 	for i := range steps {
 		steps[i].At = steps[i].At.UTC()
