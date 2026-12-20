@@ -975,7 +975,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		allOrphans = dedupeOrphans(d, append(allOrphans, abandoned...))
 	}
 
-	previewSort := strings.TrimSpace(settings.PreviewSort)
+	previewSort := strings.TrimSpace(string(settings.PreviewSort))
 	if previewSort == "" {
 		previewSort = "size_desc"
 	}

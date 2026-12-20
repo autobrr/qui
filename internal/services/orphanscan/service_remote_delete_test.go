@@ -31,14 +31,14 @@ func TestConfirmDeletion_RemoteExecTierDeletesOverSSH(t *testing.T) {
 	f, _ := newSSHFixture(t, "orphanscan-remote-exec-delete-e2e", sshtest.ExecGNU, models.SSHTierExec)
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.True(t, run.IdentityComplete)
 
 	require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID))
 	f.requireCompleted(t)
 	require.NoFileExists(t, f.orphan)
 	require.FileExists(t, f.owned)
-	require.Equal(t, "completed", f.run(t, run.ID).Status)
+	require.Equal(t, "completed", string(f.run(t, run.ID).Status))
 }
 
 func TestConfirmDeletion_RemoteRunWithIncompleteIdentityIsRefused(t *testing.T) {
@@ -49,11 +49,11 @@ func TestConfirmDeletion_RemoteRunWithIncompleteIdentityIsRefused(t *testing.T) 
 
 		f, _ := newSSHFixture(t, "orphanscan-remote-fallback-refuse", sshtest.ExecSFTPOnly, models.SSHTierExec)
 		run := f.scan(t, "manual")
-		require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+		require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 		require.False(t, run.IdentityComplete)
 
 		require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID), fsops.ErrNotCapable)
-		require.Equal(t, "preview_ready", f.run(t, run.ID).Status)
+		require.Equal(t, "preview_ready", string(f.run(t, run.ID).Status))
 		f.requireNothingDeleted(t)
 	})
 
@@ -66,12 +66,12 @@ func TestConfirmDeletion_RemoteRunWithIncompleteIdentityIsRefused(t *testing.T) 
 		})
 		f.setTier(models.SSHTierExec)
 		run := f.scan(t, "manual")
-		require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+		require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 		require.False(t, run.IdentityComplete)
 		require.Contains(t, run.ErrorMessage, IdentityIncompleteMessage)
 
 		require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID), fsops.ErrNotCapable)
-		require.Equal(t, "preview_ready", f.run(t, run.ID).Status)
+		require.Equal(t, "preview_ready", string(f.run(t, run.ID).Status))
 		f.requireNothingDeleted(t)
 	})
 
@@ -96,7 +96,7 @@ func TestConfirmDeletion_RemoteRunWithIncompleteIdentityIsRefused(t *testing.T) 
 		}
 
 		run := f.scan(t, "manual")
-		require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+		require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 		require.True(t, run.Partial)
 		require.False(t, run.IdentityComplete)
 
@@ -135,7 +135,7 @@ func TestConfirmDeletion_RemoteRunWithACutIgnoredLinkIsRefused(t *testing.T) {
 	require.NoError(t, err)
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.False(t, run.IdentityComplete)
 
 	require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID), fsops.ErrNotCapable)
@@ -181,7 +181,7 @@ func TestDeletion_RemoteEndpointChangedFailsTheRun(t *testing.T) {
 			f := newModeFixture(t, "orphanscan-remote-endpoint-confirm", models.FilesystemModeRemote, nil)
 			f.setTier(models.SSHTierExec)
 			run := f.scan(t, "manual")
-			require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 			f.instance.mu.Lock()
 			tc.change(&f.instance.inst)
@@ -190,7 +190,7 @@ func TestDeletion_RemoteEndpointChangedFailsTheRun(t *testing.T) {
 			require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID), ErrFilesystemModeChanged)
 
 			failed := f.run(t, run.ID)
-			require.Equal(t, "failed", failed.Status)
+			require.Equal(t, "failed", string(failed.Status))
 			require.Equal(t, FilesystemModeChangedMessage, failed.ErrorMessage)
 			f.requireNothingDeleted(t)
 		})
@@ -201,7 +201,7 @@ func TestDeletion_RemoteEndpointChangedFailsTheRun(t *testing.T) {
 			f := newModeFixture(t, "orphanscan-remote-endpoint-delete", models.FilesystemModeRemote, nil)
 			f.setTier(models.SSHTierExec)
 			run := f.scan(t, "manual")
-			require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 			f.instance.mu.Lock()
 			tc.change(&f.instance.inst)
@@ -209,7 +209,7 @@ func TestDeletion_RemoteEndpointChangedFailsTheRun(t *testing.T) {
 			f.svc.executeDeletion(t.Context(), 1, run.ID)
 
 			failed := f.run(t, run.ID)
-			require.Equal(t, "failed", failed.Status)
+			require.Equal(t, "failed", string(failed.Status))
 			require.Equal(t, FilesystemModeChangedMessage, failed.ErrorMessage)
 			f.requireNothingDeleted(t)
 		})
@@ -224,7 +224,7 @@ func TestMaybeAutoCleanup_RemoteExecTierRunCleansUp(t *testing.T) {
 
 	run := f.scan(t, "scheduled")
 	f.requireCompleted(t)
-	require.Equal(t, "completed", f.run(t, run.ID).Status)
+	require.Equal(t, "completed", string(f.run(t, run.ID).Status))
 	require.NoFileExists(t, f.orphan)
 	require.FileExists(t, f.owned)
 }
@@ -235,7 +235,7 @@ func TestMaybeAutoCleanup_RemoteRunWithIncompleteIdentityKeepsBothWarnings(t *te
 	f, _ := newSSHFixture(t, "orphanscan-remote-fallback-autoclean", sshtest.ExecSFTPOnly, models.SSHTierExec)
 
 	run := f.scan(t, "scheduled")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.Equal(t, IdentityIncompleteMessage+"\n\n"+AutoCleanupSkippedMessage, run.ErrorMessage)
 	f.requireNothingDeleted(t)
 	f.requireNoFailureEvent(t)
@@ -298,13 +298,13 @@ func TestExecuteDeletion_RemoteFailureText(t *testing.T) {
 			require.NoError(t, os.Mkdir(emptyDir, 0o750))
 
 			run := f.scan(t, "manual")
-			require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 			require.NoError(t, f.store.InsertFiles(t.Context(), run.ID, []models.OrphanScanFile{{FilePath: emptyDir, IsAbandonedDir: true, Status: "pending"}}))
 
 			f.svc.executeDeletion(t.Context(), 1, run.ID)
 
 			done := f.run(t, run.ID)
-			require.Equal(t, "completed", done.Status, "run error: %s", done.ErrorMessage)
+			require.Equal(t, "completed", string(done.Status), "run error: %s", done.ErrorMessage)
 			require.Contains(t, done.ErrorMessage, tc.want)
 			for _, unwanted := range tc.wantNone {
 				require.NotContains(t, done.ErrorMessage, unwanted)
@@ -380,12 +380,12 @@ func TestConfirmDeletion_LocalRunWithIncompleteIdentityIsRefused(t *testing.T) {
 	f.svc.backendPool = fsops.NewPoolWithRemote(f.instance, unreadableChildBackend{Backend: countingBackend{Backend: newTestBackend(), removes: f.removes}}, nil)
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.False(t, run.IdentityComplete)
 	require.Contains(t, run.ErrorMessage, IdentityIncompleteMessage)
 
 	require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID), fsops.ErrNotCapable)
-	require.Equal(t, "preview_ready", f.run(t, run.ID).Status)
+	require.Equal(t, "preview_ready", string(f.run(t, run.ID).Status))
 	f.requireNothingDeleted(t)
 }
 
@@ -396,7 +396,7 @@ func TestMaybeAutoCleanup_LocalRunWithIncompleteIdentityKeepsBothWarnings(t *tes
 	f.svc.backendPool = fsops.NewPoolWithRemote(f.instance, unreadableChildBackend{Backend: countingBackend{Backend: newTestBackend(), removes: f.removes}}, nil)
 
 	run := f.scan(t, "scheduled")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.False(t, run.IdentityComplete)
 	require.Equal(t, IdentityIncompleteMessage+"\n\n"+AutoCleanupSkippedMessage, run.ErrorMessage)
 	f.requireNothingDeleted(t)
@@ -415,7 +415,7 @@ func TestConfirmDeletion_RemoteRunFromBeforeTheColumnsKeepsItsPreview(t *testing
 	})
 
 	require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, runID), fsops.ErrNotCapable)
-	require.Equal(t, "preview_ready", f.run(t, runID).Status)
+	require.Equal(t, "preview_ready", string(f.run(t, runID).Status))
 	f.requireNothingDeleted(t)
 }
 
@@ -439,16 +439,16 @@ func TestChangeSSH_FailsOnlyRemotePreviews(t *testing.T) {
 	require.NoError(t, f.store.UpdateRunFilesystemMode(t.Context(), localID, models.FilesystemModeLocal, ""))
 	require.NoError(t, f.store.UpdateRunStatus(t.Context(), localID, "preview_ready"))
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	publisher := &recordingPublisher{}
 	f.svc.SetActivityPublisher(publisher)
 
 	require.NoError(t, f.svc.ChangeSSH(t.Context(), 1, func() error { return nil }))
 
 	failed := f.run(t, run.ID)
-	require.Equal(t, "failed", failed.Status)
+	require.Equal(t, "failed", string(failed.Status))
 	require.Equal(t, FilesystemModeChangedMessage, failed.ErrorMessage)
-	require.Equal(t, "preview_ready", f.run(t, localID).Status)
+	require.Equal(t, "preview_ready", string(f.run(t, localID).Status))
 	require.Equal(t, []activity.Event{{Kind: activity.KindOrphanScanRun, InstanceID: 1, ResourceID: strconv.FormatInt(run.ID, 10)}}, publisher.events)
 	require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID), ErrInvalidRunStatus)
 	f.requireNothingDeleted(t)
@@ -480,7 +480,7 @@ func TestChangeSSH_DeletionStartWaitsForAPendingChange(t *testing.T) {
 	f := newModeFixture(t, "orphanscan-ssh-change-vs-delete-start", models.FilesystemModeRemote, nil)
 	f.setTier(models.SSHTierExec)
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	changeReturned := make(chan struct{})
 	var heldAtStart bool
@@ -511,7 +511,7 @@ func TestChangeSSH_DeletionStartWaitsForAPendingChange(t *testing.T) {
 	require.True(t, heldInChange, "the change must run under the SSH lock")
 	require.True(t, heldAtStart, "the deletion must start under the SSH lock")
 	failed := f.run(t, run.ID)
-	require.Equal(t, "failed", failed.Status)
+	require.Equal(t, "failed", string(failed.Status))
 	require.Equal(t, FilesystemModeChangedMessage, failed.ErrorMessage)
 	f.requireNothingDeleted(t)
 }
@@ -527,7 +527,7 @@ func TestChangeSSH_WaitsForAStartingDeletion(t *testing.T) {
 	})
 	f.setTier(models.SSHTierExec)
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	starting := make(chan struct{})
 	start := make(chan struct{})
@@ -562,7 +562,7 @@ func TestChangeSSH_WaitsForAStartingDeletion(t *testing.T) {
 	stored, err := f.instance.Get(t.Context(), 1)
 	require.NoError(t, err)
 	require.Equal(t, "enc-v1", stored.SSHHostKeyEncrypted)
-	require.Equal(t, "completed", f.run(t, run.ID).Status)
+	require.Equal(t, "completed", string(f.run(t, run.ID).Status))
 }
 
 func TestChangeSSH_FailedChangeKeepsThePreview(t *testing.T) {
@@ -571,11 +571,11 @@ func TestChangeSSH_FailedChangeKeepsThePreview(t *testing.T) {
 	f := newModeFixture(t, "orphanscan-ssh-change-fails", models.FilesystemModeRemote, nil)
 	f.setTier(models.SSHTierExec)
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	errStore := errors.New("store failed")
 	require.ErrorIs(t, f.svc.ChangeSSH(t.Context(), 1, func() error { return errStore }), errStore)
-	require.Equal(t, "preview_ready", f.run(t, run.ID).Status)
+	require.Equal(t, "preview_ready", string(f.run(t, run.ID).Status))
 }
 
 func ignoredTorrentDirFixture(t *testing.T, f *modeFixture, savePath func(string) string, extra ...qbt.Torrent) (keep string) {
@@ -643,7 +643,7 @@ func TestExecuteScan_RemoteKeepsAliasOfAnIgnoredTorrentFile(t *testing.T) {
 			}
 
 			run := f.scan(t, "manual")
-			require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 			require.True(t, run.IdentityComplete)
 			files, err := f.store.GetFilesForDeletion(t.Context(), run.ID)
 			require.NoError(t, err)
@@ -689,7 +689,7 @@ func TestExecuteScan_RemoteIgnoredTorrentDirWalk(t *testing.T) {
 			}
 
 			run := f.scan(t, "manual")
-			require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 			require.Equal(t, missing, run.IdentityComplete)
 			require.Equal(t, !missing, run.Partial)
 		})
@@ -745,12 +745,12 @@ func TestExecuteDeletion_RemoteSSHChangeStopsTheLoop(t *testing.T) {
 			require.NoError(t, os.Mkdir(emptyDir, 0o750))
 
 			run := f.scan(t, "manual")
-			require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 			require.NoError(t, f.store.InsertFiles(t.Context(), run.ID, []models.OrphanScanFile{{FilePath: emptyDir, IsAbandonedDir: true, Status: "pending"}}))
 			f.svc.executeDeletion(t.Context(), 1, run.ID)
 
 			done := f.run(t, run.ID)
-			require.Equal(t, "completed", done.Status, "run error: %s", done.ErrorMessage)
+			require.Equal(t, "completed", string(done.Status), "run error: %s", done.ErrorMessage)
 			require.Equal(t, 1, done.FilesDeleted)
 			require.Contains(t, done.ErrorMessage, FilesystemModeChangedMessage)
 			require.EqualValues(t, 1, f.removes.Load(), "no Remove may follow the change")
@@ -761,7 +761,7 @@ func TestExecuteDeletion_RemoteSSHChangeStopsTheLoop(t *testing.T) {
 			require.NoError(t, err)
 			statuses := map[string]int{}
 			for _, file := range files {
-				statuses[file.Status]++
+				statuses[string(file.Status)]++
 			}
 			skipped := 2
 			if tc.lastFile {
@@ -798,7 +798,7 @@ func TestExecuteScan_RemotePinReplacedDuringTheScanFailsTheRun(t *testing.T) {
 	replacePinOnFileMap(t, f)
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "failed", run.Status)
+	require.Equal(t, "failed", string(run.Status))
 	require.Equal(t, ScanModeChangedMessage, run.ErrorMessage)
 	require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID), ErrInvalidRunStatus)
 	f.requireNothingDeleted(t)
@@ -829,7 +829,7 @@ func TestExecuteScan_RemoteKeySavedDuringTheWalkFailsTheRun(t *testing.T) {
 	}
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "failed", run.Status)
+	require.Equal(t, "failed", string(run.Status))
 	require.Equal(t, ScanModeChangedMessage, run.ErrorMessage)
 	require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID), ErrInvalidRunStatus)
 	f.requireNothingDeleted(t)
@@ -843,7 +843,7 @@ func TestExecuteScan_RemoteKeySavedBeforeThePreviewIsPublishedFailsTheRun(t *tes
 	f.svc.beforePreviewReady = func() { saveNewKey(t, f) }
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "failed", run.Status)
+	require.Equal(t, "failed", string(run.Status))
 	require.Equal(t, ScanModeChangedMessage, run.ErrorMessage)
 	require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID), ErrInvalidRunStatus)
 	f.requireNothingDeleted(t)
@@ -855,7 +855,7 @@ func TestConfirmDeletion_RemoteKeySavedWhenFailingThePreviewsErrsIsRefused(t *te
 	f := newModeFixture(t, "orphanscan-remote-key-fail-previews-errs", models.FilesystemModeRemote, nil)
 	f.setTier(models.SSHTierExec)
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	_, err := f.db.ExecContext(t.Context(), `
 		CREATE TRIGGER refuse_failing_runs BEFORE UPDATE OF status ON orphan_scan_runs
@@ -864,12 +864,12 @@ func TestConfirmDeletion_RemoteKeySavedWhenFailingThePreviewsErrsIsRefused(t *te
 	`)
 	require.NoError(t, err)
 	saveNewKey(t, f)
-	require.Equal(t, "preview_ready", f.run(t, run.ID).Status, "the injected error must keep the preview ready")
+	require.Equal(t, "preview_ready", string(f.run(t, run.ID).Status), "the injected error must keep the preview ready")
 	_, err = f.db.ExecContext(t.Context(), `DROP TRIGGER refuse_failing_runs`)
 	require.NoError(t, err)
 
 	require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID), ErrFilesystemModeChanged)
-	require.Equal(t, "failed", f.run(t, run.ID).Status)
+	require.Equal(t, "failed", string(f.run(t, run.ID).Status))
 	f.requireNothingDeleted(t)
 }
 
@@ -950,7 +950,7 @@ func TestExecuteScan_RemoteScanWaitsForAPendingSSHChange(t *testing.T) {
 	require.True(t, heldInChange, "the change must run under the SSH lock")
 	require.True(t, heldAtRead, "the scan must read the instance under the SSH lock")
 	run := f.run(t, runID)
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	mu.Lock()
 	defer mu.Unlock()
 	require.Equal(t, []string{"new"}, walked)
@@ -962,13 +962,13 @@ func TestExecuteDeletion_RemotePinReplacedAfterTheStartDeletesNothing(t *testing
 	f := newModeFixture(t, "orphanscan-remote-pin-at-delete-start", models.FilesystemModeRemote, nil)
 	f.setTier(models.SSHTierExec)
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	var statusAtReplace string
 	var once sync.Once
 	f.instance.onGet = func() {
 		once.Do(func() {
-			statusAtReplace = f.run(t, run.ID).Status
+			statusAtReplace = string(f.run(t, run.ID).Status)
 			replacePin(t, f)
 		})
 	}
@@ -976,7 +976,7 @@ func TestExecuteDeletion_RemotePinReplacedAfterTheStartDeletesNothing(t *testing
 
 	require.Equal(t, "deleting", statusAtReplace, "the pin must change after the run went deleting")
 	failed := f.run(t, run.ID)
-	require.Equal(t, "failed", failed.Status)
+	require.Equal(t, "failed", string(failed.Status))
 	require.Equal(t, FilesystemModeChangedMessage, failed.ErrorMessage)
 	f.requireNothingDeleted(t)
 }
@@ -987,20 +987,20 @@ func TestExecuteDeletion_RemoteSSHChangeBeforeTheFirstEntryFailsTheRun(t *testin
 	f := newModeFixture(t, "orphanscan-remote-ssh-change-before-delete", models.FilesystemModeRemote, nil)
 	f.setTier(models.SSHTierExec)
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	replacePinOnFileMap(t, f)
 	f.svc.executeDeletion(t.Context(), 1, run.ID)
 
 	failed := f.run(t, run.ID)
-	require.Equal(t, "failed", failed.Status)
+	require.Equal(t, "failed", string(failed.Status))
 	require.Zero(t, failed.FilesDeleted)
 	require.Contains(t, failed.ErrorMessage, FilesystemModeChangedMessage)
 	f.requireNothingDeleted(t)
 	files, err := f.store.ListFiles(t.Context(), run.ID, 100, 0, "")
 	require.NoError(t, err)
 	for _, file := range files {
-		require.Equal(t, "skipped", file.Status)
+		require.Equal(t, "skipped", string(file.Status))
 	}
 }
 
@@ -1023,7 +1023,7 @@ func TestExecuteDeletion_RemoteInstanceReloadErrorStopsTheLoop(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(filepath.Dir(f.orphan), "a-later.mkv"), []byte("later"), 0o600))
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	f.svc.executeDeletion(t.Context(), 1, run.ID)
 
 	done := f.run(t, run.ID)

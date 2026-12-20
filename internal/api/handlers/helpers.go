@@ -13,6 +13,7 @@ import (
 
 	"github.com/autobrr/qui/internal/api/middleware"
 	"github.com/autobrr/qui/internal/api/secretshapes"
+	"github.com/autobrr/qui/internal/api/shape"
 	internalqbittorrent "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/secrets"
 	"github.com/autobrr/qui/pkg/httphelpers"
@@ -29,6 +30,10 @@ type WarningResponse struct {
 
 func RespondJSON(w http.ResponseWriter, r *http.Request, status int, data any) {
 	writeJSON(w, middleware.AudienceOf(r), status, data)
+}
+
+func Stated[B, A any](handle func(http.ResponseWriter, *http.Request, shape.IO[B, A])) http.Handler {
+	return shape.Handle(RespondJSON, handle)
 }
 
 func RespondError(w http.ResponseWriter, status int, message string) {

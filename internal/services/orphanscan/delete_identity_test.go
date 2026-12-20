@@ -52,7 +52,7 @@ func fileStatuses(t *testing.T, store *models.OrphanScanStore, runID int64) map[
 	require.NoError(t, err)
 	got := make(map[string]string, len(files))
 	for _, file := range files {
-		got[file.FilePath] = file.Status + ": " + file.ErrorMessage
+		got[file.FilePath] = string(file.Status) + ": " + file.ErrorMessage
 	}
 	return got
 }
@@ -199,7 +199,7 @@ func TestExecuteDeletion_TorrentFileBehindASymlinkLoopDoesNotStopTheRun(t *testi
 	require.NoFileExists(t, orphan)
 	run, err := f.store.GetRun(t.Context(), f.runID)
 	require.NoError(t, err)
-	require.Equal(t, "completed", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "completed", string(run.Status), "run error: %s", run.ErrorMessage)
 }
 
 func TestExecuteDeletion_KeepsDiscUnitHoldingAFileATorrentReachesThroughAnAlias(t *testing.T) {
@@ -364,7 +364,7 @@ func TestExecuteDeletion_TorrentFileWithoutReadPermissionIsSkipped(t *testing.T)
 	require.NoFileExists(t, orphan)
 	run, err := f.store.GetRun(t.Context(), f.runID)
 	require.NoError(t, err)
-	require.Equal(t, "completed", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "completed", string(run.Status), "run error: %s", run.ErrorMessage)
 }
 
 type eioStatBackend struct {
@@ -397,7 +397,7 @@ func TestExecuteDeletion_UnreadableTorrentFileStopsTheRunBeforeAnyDelete(t *test
 	require.FileExists(t, orphan)
 	run, err := f.store.GetRun(t.Context(), f.runID)
 	require.NoError(t, err)
-	require.Equal(t, "failed", run.Status)
+	require.Equal(t, "failed", string(run.Status))
 	require.Contains(t, run.ErrorMessage, "could not check which files or folders torrents use")
 	require.Contains(t, run.ErrorMessage, broken)
 	require.Contains(t, run.ErrorMessage, "Fix access to that path or remove the torrent, then run a new scan.")
@@ -434,7 +434,7 @@ func TestExecuteDeletion_TorrentFileWithoutReadableIdentityStopsTheRunBeforeAnyD
 	require.FileExists(t, orphan)
 	run, err := f.store.GetRun(t.Context(), f.runID)
 	require.NoError(t, err)
-	require.Equal(t, "failed", run.Status)
+	require.Equal(t, "failed", string(run.Status))
 	require.Contains(t, run.ErrorMessage, "could not check which files or folders torrents use")
 	require.Contains(t, run.ErrorMessage, opaque)
 }
@@ -479,7 +479,7 @@ func TestExecuteDeletion_RemoteExecTierKeepsFileATorrentReachesThroughAnAlias(t 
 	symlinkOrSkip(t, filepath.Dir(f.orphan), aliasDir)
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	addTorrentAfterScan(f.svc, sftpPath(filepath.Dir(f.owned)), qbt.Torrent{SavePath: sftpPath(aliasDir)}, filepath.Base(f.orphan))
 	before := f.batches.Load()
 	f.svc.executeDeletion(t.Context(), 1, run.ID)
@@ -503,7 +503,7 @@ func TestExecuteDeletion_RemoteExecTierKeepsDiscUnitHoldingASymlinkATorrentReach
 	symlinkOrSkip(t, unit, aliasDir)
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.Contains(t, fileStatuses(t, f.store, run.ID), sftpPath(unit), "the scan lists it")
 	addTorrentAfterScan(f.svc, sftpPath(filepath.Dir(f.owned)), qbt.Torrent{SavePath: sftpPath(aliasDir)}, "BDMV/STREAM/00001.m2ts")
 	f.svc.executeDeletion(t.Context(), 1, run.ID)
@@ -524,7 +524,7 @@ func TestExecuteDeletion_RemoteExecTierSkipsTorrentFileWithoutReadPermission(t *
 	writeFile(t, filepath.Join(locked, "movie.mkv"))
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.NoError(t, os.Chmod(locked, 0o000))
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o750) })
 	addTorrentAfterScan(f.svc, sftpPath(filepath.Dir(f.owned)), qbt.Torrent{SavePath: sftpPath(locked)}, "movie.mkv")
@@ -533,7 +533,7 @@ func TestExecuteDeletion_RemoteExecTierSkipsTorrentFileWithoutReadPermission(t *
 
 	require.Greater(t, f.batches.Load(), before, "the delete reads identities through StatBatch")
 	got := f.run(t, run.ID)
-	require.Equal(t, "completed", got.Status, "run error: %s", got.ErrorMessage)
+	require.Equal(t, "completed", string(got.Status), "run error: %s", got.ErrorMessage)
 	require.NoFileExists(t, f.orphan)
 	require.FileExists(t, f.owned)
 }
@@ -589,13 +589,13 @@ func TestExecuteDeletion_RemoteConnectionLostWhileReadingIdentitiesDeletesNothin
 			})
 			f.setTier(models.SSHTierExec)
 			run := f.scan(t, "manual")
-			require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 			armed.Store(true)
 			f.svc.executeDeletion(t.Context(), 1, run.ID)
 
 			failed := f.run(t, run.ID)
-			require.Equal(t, "failed", failed.Status)
+			require.Equal(t, "failed", string(failed.Status))
 			require.Contains(t, failed.ErrorMessage, tc.want)
 			f.requireNothingDeleted(t)
 		})
