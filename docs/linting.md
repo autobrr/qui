@@ -49,7 +49,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | A torrent hash is an `infohash.Hash`, parsed where it enters qui. Look a torrent up through `qbittorrent.HashIndex`, and fold no hash case inline | forbidigo (`SyncSnapshot.Torrent`), `make lint-ratchet` (`hashcase`), the `infohash` tests |
 | Dedupe torrent hashes with `infohash.Unique` or `infohash.UniqueStrings`, and keep a set of them in an `infohash.Set` | forbidigo (`uniqueHashes`, `distinctHashes`), `make lint-ratchet` (`hashset`) |
 | Every request to a RED/OPS site takes the site's Request slot | forbidigo (`gazellemusic.NewClient`, `gazellemusic.NewRequestSlots`, a stored RED/OPS API key), `TestEveryClientOfOneServiceTakesItsSiteRequestSlot`, the fake-site cooldown tests (`gazelle_cooldown_test.go`, `gazellemusic/ratelimit_test.go`) |
-| Cross-seed selects active instances through `Service.resolveInstances`. Local match checks need the full list to report unchecked instances. | forbidigo (`instanceProvider.List`), `TestCrossSeedSkipsDisabledSources`, `TestRSSSkipsDisabledSources` |
+| Cross-seed selects active instances through `sourceReader.resolveInstances`. Local match checks need the full list to report unchecked instances. | forbidigo (`instanceProvider.List`), `TestCrossSeedSkipsDisabledSources`, `TestRSSSkipsDisabledSources` |
 | The partial pool sends commands through `partial_pool_control.go`. A changed save path or file selection releases a completed seed. | forbidigo (`partialPoolSync.BulkAction`), `TestPartialPoolReleasesOnlyTheChangedSeed`, `TestPartialPoolRestartsWithReview`, `TestPartialPoolPauseLogBudget` |
 | No DEBUG or INFO line about an off feature | `make lint-ratchet` (`offlog`) |
 | A step that tests replace is a part that the constructor always fills, with no production branch on a function field that only tests set | `make lint-ratchet` (`testhook`) |
@@ -110,7 +110,7 @@ The linters in `scripts/ratchet/golangci.yml` are rules that existing code does 
 - To get the count for a new or split file, run `go run ./scripts/ratchet` before you edit `allowlist.json`. Each "reports N problems, the allowlist allows M" line names the file, the linter, and N.
 - If you move code that has ratchet problems into another file, or rename such a file, move its count to the entry of the new path in the same change. The total check fails only when the total of a linter grows, and its message names each entry that grew. ADR 0077 has the reason.
 
-Each day, `.github/workflows/ratchet.yml` fixes up to 5 problems in one file of `allowlist.json` and opens a pull request with the `ratchet` label. ADR 0020 describes it. It does not take the `offlog`, `mapany`, `testsleep`, `testhash`, `hashset`, or `testhook` entries, and it opens no pull request while one with its label is open. The held effects of the frontend go down outside CI. See "Held Effects" below.
+Each day, `.github/workflows/ratchet.yml` fixes up to 5 problems in one file of `allowlist.json` and opens a pull request with the `ratchet` label. ADR 0020 describes it. It takes only the `nilerr`, `errchkjson`, `gocognit`, and `contextcheck` entries, and it opens no pull request while one with its label is open. The held effects of the frontend go down outside CI. See "Held Effects" below.
 
 ### Lines About an Off Feature
 
@@ -138,7 +138,7 @@ The counter reads one file at a time. It counts a sleep in a function that runs 
 - The value of a key, a variable, or a field whose name ends in `hash` or `hashes`, in any letter case, also before `V1` or `V2`: `Hash: "h1"`, `req.TargetHashes = []string{"e01", "full"}`, `"infohash_v2": "zz"`. In a list, each string counts.
 - A key of a map literal under a name that ends in `ByHash` or starts with `HashTo`: `HashToDomains: map[string]...{"h1": ...}`.
 
-An empty string and a string with a space in it do not count. A name for another kind of hash, such as `KeyHash` or `titleHash`, does not count: `otherHashWords` in `testhash.go` lists the words. A test of a string that is no hash gives the string a name that says so, such as `notHex`, and passes the name.
+An empty string and a string with a space in it do not count. A test of a string that is no hash gives the string a name that says so, such as `notHex`, and passes the name.
 
 The counter reads only the syntax tree. It does not see a hash that code builds, as `"hash" + strconv.Itoa(i)`, an argument of a helper, or a map under any other name. A reviewer still reads those.
 
