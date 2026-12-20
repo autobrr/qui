@@ -575,7 +575,7 @@ func (j *job) finishCleanup(ctx context.Context) error {
 	if ctx.Err() != nil {
 		j.logf("Cleanup timed out. Check both instances for files or torrents left behind.")
 	}
-	finishCtx, cancel := cleanupContext(ctx)
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 	return j.finish(finishCtx, StateCancelled)
 }
