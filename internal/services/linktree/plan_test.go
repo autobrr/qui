@@ -104,3 +104,31 @@ func TestPlanRefusesAnEscapingTorrentPath(t *testing.T) {
 		})
 	}
 }
+
+func TestPlan_RefusesALinkAtThePathOfAnotherTorrentFile(t *testing.T) {
+	const e1, e2 = "Show.S01/e1.mkv", "Show.S01/e2.mkv"
+	const dotted = "Show.S01/./e1.mkv"
+	tests := map[string]struct {
+		files   []string
+		link    string
+		refused bool
+	}{
+		"another file has the path of a link":            {[]string{e1, e2, e1}, e1, true},
+		"another file has the path of a link with a dot": {[]string{e1, e2, dotted}, e1, true},
+		"another file has the path of a dotted link":     {[]string{e1, e2, dotted}, dotted, true},
+		"two files that stay unlinked have one path":     {[]string{e1, e2, "Show.S01/.pad/8", "Show.S01/.pad/8"}, e1, false},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			req := newTestEnv(t).request()
+			req.Torrent.Files = tt.files
+			req.Links[0].TorrentPath = tt.link
+			_, err := Plan(t.Context(), req)
+			if !tt.refused {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorIs(t, err, ErrSharedPath)
+		})
+	}
+}

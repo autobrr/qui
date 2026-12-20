@@ -1048,7 +1048,7 @@ func TestProcessHardlinkMode_SkipsALinkAtThePathOfAMissingFile(t *testing.T) {
 		hash123,
 		meta.Name,
 		&CrossSeedRequest{},
-		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloads, "Course")},
+		&qbt.Torrent{Hash: strings.Repeat("c", 40), ContentPath: filepath.Join(downloads, "Course")},
 		"partial-contains",
 		meta.Files,
 		qbt.TorrentFiles{{Name: "Course/Lección 1.mp4", Size: 1000}},
