@@ -293,11 +293,17 @@ func (j *job) cleanup(ctx context.Context) {
 }
 
 func (j *job) cleanTarget(ctx context.Context) {
+	blind := j.rec.Way == WayBitTorrent && models.FilesystemAccessMode(j.target) == models.FilesystemModeNone
+	hasGroup := !blind && j.readGroup(ctx)
 	keepPlaced := false
 	if j.reached(stepPlace) {
+		var present map[string]bool
+		if j.root == nil && hasGroup {
+			present, keepPlaced = j.checkPlaced(ctx)
+		}
 		for i := range j.rec.Members {
 			m := &j.rec.Members[i]
-			keep, err := j.removeMember(ctx, m)
+			keep, err := j.removeMember(ctx, m, present)
 			if err != nil {
 				j.logf("qui cannot remove %s, so it keeps the files on %s: %v", m.Name, j.target.Name, err)
 				return
@@ -305,16 +311,13 @@ func (j *job) cleanTarget(ctx context.Context) {
 			keepPlaced = keepPlaced || keep
 		}
 	}
-	if j.rec.Way == WayBitTorrent && models.FilesystemAccessMode(j.target) == models.FilesystemModeNone {
+	if blind {
 		j.logf("qui cannot reach the files on %s, so the files of the Transfer torrent stay there.", j.target.Name)
 		return
 	}
-	if !j.readGroup(ctx) {
+	if !hasGroup {
 		j.logf("qui cannot read the names of the files of %s, so it leaves the files that it wrote on %s.", j.torrents("the"), j.target.Name)
 		return
-	}
-	if j.root == nil && j.reached(stepPlace) && !keepPlaced {
-		keepPlaced = !j.canRemovePlaced(ctx)
 	}
 	if !j.cleanupRoot(ctx) {
 		return
@@ -348,31 +351,41 @@ func (j *job) cleanTarget(ctx context.Context) {
 	}
 }
 
-func (j *job) canRemovePlaced(ctx context.Context) bool {
+func (j *job) checkPlaced(ctx context.Context) (present map[string]bool, keep bool) {
 	own := j.landing()
 	if _, left := j.svc.land(j.rec.ID, own); left != nil {
 		j.logf("qui keeps the files on %s because another Transfer can use them.", j.target.Name)
-		return false
+		return nil, true
 	}
 	torrents, err := j.svc.deps.Sync.GetTorrentRefsFresh(ctx, j.target.ID, qbittorrent.TorrentRefFilter{})
 	if err != nil {
 		j.logf("qui cannot check which torrents use the files on %s, so it keeps the files: %v", j.target.Name, err)
-		return false
+		return nil, true
+	}
+	present = make(map[string]bool, len(j.rec.Members))
+	for _, m := range j.rec.Members {
+		if m.TargetInstanceID == j.target.ID {
+			present[m.Hash.String()] = false
+		}
 	}
 	used := landing{targetID: j.target.ID, paths: j.rootPaths, tops: make(map[string]struct{}, len(torrents))}
 	for _, t := range torrents {
+		if _, member := present[t.Hash]; member {
+			present[t.Hash] = true
+			continue
+		}
 		content := cmp.Or(t.ContentPath, t.SavePath)
 		if !j.rootPaths.IsAbs(content) {
-			j.logf("qui cannot check the path of a torrent on %s, so it keeps the files.", j.target.Name)
-			return false
+			keep = true
+			continue
 		}
 		used.tops[fsops.NormalizePath(j.rootPaths, content)] = struct{}{}
 	}
-	if own.meets(used) {
+	if keep || own.meets(used) {
 		j.logf("qui keeps the files on %s because another torrent can use them.", j.target.Name)
-		return false
+		return present, true
 	}
-	return true
+	return present, false
 }
 
 func (j *job) removeTemporaryFiles(ctx context.Context) {
@@ -461,7 +474,7 @@ func (j *job) absent(ctx context.Context, names ...string) bool {
 	return true
 }
 
-func (j *job) removeMember(ctx context.Context, m *Member) (keep bool, err error) {
+func (j *job) removeMember(ctx context.Context, m *Member, onTarget map[string]bool) (keep bool, err error) {
 	inst := j.target
 	if m.TargetInstanceID != j.target.ID {
 		if j.crossSeed, err = j.svc.instance(ctx, m.TargetInstanceID); err != nil {
@@ -475,7 +488,10 @@ func (j *job) removeMember(ctx context.Context, m *Member) (keep bool, err error
 			return true, nil
 		}
 	}
-	present, err := j.svc.has(ctx, inst.ID, m.Hash)
+	present, checked := onTarget[m.Hash.String()]
+	if inst.ID != j.target.ID || !checked {
+		present, err = j.svc.has(ctx, inst.ID, m.Hash)
+	}
 	switch {
 	case err != nil:
 		return false, err
