@@ -19,8 +19,8 @@ Every live run, Dry run, and preview now opens one Prepared run, `openRun` in `i
 ## Consequences
 
 - A step that every run needs goes into the Prepared run. A difference between the Run kinds goes into its table, where the `exhaustive` linter asks for each kind.
-- The driver of the live run keeps what reads or writes the state of earlier runs: the rules that are due, the run lock, the stamps, the start of the Skip window, and the writes.
-- A run that records writes the Activity entry of a skip at once, before the next step that can fail (ADR 0039). A preview returns the skip.
+- The driver of the live run keeps what reads or writes the state of earlier runs: the rules that are due, the run lock, the stamps of the rules that ran, the start of the Skip window, and the writes. The Prepared run stamps the rules that it skips in a live run or a Dry run.
+- A live run and a Dry run write the Activity entry of a skip before the next step that can fail. A scheduled run leaves out a skip that it already reported and that did not change, and a run that a person starts always writes it (ADR 0039). A preview returns the skip.
 - When qui cannot read the instance, every Run kind fails. No skip for "Local file access" is decided from an instance that qui could not read.
 - The rules of a run read their Trackers from the same Sync snapshot as the torrents, so a tracker pattern gives the same result in the preview, in "Run now", and in a scheduled pass.
 - `forbidigo` reports a setup step outside the module.
