@@ -22,7 +22,7 @@ import type { ManualCrossSeedProposal } from "@/types"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { AlertTriangle, FileUp } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { CategoryPicker, TagPicker } from "./AddTorrentPickers"
@@ -65,7 +65,6 @@ export function ManualCrossSeedDialog({
   const crossSeedInstance = useCrossSeedInstanceOf(instanceId, open)
 
   const [file, setFile] = useState<File | null>(null)
-  const [torrentData, setTorrentData] = useState<string | null>(null)
   const [selectedHashes, setSelectedHashes] = useState<string[] | null>(null)
   const [pickedTargets, setPickedTargets] = useState<{ hash: string; name: string }[]>([])
   const [pinnedHash, setPinnedHash] = useState<string | null>(null)
@@ -77,7 +76,6 @@ export function ManualCrossSeedDialog({
 
   const resetDraft = () => {
     setFile(null)
-    setTorrentData(null)
     setSelectedHashes(null)
     setPickedTargets([])
     setPinnedHash(null)
@@ -94,24 +92,18 @@ export function ManualCrossSeedDialog({
 
   const activeFile = file ?? initialFile
 
-  useEffect(() => {
-    if (!open || !activeFile) {
-      setTorrentData(null)
-      return
-    }
-    let stale = false
-    fileToBase64(activeFile).then(data => {
-      if (!stale) setTorrentData(data)
-    }).catch(() => {
-      if (!stale) setTorrentData(null)
-    })
-    return () => {
-      stale = true
-    }
-  }, [open, activeFile])
+  const fileKey = activeFile ? `${activeFile.name}:${activeFile.size}:${activeFile.lastModified}` : ""
+  const fileQuery = useQuery({
+    queryKey: ["cross-seed-manual-file", fileKey],
+    queryFn: () => activeFile ? fileToBase64(activeFile) : Promise.reject(new Error("no file")),
+    enabled: open && activeFile !== null,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  })
+  const torrentData = open && activeFile ? fileQuery.data ?? null : null
 
   const requestedHash = selectedHashes?.length === 1 ? selectedHashes[0] : pinnedHash ?? preselectedTarget?.hash ?? undefined
-  const fileKey = activeFile ? `${activeFile.name}:${activeFile.size}:${activeFile.lastModified}` : ""
   const proposalsQuery = useQuery({
     queryKey: ["cross-seed-manual-proposals", instanceId, fileKey, requestedHash],
     queryFn: () => api.getManualCrossSeedProposals({
