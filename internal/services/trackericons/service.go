@@ -388,66 +388,16 @@ func (s *Service) fetchAndStoreIcon(ctx context.Context, host, trackerURL string
 			continue
 		}
 
-		localSeen := make(map[string]struct{})
-		var iconURLs []string
-
-		for _, baseURL := range baseURLs {
-			urls, err := s.discoverIcons(ctx, baseURL)
-			if isHostNotFound(err) {
-				return fmt.Errorf("%w: %w", ErrIconNotFound, err)
-			}
-			if err == nil {
-				for _, iconURL := range urls {
-					if _, ok := attempted[iconURL]; ok {
-						continue
-					}
-					if _, ok := localSeen[iconURL]; ok {
-						continue
-					}
-					localSeen[iconURL] = struct{}{}
-					iconURLs = append(iconURLs, iconURL)
-				}
-			}
-
-			for _, fallbackPath := range []string{"/favicon.ico", "/favicon.png", "/apple-touch-icon.png"} {
-				fallback := baseURL.ResolveReference(&url.URL{Path: fallbackPath}).String()
-				if _, ok := attempted[fallback]; ok {
-					continue
-				}
-				if _, seen := localSeen[fallback]; seen {
-					continue
-				}
-				localSeen[fallback] = struct{}{}
-				iconURLs = append(iconURLs, fallback)
-			}
+		iconURLs, err := s.collectIconURLs(ctx, baseURLs, attempted)
+		if err != nil {
+			return err
 		}
 
-		for _, iconURL := range iconURLs {
-			attempted[iconURL] = struct{}{}
-
-			data, contentType, err := s.fetchIconBytes(ctx, iconURL)
-			if err != nil {
-				if lastErr == nil || !errors.Is(err, context.DeadlineExceeded) {
-					lastErr = err
-				}
-				continue
-			}
-
-			img, err := decodeImage(data, contentType, iconURL)
-			if err != nil {
-				lastErr = err
-				continue
-			}
-
-			resized := resizeToSquare(img, 16)
-			if err := s.writePNG(resized, iconPath); err != nil {
-				return err
-			}
-
-			if s.activityPublisher != nil {
-				s.activityPublisher.Publish(activity.Event{Kind: activity.KindTrackerIcons})
-			}
-
+		stored, err := s.storeFirstIcon(ctx, iconURLs, iconPath, attempted, &lastErr)
+		if err != nil {
+			return err
+		}
+		if stored {
 			return nil
 		}
 	}
@@ -456,6 +406,71 @@ func (s *Service) fetchAndStoreIcon(ctx context.Context, host, trackerURL string
 		return fmt.Errorf("%w: %w", ErrIconNotFound, lastErr)
 	}
 	return ErrIconNotFound
+}
+
+func (s *Service) collectIconURLs(ctx context.Context, baseURLs []*url.URL, attempted map[string]struct{}) ([]string, error) {
+	localSeen := make(map[string]struct{})
+	var iconURLs []string
+	add := func(iconURL string) {
+		if _, ok := attempted[iconURL]; ok {
+			return
+		}
+		if _, ok := localSeen[iconURL]; ok {
+			return
+		}
+		localSeen[iconURL] = struct{}{}
+		iconURLs = append(iconURLs, iconURL)
+	}
+
+	for _, baseURL := range baseURLs {
+		urls, err := s.discoverIcons(ctx, baseURL)
+		if isHostNotFound(err) {
+			return nil, fmt.Errorf("%w: %w", ErrIconNotFound, err)
+		}
+		if err == nil {
+			for _, iconURL := range urls {
+				add(iconURL)
+			}
+		}
+
+		for _, fallbackPath := range []string{"/favicon.ico", "/favicon.png", "/apple-touch-icon.png"} {
+			add(baseURL.ResolveReference(&url.URL{Path: fallbackPath}).String())
+		}
+	}
+
+	return iconURLs, nil
+}
+
+func (s *Service) storeFirstIcon(ctx context.Context, iconURLs []string, iconPath string, attempted map[string]struct{}, lastErr *error) (bool, error) {
+	for _, iconURL := range iconURLs {
+		attempted[iconURL] = struct{}{}
+
+		data, contentType, err := s.fetchIconBytes(ctx, iconURL)
+		if err != nil {
+			if *lastErr == nil || !errors.Is(err, context.DeadlineExceeded) {
+				*lastErr = err
+			}
+			continue
+		}
+
+		img, err := decodeImage(data, contentType, iconURL)
+		if err != nil {
+			*lastErr = err
+			continue
+		}
+
+		resized := resizeToSquare(img, 16)
+		if err := s.writePNG(resized, iconPath); err != nil {
+			return false, err
+		}
+
+		if s.activityPublisher != nil {
+			s.activityPublisher.Publish(activity.Event{Kind: activity.KindTrackerIcons})
+		}
+
+		return true, nil
+	}
+	return false, nil
 }
 
 func (s *Service) discoverIcons(ctx context.Context, baseURL *url.URL) ([]string, error) {
