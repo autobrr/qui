@@ -544,332 +544,123 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	s.requests++
 	endpoint := strings.TrimPrefix(r.URL.Path, "/api/v2/")
 	s.calls[endpoint]++
-	if r.Method == http.MethodPost && endpoint != "auth/login" {
-		body, err := io.ReadAll(r.Body)
-		assert.NoError(s.t, err)
-		r.Body = io.NopCloser(strings.NewReader(string(body)))
-		s.bodies[endpoint] = string(body)
-		s.writes[endpoint]++
-		if s.OnWrite != nil {
-			s.OnWrite(endpoint)
-		}
-		if s.Reject != 0 {
-			w.WriteHeader(s.Reject)
-			return
-		}
+	if r.Method == http.MethodPost && endpoint != "auth/login" && !s.recordWrite(w, r, endpoint) {
+		return
 	}
-	params := r.URL.Query()
-	var form *multipart.Form
-	if r.Method == http.MethodPost {
-		_ = r.ParseForm()
-		params = r.PostForm
-		if mr, err := r.MultipartReader(); err == nil {
-			if form, err = mr.ReadForm(1 << 20); err == nil {
-				params = form.Value
-			}
-		}
-		if endpoint != "auth/login" {
-			s.params[endpoint] = params
-			s.writeLog = append(s.writeLog, endpoint)
-		}
-	}
+	params, form := s.readParams(r, endpoint)
 	param := func(key string) string {
 		if v := params[key]; len(v) > 0 {
 			return v[len(v)-1]
 		}
 		return ""
 	}
+	if !s.serveApp(w, r, endpoint, param) {
+		s.serveTorrents(w, r, endpoint, params, form, param)
+	}
+}
+
+func (s *Server) recordWrite(w http.ResponseWriter, r *http.Request, endpoint string) bool {
+	body, err := io.ReadAll(r.Body)
+	assert.NoError(s.t, err)
+	r.Body = io.NopCloser(strings.NewReader(string(body)))
+	s.bodies[endpoint] = string(body)
+	s.writes[endpoint]++
+	if s.OnWrite != nil {
+		s.OnWrite(endpoint)
+	}
+	if s.Reject != 0 {
+		w.WriteHeader(s.Reject)
+		return false
+	}
+	return true
+}
+
+func (s *Server) readParams(r *http.Request, endpoint string) (url.Values, *multipart.Form) {
+	params := r.URL.Query()
+	var form *multipart.Form
+	if r.Method != http.MethodPost {
+		return params, form
+	}
+	_ = r.ParseForm()
+	params = r.PostForm
+	if mr, err := r.MultipartReader(); err == nil {
+		if form, err = mr.ReadForm(1 << 20); err == nil {
+			params = form.Value
+		}
+	}
+	if endpoint != "auth/login" {
+		s.params[endpoint] = params
+		s.writeLog = append(s.writeLog, endpoint)
+	}
+	return params, form
+}
+
+func (s *Server) serveApp(w http.ResponseWriter, r *http.Request, endpoint string, param func(string) string) bool {
 	switch endpoint {
 	case "auth/login":
 		_, _ = io.WriteString(w, "Ok.")
 	case "app/webapiVersion":
-		s.versionReads++
-		if s.HangWebAPIVersion {
-			<-r.Context().Done()
-			return
-		}
-		if s.WebAPIVersionStatus != 0 {
-			w.WriteHeader(s.WebAPIVersionStatus)
-			return
-		}
-		_, _ = io.WriteString(w, s.webAPIVersion())
+		s.serveWebAPIVersion(w, r)
 	case "app/version":
 		_, _ = io.WriteString(w, "v5.1.0")
 	case "app/buildInfo":
-		if s.Platform == "" && s.Libtorrent == "" {
-			http.NotFound(w, r)
-			return
-		}
-		writeJSON(w, map[string]any{"platform": s.Platform, "libtorrent": s.Libtorrent})
+		s.buildInfo(w, r)
 	case "app/preferences":
-		if s.PreferencesStatus != 0 {
-			w.WriteHeader(s.PreferencesStatus)
-			return
-		}
-		downloadPath := s.DownloadPath
-		if downloadPath == "" {
-			downloadPath = join(s.savePath, "incomplete")
-		}
-		prefs := map[string]any{"save_path": s.savePath, "temp_path": downloadPath,
-			"temp_path_enabled": !s.DownloadPathOff, "auto_tmm_enabled": s.AutoManagement, "torrent_changed_tmm_enabled": !s.TorrentChangedTMMOff,
-			"category_changed_tmm_enabled": !s.CategoryChangedTMMOff, "scan_dirs": s.ScanDirs, "listen_port": s.ListenPort,
-			"bittorrent_protocol": s.BittorrentProtocol, "refresh_interval": cmp.Or(s.RefreshInterval, 1)}
-		if s.webAPIAtLeast("2.9.0") && !s.webAPIAtLeast("2.15.0") {
-			prefs["use_subcategories"] = !s.SubcategoriesOff
-		}
-		writeJSON(w, prefs)
+		s.preferences(w)
 	case "sync/maindata":
-		s.syncs++
-		if ch, ok := s.synced[s.syncs]; ok {
-			close(ch)
-		}
-		if s.OnSync != nil {
-			s.OnSync()
-		}
-		if s.syncs <= s.FailSyncs {
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		s.rid++
-		torrents := map[string]any{}
-		for h, t := range s.torrents {
-			content := t
-			if t.movingFrom != nil {
-				content = t.movingFrom
-			}
-			progress := 1.0
-			var state string
-			if t.add != nil {
-				var listed bool
-				if state, progress, listed = s.addedRow(t); !listed {
-					continue
-				}
-			}
-			if t.Incomplete {
-				progress = min(progress, 0.5)
-			}
-			if t.Moving {
-				state = string(qbt.TorrentStateMoving)
-			}
-			row := map[string]any{"name": t.Name, "save_path": t.SavePath, "download_path": t.DownloadPath,
-				"content_path": s.contentPath(content), "category": t.Category, "auto_tmm": t.AutoTMM,
-				"progress": progress, "infohash_v1": t.InfohashV1, "infohash_v2": t.InfohashV2,
-				"tags": strings.Join(t.Tags, ", "), "added_on": t.AddedOn, "completion_on": t.CompletionOn, "uploaded": t.Uploaded}
-			if state != "" {
-				row["state"] = state
-			}
-			if t.add != nil {
-				var size int64
-				for _, n := range t.add.sizes {
-					size += n
-				}
-				row["size"], row["amount_left"] = size, t.add.amountLeft()
-				if t.add.allTimeLate > 0 {
-					t.add.allTimeLate--
-				} else {
-					t.add.allTime = t.add.downloaded
-				}
-				row["downloaded"], row["downloaded_session"] = t.add.allTime, t.add.downloaded
-			}
-			if s.webAPIAtLeast("2.11.2") {
-				row["popularity"], row["has_metadata"] = t.Popularity, !t.NoMetadata
-				if t.NoMetadata {
-					row["private"] = nil
-				} else {
-					row["private"] = t.Private
-				}
-			}
-			torrents[h] = row
-		}
-		categories := map[string]any{}
-		for name := range s.categories {
-			categories[name] = s.categoryJSON(name)
-		}
-		full := !s.PartialUpdates || param("rid") == "0"
-		if full {
-			s.listed = map[string]bool{}
-			for h := range torrents {
-				s.listed[h] = true
-			}
-		} else if s.LeaveOutNew {
-			for h, row := range torrents {
-				if !s.listed[h] {
-					delete(row.(map[string]any), "added_on")
-				}
-			}
-		}
-		trackers := map[string][]string{}
-		for h, t := range s.torrents {
-			for _, tracker := range t.Trackers {
-				trackers[tracker.Url] = append(trackers[tracker.Url], h)
-			}
-		}
-		writeJSON(w, map[string]any{"rid": s.rid, "full_update": full, "torrents": torrents, "categories": categories, "trackers": trackers,
-			"server_state": map[string]any{"connection_status": "connected",
-				"last_external_address_v4": s.externalV4, "last_external_address_v6": s.externalV6, "free_space_on_disk": s.FreeSpace}})
+		s.mainData(w, param)
 	case "sync/torrentPeers":
-		t, ok := s.torrent(param("hash"))
-		if !ok {
-			http.NotFound(w, r)
-			return
-		}
-		peers := map[string]qbt.TorrentPeer{}
-		for _, p := range t.Peers {
-			peers[net.JoinHostPort(p.IP, strconv.Itoa(p.Port))] = p
-		}
-		writeJSON(w, map[string]any{"rid": 1, "full_update": true, "peers": peers})
+		s.torrentPeers(w, r, param)
+	case "app/getFreeSpaceAtPath":
+		s.freeSpaceAt(w, r)
+	case "app/setPreferences":
+		s.setPreferences(w, param)
+	default:
+		return false
+	}
+	return true
+}
+
+func (s *Server) serveTorrents(w http.ResponseWriter, r *http.Request, endpoint string, params url.Values, form *multipart.Form, param func(string) string) {
+	switch endpoint {
 	case "torrents/info":
-		rows := []qbt.Torrent{}
-		for h, t := range s.torrents {
-			rows = append(rows, qbt.Torrent{Hash: h, Name: t.Name, SavePath: t.SavePath, Trackers: t.Trackers})
-		}
-		writeJSON(w, rows)
+		s.torrentsInfo(w)
 	case "torrents/properties":
-		if t, ok := s.torrent(param("hash")); ok {
-			writeJSON(w, qbt.TorrentProperties{Hash: t.Hash, Name: t.Name, SavePath: t.SavePath, DownloadPath: t.DownloadPath})
-			return
-		}
-		http.NotFound(w, r)
+		s.properties(w, r, param)
 	case "torrents/files":
-		if hash, err := infohash.Parse(param("hash")); err == nil {
-			s.fileLists[hash]++
-		}
-		t, ok := s.torrent(param("hash"))
-		switch {
-		case ok && t.FileListFail:
-			w.WriteHeader(http.StatusInternalServerError)
-		case ok && !t.NoFileList:
-			writeJSON(w, s.apiFiles(t))
-		default:
-			http.NotFound(w, r)
-		}
+		s.torrentFiles(w, r, param)
 	case "torrents/delete":
-		for _, t := range s.selected(param("hashes"), "|") {
-			if strings.EqualFold(param("deleteFiles"), "true") {
-				s.remove(t)
-			}
-			delete(s.torrents, t.Hash)
-		}
+		s.deleteTorrents(param)
 	case "torrents/setLocation":
-		for _, t := range s.selected(param("hashes"), "|") {
-			t.AutoTMM = false
-			s.move(t, strings.TrimSpace(param("location")))
-		}
+		s.setLocation(param)
 	case "torrents/setSavePath":
-		for _, t := range s.selected(param("id"), "|") {
-			if !t.AutoTMM && t.DownloadPath == "" {
-				s.move(t, param("path"))
-			}
-		}
+		s.setSavePath(param)
 	case "torrents/setDownloadPath":
-		for _, t := range s.selected(param("id"), "|") {
-			p := param("path")
-			if t.AutoTMM || p == t.DownloadPath {
-				continue
-			}
-			save, dest := t.SavePath, p
-			if dest == "" {
-				dest = save
-			}
-			if t.Incomplete {
-				s.move(t, dest)
-			}
-			t.SavePath, t.DownloadPath = save, p
-		}
+		s.setDownloadPath(param)
 	case "torrents/rename":
-		t, ok := s.torrent(param("hash"))
-		switch {
-		case !ok:
-			w.WriteHeader(http.StatusNotFound)
-		case param("name") == "":
-			w.WriteHeader(http.StatusConflict)
-		default:
-			t.Name = param("name")
-			s.rid++
-		}
+		s.rename(w, param)
 	case "torrents/setCategory":
-		category := param("category")
-		if _, ok := s.categories[category]; !ok && category != "" {
-			w.WriteHeader(http.StatusConflict)
-			return
-		}
-		for i, t := range s.selected(param("hashes"), "|") {
-			if s.ConflictAfter > 0 && i == s.ConflictAfter {
-				w.WriteHeader(http.StatusConflict)
-				return
-			}
-			s.setCategory(t, category)
-		}
+		s.setCategories(w, param)
 	case "torrents/removeCategories":
-		for name := range strings.SplitSeq(param("categories"), "\n") {
-			destination := ""
-			if parent, _, found := strings.CutLast(name, "/"); found && s.webAPIAtLeast("2.15.0") {
-				destination = parent
-			}
-			for _, t := range s.torrents {
-				if t.Category != "" && s.inCategoryTree(t.Category, name) {
-					s.setCategory(t, destination)
-				}
-			}
-			maps.DeleteFunc(s.categories, func(c, _ string) bool { return s.inCategoryTree(c, name) })
-			maps.DeleteFunc(s.downloadPaths, func(c string, _ *qbt.CategoryDownloadPath) bool { return s.inCategoryTree(c, name) })
-		}
+		s.removeCategories(param)
 	case "torrents/setAutoManagement":
-		for _, t := range s.selected(param("hashes"), "|") {
-			if strings.EqualFold(param("enable"), "true") && !t.AutoTMM {
-				t.AutoTMM = true
-				s.moveATM(t, s.categoryPath(t.Category))
-			} else {
-				t.AutoTMM = strings.EqualFold(param("enable"), "true")
-			}
-		}
+		s.setAutoManagement(param)
 	case "torrents/addTags":
-		for _, t := range s.selected(param("hashes"), "|") {
-			for tag := range strings.SplitSeq(param("tags"), ",") {
-				if !slices.Contains(t.Tags, tag) {
-					t.Tags = append(t.Tags, tag)
-				}
-			}
-		}
+		s.addTags(param)
 	case "torrents/removeTags":
-		for _, t := range s.selected(param("hashes"), "|") {
-			if param("tags") == "" {
-				t.Tags = nil
-				continue
-			}
-			for tag := range strings.SplitSeq(param("tags"), ",") {
-				t.Tags = slices.DeleteFunc(t.Tags, func(have string) bool { return have == tag })
-			}
-		}
+		s.removeTags(param)
 	case "torrents/setTags":
-		if !s.webAPIAtLeast("2.11.4") {
-			http.NotFound(w, r)
-			return
-		}
-		for _, t := range s.selected(param("hashes"), "|") {
-			t.Tags = nil
-			if param("tags") != "" {
-				t.Tags = strings.Split(param("tags"), ",")
-			}
-		}
+		s.setTags(w, r, param)
 	case "torrents/add":
 		s.add(w, form, param)
 	case "torrents/filePrio":
 		s.filePrio(w, param)
 	case "torrents/start", "torrents/resume":
-		for _, t := range s.selected(param("hashes"), "|") {
-			s.start(t, false)
-		}
+		s.startTorrents(param)
 	case "torrents/setForceStart":
-		for _, t := range s.selected(param("hashes"), "|") {
-			if param("value") == "true" {
-				s.start(t, true)
-			}
-		}
+		s.forceStart(param)
 	case "torrents/stop", "torrents/pause":
-		for _, t := range s.selected(param("hashes"), "|") {
-			s.stop(t)
-		}
+		s.stopTorrents(param)
 	case "torrents/export":
 		s.export(w, param)
 	case "torrents/pieceStates":
@@ -882,93 +673,441 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		s.editTracker(w, param)
 	case "torrents/removeTrackers":
 		s.removeTrackers(w, param)
-	case "app/getFreeSpaceAtPath":
-		s.freeSpaceAt(w, r)
-	case "app/setPreferences":
-		var prefs struct {
-			SavePath *string `json:"save_path"`
-			TempPath *string `json:"temp_path"`
-		}
-		if json.Unmarshal([]byte(param("json")), &prefs) != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		if prefs.SavePath != nil {
-			s.savePath = *prefs.SavePath
-		}
-		if prefs.TempPath != nil {
-			s.DownloadPath = *prefs.TempPath
-		}
 	case "torrents/renameFile", "torrents/renameFolder":
 		s.renamePath(w, param, endpoint == "torrents/renameFolder")
 	case "torrents/recheck":
-		for _, t := range s.selected(param("hashes"), "|") {
-			s.recheck(t)
-		}
+		s.recheckTorrents(param)
 	case "torrents/setShareLimits":
 	case "torrents/categories":
-		if s.CategoriesStatus != 0 {
-			w.WriteHeader(s.CategoriesStatus)
-			return
-		}
-		categories := map[string]any{}
-		for name := range s.categories {
-			categories[name] = s.categoryJSON(name)
-		}
-		writeJSON(w, categories)
+		s.listCategories(w)
 	case "torrents/editCategory":
-		_, sentSavePath := params["savePath"]
-		partial := s.webAPIAtLeast("2.16.1")
-		if !sentSavePath && !partial {
-			w.WriteHeader(http.StatusBadRequest)
-			return
+		s.editCategory(w, endpoint, params, param)
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func (s *Server) serveWebAPIVersion(w http.ResponseWriter, r *http.Request) {
+	s.versionReads++
+	if s.HangWebAPIVersion {
+		<-r.Context().Done()
+		return
+	}
+	if s.WebAPIVersionStatus != 0 {
+		w.WriteHeader(s.WebAPIVersionStatus)
+		return
+	}
+	_, _ = io.WriteString(w, s.webAPIVersion())
+}
+
+func (s *Server) buildInfo(w http.ResponseWriter, r *http.Request) {
+	if s.Platform == "" && s.Libtorrent == "" {
+		http.NotFound(w, r)
+		return
+	}
+	writeJSON(w, map[string]any{"platform": s.Platform, "libtorrent": s.Libtorrent})
+}
+
+func (s *Server) preferences(w http.ResponseWriter) {
+	if s.PreferencesStatus != 0 {
+		w.WriteHeader(s.PreferencesStatus)
+		return
+	}
+	downloadPath := s.DownloadPath
+	if downloadPath == "" {
+		downloadPath = join(s.savePath, "incomplete")
+	}
+	prefs := map[string]any{"save_path": s.savePath, "temp_path": downloadPath,
+		"temp_path_enabled": !s.DownloadPathOff, "auto_tmm_enabled": s.AutoManagement, "torrent_changed_tmm_enabled": !s.TorrentChangedTMMOff,
+		"category_changed_tmm_enabled": !s.CategoryChangedTMMOff, "scan_dirs": s.ScanDirs, "listen_port": s.ListenPort,
+		"bittorrent_protocol": s.BittorrentProtocol, "refresh_interval": cmp.Or(s.RefreshInterval, 1)}
+	if s.webAPIAtLeast("2.9.0") && !s.webAPIAtLeast("2.15.0") {
+		prefs["use_subcategories"] = !s.SubcategoriesOff
+	}
+	writeJSON(w, prefs)
+}
+
+func (s *Server) mainData(w http.ResponseWriter, param func(string) string) {
+	s.syncs++
+	if ch, ok := s.synced[s.syncs]; ok {
+		close(ch)
+	}
+	if s.OnSync != nil {
+		s.OnSync()
+	}
+	if s.syncs <= s.FailSyncs {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	s.rid++
+	torrents := map[string]map[string]any{}
+	for h, t := range s.torrents {
+		if row, ok := s.syncRow(t); ok {
+			torrents[h] = row
 		}
-		name := param("category")
-		if _, ok := s.categories[name]; !ok {
-			if s.webAPIAtLeast("2.15.0") {
-				w.WriteHeader(http.StatusNotFound)
-			} else {
-				s.conflicts[endpoint]++
-				w.WriteHeader(http.StatusConflict)
+	}
+	categories := map[string]any{}
+	for name := range s.categories {
+		categories[name] = s.categoryJSON(name)
+	}
+	full := !s.PartialUpdates || param("rid") == "0"
+	if full {
+		s.listed = map[string]bool{}
+		for h := range torrents {
+			s.listed[h] = true
+		}
+	} else if s.LeaveOutNew {
+		for h, row := range torrents {
+			if !s.listed[h] {
+				delete(row, "added_on")
 			}
-			return
 		}
-		savePath, option := s.categories[name], s.downloadPaths[name]
-		_, sentOption := params["downloadPathEnabled"]
-		if sentSavePath {
-			savePath = param("savePath")
-			if savePath != "" {
-				savePath = path.Clean(savePath)
-			}
+	}
+	trackers := map[string][]string{}
+	for h, t := range s.torrents {
+		for _, tracker := range t.Trackers {
+			trackers[tracker.Url] = append(trackers[tracker.Url], h)
 		}
-		if sentOption || !partial {
-			option = nil
-			if enabled := param("downloadPathEnabled"); enabled == "true" || enabled == "false" {
-				option = &qbt.CategoryDownloadPath{Enabled: enabled == "true", Path: param("downloadPath")}
-			}
+	}
+	writeJSON(w, map[string]any{"rid": s.rid, "full_update": full, "torrents": torrents, "categories": categories, "trackers": trackers,
+		"server_state": map[string]any{"connection_status": "connected",
+			"last_external_address_v4": s.externalV4, "last_external_address_v6": s.externalV6, "free_space_on_disk": s.FreeSpace}})
+}
+
+func (s *Server) syncRow(t *Torrent) (map[string]any, bool) {
+	content := t
+	if t.movingFrom != nil {
+		content = t.movingFrom
+	}
+	progress := 1.0
+	var state string
+	if t.add != nil {
+		var listed bool
+		if state, progress, listed = s.addedRow(t); !listed {
+			return nil, false
 		}
-		if !s.webAPIAtLeast("2.15.0") && savePath == s.categories[name] && reflect.DeepEqual(option, s.downloadPaths[name]) {
-			s.conflicts[endpoint]++
+	}
+	if t.Incomplete {
+		progress = min(progress, 0.5)
+	}
+	if t.Moving {
+		state = string(qbt.TorrentStateMoving)
+	}
+	row := map[string]any{"name": t.Name, "save_path": t.SavePath, "download_path": t.DownloadPath,
+		"content_path": s.contentPath(content), "category": t.Category, "auto_tmm": t.AutoTMM,
+		"progress": progress, "infohash_v1": t.InfohashV1, "infohash_v2": t.InfohashV2,
+		"tags": strings.Join(t.Tags, ", "), "added_on": t.AddedOn, "completion_on": t.CompletionOn, "uploaded": t.Uploaded}
+	if state != "" {
+		row["state"] = state
+	}
+	if t.add != nil {
+		var size int64
+		for _, n := range t.add.sizes {
+			size += n
+		}
+		row["size"], row["amount_left"] = size, t.add.amountLeft()
+		if t.add.allTimeLate > 0 {
+			t.add.allTimeLate--
+		} else {
+			t.add.allTime = t.add.downloaded
+		}
+		row["downloaded"], row["downloaded_session"] = t.add.allTime, t.add.downloaded
+	}
+	if s.webAPIAtLeast("2.11.2") {
+		row["popularity"], row["has_metadata"] = t.Popularity, !t.NoMetadata
+		if t.NoMetadata {
+			row["private"] = nil
+		} else {
+			row["private"] = t.Private
+		}
+	}
+	return row, true
+}
+
+func (s *Server) torrentPeers(w http.ResponseWriter, r *http.Request, param func(string) string) {
+	t, ok := s.torrent(param("hash"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	peers := map[string]qbt.TorrentPeer{}
+	for _, p := range t.Peers {
+		peers[net.JoinHostPort(p.IP, strconv.Itoa(p.Port))] = p
+	}
+	writeJSON(w, map[string]any{"rid": 1, "full_update": true, "peers": peers})
+}
+
+func (s *Server) torrentsInfo(w http.ResponseWriter) {
+	rows := []qbt.Torrent{}
+	for h, t := range s.torrents {
+		rows = append(rows, qbt.Torrent{Hash: h, Name: t.Name, SavePath: t.SavePath, Trackers: t.Trackers})
+	}
+	writeJSON(w, rows)
+}
+
+func (s *Server) properties(w http.ResponseWriter, r *http.Request, param func(string) string) {
+	if t, ok := s.torrent(param("hash")); ok {
+		writeJSON(w, qbt.TorrentProperties{Hash: t.Hash, Name: t.Name, SavePath: t.SavePath, DownloadPath: t.DownloadPath})
+		return
+	}
+	http.NotFound(w, r)
+}
+
+func (s *Server) torrentFiles(w http.ResponseWriter, r *http.Request, param func(string) string) {
+	if hash, err := infohash.Parse(param("hash")); err == nil {
+		s.fileLists[hash]++
+	}
+	t, ok := s.torrent(param("hash"))
+	switch {
+	case ok && t.FileListFail:
+		w.WriteHeader(http.StatusInternalServerError)
+	case ok && !t.NoFileList:
+		writeJSON(w, s.apiFiles(t))
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func (s *Server) deleteTorrents(param func(string) string) {
+	for _, t := range s.selected(param("hashes"), "|") {
+		if strings.EqualFold(param("deleteFiles"), "true") {
+			s.remove(t)
+		}
+		delete(s.torrents, t.Hash)
+	}
+}
+
+func (s *Server) setLocation(param func(string) string) {
+	for _, t := range s.selected(param("hashes"), "|") {
+		t.AutoTMM = false
+		s.move(t, strings.TrimSpace(param("location")))
+	}
+}
+
+func (s *Server) setSavePath(param func(string) string) {
+	for _, t := range s.selected(param("id"), "|") {
+		if !t.AutoTMM && t.DownloadPath == "" {
+			s.move(t, param("path"))
+		}
+	}
+}
+
+func (s *Server) setDownloadPath(param func(string) string) {
+	for _, t := range s.selected(param("id"), "|") {
+		p := param("path")
+		if t.AutoTMM || p == t.DownloadPath {
+			continue
+		}
+		save, dest := t.SavePath, p
+		if dest == "" {
+			dest = save
+		}
+		if t.Incomplete {
+			s.move(t, dest)
+		}
+		t.SavePath, t.DownloadPath = save, p
+	}
+}
+
+func (s *Server) rename(w http.ResponseWriter, param func(string) string) {
+	t, ok := s.torrent(param("hash"))
+	switch {
+	case !ok:
+		w.WriteHeader(http.StatusNotFound)
+	case param("name") == "":
+		w.WriteHeader(http.StatusConflict)
+	default:
+		t.Name = param("name")
+		s.rid++
+	}
+}
+
+func (s *Server) setCategories(w http.ResponseWriter, param func(string) string) {
+	category := param("category")
+	if _, ok := s.categories[category]; !ok && category != "" {
+		w.WriteHeader(http.StatusConflict)
+		return
+	}
+	for i, t := range s.selected(param("hashes"), "|") {
+		if s.ConflictAfter > 0 && i == s.ConflictAfter {
 			w.WriteHeader(http.StatusConflict)
 			return
 		}
-		s.categories[name] = savePath
-		if option == nil {
-			delete(s.downloadPaths, name)
-		} else {
-			s.downloadPaths[name] = option
+		s.setCategory(t, category)
+	}
+}
+
+func (s *Server) removeCategories(param func(string) string) {
+	for name := range strings.SplitSeq(param("categories"), "\n") {
+		destination := ""
+		if parent, _, found := strings.CutLast(name, "/"); found && s.webAPIAtLeast("2.15.0") {
+			destination = parent
 		}
 		for _, t := range s.torrents {
-			if t.AutoTMM && t.Category == name {
-				if s.CategoryChangedTMMOff {
-					t.AutoTMM = false
-				} else {
-					s.moveATM(t, s.categoryPath(name))
-				}
+			if t.Category != "" && s.inCategoryTree(t.Category, name) {
+				s.setCategory(t, destination)
 			}
 		}
-	default:
+		maps.DeleteFunc(s.categories, func(c, _ string) bool { return s.inCategoryTree(c, name) })
+		maps.DeleteFunc(s.downloadPaths, func(c string, _ *qbt.CategoryDownloadPath) bool { return s.inCategoryTree(c, name) })
+	}
+}
+
+func (s *Server) setAutoManagement(param func(string) string) {
+	for _, t := range s.selected(param("hashes"), "|") {
+		if strings.EqualFold(param("enable"), "true") && !t.AutoTMM {
+			t.AutoTMM = true
+			s.moveATM(t, s.categoryPath(t.Category))
+		} else {
+			t.AutoTMM = strings.EqualFold(param("enable"), "true")
+		}
+	}
+}
+
+func (s *Server) addTags(param func(string) string) {
+	for _, t := range s.selected(param("hashes"), "|") {
+		for tag := range strings.SplitSeq(param("tags"), ",") {
+			if !slices.Contains(t.Tags, tag) {
+				t.Tags = append(t.Tags, tag)
+			}
+		}
+	}
+}
+
+func (s *Server) removeTags(param func(string) string) {
+	for _, t := range s.selected(param("hashes"), "|") {
+		if param("tags") == "" {
+			t.Tags = nil
+			continue
+		}
+		for tag := range strings.SplitSeq(param("tags"), ",") {
+			t.Tags = slices.DeleteFunc(t.Tags, func(have string) bool { return have == tag })
+		}
+	}
+}
+
+func (s *Server) setTags(w http.ResponseWriter, r *http.Request, param func(string) string) {
+	if !s.webAPIAtLeast("2.11.4") {
 		http.NotFound(w, r)
+		return
+	}
+	for _, t := range s.selected(param("hashes"), "|") {
+		t.Tags = nil
+		if param("tags") != "" {
+			t.Tags = strings.Split(param("tags"), ",")
+		}
+	}
+}
+
+func (s *Server) startTorrents(param func(string) string) {
+	for _, t := range s.selected(param("hashes"), "|") {
+		s.start(t, false)
+	}
+}
+
+func (s *Server) forceStart(param func(string) string) {
+	for _, t := range s.selected(param("hashes"), "|") {
+		if param("value") == "true" {
+			s.start(t, true)
+		}
+	}
+}
+
+func (s *Server) stopTorrents(param func(string) string) {
+	for _, t := range s.selected(param("hashes"), "|") {
+		s.stop(t)
+	}
+}
+
+func (s *Server) recheckTorrents(param func(string) string) {
+	for _, t := range s.selected(param("hashes"), "|") {
+		s.recheck(t)
+	}
+}
+
+func (s *Server) setPreferences(w http.ResponseWriter, param func(string) string) {
+	var prefs struct {
+		SavePath *string `json:"save_path"`
+		TempPath *string `json:"temp_path"`
+	}
+	if json.Unmarshal([]byte(param("json")), &prefs) != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	if prefs.SavePath != nil {
+		s.savePath = *prefs.SavePath
+	}
+	if prefs.TempPath != nil {
+		s.DownloadPath = *prefs.TempPath
+	}
+}
+
+func (s *Server) listCategories(w http.ResponseWriter) {
+	if s.CategoriesStatus != 0 {
+		w.WriteHeader(s.CategoriesStatus)
+		return
+	}
+	categories := map[string]any{}
+	for name := range s.categories {
+		categories[name] = s.categoryJSON(name)
+	}
+	writeJSON(w, categories)
+}
+
+func (s *Server) editCategory(w http.ResponseWriter, endpoint string, params url.Values, param func(string) string) {
+	_, sentSavePath := params["savePath"]
+	partial := s.webAPIAtLeast("2.16.1")
+	if !sentSavePath && !partial {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	name := param("category")
+	if _, ok := s.categories[name]; !ok {
+		if s.webAPIAtLeast("2.15.0") {
+			w.WriteHeader(http.StatusNotFound)
+		} else {
+			s.conflicts[endpoint]++
+			w.WriteHeader(http.StatusConflict)
+		}
+		return
+	}
+	savePath, option := s.categories[name], s.downloadPaths[name]
+	_, sentOption := params["downloadPathEnabled"]
+	if sentSavePath {
+		savePath = param("savePath")
+		if savePath != "" {
+			savePath = path.Clean(savePath)
+		}
+	}
+	if sentOption || !partial {
+		option = nil
+		if enabled := param("downloadPathEnabled"); enabled == "true" || enabled == "false" {
+			option = &qbt.CategoryDownloadPath{Enabled: enabled == "true", Path: param("downloadPath")}
+		}
+	}
+	if !s.webAPIAtLeast("2.15.0") && savePath == s.categories[name] && reflect.DeepEqual(option, s.downloadPaths[name]) {
+		s.conflicts[endpoint]++
+		w.WriteHeader(http.StatusConflict)
+		return
+	}
+	s.categories[name] = savePath
+	if option == nil {
+		delete(s.downloadPaths, name)
+	} else {
+		s.downloadPaths[name] = option
+	}
+	s.followCategory(name)
+}
+
+func (s *Server) followCategory(name string) {
+	for _, t := range s.torrents {
+		if t.AutoTMM && t.Category == name {
+			if s.CategoryChangedTMMOff {
+				t.AutoTMM = false
+			} else {
+				s.moveATM(t, s.categoryPath(name))
+			}
+		}
 	}
 }
 
