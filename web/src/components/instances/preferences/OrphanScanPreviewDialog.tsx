@@ -227,7 +227,7 @@ export function OrphanScanPreviewDialog({
                     )}
                     <PathCell path={f.filePath} shownPath={incognito.filePath(f.filePath)} />
                     {f.linkBaseDirOnly && (
-                      <Badge variant="outline" className="shrink-0 font-normal text-muted-foreground">
+                      <Badge variant="outline" size="sm" className="shrink-0">
                         {t("preferences.orphanScanPreview.linkBaseDirOnly")}
                       </Badge>
                     )}
