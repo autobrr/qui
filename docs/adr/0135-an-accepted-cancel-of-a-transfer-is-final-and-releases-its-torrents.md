@@ -16,6 +16,7 @@ When the cleanup cannot finish, qui must either keep the Hold or leave files beh
 - A cancel is refused after qui starts to remove the torrents from the source, because qui can then no longer roll the Transfer back. When a permanent failure ends the Transfer first, the cancel answers that the Transfer has ended.
 - A retry of a cancelled Transfer starts a new Transfer. The cancelled one stays cancelled.
 - A cancel that qui accepts while it cleans up after a permanent failure wins: the Transfer ends as Cancelled, with no failure notification.
+- A file change that qui already sent over SSH runs to its answer (ADR 0065), also past the 5 minutes. The Hold ends only after that answer, or after the connection closes.
 - A cleanup that runs out of time can leave files or Helper torrents, or a source torrent that qui stopped. A Helper torrent that stays keeps its own Hold.
 - After a restart, the cleanup first checks whether another Transfer or a torrent uses the files on the target. When qui cannot tell, it keeps them.
 - When the database refuses the save of the end, the Transfer stays unfinished and keeps its Hold until a later try saves it. qui tries again on its own.
