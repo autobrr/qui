@@ -136,7 +136,7 @@ try {
   for await (const message of query({
     prompt: profile.prompt,
     options: {
-      model: "claude-opus-5-6",
+      model: "opus",
       systemPrompt: { type: "preset", preset: "claude_code" },
       // Loads AGENTS.md, which holds the privacy rules for public comments.
       settingSources: ["project"],

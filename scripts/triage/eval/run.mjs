@@ -5,7 +5,7 @@
 // <evals-dir> holds cases/*.json and corpus/ (from snapshot.mjs). Each run uses
 // the Claude Code CLI on the signed-in subscription: --claude, or claude on
 // PATH. Its Bash checks change between versions, so give it the version that
-// the pinned Agent SDK in .github/scripts/triage bundles. The playbook, AGENTS.md,
+// the pinned Agent SDK in scripts/triage bundles. The playbook, AGENTS.md,
 // the triage scripts and the prompt come from this checkout, or from --ref.
 // The discussion-write.sh stand-in and the Bash permissions always come from
 // this checkout, so a --ref from before #4224 fails its writes.
@@ -59,9 +59,9 @@ const OVERLAY = [
   "docs/agents/triage.md",
   ".github/workflows/triage.yml",
   ".github/scripts/qbit-source.sh",
-  ".github/scripts/triage/run.mjs",
-  ".github/scripts/triage/package.json",
-  ".github/scripts/triage/package-lock.json",
+  "scripts/triage/run.mjs",
+  "scripts/triage/package.json",
+  "scripts/triage/package-lock.json",
 ];
 
 function readSource(path) {
@@ -139,7 +139,7 @@ function runClaude({ tree, prompt, binDir, worldFile, writesFile, transcript, di
   const deny = [evalsDir, repoRoot, workDir.replace(/\/$/, "") + "/worlds", join(homedir(), ".config/gh"), "/proc"].map((p) => `Read(/${p}/**)`);
   const args = [
     "-p",
-    "--model", "claude-opus-5-6",
+    "--model", "opus",
     "--permission-mode", "dontAsk",
     "--setting-sources", "project",
     "--settings", claudeSettings,
