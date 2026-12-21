@@ -136,7 +136,7 @@ try {
   for await (const message of query({
     prompt: profile.prompt,
     options: {
-      model: "claude-opus-5-6",
+      model: "opus",
       systemPrompt: { type: "preset", preset: "claude_code" },
       // Loads AGENTS.md, which holds the privacy rules for public comments.
       settingSources: ["project"],
@@ -182,7 +182,8 @@ try {
 }
 
 if (!result) process.exit(1);
-console.log(`result: ${result.subtype}, ${result.num_turns} turns, $${result.total_cost_usd.toFixed(2)}`);
+const models = Object.keys(result.modelUsage ?? {}).join(", ");
+console.log(`result: ${result.subtype}, ${result.num_turns} turns, $${result.total_cost_usd.toFixed(2)}, models: ${models}`);
 if (result.subtype !== "success" || result.is_error) process.exit(1);
 if (nightly) {
   if (process.exitCode || result.is_error !== false || !result.structured_output) process.exit(1);

@@ -192,7 +192,7 @@ class TestAgent(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
-        runner = Path(__file__).parent / "triage" / "run.mjs"
+        runner = Path(__file__).parents[2] / "scripts" / "triage" / "run.mjs"
         (root / "run.mjs").write_bytes(runner.read_bytes())
         sdk = root / "node_modules" / "@anthropic-ai" / "claude-agent-sdk"
         sdk.mkdir(parents=True)

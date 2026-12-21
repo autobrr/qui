@@ -121,7 +121,7 @@ jobs:
 
       - name: Install the Claude Agent SDK
         if: steps.pick.outputs.file
-        run: npm ci --ignore-scripts --no-audit --no-fund --prefix .github/scripts/triage
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix scripts/triage
 
       # A failed run still opens a draft pull request, so that the bot does not
       # pick the same file again each day without a human seeing it.
@@ -153,8 +153,8 @@ jobs:
 
             End with only the complete pull request body, using .github/pull_request_template.md. Read that template and docs/agents/performance-checks.md before writing it. Keep the required headings and checklist, remove HTML comments and unused placeholders, and omit optional sections only as the template permits. Do not wrap the body in a code fence or add a Report heading.
 
-            In Description, summarize each change, why it keeps the behaviour, and each nolint comment and its reason. Fill in Breaking change and Behaviour change explicitly. In Performance, assess the actual diff: give measurements if needed, or explain why there is no performance risk. If a required measurement cannot be made in this run, state that it is incomplete and leave its checklist item unchecked. Tick only checklist items you have completed. Keep CI check results out of How has this been tested?; that section is only for manual or live verification CI cannot do. In AI disclosure, state that the lint fix was AI-written with the Claude Agent SDK and name the model configured in .github/scripts/triage/run.mjs.
-        run: node .github/scripts/triage/run.mjs
+            In Description, summarize each change, why it keeps the behaviour, and each nolint comment and its reason. Fill in Breaking change and Behaviour change explicitly. In Performance, assess the actual diff: give measurements if needed, or explain why there is no performance risk. If a required measurement cannot be made in this run, state that it is incomplete and leave its checklist item unchecked. Tick only checklist items you have completed. Keep CI check results out of How has this been tested?; that section is only for manual or live verification CI cannot do. In AI disclosure, state that the lint fix was AI-written with the Claude Agent SDK and name the exact model ID that you run as.
+        run: node scripts/triage/run.mjs
 
       # The permission rules keep the agent to three files. This step makes
       # sure of it, saves the change as a patch, and then runs the checks.
