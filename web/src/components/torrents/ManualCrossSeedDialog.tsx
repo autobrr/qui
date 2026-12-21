@@ -38,6 +38,17 @@ const blockerKeys = {
   comparing: "manualCrossSeed.disabledReason.comparing",
 } as const satisfies Record<Exclude<ManualApplyBlocker["kind"], "assemblyUnavailable">, string>
 
+const fileIds = new WeakMap<File, number>()
+let lastFileId = 0
+function fileId(file: File): number {
+  let id = fileIds.get(file)
+  if (id === undefined) {
+    id = ++lastFileId
+    fileIds.set(file, id)
+  }
+  return id
+}
+
 interface ManualCrossSeedDialogProps {
   instanceId: number
   open: boolean
@@ -94,7 +105,7 @@ export function ManualCrossSeedDialog({
 
   const fileKey = activeFile ? `${activeFile.name}:${activeFile.size}:${activeFile.lastModified}` : ""
   const fileQuery = useQuery({
-    queryKey: ["cross-seed-manual-file", fileKey],
+    queryKey: ["cross-seed-manual-file", activeFile ? fileId(activeFile) : 0],
     queryFn: () => activeFile ? fileToBase64(activeFile) : Promise.reject(new Error("no file")),
     enabled: open && activeFile !== null,
     staleTime: Infinity,
