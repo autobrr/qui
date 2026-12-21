@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TrackerAddress } from "./sensitive"
+import type { FailureReason, SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TrackerAddress } from "./sensitive"
 
 export type BackupRunKind = "manual" | "hourly" | "daily" | "weekly" | "monthly" | "import"
 
@@ -178,7 +178,7 @@ export interface RestoreAppliedTotals {
 export interface RestoreErrorItem {
   operation: string
   target: string
-  message: string
+  message: FailureReason
 }
 
 export interface RestoreResult {

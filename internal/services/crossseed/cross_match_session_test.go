@@ -331,3 +331,46 @@ func must[T any](v T, err error) T {
 	}
 	return v
 }
+
+func TestCrossMatchSession_OtherInstanceBeforeLocalPaths(t *testing.T) {
+	t.Parallel()
+	name := "Harbor.Stones.2024.1080p.WEB.h264-GRP"
+	files := qbt.TorrentFiles{{Name: "Film.mkv", Size: 100}, {Name: "notes.NFO", Size: 1}}
+	svc := tierService(t, deleteMatchLibrary(
+		withTotalSize(crossMatchTorrent(1, cgA, name, "/data", "/data/Film.mkv", files)),
+		withTotalSize(crossMatchTorrent(2, cgB, name, "/elsewhere", "/elsewhere/Film.mkv", files)),
+	))
+	session, err := svc.OpenCrossMatchSession(t.Context(), 1, CrossMatchNeeds{OtherExists: true})
+	require.NoError(t, err)
+	result := session.Resolve(t.Context(), ResolveRequest{All: true})
+	require.Contains(t, result.OtherInstanceExists, cgA)
+	batch := session.(*crossMatchSession).files
+	for _, data := range batch.byKey {
+		require.Empty(t, data.data.paths)
+	}
+	data, ok := batch.get(t.Context(), 1, cgA, "/data")
+	require.True(t, ok)
+	require.Equal(t, map[string]struct{}{"/data/film.mkv": {}}, data.data.paths)
+	require.Equal(t, []int64{100}, data.data.sizes)
+}
+
+func TestCrossMatchSession_HardlinkUsesOnlyBatchFiles(t *testing.T) {
+	t.Parallel()
+	source, candidate := writeHardlinkFixture(t, cmEpisodeFile, true)
+	sm := deleteMatchLibrary(
+		withTotalSize(crossMatchTorrent(1, cgA, cmEpisode, source, filepath.Join(source, cmEpisodeFile), cmFile(cmEpisodeFile, 4))),
+		withTotalSize(crossMatchTorrent(2, cgB, cmEpisode, candidate, candidate, qbt.TorrentFiles{{Name: cmEpisodeFile, Size: 4}, {Name: "Menu.m2ts", Size: 9}})),
+	)
+	counter := &countingSync{serviceSync: sm}
+	svc := testService(t, localMatchParts(counter,
+		&models.Instance{ID: 1, IsActive: true, HasLocalFilesystemAccess: true},
+		&models.Instance{ID: 2, IsActive: true, HasLocalFilesystemAccess: true},
+	))
+	result := svc.BuildCrossMatchSets(t.Context(), 1, CrossMatchNeeds{OtherExists: true})
+	require.Contains(t, result.OtherInstanceExists, cgA)
+	require.ElementsMatch(t, []string{"1:" + cgA, "2:" + cgB}, counter.take())
+	for id, hash := range map[int]string{1: cgA, 2: cgB} {
+		_, cached := svc.torrentFilesCache.Get(cacheKeyForTorrentFiles(id, hash))
+		require.False(t, cached)
+	}
+}

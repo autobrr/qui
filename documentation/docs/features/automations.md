@@ -423,6 +423,7 @@ qui processes torrents by their final score. The **Live impact preview** shows t
 ## Tracker matching
 
 You can also scope trackers with a **Tracker** condition, but the tracker pattern field remains available.
+On qBittorrent 5.1 and newer, qui matches the pattern against every tracker domain on the torrent.
 
 | Pattern | Example | Matches |
 | --- | --- | --- |
@@ -579,7 +580,7 @@ Remove torrents from qBittorrent. **Delete must be standalone.** You cannot comb
 | --- | --- |
 | `delete` | Remove from client, keep files |
 | `deleteWithFiles` | Remove with files |
-| `deleteWithFilesPreserveCrossSeeds` | Remove files, but keep them if qui detects cross-seeds |
+| `deleteWithFilesPreserveCrossSeeds` | Remove files when no other torrent shares them. For shared files, [the whole group must match and one torrent must cover every shared file](#how-preserve-cross-seeds-works). |
 | `deleteWithFilesIncludeCrossSeeds` | Remove files and also delete all cross-seeded torrents sharing the same files |
 
 Delete skips a torrent while qBittorrent checks it, because the progress of the torrent is not correct until the check ends. qui still deletes a checking torrent that another match pulls in, such as a cross-seed in `deleteWithFilesIncludeCrossSeeds` mode.
@@ -598,7 +599,7 @@ The editor shows **Unregistered for at least** (hours or days, set to 2 days) on
 
 A delete rule on **Tracker message** or **Tracker status** alone, for example `Tracker message contains unregistered`, reads the raw tracker answer and gets no wait: it deletes on the first match. When an `AND` joins such a condition with **Unregistered**, the rule waits for the Unregistered condition. The editor shows a hint under each such condition of a delete rule. To get the wait, use **Unregistered**.
 
-- **Unregistered since:** qui stores in its database when it first sees a torrent as unregistered. Restarts of qui or qBittorrent and tracker downtime do not move it. It starts over when a tracker works again (DHT, PeX, and LSD do not count), the torrent stops, you edit its trackers in qui, or it leaves the client.
+- **Unregistered since:** qui stores in its database when it first sees a torrent as unregistered. Restarts of qui or qBittorrent and tracker downtime do not move it. It starts over when a tracker works again (DHT, PeX, and LSD do not count), the torrent stops, you edit its trackers in qui or through the [reverse proxy](./reverse-proxy.md), or it leaves the client. A stop in qui or through the reverse proxy counts at once. A stop in another app counts only when qui's tracker read, every 60 seconds, sees the torrent stopped: if the torrent starts again before that read, qui keeps the old time. To start the wait over for sure, stop the torrent in qui or through the reverse proxy.
 - **Live check:** Past its wait, a torrent whose tracker is down waits until the tracker answers unregistered again. Before a live delete, qui re-reads those trackers from qBittorrent and keeps working torrents. If that read fails, qui skips those deletes until the next run; other delete rules (ratio) still delete.
 - **Stopped torrents and startup:** Stopped torrents never become due because qBittorrent forgets tracker answers on stop, so a pause rule stops delete rules from deleting them. After startup, rules with a wait above 0 skip an instance until its first tracker health pass loads stored times (about a minute); the preview says to try again in a minute.
 - **Conditions and other rules:** A rule deletes for `Unregistered` only when it matches both with **Unregistered since** set and after the wait with a live unregistered answer. `Unregistered is not true` keeps waiting torrents; an `OR` matching another condition deletes at once. Another delete rule (ratio below 1) or a **Delete trigger** past its wait pulling in a cross-seed, hardlink copy, or group member still deletes a waiting torrent. All-or-none group deletes (`atomic: "all"`, keep-files with `groupId`) hold while one member waits.
@@ -901,7 +902,7 @@ Automations detect cross-seeded torrents (same content and files) and can handle
 - **Unknown groups**: A move, or a category or tag action with **Include affected cross-seeds**, skips a group when a file check cannot complete.
 - **Nested save folders**: Automatic moves skip a group when its torrents have different save folders. Giving those torrents the same destination can separate their shared files.
 - **Delete rules**:
-  - If cross-seeds exist, use `deleteWithFilesPreserveCrossSeeds` to keep files.
+  - If cross-seeds exist, use `deleteWithFilesPreserveCrossSeeds`. qui keeps the files when another torrent that shares them stays. When the whole group matches, qui needs one torrent that covers every shared file to remove the group.
   - Use `deleteWithFilesIncludeCrossSeeds` to delete matching torrents and all their cross-seeds together.
 - **Category rules**: Enable "Include affected cross-seeds" to move related torrents together.
 - **Blocking**: If cross-seeds are in protected categories, prevent category moves.
@@ -1323,16 +1324,21 @@ The preview expands and shows cross-seeds only in `Remove with files (include cr
 | --- | --- |
 | Remove with files | Full torrent size |
 | Preserve cross-seeds (no shared files) | Full torrent size |
-| Preserve cross-seeds (shared files) | 0 (files kept) |
+| Preserve cross-seeds (shared files, another torrent stays) | 0 (files kept) |
+| Preserve cross-seeds (shared files, the rule removes all of them) | 0 until the group is complete, then the wanted files of the final torrent once. If no torrent covers every shared file, the group counts as 0 |
 | Preserve or include cross-seeds (another instance needs the files, or is offline) | 0 (files kept) |
 
-**How preserve cross-seeds works:**
+#### How preserve cross-seeds works
 
 - Two torrents are candidates when they have the same Content Path, or when one Content Path is inside the folder of the other torrent. They are also candidates when they have the same Save Path and one torrent has no subfolder. qui then compares their resolved file paths and sizes.
-- qui does not treat torrents in the same directory that use different files as cross-seeds. qui removes their files.
-- If torrents share files or the file comparison cannot complete, qui keeps the files.
-- When one run removes every torrent that shares the files, qui keeps the files because each torrent still sees the others in the list from the start of the run. Use [orphan scan](./orphan-scan.md) to remove the leftover files.
-- Only torrents whose files qui removes contribute to the free-space projection.
+- qui does not treat torrents in the same directory that use different files as cross-seeds, so it removes their files.
+- qui keeps the files when another torrent that shares them stays in qBittorrent, or when a rule in `delete` (keep files) mode removes one of them in the same run. qui also keeps the files when the file comparison cannot complete, when a torrent on another instance shares them, or when a local instance is offline and qui cannot check it.
+- When one run removes every torrent in a shared-file group through one or more rules in this mode (including a Global rule), qui removes the files only if one torrent in the group covers every file shared by two or more torrents in that group. Among the torrents that cover all shared files, qui chooses the one with the most bytes in files selected for download. If two tie, the first one selected by the rules wins.
+- If no single torrent covers every shared file, qui skips the whole group. All its torrents and files stay, and the group counts as 0 bytes.
+- When a group qualifies, qui removes the other torrents without their files first, then removes the final torrent with its files only after every other torrent is removed. Preview and dry run show "With files" or "Files kept" for each torrent, and Recent Activity shows "Files kept due to cross-seeds" only when qui keeps the files.
+- If qBittorrent fails to remove a torrent, or a Transfer or a Share holds one, qui keeps the files so the torrent that stays keeps its data. qui also keeps the files when a torrent arrives in the same path or moves into it during the run, and while qBittorrent is moving any torrent on the instance. A later run removes that torrent with its files when it still matches the rule and no other torrent shares the files.
+- A file that only one torrent has (for example, an extra `.nfo` file on one cross-seed) stays on disk when that torrent is not the final torrent. Use [orphan scan](./orphan-scan.md) to find those files.
+- Only torrents whose files qui removes count toward the Free Space projection. A shared-file group counts 0 when another torrent stays or when no single torrent covers every shared file. When a rule removes the full group and a final torrent qualifies, Free Space ignores skipped files and counts that final torrent once, when the rule matches the last remaining torrent of the group. The group starts the Free Space cooldown only if the rule counted bytes and qBittorrent accepted the removal with files. The preview shows one rule alone, so when two rules remove a group together, each rule's preview counts 0 for that group while the live run removes the files.
 
 With **Include hardlinked copies**, a free-space rule counts the complete group that deletion selects through shared paths and hardlinks. Each physical file counts once. The preview uses the same estimate.
 

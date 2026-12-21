@@ -226,6 +226,9 @@ func (i *Injector) Inject(ctx context.Context, req *InjectRequest) (*InjectResul
 	result.Class = added.Class()
 
 	switch {
+	case result.Class == crossseed.ClassExists:
+		rollbackLinkTree(ctx, tree)
+		result.ErrorMessage = added.Message
 	case added.Outcome == crossseed.AddRefused:
 		rollbackLinkTree(ctx, tree)
 		result.ErrorMessage = fmt.Sprintf("failed to add torrent: %v", added.Err)

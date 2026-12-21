@@ -16,6 +16,12 @@ import { server } from "@/test/msw/server"
 
 const stubs = vi.hoisted(() => ({
   translation: { t: (key: string) => key, i18n: { language: "en", resolvedLanguage: "en" } },
+  incognito: false,
+}))
+
+vi.mock("@/lib/incognito/mode", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/incognito/mode")>(),
+  useIncognitoMode: () => [stubs.incognito, () => {}],
 }))
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -62,6 +68,39 @@ const nextPoll = () => act(() => vi.advanceTimersByTimeAsync(500))
 describe("InstanceBackups restore dialog", () => {
   afterEach(() => {
     vi.useRealTimers()
+    stubs.incognito = false
+  })
+
+  it("hides the reason of a restore error in incognito mode, because it can name a torrent", async () => {
+    stubs.incognito = true
+    const hash = "abcdef0123456789abcdef0123456789abcdef01"
+    const plan = { mode: "incremental", runId: 10, instanceId: 1, categories: {}, tags: {}, torrents: { add: [{ manifest: { hash, name: "Planted.Movie.2024.1080p.WEB-DL-GRP", sizeBytes: 1024 } }] } }
+    server.use(
+      http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "A", host: "http://a.test", connected: true }])),
+      http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentExport: true })),
+      http.get("*/api/instances/:id/backups/settings", () => HttpResponse.json(settings)),
+      http.get("*/api/instances/:id/backups/runs", () => HttpResponse.json({
+        runs: [{ id: 10, instanceId: 1, kind: "manual", status: "success", requestedBy: "ui", requestedAt: "2026-11-27T00:00:00Z", completedAt: "2026-11-27T00:01:00Z", totalBytes: 3072, torrentCount: 1 }],
+        hasMore: false,
+      })),
+      http.post("*/api/instances/:id/backups/runs/:runId/restore/preview", () => HttpResponse.json(plan)),
+      http.post("*/api/instances/:id/backups/runs/:runId/restore", () => HttpResponse.json({
+        mode: "incremental", runId: 10, instanceId: 1, dryRun: false, plan, applied: { categories: {}, tags: {}, torrents: {} },
+        errors: [{ operation: "add_torrent", target: hash, message: "Already in qBittorrent as \"Planted.Movie.2024.1080p.WEB-DL-GRP\"" }],
+      }))
+    )
+    renderPage()
+
+    const restoreBtn = await screen.findByRole("button", { name: "backups.history.restoreFromLatest" })
+    await waitFor(() => expect(restoreBtn.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(restoreBtn)
+    fireEvent.click(await screen.findByRole("switch", { name: "backups.restore.dryRun" }))
+    fireEvent.click(screen.getByRole("button", { name: "backups.restore.execute" }))
+    fireEvent.click(await screen.findByRole("button", { name: "backups.restore.confirm.action" }))
+
+    await screen.findByText("backups.restore.errors")
+    expect(document.body.textContent).toContain("transfers:incognitoHidden")
+    expect(document.body.innerHTML).not.toContain("Planted")
   })
 
   it("shows the progress of a restore that still runs when the dialog opens again, and keeps Execute off until it ends", async () => {

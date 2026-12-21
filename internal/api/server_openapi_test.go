@@ -14,46 +14,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
+	"github.com/autobrr/qui/internal/api/shape"
 	"github.com/autobrr/qui/internal/web/swagger"
 )
-
-var undocumentedRoutes = map[routeKey]struct{}{
-	{Method: http.MethodGet, Path: "/api/torznab/activity"}:                                         {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers"}:                                         {},
-	{Method: http.MethodPost, Path: "/api/torznab/indexers"}:                                        {},
-	{Method: http.MethodPost, Path: "/api/torznab/indexers/discover"}:                               {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers/health"}:                                  {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers/tracker-domains"}:                         {},
-	{Method: http.MethodDelete, Path: "/api/torznab/indexers/{indexerID}"}:                          {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers/{indexerID}"}:                             {},
-	{Method: http.MethodPut, Path: "/api/torznab/indexers/{indexerID}"}:                             {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers/{indexerID}/errors"}:                      {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers/{indexerID}/health"}:                      {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers/{indexerID}/stats"}:                       {},
-	{Method: http.MethodGet, Path: "/api/torznab/search/cache"}:                                     {},
-	{Method: http.MethodPut, Path: "/api/torznab/search/cache/settings"}:                            {},
-	{Method: http.MethodGet, Path: "/api/torznab/search/history"}:                                   {},
-	{Method: http.MethodGet, Path: "/api/torznab/search/recent"}:                                    {},
-	{Method: http.MethodPost, Path: "/api/instances/{instanceId}/backups/run"}:                      {},
-	{Method: http.MethodGet, Path: "/api/instances/{instanceId}/backups/runs"}:                      {},
-	{Method: http.MethodDelete, Path: "/api/instances/{instanceId}/backups/runs"}:                   {},
-	{Method: http.MethodDelete, Path: "/api/instances/{instanceId}/backups/runs/{runId}"}:           {},
-	{Method: http.MethodGet, Path: "/api/instances/{instanceId}/backups/runs/{runId}/manifest"}:     {},
-	{Method: http.MethodGet, Path: "/api/instances/{instanceId}/backups/settings"}:                  {},
-	{Method: http.MethodPut, Path: "/api/instances/{instanceId}/backups/settings"}:                  {},
-	{Method: http.MethodPost, Path: "/api/instances/{instanceId}/automations/apply"}:                {},
-	{Method: http.MethodPost, Path: "/api/instances/{instanceId}/automations/validate-regex"}:       {},
-	{Method: http.MethodPut, Path: "/api/instances/{instanceId}/automations/order"}:                 {},
-	{Method: http.MethodGet, Path: "/api/instances/{instanceId}/automations/activity/{activityId}"}: {},
-	{Method: http.MethodDelete, Path: "/api/instances/{instanceId}/automations/activity"}:           {},
-	{Method: http.MethodDelete, Path: "/api/instances/{instanceId}/automations/{ruleID}"}:           {},
-	{Method: http.MethodGet, Path: "/api/tracker-customizations"}:                                   {},
-	{Method: http.MethodPost, Path: "/api/tracker-customizations"}:                                  {},
-	{Method: http.MethodPut, Path: "/api/tracker-customizations/{id}"}:                              {},
-	{Method: http.MethodDelete, Path: "/api/tracker-customizations/{id}"}:                           {},
-	{Method: http.MethodGet, Path: "/api/dashboard-settings"}:                                       {},
-	{Method: http.MethodPut, Path: "/api/dashboard-settings"}:                                       {},
-}
 
 func TestAllEndpointsDocumented(t *testing.T) {
 	server := NewServer(newTestDependencies(t))
@@ -81,7 +44,7 @@ func collectRouterRoutes(t *testing.T, r chi.Routes) map[routeKey]struct{} {
 	t.Helper()
 
 	routes := make(map[routeKey]struct{})
-	err := chi.Walk(r, func(method string, path string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+	err := chi.Walk(r, func(method string, path string, handler http.Handler, _ ...func(http.Handler) http.Handler) error {
 		method = strings.ToUpper(method)
 		if !isComparableMethod(method) {
 			return nil
@@ -93,7 +56,7 @@ func collectRouterRoutes(t *testing.T, r chi.Routes) map[routeKey]struct{} {
 		}
 
 		route := routeKey{Method: method, Path: normalizedPath}
-		if _, skip := undocumentedRoutes[route]; skip {
+		if statement, _ := shape.StatementOf(handler); statement.Undescribed {
 			return nil
 		}
 

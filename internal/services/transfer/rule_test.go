@@ -181,6 +181,51 @@ func TestTransferSendsItsEndAsAnEvent(t *testing.T) {
 	require.True(t, strings.HasPrefix(failed.Message, "Torrent: "+showName+"\nTarget: homelab\nError: Not enough free space on homelab"), failed.Message)
 }
 
+func TestCancelDuringFailureCleanup(t *testing.T) {
+	for _, tc := range []struct {
+		step      string
+		want      transfer.State
+		cancelErr error
+	}{
+		{step: "clean up", want: transfer.StateCancelled},
+		{step: "failed", want: transfer.StateFailed, cancelErr: transfer.ErrFinished},
+	} {
+		t.Run(tc.step, func(t *testing.T) {
+			r := newRig(t)
+			sent := &events{}
+			r.deps.Notifier = sent
+			hold := newHoldAt(r.db, tc.step)
+			r.restartOn(hold)
+			release := sync.OnceFunc(func() { close(hold.release) })
+			t.Cleanup(release)
+			s := newShow(t, showName)
+			r.seed(s)
+			r.disk.free = 69
+
+			id, err := r.svc.Start(t.Context(), r.request(s))
+			require.NoError(t, err)
+			<-hold.held
+			require.Equal(t, transfer.FailurePermanent, r.get(id).FailureClass)
+			require.ErrorIs(t, r.svc.Cancel(t.Context(), id), tc.cancelErr)
+			require.Equal(t, tc.want, r.get(id).State)
+			release()
+			r.svc.Wait()
+
+			record := r.get(id)
+			require.Equal(t, tc.want, record.State)
+			require.Equal(t, string(tc.want), record.Steps[len(record.Steps)-1].Name)
+			require.False(t, record.FinishedAt.IsZero())
+			require.False(t, r.store.IsClaimed(r.source.ID, mustParse(t, s.hash)))
+			if tc.want == transfer.StateFailed {
+				require.Len(t, sent.events, 1)
+				require.Equal(t, notifications.EventTransferFailed, sent.events[0].Type)
+			} else {
+				require.Empty(t, sent.events)
+			}
+		})
+	}
+}
+
 func TestATransferSendsOneEventAfterTheRecordOfItsEnd(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

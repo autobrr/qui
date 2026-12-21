@@ -6,6 +6,7 @@ package api
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -155,6 +156,28 @@ func TestMCPGetOperation(t *testing.T) {
 		require.Len(t, detail.Parameters, 1)
 		require.Equal(t, "instanceID", detail.Parameters[0].Name)
 		require.Contains(t, detail.Body.Properties["action"].Enum, "pause")
+	})
+
+	t.Run("the orphan scan settings change gives all eleven fields of its body, none of them required", func(t *testing.T) {
+		type objectSchema struct {
+			Ref        string                    `json:"$ref"`
+			Required   []string                  `json:"required"`
+			Properties map[string]jsontext.Value `json:"properties"`
+		}
+		detail := structured[struct {
+			Reach        string                  `json:"reach"`
+			BodyRequired bool                    `json:"body_required"`
+			Body         objectSchema            `json:"body"`
+			Schemas      map[string]objectSchema `json:"schemas"`
+		}](t, callTool(t, session, "get_operation", `{"operation":"PUT /instances/{instanceID}/orphan-scan/settings"}`))
+		require.Equal(t, string(qmcp.ReachDestructive), detail.Reach)
+		body, ok := detail.Schemas[strings.TrimPrefix(detail.Body.Ref, "#/components/schemas/")]
+		require.True(t, ok, "the body names %q, which the answer does not give", detail.Body.Ref)
+		require.ElementsMatch(t, []string{
+			"enabled", "gracePeriodMinutes", "ignorePaths", "scanIntervalHours", "previewSort", "maxFilesPerRun",
+			"autoCleanupEnabled", "autoCleanupMaxFiles", "scanDefaultSavePath", "scanCategoryPaths", "deleteAbandonedDirs",
+		}, slices.Collect(maps.Keys(body.Properties)))
+		require.Empty(t, body.Required, "qui accepts a body with one field and leaves the other settings")
 	})
 
 	t.Run("every Operation of the catalog answers, and every General one has a summary", func(t *testing.T) {

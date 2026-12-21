@@ -464,7 +464,7 @@ func TestExecuteScan_RemoteStoresSlashPaths(t *testing.T) {
 	require.NoError(t, err)
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.Equal(t, []string{"/srv/data"}, run.ScanPaths)
 
 	files, err := f.store.GetFilesForDeletion(t.Context(), run.ID)
@@ -528,7 +528,7 @@ func TestPathDialect_DeletionRechecks(t *testing.T) {
 	require.NoError(t, err)
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	live = len(torrents)
 	files[hLate] = qbt.TorrentFiles{{Name: "late.mkv"}}
@@ -544,7 +544,7 @@ func TestPathDialect_DeletionRechecks(t *testing.T) {
 	require.NoError(t, err)
 	got := map[string]string{}
 	for _, file := range listed {
-		got[file.FilePath] = file.Status + ": " + file.ErrorMessage
+		got[file.FilePath] = string(file.Status) + ": " + file.ErrorMessage
 	}
 	require.Equal(t, map[string]string{
 		"/srv/data/orphan.mkv":  "deleted: ",

@@ -21,6 +21,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -670,9 +671,8 @@ func TestFolderCleanupPrepareReturnsPastAHungStat(t *testing.T) {
 		t.Run(fmt.Sprintf("proxied=%v", proxied), func(t *testing.T) {
 			t.Parallel()
 			r, backend := hungRig(t)
-			prepare := r.sm.PrepareFolderCleanup
-			if proxied {
-				prepare = r.sm.PrepareProxiedFolderCleanup
+			prepare := func(ctx context.Context, instanceID int, op Change) FolderCleanupBatch {
+				return r.sm.prepareFolderCleanup(ctx, instanceID, op, proxied)
 			}
 
 			start := time.Now()
@@ -692,6 +692,22 @@ func TestFolderCleanupPrepareReturnsPastAHungStat(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAProxiedWriteSnapshotsWithinTheProxyBudget(t *testing.T) {
+	t.Parallel()
+	r, _ := hungRig(t)
+	r.sm.folderCleanup.Load().prepareBudget = time.Minute
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	start := time.Now()
+	sent := false
+	err := r.sm.Write(ctx, r.instanceID, Change{Kind: ChangeDeleteWithFiles}.On([]string{hashA, hashB}), Actor{Kind: ActorClientProxy},
+		func(context.Context) (Sent, error) { sent = true; return Sent{}, nil })
+	require.NoError(t, err)
+	require.True(t, sent, "a write that passes the change gate is sent")
+	require.Less(t, time.Since(start), 2*time.Second, "a proxied write waits for the proxy budget, not for the budget of qui's own writes")
 }
 
 func TestFolderCleanupBulkDeletePastAHungStat(t *testing.T) {
@@ -801,11 +817,43 @@ func TestBulkDeleteNotifiesFilesChanged(t *testing.T) {
 	}
 }
 
+func TestBulkDeleteWarnsOnlyWhenTheFilesCacheDropFails(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files FilesManager
+		warns int
+	}{
+		{"drop fails", &failingRenameCache{stubFilesManager: &stubFilesManager{}}, 1},
+		{"drop works", &stubFilesManager{}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newTriggerRig(t)
+			r.add(r.perRelease(hashA, "tv"))
+			r.sm.SetFilesManager(tc.files)
+
+			lines := logbudget.Count(t, func() {
+				require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, false, userActor))
+			})
+			require.Equal(t, tc.warns, lines[logbudget.Line{Level: "warn", Message: "Failed to drop the cached file list of a torrent after a write"}])
+		})
+	}
+}
+
 func (r *triggerRig) syncPending() bool {
 	r.sm.syncDebounceMu.Lock()
 	defer r.sm.syncDebounceMu.Unlock()
 	_, ok := r.sm.debouncedSyncTimers[r.instanceID]
 	return ok
+}
+
+func TestRemoveCategoriesStartsASync(t *testing.T) {
+	t.Parallel()
+	r := newTriggerRig(t)
+	r.add(r.perRelease(hashA, "tv"))
+
+	require.NoError(t, r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"movies"}, userActor))
+	require.True(t, r.syncPending(), "an accepted removal starts a sync")
+	require.Eventually(t, func() bool { return !r.syncPending() }, 5*time.Second, 10*time.Millisecond)
 }
 
 func TestEditPath(t *testing.T) {

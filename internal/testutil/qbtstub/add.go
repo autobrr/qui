@@ -71,29 +71,51 @@ func (s *Server) add(w http.ResponseWriter, form *multipart.Form, param func(str
 		http.Error(w, "Cannot specify filePriorities when uploading torrent files", http.StatusBadRequest)
 		return
 	}
-	if form == nil || len(form.File["torrents"]) == 0 {
+	var incoming []*Torrent
+	switch {
+	case form != nil && len(form.File["torrents"]) > 0:
+		for _, header := range form.File["torrents"] {
+			t, ok := parseUpload(header)
+			if !ok {
+				w.WriteHeader(http.StatusUnsupportedMediaType)
+				return
+			}
+			incoming = append(incoming, t)
+		}
+	case strings.HasPrefix(param("urls"), "magnet:"):
+		for link := range strings.SplitSeq(param("urls"), "\n") {
+			magnet, err := metainfo.ParseMagnetUri(link)
+			if err != nil || magnet.InfoHash.IsZero() {
+				http.Error(w, "not a magnet link", http.StatusBadRequest)
+				return
+			}
+			incoming = append(incoming, &Torrent{Hash: magnet.InfoHash.HexString(), Name: magnet.DisplayName, NoMetadata: true})
+		}
+	default:
 		http.Error(w, "no torrent file", http.StatusBadRequest)
 		return
 	}
 	var ids []string
-	for _, header := range form.File["torrents"] {
-		t, ok := parseUpload(header)
-		if !ok {
-			w.WriteHeader(http.StatusUnsupportedMediaType)
-			return
-		}
+	for _, t := range incoming {
 		if _, exists := s.torrents[t.Hash]; exists {
 			continue
 		}
 		if s.OnAdd != nil {
 			s.OnAdd(t.Hash)
 		}
-		s.place(t, param)
+		if t.add != nil {
+			s.place(t, param)
+		}
 		s.torrents[t.Hash] = t
 		s.addedTags[t.Hash] = slices.Clone(t.Tags)
 		ids = append(ids, t.Hash)
 	}
 	if len(ids) == 0 {
+		if !s.webAPIAtLeast("2.14.0") {
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = io.WriteString(w, "Fails.")
+			return
+		}
 		w.WriteHeader(http.StatusConflict)
 		return
 	}
@@ -310,10 +332,11 @@ func (s *Server) recheck(t *Torrent) {
 
 func (s *Server) filePrio(w http.ResponseWriter, param func(string) string) {
 	t, ok := s.torrent(param("hash"))
-	if !ok || t.add == nil {
+	if !ok {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
+	priorities := s.priorities(t)
 	priority, err := strconv.Atoi(param("priority"))
 	if err != nil || !slices.Contains([]int{0, 1, 6, 7}, priority) {
 		w.WriteHeader(http.StatusBadRequest)
@@ -325,12 +348,22 @@ func (s *Server) filePrio(w http.ResponseWriter, param func(string) string) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		if index < 0 || index >= len(t.add.priorities) {
+		if index < 0 || index >= len(priorities) {
 			w.WriteHeader(http.StatusConflict)
 			return
 		}
-		t.add.priorities[index] = priority
+		priorities[index] = priority
 	}
+}
+
+func (s *Server) priorities(t *Torrent) []int {
+	if t.add != nil {
+		return t.add.priorities
+	}
+	if t.priorities == nil {
+		t.priorities = slices.Repeat([]int{1}, len(s.fileNames(t)))
+	}
+	return t.priorities
 }
 
 func (s *Server) FilePriorities(hash string) []int {

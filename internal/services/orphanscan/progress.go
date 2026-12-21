@@ -18,12 +18,12 @@ const (
 )
 
 type ScanProgress struct {
-	Stage        ScanStage `json:"stage"`
-	Torrents     int       `json:"torrents"`
-	RootsDone    int       `json:"rootsDone"`
-	RootsTotal   int       `json:"rootsTotal"`
-	FilesSeen    int64     `json:"filesSeen"`
-	OrphansFound int       `json:"orphansFound"`
+	Stage        ScanStage "json:\"stage\" api:\"required,enum\" desc:\"`torrents` reads the torrents and their files from qBittorrent, `walking` lists the files under the scan paths, `checking` compares file identity and looks for abandoned directories, `saving` stores the preview.\""
+	Torrents     int       "json:\"torrents\" api:\"required\" desc:\"Number of torrents read. Zero until the `torrents` stage ends.\""
+	RootsDone    int       `json:"rootsDone" api:"required" desc:"Scan paths walked so far."`
+	RootsTotal   int       "json:\"rootsTotal\" api:\"required\" desc:\"Scan paths to walk. Zero until the `walking` stage starts.\""
+	FilesSeen    int64     `json:"filesSeen" api:"required" format:"int64" desc:"Files listed so far, directories not included."`
+	OrphansFound int       `json:"orphansFound" api:"required" desc:"Orphan files found in the scan paths walked so far, before the checks and before abandoned directories are added."`
 }
 
 type scanProgress struct {

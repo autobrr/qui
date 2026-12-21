@@ -165,7 +165,7 @@ func TestExecuteScan_UnwrittenSaveFolder(t *testing.T) {
 
 			run := runScanForTest(t, svc, store)
 
-			assert.Equal(t, "completed", run.Status)
+			assert.Equal(t, "completed", string(run.Status))
 			assert.Contains(t, run.ScanPaths, filepath.Clean(missingRoot))
 			assert.Equal(t, tt.partial, run.Partial, run.ErrorMessage)
 			if tt.caseVariant {
@@ -225,7 +225,7 @@ func TestExecuteScan_UnwrittenRootThatDedupeMergedWithAnotherSpelling(t *testing
 
 			run := runScanForTest(t, svc, store)
 
-			assert.Equal(t, "completed", run.Status)
+			assert.Equal(t, "completed", string(run.Status))
 			assert.Equal(t, []string{filepath.Clean(presentRoot), filepath.Clean(queuedRoot)}, run.ScanPaths)
 			assert.Equal(t, tt.partial, run.Partial, run.ErrorMessage)
 			if tt.partial {
@@ -276,7 +276,7 @@ func TestExecuteScan_UnwrittenRootBesideACaseVariantThatDedupeMerged(t *testing.
 
 	run := runScanForTest(t, svc, store)
 
-	assert.Equal(t, "completed", run.Status)
+	assert.Equal(t, "completed", string(run.Status))
 	assert.Equal(t, []string{filepath.Clean(presentRoot), filepath.Clean(writtenRoot), filepath.Clean(queuedRoot)}, run.ScanPaths)
 	assert.False(t, run.Partial, run.ErrorMessage)
 	assert.Empty(t, run.ErrorMessage)

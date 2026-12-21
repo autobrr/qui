@@ -25,7 +25,6 @@ import (
 	localbackend "github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
-	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/pkg/hardlinktree"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/reflinktree"
@@ -68,13 +67,12 @@ var (
 )
 
 type partialPoolSync interface {
-	GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
+	TorrentRefs(ctx context.Context, instanceID int, read qbittorrent.TorrentRead) ([]*qbt.Torrent, error)
 	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
-	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error)
+	TorrentRefsByHash(ctx context.Context, instanceID int, hashes []infohash.Hash, freshness qbittorrent.TorrentFreshness) ([]*qbt.Torrent, error)
 	BulkAction(ctx context.Context, instanceID int, hashes []string, action string) error
 	AwaitAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error
 	RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error
-	GetSyncOwner(ctx context.Context, instanceID int) (*syncowner.Owner, error)
 }
 
 type partialPoolCoordinator struct {
@@ -270,7 +268,8 @@ func (s *partialPoolCoordinator) join(
 		sourceInstanceID = req.SearchDecision.SourceInstanceID
 		sourceKey = sourceHash.String()
 		sourceAliases = []string{sourceKey}
-		if sourceTorrent, sourceFound, sourceErr := s.syncManager.HasTorrentByAnyHash(ctx, sourceInstanceID, []infohash.Hash{sourceHash}); sourceErr == nil && sourceFound {
+		refs, sourceErr := s.syncManager.TorrentRefsByHash(ctx, sourceInstanceID, []infohash.Hash{sourceHash}, qbittorrent.TorrentsCached())
+		if sourceTorrent, found := qbittorrent.FirstTorrent(refs); sourceErr == nil && found {
 			sourceKey = partialPoolCanonicalTorrentKey(sourceTorrent)
 			sourceAliases = partialPoolTorrentAliases(sourceTorrent)
 		}
@@ -306,11 +305,11 @@ func (s *partialPoolCoordinator) addedPartialPoolFiles(ctx context.Context, inst
 	if responseIDs := hashAliases(addedTorrentIDs...); len(responseIDs) > 0 {
 		fetchHash = responseIDs[0]
 	} else {
-		addedTorrent, found, resolveErr := s.syncManager.HasTorrentByAnyHash(ctx, instanceID, infohash.ParseAll(memberAliases))
+		refs, resolveErr := s.syncManager.TorrentRefsByHash(ctx, instanceID, infohash.ParseAll(memberAliases), qbittorrent.TorrentsCached())
 		if resolveErr != nil {
 			return nil, fmt.Errorf("resolve added partial pool torrent: %w", resolveErr)
 		}
-		if found && addedTorrent != nil {
+		if addedTorrent, found := qbittorrent.FirstTorrent(refs); found {
 			fetchHash = addedTorrent.Hash
 			if fetchHash == "" {
 				fetchHash = partialPoolCanonicalTorrentKey(addedTorrent)
@@ -735,7 +734,7 @@ func (s *partialPoolCoordinator) loadPartialPoolTorrentInventories(ctx context.C
 		if ctx.Err() != nil {
 			break
 		}
-		torrents, err := s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{})
+		torrents, err := s.syncManager.TorrentRefs(ctx, instanceID, qbittorrent.TorrentRead{})
 		if err != nil {
 			continue
 		}
@@ -767,10 +766,12 @@ func (s *partialPoolCoordinator) observeRequestedPartialPoolRechecks(ctx context
 			hashes = append(hashes, partialPoolMemberHashes(member)...)
 		}
 		hashes = hashAliases(hashes...)
-		torrents, fresh := s.forcePartialPoolTorrentSnapshot(ctx, instanceID, hashes)
+		read := qbittorrent.TorrentRead{Hashes: infohash.ParseAll(hashes), Freshness: qbittorrent.TorrentsByAge(0)}
+		torrents, fresh := s.forcePartialPoolTorrentSnapshot(ctx, instanceID, read)
 		if !fresh {
 			var loadErr error
-			torrents, loadErr = s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{Hashes: infohash.ParseAll(hashes)})
+			read.Freshness = qbittorrent.TorrentsCached()
+			torrents, loadErr = s.syncManager.TorrentRefs(ctx, instanceID, read)
 			if loadErr != nil {
 				for _, member := range targets {
 					if !s.expirePartialPoolRecheckObservation(ctx, now, member) {
@@ -789,7 +790,7 @@ func (s *partialPoolCoordinator) observeRequestedPartialPoolRechecks(ctx context
 			}
 		}
 		if missing {
-			if all, allErr := s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{}); allErr == nil {
+			if all, allErr := s.syncManager.TorrentRefs(ctx, instanceID, qbittorrent.TorrentRead{}); allErr == nil {
 				inventory = newPartialPoolTorrentInventory(all, false)
 			}
 		}
@@ -816,25 +817,14 @@ func (s *partialPoolCoordinator) observeRequestedPartialPoolRechecks(ctx context
 	return pending
 }
 
-func (s *partialPoolCoordinator) forcePartialPoolTorrentSnapshot(ctx context.Context, instanceID int, hashes []string) ([]*qbt.Torrent, bool) {
+func (s *partialPoolCoordinator) forcePartialPoolTorrentSnapshot(ctx context.Context, instanceID int, read qbittorrent.TorrentRead) ([]*qbt.Torrent, bool) {
 	if s == nil || s.syncManager == nil {
 		return nil, false
 	}
-	syncManager, err := s.syncManager.GetSyncOwner(ctx, instanceID)
-	if err != nil || syncManager == nil {
-		return nil, false
-	}
 	syncCtx, cancel := context.WithTimeout(ctx, partialPoolRecheckPollSyncTimeout)
-	err = syncManager.Sync(syncCtx)
-	cancel()
-	if err != nil {
-		return nil, false
-	}
-	snapshot := syncManager.SnapshotUnchecked()
-	if snapshot == nil {
-		return nil, false
-	}
-	return qbittorrent.TorrentRefFilter{Hashes: infohash.ParseAll(hashes)}.Select(snapshot), true
+	defer cancel()
+	torrents, err := s.syncManager.TorrentRefs(syncCtx, instanceID, read)
+	return torrents, err == nil
 }
 
 func (s *partialPoolCoordinator) refreshPartialPoolTorrentStates(
@@ -864,7 +854,9 @@ func (s *partialPoolCoordinator) refreshPartialPoolTorrentStates(
 				hashes = append(hashes, partialPoolMemberHashes(candidate)...)
 			}
 		}
-		torrents, fresh := s.forcePartialPoolTorrentSnapshot(ctx, member.InstanceID, hashAliases(hashes...))
+		torrents, fresh := s.forcePartialPoolTorrentSnapshot(ctx, member.InstanceID, qbittorrent.TorrentRead{
+			Hashes: infohash.ParseAll(hashAliases(hashes...)), Freshness: qbittorrent.TorrentsByAge(0),
+		})
 		if !fresh {
 			return false
 		}
@@ -942,7 +934,8 @@ func (s *partialPoolCoordinator) observePartialPoolMembers(
 			if !inventory.authoritative {
 				if !authoritativeLookupAttempted[member.InstanceID] {
 					authoritativeLookupAttempted[member.InstanceID] = true
-					if torrents, fresh := s.forcePartialPoolTorrentSnapshot(ctx, member.InstanceID, nil); fresh {
+					read := qbittorrent.TorrentRead{Freshness: qbittorrent.TorrentsFresh()}
+					if torrents, fresh := s.forcePartialPoolTorrentSnapshot(ctx, member.InstanceID, read); fresh {
 						inventory = newPartialPoolTorrentInventory(torrents, true)
 						inventories[member.InstanceID] = inventory
 					}

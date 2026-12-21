@@ -58,41 +58,10 @@ func selectEligibleRootWork(
 			continue
 		}
 
-		for _, f := range root.Files {
-			if f == nil {
-				continue
-			}
-			discoveredPaths[f.Path] = struct{}{}
-		}
+		addScannedFilePaths(discoveredPaths, root.Files)
 
 		items := buildSearcheeWorkItems(d, root, parser)
-		pendingItems := make([]searcheeWorkItem, 0, len(items))
-		droppedItems := make([]workItemDropDecision, 0, len(items))
-		for _, item := range items {
-			if item.searchee == nil {
-				continue
-			}
-			if workItemIsStale(item, selection.cutoff, skipIndividualEpisodes) {
-				droppedItems = append(droppedItems, buildWorkItemDropDecision(item, "stale", selection.cutoff, trackedFiles))
-				continue
-			}
-			if !workItemHasPendingFiles(item, trackedFiles, enabledIndexerIDs) {
-				droppedItems = append(droppedItems, buildWorkItemDropDecision(item, "all_final", selection.cutoff, trackedFiles))
-				continue
-			}
-			if skipIndividualEpisodes && item.isEpisode {
-				selection.skippedEpisodes++
-				droppedItems = append(droppedItems, buildWorkItemDropDecision(item, "individual_episode", selection.cutoff, trackedFiles))
-				continue
-			}
-			pendingItems = append(pendingItems, item)
-			for _, f := range item.searchee.Files {
-				if f == nil {
-					continue
-				}
-				eligiblePaths[f.Path] = struct{}{}
-			}
-		}
+		pendingItems, droppedItems := selection.classifyWorkItems(items, trackedFiles, enabledIndexerIDs, skipIndividualEpisodes, eligiblePaths)
 
 		if len(pendingItems) == 0 {
 			logRootSelectionDrops(l, root, droppedItems, selection.cutoff)
@@ -116,6 +85,47 @@ func selectEligibleRootWork(
 	selection.skippedFiles = max(selection.discoveredFiles-selection.eligibleFiles, 0)
 
 	return selection
+}
+
+func (s *scanWorkSelection) classifyWorkItems(
+	items []searcheeWorkItem,
+	trackedFiles *trackedFilesIndex,
+	enabledIndexerIDs map[int]struct{},
+	skipIndividualEpisodes bool,
+	eligiblePaths map[string]struct{},
+) ([]searcheeWorkItem, []workItemDropDecision) {
+	pendingItems := make([]searcheeWorkItem, 0, len(items))
+	droppedItems := make([]workItemDropDecision, 0, len(items))
+	for _, item := range items {
+		if item.searchee == nil {
+			continue
+		}
+		if workItemIsStale(item, s.cutoff, skipIndividualEpisodes) {
+			droppedItems = append(droppedItems, buildWorkItemDropDecision(item, "stale", s.cutoff, trackedFiles))
+			continue
+		}
+		if !workItemHasPendingFiles(item, trackedFiles, enabledIndexerIDs) {
+			droppedItems = append(droppedItems, buildWorkItemDropDecision(item, "all_final", s.cutoff, trackedFiles))
+			continue
+		}
+		if skipIndividualEpisodes && item.isEpisode {
+			s.skippedEpisodes++
+			droppedItems = append(droppedItems, buildWorkItemDropDecision(item, "individual_episode", s.cutoff, trackedFiles))
+			continue
+		}
+		pendingItems = append(pendingItems, item)
+		addScannedFilePaths(eligiblePaths, item.searchee.Files)
+	}
+	return pendingItems, droppedItems
+}
+
+func addScannedFilePaths(paths map[string]struct{}, files []*ScannedFile) {
+	for _, f := range files {
+		if f == nil {
+			continue
+		}
+		paths[f.Path] = struct{}{}
+	}
 }
 
 type workItemDropDecision struct {

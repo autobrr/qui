@@ -81,3 +81,50 @@ func TestTrackerDetailsGivesTheTrackersOfEachHash(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildTrackerURLLookupClipsSharedSlices(t *testing.T) {
+	t.Parallel()
+
+	const (
+		hashSingleA = "dddd000000000000000000000000000000000011"
+		hashSingleB = "dddd000000000000000000000000000000000012"
+		hashPairA   = "dddd000000000000000000000000000000000013"
+		hashPairB   = "dddd000000000000000000000000000000000014"
+		hashTriple  = "dddd000000000000000000000000000000000015"
+	)
+
+	const (
+		urlAlpha = "https://alpha.example.invalid/announce"
+		urlBeta  = "https://beta.example.invalid/announce"
+		urlGamma = "https://gamma.example.invalid/announce"
+	)
+
+	lookup := buildTrackerURLLookup(map[string][]string{
+		urlAlpha: {hashSingleA, hashSingleB, hashPairA, hashPairB, hashTriple},
+		urlBeta:  {hashPairA, hashPairB, hashTriple},
+		urlGamma: {hashTriple},
+	}, 5)
+
+	urlsOf := func(hash string) []string {
+		got := lookup.Trackers(hash)
+		urls := make([]string, len(got))
+		for i, tr := range got {
+			urls[i] = tr.Url
+		}
+		return urls
+	}
+
+	require.Equal(t, []string{urlAlpha}, urlsOf(hashSingleA))
+	require.Equal(t, []string{urlAlpha}, urlsOf(hashSingleB))
+	require.ElementsMatch(t, []string{urlAlpha, urlBeta}, urlsOf(hashPairA))
+	require.ElementsMatch(t, []string{urlAlpha, urlBeta}, urlsOf(hashPairB))
+	require.ElementsMatch(t, []string{urlAlpha, urlBeta, urlGamma}, urlsOf(hashTriple))
+
+	require.Equal(t, len(lookup.Trackers(hashSingleA)), cap(lookup.Trackers(hashSingleA)))
+	require.Equal(t, len(lookup.Trackers(hashPairA)), cap(lookup.Trackers(hashPairA)))
+
+	_ = append(lookup.Trackers(hashSingleA), qbt.TorrentTracker{Url: urlGamma})
+	_ = append(lookup.Trackers(hashPairA), qbt.TorrentTracker{Url: urlGamma})
+	require.Equal(t, []string{urlAlpha}, urlsOf(hashSingleB))
+	require.ElementsMatch(t, []string{urlAlpha, urlBeta}, urlsOf(hashPairB))
+}

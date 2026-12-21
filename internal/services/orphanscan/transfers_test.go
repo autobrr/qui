@@ -65,7 +65,7 @@ func TestScanKeepsTheFilesOfATransferThatEndsDuringTheRead(t *testing.T) {
 	svc.SetTransfers(endingTransfer{ended: &ended, folder: incoming})
 
 	run := runScanForTest(t, svc, store)
-	require.Equal(t, "preview_ready", run.Status, run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), run.ErrorMessage)
 	files, err := store.ListFiles(t.Context(), run.ID, 100, 0, "")
 	require.NoError(t, err)
 	found := make([]string, 0, len(files))
@@ -101,7 +101,7 @@ func TestScanSkipsTheFoldersOfRunningTransfers(t *testing.T) {
 	svc.SetTransfers(fakeTransfers{folders: []string{incoming}})
 
 	run := runScanForTest(t, svc, store)
-	require.Equal(t, "preview_ready", run.Status, run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), run.ErrorMessage)
 	require.False(t, run.Partial)
 	files, err := store.ListFiles(t.Context(), run.ID, 100, 0, "")
 	require.NoError(t, err)

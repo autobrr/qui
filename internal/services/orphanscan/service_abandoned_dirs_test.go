@@ -76,7 +76,7 @@ func TestExecuteScan_AbandonedDirsSurviveTheRoundTrip(t *testing.T) {
 
 	run, err := store.GetRun(t.Context(), runID)
 	require.NoError(t, err)
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	files, err := store.GetFilesForDeletion(t.Context(), runID)
 	require.NoError(t, err)

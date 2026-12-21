@@ -374,7 +374,7 @@ func TestGetTorrentFilesBatch_RenameDuringFetchDropsOldList(t *testing.T) {
 		rig.client.mu.Lock()
 		rig.client.files[longHash] = renamed
 		rig.client.mu.Unlock()
-		require.NoError(t, rig.sm.InvalidateFileCache(t.Context(), 1, testHash(longHash)))
+		require.NoError(t, dropFiles(t.Context(), rig.sm, 1, longHash))
 	})
 
 	first := rig.read(t, FileListRead{Freshness: FilesUntilChanged()}, longHash)
@@ -390,10 +390,10 @@ func TestFileCacheDropsKeepNoHashOnceNoFetchRuns(t *testing.T) {
 	t.Parallel()
 	rig := newFilesModeRig(longHash)
 	rig.client.onFetch = sync.OnceFunc(func() {
-		require.NoError(t, rig.sm.InvalidateFileCache(t.Context(), 1, testHash(longHash)))
+		require.NoError(t, dropFiles(t.Context(), rig.sm, 1, longHash))
 	})
 	rig.read(t, FileListRead{Freshness: FilesUntilChanged()}, longHash)
-	require.NoError(t, rig.sm.InvalidateFileCache(t.Context(), 1, testHash(longHash)))
+	require.NoError(t, dropFiles(t.Context(), rig.sm, 1, longHash))
 
 	require.Empty(t, rig.sm.filesInvalidations.dropped, "a deleted torrent must not stay in memory")
 }

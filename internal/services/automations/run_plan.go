@@ -77,37 +77,17 @@ func (s *Service) instanceSupports(ctx context.Context, instanceID int) func(qbi
 	return client.Supports
 }
 
-func ruleSkipOf(rule *models.Automation, supports func(qbittorrent.Capability) bool) (RuleSkip, bool) {
+func versionSkipOf(rule *models.Automation, supports func(qbittorrent.Capability) bool) (RuleSkip, bool) {
 	for _, field := range versionedFields {
 		requires := ConditionFields[field].Requires
 		if !supports(*requires.Capability) && ruleUsesCondition(rule, field) {
 			return RuleSkip{Field: string(field), Requires: requires.Label}, true
 		}
 	}
+	if source := rule.FreeSpaceSource; rule.Owner.Global() && source != nil && source.Type == models.FreeSpaceSourceQbitPath && ruleUsesCondition(rule, FieldFreeSpace) && !supports(qbittorrent.CapFreeSpaceAtPath) {
+		return RuleSkip{Field: string(FieldFreeSpace), Requires: requiresFreeSpaceAtPath}, true
+	}
 	return RuleSkip{}, false
-}
-
-func (s *Service) skipRulesThatCannotRun(ctx context.Context, instanceID int, rules []*models.Automation, now time.Time) ([]*models.Automation, []skippedRule) {
-	supports := s.instanceSupports(ctx, instanceID)
-	var instance *models.Instance
-	if slices.ContainsFunc(rules, func(rule *models.Automation) bool { return rule.Owner.Global() }) {
-		instance = s.instanceOf(ctx, instanceID)
-	}
-	runnable := make([]*models.Automation, 0, len(rules))
-	var skipped []skippedRule
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, rule := range rules {
-		key := ruleKey{instanceID, rule.ID}
-		skip, ok := ruleSkipOn(rule, instance, supports)
-		if !ok {
-			runnable = append(runnable, rule)
-			continue
-		}
-		s.lastRuleRun[key] = now
-		skipped = append(skipped, skippedRule{RuleSkip: skip, rule: ruleRef{id: rule.ID, name: rule.Name}})
-	}
-	return runnable, skipped
 }
 
 func (s *Service) forgetSkips(instanceID int, rules []*models.Automation) {
@@ -812,25 +792,17 @@ func (m *moveExpansion) legacyCrossSeeds(triggers []string, normalizedDest strin
 	return expandedHashes
 }
 
-func (s *Service) planPreview(ctx context.Context, instanceID int, rule *models.Automation, keep models.ActionConditions, torrents []*qbt.Torrent, evalCtx *EvalContext, crossSeeds *crossSeedGroups, scope *ruleScope) (runPlan, map[string]struct{}) {
-	keep.SchemaVersion = rule.Conditions.SchemaVersion
-	keep.Grouping = rule.Conditions.Grouping
-	only := *rule
-	only.Conditions = &keep
-	only.Enabled = true
-
-	states := make(map[string]*torrentDesiredState)
-	executeBatch(instanceID, []*models.Automation{&only}, torrents, evalCtx, crossSeeds, scope, nil, states)
-	for i := range torrents {
-		if scope.answer(rule, torrents[i]) == scopeNoValue {
-			delete(states, torrents[i].Hash)
+func (s *Service) planPreview(ctx context.Context, instanceID int, run *preparedRun) (runPlan, map[string]struct{}) {
+	entered := run.enter(run.planRule)
+	SortTorrentsWithFallback(run.torrents, entered.rule.SortingConfig, entered.facts, instanceID, entered.rule.Name)
+	states := processTorrents(run.torrents, []*models.Automation{entered.rule}, entered.facts, run.crossSeeds, run.scope, nil, nil)
+	for _, torrent := range run.torrents {
+		if run.scope.answer(run.order.lastWins[0], torrent) == scopeNoValue {
+			delete(states, torrent.Hash)
 		}
 	}
 
-	torrentByHash := make(map[string]*qbt.Torrent, len(torrents))
-	for _, t := range torrents {
-		torrentByHash[t.Hash] = t
-	}
+	torrentByHash := run.byHash()
 	own := make(map[string]struct{})
 	for hash, state := range states {
 		if (state.category != nil && torrentByHash[hash].Category != *state.category) || plannedTagChange(state) != nil {
@@ -842,12 +814,12 @@ func (s *Service) planPreview(ctx context.Context, instanceID int, rule *models.
 		instanceID:    instanceID,
 		states:        states,
 		deletions:     &deletionSelection{},
-		torrents:      torrents,
+		torrents:      run.torrents,
 		torrentByHash: torrentByHash,
-		rules:         orderRun([]*models.Automation{rule}),
-		crossSeeds:    crossSeeds,
-		evalCtx:       evalCtx,
-		scope:         scope,
+		rules:         run.order,
+		crossSeeds:    run.crossSeeds,
+		evalCtx:       run.facts,
+		scope:         run.scope,
 	})
 	return plan, own
 }

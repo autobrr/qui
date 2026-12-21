@@ -2,6 +2,7 @@ import { buttonIconSize } from './button-icon-size-rule.mjs'
 import { disableReason } from './disable-reason-rule.mjs'
 import { effectHookShape } from './effect-hook-shape-rule.mjs'
 import { entryFiles } from './entry-files-rule.mjs'
+import { fixtureHash } from './fixture-hash-rule.mjs'
 import { incognitoScreen } from './incognito-screen-rule.mjs'
 import { layerOrder } from './layer-order-rule.mjs'
 import { noActionHandler } from './no-action-handler-rule.mjs'
@@ -19,6 +20,7 @@ export const quiPlugin = {
     'disable-reason': disableReason,
     'effect-hook-shape': effectHookShape,
     'entry-files': entryFiles,
+    'fixture-hash': fixtureHash,
     'incognito-screen': incognitoScreen,
     'layer-order': layerOrder,
     'no-action-handler': noActionHandler,

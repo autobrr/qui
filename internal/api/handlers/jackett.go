@@ -19,6 +19,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/api/middleware"
+	"github.com/autobrr/qui/internal/api/shape"
 	"github.com/autobrr/qui/internal/domain"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/jackett"
@@ -57,34 +58,34 @@ func (h *JackettHandler) Routes(r chi.Router) {
 
 	r.Route("/torznab", func(r chi.Router) {
 		r.Route("/indexers", func(r chi.Router) {
-			r.With(indexers.Read).Get("/", h.ListIndexers)
-			r.With(indexers.Write).Post("/", h.CreateIndexer)
-			r.With(indexers.Write).Post("/discover", h.DiscoverIndexers)
-			r.With(indexers.Read).Get("/health", h.GetAllHealth)
-			r.With(indexers.Read).Get("/tracker-domains", h.GetIndexerTrackerDomains)
-			r.With(indexers.Read).Get("/{indexerID}", h.GetIndexer)
-			r.With(indexers.Write).Put("/{indexerID}", h.UpdateIndexer)
-			r.With(indexers.Write).Delete("/{indexerID}", h.DeleteIndexer)
+			r.With(indexers.Read).Method(http.MethodGet, "/", shape.Undescribed(h.ListIndexers))
+			r.With(indexers.Write).Method(http.MethodPost, "/", shape.Undescribed(h.CreateIndexer))
+			r.With(indexers.Write).Method(http.MethodPost, "/discover", shape.Undescribed(h.DiscoverIndexers))
+			r.With(indexers.Read).Method(http.MethodGet, "/health", shape.Undescribed(h.GetAllHealth))
+			r.With(indexers.Read).Method(http.MethodGet, "/tracker-domains", shape.Undescribed(h.GetIndexerTrackerDomains))
+			r.With(indexers.Read).Method(http.MethodGet, "/{indexerID}", shape.Undescribed(h.GetIndexer))
+			r.With(indexers.Write).Method(http.MethodPut, "/{indexerID}", shape.Undescribed(h.UpdateIndexer))
+			r.With(indexers.Write).Method(http.MethodDelete, "/{indexerID}", shape.Undescribed(h.DeleteIndexer))
 			r.With(indexers.Write).Post("/{indexerID}/test", h.TestIndexer)
 			r.With(indexers.Write).Post("/{indexerID}/caps/sync", h.SyncIndexerCaps)
-			r.With(indexers.Read).Get("/{indexerID}/health", h.GetIndexerHealth)
-			r.With(indexers.Read).Get("/{indexerID}/errors", h.GetIndexerErrors)
-			r.With(indexers.Read).Get("/{indexerID}/stats", h.GetIndexerStats)
+			r.With(indexers.Read).Method(http.MethodGet, "/{indexerID}/health", shape.Undescribed(h.GetIndexerHealth))
+			r.With(indexers.Read).Method(http.MethodGet, "/{indexerID}/errors", shape.Undescribed(h.GetIndexerErrors))
+			r.With(indexers.Read).Method(http.MethodGet, "/{indexerID}/stats", shape.Undescribed(h.GetIndexerStats))
 		})
 
 		r.With(indexers.Read).Post("/cross-seed/search", h.CrossSeedSearch)
 
-		r.With(indexers.Read).Get("/search/recent", h.ListRecentSearches)
+		r.With(indexers.Read).Method(http.MethodGet, "/search/recent", shape.Undescribed(h.ListRecentSearches))
 		r.With(indexers.Read).Post("/search", h.Search)
 
 		r.Route("/search/cache", func(r chi.Router) {
-			r.With(indexers.Read).Get("/", h.GetSearchCacheStats)
-			r.With(indexers.Write).Put("/settings", h.UpdateSearchCacheSettings)
+			r.With(indexers.Read).Method(http.MethodGet, "/", shape.Undescribed(h.GetSearchCacheStats))
+			r.With(indexers.Write).Method(http.MethodPut, "/settings", shape.Undescribed(h.UpdateSearchCacheSettings))
 		})
 
-		r.With(indexers.Read).Get("/search/history", h.GetSearchHistory)
+		r.With(indexers.Read).Method(http.MethodGet, "/search/history", shape.Undescribed(h.GetSearchHistory))
 
-		r.With(indexers.Read).Get("/activity", h.GetActivityStatus)
+		r.With(indexers.Read).Method(http.MethodGet, "/activity", shape.Undescribed(h.GetActivityStatus))
 	})
 }
 

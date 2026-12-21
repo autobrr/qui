@@ -177,8 +177,9 @@ func TestAGlobalRuleRunsOnAnInstanceWithLocalAccess(t *testing.T) {
 	rule := &models.Automation{Owner: models.GlobalRuleOwner(), Name: "missing files", TrackerPattern: "*", Enabled: true,
 		Conditions: deleteWhen(DeleteModeKeepFiles, &models.RuleCondition{Field: FieldHasMissingFiles, Operator: OperatorEqual, Value: "true"})}
 
-	skip, skipped := svc.ruleSkipOnInstance(t.Context(), instances[0], rule)
-	require.False(t, skipped, "skipped with %+v", skip)
+	preview, err := svc.PreviewDeleteRule(t.Context(), instances[0], rule, 10, 0, "")
+	require.NoError(t, err)
+	require.Nil(t, preview.Skipped)
 }
 
 func TestAGlobalRuleKeepsTheShapeChecks(t *testing.T) {
@@ -261,4 +262,20 @@ func TestAGlobalRuleWhoseFreeSpaceFolderIsMissingLeavesTheOtherRulesToRun(t *tes
 	require.Len(t, runs[0].Activities, 1)
 	require.Equal(t, models.ActivityActionRuleSkipped, runs[0].Activities[0].Action)
 	require.True(t, runs[0].Activities[0].RuleGlobal, "the answer labels the line of a Global rule")
+}
+
+func TestDryRunOfAGlobalRuleWithAMissingFreeSpaceFolderReportsNoMatchAndTheSkip(t *testing.T) {
+	rig := newGlobalRig(t)
+	_, err := rig.db.ExecContext(t.Context(), `UPDATE instances SET has_local_filesystem_access = 1`)
+	require.NoError(t, err)
+	rule := rig.global("Free space", deleteWhen(models.DeleteModeWithFiles, &models.RuleCondition{Field: FieldFreeSpace, Operator: OperatorLessThan, Value: "100"}))
+	rule.FreeSpaceSource = &models.FreeSpaceSource{Type: models.FreeSpaceSourcePath, Path: filepath.Join(t.TempDir(), "missing")}
+
+	lines, err := rig.svc.ApplyRuleDryRun(t.Context(), rig.instances[0], rule)
+
+	require.NoError(t, err)
+	require.Len(t, lines, 2)
+	require.Equal(t, models.ActivityActionDryRunNoMatch, lines[0].Action)
+	require.Equal(t, models.ActivityActionRuleSkipped, lines[1].Action)
+	require.Len(t, rig.activity(0), 2)
 }

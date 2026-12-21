@@ -170,6 +170,13 @@ func (f *sftpFiles) Lstat(ctx context.Context, p string) (*fsops.LstatInfo, erro
 	return f.Backend.Lstat(ctx, p)
 }
 
+func (f *sftpFiles) ReadDir(ctx context.Context, dir string) ([]fsops.DirEntry, error) {
+	if f.d.lostAt != nil && f.d.lostAt("readdir", dir) {
+		return nil, &fs.PathError{Op: "readdir", Path: dir, Err: fsops.ErrConnectionLost}
+	}
+	return f.Backend.ReadDir(ctx, dir)
+}
+
 func (f *sftpFiles) Statfs(ctx context.Context, p string) (*fsops.StatfsResult, error) {
 	stat, err := f.Backend.Statfs(ctx, p)
 	if err != nil && strings.Contains(err.Error(), syscall.ENOTSUP.Error()) {

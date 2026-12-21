@@ -258,151 +258,16 @@ func (s *Service) buildNotifiarrAPIData(ctx context.Context, event Event, title,
 		data.InstanceName = stringPtr(instanceName)
 	}
 
-	var tags []string
-	if len(event.Tags) > 0 {
-		tags = append([]string(nil), event.Tags...)
-		sort.Strings(tags)
+	data.Torrent = buildNotifiarrAPITorrent(event, data.Timestamp)
+	data.Backup = buildNotifiarrAPIBackup(event)
+	data.DirScan = buildNotifiarrAPIDirScan(event)
+	data.OrphanScan = buildNotifiarrAPIOrphan(event)
+
+	if errs := collectNotifiarrErrorMessages(event); len(errs) > 0 {
+		data.ErrorMessages = errs
 	}
 
-	data.Torrent = func() *notifiarrAPITorrent {
-		hasTorrentContext := event.Type == EventTorrentAdded || event.Type == EventTorrentCompleted ||
-			strings.TrimSpace(event.TorrentName) != "" || strings.TrimSpace(event.TorrentHash) != ""
-
-		t := &notifiarrAPITorrent{
-			Name:          stringPtr(event.TorrentName),
-			Hash:          stringPtr(event.TorrentHash),
-			TrackerDomain: stringPtr(event.TrackerDomain),
-			Category:      stringPtr(event.Category),
-		}
-		if event.TorrentAddedOn > 0 {
-			addedAt := time.Unix(event.TorrentAddedOn, 0).UTC()
-			t.AddedAt = &addedAt
-		}
-		if hasTorrentContext {
-			eta := event.TorrentETASeconds
-			t.EtaSeconds = &eta
-			estimated := data.Timestamp.Add(time.Duration(eta) * time.Second)
-			t.EstimatedCompletionAt = &estimated
-		}
-		if strings.TrimSpace(event.TorrentState) != "" {
-			t.State = stringPtr(event.TorrentState)
-		}
-		if hasTorrentContext {
-			progress := event.TorrentProgress
-			t.Progress = &progress
-			ratio := event.TorrentRatio
-			t.Ratio = &ratio
-			total := event.TorrentTotalSizeBytes
-			t.TotalSizeBytes = &total
-			downloaded := event.TorrentDownloadedBytes
-			t.DownloadedBytes = &downloaded
-			left := event.TorrentAmountLeftBytes
-			t.AmountLeftBytes = &left
-			dl := event.TorrentDlSpeedBps
-			t.DlSpeedBps = &dl
-			ul := event.TorrentUpSpeedBps
-			t.UpSpeedBps = &ul
-			seeds := event.TorrentNumSeeds
-			t.NumSeeds = &seeds
-			leechs := event.TorrentNumLeechs
-			t.NumLeechs = &leechs
-		}
-		if len(tags) > 0 {
-			t.Tags = append([]string(nil), tags...)
-		}
-		if t.Name == nil &&
-			t.Hash == nil &&
-			t.AddedAt == nil &&
-			t.EtaSeconds == nil &&
-			t.EstimatedCompletionAt == nil &&
-			t.State == nil &&
-			t.Progress == nil &&
-			t.Ratio == nil &&
-			t.TotalSizeBytes == nil &&
-			t.DownloadedBytes == nil &&
-			t.AmountLeftBytes == nil &&
-			t.DlSpeedBps == nil &&
-			t.UpSpeedBps == nil &&
-			t.NumSeeds == nil &&
-			t.NumLeechs == nil &&
-			t.TrackerDomain == nil &&
-			t.Category == nil &&
-			len(t.Tags) == 0 {
-			return nil
-		}
-		return t
-	}()
-
-	data.Backup = func() *notifiarrAPIBackup {
-		b := &notifiarrAPIBackup{
-			Kind:  stringPtr(string(event.BackupKind)),
-			RunID: int64Ptr(event.BackupRunID),
-		}
-		if event.BackupTorrentCount > 0 {
-			b.TorrentCount = intPtr(event.BackupTorrentCount)
-		}
-		if b.Kind == nil && b.RunID == nil && b.TorrentCount == nil {
-			return nil
-		}
-		return b
-	}()
-
-	data.DirScan = func() *notifiarrAPIDirScan {
-		d := &notifiarrAPIDirScan{
-			RunID: int64Ptr(event.DirScanRunID),
-		}
-		if event.DirScanMatchesFound > 0 {
-			d.MatchesFound = intPtr(event.DirScanMatchesFound)
-		}
-		if event.DirScanTorrentsAdded > 0 {
-			d.TorrentsAdded = intPtr(event.DirScanTorrentsAdded)
-		}
-		if d.RunID == nil && d.MatchesFound == nil && d.TorrentsAdded == nil {
-			return nil
-		}
-		return d
-	}()
-
-	data.OrphanScan = func() *notifiarrAPIOrphan {
-		o := &notifiarrAPIOrphan{
-			RunID: int64Ptr(event.OrphanScanRunID),
-		}
-		if event.OrphanScanFilesDeleted > 0 {
-			o.FilesDeleted = intPtr(event.OrphanScanFilesDeleted)
-		}
-		if event.OrphanScanFoldersDeleted > 0 {
-			o.FoldersDeleted = intPtr(event.OrphanScanFoldersDeleted)
-		}
-		if o.RunID == nil && o.FilesDeleted == nil && o.FoldersDeleted == nil {
-			return nil
-		}
-		return o
-	}()
-
-	errors := normalizeErrorMessages(event.ErrorMessages)
-	if msg := strings.TrimSpace(event.ErrorMessage); msg != "" {
-		if len(errors) == 0 {
-			errors = []string{msg}
-		} else if !slices.Contains(errors, msg) {
-			errors = append([]string{msg}, errors...)
-		}
-	}
-	if len(errors) > 0 {
-		data.ErrorMessages = errors
-	}
-
-	if event.StartedAt != nil && !event.StartedAt.IsZero() {
-		data.StartedAt = event.StartedAt
-	}
-	if event.CompletedAt != nil && !event.CompletedAt.IsZero() {
-		data.CompletedAt = event.CompletedAt
-	}
-	if data.StartedAt != nil && data.CompletedAt != nil {
-		durationMs := data.CompletedAt.Sub(*data.StartedAt).Milliseconds()
-		if durationMs >= 0 {
-			data.DurationMs = &durationMs
-		}
-	}
+	setNotifiarrAPITiming(&data, event)
 
 	description, fields := buildStructuredMessage(trimmedMessage)
 	if description == "" {
@@ -416,6 +281,155 @@ func (s *Service) buildNotifiarrAPIData(ctx context.Context, event Event, title,
 	}
 
 	return data
+}
+
+func buildNotifiarrAPITorrent(event Event, timestamp time.Time) *notifiarrAPITorrent {
+	hasTorrentContext := event.Type == EventTorrentAdded || event.Type == EventTorrentCompleted ||
+		strings.TrimSpace(event.TorrentName) != "" || strings.TrimSpace(event.TorrentHash) != ""
+
+	t := &notifiarrAPITorrent{
+		Name:          stringPtr(event.TorrentName),
+		Hash:          stringPtr(event.TorrentHash),
+		TrackerDomain: stringPtr(event.TrackerDomain),
+		Category:      stringPtr(event.Category),
+	}
+	if event.TorrentAddedOn > 0 {
+		addedAt := time.Unix(event.TorrentAddedOn, 0).UTC()
+		t.AddedAt = &addedAt
+	}
+	if strings.TrimSpace(event.TorrentState) != "" {
+		t.State = stringPtr(event.TorrentState)
+	}
+	if hasTorrentContext {
+		setNotifiarrAPITorrentStats(t, event, timestamp)
+	}
+	if len(event.Tags) > 0 {
+		t.Tags = append([]string(nil), event.Tags...)
+		sort.Strings(t.Tags)
+	}
+	if notifiarrAPITorrentEmpty(t) {
+		return nil
+	}
+	return t
+}
+
+func setNotifiarrAPITorrentStats(t *notifiarrAPITorrent, event Event, timestamp time.Time) {
+	eta := event.TorrentETASeconds
+	t.EtaSeconds = &eta
+	estimated := timestamp.Add(time.Duration(eta) * time.Second)
+	t.EstimatedCompletionAt = &estimated
+	progress := event.TorrentProgress
+	t.Progress = &progress
+	ratio := event.TorrentRatio
+	t.Ratio = &ratio
+	total := event.TorrentTotalSizeBytes
+	t.TotalSizeBytes = &total
+	downloaded := event.TorrentDownloadedBytes
+	t.DownloadedBytes = &downloaded
+	left := event.TorrentAmountLeftBytes
+	t.AmountLeftBytes = &left
+	dl := event.TorrentDlSpeedBps
+	t.DlSpeedBps = &dl
+	ul := event.TorrentUpSpeedBps
+	t.UpSpeedBps = &ul
+	seeds := event.TorrentNumSeeds
+	t.NumSeeds = &seeds
+	leechs := event.TorrentNumLeechs
+	t.NumLeechs = &leechs
+}
+
+func notifiarrAPITorrentEmpty(t *notifiarrAPITorrent) bool {
+	return t.Name == nil &&
+		t.Hash == nil &&
+		t.AddedAt == nil &&
+		t.EtaSeconds == nil &&
+		t.EstimatedCompletionAt == nil &&
+		t.State == nil &&
+		t.Progress == nil &&
+		t.Ratio == nil &&
+		t.TotalSizeBytes == nil &&
+		t.DownloadedBytes == nil &&
+		t.AmountLeftBytes == nil &&
+		t.DlSpeedBps == nil &&
+		t.UpSpeedBps == nil &&
+		t.NumSeeds == nil &&
+		t.NumLeechs == nil &&
+		t.TrackerDomain == nil &&
+		t.Category == nil &&
+		len(t.Tags) == 0
+}
+
+func buildNotifiarrAPIBackup(event Event) *notifiarrAPIBackup {
+	b := &notifiarrAPIBackup{
+		Kind:  stringPtr(string(event.BackupKind)),
+		RunID: int64Ptr(event.BackupRunID),
+	}
+	if event.BackupTorrentCount > 0 {
+		b.TorrentCount = intPtr(event.BackupTorrentCount)
+	}
+	if b.Kind == nil && b.RunID == nil && b.TorrentCount == nil {
+		return nil
+	}
+	return b
+}
+
+func buildNotifiarrAPIDirScan(event Event) *notifiarrAPIDirScan {
+	d := &notifiarrAPIDirScan{
+		RunID: int64Ptr(event.DirScanRunID),
+	}
+	if event.DirScanMatchesFound > 0 {
+		d.MatchesFound = intPtr(event.DirScanMatchesFound)
+	}
+	if event.DirScanTorrentsAdded > 0 {
+		d.TorrentsAdded = intPtr(event.DirScanTorrentsAdded)
+	}
+	if d.RunID == nil && d.MatchesFound == nil && d.TorrentsAdded == nil {
+		return nil
+	}
+	return d
+}
+
+func buildNotifiarrAPIOrphan(event Event) *notifiarrAPIOrphan {
+	o := &notifiarrAPIOrphan{
+		RunID: int64Ptr(event.OrphanScanRunID),
+	}
+	if event.OrphanScanFilesDeleted > 0 {
+		o.FilesDeleted = intPtr(event.OrphanScanFilesDeleted)
+	}
+	if event.OrphanScanFoldersDeleted > 0 {
+		o.FoldersDeleted = intPtr(event.OrphanScanFoldersDeleted)
+	}
+	if o.RunID == nil && o.FilesDeleted == nil && o.FoldersDeleted == nil {
+		return nil
+	}
+	return o
+}
+
+func collectNotifiarrErrorMessages(event Event) []string {
+	errs := normalizeErrorMessages(event.ErrorMessages)
+	if msg := strings.TrimSpace(event.ErrorMessage); msg != "" {
+		if len(errs) == 0 {
+			errs = []string{msg}
+		} else if !slices.Contains(errs, msg) {
+			errs = append([]string{msg}, errs...)
+		}
+	}
+	return errs
+}
+
+func setNotifiarrAPITiming(data *notifiarrAPIPayloadData, event Event) {
+	if event.StartedAt != nil && !event.StartedAt.IsZero() {
+		data.StartedAt = event.StartedAt
+	}
+	if event.CompletedAt != nil && !event.CompletedAt.IsZero() {
+		data.CompletedAt = event.CompletedAt
+	}
+	if data.StartedAt != nil && data.CompletedAt != nil {
+		durationMs := data.CompletedAt.Sub(*data.StartedAt).Milliseconds()
+		if durationMs >= 0 {
+			data.DurationMs = &durationMs
+		}
+	}
 }
 
 func normalizeErrorMessages(messages []string) []string {

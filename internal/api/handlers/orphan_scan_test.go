@@ -32,7 +32,7 @@ func TestOrphanScanSettings_CategoryPathsRequireDefaultSavePath(t *testing.T) {
 	store := models.NewOrphanScanStore(db)
 	handler := NewOrphanScanHandler(store, instances, nil)
 	router := chi.NewRouter()
-	router.Put("/api/instances/{instanceID}/orphan-scan/settings", handler.UpdateSettings)
+	router.Method(http.MethodPut, "/api/instances/{instanceID}/orphan-scan/settings", Stated(handler.UpdateSettings))
 	url := fmt.Sprintf("/api/instances/%d/orphan-scan/settings", instance.ID)
 
 	for _, step := range []struct {
@@ -103,13 +103,13 @@ func newOrphanScanInstance(t *testing.T, instances *models.InstanceStore, mode m
 func newOrphanScanRouter(handler *OrphanScanHandler) *chi.Mux {
 	router := chi.NewRouter()
 	router.Route("/api/instances/{instanceID}/orphan-scan", func(r chi.Router) {
-		r.Get("/settings", handler.GetSettings)
-		r.Put("/settings", handler.UpdateSettings)
-		r.Post("/scan", handler.TriggerScan)
-		r.Get("/runs", handler.ListRuns)
-		r.Get("/runs/{runID}", handler.GetRun)
-		r.Post("/runs/{runID}/confirm", handler.ConfirmDeletion)
-		r.Delete("/runs/{runID}", handler.CancelRun)
+		r.Method(http.MethodGet, "/settings", Stated(handler.GetSettings))
+		r.Method(http.MethodPut, "/settings", Stated(handler.UpdateSettings))
+		r.Method(http.MethodPost, "/scan", Stated(handler.TriggerScan))
+		r.Method(http.MethodGet, "/runs", Stated(handler.ListRuns))
+		r.Method(http.MethodGet, "/runs/{runID}", Stated(handler.GetRun))
+		r.Method(http.MethodPost, "/runs/{runID}/confirm", Stated(handler.ConfirmDeletion))
+		r.Method(http.MethodDelete, "/runs/{runID}", Stated(handler.CancelRun))
 	})
 	return router
 }
@@ -198,7 +198,7 @@ func TestOrphanScan_ConfirmConflictsNameTheirReason(t *testing.T) {
 	require.Contains(t, unsupported.Body.String(), orphanscan.RemoteNoIdentityMessage)
 	kept, err := store.GetRun(t.Context(), remoteRun)
 	require.NoError(t, err)
-	require.Equal(t, "preview_ready", kept.Status)
+	require.Equal(t, "preview_ready", string(kept.Status))
 	require.NoError(t, store.UpdateRunStatus(t.Context(), remoteRun, "canceled"))
 
 	localRun := previewRun(models.FilesystemModeLocal)
@@ -237,7 +237,7 @@ func TestOrphanScan_TriggerReplacesOnlyARemotePreview(t *testing.T) {
 	status := func(runID int64) string {
 		run, err := store.GetRun(t.Context(), runID)
 		require.NoError(t, err)
-		return run.Status
+		return string(run.Status)
 	}
 
 	remote := newOrphanScanInstance(t, instances, models.FilesystemModeRemote)

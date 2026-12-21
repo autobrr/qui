@@ -196,7 +196,7 @@ func (e *exportJob) run(ctx context.Context) (res ExportResult, ended bool) {
 	added := e.svc.adder.Add(ctx, e.addRequest(data))
 	if added.Failure != torrentadd.AddRefused {
 		e.rec.Steps = append(e.rec.Steps, Step{Name: stepAdded, At: e.svc.deps.Now()})
-		e.save(context.WithoutCancel(ctx))
+		_ = e.save(context.WithoutCancel(ctx))
 	}
 	switch {
 	case ctx.Err() != nil:
@@ -246,7 +246,7 @@ func (e *exportJob) mark(ctx context.Context, state State, name string) error {
 }
 
 func (e *exportJob) end(ctx context.Context, reason string, remove bool) ExportResult {
-	if !e.svc.commit(e.rec.ID) {
+	if !e.svc.commit(e.rec.ID, ErrFinished) {
 		return e.cancel(ctx)
 	}
 	ctx, cancel := cleanupContext(ctx)
@@ -265,7 +265,7 @@ func (e *exportJob) end(ctx context.Context, reason string, remove bool) ExportR
 				e.logf("Failed: %s", reason)
 				e.rec.State = StateFailed
 				e.rec.Steps = append(e.rec.Steps, Step{Name: stepCleanUp, At: e.svc.deps.Now()})
-				e.save(ctx)
+				_ = e.save(ctx)
 			}
 			e.removeFromTarget(ctx)
 		} else {
@@ -285,7 +285,7 @@ func (e *exportJob) cancel(ctx context.Context) ExportResult {
 		e.logf("Cancelled.")
 		e.rec.State = StateCancelled
 		e.rec.Steps = append(e.rec.Steps, Step{Name: stepCleanUp, At: e.svc.deps.Now()})
-		e.save(ctx)
+		_ = e.save(ctx)
 	}
 	if e.reached(stepAdded) {
 		e.removeFromTarget(ctx)

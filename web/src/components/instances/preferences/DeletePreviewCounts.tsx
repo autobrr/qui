@@ -5,6 +5,7 @@
 
 import { useTranslation } from "react-i18next"
 
+import { Badge } from "@/components/ui/badge"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import type { AutomationPreviewResult } from "@/types"
 
@@ -49,5 +50,16 @@ export function DeleteWhenCell({ waitsUntil }: { waitsUntil?: number }) {
     <span className="text-xs text-muted-foreground whitespace-nowrap">
       {waitsUntil * 1000 <= Date.now() ? t("preferences.workflowPreview.waitsForTracker") : t("preferences.workflowPreview.waitsUntil", { time: formatTimestamp(waitsUntil) })}
     </span>
+  )
+}
+
+export function DeleteFilesBadge({ filesKept }: { filesKept?: boolean }) {
+  const { t } = useTranslation("instances")
+  if (filesKept === undefined) return null
+
+  return (
+    <Badge variant="outline" size="sm" className="shrink-0">
+      {filesKept ? t("preferences.workflowsOverview.filesKept") : t("preferences.workflowsOverview.withFiles")}
+    </Badge>
   )
 }

@@ -12,6 +12,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -19,6 +21,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
@@ -180,7 +183,8 @@ func (m *fullMockSyncManager) AddTorrent(_ context.Context, instanceID int, file
 	return nil, m.addTorrentErr
 }
 
-func (m *fullMockSyncManager) AddTorrentFromURLs(_ context.Context, instanceID int, urls []string, options map[string]string) (*qbt.TorrentAddResponse, error) {
+func (m *fullMockSyncManager) AddTorrentFromURL(_ context.Context, instanceID int, url string, options map[string]string) (*qbt.TorrentAddResponse, error) {
+	urls := []string{url}
 	m.addTorrentFromURLsCalls = append(m.addTorrentFromURLsCalls, addTorrentFromURLsCall{
 		instanceID: instanceID,
 		urls:       urls,
@@ -345,7 +349,7 @@ func TestAddTorrentHandler_MagnetWithIndexerPartialFailure_Returns201WithFailedU
 	mockSync := &fullMockSyncManager{
 		addTorrentFromURLsFunc: func(urls []string) (*qbt.TorrentAddResponse, error) {
 			if urls[0] == magnetURL {
-				return &qbt.TorrentAddResponse{FailureCount: 1}, nil
+				return nil, errors.New("qBittorrent rejected torrent URL")
 			}
 			return &qbt.TorrentAddResponse{SuccessCount: 1}, nil
 		},
@@ -394,7 +398,7 @@ func TestAddTorrentHandler_MagnetRedirectPartialFailure_Returns201WithFailedURLs
 	mockSync := &fullMockSyncManager{
 		addTorrentFromURLsFunc: func(urls []string) (*qbt.TorrentAddResponse, error) {
 			if urls[0] == magnetURL {
-				return &qbt.TorrentAddResponse{FailureCount: 1}, nil
+				return nil, errors.New("qBittorrent rejected torrent URL")
 			}
 			return &qbt.TorrentAddResponse{SuccessCount: 1}, nil
 		},
@@ -485,9 +489,7 @@ func TestAddTorrentHandler_DirectMultiURLPartialFailure_Returns201WithFailedURLs
 	mockSync := &fullMockSyncManager{
 		addTorrentFromURLsFunc: func(urls []string) (*qbt.TorrentAddResponse, error) {
 			if urls[0] == failURL {
-				return &qbt.TorrentAddResponse{
-					FailureCount: 1,
-				}, nil
+				return nil, errors.New("qBittorrent rejected torrent URL")
 			}
 			return &qbt.TorrentAddResponse{SuccessCount: 1}, nil
 		},
@@ -719,6 +721,7 @@ func TestAddTorrentHandler_FailedFile_NamesTheUploadedFile(t *testing.T) {
 	handler.AddTorrent(w, req)
 
 	assert.Equal(t, http.StatusCreated, w.Code)
+	assert.Contains(t, w.Body.String(), `"added":2`)
 	assert.Contains(t, w.Body.String(), `"failedFiles":[{"filename":"Example.Show.S01E02.torrent","error":"torrent file is not valid"}]`)
 }
 
@@ -809,4 +812,57 @@ func TestAddTorrentHandler_DirectURLsLeftWhenTheRequestRunsOutOfTimeAreListedAsF
 	assert.Contains(t, w.Body.String(), `"added":1`)
 	assert.Contains(t, w.Body.String(), `"failed":2`)
 	assert.Contains(t, w.Body.String(), `"url":"`+untriedURL+`"`)
+}
+
+type duplicateFileAdder struct {
+	fullMockSyncManager
+}
+
+func (m *duplicateFileAdder) AddTorrent(ctx context.Context, instanceID int, fileContent []byte, options map[string]string) (*qbt.TorrentAddResponse, error) {
+	_, _ = m.fullMockSyncManager.AddTorrent(ctx, instanceID, fileContent, options)
+	if string(fileContent) == "duplicate" {
+		return nil, &qbittorrent.DuplicateTorrentError{Existing: &qbt.Torrent{Hash: "abcdef0123456789abcdef0123456789abcdef01", Name: "Example Movie (2024)"}}
+	}
+	return nil, errors.New("torrent file not valid")
+}
+
+func TestAddTorrentHandler_EveryFileFailed_ListsEachFileAndNamesTheDuplicate(t *testing.T) {
+	t.Parallel()
+
+	handler := &TorrentsHandler{torrentAdder: &duplicateFileAdder{}}
+
+	body := &bytes.Buffer{}
+	writer := multipart.NewWriter(body)
+	for name, content := range map[string]string{"Example.Movie.2024.torrent": "duplicate", "Example.Show.S01E01.torrent": "broken"} {
+		part, err := writer.CreateFormFile("torrent", name)
+		require.NoError(t, err)
+		_, err = part.Write([]byte(content))
+		require.NoError(t, err)
+	}
+	require.NoError(t, writer.Close())
+
+	req := httptest.NewRequest(http.MethodPost, "/api/instances/1/torrents", body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("instanceID", "1")
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+
+	w := httptest.NewRecorder()
+	handler.AddTorrent(w, req)
+
+	require.Equal(t, http.StatusInternalServerError, w.Code)
+	var answer addTorrentAnswer
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &answer))
+	require.Contains(t, answer.Error, "Failed to add all torrents: ")
+	answer.Error = ""
+	require.Equal(t, addTorrentAnswer{Failed: 2, FailedFiles: []failedFile{
+		{Filename: "Example.Movie.2024.torrent", Error: `Already in qBittorrent as "Example Movie (2024)"`,
+			Existing: &existingTorrent{Hash: "abcdef0123456789abcdef0123456789abcdef01", Name: "Example Movie (2024)"}},
+		{Filename: "Example.Show.S01E01.torrent", Error: "torrent file not valid"},
+	}}, sortedFailedFiles(answer))
+}
+
+func sortedFailedFiles(answer addTorrentAnswer) addTorrentAnswer {
+	slices.SortFunc(answer.FailedFiles, func(a, b failedFile) int { return strings.Compare(a.Filename, b.Filename) })
+	return answer
 }

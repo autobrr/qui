@@ -24,7 +24,7 @@
 
 ## Shared rigs and fixtures
 
-- A hash in a fixture is 40 or 64 hex characters, as `abcdef0123456789abcdef0123456789abcdef01`. `infohash.Parse` (`pkg/infohash`) rejects any other string, and `infohash.ParseAll` turns it into the zero hash, so fixtures such as `hash1` and `hash2` both become the same zero hash.
+- A hash in a fixture is 40 or 64 hex characters, as `abcdef0123456789abcdef0123456789abcdef01`. `infohash.Parse` (`pkg/infohash`) rejects any other string, and `infohash.ParseAll` turns it into the zero hash, so fixtures such as `hash1` and `hash2` both become the same zero hash. Build one with `fmt.Sprintf("%040x", i)` or `strings.Repeat("a", 40)` in Go, and with `"a".repeat(40)` in the frontend.
 - `qbtstub` (`internal/testutil/qbtstub`) is a fake qBittorrent WebUI on `httptest`. `qbtstub.New(t, savePath)` starts it, `Add` puts a torrent in it, and its exported fields make it fail, lag, or answer like another qBittorrent version.
 - `testService` (`internal/services/crossseed/service_fixture_test.go`) builds a cross-seed `Service` from `Parts` and fills each part that the test leaves nil with an empty fake.
 - `newPermissionRig` (`internal/api/server_permissions_test.go`) serves the whole API router on `httptest` with test dependencies, for a test that calls a route as an API key or a browser session.

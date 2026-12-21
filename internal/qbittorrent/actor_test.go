@@ -51,21 +51,3 @@ func TestDeleteTorrentsGivesTheDeleteNoteBeforeTheRequest(t *testing.T) {
 		})
 	}
 }
-
-func TestNoteProxiedDeleteNamesTheKeyAndEachTorrentOfAll(t *testing.T) {
-	t.Parallel()
-	r := newTriggerRig(t)
-	r.add(r.perRelease(hashA, "tv"), qbtstub.Torrent{Hash: hashB, Name: "Film-GRP", SavePath: r.p("torrents/movies/Film-GRP"),
-		Category: "movies", Layout: qbtstub.NoRootFolder, Files: []string{"Film.mkv"}})
-	noter := &fakeDeleteNoter{stub: r.stub}
-	r.sm.SetDeleteNoter(noter)
-	actor := Actor{Kind: ActorClientProxy, KeyName: "sonarr"}
-
-	r.sm.NoteProxiedDelete(t.Context(), r.instanceID, []string{hashB}, "sonarr")
-	r.sm.NoteProxiedDelete(t.Context(), r.instanceID, []string{"all"}, "sonarr")
-
-	require.Equal(t, []deleteNoteSeen{
-		{r.instanceID, []string{hashB}, actor, 0},
-		{r.instanceID, []string{hashA, hashB}, actor, 0},
-	}, noter.notes)
-}

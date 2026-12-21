@@ -18,3 +18,7 @@ The season pack add records each failed add and answers whether a pack may be tr
 - A new Trigger that diverts into a season pack add waits without code of its own.
 - The upgrade deletes the old rows, so a pack that was waiting can be tried one more time.
 - A pack that autobrr's apply could not add can be tried again by autobrr at once, because only the automatic Triggers read the cooldown.
+
+## Amendment 2026-12-19: an add that Skip recheck refuses holds the release on the instance that refused
+
+A season pack add that Skip recheck refuses, for an incomplete pack or for a Fix tag, starts a hold of its own. Before, the refusal started no cooldown, and each RSS run tried the pack again and saved one more Skipped Season pack run while the pack was in the feed. The hold ends when its cause ends: after 12 hours, when the Usable episodes of the release grow, or when the user turns Skip recheck off. It counts only for a Trigger that adds to the instance that refused. The refusal comes from the files of that instance: another instance can hold the same episodes with no Fix tag, and it adds the pack with no recheck. A plain cooldown of the release was rejected. It kept a pack waiting for up to 12 hours after the user turned Skip recheck off, and it held the pack on an instance that could add it.

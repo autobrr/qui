@@ -72,6 +72,22 @@ func (c CrossSeedCandidate) newResult(status runresult.Reason, message string) I
 	return result
 }
 
+func (c CrossSeedCandidate) refuse(result *InstanceCrossSeedResult, refused AddResult) {
+	result.Status, result.Message = refused.Status, refused.Message
+	if c.route != nil && refused.Message == existsInThisInstance {
+		_, receiverName := c.receiver()
+		result.Message = "Torrent already exists in Cross-seed instance " + receiverName
+	}
+	if refused.Existing != nil {
+		result.MatchedTorrent = &MatchedTorrent{
+			Hash:     refused.Existing.Hash,
+			Name:     refused.Existing.Name,
+			Progress: refused.Existing.Progress,
+			Size:     refused.Existing.Size,
+		}
+	}
+}
+
 func (s *placement) routeOf(ctx context.Context, instanceID int) (*candidateRoute, error) {
 	route, saved, err := s.savedRouteOf(ctx, instanceID)
 	if err != nil || route == nil {

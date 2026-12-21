@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 	"github.com/autobrr/qui/internal/services/runhistory"
 )
 
@@ -35,8 +36,7 @@ type seasonPackCheckResult struct {
 
 type seasonPackApplyResult struct {
 	recheck         *runhistory.Recheck
-	applied         bool
-	reason          string
+	outcome         packoutcome.Outcome
 	message         string
 	instanceID      int
 	addedInstanceID int

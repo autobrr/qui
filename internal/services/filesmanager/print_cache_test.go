@@ -394,7 +394,7 @@ func TestFilesCacheLockOrderPostgresIntegration(t *testing.T) {
 	}{
 		{"WritersAndInvalidations", 16, false, func(ctx context.Context, _ *database.DB, svc *Service, i int) error {
 			if i%2 == 0 {
-				return svc.InvalidateCache(ctx, 1, testHash("lock-hash-1"))
+				return svc.InvalidateCache(ctx, 1, []string{testHash("lock-hash-1")})
 			}
 			return svc.CacheFilesBatch(ctx, 1, twoHashes(int64(i)))
 		}},
@@ -414,7 +414,7 @@ func TestFilesCacheLockOrderPostgresIntegration(t *testing.T) {
 				}
 				return store.Delete(ctx, 1)
 			case i%2 == 0:
-				return svc.InvalidateCache(ctx, 1, testHash("lock-hash-1"))
+				return svc.InvalidateCache(ctx, 1, []string{testHash("lock-hash-1")})
 			default:
 				return svc.CacheFilesBatch(ctx, 1, twoHashes(int64(i)))
 			}
@@ -450,4 +450,39 @@ func TestFilesCacheLockOrderPostgresIntegration(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestAnInvalidationOfManyTorrentsTakesTheLockOrderOfTheWritersPostgresIntegration(t *testing.T) {
+	t.Parallel()
+
+	withTestDB(t, testdb.NewMigratedPostgres, func(ctx context.Context, t *testing.T, db *database.DB) {
+		svc := NewService(db)
+		writes := make(map[string]qbittorrent.CachedFilesWrite, 2*maxBatchItems)
+		for i := range 2 * maxBatchItems {
+			writes[testHash(fmt.Sprintf("many-%d", i))] = qbittorrent.CachedFilesWrite{Files: pairList("A")}
+		}
+		require.NoError(t, svc.CacheFilesBatch(ctx, 1, writes))
+		rows, err := db.QueryContext(ctx, "SELECT value FROM string_pool WHERE id IN (SELECT torrent_hash_id FROM torrent_files_sync) ORDER BY id DESC")
+		require.NoError(t, err)
+		var newestFirst []string
+		for rows.Next() {
+			var hash string
+			require.NoError(t, rows.Scan(&hash))
+			newestFirst = append(newestFirst, hash)
+		}
+		require.NoError(t, rows.Err())
+		require.NoError(t, rows.Close())
+		require.Len(t, newestFirst, len(writes))
+
+		for round := range 5 {
+			require.NoError(t, svc.CacheFilesBatch(ctx, 1, writes))
+			errs := releaseTogether(4, func(i int) error {
+				if i%2 == 0 {
+					return svc.InvalidateCache(ctx, 1, newestFirst)
+				}
+				return svc.CacheFilesBatch(ctx, 1, writes)
+			})
+			require.NoError(t, errors.Join(errs...), "round %d", round)
+		}
+	})
 }

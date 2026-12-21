@@ -1173,7 +1173,7 @@ export function InstanceBackups() {
                   <ul className="list-disc pl-5 space-y-1">
                     {restoreResult.errors.map((errorItem, index) => (
                       <li key={`restore-error-${index}`}>
-                        {errorItem.operation}: {errorItem.target} — {errorItem.message}
+                        {errorItem.operation}: {errorItem.target} — {incognito.reason(errorItem.message)}
                       </li>
                     ))}
                   </ul>

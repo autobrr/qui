@@ -240,6 +240,29 @@ func TestUnregisteredSinceEditRemovesTheStoredTimeAtOnce(t *testing.T) {
 	rig.requireNoSince(t, "the next pass after the edit starts no time")
 }
 
+func TestUnregisteredSinceEndsAtOnceWhenQuiDeletesTheTorrent(t *testing.T) {
+	t.Parallel()
+
+	for name, refused := range map[string]bool{"qBittorrent accepts the delete": false, "qBittorrent refuses the delete": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			rig := newSinceRig(t, "2.15.1")
+			rig.pass(t)
+			rig.requireSince(t, rig.now, "first pass")
+			rig.set(func() { rig.refuseDelete = refused })
+
+			err := rig.sm.DeleteTorrents(t.Context(), 1, []string{flagsHashDown}, false, userActor)
+			if refused {
+				require.Error(t, err)
+				rig.requireSince(t, rig.now, "a delete that qBittorrent refused keeps the time")
+				return
+			}
+			require.NoError(t, err)
+			rig.requireNoSince(t, "a delete through qui removes the time at once")
+		})
+	}
+}
+
 func TestUnregisteredSinceRestartsWhenQuiStopsTheTorrent(t *testing.T) {
 	t.Parallel()
 

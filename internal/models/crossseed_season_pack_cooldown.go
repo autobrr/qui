@@ -14,8 +14,9 @@ import (
 type SeasonPackCooldownScope string
 
 const (
-	SeasonPackCooldownRelease SeasonPackCooldownScope = "release"
-	SeasonPackCooldownTorrent SeasonPackCooldownScope = "torrent"
+	SeasonPackCooldownRelease     SeasonPackCooldownScope = "release"
+	SeasonPackCooldownTorrent     SeasonPackCooldownScope = "torrent"
+	SeasonPackCooldownSkipRecheck SeasonPackCooldownScope = "skip_recheck"
 )
 
 type SeasonPackCooldown struct {

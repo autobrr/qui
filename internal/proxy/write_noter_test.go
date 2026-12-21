@@ -4,16 +4,17 @@
 package proxy
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
@@ -49,10 +50,13 @@ type fakeDeleteNoter struct {
 	seen []proxiedDelete
 }
 
-func (f *fakeDeleteNoter) NoteProxiedDelete(_ context.Context, instanceID int, hashes []string, keyName string) {
+func (f *fakeDeleteNoter) NoteDelete(instanceID int, hashes []string, actor qbittorrent.Actor) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.seen = append(f.seen, proxiedDelete{instanceID, hashes, keyName, f.stub.Writes("torrents/delete")})
+	if actor.Kind != qbittorrent.ActorClientProxy {
+		return
+	}
+	f.seen = append(f.seen, proxiedDelete{instanceID, slices.Sorted(slices.Values(hashes)), actor.KeyName, f.stub.Writes("torrents/delete")})
 }
 
 func TestProxyNotesTorrentWrites(t *testing.T) {
@@ -72,7 +76,7 @@ func TestProxyNotesTorrentWrites(t *testing.T) {
 	noter := &fakeWriteNoter{}
 	rig.handler.writeNoter = noter
 	deletes := &fakeDeleteNoter{stub: stub}
-	rig.handler.deleteNoter = deletes
+	rig.handler.syncManager.SetDeleteNoter(deletes)
 	rig.send(t, http.MethodPost, "torrents/add", addMagnet)
 	require.Equal(t, 1, stub.Writes("torrents/add"), "the proxy forwards the add")
 	require.Equal(t, []int{instance.ID}, noter.taken(), "a forwarded POST is a write")
@@ -99,4 +103,25 @@ func TestProxyNotesTorrentWrites(t *testing.T) {
 	require.Len(t, deletes.seen, 2, "a multipart delete gets a delete note")
 	require.Equal(t, []string{proxyHashB}, deletes.seen[1].hashes)
 	require.Equal(t, "autobrr", deletes.seen[1].keyName)
+}
+
+func TestProxiedDeleteOfAllNotesEachTorrent(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	stub := qbtstub.New(t, filepath.Join(root, "torrents"))
+	for _, hash := range []string{proxyHashA, proxyHashB} {
+		stub.Add(qbtstub.Torrent{Hash: hash, Name: "Show.S01E01-GRP", SavePath: filepath.Join(root, "torrents", hash),
+			Layout: qbtstub.NoRootFolder, Files: []string{"Show.S01E01.mkv"}})
+	}
+	rig := newNoterRig(t, stub.URL)
+	client, err := rig.pool.GetClient(t.Context(), rig.instance.ID)
+	require.NoError(t, err)
+	require.NoError(t, client.SyncOwner().Sync(t.Context()))
+	deletes := &fakeDeleteNoter{stub: stub}
+	rig.handler.syncManager.SetDeleteNoter(deletes)
+
+	require.Equal(t, http.StatusOK, rig.send(t, http.MethodPost, "torrents/delete", "hashes=all&deleteFiles=false").Code)
+	require.Equal(t, []proxiedDelete{{rig.instance.ID, []string{proxyHashA, proxyHashB}, "autobrr", 0}}, deletes.seen,
+		"a proxied delete of all torrents notes each torrent that qui knows")
 }

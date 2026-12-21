@@ -75,6 +75,10 @@ function runningActionConditions(rule: AutomationRule): (RuleCondition | null)[]
   })
 }
 
+export function hasRunningActionCondition(rule: AutomationRule): boolean {
+  return runningActionConditions(rule).some(condition => condition != null)
+}
+
 export function firstActionCondition(rule: AutomationRule): RuleCondition | null {
   const running = runningActionConditions(rule)
   const conditions = running.length > 0 ? running : switchedOffActionConditions(rule)

@@ -156,6 +156,7 @@ const pageSelectors = [
 const layers = ['types', 'utils', 'config', 'i18n', 'lib', 'contexts', 'hooks', 'components', 'layouts', 'pages', 'routes']
 
 const effectHooks = {
+  'src/hooks/useActivityListener.ts': 'Passes each activity event of the sync stream to a listener while the component is mounted.',
   'src/hooks/useCloseOnBack.ts': 'Routes browser close requests to the top open panel.',
   'src/hooks/useCommandOwner.ts': 'Registers a Command owner with the shortcut listener while the owner is mounted.',
   'src/hooks/useCrossSeedFilter.ts': 'Discards a pending cross-seed filter when the user leaves the instance.',
@@ -385,6 +386,12 @@ export default withModalGuard(tseslint.config([
     files: ['**/*.test.{ts,tsx}', '**/__tests__/**/*.{ts,tsx}'],
     rules: {
       'qui/no-partial-media-query-mock': 'error',
+    },
+  },
+  {
+    files: ['**/*.test.{ts,tsx}', '**/__tests__/**/*.{ts,tsx}', 'src/test/**/*.{ts,tsx}'],
+    rules: {
+      'qui/fixture-hash': 'error',
     },
   },
   {

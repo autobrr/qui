@@ -4,6 +4,7 @@
 package transfer_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 
@@ -46,10 +47,10 @@ func TestAStartDuringAWriteOfQuiSendsTheRequestsOfItsPlanOnly(t *testing.T) {
 				return
 			}
 			once.Do(func() {
-				release, err := r.sync.Admit(t.Context(), r.source.ID,
-					qbittorrent.Change{Kind: qbittorrent.ChangeSetLocation}.On([]string{s.hash}), qbittorrent.Actor{Kind: qbittorrent.ActorUser})
+				err := r.sync.Write(t.Context(), r.source.ID,
+					qbittorrent.Change{Kind: qbittorrent.ChangeSetLocation}.On([]string{s.hash}), qbittorrent.Actor{Kind: qbittorrent.ActorUser},
+					func(context.Context) (qbittorrent.Sent, error) { return qbittorrent.Sent{}, nil })
 				require.NoError(t, err)
-				release()
 			})
 		}
 		before := r.readsOfQBittorrent()

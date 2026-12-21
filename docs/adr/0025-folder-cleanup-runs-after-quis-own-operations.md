@@ -16,3 +16,7 @@ Folder cleanup starts only from a delete or a move that qui makes or proxies: a 
 - Deletes made in the qBittorrent WebUI, by qBittorrent's share-limit actions, or by a client that talks to qBittorrent directly leave their folders to orphan scan's abandoned directories.
 - A new qui operation that deletes or moves content must call `PrepareFolderCleanup` before its request, or `PrepareProxiedFolderCleanup` for a request a client proxies, and `Queue` after qBittorrent accepts it, or its folders stay behind.
 - The prepare waits at most 30 seconds for qui's own operations and 5 seconds for a proxied request, even on a hung mount, and content it has not checked by then is left to orphan scan.
+
+## Amendment 2026-12-19: the write path takes and queues the snapshot
+
+A new operation that deletes or moves content names its Change and goes through the write path of the Sync manager, which takes the snapshot before the request and queues it once qBittorrent accepts. The operation no longer calls the two prepare functions or the queue itself. The decision and the budgets stay: 30 seconds for qui's own operations, 5 seconds for a proxied request. A proxied request gets the Folder cleanup whatever the form of its body.

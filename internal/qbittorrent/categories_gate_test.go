@@ -119,9 +119,12 @@ func TestRemoveCategoryEndsSharesOnlyWhenQBittorrentRelocatesTheTorrent(t *testi
 }
 
 func rawCategoryEdit(r *triggerRig, name, path string) error {
-	release, err := r.sm.Admit(r.t.Context(), r.instanceID, Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path}, userActor)
+	release, err := r.sm.passGate(r.t.Context(), r.instanceID, Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path}, userActor)
+	if err != nil {
+		return err
+	}
 	release()
-	return err
+	return nil
 }
 
 func TestEditCategoryWithItsCurrentSavePathBeforePartialEditsRefusesAHeldTorrentOnlyWhenTheEditCanResetItsDownloadPath(t *testing.T) {

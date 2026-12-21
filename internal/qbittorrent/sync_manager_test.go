@@ -47,24 +47,6 @@ func TestNormalizeConnectionStatus(t *testing.T) {
 	require.Empty(t, NormalizeConnectionStatus(" \t"))
 }
 
-func TestAddTorrentURLsErrorSummaryDoesNotExposeRawURLs(t *testing.T) {
-	t.Parallel()
-
-	urls := []string{
-		"https://tracker.example/download?passkey=secret-token",
-		"magnet:?xt=urn:btih:abcdef&dn=private-release",
-	}
-
-	summary := addTorrentURLsErrorSummary(urls)
-
-	require.Equal(t, "2 URL(s)", summary)
-	require.NotContains(t, summary, "secret-token")
-	require.NotContains(t, summary, "private-release")
-	require.NotContains(t, summary, "tracker.example")
-	require.NotContains(t, summary, urls[0])
-	require.NotContains(t, summary, urls[1])
-}
-
 func TestNewCacheMetadata(t *testing.T) {
 	t.Parallel()
 
@@ -1541,11 +1523,13 @@ func (fm *stubFilesManager) CacheFilesBatch(_ context.Context, _ int, writes map
 	return nil
 }
 
-func (fm *stubFilesManager) InvalidateCache(ctx context.Context, _ int, hash string) error {
+func (fm *stubFilesManager) InvalidateCache(ctx context.Context, _ int, hashes []string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	delete(fm.cached, hash)
+	for _, hash := range hashes {
+		delete(fm.cached, hash)
+	}
 	return nil
 }
 
@@ -1589,7 +1573,7 @@ func (fm *aliasingFilesManager) CacheFilesBatch(_ context.Context, _ int, writes
 	return nil
 }
 
-func (*aliasingFilesManager) InvalidateCache(context.Context, int, string) error {
+func (*aliasingFilesManager) InvalidateCache(context.Context, int, []string) error {
 	return nil
 }
 
@@ -3831,7 +3815,7 @@ func TestGetTorrentFilesBatch_CancelSavesFinishedLists(t *testing.T) {
 	require.Equal(t, files, fm.cached[cancelDoneHash], "the list that came back before the cancel is in the file cache")
 }
 
-func TestInvalidateFileCacheNotifiesFilesChanged(t *testing.T) {
+func TestAFilesCacheDropNotifiesFilesChanged(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -3852,14 +3836,14 @@ func TestInvalidateFileCacheNotifiesFilesChanged(t *testing.T) {
 				got = append(got, fmt.Sprintf("%d|%s", instanceID, hash))
 			})
 
-			require.NoError(t, sm.InvalidateFileCache(t.Context(), 3, testHash(tt.hash)))
+			require.NoError(t, dropFiles(t.Context(), sm, 3, tt.hash))
 
 			require.Equal(t, []string{tt.want}, got)
 		})
 	}
 }
 
-func TestInvalidateFileCacheNotifiesAfterFilesAreGone(t *testing.T) {
+func TestAFilesCacheDropNotifiesAfterFilesAreGone(t *testing.T) {
 	t.Parallel()
 
 	sm := &SyncManager{}
@@ -3870,7 +3854,7 @@ func TestInvalidateFileCacheNotifiesAfterFilesAreGone(t *testing.T) {
 		_, cachedAtNotify = fm.cached[pendingHashOther]
 	})
 
-	require.NoError(t, sm.InvalidateFileCache(t.Context(), 3, testHash(pendingHashOther)))
+	require.NoError(t, dropFiles(t.Context(), sm, 3, pendingHashOther))
 
 	require.False(t, cachedAtNotify, "a read that starts after the notify must not find the old file list")
 }

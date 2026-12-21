@@ -53,6 +53,9 @@ func main() {
 	if got[testHookLinter], err = testHookCounts(); err != nil {
 		fail(err)
 	}
+	if got[testHashLinter], err = testHashCounts(); err != nil {
+		fail(err)
+	}
 	offLines, err := offLogLines()
 	if err != nil {
 		fail(err)

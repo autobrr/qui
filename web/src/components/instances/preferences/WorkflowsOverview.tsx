@@ -1167,7 +1167,9 @@ export function WorkflowsOverview() {
                                           let label: string
                                           const badgeClassName = "text-10 px-1.5 py-0 h-5"
 
-                                          if (deleteMode === "delete") {
+                                          if (event.outcome === "dry-run") {
+                                            label = filesKept ? t("preferences.workflowsOverview.filesKept") : t("preferences.workflowsOverview.withFiles")
+                                          } else if (deleteMode === "delete") {
                                             label = t("preferences.workflowsOverview.torrentOnly")
                                           } else if (deleteMode === "deleteWithFilesPreserveCrossSeeds" && filesKept) {
                                             label = t("preferences.workflowsOverview.filesKeptDueToCrossSeeds")

@@ -20,7 +20,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { cn, parseTrackerDomains } from "@/lib/utils"
-import { getRuleTagActions } from "@/lib/workflow-utils"
+import { getRuleTagActions, hasRunningActionCondition } from "@/lib/workflow-utils"
 import type { AutomationRule, GlobalRuleSkip, InstanceResponse } from "@/types"
 import type { DragEndEvent } from "@dnd-kit/core"
 import {
@@ -228,20 +228,6 @@ function RulePreview({
   const isAllTrackers = rule.trackerPattern === "*"
   const tagActions = getRuleTagActions(rule)
   const saving = isSaving(rule)
-  const hasAnyCondition = Boolean(
-    (rule.conditions?.speedLimits?.enabled && rule.conditions.speedLimits.condition) ||
-    (rule.conditions?.shareLimits?.enabled && rule.conditions.shareLimits.condition) ||
-    (rule.conditions?.pause?.enabled && rule.conditions.pause.condition) ||
-    (rule.conditions?.resume?.enabled && rule.conditions.resume.condition) ||
-    (rule.conditions?.recheck?.enabled && rule.conditions.recheck.condition) ||
-    (rule.conditions?.reannounce?.enabled && rule.conditions.reannounce.condition) ||
-    (rule.conditions?.delete?.enabled && rule.conditions.delete.condition) ||
-    tagActions.some((action) => action.enabled && action.condition) ||
-    (rule.conditions?.category?.enabled && rule.conditions.category.condition) ||
-    (rule.conditions?.move?.enabled && rule.conditions.move.condition) ||
-    (rule.conditions?.externalProgram?.enabled && rule.conditions.externalProgram.condition) ||
-    (rule.conditions?.transferToInstance?.enabled && rule.conditions.transferToInstance.condition)
-  )
 
   return (
     <div className={cn(
@@ -301,7 +287,7 @@ function RulePreview({
             </TooltipContent>
           </Tooltip>
         )}
-        {!hasAnyCondition && (
+        {!hasRunningActionCondition(rule) && (
           <Badge variant="outline" className="text-10 px-1.5 h-5 cursor-default">
             {t("preferences.workflowsOverview.allTorrents")}
           </Badge>

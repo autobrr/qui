@@ -22,6 +22,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -188,9 +189,11 @@ func (s *Service) manualPackScope(instance *models.Instance, meta TorrentMetadat
 	scope.packMode = isTVSeasonPack(source.release) && !source.unresolvedSeason() || scope.packEpisodeCount > 0
 	if scope.packMode {
 		scope.proposalLimit = min(manualMatchCoarseLimit, scope.packEpisodeCount+manualMatchProposalLimit)
-		scope.assemblyUnavailable = manualAssemblyUnavailableReason(instance)
+		if unavailable, refused := manualAssemblyUnavailable(instance); refused {
+			scope.assemblyUnavailable = unavailable.Code()
+		}
 		if scope.packEpisodeCount == 0 {
-			scope.assemblyUnavailable = "no_episode_files"
+			scope.assemblyUnavailable = packoutcome.ManualNoEpisodeFiles.Code()
 		}
 	}
 	return scope

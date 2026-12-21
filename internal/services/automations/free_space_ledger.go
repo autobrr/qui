@@ -132,14 +132,14 @@ func (l *freeSpaceLedger) count(torrent qbt.Torrent, crossSeeds *crossSeedGroups
 	if !l.projects() {
 		return true
 	}
+	if l.deleteMode == DeleteModeWithFilesPreserveCrossSeeds {
+		l.countPreserve(torrent, crossSeeds, evalCtx)
+		return true
+	}
 	if !deleteFreesSpace(l.deleteMode, torrent, crossSeeds, evalCtx.CrossSeedFilesByHash) {
 		return true
 	}
 	switch l.deleteMode {
-	case DeleteModeWithFilesPreserveCrossSeeds:
-		if _, keep := otherInstanceKeepsFiles(evalCtx, torrent.Hash); keep {
-			return true
-		}
 	case DeleteModeWithFilesIncludeCrossSeeds:
 		return l.countCrossSeedGroup(torrent, crossSeeds, evalCtx)
 	case DeleteModeWithFiles:
@@ -151,11 +151,42 @@ func (l *freeSpaceLedger) count(torrent qbt.Torrent, crossSeeds *crossSeedGroups
 	return true
 }
 
+func (l *freeSpaceLedger) countPreserve(torrent qbt.Torrent, crossSeeds *crossSeedGroups, evalCtx *EvalContext) {
+	sharers, keep := preserveSharers(torrent, crossSeeds, evalCtx.CrossSeedFilesByHash)
+	if !keep {
+		if _, keep := otherInstanceKeepsFiles(evalCtx, torrent.Hash); !keep {
+			l.freedBytes += torrent.Size
+		}
+		return
+	}
+	claimed := func(hash string) bool {
+		_, ok := evalCtx.preserveClaims[hash]
+		return ok
+	}
+	if !runRemovesWholeGroup(evalCtx, sharers, claimed) {
+		return
+	}
+	last := evalCtx.lastTorrent(sharers)
+	if last == "" {
+		return
+	}
+	before := l.freedBytes
+	l.countFiles(*evalCtx.preserveClaims[last].torrent, evalCtx.CrossSeedFilesByHash[last])
+	if l.freedBytes > before {
+		claim := evalCtx.preserveClaims[torrent.Hash]
+		claim.counted = true
+		evalCtx.preserveClaims[torrent.Hash] = claim
+	}
+}
+
 func (l *freeSpaceLedger) countFiles(torrent qbt.Torrent, files qbt.TorrentFiles) bool {
 	if len(files) == 0 {
 		return false
 	}
 	for _, file := range files {
+		if l.deleteMode == DeleteModeWithFilesPreserveCrossSeeds && file.Priority == 0 {
+			continue
+		}
 		path := resolvedTorrentFilePath(torrent, file.Name)
 		if counted := l.countedPaths[path]; file.Size > counted {
 			l.freedBytes += file.Size - counted

@@ -90,6 +90,7 @@ type stubQbt struct {
 	localFS          bool
 	torrentsAfterAdd string
 	refuse           func(path string, form url.Values) bool
+	afterWrite       func(path string, form url.Values)
 	webAPIVersion    string
 	fileReads        int
 	trackers         string
@@ -176,6 +177,12 @@ func (s *stubQbt) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		s.syncsSinceWrite = 0
 		if path == "torrents/add" && s.torrentsAfterAdd != "" {
 			s.torrents = s.torrentsAfterAdd
+		}
+		if path == "torrents/delete" {
+			s.torrents = withoutStubTorrents(s.torrents, strings.Split(r.Form.Get("hashes"), "|"))
+		}
+		if s.afterWrite != nil {
+			s.afterWrite(path, r.Form)
 		}
 		s.mu.Unlock()
 		_, _ = w.Write([]byte("Ok."))

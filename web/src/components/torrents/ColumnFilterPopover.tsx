@@ -21,7 +21,7 @@ import type { ColumnType, DurationUnit, FilterOperation, SizeUnit, SpeedUnit } f
 import { type ColumnFilter, getDefaultOperation, getOperations, getSizeUnitOptions, getSpeedUnitOptions } from "@/lib/column-filter-utils"
 import { cn } from "@/lib/utils"
 import { CaseSensitive, Check, Filter, X } from "lucide-react"
-import { type KeyboardEvent, useEffect, useRef, useState } from "react"
+import { type KeyboardEvent, useCallback, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 interface ColumnFilterPopoverProps {
@@ -359,7 +359,6 @@ export function ColumnFilterPopover({
 }: ColumnFilterPopoverProps) {
   const { t } = useTranslation("torrents")
   const triggerRef = useRef<HTMLButtonElement | null>(null)
-  const lastScrollPosition = useRef({ left: 0, top: 0 })
 
   const [open, setOpen] = useState(false)
   const [operation, setOperation] = useState<FilterOperation>(
@@ -466,32 +465,20 @@ export function ColumnFilterPopover({
     setOpen(false)
   }
 
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-
-    const triggerEl = triggerRef.current
-    const scrollParent = getScrollableParent(triggerEl)
-
+  const closeOnSideScroll = useCallback((content: HTMLDivElement | null) => {
+    const scrollParent = content ? getScrollableParent(triggerRef.current) : null
     if (!scrollParent) {
       return
     }
 
-    lastScrollPosition.current = {
-      left: scrollParent.scrollLeft,
-      top: scrollParent.scrollTop,
-    }
-
+    let lastLeft = scrollParent.scrollLeft
     const handleScroll = () => {
       const left = scrollParent.scrollLeft
-      const top = scrollParent.scrollTop
-      const hasHorizontalScroll = Math.abs(left - lastScrollPosition.current.left) > 0
-
-      lastScrollPosition.current = { left, top }
+      const hasHorizontalScroll = left !== lastLeft
+      lastLeft = left
 
       if (hasHorizontalScroll) {
-        setOpen((prev) => (prev ? false : prev))
+        setOpen(false)
       }
     }
 
@@ -500,7 +487,7 @@ export function ColumnFilterPopover({
     return () => {
       scrollParent.removeEventListener("scroll", handleScroll)
     }
-  }, [open])
+  }, [])
 
   const hasActiveFilter = currentFilter !== undefined && currentFilter !== null
 
@@ -529,6 +516,7 @@ export function ColumnFilterPopover({
         <TooltipContent>{filterLabel}</TooltipContent>
       </Tooltip>
       <PopoverContent
+        ref={closeOnSideScroll}
         className="w-80"
         align="center"
         onClick={(e) => e.stopPropagation()}

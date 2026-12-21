@@ -197,6 +197,7 @@ import type {
   ArrTestConnectionRequest,
   ArrTestResponse
 } from "@/types/arr"
+import { AddFailedError } from "./add-torrent-answer"
 import { getApiBaseUrl, withBasePath } from "./base-url"
 import { clearBootCache } from "./boot-cache"
 import { consumeBootPrefetch, setSignedInHint } from "./boot-prefetch"
@@ -1440,12 +1441,16 @@ class ApiClient {
 
     if (!response.ok) {
       let errorMessage = `HTTP error! status: ${response.status}`
+      let errorData: (Partial<AddTorrentResponse> & { error?: string }) | undefined
       try {
-        const errorData = await response.json()
-        errorMessage = errorData.error || errorData.message || errorMessage
+        errorData = await response.json()
+        errorMessage = errorData?.error || errorData?.message || errorMessage
       } catch {
         const errorText = await response.text().catch(() => "")
         errorMessage = errorText || errorMessage
+      }
+      if (errorData?.failedFiles?.length || errorData?.failedURLs?.length) {
+        throw new AddFailedError(errorMessage, { message: errorMessage, added: 0, failed: 0, ...errorData })
       }
       throw new Error(errorMessage)
     }

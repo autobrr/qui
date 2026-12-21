@@ -5,7 +5,7 @@ date: 2026-09-18
 
 # Matching rules read releases and file lists only
 
-The cross-seed matching rules are methods on a `matcher` value in `internal/services/crossseed/matching.go`. The value has three fields: `releaseCache`, `stringNormalizer`, and `metrics`. A rule reads the release names and file lists it is given. It never reads an instance, a store, the sync manager, or an indexer. `Service` keeps the same three pointers and hands them over through one accessor, `func (s *Service) matcher() matcher`. The episode map stays an input (ADR 0002): `classifySearchCandidate` takes an `EpisodeMap` and never fetches it. Issue #2748.
+The cross-seed matching rules are methods on a `matcher` value in `internal/services/crossseed/matching.go`. The value has three fields: `releaseCache`, `stringNormalizer`, and `metrics`. A rule reads the release names and file lists it is given. It never reads an instance, a store, the sync manager, or an indexer. The source reader, which `Service` embeds, keeps the same three pointers and hands them over through one accessor, `func (s *sourceReader) matcher() matcher`. The episode map stays an input (ADR 0002): `classifySearchCandidate` takes an `EpisodeMap` and never fetches it. Issue #2748.
 
 ## Considered options
 

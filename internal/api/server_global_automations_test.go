@@ -85,6 +85,8 @@ func TestGlobalRuleRefusesWhatNeedsOneInstance(t *testing.T) {
 			"A Global rule cannot use Transfer to instance, because that action names one instance"},
 		{"a group by hardlink signature", `"pause":{"enabled":true,"condition":{"field":"IS_GROUPED","operator":"EQUAL","value":"false","groupId":"hardlink_signature"}}`, "",
 			"A Global rule cannot group by hardlink signature yet, because it needs local filesystem access on every instance"},
+		{"Auto management by hardlink signature", `"autoManagement":{"enabled":true,"condition":{"field":"IS_GROUPED","operator":"EQUAL","value":"false","groupId":"hardlink_signature"}}`, "",
+			"A Global rule cannot group by hardlink signature yet, because it needs local filesystem access on every instance"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			body := `{"name":"` + tc.name + `","trackerPattern":"*","conditions":{"schemaVersion":"1",` + tc.conditions + `}` + tc.extra + `}`

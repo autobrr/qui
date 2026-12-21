@@ -46,6 +46,10 @@ func (n *Normalizer[K, V]) Normalize(key K) V {
 	return transformed
 }
 
+func (n *Normalizer[K, V]) NormalizeUncached(key K) V {
+	return n.transform(key)
+}
+
 func (n *Normalizer[K, V]) Clear(key K) {
 	n.cache.Delete(key)
 }

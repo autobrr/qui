@@ -19,9 +19,13 @@ const (
 )
 
 func (sm *SyncManager) ReadInstanceTorrents(ctx context.Context, instanceID int) ([]CrossInstanceTorrentView, error) {
+	return sm.TorrentRows(ctx, instanceID, TorrentsRidingSyncs())
+}
+
+func (sm *SyncManager) ridingSnapshot(ctx context.Context, instanceID int) (torrentSnapshot, error) {
 	client, err := sm.clientPool.GetClientOffline(ctx, instanceID)
 	if errors.Is(err, ErrPoolClosed) {
-		return nil, err
+		return torrentSnapshot{}, err
 	}
 
 	facts := rideFacts{lastWrite: sm.lastWriteAt(instanceID)}
@@ -39,14 +43,9 @@ func (sm *SyncManager) ReadInstanceTorrents(ctx context.Context, instanceID int)
 		facts.anyMoving = len(snapshotMatching(snapshot, func(t *qbt.Torrent) bool { return t.State == qbt.TorrentStateMoving })) > 0
 	}
 	if !rideOnSyncs(facts, time.Now()) {
-		return sm.GetCachedInstanceTorrents(ctx, instanceID)
+		return torrentSnapshot{}, nil
 	}
-
-	name, err := sm.lookupInstanceName(ctx, instanceID)
-	if err != nil {
-		return nil, err
-	}
-	return sm.instanceTorrentViews(client, instanceID, name, snapshot), nil
+	return torrentSnapshot{client: client, owner: syncManager, snapshot: snapshot}, nil
 }
 
 type rideFacts struct {

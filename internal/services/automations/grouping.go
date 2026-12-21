@@ -105,6 +105,18 @@ type groupingConditionUsage struct {
 	hasUnscoped bool
 }
 
+func (usage groupingConditionUsage) defaultGroupID(grouping *models.GroupingConfig) string {
+	if grouping != nil {
+		if id := strings.TrimSpace(grouping.DefaultGroupID); id != "" {
+			return id
+		}
+	}
+	if usage.hasUnscoped {
+		return GroupCrossSeedContentSavePath
+	}
+	return ""
+}
+
 func activateRuleGrouping(evalCtx *EvalContext, rule *models.Automation, torrents []*qbt.Torrent, scope *ruleScope) {
 	if evalCtx == nil {
 		return
@@ -119,15 +131,7 @@ func activateRuleGrouping(evalCtx *EvalContext, rule *models.Automation, torrent
 	evalCtx.ActiveRuleID = rule.ID
 
 	usage := getOrComputeGroupingConditionUsage(evalCtx, rule)
-
-	defaultGroupID := ""
-	if rule.Conditions.Grouping != nil {
-		defaultGroupID = strings.TrimSpace(rule.Conditions.Grouping.DefaultGroupID)
-	}
-
-	if defaultGroupID == "" && usage.hasUnscoped {
-		defaultGroupID = GroupCrossSeedContentSavePath
-	}
+	defaultGroupID := usage.defaultGroupID(rule.Conditions.Grouping)
 
 	groupIDs := append([]string(nil), usage.groupIDs...)
 	if defaultGroupID != "" {
@@ -219,12 +223,16 @@ func getOrComputeGroupingConditionUsage(evalCtx *EvalContext, rule *models.Autom
 		return cached
 	}
 
-	usage := groupingConditionUsage{}
+	usage := groupingUsageForRule(rule)
+	evalCtx.groupConditionUsageByRule[rule.ID] = usage
+	return usage
+}
+
+func groupingUsageForRule(rule *models.Automation) groupingConditionUsage {
+	var usage groupingConditionUsage
 	for _, cond := range conditionTreesForRule(rule) {
 		collectGroupingConditionUsage(cond, &usage)
 	}
-
-	evalCtx.groupConditionUsageByRule[rule.ID] = usage
 	return usage
 }
 
@@ -249,6 +257,15 @@ func conditionTreesForRule(rule *models.Automation) []*models.RuleCondition {
 		conditionFromMoveAction(conditions.Move),
 		conditionFromExternalProgramAction(conditions.ExternalProgram),
 	)
+	if action := conditions.AutoManagement; action != nil {
+		trees = append(trees, action.Condition)
+	}
+	if action := conditions.ExportToInstance; action != nil && action.Enabled {
+		trees = append(trees, action.Condition)
+	}
+	if action := conditions.TransferToInstance; action != nil && action.Enabled {
+		trees = append(trees, action.Condition)
+	}
 	for _, action := range conditions.TagActions() {
 		trees = append(trees, conditionFromTagAction(action))
 	}

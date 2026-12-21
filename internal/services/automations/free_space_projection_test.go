@@ -167,6 +167,6 @@ func TestPreviewFreeSpaceRule_FailsWhenTheInstanceDoesNotLoad(t *testing.T) {
 	require.Nil(t, result)
 
 	result, err = svc.PreviewDeleteRule(t.Context(), instanceID, parityDeleteRule(DeleteModeWithFiles, parityDeleteTag), 10, 0, "needed")
-	require.NoError(t, err)
-	require.NotNil(t, result)
+	require.ErrorIs(t, err, models.ErrInstanceNotFound)
+	require.Nil(t, result)
 }

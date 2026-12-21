@@ -291,7 +291,7 @@ func TestProxyFolderCleanupContentTypeLikeQBittorrent(t *testing.T) {
 	}{
 		{name: "malformed parameter", contentType: "application/x-www-form-urlencoded; charset", body: body, snapshot: true},
 		{name: "mixed case with a charset", contentType: "Application/X-WWW-Form-Urlencoded;charset=UTF-8", body: body, snapshot: true},
-		{name: "multipart", contentType: mw.FormDataContentType(), body: multipartBody.String()},
+		{name: "multipart", contentType: mw.FormDataContentType(), body: multipartBody.String(), snapshot: true},
 		{name: "plain text", contentType: "text/plain", body: body},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

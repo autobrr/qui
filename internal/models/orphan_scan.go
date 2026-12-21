@@ -18,53 +18,53 @@ import (
 )
 
 type OrphanScanSettings struct {
-	ID                  int64     `json:"id"`
-	InstanceID          int       `json:"instanceId"`
-	Enabled             bool      `json:"enabled"`
-	GracePeriodMinutes  int       `json:"gracePeriodMinutes"`
-	IgnorePaths         []string  `json:"ignorePaths"`
-	ScanIntervalHours   int       `json:"scanIntervalHours"`
-	PreviewSort         string    `json:"previewSort"`
-	MaxFilesPerRun      int       `json:"maxFilesPerRun"`
-	AutoCleanupEnabled  bool      `json:"autoCleanupEnabled"`
-	AutoCleanupMaxFiles int       `json:"autoCleanupMaxFiles"`
-	ScanDefaultSavePath bool      `json:"scanDefaultSavePath"`
-	ScanCategoryPaths   bool      `json:"scanCategoryPaths"`
-	DeleteAbandonedDirs bool      `json:"deleteAbandonedDirs"`
-	CreatedAt           time.Time `json:"createdAt"`
-	UpdatedAt           time.Time `json:"updatedAt"`
+	ID                  int64                 `json:"id" format:"int64"`
+	InstanceID          int                   `json:"instanceId"`
+	Enabled             bool                  `json:"enabled" desc:"Whether scheduled orphan scanning is enabled"`
+	GracePeriodMinutes  int                   `json:"gracePeriodMinutes" desc:"Skip files modified within this many minutes"`
+	IgnorePaths         []string              `json:"ignorePaths" desc:"Absolute paths to exclude from scanning"`
+	ScanIntervalHours   int                   `json:"scanIntervalHours" desc:"Hours between scheduled scans"`
+	PreviewSort         OrphanScanPreviewSort `json:"previewSort" api:"enum" desc:"Sorting applied to the orphan preview list"`
+	MaxFilesPerRun      int                   `json:"maxFilesPerRun" desc:"Maximum orphan entries, files and directories together, to record per run (prevents DB bloat)"`
+	AutoCleanupEnabled  bool                  `json:"autoCleanupEnabled" desc:"Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first."`
+	AutoCleanupMaxFiles int                   `json:"autoCleanupMaxFiles" desc:"Max Files Threshold. Safety limit: if a scheduled scan keeps more orphan entries in its preview than this threshold, it will skip auto-cleanup and require manual review. qui counts the entries after Max Items cuts the preview. Abandoned directories do not count toward it."`
+	ScanDefaultSavePath bool                  `json:"scanDefaultSavePath" desc:"Also scan qBittorrent's default save path, even when no torrent points into it"`
+	ScanCategoryPaths   bool                  `json:"scanCategoryPaths" desc:"Also scan every qBittorrent category destination; false when scanDefaultSavePath is false"`
+	DeleteAbandonedDirs bool                  `json:"deleteAbandonedDirs" desc:"Report directories the run empties, so they can be removed with the orphan files"`
+	CreatedAt           time.Time             `json:"createdAt" format:"date-time"`
+	UpdatedAt           time.Time             `json:"updatedAt" format:"date-time"`
 }
 
 type OrphanScanRun struct {
-	ID                 int64          `json:"id"`
-	InstanceID         int            `json:"instanceId"`
-	Status             string         `json:"status"`
-	TriggeredBy        string         `json:"triggeredBy"`
-	ScanPaths          []string       `json:"scanPaths,omitzero"`
-	ScanPathCount      int            `json:"scanPathCount"`
-	FilesFound         int            `json:"filesFound"`
-	FilesDeleted       int            `json:"filesDeleted"`
-	FoldersDeleted     int            `json:"foldersDeleted"`
-	BytesReclaimed     int64          `json:"bytesReclaimed"`
-	Truncated          bool           `json:"truncated"`
-	Partial            bool           `json:"partial,omitzero"`
-	ErrorMessage       string         `json:"errorMessage,omitempty"`
-	StartedAt          time.Time      `json:"startedAt"`
-	CompletedAt        *time.Time     `json:"completedAt,omitempty"`
-	FilesystemMode     FilesystemMode `json:"filesystemMode"`
-	IdentityComplete   bool           `json:"identityComplete"`
-	FilesystemEndpoint string         `json:"-"`
+	ID                 int64               `json:"id" format:"int64"`
+	InstanceID         int                 `json:"instanceId"`
+	Status             OrphanScanRunStatus `json:"status" api:"enum"`
+	TriggeredBy        OrphanScanTrigger   `json:"triggeredBy" api:"enum"`
+	ScanPaths          []string            `json:"scanPaths,omitzero" desc:"Directories selected for scanning. Some paths can be unavailable during a partial scan. Only the response for one run includes this field; the runs list leaves it out."`
+	ScanPathCount      int                 `json:"scanPathCount" desc:"Number of entries in scanPaths."`
+	FilesFound         int                 `json:"filesFound" desc:"Number of orphan entries found, files and abandoned directories together"`
+	FilesDeleted       int                 `json:"filesDeleted" desc:"Number of files deleted (after confirmation)"`
+	FoldersDeleted     int                 `json:"foldersDeleted" desc:"Number of abandoned directories deleted"`
+	BytesReclaimed     int64               `json:"bytesReclaimed" format:"int64" desc:"Total bytes freed"`
+	Truncated          bool                `json:"truncated" desc:"True if max_files_per_run was reached and more orphans may exist"`
+	Partial            bool                `json:"partial,omitzero" desc:"True when some selected scan paths could not be scanned. Automatic cleanup is skipped for this run."`
+	ErrorMessage       string              `json:"errorMessage,omitempty"`
+	StartedAt          time.Time           `json:"startedAt" format:"date-time"`
+	CompletedAt        *time.Time          `json:"completedAt,omitempty" api:"nullable" format:"date-time"`
+	FilesystemMode     FilesystemMode      "json:\"filesystemMode\" api:\"enum\" desc:\"How qui reached the instance's files when this run scanned them. Deletion is refused for runs whose mode no longer matches the instance, for runs without `identityComplete`, or for `remote` runs whose SSH endpoint changed since the scan.\""
+	IdentityComplete   bool                `json:"identityComplete" desc:"True when the scan read a file identity for every regular file it listed or protected. A run can be deleted only when it is true, since without identity a second path to a torrent's file looks like an orphan."`
+	FilesystemEndpoint string              `json:"-"`
 }
 
 type OrphanScanFile struct {
-	ID             int64      `json:"id"`
-	RunID          int64      `json:"runId"`
-	FilePath       string     `json:"filePath"`
-	FileSize       int64      `json:"fileSize"`
-	IsAbandonedDir bool       `json:"isAbandonedDir"`
-	ModifiedAt     *time.Time `json:"modifiedAt,omitempty"`
-	Status         string     `json:"status"`
-	ErrorMessage   string     `json:"errorMessage,omitempty"`
+	ID             int64                `json:"id" format:"int64"`
+	RunID          int64                `json:"runId" format:"int64"`
+	FilePath       string               `json:"filePath" incognito:"filePath" desc:"Absolute path to the entry. Usually a file, but a disc unit (BDMV/VIDEO_TS) is reported as a single entry whose path is its directory, and an abandoned directory is a directory too."`
+	FileSize       int64                `json:"fileSize" format:"int64" desc:"Entry size in bytes; always 0 for an abandoned directory"`
+	IsAbandonedDir bool                 `json:"isAbandonedDir" desc:"True only for an abandoned directory: one the run empties, either already holding no files or holding only orphans listed in the same run, and removed with rmdir after them. False for orphan content, whose path may still be a directory when it is a disc unit."`
+	ModifiedAt     *time.Time           `json:"modifiedAt,omitempty" api:"nullable" format:"date-time"`
+	Status         OrphanScanFileStatus `json:"status" api:"enum"`
+	ErrorMessage   string               `json:"errorMessage,omitempty"`
 }
 
 type OrphanScanStore struct {

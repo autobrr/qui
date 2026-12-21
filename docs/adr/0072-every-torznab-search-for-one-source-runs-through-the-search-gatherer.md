@@ -16,6 +16,6 @@ Retries are per indexer in all three, except the yearless retry, which stays gat
 
 ## Consequences
 
-- A new retry pass is one block in `Gather` and reaches all three searches.
+- A new retry pass is one block in `gatherRun.retryUnsatisfied`, which `Gather` runs, and reaches all three searches.
 - A `forbidigo` rule in `.golangci.yml` reports a Torznab search for one source sent past the gatherer. The manual search handlers stay outside it: a person runs them and reads the raw results.
 - Code that sends such a search without the gatherer reverses this decision and needs a new ADR.

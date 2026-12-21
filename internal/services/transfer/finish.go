@@ -625,7 +625,7 @@ func (j *job) after(ctx context.Context) error {
 			}
 		}
 	}
-	if !j.svc.commit(j.rec.ID) {
+	if !j.svc.commit(j.rec.ID, ErrCancelTooLate) {
 		return errCancelled
 	}
 	switch after {
@@ -686,7 +686,7 @@ func (j *job) running(ctx context.Context) ([]string, error) {
 }
 
 func (j *job) finishRemoval(ctx context.Context) error {
-	if !j.svc.commit(j.rec.ID) {
+	if !j.svc.commit(j.rec.ID, ErrCancelTooLate) {
 		return errCancelled
 	}
 	if err := j.checkInstances(ctx); err != nil {

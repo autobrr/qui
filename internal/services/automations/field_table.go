@@ -51,7 +51,16 @@ var (
 	RequiresFilesystemAccess = Requirement{Key: "read", Label: "filesystem access"}
 )
 
-type noValueTest func(qbt.Torrent, *EvalContext) bool
+type noValueTest func(fieldInput, *EvalContext) bool
+
+type fieldInput struct {
+	hash           string
+	privateUnknown bool
+}
+
+func fieldsOf(t *qbt.Torrent) fieldInput {
+	return fieldInput{hash: t.Hash, privateUnknown: qbittorrent.PrivateUnknown(t)}
+}
 
 type FieldSpec struct {
 	Type      ValueType
@@ -232,8 +241,8 @@ var ConditionFields = map[ConditionField]FieldSpec{
 	models.FieldRlsYear:        numberField(ValueInteger, UnitNone),
 	models.FieldState:          enumField(torrentStates).sortText(func(t qbt.Torrent) string { return strings.ToLower(string(t.State)) }),
 	models.FieldTracker:        stringField().needs(needTrackerNames).sortText(func(t qbt.Torrent) string { return strings.ToLower(t.Tracker) }),
-	models.FieldTrackerStatus:  enumField(trackerStatuses).requires(RequiresTrackerHealth).needs(needTrackerEntries),
-	models.FieldTrackerMessage: stringField().requires(RequiresTrackerHealth).needs(needTrackerEntries),
+	models.FieldTrackerStatus:  enumField(trackerStatuses).requires(RequiresTrackerHealth).needs(needTrackerEntries).noValue(trackerDetailsUnavailable),
+	models.FieldTrackerMessage: stringField().requires(RequiresTrackerHealth).needs(needTrackerEntries).noValue(trackerDetailsUnavailable),
 	models.FieldComment:        stringField().requires(RequiresListFieldsV5).sortText(func(t qbt.Torrent) string { return strings.ToLower(t.Comment) }),
 
 	models.FieldSize:              numberField(ValueInteger, UnitBytes).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return float64(t.Size) }),
@@ -291,7 +300,7 @@ var ConditionFields = map[ConditionField]FieldSpec{
 	models.FieldPriority:      numberField(ValueInteger, UnitNone),
 	models.FieldGroupSize:     numberField(ValueInteger, UnitNone).groupField(),
 
-	models.FieldPrivate:            booleanField().requires(RequiresListFieldsV5).noValue(func(t qbt.Torrent, _ *EvalContext) bool { return qbittorrent.PrivateUnknown(&t) }),
+	models.FieldPrivate:            booleanField().requires(RequiresListFieldsV5).noValue(func(t fieldInput, _ *EvalContext) bool { return t.privateUnknown }),
 	models.FieldAutoManaged:        booleanField(),
 	models.FieldFirstLastPiecePrio: booleanField(),
 	models.FieldForceStart:         booleanField(),
@@ -313,10 +322,10 @@ var ConditionFields = map[ConditionField]FieldSpec{
 	models.FieldCrossSeedTags: stringField().crossSeedFacts().needs(func(n *RuleNeeds) { n.CrossMatch.SameTags = true }).knownBy(sameInstanceCrossSeedKnown),
 
 	models.FieldSeasonPackStatus: enumField(seasonPackStatuses).needs(func(n *RuleNeeds) { n.SeasonPack = true }).
-		noValue(func(t qbt.Torrent, ctx *EvalContext) bool { return ctx == nil || ctx.seasonPacks.unknown(t.Hash) }),
+		noValue(func(t fieldInput, ctx *EvalContext) bool { return ctx == nil || ctx.seasonPacks.unknown(t.hash) }),
 	models.FieldSeasonPackStatusAnyInstance: enumField(seasonPackStatuses).needs(func(n *RuleNeeds) { n.SeasonPackAnyInstance = true }).
-		noValue(func(t qbt.Torrent, ctx *EvalContext) bool {
-			return ctx == nil || ctx.seasonPacksAnyInstance.unknown(t.Hash)
+		noValue(func(t fieldInput, ctx *EvalContext) bool {
+			return ctx == nil || ctx.seasonPacksAnyInstance.unknown(t.hash)
 		}),
 
 	models.FieldSystemHour:      numberField(ValueInteger, UnitNone).sortNumber(func(_ qbt.Torrent, ctx *EvalContext) float64 { return float64(evaluateTime(ctx).Hour()) }),
@@ -330,6 +339,10 @@ var ConditionFields = map[ConditionField]FieldSpec{
 		knownBy(func(ctx *EvalContext, hash string) bool { _, ok := ctx.HardlinkScopeByHash[hash]; return ok }),
 	models.FieldHardlinkScopeCross: enumField(hardlinkScopes).requires(RequiresLocalAccess).needs(func(n *RuleNeeds) { n.HardlinkCrossScope = true }).
 		knownBy(func(ctx *EvalContext, hash string) bool { _, ok := ctx.HardlinkCrossScopeByHash[hash]; return ok }),
+}
+
+func trackerDetailsUnavailable(t fieldInput, ctx *EvalContext) bool {
+	return ctx != nil && ctx.staleTrackerDetails[t.hash]
 }
 
 type noValueField struct {
@@ -350,7 +363,7 @@ var noValueFields = func() []noValueField {
 func fieldHasNoValue(field ConditionField, t *qbt.Torrent, ctx *EvalContext) bool {
 	for _, f := range noValueFields {
 		if f.field == field {
-			return f.noValue(*t, ctx)
+			return f.noValue(fieldsOf(t), ctx)
 		}
 	}
 	return false

@@ -19,6 +19,7 @@ var linterFixes = map[string]string{
 	hashSetLinter:   " Keep a set of torrent hashes in an infohash.Set, and dedupe a list with infohash.Unique or infohash.UniqueStrings.",
 	testHookLinter:  " A nil check on a function field that only tests set gives production a branch that no test runs. Give the step to the constructor as a part that it always fills, and check it for nil nowhere (#4632).",
 	testSleepLinter: " A time.Sleep in a test outside synctest.Test waits in real time. Wait on a channel, or run the test in synctest.Test. A function that calls synctest.Wait runs in a bubble, so its sleeps do not count.",
+	testHashLinter:  " A fixture hash is 40 or 64 hex characters, as fmt.Sprintf(\"%040x\", i) or strings.Repeat(\"a\", 40). infohash.Parse rejects any other string, and infohash.ParseAll turns each one into the same zero hash. A name that holds another kind of hash gets its word in otherHashWords of scripts/ratchet/testhash.go.",
 }
 
 func mapAnyCounts() (map[string]int, error) {

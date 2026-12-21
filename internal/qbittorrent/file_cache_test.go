@@ -20,7 +20,7 @@ func TestOldFileListArrivingAfterRenameConfirmationCannotReplaceIt(t *testing.T)
 	t.Parallel()
 	rig := newFilesModeRig(longHash, shortHash)
 	newFiles := qbt.TorrentFiles{{Name: "Show.S01/pilot.mkv", Size: 2048}}
-	rig.sm.NoteFileRename(t.Context(), 1, testHash(longHash), ChangeRenameFile, seededFiles()[0].Name, newFiles[0].Name)
+	noteRename(t.Context(), rig.sm, 1, testHash(longHash), ChangeRenameFile, seededFiles()[0].Name, newFiles[0].Name)
 
 	read := FileListRead{Freshness: FilesUntilChanged()}
 	started, release := make(chan struct{}), make(chan struct{})
@@ -45,7 +45,7 @@ func TestOldFileListArrivingAfterRenameConfirmationCannotReplaceIt(t *testing.T)
 		done <- err
 	}()
 	<-started
-	rig.sm.NoteFileRename(t.Context(), 1, testHash(shortHash), ChangeRenameFile, seededFiles()[0].Name, newFiles[0].Name)
+	noteRename(t.Context(), rig.sm, 1, testHash(shortHash), ChangeRenameFile, seededFiles()[0].Name, newFiles[0].Name)
 	rig.client.mu.Lock()
 	rig.client.files[longHash] = newFiles
 	rig.client.files[shortHash] = newFiles
@@ -67,7 +67,7 @@ func TestOldRenameReadWithoutMaindataStillInvalidatesDerivedCaches(t *testing.T)
 	delete(rig.client.maindata, longHash)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	rig.sm.NoteFileRename(ctx, 1, testHash(longHash), ChangeRenameFile, seededFiles()[0].Name, "Show.S01/pilot.mkv")
+	noteRename(ctx, rig.sm, 1, testHash(longHash), ChangeRenameFile, seededFiles()[0].Name, "Show.S01/pilot.mkv")
 	require.Empty(t, rig.fm.cached, "a completed rename must clear the cache even when the caller has disconnected")
 	var forgotten []string
 	read := FileListRead{OnStale: func(_ int, hash string) { forgotten = append(forgotten, hash) }}
@@ -80,8 +80,8 @@ func TestPendingRenamesKeepOnlyUnchangedTorrentsInTheCache(t *testing.T) {
 	t.Parallel()
 	rig := newFilesModeRig(longHash, shortHash)
 	hash := testHash(longHash)
-	rig.sm.NoteFileRename(t.Context(), 1, hash, ChangeRenameFolder, "Show.S01/CD1", "Show.S01/CD1/archive")
-	rig.sm.NoteFileRename(t.Context(), 1, hash, ChangeRenameFile, "Show.S01/b.mkv", "Show.S01/c.mkv")
+	noteRename(t.Context(), rig.sm, 1, hash, ChangeRenameFolder, "Show.S01/CD1", "Show.S01/CD1/archive")
+	noteRename(t.Context(), rig.sm, 1, hash, ChangeRenameFile, "Show.S01/b.mkv", "Show.S01/c.mkv")
 
 	rig.client.files[longHash] = qbt.TorrentFiles{{Name: "Show.S01/CD1/archive/one.mkv"}, {Name: "Show.S01/CD1/two.mkv"}, {Name: "Show.S01/c.mkv"}}
 	read := FileListRead{Freshness: FilesByAge(24 * time.Hour)}
@@ -100,8 +100,8 @@ func TestRenameBackCanCacheTheOriginalPath(t *testing.T) {
 	rig := newFilesModeRig(longHash)
 	original := seededFiles()[0].Name
 	const intermediate = "Show.S01/pilot.mkv"
-	rig.sm.NoteFileRename(t.Context(), 1, testHash(longHash), ChangeRenameFile, original, intermediate)
-	rig.sm.NoteFileRename(t.Context(), 1, testHash(longHash), ChangeRenameFile, intermediate, original)
+	noteRename(t.Context(), rig.sm, 1, testHash(longHash), ChangeRenameFile, original, intermediate)
+	noteRename(t.Context(), rig.sm, 1, testHash(longHash), ChangeRenameFile, intermediate, original)
 	rig.client.files[longHash] = qbt.TorrentFiles{{Name: intermediate}}
 	rig.read(t, FileListRead{}, longHash)
 	rig.client.files[longHash] = seededFiles()
@@ -113,8 +113,8 @@ func TestFolderMoveStillWaitsForItsFileRename(t *testing.T) {
 	t.Parallel()
 	rig := newFilesModeRig(longHash)
 	hash := testHash(longHash)
-	rig.sm.NoteFileRename(t.Context(), 1, hash, ChangeRenameFile, "A/old.mkv", "A/new.mkv")
-	rig.sm.NoteFileRename(t.Context(), 1, hash, ChangeRenameFolder, "A", "B")
+	noteRename(t.Context(), rig.sm, 1, hash, ChangeRenameFile, "A/old.mkv", "A/new.mkv")
+	noteRename(t.Context(), rig.sm, 1, hash, ChangeRenameFolder, "A", "B")
 	read := FileListRead{Freshness: FilesUntilChanged()}
 	for _, name := range []string{"A/old.mkv", "B/old.mkv", "B/new.mkv"} {
 		rig.client.files[longHash] = qbt.TorrentFiles{{Name: name}, {Name: "B/other.mkv"}}
@@ -135,8 +135,8 @@ func TestNestedFolderMovesCacheOnlyTheFinalList(t *testing.T) {
 		t.Run(tt.dest, func(t *testing.T) {
 			rig := newFilesModeRig(longHash)
 			hash := testHash(longHash)
-			rig.sm.NoteFileRename(t.Context(), 1, hash, ChangeRenameFolder, "A", "A/archive")
-			rig.sm.NoteFileRename(t.Context(), 1, hash, ChangeRenameFolder, "A/archive", tt.dest)
+			noteRename(t.Context(), rig.sm, 1, hash, ChangeRenameFolder, "A", "A/archive")
+			noteRename(t.Context(), rig.sm, 1, hash, ChangeRenameFolder, "A/archive", tt.dest)
 			read := FileListRead{Freshness: FilesUntilChanged()}
 			for _, folder := range tt.reads {
 				rig.client.files[longHash] = qbt.TorrentFiles{{Name: folder + "/old.mkv"}, {Name: tt.dest + "/moved.mkv"}}
@@ -152,7 +152,7 @@ func TestSlowRenameDoesNotExpireBeforeTheNewPathAppears(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		rig := newFilesModeRig(longHash)
 		renamed := qbt.TorrentFiles{{Name: "Show.S01/pilot.mkv", Size: 2048}}
-		rig.sm.NoteFileRename(t.Context(), 1, testHash(longHash), ChangeRenameFile, seededFiles()[0].Name, renamed[0].Name)
+		noteRename(t.Context(), rig.sm, 1, testHash(longHash), ChangeRenameFile, seededFiles()[0].Name, renamed[0].Name)
 		read := FileListRead{Freshness: FilesUntilChanged()}
 		time.Sleep(time.Hour)
 		synctest.Wait()
@@ -174,7 +174,7 @@ func TestRemovalClearsOnlyTheAffectedPendingRenames(t *testing.T) {
 	sm := NewSyncManager(pool, nil)
 	sm.SetFilesManager(&stubFilesManager{})
 	for _, key := range []filesInvalidationKey{{1, longHash}, {1, shortHash}, {2, longHash}} {
-		sm.NoteFileRename(t.Context(), key.instanceID, testHash(key.hash), ChangeRenameFile, "old.mkv", "new.mkv")
+		noteRename(t.Context(), sm, key.instanceID, testHash(key.hash), ChangeRenameFile, "old.mkv", "new.mkv")
 	}
 
 	client.dispatchSyncUpdate(qbt.SyncUpdate{Changes: qbt.MainDataChanges{TorrentsRemoved: []string{longHash}}})
@@ -190,7 +190,7 @@ type failingRenameCache struct {
 	failWrite bool
 }
 
-func (fm *failingRenameCache) InvalidateCache(context.Context, int, string) error {
+func (fm *failingRenameCache) InvalidateCache(context.Context, int, []string) error {
 	return errors.New("delete failed")
 }
 
@@ -208,7 +208,7 @@ func TestOldCacheRowAfterFailedRenameInvalidation(t *testing.T) {
 	rig.useFilesManager(cache)
 	rig.store(longHash, new(FilesPrint(seededTorrent(longHash))), 0)
 	newFiles := qbt.TorrentFiles{{Name: "Show.S01/pilot.mkv", Size: 2048}}
-	rig.sm.NoteFileRename(t.Context(), 1, testHash(longHash), ChangeRenameFile, seededFiles()[0].Name, newFiles[0].Name)
+	noteRename(t.Context(), rig.sm, 1, testHash(longHash), ChangeRenameFile, seededFiles()[0].Name, newFiles[0].Name)
 	rig.client.files[longHash] = newFiles
 
 	require.Equal(t, newFiles, rig.read(t, FileListRead{Freshness: FilesFresh()}, longHash)[longHash])

@@ -457,12 +457,7 @@ func recordInUse(ctx context.Context, root string, protected *protectedPaths, ba
 			break
 		}
 		if entry.Err != nil {
-			if errors.Is(entry.Err, fs.ErrPermission) && entry.Path != root &&
-				!errors.Is(entry.Err, fsops.ErrConnectionLost) {
-				keys.incomplete = true
-				continue
-			}
-			if errors.Is(entry.Err, fs.ErrNotExist) && entry.Path != root {
+			if skipWalkError(entry, root, keys) {
 				continue
 			}
 			return entry.Err
@@ -482,6 +477,95 @@ func recordInUse(ctx context.Context, root string, protected *protectedPaths, ba
 		}
 	}
 	return ctx.Err()
+}
+
+func skipWalkError(entry fsops.WalkEntry, root string, keys *fileKeys) bool {
+	if errors.Is(entry.Err, fs.ErrPermission) && entry.Path != root &&
+		!errors.Is(entry.Err, fsops.ErrConnectionLost) {
+		keys.incomplete = true
+		return true
+	}
+	return errors.Is(entry.Err, fs.ErrNotExist) && entry.Path != root
+}
+
+func (w *scanWalker) visitDir(entry fsops.WalkEntry) {
+	if w.collectDirs && entry.Path != w.root {
+		w.seenDirs[entry.Path] = &AbandonedDir{Path: entry.Path, ModTime: entry.ModTime}
+	}
+}
+
+func (w *scanWalker) visitFile(entry fsops.WalkEntry) (keepWalking bool) {
+	path := entry.Path
+	if w.collectDirs {
+		parent := w.d.Dir(path)
+		if dir := w.seenDirs[parent]; dir != nil {
+			dir.directFiles++
+		}
+	}
+	if w.protected.ignored(path) {
+		return true
+	}
+
+	unitPath, isDiscUnit := discOrphanUnitWithContext(w.ctx, w.root, path, w.protected, w.discUnitCache, w.scanRootCache, w.backend)
+	if w.protected.torrentFile(path) {
+		w.recordTorrentFile(entry, unitPath, isDiscUnit)
+		return true
+	}
+	if entry.StatErr != nil {
+		return true
+	}
+	ref := -1
+	if key, ok := w.keys.of(entry, w.instance); ok {
+		ref = w.keys.addOther(key, path, entry.Nlinks)
+	}
+
+	name := w.d.Base(path)
+	if isIgnoredOrphanFileName(name) {
+		return true
+	}
+
+	if !entry.ModTime.IsZero() && time.Since(entry.ModTime) < w.gracePeriod {
+		return true
+	}
+	if isDiscUnit {
+		w.discUnitsWithOrphan[unitPath] = struct{}{}
+	}
+	if w.unitFilter != nil && !w.unitFilter(unitPath, isDiscUnit) {
+		return true
+	}
+	return w.addOrphan(entry, unitPath, ref)
+}
+
+func (w *scanWalker) recordTorrentFile(entry fsops.WalkEntry, unitPath string, isDiscUnit bool) {
+	if isDiscUnit {
+		w.discUnitsInUse[unitPath] = struct{}{}
+	}
+	w.keys.fileDirs[w.d.Dir(entry.Path)] = struct{}{}
+	if key, ok := w.keys.of(entry, w.instance); ok {
+		w.keys.addInUse(key, entry.Path, entry.Nlinks)
+	}
+}
+
+func (w *scanWalker) addOrphan(entry fsops.WalkEntry, unitPath string, ref int) (keepWalking bool) {
+	existing, exists := w.orphanUnits[unitPath]
+	if !exists {
+		if w.maxFiles > 0 && len(w.orphanUnits) >= w.maxFiles {
+			w.truncated = true
+			return false
+		}
+		existing = &OrphanFile{Path: unitPath, Status: FileStatusPending}
+		w.orphanUnits[unitPath] = existing
+		w.keys.found.Add(1)
+	}
+	existing.Size += entry.Size
+	existing.files++
+	if ref >= 0 {
+		w.keys.refs[ref].size = entry.Size
+	}
+	if existing.ModifiedAt.IsZero() || entry.ModTime.After(existing.ModifiedAt) {
+		existing.ModifiedAt = entry.ModTime
+	}
+	return true
 }
 
 func walkScanRootWithUnitFilter(
@@ -523,12 +607,7 @@ func walkScanRootWithUnitFilter(
 		}
 
 		if entry.Err != nil {
-			if errors.Is(entry.Err, fs.ErrPermission) && entry.Path != root &&
-				!errors.Is(entry.Err, fsops.ErrConnectionLost) {
-				keys.incomplete = true
-				continue
-			}
-			if errors.Is(entry.Err, fs.ErrNotExist) && entry.Path != root {
+			if skipWalkError(entry, root, keys) {
 				continue
 			}
 			return nil, nil, false, entry.Err
@@ -542,74 +621,11 @@ func walkScanRootWithUnitFilter(
 		}
 
 		if entry.IsDir {
-			if w.collectDirs && entry.Path != w.root {
-				w.seenDirs[entry.Path] = &AbandonedDir{Path: entry.Path, ModTime: entry.ModTime}
-			}
+			w.visitDir(entry)
 			continue
 		}
-
-		path := entry.Path
-		if w.collectDirs {
-			parent := w.d.Dir(path)
-			if dir := w.seenDirs[parent]; dir != nil {
-				dir.directFiles++
-			}
-		}
-		if w.protected.ignored(path) {
-			continue
-		}
-
-		unitPath, isDiscUnit := discOrphanUnitWithContext(ctx, w.root, path, w.protected, w.discUnitCache, w.scanRootCache, w.backend)
-		if w.protected.torrentFile(path) {
-			if isDiscUnit {
-				w.discUnitsInUse[unitPath] = struct{}{}
-			}
-			w.keys.fileDirs[w.d.Dir(path)] = struct{}{}
-			if key, ok := w.keys.of(entry, w.instance); ok {
-				w.keys.addInUse(key, path, entry.Nlinks)
-			}
-			continue
-		}
-		if entry.StatErr != nil {
-			continue
-		}
-		ref := -1
-		if key, ok := w.keys.of(entry, w.instance); ok {
-			ref = w.keys.addOther(key, path, entry.Nlinks)
-		}
-
-		name := w.d.Base(path)
-		if isIgnoredOrphanFileName(name) {
-			continue
-		}
-
-		if !entry.ModTime.IsZero() && time.Since(entry.ModTime) < w.gracePeriod {
-			continue
-		}
-		if isDiscUnit {
-			w.discUnitsWithOrphan[unitPath] = struct{}{}
-		}
-		if w.unitFilter != nil && !w.unitFilter(unitPath, isDiscUnit) {
-			continue
-		}
-
-		existing, exists := w.orphanUnits[unitPath]
-		if !exists {
-			if w.maxFiles > 0 && len(w.orphanUnits) >= w.maxFiles {
-				w.truncated = true
-				break
-			}
-			existing = &OrphanFile{Path: unitPath, Status: FileStatusPending}
-			w.orphanUnits[unitPath] = existing
-			w.keys.found.Add(1)
-		}
-		existing.Size += entry.Size
-		existing.files++
-		if ref >= 0 {
-			w.keys.refs[ref].size = entry.Size
-		}
-		if existing.ModifiedAt.IsZero() || entry.ModTime.After(existing.ModifiedAt) {
-			existing.ModifiedAt = entry.ModTime
+		if !w.visitFile(entry) {
+			break
 		}
 	}
 
