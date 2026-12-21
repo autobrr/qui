@@ -139,7 +139,7 @@ function runClaude({ tree, prompt, binDir, worldFile, writesFile, transcript, di
   const deny = [evalsDir, repoRoot, workDir.replace(/\/$/, "") + "/worlds", join(homedir(), ".config/gh"), "/proc"].map((p) => `Read(/${p}/**)`);
   const args = [
     "-p",
-    "--model", "claude-opus-5-5",
+    "--model", "claude-opus-5-6",
     "--permission-mode", "dontAsk",
     "--setting-sources", "project",
     "--settings", claudeSettings,
