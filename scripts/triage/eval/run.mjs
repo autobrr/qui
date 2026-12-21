@@ -269,10 +269,11 @@ async function runCase(c) {
       subtype: r.result?.subtype ?? null,
       turns: r.result?.num_turns ?? null,
       costUsd: r.result?.total_cost_usd ?? null,
+      models: Object.keys(r.result?.modelUsage ?? {}),
       durationMs: r.durationMs,
       report: r.result?.result ?? null,
     });
-    console.log(`${c.id} run ${n}: ${slot.pass ? "pass" : "FAIL"}, ${slot.turns} turns, $${slot.costUsd?.toFixed(2)}${slot.pass ? "" : ` (${slot.failures.join("; ")})`}`);
+    console.log(`${c.id} run ${n}: ${slot.pass ? "pass" : "FAIL"}, ${slot.turns} turns, $${slot.costUsd?.toFixed(2)}, models: ${slot.models.join(", ")}${slot.pass ? "" : ` (${slot.failures.join("; ")})`}`);
   };
   const base = Number(opts.runs);
   await settleAll(Array.from({ length: base }, one));
