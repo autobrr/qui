@@ -481,6 +481,37 @@ func TestExecuteScan_AutoCleanupThresholdCountsFilesNotDirectories(t *testing.T)
 	}
 }
 
+func TestExecuteScan_AutoCleanupThresholdCountsTheFilesThatMaxItemsCuts(t *testing.T) {
+	tests := []struct {
+		name        string
+		threshold   int
+		wantDeleted int
+	}{
+		{name: "more files found than the threshold", threshold: 2, wantDeleted: 0},
+		{name: "as many files found as the threshold", threshold: 3, wantDeleted: 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newOrphanOnlyFixture(t, "orphanscan-threshold-cut-preview", orphanOnlyOptions{
+				scheduled:           true,
+				maxFilesPerRun:      2,
+				autoCleanupMaxFiles: tt.threshold,
+			}, func(defaultSavePath string) {
+				for _, name := range []string{"one.mkv", "two.mkv", "three.mkv"} {
+					writeFile(t, filepath.Join(defaultSavePath, name))
+				}
+			})
+			f.svc.runs.Wait()
+
+			run, err := f.store.GetRun(t.Context(), f.runID)
+			require.NoError(t, err)
+			require.True(t, run.Truncated)
+			require.Equal(t, 2, run.FilesFound)
+			require.Equal(t, tt.wantDeleted, run.FilesDeleted)
+		})
+	}
+}
+
 type vanishDuringWalkBackend struct {
 	fsops.Backend
 	root, gone string
