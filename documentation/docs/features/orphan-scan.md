@@ -168,7 +168,7 @@ This includes a stopped torrent with nothing downloaded, a checking, moving or e
 | Including category paths | Also walk every category destination, explicit or inherited | Disabled |
 | Delete abandoned directories | Report directories this run empties | Disabled |
 | Auto-cleanup | Delete orphans from complete scheduled scans without manual confirmation | Disabled |
-| Max files threshold | If the orphan file count is at or below this threshold, auto-delete orphans. If the scan finds more, it deletes nothing and waits for your review. qui counts every orphan file that the scan finds, also the ones beyond `Max items per run`. Directories do not count. | 100 |
+| Max files threshold | If the orphan file count is at or below this threshold, auto-delete orphans. If the scan finds more, it deletes nothing and waits for your review. qui counts every orphan file that the scan finds, also the ones beyond `Max items per run`. A Blu-ray or DVD folder counts as one file. Other directories do not count. | 100 |
 
 <OrphanScanDefaultIgnores />
 
