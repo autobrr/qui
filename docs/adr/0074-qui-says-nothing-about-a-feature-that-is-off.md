@@ -9,7 +9,7 @@ qui writes no log line at DEBUG or above, no run summary count, no notification 
 
 Two states are exceptions, because the user must act. A feature that is on and cannot work gets one message, for example RED/OPS on with no API key. A safety setting that is off gets a warning, for example authentication. A settings screen is also exempt, because it is where the user turns the feature on.
 
-For RED/OPS, a site gets a RED/OPS lookup only when RED/OPS is on and the site has an API key. The Search scope holds no entry for another site, so no output that reads the lookups can name it. The Problem report still names each site with `disabled` or `no_api_key`, because a maintainer reads it to learn the setup.
+For RED/OPS, a site gets a RED/OPS lookup only when RED/OPS is on and the site has an API key. The Search scope holds no entry for another site, so no output that reads the lookups can name it. When the user keeps its search details, the Problem report still names each site with `disabled` or `no_api_key`, because a maintainer reads it to learn the setup.
 
 ## Considered options
 
