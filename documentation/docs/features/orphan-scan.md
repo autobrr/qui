@@ -94,6 +94,23 @@ If qui cannot read the default save path or the category list from qBittorrent, 
 These paths come from qBittorrent, so they are paths as qBittorrent sees them. If qui runs in a different container, they must resolve to the same directories on the host that runs qui.
 :::
 
+## Link base directories
+
+In [hardlink or reflink mode](./cross-seed/hardlink-mode.md), qui builds the files of a cross-seed below a link base directory of the instance, for example `/data/links/TrackerA/Some.Show.S01E01.mkv/`. When the torrent is gone and its files stay, often no scan path reaches that folder. Each scan therefore also walks every link base directory that the instance has configured. This holds for each directory in the comma-separated list, and also when link mode is now off but the directory is still configured. There is no setting for it.
+
+qui keeps no record of the files that it linked, so it cannot tell a leftover cross-seed from a file that you put there yourself. For this reason the files that only a link base directory brings into the scan are handled with more care:
+
+- The preview marks each of them with **Link base directory**, and says how many there are. The CSV export has a **Link base directory only** column. **Delete** removes them with the rest of the list, so review them first.
+- Auto-cleanup never deletes them. A scheduled run deletes the other orphans as before, keeps these for review, and then completes. The run details show how many it kept. A scheduled run that finds only such files completes too, so it never blocks the next scan.
+- They do not count toward **Max files threshold**.
+- **Max items per run** drops them first, so they never push an orphan from your other scan paths out of the list.
+
+A file that your other scan paths reach is handled as before, also when it is inside a link base directory. This is the case when a link base directory is inside the default save path and **Scan Default Save Path** is on.
+
+Ignore paths, the grace period, and the protection of files that other instances and a [cross-seed route](./cross-seed/hardlink-mode.md#cross-seed-instance) use apply below a link base directory as they do elsewhere. To keep your own files there out of the list, add an ignore path for their folder. qui never lists or removes the link base directory itself.
+
+A link base directory that is missing, or that qui cannot read completely, does not fail the scan and does not make it a [partial scan](#partial-scans). qui lists nothing from that directory, says so in the run details, and still cleans up your other scan paths.
+
 ## Abandoned directories
 
 Moves and deletions leave empty directories behind. qui removes the leftover folders of the deletes and moves it makes or proxies itself (see [Deleting and moving torrents](./torrent-management.md#deleting-and-moving-torrents)). Deletes made in the qBittorrent WebUI, by qBittorrent's share limits, or by a client that bypasses the proxy still leave them. Orphan scan reports files, so an empty directory is never flagged, and the tree fills up with them over time.
@@ -105,6 +122,7 @@ A single file that survives the run keeps its whole chain of parent directories.
 These are never reported, even when empty:
 
 - A scan root itself.
+- A link base directory.
 - A category destination, or any directory above one. qBittorrent will save into it again. qui works out a category's directory the same way qBittorrent does, including one that inherits from a parent category.
 - The download path while it is turned on, a category's download folder, or any directory above one. qBittorrent will download into it again. qui works out a category's download folder the same way qBittorrent does: its own download path, the one it takes from its parent category, or its folder in its parent category's download folder or in the download path, even when the download path is turned off.
 - A folder that qBittorrent monitors for `.torrent` files, the save path set for it, or any directory above one. If qui removes a monitored folder, qBittorrent stops watching it until qBittorrent restarts.
@@ -168,7 +186,7 @@ This includes a stopped torrent with nothing downloaded, a checking, moving or e
 | Including category paths | Also walk every category destination, explicit or inherited | Disabled |
 | Delete abandoned directories | Report directories this run empties | Disabled |
 | Auto-cleanup | Delete orphans from complete scheduled scans without manual confirmation | Disabled |
-| Max files threshold | If the orphan file count is at or below this threshold, auto-delete orphans. If the scan finds more, it deletes nothing and waits for your review. qui counts every orphan file that the scan finds, also the ones beyond `Max items per run`. A Blu-ray or DVD folder counts as one file. Other directories do not count. | 100 |
+| Max files threshold | If the orphan file count is at or below this threshold, auto-delete orphans. If the scan finds more, it deletes nothing and waits for your review. qui counts every orphan file that the scan finds, also the ones beyond `Max items per run`. A Blu-ray or DVD folder counts as one file. Other directories do not count, and neither do the files that only a [link base directory](#link-base-directories) brings into the scan. | 100 |
 
 <OrphanScanDefaultIgnores />
 
