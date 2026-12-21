@@ -1639,9 +1639,12 @@
       "deletedFiles_other": "{{count}} fitxers",
       "deletedDirs_one": "{{count}} directori",
       "deletedDirs_other": "{{count}} directoris",
+      "keptFiles_one": "{{count}} conservat per revisar",
+      "keptFiles_other": "{{count}} conservats per revisar",
       "deletedSeparator": ", ",
       "errorMessage": "Missatge d'error",
       "scanPaths": "Camins d'exploració",
+      "linkBaseDirNote": "Directoris base d'enllaços",
       "noFilesystemAccess": "Sense accés al sistema de fitxers",
       "noFilesystemAccessTooltip": "L'exploració d'orfes necessita accés als fitxers d'aquesta instància. Activa «Accés al sistema de fitxers local» o configura l'accés SSH a la configuració de la instància.",
       "scanningPaths_one": "S'està explorant {{count}} ruta",
@@ -1691,7 +1694,8 @@
         "pending": "Pendent",
         "deleted": "Eliminat",
         "skipped": "Omès",
-        "failed": "Ha fallat"
+        "failed": "Ha fallat",
+        "kept": "Conservat"
       },
       "toast": {
         "deletionStarted": "S'ha iniciat l'eliminació",
@@ -1703,6 +1707,9 @@
       },
       "itemsCount_one": "{{count}} element · {{size}}",
       "itemsCount_other": "{{count}} elements · {{size}}",
+      "linkBaseDirCount_one": "{{count}} element només és en un directori base d'enllaços. Eliminar també l'esborra.",
+      "linkBaseDirCount_other": "{{count}} elements només són en un directori base d'enllaços. Eliminar també els esborra.",
+      "linkBaseDirOnly": "Directori base d'enllaços",
       "remoteDeleteUnavailable": "Aquesta exploració no pot suprimir, perquè la instància remota no informa de la identitat dels fitxers o l'exploració no l'ha pogut llegir per a tots els fitxers. Exporta la llista per suprimir tu mateix els fitxers al servidor.",
       "localDeleteUnavailable": "Aquesta exploració no pot suprimir, perquè no ha pogut llegir la identitat de tots els fitxers (per exemple, per carpetes il·legibles o per permisos). Exporta la llista o corregeix els permisos de les carpetes i fes una exploració nova.",
       "directory": "Directori",

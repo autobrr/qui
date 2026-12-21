@@ -901,6 +901,8 @@
       "deletedFiles_other": "{{count}} Dateien",
       "deletedDirs_one": "{{count}} Verzeichnis",
       "deletedDirs_other": "{{count}} Verzeichnisse",
+      "keptFiles_one": "{{count}} zur Prüfung behalten",
+      "keptFiles_other": "{{count}} zur Prüfung behalten",
       "deletedSeparator": ", ",
       "partialFailure": "Teilweise fehlgeschlagen – prüfe die letzten Scans",
       "partialFailureExpand": "Teilweise fehlgeschlagen – für Details ausklappen",
@@ -925,6 +927,7 @@
       },
       "errorMessage": "Fehlermeldung",
       "scanPaths": "Scan-Pfade",
+      "linkBaseDirNote": "Basisverzeichnisse für Links",
       "noFilesystemAccess": "Kein Dateisystemzugriff",
       "noFilesystemAccessTooltip": "Der Orphan-Scan braucht Zugriff auf die Dateien dieser Instanz. Aktiviere in den Instanzeinstellungen „Lokaler Dateisystemzugriff“ oder richte dort SSH-Zugriff ein.",
       "scanningPaths_one": "{{count}} Pfad wird gescannt",
@@ -963,6 +966,9 @@
       "remoteDescription": "Prüfe die Dateien und Verzeichnisse, die dieser Scan gefunden hat.",
       "itemsCount_one": "{{count}} Eintrag · {{size}}",
       "itemsCount_other": "{{count}} Einträge · {{size}}",
+      "linkBaseDirCount_one": "{{count}} Eintrag liegt nur in einem Basisverzeichnis für Links. Löschen entfernt ihn ebenfalls.",
+      "linkBaseDirCount_other": "{{count}} Einträge liegen nur in einem Basisverzeichnis für Links. Löschen entfernt sie ebenfalls.",
+      "linkBaseDirOnly": "Basisverzeichnis für Links",
       "truncated": " (gekürzt)",
       "path": "Pfad",
       "size": "Größe",
@@ -979,7 +985,8 @@
         "pending": "Ausstehend",
         "deleted": "Gelöscht",
         "skipped": "Übersprungen",
-        "failed": "Fehlgeschlagen"
+        "failed": "Fehlgeschlagen",
+        "kept": "Behalten"
       },
       "toast": {
         "deletionStarted": "Löschung gestartet",

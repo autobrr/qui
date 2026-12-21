@@ -901,6 +901,8 @@
       "deletedFiles_other": "{{count}} files",
       "deletedDirs_one": "{{count}} directory",
       "deletedDirs_other": "{{count}} directories",
+      "keptFiles_one": "{{count}} kept for review",
+      "keptFiles_other": "{{count}} kept for review",
       "deletedSeparator": ", ",
       "partialFailure": "Partial failure - check recent scans",
       "partialFailureExpand": "Partial failure - expand for details",
@@ -925,6 +927,7 @@
       },
       "errorMessage": "Error message",
       "scanPaths": "Scan paths",
+      "linkBaseDirNote": "Link base directories",
       "noFilesystemAccess": "No filesystem access",
       "noFilesystemAccessTooltip": "Orphan scanning needs access to this instance's files. Enable Local file access, or set up SSH access, in instance settings.",
       "scanningPaths_one": "Scanning {{count}} path",
@@ -963,6 +966,9 @@
       "remoteDescription": "Review the files and directories this scan found.",
       "itemsCount_one": "{{count}} item · {{size}}",
       "itemsCount_other": "{{count}} items · {{size}}",
+      "linkBaseDirCount_one": "{{count}} item is only in a link base directory. Delete removes it too.",
+      "linkBaseDirCount_other": "{{count}} items are only in a link base directory. Delete removes them too.",
+      "linkBaseDirOnly": "Link base directory",
       "truncated": " (truncated)",
       "path": "Path",
       "size": "Size",
@@ -979,7 +985,8 @@
         "pending": "Pending",
         "deleted": "Deleted",
         "skipped": "Skipped",
-        "failed": "Failed"
+        "failed": "Failed",
+        "kept": "Kept"
       },
       "toast": {
         "deletionStarted": "Deletion started",

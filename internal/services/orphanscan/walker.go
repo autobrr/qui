@@ -153,6 +153,7 @@ type fileKeys struct {
 	relinked    map[fsops.FileKey]struct{}
 	refs        []aliasRef
 	incomplete  bool
+	denied      int
 	fileDirs    map[string]struct{}
 	walked      atomic.Int64
 	found       atomic.Int64
@@ -327,7 +328,7 @@ func (k *fileKeys) countDups(head int, owners orphanOwners, drop []bool, dups []
 			continue
 		}
 		listed = append(listed, listedRef{orphan: i, path: ref.path, size: ref.size})
-		if first < 0 || ref.path < listed[first].path {
+		if first < 0 || owners.keepsFirst(listed[len(listed)-1], listed[first]) {
 			first = len(listed) - 1
 		}
 	}
@@ -340,8 +341,9 @@ func (k *fileKeys) countDups(head int, owners orphanOwners, drop []bool, dups []
 }
 
 type orphanOwners struct {
-	d     fsops.PathDialect
-	units map[string]int
+	d       fsops.PathDialect
+	units   map[string]int
+	orphans []OrphanFile
 }
 
 func newOrphanOwners(d fsops.PathDialect, orphans []OrphanFile) orphanOwners {
@@ -349,7 +351,14 @@ func newOrphanOwners(d fsops.PathDialect, orphans []OrphanFile) orphanOwners {
 	for i := range orphans {
 		units[orphans[i].Path] = i
 	}
-	return orphanOwners{d: d, units: units}
+	return orphanOwners{d: d, units: units, orphans: orphans}
+}
+
+func (o orphanOwners) keepsFirst(a, b listedRef) bool {
+	if la, lb := o.orphans[a.orphan].LinkBaseDirOnly, o.orphans[b.orphan].LinkBaseDirOnly; la != lb {
+		return lb
+	}
+	return a.path < b.path
 }
 
 func (o orphanOwners) of(path string) (int, bool) {
@@ -483,6 +492,7 @@ func skipWalkError(entry fsops.WalkEntry, root string, keys *fileKeys) bool {
 	if errors.Is(entry.Err, fs.ErrPermission) && entry.Path != root &&
 		!errors.Is(entry.Err, fsops.ErrConnectionLost) {
 		keys.incomplete = true
+		keys.denied++
 		return true
 	}
 	return errors.Is(entry.Err, fs.ErrNotExist) && entry.Path != root

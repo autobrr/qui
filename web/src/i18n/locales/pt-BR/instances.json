@@ -901,6 +901,8 @@
       "deletedFiles_other": "{{count}} arquivos",
       "deletedDirs_one": "{{count}} diretório",
       "deletedDirs_other": "{{count}} diretórios",
+      "keptFiles_one": "{{count}} mantido para revisão",
+      "keptFiles_other": "{{count}} mantidos para revisão",
       "deletedSeparator": ", ",
       "partialFailure": "Falha parcial - verifique as atividades",
       "partialFailureExpand": "Falha parcial - veja detalhes",
@@ -925,6 +927,7 @@
       },
       "errorMessage": "Mensagem de erro",
       "scanPaths": "Caminhos de verificação",
+      "linkBaseDirNote": "Diretórios base para links",
       "noFilesystemAccess": "Sem acesso ao sistema de arquivos",
       "noFilesystemAccessTooltip": "A varredura de órfãos precisa de acesso aos arquivos desta instância. Ative \"Acesso ao Sistema de Arquivos Local\" ou configure o acesso SSH nas configurações da instância.",
       "scanningPaths_one": "Escaneando {{count}} caminho",
@@ -963,6 +966,9 @@
       "remoteDescription": "Revise os arquivos e diretórios encontrados nesta varredura.",
       "itemsCount_one": "{{count}} item · {{size}}",
       "itemsCount_other": "{{count}} itens · {{size}}",
+      "linkBaseDirCount_one": "{{count}} item está só em um diretório base para links. Excluir também o remove.",
+      "linkBaseDirCount_other": "{{count}} itens estão só em um diretório base para links. Excluir também os remove.",
+      "linkBaseDirOnly": "Diretório base para links",
       "truncated": " (truncado)",
       "path": "Caminho",
       "size": "Tamanho",
@@ -979,7 +985,8 @@
         "pending": "Pendente",
         "deleted": "Excluído",
         "skipped": "Ignorado",
-        "failed": "Falhou"
+        "failed": "Falhou",
+        "kept": "Mantido"
       },
       "toast": {
         "deletionStarted": "Exclusão iniciada",

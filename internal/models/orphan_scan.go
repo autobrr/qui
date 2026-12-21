@@ -27,7 +27,7 @@ type OrphanScanSettings struct {
 	PreviewSort         OrphanScanPreviewSort `json:"previewSort" api:"enum" desc:"Sorting applied to the orphan preview list"`
 	MaxFilesPerRun      int                   `json:"maxFilesPerRun" desc:"Maximum orphan entries, files and directories together, to record per run (prevents DB bloat)"`
 	AutoCleanupEnabled  bool                  `json:"autoCleanupEnabled" desc:"Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first."`
-	AutoCleanupMaxFiles int                   `json:"autoCleanupMaxFiles" desc:"Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories do not count toward it."`
+	AutoCleanupMaxFiles int                   `json:"autoCleanupMaxFiles" desc:"Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories, and files that only a link base directory brings into the scan, do not count toward it."`
 	ScanDefaultSavePath bool                  `json:"scanDefaultSavePath" desc:"Also scan qBittorrent's default save path, even when no torrent points into it"`
 	ScanCategoryPaths   bool                  `json:"scanCategoryPaths" desc:"Also scan every qBittorrent category destination; false when scanDefaultSavePath is false"`
 	DeleteAbandonedDirs bool                  `json:"deleteAbandonedDirs" desc:"Report directories the run empties, so they can be removed with the orphan files"`
@@ -53,18 +53,23 @@ type OrphanScanRun struct {
 	CompletedAt        *time.Time          `json:"completedAt,omitempty" api:"nullable" format:"date-time"`
 	FilesystemMode     FilesystemMode      "json:\"filesystemMode\" api:\"enum\" desc:\"How qui reached the instance's files when this run scanned them. Deletion is refused for runs whose mode no longer matches the instance, for runs without `identityComplete`, or for `remote` runs whose SSH endpoint changed since the scan.\""
 	IdentityComplete   bool                `json:"identityComplete" desc:"True when the scan read a file identity for every regular file it listed or protected. A run can be deleted only when it is true, since without identity a second path to a torrent's file looks like an orphan."`
+	LinkBaseDirs       []string            `json:"linkBaseDirs,omitzero" desc:"Link base directories of the instance that the run walked besides its scan paths. Only the response for one run includes this field; the runs list leaves it out."`
+	LinkBaseDirFiles   int                 `json:"linkBaseDirFiles" desc:"Number of entries in filesFound that only a link base directory brought into the scan. Automatic cleanup never deletes them."`
+	FilesKept          int                 `json:"filesKept" desc:"Number of entries that automatic cleanup kept for review, because only a link base directory brought them into the scan"`
+	LinkBaseDirNote    string              `json:"linkBaseDirNote,omitempty" desc:"Link base directories that the run could not read. The run lists nothing from them, and they do not make it a partial scan."`
 	FilesystemEndpoint string              `json:"-"`
 }
 
 type OrphanScanFile struct {
-	ID             int64                `json:"id" format:"int64"`
-	RunID          int64                `json:"runId" format:"int64"`
-	FilePath       string               `json:"filePath" incognito:"filePath" desc:"Absolute path to the entry. Usually a file, but a disc unit (BDMV/VIDEO_TS) is reported as a single entry whose path is its directory, and an abandoned directory is a directory too."`
-	FileSize       int64                `json:"fileSize" format:"int64" desc:"Entry size in bytes; always 0 for an abandoned directory"`
-	IsAbandonedDir bool                 `json:"isAbandonedDir" desc:"True only for an abandoned directory: one the run empties, either already holding no files or holding only orphans listed in the same run, and removed with rmdir after them. False for orphan content, whose path may still be a directory when it is a disc unit."`
-	ModifiedAt     *time.Time           `json:"modifiedAt,omitempty" api:"nullable" format:"date-time"`
-	Status         OrphanScanFileStatus `json:"status" api:"enum"`
-	ErrorMessage   string               `json:"errorMessage,omitempty"`
+	ID              int64                `json:"id" format:"int64"`
+	RunID           int64                `json:"runId" format:"int64"`
+	FilePath        string               `json:"filePath" incognito:"filePath" desc:"Absolute path to the entry. Usually a file, but a disc unit (BDMV/VIDEO_TS) is reported as a single entry whose path is its directory, and an abandoned directory is a directory too."`
+	FileSize        int64                `json:"fileSize" format:"int64" desc:"Entry size in bytes; always 0 for an abandoned directory"`
+	IsAbandonedDir  bool                 `json:"isAbandonedDir" desc:"True only for an abandoned directory: one the run empties, either already holding no files or holding only orphans listed in the same run, and removed with rmdir after them. False for orphan content, whose path may still be a directory when it is a disc unit."`
+	LinkBaseDirOnly bool                 `json:"linkBaseDirOnly" desc:"True when only a link base directory brought the entry into the scan, and no scan path reaches it. Automatic cleanup never deletes it, and a deletion that a person confirms does."`
+	ModifiedAt      *time.Time           `json:"modifiedAt,omitempty" api:"nullable" format:"date-time"`
+	Status          OrphanScanFileStatus `json:"status" api:"enum"`
+	ErrorMessage    string               `json:"errorMessage,omitempty"`
 }
 
 type OrphanScanStore struct {
@@ -216,7 +221,8 @@ func (s *OrphanScanStore) GetRun(ctx context.Context, runID int64) (*OrphanScanR
 		SELECT id, instance_id, status, triggered_by, scan_paths, files_found,
 		       files_deleted, folders_deleted, bytes_reclaimed, truncated,
 		       error_message, started_at, completed_at, partial, filesystem_mode,
-		       identity_complete, filesystem_endpoint
+		       identity_complete, filesystem_endpoint, link_base_dirs, link_base_dir_files,
+		       files_kept, link_base_dir_note
 		FROM orphan_scan_runs
 		WHERE id = ?
 	`, runID)
@@ -229,7 +235,8 @@ func (s *OrphanScanStore) GetRunByInstance(ctx context.Context, instanceID int, 
 		SELECT id, instance_id, status, triggered_by, scan_paths, files_found,
 		       files_deleted, folders_deleted, bytes_reclaimed, truncated,
 		       error_message, started_at, completed_at, partial, filesystem_mode,
-		       identity_complete, filesystem_endpoint
+		       identity_complete, filesystem_endpoint, link_base_dirs, link_base_dir_files,
+		       files_kept, link_base_dir_note
 		FROM orphan_scan_runs
 		WHERE id = ? AND instance_id = ?
 	`, runID, instanceID)
@@ -240,6 +247,7 @@ func (s *OrphanScanStore) GetRunByInstance(ctx context.Context, instanceID int, 
 func (s *OrphanScanStore) scanRun(row *sql.Row) (*OrphanScanRun, error) {
 	var run OrphanScanRun
 	var scanPathsJSON sql.NullString
+	var linkBaseDirsJSON string
 	var errorMessage sql.NullString
 	var completedAt sql.NullTime
 	var truncated int
@@ -262,6 +270,10 @@ func (s *OrphanScanStore) scanRun(row *sql.Row) (*OrphanScanRun, error) {
 		&run.FilesystemMode,
 		&run.IdentityComplete,
 		&run.FilesystemEndpoint,
+		&linkBaseDirsJSON,
+		&run.LinkBaseDirFiles,
+		&run.FilesKept,
+		&run.LinkBaseDirNote,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -277,6 +289,11 @@ func (s *OrphanScanStore) scanRun(row *sql.Row) (*OrphanScanRun, error) {
 	}
 	if run.ScanPaths == nil {
 		run.ScanPaths = []string{}
+	}
+	if linkBaseDirsJSON != "" {
+		if err := json.Unmarshal([]byte(linkBaseDirsJSON), &run.LinkBaseDirs); err != nil {
+			return nil, fmt.Errorf("unmarshal link base directories: %w", err)
+		}
 	}
 	run.ScanPathCount = len(run.ScanPaths)
 	finalizeRun(&run, errorMessage, completedAt)
@@ -319,6 +336,9 @@ func (s *OrphanScanStore) scanRunsFromRows(rows *sql.Rows) ([]*OrphanScanRun, er
 			&run.FilesystemMode,
 			&run.IdentityComplete,
 			&run.FilesystemEndpoint,
+			&run.LinkBaseDirFiles,
+			&run.FilesKept,
+			&run.LinkBaseDirNote,
 		); err != nil {
 			return nil, err
 		}
@@ -379,7 +399,8 @@ func (s *OrphanScanStore) listRunsSelect() string {
 		SELECT id, instance_id, status, triggered_by, ` + scanPathCount + `, files_found,
 		       files_deleted, folders_deleted, bytes_reclaimed, truncated,
 		       error_message, started_at, completed_at, partial, filesystem_mode,
-		       identity_complete, filesystem_endpoint
+		       identity_complete, filesystem_endpoint, link_base_dir_files,
+		       files_kept, link_base_dir_note
 		FROM orphan_scan_runs`
 }
 
@@ -449,7 +470,8 @@ func (s *OrphanScanStore) GetLastCompletedRun(ctx context.Context, instanceID in
 		SELECT id, instance_id, status, triggered_by, scan_paths, files_found,
 		       files_deleted, folders_deleted, bytes_reclaimed, truncated,
 		       error_message, started_at, completed_at, partial, filesystem_mode,
-		       identity_complete, filesystem_endpoint
+		       identity_complete, filesystem_endpoint, link_base_dirs, link_base_dir_files,
+		       files_kept, link_base_dir_note
 		FROM orphan_scan_runs
 		WHERE instance_id = ? AND status = 'completed'
 		ORDER BY completed_at DESC
@@ -464,7 +486,8 @@ func (s *OrphanScanStore) GetLastFinishedScan(ctx context.Context, instanceID in
 		SELECT id, instance_id, status, triggered_by, scan_paths, files_found,
 		       files_deleted, folders_deleted, bytes_reclaimed, truncated,
 		       error_message, started_at, completed_at, partial, filesystem_mode,
-		       identity_complete, filesystem_endpoint
+		       identity_complete, filesystem_endpoint, link_base_dirs, link_base_dir_files,
+		       files_kept, link_base_dir_note
 		FROM orphan_scan_runs
 		WHERE instance_id = ? AND status IN ('completed', 'preview_ready')
 		ORDER BY CASE WHEN status = 'completed' THEN completed_at ELSE started_at END DESC
@@ -479,7 +502,8 @@ func (s *OrphanScanStore) GetMostRecentActiveRun(ctx context.Context, instanceID
 		SELECT id, instance_id, status, triggered_by, scan_paths, files_found,
 		       files_deleted, folders_deleted, bytes_reclaimed, truncated,
 		       error_message, started_at, completed_at, partial, filesystem_mode,
-		       identity_complete, filesystem_endpoint
+		       identity_complete, filesystem_endpoint, link_base_dirs, link_base_dir_files,
+		       files_kept, link_base_dir_note
 		FROM orphan_scan_runs
 		WHERE instance_id = ?
 		  AND (status IN ('pending', 'scanning', 'deleting')
@@ -524,12 +548,39 @@ func (s *OrphanScanStore) UpdateRunScanPaths(ctx context.Context, runID int64, s
 	return err
 }
 
+func (s *OrphanScanStore) UpdateRunLinkBaseDirs(ctx context.Context, runID int64, dirs []string, note string) error {
+	dirsJSON, err := json.Marshal(dirs)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `
+		UPDATE orphan_scan_runs SET link_base_dirs = ?, link_base_dir_note = ? WHERE id = ?
+	`, string(dirsJSON), note, runID)
+	return err
+}
+
 func (s *OrphanScanStore) UpdateRunFoundStats(ctx context.Context, runID int64, filesFound int, truncated bool, bytesFound int64) error {
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE orphan_scan_runs
-		SET files_found = ?, truncated = ?, bytes_reclaimed = ?
+		SET files_found = ?, truncated = ?, bytes_reclaimed = ?,
+		    link_base_dir_files = (SELECT COUNT(*) FROM orphan_scan_files WHERE run_id = ? AND link_base_dir_only = 1)
 		WHERE id = ?
-	`, filesFound, boolToInt(truncated), bytesFound, runID)
+	`, filesFound, boolToInt(truncated), bytesFound, runID, runID)
+	return err
+}
+
+func (s *OrphanScanStore) KeepLinkBaseDirOnlyFiles(ctx context.Context, runID int64) error {
+	if _, err := s.db.ExecContext(ctx, `
+		UPDATE orphan_scan_files SET status = 'kept'
+		WHERE run_id = ? AND status = 'pending' AND link_base_dir_only = 1
+	`, runID); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE orphan_scan_runs
+		SET files_kept = (SELECT COUNT(*) FROM orphan_scan_files WHERE run_id = ? AND status = 'kept')
+		WHERE id = ?
+	`, runID, runID)
 	return err
 }
 
@@ -653,18 +704,18 @@ func (s *OrphanScanStore) InsertFiles(ctx context.Context, runID int64, files []
 		batch := files[i:end]
 
 		var query strings.Builder
-		query.WriteString(`INSERT INTO orphan_scan_files (run_id, file_path, file_size, modified_at, status, is_abandoned_dir) VALUES `)
-		args := make([]any, 0, len(batch)*6)
+		query.WriteString(`INSERT INTO orphan_scan_files (run_id, file_path, file_size, modified_at, status, is_abandoned_dir, link_base_dir_only) VALUES `)
+		args := make([]any, 0, len(batch)*7)
 		for j, f := range batch {
 			if j > 0 {
 				query.WriteString(", ")
 			}
-			query.WriteString("(?, ?, ?, ?, ?, ?)")
+			query.WriteString("(?, ?, ?, ?, ?, ?, ?)")
 			var modifiedAt any
 			if f.ModifiedAt != nil {
 				modifiedAt = *f.ModifiedAt
 			}
-			args = append(args, runID, f.FilePath, f.FileSize, modifiedAt, f.Status, boolToInt(f.IsAbandonedDir))
+			args = append(args, runID, f.FilePath, f.FileSize, modifiedAt, f.Status, boolToInt(f.IsAbandonedDir), boolToInt(f.LinkBaseDirOnly))
 		}
 
 		if _, err := s.db.ExecContext(ctx, query.String(), args...); err != nil {
@@ -679,12 +730,13 @@ func scanOrphanScanFile(rows *sql.Rows) (*OrphanScanFile, error) {
 	var f OrphanScanFile
 	var modifiedAt sql.NullTime
 	var errorMessage sql.NullString
-	var isAbandonedDir int
+	var isAbandonedDir, linkBaseDirOnly int
 
-	if err := rows.Scan(&f.ID, &f.RunID, &f.FilePath, &f.FileSize, &modifiedAt, &f.Status, &errorMessage, &isAbandonedDir); err != nil {
+	if err := rows.Scan(&f.ID, &f.RunID, &f.FilePath, &f.FileSize, &modifiedAt, &f.Status, &errorMessage, &isAbandonedDir, &linkBaseDirOnly); err != nil {
 		return nil, fmt.Errorf("scan orphan file row: %w", err)
 	}
 	f.IsAbandonedDir = SQLiteIntToBool(isAbandonedDir)
+	f.LinkBaseDirOnly = SQLiteIntToBool(linkBaseDirOnly)
 	if modifiedAt.Valid {
 		f.ModifiedAt = &modifiedAt.Time
 	}
@@ -711,7 +763,7 @@ func collectOrphanScanFiles(rows *sql.Rows) ([]*OrphanScanFile, error) {
 
 func (s *OrphanScanStore) listFilesDirectorySorted(ctx context.Context, runID int64, limit, offset int) ([]*OrphanScanFile, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, run_id, file_path, file_size, modified_at, status, error_message, is_abandoned_dir
+		SELECT id, run_id, file_path, file_size, modified_at, status, error_message, is_abandoned_dir, link_base_dir_only
 		FROM orphan_scan_files
 		WHERE run_id = ?
 	`, runID)
@@ -753,7 +805,7 @@ func (s *OrphanScanStore) listFilesDirectorySorted(ctx context.Context, runID in
 
 func (s *OrphanScanStore) listFilesSizeSorted(ctx context.Context, runID int64, limit, offset int) ([]*OrphanScanFile, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, run_id, file_path, file_size, modified_at, status, error_message, is_abandoned_dir
+		SELECT id, run_id, file_path, file_size, modified_at, status, error_message, is_abandoned_dir, link_base_dir_only
 		FROM orphan_scan_files
 		WHERE run_id = ?
 		ORDER BY file_size DESC, file_path ASC
@@ -782,7 +834,7 @@ func (s *OrphanScanStore) ListFiles(ctx context.Context, runID int64, limit, off
 
 func (s *OrphanScanStore) GetFilesForDeletion(ctx context.Context, runID int64) ([]*OrphanScanFile, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, run_id, file_path, file_size, modified_at, status, error_message, is_abandoned_dir
+		SELECT id, run_id, file_path, file_size, modified_at, status, error_message, is_abandoned_dir, link_base_dir_only
 		FROM orphan_scan_files
 		WHERE run_id = ? AND status = 'pending'
 		ORDER BY file_path
@@ -792,38 +844,7 @@ func (s *OrphanScanStore) GetFilesForDeletion(ctx context.Context, runID int64) 
 	}
 	defer rows.Close()
 
-	var files []*OrphanScanFile
-	for rows.Next() {
-		var f OrphanScanFile
-		var modifiedAt sql.NullTime
-		var errorMessage sql.NullString
-		var isAbandonedDir int
-
-		if err := rows.Scan(
-			&f.ID,
-			&f.RunID,
-			&f.FilePath,
-			&f.FileSize,
-			&modifiedAt,
-			&f.Status,
-			&errorMessage,
-			&isAbandonedDir,
-		); err != nil {
-			return nil, err
-		}
-		f.IsAbandonedDir = SQLiteIntToBool(isAbandonedDir)
-
-		if modifiedAt.Valid {
-			f.ModifiedAt = &modifiedAt.Time
-		}
-		if errorMessage.Valid {
-			f.ErrorMessage = errorMessage.String
-		}
-
-		files = append(files, &f)
-	}
-
-	return files, rows.Err()
+	return collectOrphanScanFiles(rows)
 }
 
 func (s *OrphanScanStore) UpdateFileStatus(ctx context.Context, fileID int64, status string, errorMessage string) error {

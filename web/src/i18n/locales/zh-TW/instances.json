@@ -863,6 +863,7 @@
       "deletedStats": "已刪除 {{deleted}} · {{size}}",
       "deletedFiles_other": "{{count}} 個檔案",
       "deletedDirs_other": "{{count}} 個目錄",
+      "keptFiles_other": "已保留 {{count}} 個待審核",
       "deletedSeparator": "、",
       "partialFailure": "部分失敗 - 請檢視近期掃描",
       "partialFailureExpand": "部分失敗 - 展開檢視詳情",
@@ -887,6 +888,7 @@
       },
       "errorMessage": "錯誤訊息",
       "scanPaths": "掃描路徑",
+      "linkBaseDirNote": "連結基礎目錄",
       "noFilesystemAccess": "無檔案系統存取權限",
       "noFilesystemAccessTooltip": "孤立項目掃描需要存取此實例的檔案。請在實例設定中啟用「本機檔案系統存取」或設定 SSH 存取。",
       "scanningPaths_one": "正在掃描 {{count}} 個路徑",
@@ -924,6 +926,8 @@
       "description": "檢視本次執行將刪除的檔案和目錄。",
       "remoteDescription": "檢視本次掃描找到的檔案和目錄。",
       "itemsCount_other": "{{count}} 個項目 · {{size}}",
+      "linkBaseDirCount_other": "{{count}} 個項目僅位於連結基礎目錄中。刪除時也會移除它們。",
+      "linkBaseDirOnly": "連結基礎目錄",
       "truncated": "（已截斷）",
       "path": "路徑",
       "size": "大小",
@@ -940,7 +944,8 @@
         "pending": "等待中",
         "deleted": "已刪除",
         "skipped": "已跳過",
-        "failed": "失敗"
+        "failed": "失敗",
+        "kept": "已保留"
       },
       "toast": {
         "deletionStarted": "刪除已開始",

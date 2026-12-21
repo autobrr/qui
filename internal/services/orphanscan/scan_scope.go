@@ -16,6 +16,7 @@ type scanScope struct {
 	CategoryPaths   bool
 	AbandonedDirs   bool
 	PersistedRoots  []string
+	LinkBaseDirs    []string
 	TorrentPaths    bool
 }
 

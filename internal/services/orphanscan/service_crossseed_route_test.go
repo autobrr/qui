@@ -219,7 +219,7 @@ func TestExecuteDeletion_FailsWhenCrossSeedInstanceBecomesUnavailable(t *testing
 
 	_, err = f.instances.SetActiveState(t.Context(), f.crossSeed.ID, false)
 	require.NoError(t, err)
-	f.svc.executeDeletion(t.Context(), f.source.ID, runID)
+	f.svc.executeDeletion(t.Context(), f.source.ID, runID, deleteEveryRow)
 
 	run, err = f.store.GetRun(t.Context(), runID)
 	require.NoError(t, err)

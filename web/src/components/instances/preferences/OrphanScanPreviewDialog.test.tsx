@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, renderHook } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, waitFor } from "@testing-library/react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useIncognito } from "@/lib/incognito"
 import type { OrphanScanFile, OrphanScanRun } from "@/types"
@@ -21,15 +21,19 @@ vi.mock("@/hooks/useDateTimeFormatters", () => ({
   useDateTimeFormatters: () => ({ formatISOTimestamp: (iso: string) => `pref:${iso}` }),
 }))
 
+const { getOrphanScanRun, downloadBlob } = vi.hoisted(() => ({ getOrphanScanRun: vi.fn(), downloadBlob: vi.fn() }))
+vi.mock("@/lib/api", () => ({ api: { getOrphanScanRun } }))
+vi.mock("@/lib/csv-export", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/csv-export")>(), downloadBlob }))
+
 const { files, runQuery, confirmMutation, useOrphanScanRun } = vi.hoisted(() => {
   const files: OrphanScanFile[] = [
-    { id: 1, runId: 1, filePath: "/data/a.mkv", fileSize: 10, isAbandonedDir: false, status: "pending", modifiedAt: "2026-01-02T03:04:05Z" },
-    { id: 2, runId: 1, filePath: "/data/b.mkv", fileSize: 20, isAbandonedDir: false, status: "pending" },
-    { id: 3, runId: 1, filePath: "/data/leftover", fileSize: 0, isAbandonedDir: true, status: "pending" },
+    { id: 1, runId: 1, filePath: "/data/a.mkv", fileSize: 10, isAbandonedDir: false, linkBaseDirOnly: false, status: "pending", modifiedAt: "2026-01-02T03:04:05Z" },
+    { id: 2, runId: 1, filePath: "/data/b.mkv", fileSize: 20, isAbandonedDir: false, linkBaseDirOnly: false, status: "pending" },
+    { id: 3, runId: 1, filePath: "/data/leftover", fileSize: 0, isAbandonedDir: true, linkBaseDirOnly: false, status: "pending" },
   ]
   return {
     files,
-    runQuery: { data: { files, id: 1, status: "preview_ready", filesFound: 2, partial: false, errorMessage: "", filesystemMode: "local", identityComplete: true } },
+    runQuery: { data: { files, id: 1, status: "preview_ready", filesFound: 2, partial: false, errorMessage: "", filesystemMode: "local", identityComplete: true, linkBaseDirFiles: 0 } },
     confirmMutation: { isPending: false, mutate: vi.fn() },
     useOrphanScanRun: vi.fn<(instanceId: number, runId: number, page: { offset: number }) => object>(),
   }
@@ -52,6 +56,8 @@ beforeEach(() => {
   runQuery.data.errorMessage = ""
   runQuery.data.filesystemMode = "local"
   runQuery.data.identityComplete = true
+  runQuery.data.linkBaseDirFiles = 0
+  downloadBlob.mockClear()
   runQuery.data.files[0].errorMessage = undefined
   confirmMutation.mutate.mockClear()
   useOrphanScanRun.mockImplementation(() => runQuery)
@@ -212,4 +218,25 @@ it("asks for the first page again when it failed, instead of skipping to the nex
 
   expect(useOrphanScanRun.mock.calls.map(([, , page]) => page.offset)).not.toContain(200)
   expect(refetch).toHaveBeenCalled()
+})
+
+it("marks the rows that only a link base directory brought in, counts them, and exports the mark", async () => {
+  const linked = { ...files[1], linkBaseDirOnly: true }
+  runQuery.data.files = [files[0], linked]
+  runQuery.data.linkBaseDirFiles = 1
+  getOrphanScanRun.mockResolvedValue({ files: [files[0], linked] })
+  const { getByRole } = render(
+    <TooltipProvider>
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
+    </TooltipProvider>
+  )
+
+  const marked = [...document.body.querySelectorAll("tbody tr")].map((tr) => tr.textContent?.includes("preferences.orphanScanPreview.linkBaseDirOnly"))
+  expect(marked).toEqual([false, true])
+  expect(document.body.textContent).toContain("preferences.orphanScanPreview.linkBaseDirCount")
+
+  fireEvent.click(getByRole("button", { name: "preferences.orphanScanPreview.exportCSV" }))
+  await waitFor(() => expect(downloadBlob).toHaveBeenCalled())
+  const rows = String(downloadBlob.mock.calls[0][0]).split("\n").map((line) => line.split(",")[2])
+  expect(rows).toEqual(["Link base directory only", "no", "yes"])
 })

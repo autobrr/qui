@@ -61,7 +61,7 @@ func TestExecuteScan_KeepsAliasOfInUseFileInAnotherRoot(t *testing.T) {
 
 			require.Equal(t, []string{junk}, f.listedPaths(t), "neither the alias nor its directory may be listed")
 
-			f.svc.executeDeletion(t.Context(), 1, f.runID)
+			f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 			require.NoFileExists(t, junk)
 			require.FileExists(t, alias)
 			require.FileExists(t, f.ownedFile)
@@ -129,7 +129,7 @@ func TestExecuteScan_KeepsFilesOfASymlinkedSavePath(t *testing.T) {
 
 			require.ElementsMatch(t, []string{junk, stray}, f.listedPaths(t))
 
-			f.svc.executeDeletion(t.Context(), 1, f.runID)
+			f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 			require.NoFileExists(t, junk)
 			require.NoFileExists(t, stray)
 			require.FileExists(t, filepath.Join(target, "keep", "owned.mkv"))
@@ -242,7 +242,7 @@ func TestExecuteScan_IgnoredSymlinkedSavePathVanishedFolder(t *testing.T) {
 	owned := filepath.Join(target, "keep", "owned.mkv")
 	require.False(t, slices.Contains(f.listedPaths(t), owned), "the torrent's file is listed")
 
-	f.svc.executeDeletion(t.Context(), 1, f.runID)
+	f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 	require.FileExists(t, owned)
 }
 
@@ -363,7 +363,7 @@ func TestExecuteScan_ListsHardlinkOfInUseFileInAnotherRoot(t *testing.T) {
 
 			require.ElementsMatch(t, []string{junk, mirror, filepath.Dir(mirror)}, f.listedPaths(t))
 
-			f.svc.executeDeletion(t.Context(), 1, f.runID)
+			f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 			require.NoFileExists(t, junk)
 			require.NoFileExists(t, mirror)
 			require.FileExists(t, f.ownedFile)
@@ -393,7 +393,7 @@ func TestExecuteScan_KeepsAliasOfAHardlinkedTorrentFileThroughASymlinkedFolder(t
 
 			require.Equal(t, []string{junk}, f.listedPaths(t), "neither the alias nor its directory may be listed")
 
-			f.svc.executeDeletion(t.Context(), 1, f.runID)
+			f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 			require.NoFileExists(t, junk)
 			require.FileExists(t, alias)
 			require.FileExists(t, f.ownedFile)

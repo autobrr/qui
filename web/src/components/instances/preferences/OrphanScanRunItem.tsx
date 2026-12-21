@@ -58,7 +58,8 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
   const statusBadge = getOrphanScanStatusBadge(run, t)
   const hasError = !!run.errorMessage
   const hasScanPaths = run.scanPathCount > 0
-  const hasDetails = hasError || hasScanPaths
+  const linkBaseDirNote = run.linkBaseDirNote ?? ""
+  const hasDetails = hasError || hasScanPaths || linkBaseDirNote !== ""
   const [opened, setOpened] = useState(false)
   const pathsQuery = useOrphanScanRunPaths(run.instanceId, run.id, opened && hasScanPaths)
   const pathsBox = pathsQuery.data
@@ -68,8 +69,9 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
       : { className: "text-muted-foreground", text: t("preferences.orphanScanOverview.scanPathsLoading") }
 
   const hasWarning = run.status === "completed" && hasError && !run.partial
-  const deleted = run.status === "completed" && run.filesFound > 0
-  const hasResult = deleted || run.status === "pending" || run.status === "scanning" || run.status === "deleting"
+  const kept = run.status === "completed" && run.filesKept > 0
+  const deleted = run.status === "completed" && run.filesFound > 0 && (!kept || run.filesDeleted + run.foldersDeleted > 0)
+  const hasResult = deleted || kept || run.status === "pending" || run.status === "scanning" || run.status === "deleting"
 
   const rowContent = (
     <div className="p-3 flex items-center gap-3">
@@ -102,6 +104,7 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
                 })}
               </span>
             )}
+            {kept && <span>{t("preferences.orphanScanOverview.keptFiles", { count: run.filesKept })}</span>}
           </div>
         )}
         <div className="ml-auto flex items-center gap-x-3 text-xs text-muted-foreground">
@@ -137,6 +140,14 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
             )}>
               <CopyButton value={run.errorMessage ?? ""} label={t("preferences.orphanScanOverview.errorMessage")} className="absolute top-1 right-1 h-7 w-7 opacity-60 hover:opacity-100" />
               {incognito.reason(run.errorMessage ?? "")}
+            </div>
+          )}
+          {linkBaseDirNote !== "" && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground">{t("preferences.orphanScanOverview.linkBaseDirNote")}</p>
+              <div className="p-3 rounded-md border bg-muted/40 text-xs font-mono whitespace-pre-wrap break-all">
+                {incognito.reason(linkBaseDirNote)}
+              </div>
             </div>
           )}
           {hasScanPaths && (

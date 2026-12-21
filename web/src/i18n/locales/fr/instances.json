@@ -895,6 +895,8 @@
       "deletedFiles_other": "{{count}} fichiers",
       "deletedDirs_one": "{{count}} dossier",
       "deletedDirs_other": "{{count}} dossiers",
+      "keptFiles_one": "{{count}} conservé pour vérification",
+      "keptFiles_other": "{{count}} conservés pour vérification",
       "deletedSeparator": ", ",
       "partialFailure": "Échec partiel - vérifier les analyses récentes",
       "partialFailureExpand": "Échec partiel - développer pour plus de détails",
@@ -919,6 +921,7 @@
       },
       "errorMessage": "Message d'erreur",
       "scanPaths": "Chemins d’analyse",
+      "linkBaseDirNote": "Répertoires de base pour les liens",
       "noFilesystemAccess": "Pas d'accès au système de fichiers",
       "noFilesystemAccessTooltip": "L'analyse d'orphelins nécessite l'accès aux fichiers de cette instance. Activez « Accès au système de fichiers local » ou configurez l'accès SSH dans les paramètres de l'instance.",
       "scanningPaths_one": "Analyse de {{count}} chemin",
@@ -957,6 +960,9 @@
       "remoteDescription": "Examinez les fichiers et dossiers trouvés par cette analyse.",
       "itemsCount_one": "{{count}} élément · {{size}}",
       "itemsCount_other": "{{count}} éléments · {{size}}",
+      "linkBaseDirCount_one": "{{count}} élément se trouve seulement dans un répertoire de base pour les liens. Supprimer l’efface aussi.",
+      "linkBaseDirCount_other": "{{count}} éléments se trouvent seulement dans un répertoire de base pour les liens. Supprimer les efface aussi.",
+      "linkBaseDirOnly": "Répertoire de base pour les liens",
       "truncated": " (tronqué)",
       "path": "Path",
       "size": "Size",
@@ -973,7 +979,8 @@
         "pending": "En attente",
         "deleted": "Supprimé",
         "skipped": "Ignoré",
-        "failed": "Échec"
+        "failed": "Échec",
+        "kept": "Conservé"
       },
       "toast": {
         "deletionStarted": "Suppression démarrée",

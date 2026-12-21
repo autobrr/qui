@@ -575,7 +575,7 @@ func TestExecuteDeletion_ModeChangedAfterConfirmationDeletesNothing(t *testing.T
 	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	f.instance.set(models.FilesystemModeRemote)
-	f.svc.executeDeletion(t.Context(), 1, run.ID)
+	f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 
 	failed := f.run(t, run.ID)
 	require.Equal(t, "failed", string(failed.Status))
@@ -818,7 +818,7 @@ func TestExecuteDeletion_RunNoLongerReadyDeletesNothing(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, failed)
 
-	f.svc.executeDeletion(t.Context(), 1, run.ID)
+	f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 
 	require.Equal(t, "failed", string(f.run(t, run.ID).Status))
 	f.requireNothingDeleted(t)
@@ -985,7 +985,7 @@ func TestExecuteDeletion_NeverBuildsABackendWithoutWrite(t *testing.T) {
 	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	f.instance.set(models.FilesystemModeRemote)
-	f.svc.executeDeletion(t.Context(), 1, run.ID)
+	f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 
 	require.Equal(t, "failed", string(f.run(t, run.ID).Status))
 	require.Zero(t, built.Load(), "no remote backend may be built for a delete")
@@ -1016,7 +1016,7 @@ func TestExecuteDeletion_RemoteRunOnALocalInstanceDeletesNothing(t *testing.T) {
 	require.Equal(t, models.FilesystemModeRemote, run.FilesystemMode)
 
 	f.instance.set(models.FilesystemModeLocal)
-	f.svc.executeDeletion(t.Context(), 1, run.ID)
+	f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 
 	failed := f.run(t, run.ID)
 	require.Equal(t, "failed", string(failed.Status))

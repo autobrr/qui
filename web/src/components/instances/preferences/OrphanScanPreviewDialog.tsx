@@ -6,6 +6,7 @@
 import { DialogActions } from "@/components/kit/DialogActions"
 import { TablePlaceholder } from "@/components/kit/Placeholder"
 import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { PathCell } from "@/components/ui/path-cell"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -96,6 +97,7 @@ export function OrphanScanPreviewDialog({
   const csvColumns: CsvColumn<OrphanScanFile>[] = [
     { header: "Path", accessor: f => f.filePath },
     { header: "Type", accessor: f => f.isAbandonedDir ? "directory" : "file" },
+    { header: "Link base directory only", accessor: f => f.linkBaseDirOnly ? "yes" : "no" },
     { header: "Size", accessor: f => f.isAbandonedDir ? "" : formatBytes(f.fileSize) },
     { header: "Size (bytes)", accessor: f => f.isAbandonedDir ? "" : f.fileSize },
     { header: "Modified", accessor: f => f.modifiedAt ?? "" },
@@ -183,12 +185,22 @@ export function OrphanScanPreviewDialog({
       <div className="shrink-0 pb-3 text-sm text-muted-foreground">
         {t("preferences.orphanScanPreview.itemsCount", { count: run.filesFound, size: formatBytes(totalSize) })}
         {run.truncated && t("preferences.orphanScanPreview.truncated")}
+        {run.linkBaseDirFiles > 0 && (
+          <p className="mt-1">{t("preferences.orphanScanPreview.linkBaseDirCount", { count: run.linkBaseDirFiles })}</p>
+        )}
       </div>
 
       {run.errorMessage && (
         <div role="alert" className="mb-3 shrink-0 max-h-40 overflow-auto rounded-md border border-warning/20 bg-warning/10 p-3 text-sm text-warning">
           {run.partial && <p className="mb-1 font-medium">{t("preferences.orphanScanOverview.statusPartial")}</p>}
           <p className="whitespace-pre-wrap break-all">{incognito.reason(run.errorMessage)}</p>
+        </div>
+      )}
+
+      {run.linkBaseDirNote && (
+        <div className="mb-3 shrink-0 max-h-40 overflow-auto rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
+          <p className="mb-1 font-medium">{t("preferences.orphanScanOverview.linkBaseDirNote")}</p>
+          <p className="whitespace-pre-wrap break-all">{incognito.reason(run.linkBaseDirNote)}</p>
         </div>
       )}
 
@@ -214,6 +226,11 @@ export function OrphanScanPreviewDialog({
                       />
                     )}
                     <PathCell path={f.filePath} shownPath={incognito.filePath(f.filePath)} />
+                    {f.linkBaseDirOnly && (
+                      <Badge variant="outline" className="shrink-0 font-normal text-muted-foreground">
+                        {t("preferences.orphanScanPreview.linkBaseDirOnly")}
+                      </Badge>
+                    )}
                   </div>
                 </TableCell>
                 <TableCell className="text-right font-mono text-muted-foreground">

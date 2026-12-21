@@ -271,7 +271,7 @@ func TestExecuteDeletion_AllFailuresPreservePartialWarning(t *testing.T) {
 	svc.backendPool = fsops.NewPool(stubInstanceGetter{}, removalDeniedBackend{Backend: newTestBackend()})
 	events := make(chan notifications.Event, 1)
 	svc.notifier = scanNotifier{events: events}
-	svc.executeDeletion(t.Context(), 1, run.ID)
+	svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 
 	failed, err := store.GetRun(t.Context(), run.ID)
 	require.NoError(t, err)

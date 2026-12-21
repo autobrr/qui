@@ -863,6 +863,7 @@
       "deletedStats": "已删除 {{deleted}} · {{size}}",
       "deletedFiles_other": "{{count}} 个文件",
       "deletedDirs_other": "{{count}} 个目录",
+      "keptFiles_other": "已保留 {{count}} 个待审核",
       "deletedSeparator": "、",
       "partialFailure": "部分失败 - 请查看近期扫描",
       "partialFailureExpand": "部分失败 - 展开查看详情",
@@ -887,6 +888,7 @@
       },
       "errorMessage": "错误信息",
       "scanPaths": "扫描路径",
+      "linkBaseDirNote": "链接基础目录",
       "noFilesystemAccess": "无文件系统访问权限",
       "noFilesystemAccessTooltip": "孤立项目扫描需要访问此实例的文件。请在实例设置中启用“本地文件系统访问”或设置 SSH 访问。",
       "scanningPaths_one": "正在扫描 {{count}} 个路径",
@@ -924,6 +926,8 @@
       "description": "查看本次运行将删除的文件和目录。",
       "remoteDescription": "查看本次扫描找到的文件和目录。",
       "itemsCount_other": "{{count}} 个项目 · {{size}}",
+      "linkBaseDirCount_other": "{{count}} 个项目仅位于链接基础目录中。删除时也会移除它们。",
+      "linkBaseDirOnly": "链接基础目录",
       "truncated": "（已截断）",
       "path": "路径",
       "size": "大小",
@@ -940,7 +944,8 @@
         "pending": "等待中",
         "deleted": "已删除",
         "skipped": "已跳过",
-        "failed": "失败"
+        "failed": "失败",
+        "kept": "已保留"
       },
       "toast": {
         "deletionStarted": "删除已开始",

@@ -206,7 +206,7 @@ func TestDeletion_RemoteEndpointChangedFailsTheRun(t *testing.T) {
 			f.instance.mu.Lock()
 			tc.change(&f.instance.inst)
 			f.instance.mu.Unlock()
-			f.svc.executeDeletion(t.Context(), 1, run.ID)
+			f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 
 			failed := f.run(t, run.ID)
 			require.Equal(t, "failed", string(failed.Status))
@@ -301,7 +301,7 @@ func TestExecuteDeletion_RemoteFailureText(t *testing.T) {
 			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 			require.NoError(t, f.store.InsertFiles(t.Context(), run.ID, []models.OrphanScanFile{{FilePath: emptyDir, IsAbandonedDir: true, Status: "pending"}}))
 
-			f.svc.executeDeletion(t.Context(), 1, run.ID)
+			f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 
 			done := f.run(t, run.ID)
 			require.Equal(t, "completed", string(done.Status), "run error: %s", done.ErrorMessage)
@@ -493,7 +493,7 @@ func TestChangeSSH_DeletionStartWaitsForAPendingChange(t *testing.T) {
 	require.NoError(t, f.svc.ChangeSSH(t.Context(), 1, func() error {
 		heldInChange = sshLockHeld(f.svc)
 		go func() {
-			f.svc.executeDeletion(t.Context(), 1, run.ID)
+			f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 			close(deleted)
 		}()
 		f.instance.mu.Lock()
@@ -539,7 +539,7 @@ func TestChangeSSH_WaitsForAStartingDeletion(t *testing.T) {
 	}
 	deleted := make(chan struct{})
 	go func() {
-		f.svc.executeDeletion(t.Context(), 1, run.ID)
+		f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 		close(deleted)
 	}()
 	<-starting
@@ -747,7 +747,7 @@ func TestExecuteDeletion_RemoteSSHChangeStopsTheLoop(t *testing.T) {
 			run := f.scan(t, "manual")
 			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 			require.NoError(t, f.store.InsertFiles(t.Context(), run.ID, []models.OrphanScanFile{{FilePath: emptyDir, IsAbandonedDir: true, Status: "pending"}}))
-			f.svc.executeDeletion(t.Context(), 1, run.ID)
+			f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 
 			done := f.run(t, run.ID)
 			require.Equal(t, "completed", string(done.Status), "run error: %s", done.ErrorMessage)
@@ -972,7 +972,7 @@ func TestExecuteDeletion_RemotePinReplacedAfterTheStartDeletesNothing(t *testing
 			replacePin(t, f)
 		})
 	}
-	f.svc.executeDeletion(t.Context(), 1, run.ID)
+	f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 
 	require.Equal(t, "deleting", statusAtReplace, "the pin must change after the run went deleting")
 	failed := f.run(t, run.ID)
@@ -990,7 +990,7 @@ func TestExecuteDeletion_RemoteSSHChangeBeforeTheFirstEntryFailsTheRun(t *testin
 	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	replacePinOnFileMap(t, f)
-	f.svc.executeDeletion(t.Context(), 1, run.ID)
+	f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 
 	failed := f.run(t, run.ID)
 	require.Equal(t, "failed", string(failed.Status))
@@ -1024,7 +1024,7 @@ func TestExecuteDeletion_RemoteInstanceReloadErrorStopsTheLoop(t *testing.T) {
 
 	run := f.scan(t, "manual")
 	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
-	f.svc.executeDeletion(t.Context(), 1, run.ID)
+	f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 
 	done := f.run(t, run.ID)
 	require.Equal(t, 1, done.FilesDeleted)

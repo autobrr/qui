@@ -178,7 +178,7 @@ func TestExecuteDeletion_KeepsEmptyFolderATorrentReachesThroughAnAliasSinceTheSc
 	alias := filepath.Join(filepath.Dir(f.defaultSavePath), "alias")
 	symlinkOrSkip(t, movie, alias)
 	addTorrentAfterScan(f.svc, f.torrentSavePath, qbt.Torrent{SavePath: alias}, "x.mkv")
-	f.svc.executeDeletion(t.Context(), 1, f.runID)
+	f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 
 	require.DirExists(t, movie)
 	require.NoDirExists(t, leftover)
@@ -245,7 +245,7 @@ func TestExecuteDeletion_FolderIdentityReadFailures(t *testing.T) {
 			require.ElementsMatch(t, []string{movie, leftover}, f.previewedDirs(t))
 
 			tc.late(t, f, &opaque, &broken, filepath.Dir(f.defaultSavePath))
-			f.svc.executeDeletion(t.Context(), 1, f.runID)
+			f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 
 			run, err := f.store.GetRun(t.Context(), f.runID)
 			require.NoError(t, err)
@@ -300,7 +300,7 @@ func TestExecuteDeletion_ReadsOnlyTheTorrentPathsOfWhatItLists(t *testing.T) {
 			writeFile(t, filepath.Join(late, "Sub", "x.mkv"))
 			broken = filepath.Join(late, tc.unreadable)
 			addTorrentAfterScan(f.svc, f.torrentSavePath, qbt.Torrent{SavePath: late}, "Sub/x.mkv")
-			f.svc.executeDeletion(t.Context(), 1, f.runID)
+			f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 
 			run, err := f.store.GetRun(t.Context(), f.runID)
 			require.NoError(t, err)
@@ -368,7 +368,7 @@ func TestExecuteScan_RemoteExecTierKeepsEmptyFolderATorrentReachesThroughAnAlias
 	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.Contains(t, fileStatuses(t, f.store, run.ID), sftpPath(movie), "the scan lists it")
 	addTorrentAfterScan(f.svc, sftpPath(root), qbt.Torrent{SavePath: sftpPath(alias)}, "x.mkv")
-	f.svc.executeDeletion(t.Context(), 1, run.ID)
+	f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
 
 	require.DirExists(t, movie)
 	require.NoDirExists(t, leftover)
@@ -444,7 +444,7 @@ func TestOrphanScan_KeepsEmptyFolderATorrentWithoutAFileListReachesThroughAnAlia
 			alias := filepath.Join(filepath.Dir(f.defaultSavePath), "alias")
 			symlinkOrSkip(t, magnetDir, alias)
 			fileListLess(f.svc, f.torrentSavePath, filepath.Join(alias, tc.below), magnet)
-			f.svc.executeDeletion(t.Context(), 1, f.runID)
+			f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 
 			require.DirExists(t, magnetDir)
 			require.NoDirExists(t, leftover)
@@ -468,7 +468,7 @@ func TestExecuteDeletion_FilesOnlyRunErrorNamesOnlyFiles(t *testing.T) {
 	broken = filepath.Join(late, "x.mkv")
 	writeFile(t, broken)
 	addTorrentAfterScan(f.svc, f.torrentSavePath, qbt.Torrent{SavePath: late}, "x.mkv")
-	f.svc.executeDeletion(t.Context(), 1, f.runID)
+	f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 
 	run, err := f.store.GetRun(t.Context(), f.runID)
 	require.NoError(t, err)
@@ -490,7 +490,7 @@ func TestExecuteDeletion_DiscUnitHoldingASymlinkToAFolderATorrentReachesIsDelete
 	require.Contains(t, fileStatuses(t, f.store, f.runID), unit, "the scan lists it")
 
 	addTorrentAfterScan(f.svc, f.torrentSavePath, qbt.Torrent{SavePath: stored}, "x.mkv")
-	f.svc.executeDeletion(t.Context(), 1, f.runID)
+	f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 
 	require.Equal(t, "deleted: ", fileStatuses(t, f.store, f.runID)[unit])
 	require.DirExists(t, stored)

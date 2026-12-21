@@ -863,6 +863,7 @@
       "deletedStats": "{{deleted}} 삭제됨 · {{size}}",
       "deletedFiles_other": "파일 {{count}}개",
       "deletedDirs_other": "디렉터리 {{count}}개",
+      "keptFiles_other": "검토용으로 {{count}}개 보관",
       "deletedSeparator": ", ",
       "partialFailure": "부분 실패 - 최근 스캔을 확인하세요",
       "partialFailureExpand": "부분 실패 - 세부 정보를 보려면 펼치세요",
@@ -887,6 +888,7 @@
       },
       "errorMessage": "오류 메시지",
       "scanPaths": "검사 경로",
+      "linkBaseDirNote": "링크 기본 디렉터리",
       "noFilesystemAccess": "파일시스템 접근 없음",
       "noFilesystemAccessTooltip": "고아 항목 스캔에는 이 인스턴스의 파일에 대한 접근이 필요합니다. 인스턴스 설정에서 \"로컬 파일시스템 접근\"을 활성화하거나 SSH 접근을 설정하세요.",
       "scanningPaths_one": "경로 {{count}}개 스캔 중",
@@ -924,6 +926,8 @@
       "description": "이번 실행에서 삭제될 파일과 디렉터리를 검토하세요.",
       "remoteDescription": "이번 스캔에서 찾은 파일과 디렉터리를 검토하세요.",
       "itemsCount_other": "항목 {{count}}개 · {{size}}",
+      "linkBaseDirCount_other": "항목 {{count}}개는 링크 기본 디렉터리에만 있습니다. 삭제하면 이 항목도 지워집니다.",
+      "linkBaseDirOnly": "링크 기본 디렉터리",
       "truncated": " (잘림)",
       "path": "경로",
       "size": "크기",
@@ -940,7 +944,8 @@
         "pending": "대기 중",
         "deleted": "삭제됨",
         "skipped": "건너뜀",
-        "failed": "실패"
+        "failed": "실패",
+        "kept": "보관됨"
       },
       "toast": {
         "deletionStarted": "삭제가 시작되었습니다",
