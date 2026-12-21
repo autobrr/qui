@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -922,9 +923,14 @@ func decodeImage(data []byte, contentType, originalURL string) (image.Image, err
 
 	reader := bytes.NewReader(data)
 
-	cfg, _, err := image.DecodeConfig(reader)
+	cfg, format, err := image.DecodeConfig(reader)
 	if err != nil {
 		return nil, err
+	}
+	if format == "ico" {
+		if cfg, err = icoPictureConfig(data); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := validateDimensions(cfg.Width, cfg.Height); err != nil {
@@ -937,6 +943,31 @@ func decodeImage(data []byte, contentType, originalURL string) (image.Image, err
 
 	img, _, err := image.Decode(reader)
 	return img, err
+}
+
+func icoPictureConfig(data []byte) (image.Config, error) {
+	dir, err := ico.ParseIco(bytes.NewReader(data))
+	if err != nil {
+		return image.Config{}, fmt.Errorf("parse ico: %w", err)
+	}
+	entry := dir.FindBestIcon()
+	if entry == nil || int64(entry.Offset) > int64(len(data)) {
+		return image.Config{}, errors.New("ico has no picture")
+	}
+
+	picture := data[entry.Offset:]
+	if cfg, err := png.DecodeConfig(bytes.NewReader(picture)); err == nil {
+		return cfg, nil
+	}
+
+	const bmpHeaderBytes = 40
+	if len(picture) < bmpHeaderBytes {
+		return image.Config{}, errors.New("ico picture is cut off")
+	}
+	return image.Config{
+		Width:  int(binary.LittleEndian.Uint32(picture[4:])),
+		Height: int(binary.LittleEndian.Uint32(picture[8:]) / 2),
+	}, nil
 }
 
 func resizeToSquare(src image.Image, size int) image.Image {
