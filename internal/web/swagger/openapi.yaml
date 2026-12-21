@@ -17938,7 +17938,7 @@ components:
           description: Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first.
         autoCleanupMaxFiles:
           type: integer
-          description: 'Max Files Threshold. Safety limit: if a scheduled scan keeps more orphan entries in its preview than this threshold, it will skip auto-cleanup and require manual review. qui counts the entries after Max Items cuts the preview. Abandoned directories do not count toward it.'
+          description: 'Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories do not count toward it.'
         scanDefaultSavePath:
           type: boolean
           description: Also scan qBittorrent's default save path, even when no torrent points into it
@@ -17981,7 +17981,7 @@ components:
           description: Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first.
         autoCleanupMaxFiles:
           type: integer
-          description: 'Max Files Threshold. Safety limit: if a scheduled scan keeps more orphan entries in its preview than this threshold, it will skip auto-cleanup and require manual review. qui counts the entries after Max Items cuts the preview. Abandoned directories do not count toward it.'
+          description: 'Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories do not count toward it.'
           minimum: 1
         scanDefaultSavePath:
           type: boolean
