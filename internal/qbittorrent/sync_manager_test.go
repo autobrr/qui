@@ -293,7 +293,7 @@ func TestCalculateCountsFromTorrentsWithTrackersClearsAllExcludedValidatedDomain
 	counts := sm.calculateCountsFromTorrentsWithTrackers(context.Background(), client, torrentRefs(torrents), nil, false, false)
 
 	require.NotContains(t, counts.Trackers, "stale.example")
-	require.Nil(t, client.getTrackerExclusionsCopy())
+	require.Nil(t, sm.trackerSources(client, nil).exclusions)
 
 	filtered := listRows(sm, client, torrents, FilterOptions{Trackers: []string{"stale.example"}}, nil, false, nil)
 	require.Empty(t, filtered)
@@ -330,7 +330,7 @@ func TestCalculateCountsFromTorrentsWithTrackersPreservesPartiallyLiveValidatedD
 	counts := sm.calculateCountsFromTorrentsWithTrackers(context.Background(), client, torrentRefs(torrents), nil, false, false)
 
 	require.Equal(t, 1, counts.Trackers["tracker.example"])
-	exclusions := client.getTrackerExclusionsCopy()
+	exclusions := sm.trackerSources(client, nil).exclusions
 	require.Contains(t, exclusions, "tracker.example")
 	require.Contains(t, exclusions["tracker.example"], "hash-a")
 }
@@ -364,7 +364,7 @@ func TestCalculateCountsFromTorrentsWithTrackersPreservesValidatedCountsWithoutE
 	counts := sm.calculateCountsFromTorrentsWithTrackers(context.Background(), client, torrentRefs(torrents), nil, false, false)
 
 	require.Equal(t, 2, counts.Trackers["tracker.example"])
-	require.Nil(t, client.getTrackerExclusionsCopy())
+	require.Nil(t, sm.trackerSources(client, nil).exclusions)
 }
 
 func TestCalculateCountsFromTorrentsWithTrackersClearsAllExcludedFallbackDomain(t *testing.T) {
@@ -389,7 +389,7 @@ func TestCalculateCountsFromTorrentsWithTrackersClearsAllExcludedFallbackDomain(
 	counts := sm.calculateCountsFromTorrentsWithTrackers(context.Background(), client, torrentRefs(torrents), mainData, false, false)
 
 	require.NotContains(t, counts.Trackers, "stale.example")
-	require.Nil(t, client.getTrackerExclusionsCopy())
+	require.Nil(t, sm.trackerSources(client, nil).exclusions)
 
 	filtered := listRows(sm, client, torrents, FilterOptions{Trackers: []string{"stale.example"}}, mainData, false, nil)
 	require.Empty(t, filtered)

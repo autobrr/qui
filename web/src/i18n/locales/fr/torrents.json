@@ -1177,6 +1177,7 @@
       "peersFailed": "Échec de l'ajout des pairs : {{error}}",
       "peerBanned": "Pair banni avec succès",
       "peerBanFailed": "Échec du bannissement du pair : {{error}}",
+      "trackerRemovalFailed": "Impossible de retirer le tracker",
       "trackerUpdateFailed": "Échec de la mise à jour du tracker",
       "deletedTorrents_one": "{{count}} torrent supprimé",
       "deletedTorrents_other": "{{count}} torrents supprimés",
@@ -1341,6 +1342,10 @@
   },
   "trackerContextMenu": {
     "editTrackerUrl": "Modifier l'URL du Tracker…",
+    "remove": "Retirer le tracker…",
+    "title": "Retirer le tracker de ce torrent ?",
+    "description": "Les autres torrents qui utilisent cette URL resteront inchangés.",
+    "confirm": "Retirer le tracker",
     "editUnsupported": "Nécessite qBittorrent avec la Web API 2.2 ou ultérieure"
   },
   "peersTable": {

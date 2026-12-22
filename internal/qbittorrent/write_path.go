@@ -144,7 +144,7 @@ func (sm *SyncManager) runWrite(ctx context.Context, instanceID int, change Chan
 	}
 	queued := folders.Queue()
 	if steps.trackers {
-		sm.editTrackers(instanceID, client, change.Trackers, torrents.hashes)
+		sm.editTrackers(ctx, instanceID, client, change.Trackers, torrents.hashes)
 	}
 	switch steps.trackerHealth {
 	case trackerHealthEdited:
@@ -164,7 +164,7 @@ func (sm *SyncManager) runWrite(ctx context.Context, instanceID int, change Chan
 	return nil
 }
 
-func (sm *SyncManager) editTrackers(instanceID int, client *Client, urls TrackerURLs, hashes []string) {
+func (sm *SyncManager) editTrackers(ctx context.Context, instanceID int, client *Client, urls TrackerURLs, hashes []string) {
 	if len(hashes) == 0 {
 		return
 	}
@@ -172,11 +172,18 @@ func (sm *SyncManager) editTrackers(instanceID int, client *Client, urls Tracker
 		client.invalidateTrackerCache(hashes...)
 	}
 	sm.recordTrackerTransition(client, urls.Old, urls.New, hashes)
+	sm.indexTrackerEditsAndAdditions(instanceID, urls, hashes)
+	if len(urls.Removed) > 0 {
+		sm.removeTrackerURLs(ctx, instanceID, client, urls.Removed, hashes)
+	}
+}
+
+func (sm *SyncManager) indexTrackerEditsAndAdditions(instanceID int, urls TrackerURLs, hashes []string) {
 	oldDomain, newDomain := sm.ExtractDomainFromURL(urls.Old), sm.ExtractDomainFromURL(urls.New)
 	if knownDomain(newDomain) {
 		trackericons.QueueFetch(newDomain, urls.New)
 	}
-	if oldDomain != newDomain {
+	if knownDomain(oldDomain) || knownDomain(newDomain) {
 		for _, hash := range hashes {
 			sm.updateTrackerMappingForEdit(instanceID, hash, oldDomain, newDomain)
 		}
@@ -190,11 +197,96 @@ func (sm *SyncManager) editTrackers(instanceID int, client *Client, urls Tracker
 			}
 		}
 	}
-	for _, trackerURL := range urls.Removed {
-		if domain := sm.ExtractDomainFromURL(strings.TrimSpace(trackerURL)); knownDomain(domain) {
-			for _, hash := range hashes {
-				sm.removeHashFromTrackerMapping(instanceID, hash, domain)
+}
+
+func (sm *SyncManager) removeTrackerURLs(ctx context.Context, instanceID int, client *Client, removed, hashes []string) {
+	drop := make(map[string]map[string]struct{})
+	for _, url := range removed {
+		if domain := sm.ExtractDomainFromURL(url); knownDomain(domain) && drop[domain] == nil {
+			drop[domain] = setOf(hashes)
+		}
+	}
+	var pending, trackers map[string][]string
+	if client != nil {
+		pending = client.recordTrackerRemovals(removed, hashes)
+		if owner := client.SyncOwner(); owner != nil {
+			trackers = owner.GetTrackersUnchecked()
+		}
+	}
+	for url, members := range trackers {
+		domain := sm.ExtractDomainFromURL(url)
+		targets := drop[domain]
+		if len(targets) == 0 || slices.Contains(removed, url) {
+			continue
+		}
+		for _, hash := range members {
+			if len(hashes) == 1 && hash != hashes[0] {
+				continue
 			}
+			if !slices.Contains(pending[hash], url) {
+				delete(targets, hash)
+				if len(targets) == 0 {
+					delete(drop, domain)
+					break
+				}
+			}
+		}
+	}
+	if len(hashes) == 1 && client != nil && sm.clientPool != nil && len(drop) != 0 {
+		sm.checkRemovedTrackerDomains(ctx, instanceID, hashes[0], drop)
+		return
+	}
+	for domain, targets := range drop {
+		for hash := range targets {
+			sm.removeHashFromTrackerMapping(instanceID, hash, domain)
+		}
+	}
+}
+
+func (sm *SyncManager) beginTrackerRemovalCheck(instanceID int, hash string, drop map[string]map[string]struct{}) (*ValidatedTrackerMapping, uint64) {
+	sm.validatedTrackerMu.Lock()
+	defer sm.validatedTrackerMu.Unlock()
+	mapping := sm.validatedTrackerMapping[instanceID]
+	if mapping == nil {
+		return nil, 0
+	}
+	if mapping.checks == nil {
+		mapping.checks = make(map[trackerMembership]uint64)
+	}
+	mapping.nextCheck++
+	for domain := range drop {
+		mapping.checks[trackerMembership{hash, domain}] = mapping.nextCheck
+	}
+	return mapping, mapping.nextCheck
+}
+
+func (sm *SyncManager) checkRemovedTrackerDomains(ctx context.Context, instanceID int, hash string, drop map[string]map[string]struct{}) {
+	mapping, check := sm.beginTrackerRemovalCheck(instanceID, hash, drop)
+	readCtx, cancel := context.WithTimeout(ctx, bulkActionSyncRetryTimeout)
+	defer cancel()
+	rows, _ := sm.GetTorrentTrackers(readCtx, instanceID, hash)
+	if mapping == nil {
+		return
+	}
+	live := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		live[sm.ExtractDomainFromURL(row.Url)] = true
+	}
+
+	sm.validatedTrackerMu.Lock()
+	defer sm.validatedTrackerMu.Unlock()
+	if sm.validatedTrackerMapping[instanceID] != mapping {
+		return
+	}
+	for domain := range drop {
+		if mapping.checks[trackerMembership{hash, domain}] != check {
+			continue
+		}
+		sm.trackerMappingGen.Add(1)
+		if live[domain] {
+			mapping.add(hash, domain)
+		} else {
+			mapping.remove(hash, domain)
 		}
 	}
 }

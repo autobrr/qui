@@ -25,12 +25,12 @@ import { useTranslation } from "react-i18next"
 import { LoadingRows } from "./LoadingRows"
 import { RowActionsMenu } from "./RowActions"
 import { TrackerContextMenu } from "./TrackerContextMenu"
-import { trackerRowActions } from "./tracker-row-actions"
+import { trackerRowActions, type TrackerAction } from "./tracker-row-actions"
 
 interface TrackersTableProps {
   trackers: TorrentTracker[] | undefined
   loading: boolean
-  onEditTracker?: (tracker: TorrentTracker) => void
+  onTrackerAction?: (action: TrackerAction) => void
   supportsTrackerEditing?: boolean
 }
 
@@ -50,7 +50,7 @@ function getColumnStyle(meta: unknown, size?: number) {
 export const TrackersTable = memo(function TrackersTable({
   trackers,
   loading,
-  onEditTracker,
+  onTrackerAction,
   supportsTrackerEditing = false,
 }: TrackersTableProps) {
   const { t } = useTranslation("torrents")
@@ -142,14 +142,14 @@ export const TrackersTable = memo(function TrackersTable({
       cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
       size: 60,
     }),
-    ...(onEditTracker ? [columnHelper.display({
+    ...(onTrackerAction ? [columnHelper.display({
       id: "actions",
       header: () => <span className="sr-only">{t("detailsPanel.actions.rowActions")}</span>,
-      cell: (info) => <RowActionsMenu actions={trackerRowActions(info.row.original, onEditTracker, supportsTrackerEditing, t)} />,
+      cell: (info) => <RowActionsMenu actions={trackerRowActions(info.row.original, onTrackerAction, supportsTrackerEditing, t)} />,
       size: 40,
       enableSorting: false,
     })] : []),
-  ]), [incognito, onEditTracker, supportsTrackerEditing, t, trackerIcons])
+  ]), [incognito, onTrackerAction, supportsTrackerEditing, t, trackerIcons])
 
   const data = useMemo(() => trackers || [], [trackers])
 
@@ -205,7 +205,7 @@ export const TrackersTable = memo(function TrackersTable({
           return (
             <TrackerContextMenu
               key={row.id}
-              actions={trackerRowActions(tracker, onEditTracker, supportsTrackerEditing, t)}
+              actions={trackerRowActions(tracker, onTrackerAction, supportsTrackerEditing, t)}
             >
               <TableRow className="border-border/50 hover:bg-muted/30">
                 {row.getAllCells().map((cell) => (

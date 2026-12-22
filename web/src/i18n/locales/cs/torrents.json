@@ -1269,6 +1269,7 @@
       "peersFailed": "Nepodařilo se přidat peery: {{error}}",
       "peerBanned": "Peer úspěšně zakázán",
       "peerBanFailed": "Nepodařilo se zakázat peer: {{error}}",
+      "trackerRemovalFailed": "Nepodařilo se odebrat tracker",
       "trackerUpdateFailed": "Nepodařilo se aktualizovat tracker",
       "deletedTorrents_one": "Smazán {{count}} torrent",
       "deletedTorrents_few": "Smazány {{count}} torrenty",
@@ -1441,6 +1442,10 @@
   },
   "trackerContextMenu": {
     "editTrackerUrl": "Upravit URL trackeru…",
+    "remove": "Odebrat tracker…",
+    "title": "Odebrat tracker z tohoto torrentu?",
+    "description": "Ostatní torrenty, které používají tuto adresu URL, se nezmění.",
+    "confirm": "Odebrat tracker",
     "editUnsupported": "Vyžaduje qBittorrent s Web API 2.2 nebo novějším"
   },
   "peersTable": {

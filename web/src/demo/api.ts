@@ -123,7 +123,9 @@ export function createRoutes(store: DemoStore): Route[] {
   on("GET", "/instances/:instanceId/tags", ({ params }) => json([...(store.instance(id(params))?.tags ?? [])].sort()))
   on("GET", "/instances/:instanceId/trackers", ({ params }) => {
     const out: Record<string, string> = {}
-    for (const t of store.instance(id(params))?.torrents ?? []) out[trackerDomain(t)] ??= t.tracker
+    for (const t of store.instance(id(params))?.torrents ?? []) {
+      if (t.tracker) out[trackerDomain(t)] ??= t.tracker
+    }
     return json(out)
   })
   on("GET", "/instances/:instanceId/trackers/urls", ({ params, url }) => {
