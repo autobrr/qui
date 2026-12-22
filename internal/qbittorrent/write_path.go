@@ -233,7 +233,8 @@ func (sm *SyncManager) removeTrackerURLs(ctx context.Context, instanceID int, cl
 		}
 	}
 	if len(hashes) == 1 && client != nil && sm.clientPool != nil && len(drop) != 0 {
-		sm.keepLiveTrackerDomains(ctx, instanceID, hashes[0], drop)
+		hash := hashes[0]
+		sm.keepLiveTrackerDomains(ctx, client, hash, pending[hash], drop)
 	}
 	for domain, targets := range drop {
 		for hash := range targets {
@@ -242,19 +243,22 @@ func (sm *SyncManager) removeTrackerURLs(ctx context.Context, instanceID int, cl
 	}
 }
 
-func (sm *SyncManager) keepLiveTrackerDomains(ctx context.Context, instanceID int, hash string, drop map[string]map[string]struct{}) {
+func (sm *SyncManager) keepLiveTrackerDomains(ctx context.Context, client *Client, hash string, pending []string, drop map[string]map[string]struct{}) {
 	readCtx, cancel := context.WithTimeout(ctx, bulkActionSyncRetryTimeout)
 	defer cancel()
-	rows, err := sm.GetTorrentTrackers(readCtx, instanceID, hash)
+	rows, err := sm.GetTorrentTrackers(readCtx, client.instanceID, hash)
 	if err != nil {
 		return
 	}
+	client.mu.RLock()
+	defer client.mu.RUnlock()
+	removalsUnchanged := slices.Equal(pending, client.removedTrackerURLs[hash])
 	for _, row := range rows {
 		domain := sm.ExtractDomainFromURL(row.Url)
-		if drop[domain] != nil {
-			delete(drop, domain)
-			sm.addHashToTrackerMapping(instanceID, hash, domain)
+		if removalsUnchanged && drop[domain] != nil {
+			sm.addHashToTrackerMapping(client.instanceID, hash, domain)
 		}
+		delete(drop, domain)
 	}
 }
 

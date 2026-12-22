@@ -86,6 +86,31 @@ func TestRemovingATrackerKeepsAnUnsyncedURLOnItsHost(t *testing.T) {
 	require.Equal(t, []string{"down.example.invalid"}, rig.sm.trackerDomainsForFilter(1)[flagsHashDown])
 }
 
+func TestAnOlderTrackerReadCannotUndoTheLastRemoval(t *testing.T) {
+	t.Parallel()
+	const second = "https://down.example.invalid/second"
+	rig := newFlagsRig(t)
+	rig.pass(t)
+	client, err := rig.sm.clientPool.GetClient(t.Context(), 1)
+	require.NoError(t, err)
+	rig.set(func() { rig.torrents[flagsHashDown].trackers = []qbt.TorrentTracker{{Url: second}} })
+	remove := func(url string) {
+		rig.sm.editTrackers(t.Context(), 1, client, TrackerURLs{Removed: []string{url}}, []string{flagsHashDown})
+	}
+	first := true
+	serveInProcess(client.api, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rig.srv.Config.Handler.ServeHTTP(w, r)
+		if first && r.URL.Path == "/api/v2/torrents/trackers" {
+			first = false
+			rig.set(func() { rig.torrents[flagsHashDown].trackers = nil })
+			remove(second)
+		}
+	}))
+	remove("https://down.example.invalid/announce")
+	noTracker := rig.sm.torrentListRuleFor(client, FilterOptions{Trackers: []string{""}}, nil, nil, false)
+	require.True(t, noTracker.match(&qbt.Torrent{Hash: flagsHashDown}), "the last URL was removed before the first read returned")
+}
+
 func TestTrackerHealthCannotReinstateARemovedDomain(t *testing.T) {
 	t.Parallel()
 	rig := newFlagsRig(t)
