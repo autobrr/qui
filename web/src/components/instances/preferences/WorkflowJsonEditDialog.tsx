@@ -7,14 +7,18 @@ import { DialogActions } from "@/components/kit/DialogActions"
 import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
 import { JsonEditor } from "@/components/ui/json-editor"
+import { mapWorkflowInstances } from "@/lib/workflow-instance-import"
 import { invalidateRules, updateScopedRule, type WorkflowScope } from "@/lib/workflow-scope"
 import { parseImportJSON, toEditInput, toExportFormat, toExportJSON } from "@/lib/workflow-utils"
 import type { AutomationRule } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Save } from "lucide-react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+
+import { useInstanceMatches } from "./useInstanceMatches"
+import { ConfirmInstanceMatches, WorkflowInstanceMatches } from "./WorkflowInstanceMatches"
 
 interface WorkflowJsonEditDialogProps {
   scope: WorkflowScope
@@ -28,6 +32,9 @@ export function WorkflowJsonEditDialog({ scope, rule, onOpenChange }: WorkflowJs
   const [json, setJson] = useState(() => toExportJSON(toExportFormat(rule)))
   const [error, setError] = useState<string | null>(null)
 
+  const result = useMemo(() => parseImportJSON(json), [json])
+  const drafts = useMemo(() => scope.kind === "global" && result.data ? [result.data] : [], [scope.kind, result])
+  const mapping = useInstanceMatches(drafts, undefined, rule)
   const updateRule = useMutation({
     mutationFn: (payload: ReturnType<typeof toEditInput>) => updateScopedRule(scope, rule.id, payload),
     onSuccess: (updated) => {
@@ -41,12 +48,18 @@ export function WorkflowJsonEditDialog({ scope, rule, onOpenChange }: WorkflowJs
   })
 
   const handleSave = () => {
-    const result = parseImportJSON(json)
     if (result.data === null) {
       setError(t(result.error))
       return
     }
-    updateRule.mutate(toEditInput(rule, result.data))
+    const mapped = mapWorkflowInstances(result.data, scope.kind === "global", mapping.matches)
+    if (mapped.problem) {
+      setError(t(`preferences.workflowsOverview.instanceImport.${mapped.problem}`))
+      return
+    }
+    const input = toEditInput(rule, mapped.data)
+    if (mapping.required) input.enabled = false
+    updateRule.mutate(input)
   }
 
   return (
@@ -58,14 +71,14 @@ export function WorkflowJsonEditDialog({ scope, rule, onOpenChange }: WorkflowJs
       onOpenChange={onOpenChange}
       dismissible={!updateRule.isPending}
       title={t("preferences.workflowsOverview.editJsonDialog.title", { name: rule.name })}
-      description={t("preferences.workflowsOverview.editJsonDialog.description")}
+      description={mapping.required ? t("preferences.workflowsOverview.instanceImport.edit") : t("preferences.workflowsOverview.editJsonDialog.description")}
       error={error && <span className="whitespace-pre-line">{error}</span>}
       footer={(
-        <DialogActions>
+        <DialogActions secondary={mapping.required && <ConfirmInstanceMatches mapping={mapping} disabled={updateRule.isPending} />}>
           <Button type="button" variant="outline" disabled={updateRule.isPending} onClick={() => onOpenChange(false)}>
             {t("preferences.workflowsOverview.editJsonDialog.cancel")}
           </Button>
-          <Button type="button" onClick={handleSave} disabled={!json.trim()} pending={updateRule.isPending}>
+          <Button type="button" onClick={handleSave} disabled={!json.trim() || mapping.blocked} pending={updateRule.isPending}>
             {updateRule.isPending ? (
               t("preferences.workflowsOverview.editJsonDialog.saving")
             ) : (
@@ -78,15 +91,20 @@ export function WorkflowJsonEditDialog({ scope, rule, onOpenChange }: WorkflowJs
         </DialogActions>
       )}
     >
-      <JsonEditor
-        size="fill"
-        aria-label={t("preferences.workflowsOverview.editJsonDialog.title", { name: rule.name })}
-        value={json}
-        onChange={(value) => {
-          setJson(value)
-          setError(null)
-        }}
-      />
+      <div className="flex min-h-0 flex-auto flex-col gap-4 overflow-y-auto">
+        <div className="flex min-h-[min(200px,30dvh)] flex-auto flex-col">
+          <JsonEditor
+            size="fill"
+            aria-label={t("preferences.workflowsOverview.editJsonDialog.title", { name: rule.name })}
+            value={json}
+            onChange={(value) => {
+              setJson(value)
+              setError(null)
+            }}
+          />
+        </div>
+        <WorkflowInstanceMatches mapping={mapping} disabled={updateRule.isPending} editing />
+      </div>
     </ResponsiveDialog>
   )
 }

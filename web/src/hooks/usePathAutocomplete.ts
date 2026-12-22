@@ -14,12 +14,13 @@ const NO_ENTRIES: string[] = [];
 
 type UsePathAutocompleteOptions = {
   includeFiles?: boolean;
+  enabled?: boolean;
 };
 
 export function usePathAutocomplete(
   onSuggestionSelect: (path: string) => void,
   instanceId: number,
-  { includeFiles = false }: UsePathAutocompleteOptions = {}
+  { includeFiles = false, enabled: lookupEnabled = true }: UsePathAutocompleteOptions = {}
 ) {
   const [inputValue, setInputValue] = useState("");
   const deferredInput = useDeferredValue(inputValue);
@@ -52,7 +53,7 @@ export function usePathAutocomplete(
     [deferredInput, getFilterTerm]
   );
 
-  const enabled = Boolean(deferredInput?.trim());
+  const enabled = lookupEnabled && Boolean(deferredInput?.trim());
   const { data: directoryEntries = NO_ENTRIES } = useDirectoryContent(instanceId, parentPath, { enabled });
   const { data: fileEntries = NO_ENTRIES } = useDirectoryContent(instanceId, parentPath, {
     enabled: includeFiles && enabled,
@@ -169,6 +170,7 @@ export function usePathAutocomplete(
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      e.preventDefault();
       e.stopPropagation();
       setHighlightedIndex(-1);
       setDismissed(true);

@@ -203,7 +203,7 @@ func TestBuildEnsembleSeasonCandidates(t *testing.T) {
 			if packSource == nil {
 				packSource = tt.torrents
 			}
-			virtual := service.buildEnsembleSeasonCandidates(testTorrentRefs(tt.torrents), testTorrentRefs(packSource), nil)
+			virtual := service.buildEnsembleSeasonCandidates(t.Context(), 1, testTorrentRefs(tt.torrents), testTorrentRefs(packSource), nil)
 			var gotHashes, gotNames []string
 			for _, v := range virtual {
 				require.InDelta(t, 1.0, v.Progress, 0, "virtual entries must pass the completeness skip")
@@ -363,7 +363,7 @@ func TestProcessEnsembleSeasonCandidate_NoIndexers(t *testing.T) {
 	results := searchResultsOf(state)
 	require.NotEmpty(t, results)
 	require.Equal(t, runresult.NoSite, results[len(results)-1].Reason)
-	require.Equal(t, "no eligible indexers", results[len(results)-1].Detail)
+	require.Equal(t, "season pack searches require a Torznab indexer", results[len(results)-1].Detail)
 }
 
 func TestProcessEnsembleSeasonCandidate_FailedSearchIsNotTorznabSearch(t *testing.T) {
@@ -461,6 +461,7 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 		wantFailed    int
 		wantSkipped   int
 		wantReason    runresult.Reason
+		wantDetail    string
 	}{
 		{
 			name: "admits only same-title same-season packs",
@@ -522,6 +523,7 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 			},
 			wantSkipped: 1,
 			wantReason:  runresult.NoMatch,
+			wantDetail:  "no pack for this series and season",
 		},
 		{
 			name:          "seasonless group admits any season pack",
@@ -544,6 +546,7 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 			existingHash: "deadbeef00000000000000000000000000000000",
 			wantSkipped:  1,
 			wantReason:   runresult.NoMatch,
+			wantDetail:   "season pack already in qBittorrent",
 		},
 		{
 			name:        "no admissible results records a skip",
@@ -551,6 +554,7 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 			results:     []jackett.SearchResult{{Indexer: "Example", IndexerID: 10, Title: "Some.Movie.2024.1080p.BluRay.x264-GRP", GUID: "movie"}},
 			wantSkipped: 1,
 			wantReason:  runresult.NoMatch,
+			wantDetail:  "no pack for this series and season",
 		},
 	}
 
@@ -585,6 +589,7 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 				results := searchResultsOf(state)
 				require.NotEmpty(t, results)
 				require.Equal(t, tt.wantReason, results[len(results)-1].Reason)
+				require.Equal(t, tt.wantDetail, results[len(results)-1].Detail)
 			}
 		})
 	}
@@ -626,5 +631,30 @@ func TestIsSeasonRangePack(t *testing.T) {
 	}
 	for _, tt := range tests {
 		require.Equal(t, tt.want, isSeasonRangePack(tt.name), "name: %s", tt.name)
+	}
+}
+
+func TestEnsembleSeasonDoesNotSkipSearchForMovieSequel(t *testing.T) {
+	episodes := []*qbt.Torrent{
+		{Hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Name: "Copper.S02E01.1080p.WEB-DL-MOCK", Progress: 1},
+		{Hash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", Name: "Copper.S02E02.1080p.WEB-DL-MOCK", Progress: 1},
+		{Hash: "cccccccccccccccccccccccccccccccccccccccc", Name: "Copper.S02E03.1080p.WEB-DL-MOCK", Progress: 1},
+	}
+	pack := &qbt.Torrent{Hash: "dddddddddddddddddddddddddddddddddddddddd", Name: "Copper.Season.2.2008.1080p.WEB-DL-MOCK"}
+	for _, tt := range []struct {
+		name  string
+		files qbt.TorrentFiles
+		want  int
+	}{
+		{"movie", qbt.TorrentFiles{{Name: pack.Name + ".mkv"}}, 1},
+		{"missing files", nil, 1},
+		{"partial pack", qbt.TorrentFiles{{Name: "Copper.S02E01.mkv"}, {Name: "Copper.S02E02.mkv"}}, 1},
+		{"pack", qbt.TorrentFiles{{Name: "Copper.S02E01.mkv"}, {Name: "Copper.S02E02.mkv"}, {Name: "Copper.S02E03.mkv"}}, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			service := manualMatchTestService(t, &models.Instance{ID: 1, Name: "main"}, []qbt.Torrent{*pack}, map[string]qbt.TorrentFiles{pack.Hash: tt.files})
+			virtual := service.buildEnsembleSeasonCandidates(t.Context(), 1, episodes, []*qbt.Torrent{pack}, nil)
+			require.Len(t, virtual, tt.want)
+		})
 	}
 }

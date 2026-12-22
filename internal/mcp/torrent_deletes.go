@@ -4,6 +4,7 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 const (
@@ -26,16 +28,19 @@ const (
 
 type deleteTorrentsInput struct {
 	InstanceID    int            `json:"instance_id" jsonschema:"the ID of the instance, from list_instances"`
-	Hashes        []string       `json:"hashes,omitempty" jsonschema:"delete the torrents with these info hashes"`
+	Hashes        []string       `json:"hashes,omitempty" jsonschema:"delete the torrents with these hashes, as search_torrents gives them"`
 	Filter        *torrentFilter `json:"filter,omitzero" jsonschema:"delete the torrents that match this filter, as search_torrents picks them"`
 	All           bool           `json:"all,omitzero" jsonschema:"delete every torrent of the instance"`
 	DeleteFiles   bool           `json:"delete_files" jsonschema:"true also deletes the files of the torrents from the disk; false keeps the files"`
 	ExpectedCount int            `json:"expected_count" jsonschema:"how many torrents the user agreed to delete; qui deletes nothing when the hashes, the filter or all name another number"`
+	SeedingTime   *int64         `json:"seeding_time_seconds,omitempty" jsonschema:"save a Scheduled delete instead of deleting now: qui deletes each torrent once it is complete and has seeded this many seconds"`
+	Ratio         *float64       `json:"ratio,omitempty" jsonschema:"save a Scheduled delete instead of deleting now: qui deletes each torrent once it is complete and reaches this ratio. A torrent with no ratio or an infinite ratio (reported as -1, such as one that downloaded nothing) never reaches it; seeding_time_seconds still fires"`
 }
 
 type deleteTorrentsOutput struct {
 	Deleted      int  `json:"deleted" jsonschema:"the number of counted torrents that qui sent to qBittorrent to delete; a torrent that another client removed during the call is in this number too"`
 	DeletedFiles bool `json:"deleted_files" jsonschema:"whether qui deleted their files too"`
+	Scheduled    int  `json:"scheduled,omitzero" jsonschema:"how many counted torrents qui scheduled to delete; qui deleted none of them now, and a torrent that another client removed during the call is in this number too"`
 }
 
 type sharingTorrent struct {
@@ -60,31 +65,59 @@ type hashesBody struct {
 }
 
 type bulkDeleteBody struct {
-	Action string   `json:"action"`
-	Hashes []string `json:"hashes"`
+	Action      string   `json:"action"`
+	Hashes      []string `json:"hashes"`
+	DeleteFiles bool     `json:"deleteFiles,omitzero"`
+	SeedingTime *int64   `json:"seedingTimeSeconds,omitempty"`
+	Ratio       *float64 `json:"ratio,omitempty"`
 }
 
-var deleteTorrentsSchemas = sync.OnceValues(func() (*jsonschema.Schema, *jsonschema.Schema) {
-	return mustSchema[deleteTorrentsInput](filterSchemas()), mustSchema[deleteTorrentsOutput](nil)
+func (in deleteTorrentsInput) bulkAction(hashes []string) (bulkDeleteBody, deleteTorrentsOutput) {
+	switch {
+	case in.SeedingTime != nil || in.Ratio != nil:
+		return bulkDeleteBody{Action: actionScheduleDelete, Hashes: hashes, DeleteFiles: in.DeleteFiles, SeedingTime: in.SeedingTime, Ratio: in.Ratio},
+			deleteTorrentsOutput{Scheduled: len(hashes)}
+	case in.DeleteFiles:
+		return bulkDeleteBody{Action: "deleteWithFiles", Hashes: hashes}, deleteTorrentsOutput{Deleted: len(hashes), DeletedFiles: true}
+	}
+	return bulkDeleteBody{Action: "delete", Hashes: hashes}, deleteTorrentsOutput{Deleted: len(hashes)}
+}
+
+type toolSchemas struct {
+	in, out *jsonschema.Schema
+}
+
+var deleteTorrentsSchemas = sync.OnceValue(func() toolSchemas {
+	in, out := mustSchema[deleteTorrentsInput](filterSchemas()), mustSchema[deleteTorrentsOutput](nil)
+	for name, kind := range map[string]string{"seeding_time_seconds": "integer", "ratio": "number"} {
+		in.Properties[name].Types, in.Properties[name].Type, in.Properties[name].ExclusiveMinimum = nil, kind, new(0.0)
+	}
+	return toolSchemas{in: in, out: out}
 })
+
+const deleteTorrentsDescription = "Deletes the torrents of an instance that hashes, a filter or all name, and with delete_files also their files on the disk. " +
+	"It runs only while the user has turned on Allow deletes in qui's MCP settings. " +
+	"Count the torrents with summarize_torrents first, tell the user the count and whether the files go too, and pass the count that the user agreed to as expected_count. " +
+	"qui deletes nothing when the target names another number, and deletes only the torrents that it counted, never one that arrives during the call. " +
+	"With delete_files, qui also deletes nothing when a torrent outside the call uses the same files, such as a cross-seed or a hardlinked copy, and names those torrents. " +
+	"With seeding_time_seconds, ratio, or both, qui deletes nothing now and saves a Scheduled delete for each counted torrent. " +
+	"qui deletes each once it is complete and has either seeded that many seconds or reached that ratio, whichever comes first. " +
+	"With delete_files, qui checks for other torrents that use the files now, not when the delete is due. " +
+	"change_torrents with cancelScheduledDelete cancels a Scheduled delete."
 
 var deleteTorrentsTool = namedTool{
 	name:       deleteTorrentsName,
 	operations: []string{routeBulkAction, routeListTorrents},
 	needs:      &models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite},
 	add: func(server *sdk.Server, c toolCaller) {
-		inputSchema, outputSchema := deleteTorrentsSchemas()
+		schemas := deleteTorrentsSchemas()
 		sdk.AddTool(server, &sdk.Tool{
-			Name: c.tool,
-			Description: "Deletes the torrents of an instance that hashes, a filter or all name, and with delete_files also their files on the disk. " +
-				"It runs only while the user has turned on Allow deletes in qui's MCP settings. " +
-				"Count the torrents with summarize_torrents first, tell the user the count and whether the files go too, and pass the count that the user agreed to as expected_count. " +
-				"qui deletes nothing when the target names another number, and deletes only the torrents that it counted, never one that arrives during the call. " +
-				"With delete_files, qui also deletes nothing when a torrent outside the call uses the same files, such as a cross-seed or a hardlinked copy, and names those torrents.",
+			Name:         c.tool,
+			Description:  deleteTorrentsDescription,
 			Annotations:  deleteAnnotations(),
 			Meta:         deleteMeta(),
-			InputSchema:  inputSchema,
-			OutputSchema: outputSchema,
+			InputSchema:  schemas.in,
+			OutputSchema: schemas.out,
 		}, func(ctx context.Context, _ *sdk.CallToolRequest, in deleteTorrentsInput) (*sdk.CallToolResult, deleteTorrentsOutput, error) {
 			proof, err := c.deletesAllowed(ctx)
 			if err != nil {
@@ -102,27 +135,26 @@ var deleteTorrentsTool = namedTool{
 				return nil, deleteTorrentsOutput{}, fmt.Errorf("the call names %d torrents, not the %d that it expects, so qui deleted nothing; "+
 					"tell the user that %d torrents match, and call again only with the count that the user agrees to", found.Len(), in.ExpectedCount, found.Len())
 			}
+			bulk, answer := in.bulkAction(found.Strings())
 			if found.Len() == 0 {
-				return nil, deleteTorrentsOutput{DeletedFiles: in.DeleteFiles}, nil
+				return nil, answer, nil
 			}
 			instance := strconv.Itoa(in.InstanceID)
-			action := "delete"
 			if in.DeleteFiles {
-				action = "deleteWithFiles"
-				if err := filesRefusal(ctx, c, instance, found.Strings()); err != nil {
+				if err := filesRefusal(ctx, c, instance, bulk.Hashes); err != nil {
 					return nil, deleteTorrentsOutput{}, err
 				}
 			}
-			body, err := json.Marshal(bulkDeleteBody{Action: action, Hashes: found.Strings()})
+			body, err := json.Marshal(bulk)
 			if err != nil {
 				return nil, deleteTorrentsOutput{}, err
 			}
 			if _, err := c.send(ctx, proof.named(c.tool, routeBulkAction), request{path: pathValues{"instanceID": instance}, body: body}); err != nil {
 				return nil, deleteTorrentsOutput{}, err
 			}
-			deleted := found.Len()
-			c.recordChange(change{tool: c.tool, operation: routeBulkAction, action: action, instance: instance, torrents: &deleted})
-			return nil, deleteTorrentsOutput{Deleted: deleted, DeletedFiles: in.DeleteFiles}, nil
+			counted := found.Len()
+			c.recordChange(change{tool: c.tool, operation: routeBulkAction, action: bulk.Action, instance: instance, torrents: &counted})
+			return nil, answer, nil
 		})
 	},
 }
@@ -147,6 +179,9 @@ func filesRefusal(ctx context.Context, c toolCaller, instance string, hashes []s
 	if len(shared.Matches) == 0 {
 		return nil
 	}
+	slices.SortStableFunc(shared.Matches, func(a, b sharingTorrent) int {
+		return cmp.Or(strings.Compare(a.Name, b.Name), infohash.CompareHidden(a.Hash, b.Hash))
+	})
 	named := make([]string, 0, min(len(shared.Matches), sharersNamedInARefusal))
 	for _, m := range shared.Matches[:cap(named)] {
 		named = append(named, fmt.Sprintf("%s (%s on instance %d, %s)", m.Name, m.Hash, m.InstanceID, m.InstanceName))

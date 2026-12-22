@@ -123,8 +123,46 @@ export function readCachedInstances(): InstanceResponse[] | undefined {
   return readSnapshot()?.instances?.data
 }
 
+function trimCachedInstance(instance: InstanceResponse): InstanceResponse {
+  return {
+    id: instance.id,
+    name: instance.name,
+    host: "",
+    username: "",
+    tlsSkipVerify: instance.tlsSkipVerify,
+    hasLocalFilesystemAccess: instance.hasLocalFilesystemAccess,
+    capabilities: instance.capabilities,
+    filesystemMode: instance.filesystemMode,
+    useHardlinks: instance.useHardlinks,
+    hardlinkBaseDir: "",
+    hardlinkDirPreset: instance.hardlinkDirPreset,
+    useReflinks: instance.useReflinks,
+    fallbackToRegularMode: instance.fallbackToRegularMode,
+    sortOrder: instance.sortOrder,
+    isActive: instance.isActive,
+    connected: instance.connected,
+    hasDecryptionError: instance.hasDecryptionError,
+    connectionStatus: instance.connectionStatus,
+    reannounceSettings: {
+      enabled: false,
+      initialWaitSeconds: 7,
+      reannounceIntervalSeconds: 7,
+      maxAgeSeconds: 600,
+      maxRetries: 50,
+      aggressive: false,
+      monitorAll: false,
+      excludeCategories: false,
+      categories: [],
+      excludeTags: false,
+      tags: [],
+      excludeTrackers: false,
+      trackers: [],
+    },
+  }
+}
+
 export function saveCachedInstances(instances: InstanceResponse[], generation?: number): void {
-  writeSnapshot({ instances: { savedAt: Date.now(), data: instances } }, generation)
+  writeSnapshot({ instances: { savedAt: Date.now(), data: instances.map(trimCachedInstance) } }, generation)
 }
 
 export function readCachedTransferHistoryStatus(): TransferHistoryInstance[] | undefined {

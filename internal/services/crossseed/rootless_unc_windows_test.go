@@ -39,7 +39,6 @@ func TestProcessCrossSeedCandidate_WindowsUNCSavePath(t *testing.T) {
 				Sync:      sync,
 				Instances: &rootlessSavePathInstanceStore{instances: map[int]*models.Instance{1: {ID: 1}}},
 			})
-			service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 			name := "Harbor.S01E01.1080p.WEB-DL-DETECT"
 			candidate := CrossSeedCandidate{
 				InstanceID:   1,
@@ -49,7 +48,7 @@ func TestProcessCrossSeedCandidate_WindowsUNCSavePath(t *testing.T) {
 					ContentPath: tc.contentPath,
 				}},
 			}
-			result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, "feedfacefeedfacefeedfacefeedfacefeedface"), infohash.Hash{}, name,
+			result := realInjection(service).singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, "feedfacefeedfacefeedfacefeedfacefeedface"), infohash.Hash{}, name,
 				&CrossSeedRequest{StartPaused: new(true)}, service.releaseCache.Parse(name), tc.files, nil, nil)
 			require.True(t, result.Success, "candidate must reach AddTorrent: %+v", result)
 			require.NotNil(t, sync.addedOptions)

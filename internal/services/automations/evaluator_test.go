@@ -719,7 +719,6 @@ func TestEvaluateCondition_GroupFields_UseConditionGroupID(t *testing.T) {
 		activeGroupIndex:    defaultIdx,
 		groupIndexCache:     map[int]map[string]*groupIndex{42: {"release_item": releaseIdx}},
 		CategoryIndex:       nil,
-		CategoryNames:       nil,
 		HardlinkScopeByHash: nil,
 	}
 
@@ -1201,30 +1200,33 @@ func TestEvaluateCondition_NestedGroups(t *testing.T) {
 }
 
 func TestEvaluateCondition_MaxDepth(t *testing.T) {
-	cond := &RuleCondition{
-		Operator: OperatorAnd,
-		Conditions: []*RuleCondition{
-			{Field: FieldCategory, Operator: OperatorEqual, Value: "movies"},
-		},
-	}
-
-	current := cond
-	for range 25 {
-		nested := &RuleCondition{
-			Operator: OperatorAnd,
-			Conditions: []*RuleCondition{
-				{Field: FieldRatio, Operator: OperatorGreaterThan, Value: "1.0"},
-			},
-		}
-		current.Conditions = append(current.Conditions, nested)
-		current = nested
-	}
-
 	torrent := qbt.Torrent{Category: "movies", Ratio: 2.0}
+	siblings := map[models.ConditionOperator]*RuleCondition{
+		OperatorAnd: {Field: FieldCategory, Operator: OperatorEqual, Value: "movies"},
+		OperatorOr:  {Field: FieldCategory, Operator: OperatorEqual, Value: "tv"},
+	}
+	tests := []struct {
+		name     string
+		operator models.ConditionOperator
+		levels   int
+		expected bool
+	}{
+		{"and within the limit", OperatorAnd, maxConditionDepth, true},
+		{"and past the limit", OperatorAnd, maxConditionDepth + 5, false},
+		{"or within the limit", OperatorOr, maxConditionDepth, true},
+		{"or past the limit", OperatorOr, maxConditionDepth + 5, false},
+	}
 
-	result := EvaluateConditionWithContext(cond, torrent, nil, 0)
-	if result {
-		t.Error("expected false due to max depth, got true")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cond := &RuleCondition{Field: FieldRatio, Operator: OperatorGreaterThan, Value: "1.0"}
+			for range tt.levels {
+				cond = &RuleCondition{Operator: tt.operator, Conditions: []*RuleCondition{siblings[tt.operator], cond}}
+			}
+			if got := EvaluateConditionWithContext(cond, torrent, nil, 0); got != tt.expected {
+				t.Errorf("expected %v, got %v", tt.expected, got)
+			}
+		})
 	}
 }
 
@@ -1492,11 +1494,7 @@ func TestEvaluateCondition_ExistsIn(t *testing.T) {
 		{Hash: "hash5", Name: "Uncategorized.File", Category: ""},
 	}
 
-	categoryIndex, categoryNames := BuildCategoryIndex(torrentRefs(torrents))
-	evalCtx := &EvalContext{
-		CategoryIndex: categoryIndex,
-		CategoryNames: categoryNames,
-	}
+	evalCtx := categoryEvalContext(t, torrents)
 
 	tests := []struct {
 		name     string
@@ -1627,11 +1625,7 @@ func TestEvaluateCondition_ContainsIn(t *testing.T) {
 		{Hash: "hash5", Name: "Another.Long.Enough.Name", Category: "movies"},
 	}
 
-	categoryIndex, categoryNames := BuildCategoryIndex(torrentRefs(torrents))
-	evalCtx := &EvalContext{
-		CategoryIndex: categoryIndex,
-		CategoryNames: categoryNames,
-	}
+	evalCtx := categoryEvalContext(t, torrents)
 
 	tests := []struct {
 		name     string
@@ -1810,11 +1804,7 @@ func TestEvaluateCondition_ContainsIn_Diacritics(t *testing.T) {
 			torrents := []qbt.Torrent{
 				{Hash: "hashCat", Name: tt.categoryName, Category: "imported"},
 			}
-			categoryIndex, categoryNames := BuildCategoryIndex(torrentRefs(torrents))
-			evalCtx := &EvalContext{
-				CategoryIndex: categoryIndex,
-				CategoryNames: categoryNames,
-			}
+			evalCtx := categoryEvalContext(t, torrents)
 
 			torrent := qbt.Torrent{Hash: "hashEval", Name: tt.evaluatedName, Category: "tv"}
 			result := EvaluateConditionWithContext(cond, torrent, evalCtx, 0)
@@ -1826,7 +1816,17 @@ func TestEvaluateCondition_ContainsIn_Diacritics(t *testing.T) {
 	}
 }
 
-func TestBuildCategoryIndex(t *testing.T) {
+func categoryEvalContext(t *testing.T, torrents []qbt.Torrent) *EvalContext {
+	t.Helper()
+	needs := RuleNeeds{CategoryExistsIn: true, CategoryContainsIn: true}
+	evalCtx, _, err := (&Service{}).buildEvalContext(t.Context(), 1, nil, torrentRefs(torrents), needs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return evalCtx
+}
+
+func TestBuildCategoryExistsIndex(t *testing.T) {
 	torrents := []qbt.Torrent{
 		{Hash: "hash1", Name: "Test.Torrent.A", Category: "movies"},
 		{Hash: "hash2", Name: "Test.Torrent.A", Category: "movies"},
@@ -1834,7 +1834,7 @@ func TestBuildCategoryIndex(t *testing.T) {
 		{Hash: "hash4", Name: "Uncategorized", Category: ""},
 	}
 
-	categoryIndex, categoryNames := BuildCategoryIndex(torrentRefs(torrents))
+	categoryIndex := buildCategoryExistsIndex(torrentRefs(torrents))
 
 	if categoryIndex == nil {
 		t.Fatal("CategoryIndex should not be nil")
@@ -1864,15 +1864,6 @@ func TestBuildCategoryIndex(t *testing.T) {
 	if len(emptyNames) != 1 {
 		t.Errorf("expected 1 name under empty category, got %d", len(emptyNames))
 	}
-
-	if categoryNames == nil {
-		t.Fatal("CategoryNames should not be nil")
-	}
-
-	moviesEntries := categoryNames["movies"]
-	if len(moviesEntries) != 3 {
-		t.Errorf("expected 3 entries in movies CategoryNames, got %d", len(moviesEntries))
-	}
 }
 
 func TestNormalizeName(t *testing.T) {
@@ -1897,6 +1888,12 @@ func TestNormalizeName(t *testing.T) {
 		{"GRO\u1e9eSTADT.2024", "grossstadt 2024"},
 		{"\U0001d400lpha.2024", "alpha 2024"},
 		{"Cafe\u0301.Noir.2021", "cafe noir 2021"},
+		{"Zebra.Alpha.2024", "zebra alpha 2024"},
+		{"\u00c6\u00f8\u00e5", "aeoa"},
+		{"Harbor\vWatch", "harbor\vwatch"},
+		{"Harbor\u1680Watch Night", "harbor\u1680watch night"},
+		{"\v.Harbor.Watch.\v", "harbor watch"},
+		{"\u1680\u00c6on.Flux\u1680", "aeon flux"},
 	}
 
 	for _, tt := range tests {
@@ -2609,6 +2606,19 @@ func TestEvaluateCondition_FreeSpaceWithProjectedFreedBytes(t *testing.T) {
 				t.Errorf("expected %v, got %v", tt.expected, result)
 			}
 		})
+	}
+}
+
+func TestTagConditionScansTagsWithoutAllocating(t *testing.T) {
+	cond := &RuleCondition{Field: FieldTags, Operator: OperatorEqual, Value: "keep"}
+	torrent := qbt.Torrent{Tags: "cross-seed, , racing,  KEEP , archived"}
+	ctx := &EvalContext{}
+	var matched bool
+	allocs := testing.AllocsPerRun(100, func() {
+		matched = EvaluateConditionWithContext(cond, torrent, ctx, 0)
+	})
+	if !matched || allocs != 0 {
+		t.Fatalf("expected a match without allocations, got match %t and %.0f allocations", matched, allocs)
 	}
 }
 
@@ -3759,10 +3769,15 @@ func TestEvaluateCondition_TrackerStatusAndMessage(t *testing.T) {
 func TestEvaluateCondition_SeasonPackStatus(t *testing.T) {
 	parser := releases.NewDefaultParser()
 	pack := "Show.Name.S01.1080p.WEB-DL.DDP5.1.H.264-GRP"
-	episode := qbt.Torrent{Hash: "ep", Name: "Show.Name.S01E03.1080p.WEB-DL.DDP5.1.H.264-GRP"}
-	movie := qbt.Torrent{Hash: "movie", Name: "Some.Movie.2021.1080p.BluRay.x264-GRP"}
-	sameCtx := &EvalContext{ReleaseParser: parser, SeasonPackSet: buildSeasonPackSet(parser, torrentRefs([]qbt.Torrent{{Name: pack}}))}
-	anyCtx := &EvalContext{ReleaseParser: parser, SeasonPackSet: map[string]struct{}{}, SeasonPackSetAnyInstance: buildSeasonPackSet(parser, torrentRefs([]qbt.Torrent{{Name: pack}}))}
+	episode := qbt.Torrent{Hash: sessionA, Name: "Show.Name.S01E03.1080p.WEB-DL.DDP5.1.H.264-GRP"}
+	movie := qbt.Torrent{Hash: sessionB, Name: "Some.Movie.2021.1080p.BluRay.x264-GRP"}
+	t.Cleanup(parser.Close)
+	svc := &Service{releaseParser: parser}
+	torrents := []*qbt.Torrent{&episode, &movie, {Hash: sessionC, Name: pack}}
+	same, _ := svc.buildSeasonPackStatuses(t.Context(), 1, torrents, RuleNeeds{SeasonPack: true})
+	withoutPack, _ := svc.buildSeasonPackStatuses(t.Context(), 1, torrents[:2], RuleNeeds{SeasonPack: true})
+	sameCtx := &EvalContext{seasonPacks: same}
+	anyCtx := &EvalContext{seasonPacks: withoutPack, seasonPacksAnyInstance: same}
 	unbuiltCtx := &EvalContext{ReleaseParser: parser}
 
 	tests := []struct {
@@ -3774,14 +3789,14 @@ func TestEvaluateCondition_SeasonPackStatus(t *testing.T) {
 	}{
 		{"same instance packed", &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "packed"}, episode, sameCtx, true},
 		{"same instance not unpacked", &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorNotEqual, Value: "unpacked"}, episode, sameCtx, true},
-		{"pack is pack", &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "pack"}, qbt.Torrent{Hash: "pack", Name: pack}, sameCtx, true},
+		{"pack is pack", &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "pack"}, qbt.Torrent{Hash: sessionC, Name: pack}, sameCtx, true},
 		{"movie has empty status", &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "unpacked"}, movie, sameCtx, false},
 		{"movie is not packed", &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorNotEqual, Value: "packed"}, movie, sameCtx, true},
 		{"any instance packed while same instance has no pack", &RuleCondition{Field: FieldSeasonPackStatusAnyInstance, Operator: OperatorEqual, Value: "packed"}, episode, anyCtx, true},
 		{"same instance unpacked while any instance has the pack", &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "unpacked"}, episode, anyCtx, true},
 		{"unbuilt set never matches", &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorNotEqual, Value: "packed"}, episode, unbuiltCtx, false},
 		{"unbuilt set never matches through NOT", &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "packed", Negate: true}, episode, unbuiltCtx, false},
-		{"unbuilt any-instance set never matches", &RuleCondition{Field: FieldSeasonPackStatusAnyInstance, Operator: OperatorEqual, Value: "pack"}, qbt.Torrent{Hash: "pack", Name: pack}, sameCtx, false},
+		{"unbuilt any-instance set never matches", &RuleCondition{Field: FieldSeasonPackStatusAnyInstance, Operator: OperatorEqual, Value: "pack"}, qbt.Torrent{Hash: sessionC, Name: pack}, sameCtx, false},
 		{"nil ctx never matches", &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "packed"}, episode, nil, false},
 	}
 	for _, tt := range tests {

@@ -506,7 +506,6 @@
         "willNotRunOnMore": "Won't run on {{instances}} +{{more}}",
         "willNotRunReason": "{{instance}}: {{reason}}",
         "runOn": "On:",
-        "enableEverywhere": "Confirming turns this rule on for every instance.",
         "dryRunTitle": "Dry run \"{{name}}\"?",
         "dryRunDescription": "qui runs the workflow one time on the instance you pick and only records what it would do. No torrent changes.",
         "dryRunConfirm": "Dry run",
@@ -517,6 +516,7 @@
         "runSummary": "Ran on {{ran}} of {{total}} instances.",
         "close": "Close",
         "runStatus": {
+          "excluded": "Excluded",
           "ran": "Ran",
           "busy": "Busy",
           "failed": "Failed",
@@ -534,10 +534,10 @@
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "Move \"{{name}}\" to Global?",
-          "description": "It leaves {{instance}} and runs on every instance. It starts turned off.",
           "confirm": "Move to Global",
           "failed": "The workflow could not move.",
           "doneTitle": "\"{{name}}\" is now a Global workflow",
+          "sourceOnly": "It starts turned off with only {{instance}} selected.",
           "turnedOff": "It is turned off. Turn it on in the Global row when you are ready.",
           "sameName": "Workflows with the same name on other instances:",
           "sameNameLine": "{{name}} on {{instance}}"
@@ -624,6 +624,8 @@
         "exportFailed_other": "{{count}} torrents failed to export",
         "transferredDryRun_one": "{{count}} torrent would be transferred",
         "transferredDryRun_other": "{{count}} torrents would be transferred",
+        "transferLinkedFiles_one": "{{count}} file is already on {{target}}. qui would link it, or copy it if the link fails.",
+        "transferLinkedFiles_other": "{{count}} files are already on {{target}}. qui would link them, or copy any whose link fails.",
         "deleteWaiting_one": "{{count}} torrent would wait to be deleted",
         "deleteWaiting_other": "{{count}} torrents would wait to be deleted",
         "torrents_one": "{{count}} torrent",
@@ -649,13 +651,26 @@
           "missingConditions": "Missing or invalid 'conditions' field"
         }
       },
+      "instanceImport": {
+        "title": "Match instances",
+        "map": "Destination for {{name}}",
+        "choose": "Choose instance",
+        "skip": "Skip affected workflows",
+        "confirm": "Confirm instance matches",
+        "globalOnly": "Choose Global for workflows with instance selections or conditions.",
+        "mappingFailed": "Could not apply instance matches to this workflow.",
+        "invalidReference": "Invalid instance reference",
+        "skipped": "Skipped by instance choice",
+        "unmapped": "Unconfirmed instance matches",
+        "edit": "Saving turns this workflow off."
+      },
       "workflowImport": {
         "title": "Import workflows",
         "description": "Imported workflows start turned off.",
         "chooseFiles": "Choose files",
         "noFiles": "No files chosen",
         "pasteLabel": "Paste JSON",
-        "placeholder": "Paste a workflow or a list of workflows",
+        "placeholder": "Paste one or more workflows",
         "pasted": "Pasted JSON",
         "targetLabel": "Import into",
         "targetPlaceholder": "Pick Global or an instance",
@@ -774,7 +789,8 @@
       "deleteMenu": "Delete…",
       "deletedToday": "Deleted today: {{count}}",
       "allInstancesOffDescription": "Every instance is turned off. Turn one on in Settings to run its workflows.",
-      "openInstanceSettings": "Open instance settings"
+      "openInstanceSettings": "Open instance settings",
+      "scheduledDelete": "Scheduled delete"
     },
     "runWorkflowNow": {
       "action": "Run now…",
@@ -830,6 +846,7 @@
       "loadMore": "Load more",
       "exportCSV": "Export CSV",
       "saveWithoutPreview": "Save without preview",
+      "enableWithoutPreview": "Enable without preview",
       "previewFailed": "Preview failed: {{error}}",
       "skipPreviewHint": "The rule still acts on every matching torrent on its next run. You can save without waiting for the preview.",
       "deletes": "Deletes",
@@ -1719,13 +1736,31 @@
       "trackersLoading": "Loading trackers… you can type a domain",
       "removeItem": "Remove {{name}}",
       "opensInNewTab": "(opens in a new tab)",
+      "instanceCondition": {
+        "field": "Instance",
+        "required": "Select at least one instance",
+        "suggestions": "Show suggestions",
+        "missing": "Missing instance in conditions or scoring — {{names}}",
+        "delete": "Every Delete branch must check a torrent field.",
+        "tagRemoval": "No branch matches on {{names}}, so Full sync can remove this workflow’s tags there."
+      },
       "global": {
         "addTitle": "Add Global Workflow",
         "editTitle": "Edit Global Workflow",
-        "pickerHint": "The workflow itself runs on every active instance where it can.",
+        "instances": "Instances",
+        "all": "All instances",
+        "only": "Only selected",
+        "except": "All except selected",
+        "onlyNames": "Only {{names}}",
+        "exceptNames": "All except {{names}}",
+        "none": "Only selected (none)",
+        "exceptNone": "All except selected (none)",
+        "missing": "{{name}} (missing)",
+        "preview": "Preview on",
+        "previewHint": "Instance for preview and dry run",
+        "noTarget": "Select an active instance to preview or enable this workflow.",
         "willNotRunTitle": "Where this workflow won't run",
-        "willNotRunLine": "{{instance}}: \"{{field}}\" needs {{requires}}.",
-        "previewOn": "Instance for preview, dry run and suggestions:"
+        "willNotRunLine": "{{instance}}: \"{{field}}\" needs {{requires}}."
       }
     },
     "sections": {

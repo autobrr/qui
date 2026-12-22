@@ -14,6 +14,7 @@ import (
 
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -919,31 +920,23 @@ func TestCrossSeedPartialPoolClaimHoldsInEachProcessZonePostgresIntegration(t *t
 func checkPartialPoolClaimHoldsInEachProcessZone(t *testing.T, openDB func(*testing.T) *database.DB) {
 	t.Helper()
 	const admissionHold = 2 * time.Second
-	for _, zone := range []string{"America/New_York", "Asia/Tokyo"} {
-		t.Run(zone, func(t *testing.T) {
-			loc, err := time.LoadLocation(zone)
-			require.NoError(t, err)
-			original := time.Local
-			time.Local = loc
-			t.Cleanup(func() { time.Local = original })
+	testutil.RunInEachProcessZone(t, []string{"America/New_York", "Asia/Tokyo"}, func(t *testing.T) {
+		store, _, firstID, secondID := newPartialPoolTestStoreWithDB(t, openDB(t))
+		ctx := t.Context()
+		_, member, err := store.RegisterPartialPoolMember(ctx, partialPoolRegistration(t, secondID, firstID, "member", "member", "", "source"))
+		require.NoError(t, err)
+		changed, err := store.TransitionPartialPoolMember(ctx, member.ID, member.CreatedAt, []string{models.CrossSeedPartialPoolMemberStatusVerifying}, models.CrossSeedPartialPoolMemberStatusWaiting, models.PartialPoolMemberMutation{})
+		require.NoError(t, err)
+		require.True(t, changed)
 
-			store, _, firstID, secondID := newPartialPoolTestStoreWithDB(t, openDB(t))
-			ctx := t.Context()
-			_, member, err := store.RegisterPartialPoolMember(ctx, partialPoolRegistration(t, secondID, firstID, "member", "member", "", "source"))
-			require.NoError(t, err)
-			changed, err := store.TransitionPartialPoolMember(ctx, member.ID, member.CreatedAt, []string{models.CrossSeedPartialPoolMemberStatusVerifying}, models.CrossSeedPartialPoolMemberStatusWaiting, models.PartialPoolMemberMutation{})
-			require.NoError(t, err)
-			require.True(t, changed)
+		now := member.CreatedAt.Local().Add(admissionHold / 2)
+		claimed, err := store.ClaimPartialPoolDownloader(ctx, member.ID, 0, member.CreatedAt, now, now.Add(-admissionHold))
+		require.NoError(t, err)
+		require.False(t, claimed, "a claim inside the admission hold fails")
 
-			now := member.CreatedAt.Local().Add(admissionHold / 2)
-			claimed, err := store.ClaimPartialPoolDownloader(ctx, member.ID, 0, member.CreatedAt, now, now.Add(-admissionHold))
-			require.NoError(t, err)
-			require.False(t, claimed, "a claim inside the admission hold fails")
-
-			now = member.CreatedAt.Local().Add(admissionHold + time.Second)
-			claimed, err = store.ClaimPartialPoolDownloader(ctx, member.ID, 0, member.CreatedAt, now, now.Add(-admissionHold))
-			require.NoError(t, err)
-			require.True(t, claimed, "a claim after the admission hold succeeds")
-		})
-	}
+		now = member.CreatedAt.Local().Add(admissionHold + time.Second)
+		claimed, err = store.ClaimPartialPoolDownloader(ctx, member.ID, 0, member.CreatedAt, now, now.Add(-admissionHold))
+		require.NoError(t, err)
+		require.True(t, claimed, "a claim after the admission hold succeeds")
+	})
 }

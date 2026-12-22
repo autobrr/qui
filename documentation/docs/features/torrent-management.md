@@ -2,7 +2,7 @@
 sidebar_position: 14
 title: Manage torrents in qui
 sidebar_label: Torrent Management
-description: Tags, categories, tracker URLs, leftover folders after deletes and moves, saved filter views, keyboard control, table columns, torrent creation, export, MediaInfo, and BDInfo reports.
+description: Delete later, tags, categories, tracker URLs, leftover folders after deletes and moves, saved filter views, keyboard control, table columns, torrent creation, export, MediaInfo, and BDInfo reports.
 ---
 
 # Torrent Management
@@ -13,7 +13,7 @@ qui provides tools to manage torrent lists: tags, categories, tracker URLs, save
 
 When a delete reaches 10 torrents or more, or when Ctrl/Cmd + A selected all torrents, the delete dialog names the first three torrents and gives the number of the others. The **Delete** button shows the count, for example **Delete 7500 torrents**. After Ctrl/Cmd + A, the dialog also tells you that select all is on, and how many of the selected torrents are not loaded in the table.
 
-qBittorrent removes a torrent's own folder when you delete it with its files, but not the folders above it, and a move leaves the old folder behind. On an instance with **Local file access**, and on a [remote instance](./ssh-access.md), qui removes these leftover folders after it deletes a torrent with its files, changes its location, changes its category, turns on Automatic Torrent Management, or changes a category's save path. This covers the qui UI, automations, and requests from Sonarr, Radarr, autobrr, and other clients that go through the [reverse proxy](./reverse-proxy.md), when the request is sent as a URL-encoded form. There is no setting.
+qBittorrent removes a torrent's own folder when you delete it with its files, but not the folders above it, and a move leaves the old folder behind. On an instance with **Local file access**, and on a [remote instance](./ssh-access.md), qui removes these leftover folders after it deletes a torrent with its files, changes its location, changes its category, turns on Automatic Torrent Management, or changes a category's save path. This covers the qui UI, automations, and requests from Sonarr, Radarr, autobrr, and other clients that go through the [reverse proxy](./reverse-proxy.md). There is no setting.
 
 qui removes a folder only when it is empty, or holds nothing but `Thumbs.db`, `desktop.ini`, `.directory`, `.DS_Store`, or files whose names end in `~`. It starts at the torrent's own folder and works up, one empty folder at a time. It stops at:
 
@@ -31,6 +31,55 @@ qui waits up to two minutes for qBittorrent to finish deleting or moving the fil
 Before it sends a delete or move, qui checks the content for at most 5 seconds for a request that comes through the reverse proxy, and for at most 30 seconds for one from the qui UI or an automation, even when a disk or network mount stops answering. Content it has not checked by then is left to orphan scan.
 
 qui does not clean up after a delete made in the qBittorrent WebUI, by qBittorrent's share limits, or by a client that talks to qBittorrent directly. Orphan scan's **Delete Abandoned Directories** covers those. On a remote instance where orphan scan cannot delete, a folder that this cleanup leaves stays in place. See [Remote instances](./orphan-scan.md#remote-instances).
+
+## Delete later
+
+Use **Delete later** to delete a torrent after it has seeded enough for its tracker, without coming back to it.
+
+1. Open the delete dialog of one or more torrents.
+2. Tick **Delete later**, under **Also delete files from disk**.
+3. Enter a seeding time in days, a ratio, or both. A seeding time can have decimals: `0.5` is half a day. With both, the first one reached wins.
+4. Click **Schedule delete**.
+
+The dialog starts with 7 days and ratio 1, and after that with the last values that you used, in every browser. **Also delete files from disk** is saved with the schedule. When you tick **Also delete these cross-seeded torrents**, those torrents get the same schedule, and each one is deleted when it reaches the terms by itself. When you tick **Block cross-seed infohashes**, qui adds the hash to the cross-seed [Blocklist](./cross-seed/overview.md#blocklist) when it deletes the torrent, not when you schedule it.
+
+When qui deletes a torrent:
+
+- qui waits until the torrent is complete. A download that reaches the ratio before it finishes stays.
+- qui checks schedules every 15 minutes, so a delete can come a little more than 15 minutes after the torrent reaches the terms.
+- qBittorrent counts seeding time only while the torrent seeds. A stopped torrent does not get closer to its seeding time.
+- A torrent with an infinite ratio never reaches a ratio. The dialog warns when you give only a ratio for such a torrent.
+- With **Also delete files from disk**, qui deletes the files as a delete by hand does. It does not check whether a cross-seed uses the same files when the delete is due.
+- A torrent that a Transfer or a Share holds stays, and qui tries again on its next check.
+- The delete shows in the Recent Activity of the instance as **Scheduled delete**, and in the `automations_actions_applied` [notification](./notifications.md).
+
+While a torrent waits:
+
+- A clock icon shows before its name in the table and in the compact rows, and after its name on the phone cards. Its tooltip gives the terms, whether the files go, and the seeding time left.
+- The **Scheduled delete** entry of the Status filter lists every torrent that waits. It hides with the other empty entries when no torrent waits.
+- qui adds no new cross-seeds for the torrent on that instance. A manual cross-seed against it fails with a reason, and an autobrr webhook check finds no match in it. The same torrent on another instance still gets cross-seeds.
+- Workflows act on it as on any other torrent. When a workflow and the schedule are both due in one run, the schedule deletes the torrent.
+
+The schedule ends when the torrent leaves qBittorrent, whoever deletes it. A torrent that you add again later starts with no schedule. Restarting qui or qBittorrent keeps each schedule.
+
+### Change or cancel a scheduled delete
+
+- **Delete dialog:** open it on a scheduled torrent. **Delete later** is ticked with the saved values. Change them and click **Update schedule**, or click **Cancel scheduled delete**. When you schedule torrents that already have a schedule, the dialog says that their schedule is replaced.
+- **Right-click menu:** click **Cancel scheduled delete**. With several torrents selected, it shows how many of them have a schedule.
+- **Phone:** tap **Cancel scheduled delete** beside **Delete** in the action sheet.
+- **Keyboard:** give **Cancel scheduled delete** a key in **Settings › Keyboard shortcuts**, then press it with the torrents selected.
+- **Undo:** the message after scheduling has an **Undo** button that puts each torrent back to the schedule, or to no schedule, that it had before. It shows only when you ticked the torrents. It does not show after Ctrl/Cmd + A, or when the schedule also covers cross-seeds that you did not tick.
+
+After a cancel, cross-seeds are allowed again at once.
+
+### API
+
+`POST /api/instances/{instanceID}/torrents/bulk-action` takes two actions, with the same selection as every bulk action:
+
+- `scheduleDelete`, with `seedingTimeSeconds`, `ratio`, or both, each greater than 0, and `deleteFiles` and `blockCrossSeeds`. Select all schedules the torrents that match at that moment.
+- `cancelScheduledDelete`.
+
+Both need the `Torrents: write` [Permission](../api/permissions.md). Each torrent row of the torrent list carries a `scheduled_delete` field while the torrent has a schedule, and the status `scheduled_delete` filters the list to those torrents. Over [MCP](./mcp.md), `delete_torrents` schedules a delete when you give it a seeding time or a ratio, only while **Allow deletes** is on, and `change_torrents` cancels one with `cancelScheduledDelete`.
 
 ## Tags and categories
 
@@ -125,10 +174,15 @@ A view stores the sidebar filter selection only. It does not include search text
 | Shift + click | Selects the range from the last selected row |
 | Ctrl/Cmd + A | Selects all torrents in the current view |
 | Arrow Up / Arrow Down | Moves the selection one row |
+| Shift + Arrow Up / Shift + Arrow Down | Extends or shrinks the selection one row at a time |
 | Enter | Opens the details panel for the focused row |
 | Escape | Closes the details panel and clears the selection. If no row is selected and the panel is closed, Escape clears the search text of the list. |
+| Delete / Backspace | Opens the delete dialog for the selected torrents |
+| F2 | Opens **Rename Torrent** when one torrent is selected. Unified has no Rename. |
 
-The arrow keys replace the selection with the focused row, the same as a plain click. When the details panel is open, it follows the arrow keys. If you type in an input field or open a dialog, hotkeys are inactive.
+Plain arrow keys replace the selection with the focused row, the same as a plain click. When the details panel is open, it follows the arrow keys. If you type in an input field or open a dialog, hotkeys are inactive.
+
+To change Delete, Backspace, or F2, or to give a key to another torrent action such as **Pause**, open **Settings › Keyboard shortcuts**. See [Keyboard shortcuts](./keyboard-shortcuts.md).
 
 On phones, swipe a card to the left to show two buttons for that torrent: **Pause** or **Resume**, and **Delete**. **Delete** opens the delete dialog. To hide the buttons, swipe the card to the right, or tap anywhere outside the buttons. A card does not swipe while torrents are selected.
 
@@ -140,7 +194,7 @@ Drag the edge of a column header to change the width of that column. The button 
 
 Stretch mode is the default. In stretch mode, the Name column takes the width that the other columns leave, so the table fills the window. You cannot resize the Name column in stretch mode. In scroll mode, you set the width of the Name column, and the table scrolls sideways when the columns do not fit. If the visible columns leave no room for the Name column, qui scrolls anyway and the button turns gray until you hide a column.
 
-qui keeps the column setup in the [Display profile](./dashboard.md#display-profiles) of the browser. The column setup is which columns show, their order, their widths, and the stretch or scroll mode. The profile chip in the status bar under the table shows the icon and the name of the profile. Click the chip to use a different profile, or to make a new profile from the current setup. From 768 to 1023 px, the chip shows only the icon. To see the name, put the pointer on the chip. Below 768 px, qui shows the mobile layout, which has no table and no chip.
+qui keeps the column setup in the [Display profile](./dashboard.md#display-profiles) of the browser. The column setup is which columns show, their order, their widths, and the stretch or scroll mode. The profile chip in the status bar under the table shows the icon and the name of the profile. Click the chip to use a different profile, or to make a new profile from the current setup. When the status bar is narrow, the chip shows only the icon; put the pointer on the chip to see the name. Below 768 px, qui shows the mobile layout, which has no table and no chip.
 
 The **Toggle columns** menu starts with a line that tells you where a change goes. Examples are **Columns in Laptop · every instance** and **Columns in Laptop · seedbox only**.
 

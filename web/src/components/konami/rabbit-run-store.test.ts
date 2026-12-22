@@ -8,7 +8,7 @@ import { HttpResponse, http } from "msw"
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
 import { server } from "@/test/msw/server"
-import { speedAt, type RabbitRun } from "./rabbit-run"
+import { RESTART_MS, speedAt, type RabbitRun } from "./rabbit-run"
 import { jumpRabbit, useBestScore, useRabbitRun } from "./rabbit-run-store"
 
 const FRAME_MS = 16
@@ -69,6 +69,7 @@ describe("useRabbitRun", () => {
     const { result } = renderHook(() => useRabbitRun())
     runFrame()
     expect(result.current.phase).toBe("ready")
+    expect(frames.size).toBe(0)
 
     act(() => jumpRabbit())
     runFrame()
@@ -78,6 +79,23 @@ describe("useRabbitRun", () => {
     expect(result.current.phase).toBe("running")
     expect(afterOne).toBeGreaterThan(0)
     expect(result.current.distance).toBeGreaterThan(afterOne)
+  })
+
+  it("freezes an airborne rabbit on blur and resumes the same jump on the next input", () => {
+    const { result } = renderHook(() => useRabbitRun())
+    act(() => jumpRabbit())
+    runFrame()
+    const jumping = result.current
+
+    act(() => { window.dispatchEvent(new Event("blur")) })
+    expect(frames.size).toBe(0)
+    runFrame(5000)
+    expect(result.current).toEqual({ ...jumping, phase: "paused" })
+
+    act(() => jumpRabbit())
+    expect(result.current).toEqual(jumping)
+    runFrame()
+    expect(result.current.distance).toBeGreaterThan(jumping.distance)
   })
 
   it("counts a long pause between two frames as one short frame", () => {
@@ -91,11 +109,28 @@ describe("useRabbitRun", () => {
 
   it("stops asking for frames when the last reader unmounts", () => {
     const { unmount } = renderHook(() => useRabbitRun())
+    act(() => jumpRabbit())
     expect(frames.size).toBe(1)
 
     unmount()
 
     expect(frames.size).toBe(0)
+  })
+
+  it("sleeps once retry is available and restarts with a single frame loop", () => {
+    const { result } = renderHook(() => useRabbitRun())
+    runIntoAnObstacle(result)
+    for (let elapsed = 0; elapsed < RESTART_MS; elapsed += FRAME_MS) runFrame()
+
+    expect(result.current.restMs).toBeGreaterThanOrEqual(RESTART_MS)
+    expect(frames.size).toBe(0)
+    act(() => {
+      jumpRabbit()
+      jumpRabbit()
+    })
+    expect(frames.size).toBe(1)
+    runFrame()
+    expect(result.current.distance).toBeGreaterThan(0)
   })
 
   it("puts the rabbit back at the start and keeps the best score when the last reader unmounts", () => {

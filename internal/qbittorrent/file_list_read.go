@@ -3,12 +3,26 @@
 
 package qbittorrent
 
-import "time"
+import (
+	"time"
+
+	qbt "github.com/autobrr/go-qbittorrent"
+)
+
+func FileNames(files qbt.TorrentFiles) []string {
+	names := make([]string, len(files))
+	for i := range files {
+		names[i] = files[i].Name
+	}
+	return names
+}
 
 type FileListRead struct {
 	Freshness  FileListFreshness
 	FetchLimit int
 	AfterAdd   bool
+	Failures   bool
+	OnStale    func(instanceID int, hash string)
 }
 
 type FileListFreshness struct {

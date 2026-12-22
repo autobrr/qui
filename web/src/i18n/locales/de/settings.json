@@ -15,6 +15,7 @@
     "notifications": "Benachrichtigungen",
     "dateTime": "Zeit & Sprache",
     "displayProfiles": "Anzeigeprofile",
+    "keyboardShortcuts": "Tastenkürzel",
     "statistics": "Statistik",
     "trackers": "Tracker-Anpassungen",
     "premiumThemes": "Designs",
@@ -35,6 +36,7 @@
       "application": "Version, Updates und Serverdetails",
       "dateTime": "Zeitzone, Datumsformat und Sprache",
       "displayProfiles": "Gespeicherte Ansichten der Torrent-Liste",
+      "keyboardShortcuts": "Tasten für Seiten und Instanzen festlegen",
       "statistics": "Was qui aufzeichnet und wie lange es das behält",
       "trackers": "Tracker umbenennen und ihre Domains zusammenführen",
       "premiumThemes": "Themes, das Theme-Menü und deine Lizenz",
@@ -1483,6 +1485,89 @@
     },
     "toasts": {
       "saveFailed": "Die MCP-Einstellungen konnten nicht gespeichert werden"
+    }
+  },
+  "shortcuts": {
+    "groupDescriptions": {
+      "navigation": "Öffnet eine Seite von überall.",
+      "instances": "Öffnet eine Instanz in der Reihenfolge der Seitenleiste.",
+      "torrentActions": "Wirkt auf die markierten Torrents einer Torrent-Liste.",
+      "fixedKeys": "Eingebaut. Diese Tasten können nicht geändert werden."
+    },
+    "groups": {
+      "navigation": "Navigation",
+      "instances": "Instanzen",
+      "torrentActions": "Torrent-Aktionen",
+      "fixedKeys": "Feste Tasten"
+    },
+    "subgroups": {
+      "state": "Status",
+      "queue": "Warteschlange",
+      "organize": "Organisieren",
+      "limitsAndModes": "Limits und Modi",
+      "copyAndShare": "Kopieren und teilen"
+    },
+    "fixedKeys": {
+      "openPalette": "Befehlspalette öffnen",
+      "focusSearch": "Suchfeld fokussieren",
+      "selectAll": "Alle auswählen",
+      "moveRow": "Eine Zeile bewegen",
+      "extendSelection": "Auswahl erweitern",
+      "openDetails": "Details öffnen",
+      "escape": "Details schließen, Auswahl aufheben oder Suche leeren",
+      "scrollList": "Liste scrollen"
+    },
+    "addFor": "Tastenkürzel für {{command}} hinzufügen",
+    "changeKey": "{{key}} für {{command}} ändern",
+    "removeKey": "{{key}} entfernen",
+    "recorderLabel": "Tastenkürzel für {{command}} aufzeichnen",
+    "pressAKey": "Taste drücken…",
+    "browserReservedHint": "Tasten, die der Browser oder das System behält, etwa {{key}}, kommen hier nicht an.",
+    "errors": {
+      "fixedKey": "{{key}} ist eine feste Taste: {{action}}",
+      "ime": "Schalte die Eingabemethode aus, um eine Taste aufzuzeichnen",
+      "dead": "Tottasten verbinden sich mit der nächsten Taste und können kein Teil eines Tastenkürzels sein",
+      "altgr": "AltGr schreibt Zeichen und kann daher kein Teil eines Tastenkürzels sein"
+    },
+    "inactiveReason": "Inaktiv — {{command}} verwendet {{key}}",
+    "status": {
+      "started": "Aufzeichnung für {{command}}. Drücke eine Taste oder Esc zum Abbrechen.",
+      "recorded": "{{key}} für {{command}} aufgezeichnet.",
+      "cancelled": "Aufzeichnung abgebrochen.",
+      "removed": "{{key}} von {{command}} entfernt.",
+      "moved": "{{key}} zu {{command}} verschoben.",
+      "reset": "{{command}} hat wieder seine Standardtasten.",
+      "resetAll": "Alle Tastenkürzel haben wieder ihre Standardtasten."
+    },
+    "description": "Öffne eine Gruppe und wähle eine Taste zum Ändern oder + zum Hinzufügen.",
+    "places": {
+      "everywhere": "Überall",
+      "torrentList": "Torrent-Liste"
+    },
+    "openNamedInstance": "{{name}} öffnen",
+    "instanceSlot": "Instanz {{number}}",
+    "noInstance": "Keine Instanz",
+    "noActiveInstances": "Keine aktiven Instanzen.",
+    "keyCount_one": "{{count}} Taste",
+    "keyCount_other": "{{count}} Tasten",
+    "changedMark": "{{command}} weicht von der Vorgabe ab",
+    "resetToDefault": "Auf Vorgabe zurücksetzen",
+    "moveItHere": "Hierher verschieben",
+    "move": {
+      "title": "Hierher verschieben?",
+      "description": "{{key}} führt {{holder}} aus. Zu {{command}} verschieben?"
+    },
+    "resetAll": {
+      "action": "Alle zurücksetzen",
+      "title": "Alle Tastenkürzel zurücksetzen?",
+      "description_one": "{{count}} geänderter Befehl erhält wieder seine Standardtasten.",
+      "description_other": "{{count}} geänderte Befehle erhalten wieder ihre Standardtasten."
+    },
+    "search": {
+      "label": "Nach Befehl, Gruppe oder Taste suchen",
+      "placeholder": "Tastenkürzel durchsuchen...",
+      "noMatch": "Kein Befehl und keine Taste passt zu „{{query}}“.",
+      "matchCount": "{{shown}} von {{total}}"
     }
   }
 }

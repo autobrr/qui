@@ -74,7 +74,19 @@
     "reportProblem": "回報問題",
     "reportThis": "回報此問題",
     "subtitle": "你的回報會傳送給 qui 維護者。",
+    "whatHappened": "發生了什麼？",
+    "systemBrowser": "系統與瀏覽器",
+    "selected": "已選 {{selected}} / {{total}}",
+    "preview": "預覽",
+    "previewTitle": "回報預覽",
+    "previewNote": "僅包含所選詳細資料",
+    "overlap": "日誌可能包含你排除區塊的資訊。",
+    "nothingSent": "在你傳送回報之前，不會有任何內容離開 qui。",
+    "lines_other": "{{count}} 行",
+    "entries_other": "{{count}} 筆記錄",
     "textLabel": "你的回報",
+    "browserError": "瀏覽器錯誤",
+    "recentErrors": "最近的瀏覽器警告和錯誤",
     "image": {
       "hint": "貼上、拖放或選擇一張 PNG、JPEG 或 WebP 圖片。",
       "pick": "選擇圖片",
@@ -92,7 +104,6 @@
     },
     "subject": {
       "notice": "系統通知",
-      "noticeNote": "即上方的通知。如要回報其他問題，請將其排除。",
       "search": "{{name}} 的輔種搜尋",
       "searchSummary": "結果：{{results}}，符合：{{matches}}",
       "lookupSummary": "RED/OPS 查詢：{{lookups}}"
@@ -106,12 +117,9 @@
       "notice": "發生這件事時你正在做什麼？",
       "search": "你預期符合哪一筆結果，以及在哪個索引器上？"
     },
-    "sentWithIt": "隨回報附帶的資訊",
-    "summary_other": "qui {{version}} 和 {{count}} 個實例",
     "details": "詳細資料",
     "view": "檢視",
     "whatGetsSent": "將傳送的內容",
-    "whatGetsSentNote": "由 qui 自動填寫。在你傳送回報之前，不會有任何內容離開 qui。",
     "factsFailed": "無法載入回報詳細資料：{{message}}",
     "facts": {
       "version": "版本",
@@ -130,8 +138,6 @@
         "disabled": "已停用"
       },
       "torrentCount_other": "{{count}} 個種子",
-      "notices": "系統通知",
-      "openCount_other": "{{count}} 則未關閉",
       "matchPolicy": "比對規則",
       "sizeTolerance": "大小容差 {{percent}}%",
       "searchScope": "搜尋範圍",
@@ -158,7 +164,7 @@
       "none": "無"
     },
     "logs": {
-      "title": "日誌",
+      "title": "伺服器日誌",
       "scopeLabel": "要包含的日誌行",
       "scopes": {
         "warnings": "警告和錯誤",
@@ -167,8 +173,7 @@
       },
       "notes": {
         "warnings_other": "最近 {{count}} 則警告和錯誤。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
-        "all_other": "日誌級別 {{level}} 下最近的 {{count}} 行。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
-        "none": "回報中不包含日誌行。"
+        "all_other": "日誌級別 {{level}} 下最近的 {{count}} 行。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。"
       },
       "empty": "沒有日誌行。",
       "debugMissing": "目前日誌級別為 {{level}}，因此 qui 不會記錄除錯日誌。如需包含，請在 設定 > 日誌 中將日誌級別設為 DEBUG，重現問題後再重新回報。",
@@ -219,6 +224,7 @@
       "unavailable": "brrbin 現在無法接收回報。請稍後再試。",
       "secretFound": "qui 沒有傳送此回報，因為移除金鑰後其中仍有機密資訊。這是 qui 的錯誤。",
       "reportsOff": "問題回報已關閉。請在<settings>設定 → 應用</settings>中開啟。",
+      "openFailed": "無法開啟問題回報。請重新載入頁面後再試一次。",
       "sendFailed": "無法傳送回報：{{message}}"
     },
     "sentReports": {
@@ -303,6 +309,7 @@
     "searchTorrentsFor": "搜尋種子「{{query}}」",
     "torrentMatches_other": "{{count}} 個種子符合",
     "noTorrentMatches": "沒有符合的種子",
+    "torrentCount_other": "{{count}} 個種子",
     "searching": "正在搜尋...",
     "searchFailed": "種子搜尋失敗",
     "listFiltersApply": "已套用清單篩選器",
@@ -670,7 +677,6 @@
   },
   "support": {
     "title": "支援 qui",
-    "description": "支援 qui 的方式及其價格。",
     "heading": "協助 qui 持續維護",
     "intro": "qui 是免費的，無論您是否付費，功能都完全相同。支援款項用於支付投入 qui 的時間與工具。",
     "licensed": "感謝您購買主題授權。",
@@ -768,6 +774,8 @@
   "konami": {
     "title": "兔子快跑",
     "hint": "按空白鍵或輕觸螢幕即可跳躍。",
+    "sound": "音效",
+    "shield": "收集三根胡蘿蔔即可獲得護盾。",
     "score": "得分：{{score}}",
     "best": "最高分：{{score}}",
     "gameOver": "遊戲結束"
@@ -819,6 +827,82 @@
       "clear": "清除",
       "empty": "還沒有訊息。本次工作階段的結果會顯示在這裡。",
       "now": "現在"
+    }
+  },
+  "shortcuts": {
+    "commands": {
+      "openDashboard": "開啟儀表板",
+      "openStatistics": "開啟統計",
+      "openSearch": "開啟搜尋",
+      "openCrossSeed": "開啟輔種",
+      "openAutomations": "開啟自動化",
+      "openTransfers": "開啟傳輸",
+      "openBackups": "開啟備份",
+      "openRss": "開啟 RSS",
+      "openSettings": "開啟設定",
+      "openLogs": "開啟日誌",
+      "openInstance1": "開啟實例 1",
+      "openInstance2": "開啟實例 2",
+      "openInstance3": "開啟實例 3",
+      "openInstance4": "開啟實例 4",
+      "openInstance5": "開啟實例 5",
+      "openInstance6": "開啟實例 6",
+      "openInstance7": "開啟實例 7",
+      "openInstance8": "開啟實例 8",
+      "openInstance9": "開啟實例 9",
+      "openUnified": "開啟統一檢視",
+      "resume": "繼續",
+      "pause": "暫停",
+      "forceStartOn": "強制開始",
+      "forceStartOff": "停用強制開始",
+      "recheck": "強制重新檢查",
+      "reannounce": "重新通報",
+      "cancelScheduledDelete": "取消排程刪除",
+      "delete": "刪除",
+      "topPriority": "最高優先順序",
+      "increasePriority": "提高優先順序",
+      "decreasePriority": "降低優先順序",
+      "bottomPriority": "最低優先順序",
+      "setTags": "設定標籤",
+      "setCategory": "設定分類",
+      "setLocation": "設定位置",
+      "rename": "重新命名種子",
+      "setComment": "設定備註",
+      "setShareLimits": "設定分享限制",
+      "setSpeedLimits": "設定速度限制",
+      "sequentialDownloadOn": "啟用按順序下載",
+      "sequentialDownloadOff": "停用按順序下載",
+      "autoTmmOn": "啟用自動種子管理",
+      "autoTmmOff": "停用自動種子管理",
+      "export": "匯出種子",
+      "transfer": "傳輸到實例",
+      "share": "與他人分享"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "meta": "Meta",
+      "enter": "Enter",
+      "backspace": "Backspace",
+      "escape": "Esc",
+      "delete": "Delete",
+      "insert": "Insert",
+      "space": "空白鍵",
+      "tab": "Tab",
+      "arrowUp": "向上鍵",
+      "arrowDown": "向下鍵",
+      "arrowLeft": "向左鍵",
+      "arrowRight": "向右鍵",
+      "home": "Home",
+      "end": "End",
+      "pageUp": "Page Up",
+      "pageDown": "Page Down",
+      "clear": "清除",
+      "contextMenu": "選單鍵",
+      "help": "說明",
+      "pause": "Pause",
+      "printScreen": "Print Screen"
     }
   }
 }

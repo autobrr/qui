@@ -75,6 +75,10 @@ function runningActionConditions(rule: AutomationRule): (RuleCondition | null)[]
   })
 }
 
+export function hasRunningActionCondition(rule: AutomationRule): boolean {
+  return runningActionConditions(rule).some(condition => condition != null)
+}
+
 export function firstActionCondition(rule: AutomationRule): RuleCondition | null {
   const running = runningActionConditions(rule)
   const conditions = running.length > 0 ? running : switchedOffActionConditions(rule)
@@ -92,6 +96,7 @@ export function hasMixedActionConditions(rule: AutomationRule): boolean {
 }
 
 export interface WorkflowExport {
+  instanceSelection?: AutomationRule["instanceSelection"]
   name: string
   trackerPattern: string
   conditions: ActionConditions
@@ -119,6 +124,8 @@ export function toExportFormat(workflow: AutomationRule): WorkflowExport {
     conditions: workflow.conditions,
     sortingConfig: workflow.sortingConfig,
   }
+
+  if (workflow.instanceSelection) exported.instanceSelection = workflow.instanceSelection
 
   if (workflow.freeSpaceSource) {
     exported.freeSpaceSource = workflow.freeSpaceSource
@@ -209,6 +216,7 @@ export function toRuleInput(rule: AutomationRule): AutomationInput {
 export function toDryRunInput(rule: AutomationRule): AutomationInput {
   return {
     name: rule.name,
+    instanceSelection: rule.instanceSelection,
     trackerPattern: rule.trackerPattern,
     conditions: rule.conditions,
     freeSpaceSource: rule.freeSpaceSource,

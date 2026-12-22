@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -63,6 +64,20 @@ func measureFlags(name string, limit time.Duration) (*flag.FlagSet, *options) {
 	return flags, o
 }
 
+func (o *options) addRuns(value string) error {
+	key, count, _ := strings.Cut(value, "=")
+	one, ok := parseBench(key)
+	n, err := strconv.Atoi(count)
+	if !ok || err != nil || n < 10 {
+		return fmt.Errorf("%q is not <package folder>.Benchmark<name>=<count of 10 or more>", value)
+	}
+	if o.runs == nil {
+		o.runs = map[bench]int{}
+	}
+	o.runs[one] = n
+	return nil
+}
+
 func (o *options) prepare() error {
 	if o.rounds < 10 {
 		return errors.New("-count must be 10 or more")
@@ -78,6 +93,7 @@ func (o *options) prepare() error {
 func compareCommand(ctx context.Context, r repo, args []string) error {
 	flags, o := measureFlags("compare", 15*time.Minute)
 	baseRef := flags.String("base", "origin/HEAD", "the branch that the change goes to")
+	flags.Func("runs", "runs of one benchmark on each side, as <package folder>.Benchmark<name>=<count>, for a benchmark that needs more than -count", o.addRuns)
 	if err := flags.Parse(args); err != nil {
 		return err
 	}

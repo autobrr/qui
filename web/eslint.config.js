@@ -10,22 +10,12 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 import { bottomBarAllowlist, bottomBarSelectors } from './scripts/bottom-bar-guard.mjs'
-import { buttonIconSize } from './scripts/button-icon-size-rule.mjs'
 import { clientSettingGuard } from './scripts/client-settings-guard.mjs'
 import { listFilterExemptions, listFilterSelectors } from './scripts/list-filter-guard.mjs'
-import { disableReason } from './scripts/disable-reason-rule.mjs'
-import { effectHookShape } from './scripts/effect-hook-shape-rule.mjs'
-import { entryFiles } from './scripts/entry-files-rule.mjs'
-import { incognitoScreen } from './scripts/incognito-screen-rule.mjs'
-import { layerOrder } from './scripts/layer-order-rule.mjs'
-import { noComments } from './scripts/no-comments-rule.mjs'
-import { noDirectEffect } from './scripts/no-direct-effect-rule.mjs'
-import { noNativeTitle } from './scripts/no-native-title-rule.mjs'
-import { noPartialMediaQueryMock } from './scripts/no-partial-media-query-mock-rule.mjs'
-import { noRawTable } from './scripts/no-raw-table-rule.mjs'
-import { headerBrandGuardedFiles, headerBrandImportPattern, pageHeaderInternalImportPattern, pageHeaderOwnerFiles, pageShellSelectors } from './scripts/page-shell-guard.mjs'
 import { bottomSheetSelector, modalImportPatterns, withModalGuard } from './scripts/modal-guard.mjs'
-import { themeLook } from './scripts/theme-look-rule.mjs'
+import { headerBrandGuardedFiles, headerBrandImportPattern, pageHeaderInternalImportPattern, pageHeaderOwnerFiles, pageShellSelectors } from './scripts/page-shell-guard.mjs'
+import { quiPlugin } from './scripts/qui-plugin.mjs'
+import { gazelleSiteSelectors, sitePickOwnerFiles, sitePickRestrictions } from './scripts/site-pick-guard.mjs'
 
 const copyGroupImportPattern = {
   regex: '(^|/)copy-groups$',
@@ -110,17 +100,6 @@ const tabTitleRestriction = {
 
 const tabTitleModuleFiles = ['src/hooks/useTabTitle.ts', 'src/hooks/useTabTitle.test.tsx']
 
-const gazelleSiteMessage = 'The backend owns the RED/OPS site table. Read the sites from useSitePickSources in @/lib/site-pick or the gazellePlan of a search.'
-const sitePickMessage = 'The Site pick module in @/lib/site-pick owns which sites a search can ask (ADR 0098). Read the Torznab indexers and the RED/OPS sites with useSitePickOptions or useSitePickSources from "@/lib/site-pick", and turn a picked value into a request with sitePickChange or sitePickFromIds.'
-const sitePickRestrictions = ['listTorznabIndexers', 'getCrossSeedGazelleSites'].map(property => ({ object: 'api', property, message: sitePickMessage }))
-const sitePickOwnerFiles = ['src/lib/site-pick.ts', 'src/components/indexers/**', 'src/pages/Search.tsx', '**/*.test.{ts,tsx}', '**/__tests__/**']
-const gazelleSiteDomains = '/orpheus\\.network|opsfet\\.ch|flacsfor\\.me|redacted\\.sh/i'
-const gazelleSiteSelectors = [
-  { selector: 'Literal[regex.pattern=/orpheus|opsfet|flacsfor|redacted/i]', message: gazelleSiteMessage },
-  { selector: `Literal[value=${gazelleSiteDomains}]`, message: gazelleSiteMessage },
-  { selector: `TemplateElement[value.raw=${gazelleSiteDomains}]`, message: gazelleSiteMessage },
-]
-
 const settingsKitMessage = 'Settings builds on the kit in @/components/kit: Section for a card, Editor for a form in a dialog or a sheet, ConfirmDialog for a question before a step. Read src/components/kit/AGENTS.md.'
 
 const settingsKitImportPatterns = [{
@@ -139,11 +118,8 @@ const settingsFiles = [
 ]
 
 const settingsKitAllowlist = [
-  'src/components/settings/ApiKeysManager.tsx',
-  'src/components/settings/{RestartButton,InstallUpdateButton,RestartOverlay}.tsx',
-  'src/components/display-profiles/NewDisplayProfileDialog.tsx',
+  'src/components/settings/RestartOverlay.tsx',
   'src/components/themes/CustomThemeEditor.tsx',
-  'src/components/themes/ThemeMenuDialog.tsx',
 ]
 
 const rawTextFieldSelectors = [{
@@ -180,14 +156,25 @@ const pageSelectors = [
 const layers = ['types', 'utils', 'config', 'i18n', 'lib', 'contexts', 'hooks', 'components', 'layouts', 'pages', 'routes']
 
 const effectHooks = {
+  'src/hooks/useActivityListener.ts': 'Passes each activity event of the sync stream to a listener while the component is mounted.',
+  'src/hooks/useCloseOnBack.ts': 'Routes browser close requests to the top open panel.',
+  'src/hooks/useCommandOwner.ts': 'Registers a Command owner with the shortcut listener while the owner is mounted.',
+  'src/hooks/useCrossSeedFilter.ts': 'Discards a pending cross-seed filter when the user leaves the instance.',
   'src/hooks/useDebounce.ts': 'Gives a value after it has stayed the same for a delay.',
   'src/hooks/useDelayedVisibility.ts': 'Says when the tab has been hidden for a delay.',
   'src/hooks/useInstanceLayout.ts': 'Tells the app shell which instance the open page shows.',
   'src/hooks/useLastDayPeriod.ts': 'Gives the last 24 hours, and moves them on after each history write while the tab is visible.',
   'src/hooks/useNow.ts': 'Gives the time, and renders again each minute.',
   'src/hooks/usePageTitle.ts': 'Passes the title detail and the speeds of the open page to the tab title.',
+  'src/hooks/useShortcutListener.ts': 'Attaches the window keydown listener for keyboard shortcuts while the app shell is mounted.',
   'src/hooks/useTabTitle.ts': 'Writes the browser tab title.',
+  'src/components/support/useFirstDueTime.ts': 'Stores the first due time of the support reminder once the client settings have loaded and the setup time of the server is known.',
+  'src/components/torrents/useSelectAllHotkey.ts': 'Selects all torrents on Ctrl+A, or Cmd+A on a Mac, while the torrent table is mounted and the hotkey is on.',
+  'src/components/torrents/useTorrentEntryCommands.ts': 'Cancels the lookup of a selected torrent when the list or selection changes.',
   'src/hooks/useToastCenter.ts': 'Runs the clock of each toast on screen, and forgets the toasts when Incognito mode turns on.',
+  'src/hooks/useBrowserErrors.ts': 'Collects browser errors for Problem reports outside Incognito mode and clears them on cleanup.',
+  'src/hooks/useWorkflowPreview.ts': 'Cancels the pending preview when the user leaves the workflow editor or overview.',
+  'src/components/themes/useCheckoutReturn.ts': 'Answers the return from the checkout page once: shows the result, opens the Add license dialog after a payment, and clears the checkout from the address.',
 }
 
 export default withModalGuard(tseslint.config([
@@ -247,7 +234,7 @@ export default withModalGuard(tseslint.config([
     },
   },
   {
-    files: [...bulkActionModuleFiles, 'src/components/torrents/{TorrentDialogs,TorrentDialogs.panel,DeleteTorrentDialog}.test.tsx'],
+    files: [...bulkActionModuleFiles, 'src/components/torrents/{TorrentDialogs,TorrentDialogs.panel,TorrentDialogs.lookup,DeleteTorrentDialog}.test.tsx'],
     rules: {
       'no-restricted-imports': ['error', { patterns: without(allImportPatterns, [bulkActionDialogImportPattern]) }],
     },
@@ -382,7 +369,7 @@ export default withModalGuard(tseslint.config([
     },
   },
   {
-    plugins: { qui: { rules: { 'button-icon-size': buttonIconSize, 'disable-reason': disableReason, 'effect-hook-shape': effectHookShape, 'entry-files': entryFiles, 'incognito-screen': incognitoScreen, 'layer-order': layerOrder, 'no-comments': noComments, 'no-direct-effect': noDirectEffect, 'no-native-title': noNativeTitle, 'no-partial-media-query-mock': noPartialMediaQueryMock, 'no-raw-table': noRawTable, 'theme-look': themeLook } } },
+    plugins: { qui: quiPlugin },
     rules: {
       'qui/disable-reason': 'error',
       'qui/no-comments': 'error',
@@ -403,6 +390,12 @@ export default withModalGuard(tseslint.config([
     },
   },
   {
+    files: ['**/*.test.{ts,tsx}', '**/__tests__/**/*.{ts,tsx}', 'src/test/**/*.{ts,tsx}'],
+    rules: {
+      'qui/fixture-hash': 'error',
+    },
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**', 'src/test/**', 'src/utils/themeLook.ts'],
     rules: {
@@ -413,6 +406,19 @@ export default withModalGuard(tseslint.config([
     files: ['src/**/*.generated.ts'],
     rules: {
       'qui/no-comments': 'off',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx,js,jsx}'],
+    ignores: ['**/*.test.{ts,tsx,js,jsx}', '**/__tests__/**', 'src/test/**', 'src/lib/shortcuts/listener.ts'],
+    rules: {
+      'qui/no-key-listener': 'error',
+    },
+  },
+  {
+    files: ['src/components/torrents/{TorrentContextMenu,QueueSubmenu,TorrentManagementBar}.tsx'],
+    rules: {
+      'qui/no-action-handler': 'error',
     },
   },
   {
@@ -470,7 +476,7 @@ export default withModalGuard(tseslint.config([
         }],
       }],
       'shadcn/no-raw-colors': 'error',
-      'shadcn/no-unknown-classes': ['error', { allow: ['ss-*', 'fi', 'animated-logo-element', 'toaster'] }],
+      'shadcn/no-unknown-classes': ['error', { allow: ['ss-*', 'fi', 'toaster'] }],
       'shadcn/require-static-classes': 'error',
     },
   },
@@ -495,7 +501,7 @@ export default withModalGuard(tseslint.config([
     },
   },
   {
-    files: ['src/components/ui/{Logo,AnimatedLogo}.tsx'],
+    files: ['src/components/ui/Logo.tsx'],
     rules: {
       'shadcn/no-raw-colors': 'off',
     },

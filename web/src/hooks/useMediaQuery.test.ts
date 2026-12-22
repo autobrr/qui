@@ -98,15 +98,18 @@ describe("width queries", () => {
 
 describe("useIsMobile", () => {
   it.each([390, 767, 767.27, 767.5, 767.99, 768, 1440])("at %s px wide, is true exactly when Tailwind md: classes are off", (width) => {
+    const addEventListener = vi.fn()
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: matches({ width, height: 900, coarse: false }, query),
       media: query,
-      addEventListener: () => {},
+      addEventListener,
       removeEventListener: () => {},
     }))
 
-    const { result } = renderHook(() => useIsMobile())
+    const { result, rerender } = renderHook(() => useIsMobile())
+    rerender()
 
     expect(result.current).toBe(!breakpointOn(width, "md"))
+    expect(addEventListener).toHaveBeenCalledTimes(1)
   })
 })

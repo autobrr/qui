@@ -96,6 +96,7 @@ type searchRunState struct {
 	staleWork            map[string]candidateStaleWork
 	duplicateHashes      map[string][]string
 	duplicateSourceSites map[string][]string
+	historySnapshot      *searchHistorySnapshot
 
 	currentCandidate *SearchCandidateStatus
 	recentResults    []models.CrossSeedSearchResult
@@ -257,7 +258,7 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 
 	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: opts.InstanceID})
 
-	go s.searchRunLoop(withRouteRun(runCtx), state)
+	go s.searchRunLoop(withRecheckReporting(withRouteRun(runCtx)), state)
 
 	return storedRun, nil
 }
@@ -328,8 +329,7 @@ func cloneSearchRun(run *models.CrossSeedSearchRun) *models.CrossSeedSearchRun {
 
 type LibraryRun struct {
 	*models.CrossSeedSearchRun
-	Counts       runhistory.ClassCounts  `json:"counts"`
-	ReasonCounts runhistory.ReasonCounts `json:"reasonCounts"`
+	runhistory.RunCounts
 }
 
 type LibraryRunSummary struct {
@@ -360,24 +360,34 @@ func (s *Service) ListSearchRuns(ctx context.Context, instanceID int, filter mod
 	if list.Summary.Added7Days, list.Summary.Failed7Days, err = s.automationStore.SearchRunTotalsSince(ctx, instanceID, time.Now().Add(-runhistory.KeepFor)); err != nil {
 		return nil, fmt.Errorf("sum library runs: %w", err)
 	}
-	latest, err := s.automationStore.ListSearchRuns(ctx, instanceID, models.CrossSeedRunFilterAll, 1, 0)
-	if err != nil {
-		return nil, fmt.Errorf("load latest library run: %w", err)
+	latest := runs
+	if offset > 0 || filter != models.CrossSeedRunFilterAll {
+		latest, err = s.automationStore.ListSearchRuns(ctx, instanceID, models.CrossSeedRunFilterAll, 1, 0)
+		if err != nil {
+			return nil, fmt.Errorf("load latest library run: %w", err)
+		}
 	}
 
-	ids := make([]int64, 0, len(runs)+len(latest))
-	for _, run := range slices.Concat(runs, latest) {
+	ids := make([]int64, 0, len(runs)+1)
+	for _, run := range runs {
 		ids = append(ids, run.ID)
+	}
+	if len(latest) > 0 && !slices.Contains(ids, latest[0].ID) {
+		ids = append(ids, latest[0].ID)
 	}
 	counts, err := s.runHistory.RunCounts(ctx, runhistory.Library, ids)
 	if err != nil {
 		return nil, fmt.Errorf("count library run results: %w", err)
 	}
 	withCounts := func(run *models.CrossSeedSearchRun) LibraryRun {
+		totals := counts[run.ID]
 		if !run.ResultsKept {
-			return LibraryRun{CrossSeedSearchRun: run, Counts: runhistory.ClassCounts{Added: run.CrossSeedsAdded, Failed: run.TorrentsFailed, Skipped: run.TorrentsSkipped}, ReasonCounts: runhistory.ReasonCounts{}}
+			totals = runhistory.RunCounts{
+				Counts:       runhistory.ClassCounts{Added: run.CrossSeedsAdded, Failed: run.TorrentsFailed, Skipped: run.TorrentsSkipped},
+				ReasonCounts: runhistory.ReasonCounts{},
+			}
 		}
-		return LibraryRun{CrossSeedSearchRun: run, Counts: counts[run.ID].Classes, ReasonCounts: counts[run.ID].Reasons}
+		return LibraryRun{CrossSeedSearchRun: run, RunCounts: totals}
 	}
 	for _, run := range runs {
 		list.Runs = append(list.Runs, withCounts(run))
@@ -435,22 +445,27 @@ func (s *Service) validateSearchRunOptions(ctx context.Context, opts *SearchRunO
 		return fmt.Errorf("%w: instance %d not found", ErrInvalidRequest, opts.InstanceID)
 	}
 
-	if s.crossSeedRoutes != nil {
-		route, err := s.crossSeedRoutes.CrossSeedRouteStore.Get(ctx, instance.ID)
-		if err != nil {
-			return fmt.Errorf("read cross-seed route: %w", err)
-		}
-		if route != nil {
-			err := s.crossSeedRoutes.CheckAvailable(ctx, route.CrossSeedInstanceID, true)
-			if errors.Is(err, crossseedroute.ErrUnavailable) {
-				return fmt.Errorf("%w: %w", ErrInvalidRequest, crossseedroute.CrossSeedUnavailable(err))
-			}
-			if err != nil {
-				return fmt.Errorf("check Cross-seed instance: %w", err)
-			}
-		}
-	}
+	return s.placement.checkScanRoute(ctx, instance.ID)
+}
 
+func (s *placement) checkScanRoute(ctx context.Context, instanceID int) error {
+	if s.crossSeedRoutes == nil {
+		return nil
+	}
+	route, err := s.crossSeedRoutes.CrossSeedRouteStore.Get(ctx, instanceID)
+	if err != nil {
+		return fmt.Errorf("read cross-seed route: %w", err)
+	}
+	if route == nil {
+		return nil
+	}
+	err = s.crossSeedRoutes.CheckAvailable(ctx, route.CrossSeedInstanceID, true)
+	if errors.Is(err, crossseedroute.ErrUnavailable) {
+		return fmt.Errorf("%w: %w", ErrInvalidRequest, crossseedroute.CrossSeedUnavailable(err))
+	}
+	if err != nil {
+		return fmt.Errorf("check Cross-seed instance: %w", err)
+	}
 	return nil
 }
 
@@ -656,17 +671,11 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 			}
 		}
 	})
+	m := s.matcher()
 	parsed := make([]torrentWithRelease, 0, len(torrents))
 	for _, torrent := range torrents {
-		read := reads.read(s.matcher(), instanceID, torrent)
-		parsed = append(parsed, torrentWithRelease{torrent: torrent, read: read, titleKeys: s.matcher().titleKeys(read)})
-	}
-
-	titleGroups := make(map[string][]int)
-	for i, item := range parsed {
-		for _, key := range item.titleKeys {
-			titleGroups[key] = append(titleGroups[key], i)
-		}
+		read := reads.read(m, instanceID, torrent)
+		parsed = append(parsed, torrentWithRelease{torrent: torrent, read: read, titleKeys: m.titleKeys(read)})
 	}
 
 	type contentGroup struct {
@@ -675,60 +684,62 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 		members           []int
 	}
 
-	groups := make([]*contentGroup, 0)
-	groupMap := make(map[string]int)
+	buckets := make(map[titleEpisodeKey][]int, len(parsed))
+	groupOf := make([]int, len(parsed))
+	groups := make([]*contentGroup, 0, len(parsed))
 	hasRootCache := make(map[string]bool)
-	verdictCache := make(map[string]bool)
-
-	getMatchCacheKey := func(idx1, idx2 int) string {
-		if idx1 < idx2 {
-			return fmt.Sprintf("%d:%d", idx1, idx2)
-		}
-		return fmt.Sprintf("%d:%d", idx2, idx1)
-	}
+	var candidates []int
 
 	for i := range parsed {
 		current := &parsed[i]
+		ep := current.read.release.Episode
+		curSeries := current.read.release.Series
+		curDate := releaseDate(current.read.release)
+		otherDate := 0
+		if curDate == 0 {
+			otherDate = anyDate
+		}
 
-		foundGroup := -1
-		var candidateIndices []int
-		for _, key := range current.titleKeys {
-			for _, idx := range titleGroups[key] {
-				if idx >= i {
-					break
-				}
-				candidateIndices = append(candidateIndices, idx)
+		candidates = candidates[:0]
+		for _, title := range current.titleKeys {
+			for _, date := range [2]int{curDate, otherDate} {
+				candidates = append(candidates, buckets[titleEpisodeKey{title: title, episode: ep, date: date}]...)
 			}
 		}
-		slices.Sort(candidateIndices)
-		candidateIndices = slices.Compact(candidateIndices)
+		slices.Sort(candidates)
+		candidates = slices.Compact(candidates)
 
-		for _, candidateIdx := range candidateIndices {
-			cacheKey := getMatchCacheKey(i, candidateIdx)
-			matches, cached := verdictCache[cacheKey]
-			if !cached {
-				candidate := &parsed[candidateIdx]
-				matches = s.matcher().matchVerdict(current.read, candidate.read, matchEvidence{}, matchPolicy{SkipSizeCheck: true}).Matched
-				verdictCache[cacheKey] = matches
+		foundGroup := -1
+		for _, j := range candidates {
+			candidate := &parsed[j]
+			if curSeries > 0 && candidate.read.release.Series > 0 && curSeries != candidate.read.release.Series {
+				continue
 			}
-
-			if matches {
-				foundGroup = groupMap[parsed[candidateIdx].torrent.Hash]
+			if m.matchVerdict(current.read, candidate.read, matchEvidence{}, matchPolicy{SkipSizeCheck: true}).Matched {
+				foundGroup = groupOf[j]
 				break
 			}
 		}
 
+		for _, title := range current.titleKeys {
+			key := titleEpisodeKey{title: title, episode: ep, date: curDate}
+			buckets[key] = append(buckets[key], i)
+			if curDate != 0 {
+				key.date = anyDate
+				buckets[key] = append(buckets[key], i)
+			}
+		}
 		if foundGroup == -1 {
+			groupOf[i] = len(groups)
 			groups = append(groups, &contentGroup{
 				representativeIdx: i,
 				members:           []int{i},
 			})
-			groupMap[current.torrent.Hash] = len(groups) - 1
 			continue
 		}
 
+		groupOf[i] = foundGroup
 		groups[foundGroup].members = append(groups[foundGroup].members, i)
-		groupMap[current.torrent.Hash] = foundGroup
 	}
 
 	var contested []string
@@ -885,8 +896,8 @@ func (s *Service) refreshSearchQueue(ctx context.Context, state *searchRunState)
 		return fmt.Errorf("list torrents: %w", err)
 	}
 
-	if s.recoverErroredTorrentsEnabled {
-		if err := s.recoverErroredTorrents(ctx, state.opts.InstanceID, torrents); err != nil {
+	if s.gate.recoverErrored {
+		if err := recoverErroredTorrents(ctx, s.syncManager, state.opts.InstanceID, torrents); err != nil {
 			log.Warn().Err(err).Int("instanceID", state.opts.InstanceID).Str("kind", string(state.opts.Kind)).Msg("Failed to recover some errored torrents")
 		}
 	}
@@ -894,7 +905,7 @@ func (s *Service) refreshSearchQueue(ctx context.Context, state *searchRunState)
 	gate := s.sourceGate()
 	filtered := make([]*qbt.Torrent, 0, len(torrents))
 	for _, torrent := range torrents {
-		if answer := gate.check(torrent, state.opts.sourceFilter); answer == sourcePass || answer == sourceMovingOrChecking {
+		if answer := gate.check(state.opts.InstanceID, torrent, state.opts.sourceFilter); answer == sourcePass || answer == sourceMovingOrChecking {
 			filtered = append(filtered, torrent)
 		}
 	}
@@ -942,7 +953,7 @@ func (s *Service) refreshSearchQueue(ctx context.Context, state *searchRunState)
 				log.Warn().Err(allErr).Int("instanceID", state.opts.InstanceID).Str("kind", string(state.opts.Kind)).Msg("Failed to list all torrents for ensemble pack suppression; using run-scoped list")
 			}
 		}
-		if virtual := s.buildEnsembleSeasonCandidates(deduplicated, packSource, copyAddedOn); len(virtual) > 0 {
+		if virtual := s.buildEnsembleSeasonCandidates(ctx, state.opts.InstanceID, deduplicated, packSource, copyAddedOn); len(virtual) > 0 {
 			queue := make([]*qbt.Torrent, 0, len(searchable)+len(virtual))
 			queue = append(queue, searchable...)
 			queue = append(queue, virtual...)
@@ -957,6 +968,15 @@ func (s *Service) refreshSearchQueue(ctx context.Context, state *searchRunState)
 	state.staleWork = make(map[string]candidateStaleWork, len(state.queue))
 	state.duplicateHashes = duplicates
 	state.duplicateSourceSites = s.duplicateGazelleSites(filtered, duplicates)
+
+	if s.automationStore != nil && len(state.queue) > 0 && (len(state.opts.SpecificHashes) == 0 || len(state.queue) > 10) {
+		snapshot, err := s.loadSearchHistorySnapshot(ctx, state)
+		if err != nil {
+			return fmt.Errorf("load search history: %w", err)
+		}
+		state.historySnapshot = snapshot
+		defer func() { state.historySnapshot = nil }()
+	}
 
 	totalEligible := 0
 	for _, torrent := range state.queue {
@@ -1086,7 +1106,7 @@ func (s *Service) shouldSkipCandidate(ctx context.Context, state *searchRunState
 	}
 
 	if strings.Contains(torrent.Hash, ":") {
-		last, found, err := s.automationStore.GetSearchHistory(ctx, state.opts.InstanceID, torrent.Hash)
+		last, found, err := s.getSearchHistory(ctx, state, torrent.Hash)
 		if err != nil {
 			return false, err
 		}
@@ -1133,10 +1153,10 @@ func (s *Service) staleSearchWork(ctx context.Context, state *searchRunState, to
 		return cooldown <= 0 || time.Since(last) >= cooldown
 	}
 
-	hashes := append([]string{torrent.Hash}, state.duplicateHashes[torrent.Hash]...)
+	dups := state.duplicateHashes[torrent.Hash]
 	requested := state.resolvedTorznabIndexerIDs
 	if len(requested) > 0 {
-		history, err := s.newestIndexerSearchHistory(ctx, state.opts.InstanceID, hashes)
+		history, err := s.newestIndexerSearchHistory(ctx, state, torrent.Hash, dups)
 		if err != nil {
 			return candidateStaleWork{}, err
 		}
@@ -1149,44 +1169,13 @@ func (s *Service) staleSearchWork(ctx context.Context, state *searchRunState, to
 	}
 
 	if state.sitePick().asksGazelle(state.gazelleClients.hosts()) {
-		last, found, err := s.newestSearchHistory(ctx, state.opts.InstanceID, hashes)
+		last, found, err := s.newestSearchHistory(ctx, state, torrent.Hash, dups)
 		if err != nil {
 			return candidateStaleWork{}, err
 		}
 		work.gazelle = due(last, found)
 	}
 	return work, nil
-}
-
-func (s *Service) newestIndexerSearchHistory(ctx context.Context, instanceID int, hashes []string) (map[int]time.Time, error) {
-	history := map[int]time.Time{}
-	for _, hash := range hashes {
-		copyHistory, err := s.automationStore.GetIndexerSearchHistory(ctx, instanceID, hash)
-		if err != nil {
-			return nil, err
-		}
-		for id, last := range copyHistory {
-			if last.After(history[id]) {
-				history[id] = last
-			}
-		}
-	}
-	return history, nil
-}
-
-func (s *Service) newestSearchHistory(ctx context.Context, instanceID int, hashes []string) (time.Time, bool, error) {
-	var newest time.Time
-	var found bool
-	for _, hash := range hashes {
-		last, ok, err := s.automationStore.GetSearchHistory(ctx, instanceID, hash)
-		if err != nil {
-			return time.Time{}, false, err
-		}
-		if ok && last.After(newest) {
-			newest, found = last, true
-		}
-	}
-	return newest, found, nil
 }
 
 func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunState, torrent *qbt.Torrent) (bool, error) {
@@ -1232,7 +1221,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 	if len(scope.torznabIndexerIDs) == 0 && !scope.asksGazelle() {
 		s.recordGazelleLookups(state, scope.gazelle)
 		s.stampSearchHistory(ctx, state, torrent.Hash, processedAt, staleExcludedIndexerIDs, scope.gazelle, scope.gazelleKeyMissing)
-		s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.NoSite, scope.skipReason, processedAt))
+		s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.NoSite, scope.noSiteDetail(), processedAt))
 		s.finishSearchCandidate(ctx, state, 0, false)
 		return false, nil
 	}
@@ -1291,7 +1280,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 
 	if len(searchResp.Results) == 0 {
 		if !gazelleFailed {
-			s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.NoMatch, "", processedAt))
+			s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.NoMatch, searchResp.noMatchDetail(), processedAt))
 		}
 		s.finishSearchCandidate(ctx, state, 0, false)
 		return delayAfterCandidate, nil
@@ -1310,7 +1299,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 	state.run.CrossSeedsAdded += counts.added
 	s.searchMu.Unlock()
 	for _, entry := range entries {
-		s.appendSearchResult(ctx, state, entry.result)
+		s.appendSearchAttempt(ctx, state, entry.result, entry.recheck)
 	}
 	failed := err != nil || counts.firstErr != nil
 	s.finishSearchCandidate(ctx, state, counts.added, failed)
@@ -1455,22 +1444,24 @@ func (s *Service) reportIndexerOutcomes(jobID uint64, indexerAdds, indexerFails 
 	}
 }
 
-func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID int, defaults triggerDefaults, torrent *qbt.Torrent, match TorrentSearchResult, processedAt time.Time) (*models.CrossSeedSearchResult, error) {
-	result, _, err := s.crossSeedSearchAttempt(ctx, instanceID, defaults, torrent, match, processedAt)
-	return result, err
+type searchAttempt struct {
+	models.CrossSeedSearchResult
+	recheck        *runhistory.Recheck
+	seasonPackHold string
 }
 
-func (s *Service) crossSeedSearchAttempt(ctx context.Context, instanceID int, defaults triggerDefaults, torrent *qbt.Torrent, match TorrentSearchResult, processedAt time.Time) (*models.CrossSeedSearchResult, *CrossSeedResponse, error) {
-	result := &models.CrossSeedSearchResult{
+func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID int, defaults triggerDefaults, torrent *qbt.Torrent, match TorrentSearchResult, processedAt time.Time) (*searchAttempt, error) {
+	attempt := &searchAttempt{
 		TorrentHash:  torrent.Hash,
 		TorrentName:  torrent.Name,
 		IndexerName:  match.Indexer,
 		ReleaseTitle: match.Title,
 		ProcessedAt:  processedAt,
 	}
+	result := &attempt.CrossSeedSearchResult
 	if !match.SearchDecision.matchesSource(instanceID, parseHash(torrent.Hash)) {
 		setSearchResultReason(result, runresult.Error, "file-evidence source binding mismatch")
-		return result, nil, errors.New(result.Message)
+		return attempt, errors.New(result.Message)
 	}
 
 	if rejection, rejected := s.contentPrefilterRejectionForHashes(instanceID, torrent.Hash, match.IndexerID, torrentSearchResultInfoHashes(match.InfoHashV1, match.InfoHashV2)); rejected {
@@ -1482,7 +1473,7 @@ func (s *Service) crossSeedSearchAttempt(ctx context.Context, instanceID int, de
 			Str("matchTitle", match.Title).
 			Str("rejectionReason", rejection.Reason).
 			Msg("[CROSSSEED-SEARCH-AUTO] Search result failed due to prior content prefilter rejection")
-		return result, nil, nil
+		return attempt, nil
 	}
 
 	data, err := s.downloadTorrent(ctx, jackett.TorrentDownloadRequest{
@@ -1494,16 +1485,34 @@ func (s *Service) crossSeedSearchAttempt(ctx context.Context, instanceID int, de
 	}, gazelleDownloadCooldownWait)
 	if err != nil {
 		setSearchResultReason(result, runresult.DownloadFailed, fmt.Sprintf("download failed: %v", err))
-		return result, nil, fmt.Errorf("download failed: %w", err)
+		return attempt, fmt.Errorf("download failed: %w", err)
 	}
 
 	request := defaults.request(base64.StdEncoding.EncodeToString(data), match.Indexer)
 	request.TargetInstanceIDs = []int{instanceID}
 	request.SearchDecision = match.SearchDecision.bindSource(instanceID, parseHash(torrent.Hash))
-	resp, err := s.injection.CrossSeed(ctx, request)
+	resp, err := s.injection.inject(ctx, request)
 	if err != nil {
 		setSearchResultReason(result, runresult.RequestFailed, fmt.Sprintf("cross-seed failed: %v", err))
-		return result, nil, fmt.Errorf("cross-seed failed: %w", err)
+		return attempt, fmt.Errorf("cross-seed failed: %w", err)
+	}
+	if resp.Success {
+		message := extractSuccessMessage(resp.Results, match.Indexer)
+		if resp.titleRescueUsed {
+			message += "; verification pending"
+		}
+		reason := runresult.Added
+		for _, added := range resp.Results {
+			if added.class() == ClassAdded {
+				result.InstanceID, result.InstanceName = added.InstanceID, added.InstanceName
+				result.CrossSeedInstanceID, result.CrossSeedInstanceName = added.CrossSeedInstanceID, added.CrossSeedInstanceName
+				reason = added.Status
+				attempt.recheck = added.recheck
+				break
+			}
+		}
+		setSearchResultReason(result, reason, message)
+		return attempt, nil
 	}
 	for _, instanceResult := range resp.Results {
 		if instanceResult.CrossSeedInstanceID != 0 {
@@ -1514,18 +1523,10 @@ func (s *Service) crossSeedSearchAttempt(ctx context.Context, instanceID int, de
 	if len(resp.Results) > 0 {
 		result.InstanceID, result.InstanceName = resp.Results[0].InstanceID, resp.Results[0].InstanceName
 	}
-
-	if resp.Success {
-		message := extractSuccessMessage(resp.Results, match.Indexer)
-		if resp.titleRescueUsed {
-			message += "; verification pending"
-		}
-		setSearchResultReason(result, addedReason(resp.Results), message)
-		return result, resp, nil
-	}
 	if resp.seasonPackSkip != "" {
+		attempt.seasonPackHold = ensembleHoldReason(resp.seasonPackHeldForGood, resp.seasonPackSkipReason == runresult.Blocked)
 		setSearchResultReason(result, resp.seasonPackSkipReason, resp.seasonPackSkip)
-		return result, resp, nil
+		return attempt, nil
 	}
 
 	if rejection, rejected := s.contentPrefilterRejectionForCrossSeedResponse(instanceID, torrent.Hash, match.IndexerID, resp); rejected {
@@ -1537,11 +1538,11 @@ func (s *Service) crossSeedSearchAttempt(ctx context.Context, instanceID int, de
 			Str("matchTitle", match.Title).
 			Str("rejectionReason", rejection.Reason).
 			Msg("[CROSSSEED-SEARCH-AUTO] Existing search result failed due to prior content prefilter rejection")
-		return result, resp, nil
+		return attempt, nil
 	}
 
 	setSearchResultReason(result, refusedReason(resp.Results), extractFailureMessage(resp.Results, match.Indexer))
-	return result, resp, nil
+	return attempt, nil
 }
 
 func extractSuccessMessage(results []InstanceCrossSeedResult, indexer string) string {
@@ -1551,15 +1552,6 @@ func extractSuccessMessage(results []InstanceCrossSeedResult, indexer string) st
 		}
 	}
 	return "added via " + indexer
-}
-
-func addedReason(results []InstanceCrossSeedResult) runresult.Reason {
-	for _, result := range results {
-		if result.class() == ClassAdded {
-			return result.Status
-		}
-	}
-	return runresult.Added
 }
 
 func refusedReason(results []InstanceCrossSeedResult) runresult.Reason {
@@ -1608,7 +1600,12 @@ func extractFailureMessage(results []InstanceCrossSeedResult, indexer string) st
 }
 
 func (s *Service) appendSearchResult(ctx context.Context, state *searchRunState, result models.CrossSeedSearchResult) {
+	s.appendSearchAttempt(ctx, state, result, nil)
+}
+
+func (s *Service) appendSearchAttempt(ctx context.Context, state *searchRunState, result models.CrossSeedSearchResult, recheck *runhistory.Recheck) {
 	state.history.Add(context.WithoutCancel(ctx), runhistory.Result{
+		Recheck:               recheck,
 		Reason:                runresult.Parse(result.Reason),
 		ReleaseTitle:          result.ReleaseTitle,
 		IndexerName:           result.IndexerName,

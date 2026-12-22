@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CommandPalette } from "./CommandPalette"
 import { CommandPaletteContent } from "./CommandPaletteContent"
 import { openCommandPalette } from "./open"
-import type { PaletteEntry, PaletteGroup } from "./palette"
+import type { DestinationEntry, PaletteGroup } from "./palette"
 import type { TorrentResults } from "./useTorrentResults"
 
 const mocks = vi.hoisted(() => ({
@@ -23,13 +23,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("react-i18next", () => ({ useTranslation: () => mocks.translation }))
 vi.mock("./useDestinations", () => ({ useDestinations: () => mocks.destinations }))
+vi.mock("./useTorrentActions", () => ({ useTorrentActions: () => [] }))
 vi.mock("./useTorrentResults", () => ({ useTorrentResults: (query: string) => (query ? mocks.torrentSearch : mocks.noTorrents) }))
 
-function entry(id: string, label: string, extra: Partial<PaletteEntry> = {}): PaletteEntry {
+function entry(id: string, label: string, extra: Partial<DestinationEntry> = {}): DestinationEntry {
   return { id, label, icon: Circle, run: () => {}, ...extra }
 }
 
 mocks.torrentSearch.entries.push(entry("torrent-search", "Search torrents"))
+const DEFAULT_DESTINATIONS = mocks.destinations
 mocks.destinations.push({
   id: "pages",
   entries: [
@@ -69,6 +71,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   mocks.torrentSearch.noMatch = false
+  mocks.destinations = DEFAULT_DESTINATIONS
 })
 
 describe("CommandPaletteContent", () => {
@@ -171,6 +174,25 @@ describe("CommandPaletteContent", () => {
     fireEvent.click(screen.getByRole("button", { name: "common:commandPalette.hints.back" }))
 
     expect(highlightedRow()?.textContent).toBe("Settings")
+  })
+
+  it("shows the hint of a page row, and the key of an instance row that the palette runs, but never runs a row by its hint", () => {
+    const openDashboard = vi.fn()
+    const openInstance = vi.fn()
+    mocks.destinations = [
+      { id: "instances", entries: [entry("instance.1", "seedbox", { shortcut: "1", run: openInstance })] },
+      { id: "pages", entries: [entry("page.dashboard", "Dashboard", { keyHint: "G", run: openDashboard }), entry("page.search", "Search")] },
+    ]
+    const field = openPalette()
+
+    expect(screen.getAllByRole("option").map(row => row.textContent)).toEqual(["seedboxCtrl+1", "DashboardG", "Search"])
+
+    expect(fireEvent.keyDown(field, { key: "g", code: "KeyG" })).toBe(true)
+    expect(fireEvent.keyDown(field, { key: "g", code: "KeyG", ctrlKey: true })).toBe(true)
+    expect(openDashboard).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(field, { key: "1", code: "Digit1", ctrlKey: true })
+    expect(openInstance).toHaveBeenCalledTimes(1)
   })
 })
 

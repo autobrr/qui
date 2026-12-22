@@ -183,7 +183,7 @@ func validateCatalogSource(decision searchDecisionProvenance, torrent *qbt.Torre
 	return nil
 }
 
-func (s *Service) findCatalogCandidate(ctx context.Context, req *FindCandidatesRequest) (*FindCandidatesResponse, error) {
+func (s *candidateLookup) findCatalogCandidate(ctx context.Context, req *FindCandidatesRequest) (*FindCandidatesResponse, error) {
 	p := req.SearchDecision
 	if !p.Catalog.valid() || p.SourceInstanceID <= 0 || p.SourceHash.IsZero() || (len(req.TargetInstanceIDs) > 0 && !slices.Contains(req.TargetInstanceIDs, p.SourceInstanceID)) {
 		return nil, errors.New("file-evidence source binding mismatch")
@@ -203,7 +203,7 @@ func (s *Service) findCatalogCandidate(ctx context.Context, req *FindCandidatesR
 		if !p.SourceHash.Is(torrent.Hash) {
 			continue
 		}
-		if s.sourceGate().check(torrent, req.sourceFilter) != sourcePass {
+		if s.sourceGate().check(p.SourceInstanceID, torrent, req.sourceFilter) != sourcePass {
 			return nil, errors.New("bound source incomplete or ineligible")
 		}
 		files, err := s.syncManager.GetTorrentFilesBatch(ctx, p.SourceInstanceID, []string{p.SourceHash.String()}, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})

@@ -60,7 +60,9 @@ func newHeldProxyRig(t *testing.T) *proxyRig {
 	r := newProxyRigWorker(t, false)
 	held := r.perRelease(heldV1, "tv")
 	held.InfohashV1, held.InfohashV2, held.AutoTMM = heldV1, heldV2, true
-	r.add(held, r.perRelease(helperV1, ""), r.perRelease(freeHash, "tv"))
+	free := r.perRelease(freeHash, "tv")
+	free.Files = append(free.Files, "a/clip.mkv")
+	r.add(held, r.perRelease(helperV1, ""), free)
 
 	store, err := transfer.NewStore(t.Context(), r.db)
 	require.NoError(t, err)

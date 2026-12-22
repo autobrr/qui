@@ -4,7 +4,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -64,6 +63,7 @@ import (
 	"github.com/autobrr/qui/internal/services/problemreport"
 	"github.com/autobrr/qui/internal/services/reannounce"
 	"github.com/autobrr/qui/internal/services/runhistory"
+	"github.com/autobrr/qui/internal/services/scheduleddelete"
 	"github.com/autobrr/qui/internal/services/share"
 	"github.com/autobrr/qui/internal/services/sharetracker"
 	"github.com/autobrr/qui/internal/services/systemnotice"
@@ -819,12 +819,19 @@ func (app *Application) runServer() {
 	reannounceService.SetActivityPublisher(activityHub)
 	reannounceService.SetHelperTorrents(transfers)
 
-	automationConfig := automations.DefaultConfig()
-	automationService := automations.NewService(automationConfig, instanceStore, automationStore, automationActivityStore, trackerCustomizationStore, syncManager, notificationService, externalProgramService, crossSeedService, backendPool)
+	automationService := automations.NewService(automations.DefaultConfig(), instanceStore, automationStore, automationActivityStore, trackerCustomizationStore, syncManager, notificationService, externalProgramService, crossSeedService, backendPool)
 	automationService.SetActivityPublisher(activityHub)
 	automationService.SetCrossSeedRoutes(crossSeedRoutes)
 	automationService.SetClaimedTorrents(transfers)
 	automationService.SetPendingDeleteStore(models.NewPendingDeleteStore(db))
+	scheduledDeletes, err := scheduleddelete.New(context.Background(), db, crossSeedBlocklistStore)
+	if err != nil {
+		log.Fatal().Err(err).Msg("Failed to load the Scheduled deletes")
+	}
+	crossSeedService.SetScheduledDeletes(scheduledDeletes)
+	clientPool.AddSyncEventSink(scheduledDeletes)
+	automationService.SetScheduledDeletes(scheduledDeletes)
+	syncManager.SetScheduledDeletes(scheduledDeletes)
 
 	orphanScanStore := models.NewOrphanScanStore(db)
 	orphanScanService := orphanscan.NewService(orphanscan.DefaultConfig(), instanceStore, orphanScanStore, syncManager, notificationService, backendPool)
@@ -922,15 +929,15 @@ func (app *Application) runServer() {
 	defer backupService.Stop()
 
 	updateSettingsStore := models.NewUpdateSettingsStore(db)
-	updateChannel, err := updateSettingsStore.Channel(context.Background())
+	updateChannel, err := updateSettingsStore.ChannelOnStart(context.Background(), buildinfo.Version)
 	if err != nil {
-		log.Error().Err(err).Msg("could not read the update channel, so qui checks the channel of its build")
+		log.Error().Err(err).Msg("could not read or save the update channel, so qui checks the channel of its build")
 	}
 	whatsNewPromptStore := models.NewWhatsNewPromptStore(db)
 	if err := whatsNewPromptStore.RecordStart(context.Background(), buildinfo.Version, db.FreshInstall()); err != nil {
 		log.Error().Err(err).Msg("could not record the running version, so no What's new prompt shows for it")
 	}
-	updateService := update.NewService(log.Logger, cfg.Config.CheckForUpdates, buildinfo.Version, buildinfo.UserAgent, cmp.Or(updateChannel, version.ChannelOf(buildinfo.Version)))
+	updateService := update.NewService(log.Logger, cfg.Config.CheckForUpdates, buildinfo.Version, buildinfo.UserAgent, updateChannel)
 	cfg.RegisterReloadListener(func(conf *domain.Config) {
 		updateService.SetEnabled(conf.CheckForUpdates)
 	})
@@ -1053,6 +1060,7 @@ func (app *Application) runServer() {
 		AutomationStore:                  automationStore,
 		AutomationActivityStore:          automationActivityStore,
 		AutomationService:                automationService,
+		ScheduledDeletes:                 scheduledDeletes,
 		TrackerCustomizationStore:        trackerCustomizationStore,
 		DashboardSettingsStore:           dashboardSettingsStore,
 		UpdateSettingsStore:              updateSettingsStore,

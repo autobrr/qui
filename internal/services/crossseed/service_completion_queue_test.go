@@ -186,7 +186,6 @@ func TestHandleTorrentCompletion_QueuesPerInstance(t *testing.T) {
 		CompletionStore: completionStore,
 		Sync:            syncMock,
 	})
-	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	svc.completionSearch = search
 
 	var wg sync.WaitGroup
@@ -292,7 +291,6 @@ func TestHandleTorrentCompletion_ContinuesPollingWhileSearchIsSerialized(t *test
 		CompletionStore: completionStore,
 		Sync:            syncMock,
 	})
-	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	svc.completionSearch = search
 	setCompletionCheckingTimings(svc, 5*time.Millisecond, 200*time.Millisecond)
 
@@ -397,7 +395,6 @@ func TestHandleTorrentCompletion_DoesNotRetryRateLimitError(t *testing.T) {
 			}},
 		}),
 	})
-	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	svc.completionSearch = search
 
 	svc.HandleTorrentCompletion(context.Background(), 1, qbt.Torrent{
@@ -438,7 +435,6 @@ func TestHandleTorrentCompletion_DefersWhileChecking(t *testing.T) {
 		CompletionStore: completionStore,
 		Sync:            syncMock,
 	})
-	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	svc.completionSearch = newCompletionSearchStandIn(func(_ context.Context, torrent *qbt.Torrent) error {
 		invoked <- *torrent
 		return nil
@@ -497,7 +493,6 @@ func TestHandleTorrentCompletion_DefersWhileMoving(t *testing.T) {
 		CompletionStore: completionStore,
 		Sync:            syncMock,
 	})
-	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	svc.completionSearch = newCompletionSearchStandIn(func(_ context.Context, torrent *qbt.Torrent) error {
 		invoked <- *torrent
 		return nil
@@ -557,7 +552,6 @@ func TestHandleTorrentCompletion_RetriesAfterCheckingTimeout(t *testing.T) {
 	svc := testService(t, Parts{
 		CompletionStore: setupCompletionStoreForQueueTests(t),
 	})
-	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	svc.completionSearch = search
 	svc.syncManager = &completionRetrySyncMock{lane: svc.getCompletionLane(1), checking: checking}
 	setCompletionCheckingTimings(svc, 10*time.Millisecond, 100*time.Millisecond)
@@ -600,7 +594,6 @@ func TestHandleTorrentCompletion_RechecksSkipConditionsAfterWaiting(t *testing.T
 		CompletionStore: completionStore,
 		Sync:            syncMock,
 	})
-	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	svc.completionSearch = search
 	setCompletionCheckingTimings(svc, 5*time.Millisecond, 50*time.Millisecond)
 

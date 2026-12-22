@@ -69,4 +69,62 @@ describe("CategoryTree search", () => {
     expect(screen.getByText("Planted Bravo")).toBeTruthy()
     expect(screen.queryByText("Planted Alpha")).toBeNull()
   })
+
+  it("does not resort categories on unrelated rerenders and skips flat sorting when subcategories are enabled", () => {
+    const nested = {
+      "Parent": { name: "Parent", savePath: "" },
+      "Parent/Child B": { name: "Parent/Child B", savePath: "" },
+      "Parent/Child A": { name: "Parent/Child A", savePath: "" },
+    }
+    const collapsed = new Set<string>()
+    const getCategoryState = () => "neutral" as const
+    const getCheckboxState = () => false
+    const getCategoryCount = () => "0"
+    const compareSpy = vi.spyOn(String.prototype, "localeCompare")
+    try {
+      const { rerender } = render(
+        <TooltipProvider>
+          <CategoryTree
+            categories={nested}
+            counts={{ "category:Parent": 1 }}
+            useSubcategories={true}
+            collapsedCategories={collapsed}
+            onToggleCollapse={noop}
+            getCategoryState={getCategoryState}
+            getCheckboxState={getCheckboxState}
+            onCategoryCheckboxChange={noop}
+            onCreateSubcategory={noop}
+            onEditCategory={noop}
+            onDeleteCategory={noop}
+            getCategoryCount={getCategoryCount}
+          />
+        </TooltipProvider>
+      )
+      const callsAfterMount = compareSpy.mock.calls.length
+      expect(callsAfterMount).toBe(1)
+
+      rerender(
+        <TooltipProvider>
+          <CategoryTree
+            categories={nested}
+            counts={{ "category:Parent": 2 }}
+            useSubcategories={true}
+            collapsedCategories={collapsed}
+            onToggleCollapse={noop}
+            getCategoryState={getCategoryState}
+            getCheckboxState={getCheckboxState}
+            onCategoryCheckboxChange={noop}
+            onCreateSubcategory={noop}
+            onEditCategory={noop}
+            onDeleteCategory={noop}
+            getCategoryCount={getCategoryCount}
+          />
+        </TooltipProvider>
+      )
+      expect(compareSpy.mock.calls.length).toBe(callsAfterMount)
+      expect(screen.getAllByText(/^Child [AB]$/).map((node) => node.textContent)).toEqual(["Child A", "Child B"])
+    } finally {
+      compareSpy.mockRestore()
+    }
+  })
 })

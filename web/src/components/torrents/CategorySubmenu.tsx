@@ -4,14 +4,12 @@
  */
 
 import {
-  ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger
 } from "@/components/ui/context-menu"
 import {
-  DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -24,8 +22,9 @@ import { cn } from "@/lib/utils"
 import type { Category } from "@/types"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { Folder, Search, X } from "lucide-react"
-import { memo, useDeferredValue, useMemo, useRef, useState } from "react"
+import { memo, useDeferredValue, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { UserDataEntry } from "./UserDataEntry"
 import { type CategoryChoice, listCategoryChoices } from "./category-choices"
 
 interface CategorySubmenuProps {
@@ -51,8 +50,6 @@ export const CategorySubmenu = memo(function CategorySubmenu({
 }: CategorySubmenuProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
-  const onSetCategoryRef = useRef(onSetCategory)
-  onSetCategoryRef.current = onSetCategory
 
   const [searchQuery, setSearchQuery] = useState("")
   const deferredSearchQuery = useDeferredValue(searchQuery)
@@ -61,7 +58,6 @@ export const CategorySubmenu = memo(function CategorySubmenu({
   const SubTrigger = type === "context" ? ContextMenuSubTrigger : DropdownMenuSubTrigger
   const Sub = type === "context" ? ContextMenuSub : DropdownMenuSub
   const SubContent = type === "context" ? ContextMenuSubContent : DropdownMenuSubContent
-  const MenuItem = type === "context" ? ContextMenuItem : DropdownMenuItem
   const Separator = type === "context" ? ContextMenuSeparator : DropdownMenuSeparator
 
   const hasCategories = Object.keys(availableCategories).length > 0
@@ -83,9 +79,12 @@ export const CategorySubmenu = memo(function CategorySubmenu({
   })
 
   const renderCategoryItem = (category: CategoryChoice) => (
-    <MenuItem
+    <UserDataEntry
       key={category.name}
-      onClick={() => onSetCategoryRef.current(category.name)}
+      type={type}
+      kind="category"
+      value={category.name}
+      onPick={onSetCategory}
       disabled={isPending}
       className={cn(
         "flex items-center gap-2",
@@ -106,7 +105,7 @@ export const CategorySubmenu = memo(function CategorySubmenu({
           ({hashCount})
         </span>
       )}
-    </MenuItem>
+    </UserDataEntry>
   )
 
   return (
@@ -116,15 +115,18 @@ export const CategorySubmenu = memo(function CategorySubmenu({
         {t("categorySubmenu.setCategory")}
       </SubTrigger>
       <SubContent className="p-0 min-w-[240px]">
-        <MenuItem
-          onClick={() => onSetCategoryRef.current("")}
+        <UserDataEntry
+          type={type}
+          kind="category"
+          value=""
+          onPick={onSetCategory}
           disabled={isPending}
         >
           <X className="mr-2 h-4 w-4" />
           <span className="text-muted-foreground italic">
             {hashCount > 1 ? t("categorySubmenu.noCategoryBatch", { count: hashCount }) : t("categorySubmenu.noCategory")}
           </span>
-        </MenuItem>
+        </UserDataEntry>
 
         {hasCategories && (
           <>
@@ -199,15 +201,6 @@ export const CategorySubmenu = memo(function CategorySubmenu({
         )}
       </SubContent>
     </Sub>
-  )
-}, (prevProps, nextProps) => {
-  return (
-    prevProps.type === nextProps.type &&
-    prevProps.hashCount === nextProps.hashCount &&
-    prevProps.availableCategories === nextProps.availableCategories &&
-    prevProps.isPending === nextProps.isPending &&
-    prevProps.currentCategory === nextProps.currentCategory &&
-    prevProps.useSubcategories === nextProps.useSubcategories
   )
 })
 

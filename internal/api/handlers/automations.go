@@ -48,20 +48,21 @@ func (h *AutomationHandler) SetCrossSeedRoutes(routes *crossseedroute.Service) {
 }
 
 type AutomationPayload struct {
-	Name            string                   `json:"name" doc:"Rule name. Required."`
-	TrackerPattern  string                   `json:"trackerPattern" doc:"Tracker domains that the rule applies to, separated by commas. '*' matches all trackers. 'tracker.example.com' matches one domain, '*.example.com' its subdomains, and '.example.com' the domain and its subdomains. A leading '!' excludes a domain."`
-	TrackerDomains  []string                 `json:"trackerDomains" doc:"-"`
-	Enabled         *bool                    `json:"enabled" doc:"Whether the rule runs. Import always sets it to 'false'. Edit as JSON keeps the current value."`
-	DryRun          *bool                    `json:"dryRun" doc:"When 'true', the rule logs what it would do and changes nothing. Default 'false'."`
-	Notify          *bool                    `json:"notify" doc:"When 'true', qui sends a notification when the rule acts. Default 'true'."`
-	SortOrder       *int                     `json:"sortOrder" doc:"Position of the rule in the list. Import puts the rule at the end. Edit as JSON keeps the current value."`
-	IntervalSeconds *int                     `json:"intervalSeconds,omitempty" doc:"How often the rule runs, in seconds. At least '60'. Default '900' (15 minutes)."`
-	Conditions      *models.ActionConditions `json:"conditions" doc:"The actions of the rule, each with its condition. All running actions must have the same condition, or qui refuses to save the rule. An action runs when its 'enabled' is 'true', and 'autoManagement' runs whenever it is present. Required."`
-	FreeSpaceSource *models.FreeSpaceSource  `json:"freeSpaceSource,omitempty" doc:"Where the 'FREE_SPACE' condition field reads free space. Default: the free space that qBittorrent reports."`
-	SortingConfig   *models.SortingConfig    `json:"sortingConfig,omitempty" doc:"The order in which the rule processes torrents. Default: oldest first."`
-	PreviewLimit    *int                     `json:"previewLimit" doc:"-"`
-	PreviewOffset   *int                     `json:"previewOffset" doc:"-"`
-	PreviewView     string                   `json:"previewView,omitempty" doc:"-"`
+	InstanceSelection models.InstanceSelection `json:"instanceSelection,omitzero" doc:"Global rules only. New rules include all instances by default. Omit this key on update to keep the current selection."`
+	Name              string                   `json:"name" doc:"Rule name. Required."`
+	TrackerPattern    string                   `json:"trackerPattern" doc:"Tracker domains that the rule applies to, separated by commas. '*' matches all trackers. 'tracker.example.com' matches one domain, '*.example.com' its subdomains, and '.example.com' the domain and its subdomains. A leading '!' excludes a domain."`
+	TrackerDomains    []string                 `json:"trackerDomains" doc:"-"`
+	Enabled           *bool                    `json:"enabled" doc:"Whether the rule runs. Import always sets it to 'false'. Edit as JSON keeps the current value unless you add new instance references."`
+	DryRun            *bool                    `json:"dryRun" doc:"When 'true', the rule logs what it would do and changes nothing. Default 'false'."`
+	Notify            *bool                    `json:"notify" doc:"When 'true', qui sends a notification when the rule acts. Default 'true'."`
+	SortOrder         *int                     `json:"sortOrder" doc:"Position of the rule in the list. Import puts the rule at the end. Edit as JSON keeps the current value."`
+	IntervalSeconds   *int                     `json:"intervalSeconds,omitempty" doc:"How often the rule runs, in seconds. At least '60'. Default '900' (15 minutes)."`
+	Conditions        *models.ActionConditions `json:"conditions" doc:"The actions of the rule, each with its condition. All running actions must have the same condition, or qui refuses to save the rule. An action runs when its 'enabled' is 'true', and 'autoManagement' runs whenever it is present. Required."`
+	FreeSpaceSource   *models.FreeSpaceSource  `json:"freeSpaceSource,omitempty" doc:"Where the 'FREE_SPACE' condition field reads free space. Default: the free space that qBittorrent reports."`
+	SortingConfig     *models.SortingConfig    `json:"sortingConfig,omitempty" doc:"The order in which the rule processes torrents. Default: oldest first."`
+	PreviewLimit      *int                     `json:"previewLimit" doc:"-"`
+	PreviewOffset     *int                     `json:"previewOffset" doc:"-"`
+	PreviewView       string                   `json:"previewView,omitempty" doc:"-"`
 }
 
 type AutomationDryRunResult struct {
@@ -77,17 +78,18 @@ func (p *AutomationPayload) toModel(owner models.RuleOwner, id int) *models.Auto
 	}
 
 	automation := &models.Automation{
-		ID:              id,
-		Owner:           owner,
-		Name:            p.Name,
-		TrackerPattern:  trackerPattern,
-		Conditions:      p.Conditions,
-		FreeSpaceSource: p.FreeSpaceSource,
-		SortingConfig:   p.SortingConfig,
-		Enabled:         true,
-		DryRun:          false,
-		Notify:          true,
-		IntervalSeconds: p.IntervalSeconds,
+		ID:                id,
+		Owner:             owner,
+		InstanceSelection: p.InstanceSelection,
+		Name:              p.Name,
+		TrackerPattern:    trackerPattern,
+		Conditions:        p.Conditions,
+		FreeSpaceSource:   p.FreeSpaceSource,
+		SortingConfig:     p.SortingConfig,
+		Enabled:           true,
+		DryRun:            false,
+		Notify:            true,
+		IntervalSeconds:   p.IntervalSeconds,
 	}
 	if p.Enabled != nil {
 		automation.Enabled = *p.Enabled
@@ -343,6 +345,14 @@ func (h *AutomationHandler) DryRunNow(w http.ResponseWriter, r *http.Request) {
 	h.dryRun(w, r, payload.toModel(models.InstanceRuleOwner(instanceID), 0), instanceID)
 }
 
+func respondIfExcluded(w http.ResponseWriter, err error) bool {
+	if _, refusal := errors.AsType[*automations.RuleError](err); !refusal && !errors.Is(err, automations.ErrInstanceExcluded) {
+		return false
+	}
+	RespondError(w, http.StatusBadRequest, err.Error())
+	return true
+}
+
 func (h *AutomationHandler) dryRun(w http.ResponseWriter, r *http.Request, automation *models.Automation, instanceID int) {
 	if h.service == nil {
 		RespondError(w, http.StatusServiceUnavailable, "Automations service not available")
@@ -352,7 +362,10 @@ func (h *AutomationHandler) dryRun(w http.ResponseWriter, r *http.Request, autom
 	automation.Enabled = true
 	automation.DryRun = true
 
-	activities, err := h.service.ApplyRuleDryRun(r.Context(), instanceID, automation)
+	activities, err := h.service.ApplyRuleDryRun(automations.WithHiddenHashOrder(r.Context(), middleware.HasNoAudience(r)), instanceID, automation)
+	if respondIfExcluded(w, err) {
+		return
+	}
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: manual dry-run failed")
 		RespondError(w, http.StatusInternalServerError, "Failed to run dry-run")
@@ -446,6 +459,9 @@ func (h *AutomationHandler) decodeAndCheckPayload(r *http.Request, instanceID in
 	payload, err := decodeAutomationPayload(r.Body, models.InstanceRuleOwner(instanceID), instance, stored, saves)
 	if err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Msg("automations: invalid rule payload")
+		return nil, http.StatusBadRequest, err.Error()
+	}
+	if err := hiddenReadOf(r, payload, stored); err != nil {
 		return nil, http.StatusBadRequest, err.Error()
 	}
 
@@ -656,6 +672,14 @@ func (h *AutomationHandler) preview(w http.ResponseWriter, r *http.Request, owne
 		return
 	}
 
+	if err := hiddenReadOf(r, &payload, nil); err != nil {
+		RespondError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if status, msg := h.checkSelection(r, &payload, owner, nil, false); status != 0 {
+		RespondError(w, status, msg)
+		return
+	}
 	action := detectPreviewAction(payload.Conditions)
 	switch action {
 	case previewActionDeleteAndCategory:
@@ -694,7 +718,10 @@ func (p *AutomationPayload) previewPagination() (limit, offset int) {
 }
 
 func (h *AutomationHandler) handleCategoryPreview(w http.ResponseWriter, r *http.Request, instanceID int, automation *models.Automation, limit, offset int) {
-	result, err := h.service.PreviewCategoryRule(r.Context(), instanceID, automation, limit, offset)
+	result, err := h.service.PreviewCategoryRule(automations.WithHiddenHashOrder(r.Context(), middleware.HasNoAudience(r)), instanceID, automation, limit, offset)
+	if respondIfExcluded(w, err) {
+		return
+	}
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to preview category rule")
 		RespondError(w, http.StatusInternalServerError, "Failed to preview automation")
@@ -704,7 +731,10 @@ func (h *AutomationHandler) handleCategoryPreview(w http.ResponseWriter, r *http
 }
 
 func (h *AutomationHandler) handleTagPreview(w http.ResponseWriter, r *http.Request, instanceID int, automation *models.Automation, limit, offset int) {
-	result, err := h.service.PreviewTagRule(r.Context(), instanceID, automation, limit, offset)
+	result, err := h.service.PreviewTagRule(automations.WithHiddenHashOrder(r.Context(), middleware.HasNoAudience(r)), instanceID, automation, limit, offset)
+	if respondIfExcluded(w, err) {
+		return
+	}
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to preview tag rule")
 		RespondError(w, http.StatusInternalServerError, "Failed to preview automation")
@@ -717,9 +747,12 @@ func (h *AutomationHandler) handleDeletePreview(w http.ResponseWriter, r *http.R
 	if previewView == "" {
 		previewView = "needed"
 	}
-	result, err := h.service.PreviewDeleteRule(r.Context(), instanceID, automation, limit, offset, previewView)
+	result, err := h.service.PreviewDeleteRule(automations.WithHiddenHashOrder(r.Context(), middleware.HasNoAudience(r)), instanceID, automation, limit, offset, previewView)
 	if errors.Is(err, automations.ErrUnregisteredSinceNotLoaded) {
 		RespondError(w, http.StatusServiceUnavailable, err.Error()+". Try again in a minute.")
+		return
+	}
+	if respondIfExcluded(w, err) {
 		return
 	}
 	if err != nil {

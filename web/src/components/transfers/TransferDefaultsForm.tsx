@@ -6,6 +6,7 @@
 import { Section } from "@/components/kit/Section"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { instancesQuery } from "@/hooks/useInstances"
+import { useIncognito } from "@/lib/incognito"
 import { transferDefaultsQuery, transfersApi, type TransferDefaults } from "@/lib/transfers-api"
 import type { InstanceResponse } from "@/types"
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
@@ -13,7 +14,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { TransferForm } from "./TransferForm"
-import { emptyTransferForm, transferDefaultsOf, transferFormOf, type TransferFormValue } from "./transfer-form-value"
+import { transferDefaultsOf, transferFormOf, type TransferFormValue } from "./transfer-form-value"
 
 export function TransferDefaultsForm() {
   const { t } = useTranslation("transfers")
@@ -41,6 +42,7 @@ const sameDefaults = (a: TransferDefaults, b: TransferDefaults) => JSON.stringif
 
 function DefaultsSection({ saved, instances, instancesRead }: { saved: TransferFormValue; instances: InstanceResponse[]; instancesRead: UseQueryResult<InstanceResponse[]> }) {
   const { t } = useTranslation("transfers")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
   const [edited, setEdited] = useState<TransferFormValue | null>(null)
   const draft = edited ?? saved
@@ -67,10 +69,10 @@ function DefaultsSection({ saved, instances, instancesRead }: { saved: TransferF
       queries={[instancesRead]}
       submit={{ label: t("settings.save"), pending: mutation.isPending, dirty, onSubmit: () => mutation.mutate(transferDefaultsOf(draft)) }}
     >
-      <TransferForm value={draft} onChange={update} targets={instances} defaults={emptyTransferForm} asDefaults />
+      <TransferForm value={draft} onChange={update} targets={instances} defaults={saved} asDefaults />
       {mutation.isError && (
         <Alert variant="destructive">
-          <AlertDescription>{mutation.error.message}</AlertDescription>
+          <AlertDescription>{incognito.reason(mutation.error.message)}</AlertDescription>
         </Alert>
       )}
     </Section>

@@ -38,7 +38,7 @@
   },
   "ways": {
     "sftp": "Cópia via SFTP",
-    "local": "Cópia no disco do qui",
+    "local": "Vínculo ou cópia no disco do qui",
     "none": "Sem cópia",
     "bittorrent": "BitTorrent",
     "fallback": "Modo desconhecido"
@@ -209,7 +209,7 @@
   },
   "dialog": {
     "title": "Transferir para outra instância",
-    "verified": "O qui verifica cada peça no destino antes de alterar a origem.",
+    "verified": "O qui só altera o torrent e seus arquivos na origem depois que o destino tem cada peça.",
     "warningsMore": "Mostrar os avisos completos",
     "warningsLess": "Mostrar uma linha de cada aviso",
     "start": "Iniciar transferência",
@@ -236,12 +236,18 @@
     "pathOnTarget": "No destino:",
     "notEnoughSpace": "O destino tem menos espaço livre do que a transferência precisa.",
     "noFileAccess": "O qui não vê os arquivos em {{instance}}, então um arquivo com outro conteúdo no mesmo caminho pode ser substituído.",
-    "crossSeedsStay_one": "{{count}} cross-seed fica em {{source}}. Ele lê estes arquivos por hardlinks, e o qui não consegue criar hardlinks em {{target}} sem acesso aos arquivos. Para movê-lo também, dê ao qui acesso aos arquivos de {{target}}, no próprio disco do qui ou por SSH, ou faça o cross-seed novamente em {{target}}.",
-    "crossSeedsStay_other": "{{count}} cross-seeds ficam em {{source}}. Eles leem estes arquivos por hardlinks, e o qui não consegue criar hardlinks em {{target}} sem acesso aos arquivos. Para movê-los também, dê ao qui acesso aos arquivos de {{target}}, no próprio disco do qui ou por SSH, ou faça o cross-seed novamente em {{target}}.",
-    "crossSeedsStayForced_one": "{{count}} cross-seed fica em {{source}}. Ele lê estes arquivos por hardlinks, e um torrent de transferência não consegue criar hardlinks. Para movê-lo também, selecione o modo \"Automático\" ou \"Copiar pelo qui\".",
-    "crossSeedsStayForced_other": "{{count}} cross-seeds ficam em {{source}}. Eles leem estes arquivos por hardlinks, e um torrent de transferência não consegue criar hardlinks. Para movê-los também, selecione o modo \"Automático\" ou \"Copiar pelo qui\".",
+    "crossSeedsStay_one": "{{count}} cross-seed fica em {{source}}. Ele mantém os próprios arquivos por hardlinks, e o qui não consegue criar hardlinks em {{target}} sem acesso aos arquivos. Para movê-lo também, dê ao qui acesso aos arquivos de {{target}}, no próprio disco do qui ou por SSH, ou faça o cross-seed novamente em {{target}}.",
+    "crossSeedsStay_other": "{{count}} cross-seeds ficam em {{source}}. Eles mantêm os próprios arquivos por hardlinks, e o qui não consegue criar hardlinks em {{target}} sem acesso aos arquivos. Para movê-los também, dê ao qui acesso aos arquivos de {{target}}, no próprio disco do qui ou por SSH, ou faça o cross-seed novamente em {{target}}.",
+    "crossSeedsStayForced_one": "{{count}} cross-seed fica em {{source}}. Ele mantém os próprios arquivos por hardlinks, e um torrent de transferência não consegue criar hardlinks. Para movê-lo também, selecione o modo \"Automático\" ou \"Copiar pelo qui\".",
+    "crossSeedsStayForced_other": "{{count}} cross-seeds ficam em {{source}}. Eles mantêm os próprios arquivos por hardlinks, e um torrent de transferência não consegue criar hardlinks. Para movê-los também, selecione o modo \"Automático\" ou \"Copiar pelo qui\".",
     "crossSeedsLeft_one": "{{count}} cross-seed fica em {{source}}, porque \"Mover também os cross-seeds\" está desligado.",
     "crossSeedsLeft_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado.",
+    "crossSeedsLeftLinked_one": "{{count}} cross-seed fica em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Ele mantém os próprios arquivos por hardlinks.",
+    "crossSeedsLeftLinked_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Eles mantêm os próprios arquivos por hardlinks.",
+    "crossSeedsLeftAtPath_one": "{{count}} cross-seed fica em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Ele compartilha arquivos no mesmo caminho, então eles ficam em {{source}}, e o qui não os remove quando ele sai. Um cross-seed com hardlinks ou reflinks evita isso.",
+    "crossSeedsLeftAtPath_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Eles compartilham arquivos no mesmo caminho, então os arquivos ficam em {{source}}, e o qui não os remove quando os cross-seeds saem. Cross-seeds com hardlinks ou reflinks evitam isso.",
+    "linkedFiles_one": "{{count}} arquivo já está em {{target}} de uma transferência anterior. O qui o vincula lá, ou o copia se o vínculo falhar.",
+    "linkedFiles_other": "{{count}} arquivos já estão em {{target}} de uma transferência anterior. O qui os vincula lá, ou copia um arquivo cujo vínculo falhar.",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Em {{instance}}"
   },
@@ -280,7 +286,9 @@
       "other": "Outros motivos. O log do qui cita cada torrent."
     },
     "uniqueSize": "Tamanho único",
-    "freeAt": "Espaço livre em {{folder}}. Alguns torrents podem ir para outras pastas. Na sua vez, cada Transferência verifica o espaço livre na pasta superior comum aos seus torrents, se o qui conseguir lê-lo. Um disco montado abaixo dessa pasta não é verificado."
+    "freeAt": "Espaço livre em {{folder}}. Alguns torrents podem ir para outras pastas. Na sua vez, cada Transferência verifica o espaço livre na pasta superior comum aos seus torrents, se o qui conseguir lê-lo. Um disco montado abaixo dessa pasta não é verificado.",
+    "linkedTorrents_one": "Uma transferência anterior colocou os arquivos de {{count}} torrent em {{target}}, então o qui vincula os arquivos que ainda estão lá quando possível, e copia o restante.",
+    "linkedTorrents_other": "Uma transferência anterior colocou os arquivos de {{count}} torrents em {{target}}, então o qui vincula os arquivos que ainda estão lá quando possível, e copia o restante."
   },
   "settings": {
     "title": "Transferências",

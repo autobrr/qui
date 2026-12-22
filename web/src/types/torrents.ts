@@ -167,6 +167,14 @@ export interface Torrent {
   uploaded_session: number
   upspeed: number
   copy_group?: CopyGroupRow
+  scheduled_delete?: ScheduledDeleteRow
+}
+
+export interface ScheduledDeleteRow {
+  seeding_time_seconds?: number
+  ratio?: number
+  delete_files: boolean
+  block_cross_seeds?: boolean
 }
 
 export interface CopyGroupRow {
@@ -276,14 +284,21 @@ export interface TorrentResponse {
   exprError?: string
 }
 
+export interface AddTorrentExisting {
+  hash: TorrentHash
+  name: TorrentName
+}
+
 export interface AddTorrentFailedURL {
   url: string
   error: string
+  existing?: AddTorrentExisting
 }
 
 export interface AddTorrentFailedFile {
   filename: string
   error: string
+  existing?: AddTorrentExisting
 }
 
 export interface AddTorrentResponse {
@@ -326,12 +341,6 @@ export interface TorrentStreamPayload {
   meta?: TorrentStreamMeta
   version?: TorrentStreamVersion
   error?: string
-}
-
-export interface MainData {
-  rid: number
-  serverState?: ServerState
-  server_state?: ServerState
 }
 
 export interface Category {

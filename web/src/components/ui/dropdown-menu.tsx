@@ -7,12 +7,12 @@ import * as React from "react"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 
+import { usePanelOpen } from "@/hooks/useCloseOnBack"
 import { cn } from "@/lib/utils"
 
-function DropdownMenu({
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+function DropdownMenu(props: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+  const panel = usePanelOpen(props)
+  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} {...panel} />
 }
 
 function DropdownMenuPortal({

@@ -35,7 +35,7 @@ jobs:
             if ! grep -qE '\.go$|^go\.(mod|sum)$|^\.github/workflows/lint\.yml$' <<<"$files"; then
               go=false
             fi
-            if [[ $go == false ]] && ! grep -qE '^internal/database/(migrations|postgres_migrations)/|^docs/adr/|^\.golangci\.ya?ml$|^scripts/ratchet/|^web/eslint-suppressions\.json$|^web/scripts/modal-migration-allowlist\.json$|^\.file-size\.json$' <<<"$files"; then
+            if [[ $go == false ]] && ! grep -qE '^internal/database/(migrations|postgres_migrations)/|^docs/adr/|^\.golangci\.ya?ml$|^scripts/ratchet/|^web/eslint-suppressions\.json$|^\.file-size\.json$' <<<"$files"; then
               backend=false
             fi
             if ! grep -qE '^web/|^internal/themes/assets/|^\.github/workflows/lint\.yml$' <<<"$files"; then
@@ -105,7 +105,7 @@ jobs:
 
       - name: Set up Node
         if: needs.changes.outputs.web == 'true'
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -151,6 +151,11 @@ jobs:
         working-directory: web
         run: pnpm check:feature-map --base "origin/${{ github.base_ref }}"
 
+      - name: Find unused frontend files, exports, and dependencies
+        if: needs.changes.outputs.web == 'true'
+        working-directory: web
+        run: pnpm check:unused
+
       - name: Check for mojibake
         run: make check-mojibake
 
@@ -191,7 +196,7 @@ jobs:
               # Each backend applies only the shared table and its own table.
               backend=postgres
               [ "${old%/*}" = internal/database/migrations ] && backend=sqlite
-              if ! sed -En "/^var (shared|$backend)MigrationFilenameRenames /,/^}/p" internal/database/db.go | grep -A1 "from: *\"$(basename "$old")\"" | grep -q "to: *\"$(basename "$new")\""; then
+              if ! grep -q "to: *\"$(basename "$new")\"" <<<"$(sed -En "/^var (shared|$backend)MigrationFilenameRenames /,/^}/p" internal/database/db.go | grep -A1 "from: *\"$(basename "$old")\"")"; then
                 echo "::error file=$new::$old was renamed to $new without a from/to entry in sharedMigrationFilenameRenames or ${backend}MigrationFilenameRenames in internal/database/db.go."
                 status=1
               fi
@@ -275,6 +280,10 @@ jobs:
       # allowlist. See "Ratchet" in docs/linting.md.
       - name: Check the lint ratchet
         run: go run ./scripts/ratchet -base "origin/${{ github.base_ref }}"
+
+      - name: Find Go functions that nothing reaches
+        if: needs.changes.outputs.go == 'true'
+        run: go run ./scripts/deadcode
 
       - name: Fail if gofix drift was found
         if: steps.gofix.outcome == 'failure'

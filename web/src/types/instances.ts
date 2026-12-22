@@ -164,19 +164,6 @@ export interface InstanceReannounceActivity {
   timestamp: string
 }
 
-export interface InstanceReannounceCandidate {
-  instanceId: number
-  hash: TorrentHash
-  torrentName?: TorrentName
-  trackers?: TrackerAddress
-  timeActiveSeconds?: number
-  category?: TorrentCategory
-  tags?: TorrentTags
-  state: "watching" | "reannouncing" | "cooldown"
-  hasTrackerProblem: boolean
-  waitingForInitial: boolean
-}
-
 export interface InstanceError {
   id: number
   instanceId: number

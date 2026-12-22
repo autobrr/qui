@@ -15,6 +15,7 @@
     "notifications": "Notifikace",
     "dateTime": "Čas a jazyk",
     "displayProfiles": "Profily zobrazení",
+    "keyboardShortcuts": "Klávesové zkratky",
     "statistics": "Statistiky",
     "trackers": "Úpravy trackerů",
     "premiumThemes": "Motivy",
@@ -37,6 +38,7 @@
       "application": "Verze, aktualizace a údaje o serveru",
       "dateTime": "Časové pásmo, formát data a jazyk",
       "displayProfiles": "Uložené vzhledy seznamu torrentů",
+      "keyboardShortcuts": "Nastavte klávesy pro stránky a instance",
       "statistics": "Co qui zaznamenává a jak dlouho to uchovává",
       "trackers": "Přejmenování trackerů a sloučení jejich domén",
       "premiumThemes": "Motivy, nabídka motivů a vaše licence",
@@ -1508,6 +1510,91 @@
     },
     "toasts": {
       "saveFailed": "Nastavení MCP se nepodařilo uložit"
+    }
+  },
+  "shortcuts": {
+    "groupDescriptions": {
+      "navigation": "Otevře stránku odkudkoli.",
+      "instances": "Otevře instanci v pořadí z postranního panelu.",
+      "torrentActions": "Spustí se na zaškrtnutých torrentech v seznamu torrentů.",
+      "fixedKeys": "Vestavěné. Tyto klávesy nelze změnit."
+    },
+    "groups": {
+      "navigation": "Navigace",
+      "instances": "Instance",
+      "torrentActions": "Akce torrentů",
+      "fixedKeys": "Pevné klávesy"
+    },
+    "subgroups": {
+      "state": "Stav",
+      "queue": "Fronta",
+      "organize": "Uspořádání",
+      "limitsAndModes": "Limity a režimy",
+      "copyAndShare": "Kopírování a sdílení"
+    },
+    "fixedKeys": {
+      "openPalette": "Otevřít paletu příkazů",
+      "focusSearch": "Přesunout fokus do vyhledávacího pole",
+      "selectAll": "Vybrat vše",
+      "moveRow": "Posunout se o řádek",
+      "extendSelection": "Rozšířit výběr",
+      "openDetails": "Otevřít podrobnosti",
+      "escape": "Zavřít podrobnosti, zrušit výběr nebo vymazat hledání",
+      "scrollList": "Posunout seznam"
+    },
+    "addFor": "Přidat zkratku pro {{command}}",
+    "changeKey": "Změnit {{key}} pro {{command}}",
+    "removeKey": "Odebrat {{key}}",
+    "recorderLabel": "Zaznamenat zkratku pro {{command}}",
+    "pressAKey": "Stiskněte klávesu…",
+    "browserReservedHint": "Klávesy vyhrazené prohlížečem nebo systémem, například {{key}}, sem nedorazí.",
+    "errors": {
+      "fixedKey": "{{key}} je pevná klávesa: {{action}}",
+      "ime": "Pro záznam klávesy vypněte metodu vstupu",
+      "dead": "Mrtvé klávesy se kombinují s další klávesou, takže nemohou být součástí zkratky",
+      "altgr": "AltGr píše znaky, takže nemůže být součástí zkratky"
+    },
+    "inactiveReason": "Neaktivní — {{command}} používá {{key}}",
+    "status": {
+      "started": "Zaznamenávání zkratky pro {{command}}. Stiskněte klávesu, nebo Esc pro zrušení.",
+      "recorded": "Zaznamenáno {{key}} pro {{command}}.",
+      "cancelled": "Zaznamenávání zrušeno.",
+      "removed": "Odebráno {{key}} z {{command}}.",
+      "moved": "{{key}} přesunuta k {{command}}.",
+      "reset": "{{command}} má znovu výchozí klávesy.",
+      "resetAll": "Všechny zkratky mají znovu výchozí klávesy."
+    },
+    "description": "Otevřete skupinu a vyberte klávesu pro změnu, nebo + pro přidání nové.",
+    "places": {
+      "everywhere": "Všude",
+      "torrentList": "Seznam torrentů"
+    },
+    "openNamedInstance": "Otevřít {{name}}",
+    "instanceSlot": "Instance {{number}}",
+    "noInstance": "Žádná instance",
+    "noActiveInstances": "Žádné aktivní instance.",
+    "keyCount_one": "{{count}} klávesa",
+    "keyCount_few": "{{count}} klávesy",
+    "keyCount_other": "{{count}} kláves",
+    "changedMark": "{{command}} se liší od výchozího nastavení",
+    "resetToDefault": "Obnovit výchozí",
+    "moveItHere": "Přesunout sem",
+    "move": {
+      "title": "Přesunout sem?",
+      "description": "{{key}} spouští {{holder}}. Přesunout ji k {{command}}?"
+    },
+    "resetAll": {
+      "action": "Obnovit vše",
+      "title": "Obnovit všechny zkratky?",
+      "description_one": "{{count}} změněný příkaz se vrátí ke svým výchozím klávesám.",
+      "description_few": "{{count}} změněné příkazy se vrátí ke svým výchozím klávesám.",
+      "description_other": "{{count}} změněných příkazů se vrátí ke svým výchozím klávesám."
+    },
+    "search": {
+      "label": "Hledat podle příkazu, skupiny nebo klávesy",
+      "placeholder": "Hledat zkratky...",
+      "noMatch": "Hledání „{{query}}“ neodpovídá žádný příkaz ani klávesa.",
+      "matchCount": "{{shown}} z {{total}}"
     }
   }
 }

@@ -72,6 +72,7 @@ type part struct {
 	checked         []byte
 	headStartProven bool
 	passed          bool
+	sameAsSource    bool
 }
 
 func (p *part) rel(f file) string {
@@ -87,6 +88,8 @@ type groupFile struct {
 	linked     bool
 	hardlinkOf *groupFile
 	linksCopy  bool
+	fromLeft   bool
+	notOwn     bool
 }
 
 func groupFiles(parts []*part) (files []*groupFile, byRel map[string]*groupFile, err error) {

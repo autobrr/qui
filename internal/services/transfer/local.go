@@ -5,6 +5,9 @@ package transfer
 
 import (
 	"context"
+	"errors"
+	"slices"
+	"strings"
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/pkg/hardlinktree"
@@ -62,4 +65,108 @@ func linkedBytes(files []*groupFile) (int, int64) {
 		}
 	}
 	return n, size
+}
+
+func (j *job) linkLeft(ctx context.Context) error {
+	if j.reached(stepPlace) {
+		j.restoreLinks()
+		return nil
+	}
+	if !j.rec.Options.LeftEntry {
+		return nil
+	}
+	switch j.rec.Way {
+	case WayLocal, WaySFTP:
+	case WayBitTorrent:
+		j.logf("%s has the data of this torrent from an earlier Transfer, but %s, so the Transfer torrent passes every file.", j.target.Name, j.noLinksBy())
+		return nil
+	case WayNone:
+		return nil
+	}
+	if err := j.unlinkRecorded(ctx); err != nil {
+		return err
+	}
+	from, movedOf := map[*groupFile]string{}, map[*groupFile]string{}
+	var todo []*groupFile
+	for _, p := range j.parts {
+		links, why := j.svc.linksFor(ctx, j.source.ID, p.Hash, j.target, j.rootPaths, p.src.files)
+		if why != "" {
+			j.logf("%s", why)
+		}
+		for _, f := range p.plan {
+			g := j.byRel[p.rel(f)]
+			to, ok := links.at[f.name]
+			if _, made := j.made[g]; made || !ok || f.pad || g.onTarget || g.linked || from[g] != "" {
+				continue
+			}
+			from[g], movedOf[g], g.notOwn = to, links.moved, !links.entry.SeparateCopy
+			todo = append(todo, g)
+		}
+	}
+	if len(todo) == 0 {
+		return nil
+	}
+	if err := j.recordLinks(ctx, todo); err != nil {
+		return err
+	}
+	d := j.rootPaths
+	var linked []*groupFile
+	var size int64
+	for _, f := range todo {
+		same, err := j.dstFiles.SameFilesystem(ctx, from[f], j.rootDir)
+		switch {
+		case errors.Is(err, fsops.ErrConnectionLost):
+			return temporary("qui cannot link %s on %s: %w", f.rel, j.target.Name, targetError{err})
+		case err != nil:
+			j.logf("qui cannot link %s to the file of %s on %s, so it copies the file: %v", f.rel, movedOf[f], j.target.Name, err)
+			continue
+		case !same:
+			j.logf("qui cannot link %s to the file of %s on %s, because the two folders are on different filesystems, so it copies the file.",
+				f.rel, movedOf[f], j.target.Name)
+			continue
+		}
+		plan, err := hardlinktree.BuildSingleFilePlan(d, j.rootDir, j.tempName(f.rel), from[f])
+		if err == nil {
+			_, err = j.dstFiles.HardlinkTree(ctx, plan)
+		}
+		if errors.Is(err, fsops.ErrConnectionLost) {
+			return temporary("qui cannot link %s on %s: %w", f.rel, j.target.Name, targetError{err})
+		}
+		if err != nil {
+			j.logf("qui cannot link %s to the file of %s on %s, so it copies the file: %v", f.rel, movedOf[f], j.target.Name, err)
+			continue
+		}
+		j.made[f], f.fromLeft = f.size, true
+		linked = append(linked, f)
+		size += f.size
+	}
+	if err := j.recordLinks(ctx, linked); err != nil {
+		return err
+	}
+	switch n := len(linked); {
+	case n == 1:
+		j.logf("1 file (%s) is already on %s from an earlier Transfer, so qui links it to the file of %s there and copies nothing for it.",
+			formatBytes(size), j.target.Name, movedNames(linked, movedOf))
+	case n > 1:
+		j.logf("%d files (%s) are already on %s from an earlier Transfer, so qui links them to the files of %s there and copies nothing for them.",
+			n, formatBytes(size), j.target.Name, movedNames(linked, movedOf))
+	}
+	return nil
+}
+
+func movedNames(files []*groupFile, movedOf map[*groupFile]string) string {
+	var names []string
+	for _, f := range files {
+		if !slices.Contains(names, movedOf[f]) {
+			names = append(names, movedOf[f])
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+func (j *job) noLinksBy() string {
+	if j.blind {
+		return "qui cannot make hardlinks on " + j.target.Name + " without file access"
+	}
+	return "a Transfer torrent cannot make hardlinks"
 }

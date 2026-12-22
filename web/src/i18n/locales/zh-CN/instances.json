@@ -505,7 +505,6 @@
         "willNotRunOnMore": "不会在 {{instances}} +{{more}} 上运行",
         "willNotRunReason": "{{instance}}：{{reason}}",
         "runOn": "在：",
-        "enableEverywhere": "确认后，此规则会在每个实例上开启。",
         "dryRunTitle": "试运行“{{name}}”？",
         "dryRunDescription": "qui 会在你选择的实例上运行一次工作流，只记录它会做什么。不会更改任何种子。",
         "dryRunConfirm": "试运行",
@@ -516,6 +515,7 @@
         "runSummary": "已在 {{total}} 个实例中的 {{ran}} 个上运行。",
         "close": "关闭",
         "runStatus": {
+          "excluded": "已排除",
           "ran": "已运行",
           "busy": "忙碌",
           "failed": "失败",
@@ -533,10 +533,10 @@
         "pendingLine": "{{name}}：{{waiting}}",
         "move": {
           "title": "将“{{name}}”移至全局？",
-          "description": "它会离开 {{instance}}，并在每个实例上运行。它以关闭状态开始。",
           "confirm": "移至全局",
           "failed": "无法移动工作流。",
           "doneTitle": "“{{name}}”现在是全局工作流",
+          "sourceOnly": "工作流将移至全局，初始状态为停用，仅选中 {{instance}}。",
           "turnedOff": "它已关闭。准备好后，在“全局”行中开启它。",
           "sameName": "其他实例上同名的工作流：",
           "sameNameLine": "{{instance}} 上的 {{name}}"
@@ -605,6 +605,7 @@
         "exportedDryRun_other": "将导出 {{count}} 个种子",
         "exportFailed_other": "{{count}} 个种子导出失败",
         "transferredDryRun_other": "将传输 {{count}} 个种子",
+        "transferLinkedFiles_other": "{{count}} 个文件已在 {{target}}。qui 将链接它们，链接失败的文件才会复制。",
         "deleteWaiting_other": "{{count}} 个种子将等待删除",
         "torrents_other": "{{count}} 个种子"
       },
@@ -627,6 +628,19 @@
           "missingName": "缺少或无效的 'name' 字段",
           "missingConditions": "缺少或无效的 'conditions' 字段"
         }
+      },
+      "instanceImport": {
+        "title": "匹配实例",
+        "map": "{{name}} 的目标实例",
+        "choose": "选择实例",
+        "skip": "跳过相关工作流",
+        "confirm": "确认实例匹配",
+        "globalOnly": "有实例选择或实例条件的工作流请选择全局。",
+        "mappingFailed": "无法将实例匹配结果应用于此工作流。",
+        "invalidReference": "实例引用无效",
+        "skipped": "已根据实例选择跳过",
+        "unmapped": "实例匹配未确认",
+        "edit": "保存新的实例匹配将关闭此工作流。"
       },
       "workflowImport": {
         "title": "导入工作流",
@@ -743,7 +757,8 @@
       "deleteMenu": "删除…",
       "deletedToday": "今日删除：{{count}}",
       "allInstancesOffDescription": "所有实例都已关闭。在设置中开启一个实例即可运行其工作流。",
-      "openInstanceSettings": "打开实例设置"
+      "openInstanceSettings": "打开实例设置",
+      "scheduledDelete": "计划删除"
     },
     "runWorkflowNow": {
       "action": "立即运行…",
@@ -799,6 +814,7 @@
       "loadMore": "加载更多",
       "exportCSV": "导出 CSV",
       "saveWithoutPreview": "跳过预览并保存",
+      "enableWithoutPreview": "跳过预览并启用",
       "previewFailed": "预览失败：{{error}}",
       "skipPreviewHint": "规则在下次运行时仍会作用于每个匹配的种子。您可以不等待预览直接保存。",
       "deletes": "删除",
@@ -1674,13 +1690,31 @@
       "trackersLoading": "正在加载 Tracker…可直接输入域名",
       "removeItem": "移除“{{name}}”",
       "opensInNewTab": "（在新标签页中打开）",
+      "instanceCondition": {
+        "field": "实例",
+        "required": "请至少选择一个实例",
+        "suggestions": "显示建议",
+        "missing": "条件或评分中缺少实例 — {{names}}",
+        "delete": "删除操作的每个分支都必须检查种子字段。",
+        "tagRemoval": "{{names}} 上没有匹配的分支，完全同步可能会移除这些实例上此工作流管理的标签。"
+      },
       "global": {
         "addTitle": "添加全局工作流",
         "editTitle": "编辑全局工作流",
-        "pickerHint": "工作流本身会在每个可运行的活动实例上运行。",
+        "instances": "实例",
+        "all": "所有实例",
+        "only": "仅选中的实例",
+        "except": "除选中项外的所有实例",
+        "onlyNames": "仅 {{names}}",
+        "exceptNames": "除 {{names}} 外的所有实例",
+        "none": "仅选中的实例（未选择）",
+        "exceptNone": "除选中项外的所有实例（未选择）",
+        "missing": "{{name}}（已缺失）",
+        "preview": "预览实例",
+        "previewHint": "用于预览和试运行的实例",
+        "noTarget": "请选择一个活跃实例以预览或启用此工作流。",
         "willNotRunTitle": "此工作流不会运行的位置",
-        "willNotRunLine": "{{instance}}：“{{field}}”需要 {{requires}}。",
-        "previewOn": "用于预览、试运行和建议的实例："
+        "willNotRunLine": "{{instance}}：“{{field}}”需要 {{requires}}。"
       }
     },
     "sections": {

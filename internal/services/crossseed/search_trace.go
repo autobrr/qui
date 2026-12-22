@@ -4,9 +4,11 @@
 package crossseed
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/autobrr/qui/internal/services/jackett"
@@ -138,4 +140,63 @@ func buildSearchIndexerOutcomes(requested, covered []int, errs map[int]searchInd
 
 	sort.Slice(outcomes, func(i, j int) bool { return outcomes[i].IndexerID < outcomes[j].IndexerID })
 	return outcomes
+}
+
+func (scope searchScope) noSiteDetail() string {
+	if scope.skipReason == noGazelleKeySkipReason {
+		return scope.skipReason
+	}
+	var reasons []string
+	if scope.skipReason != noEligibleIndexersSkipReason {
+		reasons = append(reasons, scope.skipReason)
+	}
+	for _, lookup := range scope.gazelle {
+		if lookup.Status != GazelleNotAsked || lookup.Reason == GazelleReasonNotSelected && !scope.facts.gazelleOnly {
+			continue
+		}
+		reason := gazelleReasonText(lookup)
+		if lookup.Reason == GazelleReasonSourceSite {
+			reason = "source site"
+		}
+		reasons = append(reasons, lookup.ShortName+" ("+reason+")")
+	}
+	if len(reasons) == 0 {
+		return scope.skipReason
+	}
+	return strings.Join(reasons, " · ")
+}
+
+func (resp *TorrentSearchResponse) noMatchDetail() string {
+	var reasons []string
+	for _, lookup := range resp.GazelleLookups {
+		if lookup.Status == GazelleNoMatch && lookup.Detail != "" {
+			reasons = append(reasons, lookup.ShortName+" ("+lookup.Detail+")")
+		}
+	}
+	if trace := resp.DecisionTrace; trace != nil {
+		reasons = append(reasons, trace.noMatchDetail(resp.Partial))
+	}
+	return strings.Join(reasons, " · ")
+}
+
+func (trace *SearchDecisionTrace) noMatchDetail(partial bool) string {
+	var reasons []string
+	for _, reason := range slices.Sorted(maps.Keys(trace.RejectionCounts)) {
+		reasons = append(reasons, fmt.Sprintf("%s ×%d", reason, trace.RejectionCounts[reason]))
+	}
+	if trace.LateContentFiltered > 0 {
+		reasons = append(reasons, fmt.Sprintf("%d excluded by content filters", trace.LateContentFiltered))
+	}
+	if trace.DuplicateFiltered > 0 {
+		reasons = append(reasons, fmt.Sprintf("%d already in qBittorrent", trace.DuplicateFiltered))
+	}
+	if len(reasons) == 0 {
+		reasons = append(reasons, "no results")
+	}
+	if partial || slices.ContainsFunc(trace.Indexers, func(i SearchIndexerOutcome) bool {
+		return i.Status == searchIndexerStatusError || i.Status == searchIndexerStatusNotCovered
+	}) {
+		reasons = append(reasons, "incomplete search")
+	}
+	return "Torznab (" + strings.Join(reasons, ", ") + ")"
 }

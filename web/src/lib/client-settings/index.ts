@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-export { readRaw, subscribeClientSettings } from "./local-store"
+export { readRaw, subscribeClientSettings, subscribeClientSettingsPrefix } from "./local-store"
 export {
   createDisplayProfile,
   deleteDisplayProfile,
@@ -38,7 +38,8 @@ export {
   useDropLegacyKey,
   useLastColumnSetupInstance,
   writeClientSetting,
+  writeClientSettingsTogether,
   type DisplayProfilesApi,
 } from "./react-bindings"
-export { isSyncReady as isClientSettingsLoaded, markClientSettingsUnavailable, subscribeSyncReady as subscribeClientSettingsLoaded, writeRaw } from "./save-queue"
+export { isSyncReady as isClientSettingsLoaded, isSyncSettled as isClientSettingsSettled, markClientSettingsUnavailable, subscribeSyncReady as subscribeClientSettingsLoaded, writeRaw } from "./save-queue"
 export { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "./server-snapshot"

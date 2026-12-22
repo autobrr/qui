@@ -233,3 +233,123 @@ func (r *streamCompressionRecorder) SetWriteDeadline(time.Time) error {
 	r.deadlineSet = true
 	return nil
 }
+
+func TestCompressionMiddlewareEncodingSelectionAndContentTypes(t *testing.T) {
+	mw, err := newCompressionMiddleware()
+	require.NoError(t, err)
+
+	payload := bytes.Repeat([]byte("compressible payload line\n"), 128)
+
+	t.Run("encoding priority prefers zstd over gzip over br", func(t *testing.T) {
+		handler := mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(payload)
+		}))
+
+		for _, tc := range []struct {
+			accept string
+			want   string
+		}{
+			{"zstd, gzip, br, deflate", "zstd"},
+			{"gzip, deflate, br", "gzip"},
+			{"br, deflate", "br"},
+			{"deflate", "deflate"},
+		} {
+			t.Run(tc.accept, func(t *testing.T) {
+				req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/test", nil)
+				req.Header.Set("Accept-Encoding", tc.accept)
+				res := httptest.NewRecorder()
+				handler.ServeHTTP(res, req)
+				require.Equal(t, http.StatusOK, res.Code)
+				require.Equal(t, tc.want, res.Header().Get("Content-Encoding"))
+			})
+		}
+	})
+
+	t.Run("skips already-compressed content types", func(t *testing.T) {
+		for _, contentType := range []string{
+			"application/zip",
+			"application/gzip",
+			"application/x-gzip",
+			"application/zstd",
+			"application/x-brotli",
+			"application/x-xz",
+			"application/x-bzip2",
+			"application/octet-stream",
+			"image/png",
+			"image/jpeg",
+			"font/woff2",
+		} {
+			t.Run(contentType, func(t *testing.T) {
+				handler := mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", contentType)
+					_, _ = w.Write(payload)
+				}))
+				req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/download", nil)
+				req.Header.Set("Accept-Encoding", "zstd, gzip, br")
+				res := httptest.NewRecorder()
+				handler.ServeHTTP(res, req)
+				require.Equal(t, http.StatusOK, res.Code)
+				require.Empty(t, res.Header().Get("Content-Encoding"))
+				require.Equal(t, payload, res.Body.Bytes())
+			})
+		}
+	})
+
+	t.Run("compresses compressible content types including tar and svg", func(t *testing.T) {
+		for _, contentType := range []string{
+			"application/json; charset=utf-8",
+			"text/plain; charset=utf-8",
+			"application/x-tar",
+			"image/svg+xml",
+		} {
+			t.Run(contentType, func(t *testing.T) {
+				handler := mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", contentType)
+					_, _ = w.Write(payload)
+				}))
+				req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/text", nil)
+				req.Header.Set("Accept-Encoding", "zstd, gzip, br")
+				res := httptest.NewRecorder()
+				handler.ServeHTTP(res, req)
+				require.Equal(t, http.StatusOK, res.Code)
+				require.Equal(t, "zstd", res.Header().Get("Content-Encoding"))
+			})
+		}
+	})
+}
+
+func BenchmarkCompressionMiddleware(b *testing.B) {
+	mw, err := newCompressionMiddleware()
+	require.NoError(b, err)
+
+	jsonPayload := []byte(`{"torrents":[` + strings.Repeat(`{"hash":"abcdef0123456789abcdef0123456789abcdef01","name":"Example.Release.1080p.WEB-DL-GRP","size":4294967296,"progress":1,"state":"uploading"},`, 1800) + `{}]}`)
+	zipPayload := bytes.Repeat([]byte{0x50, 0x4b, 0x03, 0x04, 0x9a, 0x2f, 0xe1, 0x7c, 0x13, 0x8b, 0x44, 0xd0, 0x67, 0xf2, 0x05, 0xaa}, 64*1024)
+
+	cases := []struct {
+		name           string
+		acceptEncoding string
+		contentType    string
+		payload        []byte
+	}{
+		{"gzip_vs_br_json_256KB", "gzip, deflate, br", "application/json", jsonPayload},
+		{"zstd_json_256KB", "zstd, gzip, br", "application/json", jsonPayload},
+		{"zip_archive_1MB", "zstd, gzip, br", "application/zip", zipPayload},
+	}
+
+	for _, tc := range cases {
+		handler := mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", tc.contentType)
+			_, _ = w.Write(tc.payload)
+		}))
+		b.Run(tc.name, func(b *testing.B) {
+			req := httptest.NewRequestWithContext(b.Context(), http.MethodGet, "/bench", nil)
+			req.Header.Set("Accept-Encoding", tc.acceptEncoding)
+			b.ReportAllocs()
+			for b.Loop() {
+				rec := httptest.NewRecorder()
+				handler.ServeHTTP(rec, req)
+			}
+		})
+	}
+}

@@ -21,7 +21,7 @@ const RECONCILE_MS = 450
 const GLIDE_MS = 250
 const COMPACT_HEIGHT = 300
 
-export const PANEL_TOP_CLEAR = "max(calc(var(--app-inset-top) + var(--app-fade-gap)), 0.75rem)"
+export const PANEL_TOP_CLEAR = "max(var(--app-inset-top), 0.75rem)"
 export const VIEWPORT_GLIDE = "motion-safe:transition-[top,bottom,height,max-height] motion-safe:duration-250 motion-safe:ease-[cubic-bezier(0.32,0.72,0,1)]"
 
 const NOT_TEXT_INPUTS = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"])

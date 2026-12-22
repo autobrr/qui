@@ -170,12 +170,15 @@ func (s *Service) HandleTorrentCompletion(ctx context.Context, instanceID int, t
 			Msg("[CROSSSEED-COMPLETION] Failed to reload completion torrent")
 		return
 	}
-	switch s.sourceGate().check(readyTorrent, sourceFilter{}) {
+	switch s.sourceGate().check(instanceID, readyTorrent, sourceFilter{}) {
 	case sourceMovingOrChecking:
 		logCompletionSkip(instanceID, readyTorrent, "[CROSSSEED-COMPLETION] Torrent resumed checking before completion search")
 		return
 	case sourceIncomplete:
 		logCompletionSkip(instanceID, readyTorrent, "[CROSSSEED-COMPLETION] Torrent is no longer fully downloaded")
+		return
+	case sourceScheduledDelete:
+		logCompletionSkip(instanceID, readyTorrent, "[CROSSSEED-COMPLETION] Torrent has a Scheduled delete")
 		return
 	default:
 	}
@@ -234,7 +237,7 @@ func (s *Service) shouldSkipCompletionTorrent(instanceID int, torrent *qbt.Torre
 		return true
 	}
 
-	if s.sourceGate().check(torrent, completionSourceFilter(completionSettings)) == sourceOutsideFilter {
+	if s.sourceGate().check(instanceID, torrent, completionSourceFilter(completionSettings)) == sourceOutsideFilter {
 		logCompletionSkip(instanceID, torrent, "[CROSSSEED-COMPLETION] Torrent does not match completion filters")
 		return true
 	}
@@ -458,7 +461,7 @@ func (s *Service) applyCompletionPollResultsLocked(
 			continue
 		}
 
-		if s.sourceGate().check(current, sourceFilter{}) == sourceIncomplete {
+		if s.sourceGate().check(instanceID, current, sourceFilter{}) == sourceIncomplete {
 			log.Warn().
 				Int("instanceID", instanceID).
 				Str("hash", current.Hash).
@@ -488,7 +491,7 @@ func (s *Service) keepWaitingForCompletion(
 	current *qbt.Torrent,
 	now time.Time,
 ) bool {
-	if s.sourceGate().check(current, sourceFilter{}) != sourceMovingOrChecking {
+	if s.sourceGate().check(instanceID, current, sourceFilter{}) != sourceMovingOrChecking {
 		return false
 	}
 

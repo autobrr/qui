@@ -3,11 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { cleanup, renderHook } from "@testing-library/react"
+import { act, cleanup, renderHook } from "@testing-library/react"
 import { Circle } from "lucide-react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { closeProblemReport, readProblemReportOpenState } from "@/components/problem-reports/open"
-import { findEntry } from "./palette"
+import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
+import { shortcutSettingKey } from "@/lib/shortcuts/effective-set"
+import { resetEffectiveShortcutsForTests, writeStoredCommandShortcuts } from "@/lib/shortcuts/store"
+import { findEntry, searchEntries } from "./palette"
 import { useDestinations } from "./useDestinations"
 
 const fixture = vi.hoisted(() => ({
@@ -31,10 +34,20 @@ vi.mock("@/lib/router-search", () => ({ navigateWithSearch: fixture.navigateWith
 vi.mock("@/hooks/useProblemReportsAvailable", () => ({ useProblemReportsAvailable: () => fixture.problemReportsAvailable }))
 vi.mock("./useThemeEntry", () => ({ useThemeEntry: () => ({ id: "action.theme", label: "Theme", icon: Circle }) }))
 
+function storeShortcuts(values: Record<string, { added: string[] }>) {
+  const stored = Object.fromEntries(Object.entries(values).map(([id, value]) => [shortcutSettingKey(id), JSON.stringify({ ...value, removed: [] })]))
+  for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, value)
+  seedAndMarkReady(stored)
+}
+
 afterEach(() => {
   cleanup()
+  localStorage.clear()
+  _resetClientSettingsForTests()
+  resetEffectiveShortcutsForTests()
   closeProblemReport()
   vi.clearAllMocks()
+  fixture.location = { pathname: "/instances/1", search: { q: "amber" } }
   fixture.problemReportsAvailable = true
 })
 
@@ -101,5 +114,73 @@ describe("useDestinations", () => {
     runEntry("settings.mcp")
 
     expect(fixture.navigate).toHaveBeenCalledWith({ to: "/settings", search: { tab: "mcp" } })
+  })
+
+  it("offers both sections of Transfers and opens each on its tab", () => {
+    const close = vi.fn()
+    const groups = renderHook(() => useDestinations(close)).result.current
+    const transfersPage = findEntry(groups, "page.transfers")
+    const sections = transfersPage?.sections?.flatMap(group => group.entries) ?? []
+
+    expect(sections.map(entry => ({ id: entry.id, label: entry.label, trail: entry.trail, current: entry.current }))).toEqual([
+      { id: "transfers.transfers", label: "transfers:tabs.transfers", trail: "common:nav.transfers", current: false },
+      { id: "transfers.shares", label: "transfers:tabs.shares", trail: "common:nav.transfers", current: false },
+    ])
+
+    sections[0].run?.()
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(fixture.navigate).toHaveBeenLastCalledWith({ to: "/transfers", search: { tab: "transfers" } })
+
+    sections[1].run?.()
+    expect(close).toHaveBeenCalledTimes(2)
+    expect(fixture.navigate).toHaveBeenLastCalledWith({ to: "/transfers", search: { tab: "shares" } })
+  })
+
+  it("marks the open Transfers section as current, defaulting to Transfers with no tab", () => {
+    fixture.location = { pathname: "/transfers", search: {} }
+    const defaultGroups = renderHook(() => useDestinations(() => {})).result.current
+    expect(findEntry(defaultGroups, "transfers.transfers")?.current).toBe(true)
+    expect(findEntry(defaultGroups, "transfers.shares")?.current).toBe(false)
+
+    cleanup()
+    fixture.location = { pathname: "/transfers", search: { tab: "shares" } }
+    const sharesGroups = renderHook(() => useDestinations(() => {})).result.current
+    expect(findEntry(sharesGroups, "transfers.transfers")?.current).toBe(false)
+    expect(findEntry(sharesGroups, "transfers.shares")?.current).toBe(true)
+  })
+
+  it("finds Shares in top-level search without duplicating the Transfers page row", () => {
+    const groups = renderHook(() => useDestinations(() => {})).result.current
+
+    expect(searchEntries(groups, "shares").map(entry => entry.id)).toContain("transfers.shares")
+    expect(searchEntries(groups, "transfers").map(entry => entry.id)).not.toContain("transfers.transfers")
+  })
+
+  it("hints the first active Shortcut of the Open Command on a page row, and no key on a page without one", () => {
+    storeShortcuts({ "nav.dashboard": { added: ["g"] }, "nav.statistics": { added: ["g", "s"] } })
+
+    const groups = renderHook(() => useDestinations(() => {})).result.current
+
+    expect(findEntry(groups, "page.dashboard")?.keyHint).toBe("G")
+    expect(findEntry(groups, "page.statistics")?.keyHint).toBe("S")
+    expect(findEntry(groups, "page.search")?.keyHint).toBeUndefined()
+  })
+
+  it("keeps Ctrl/Cmd+1 on an instance row and gives it no hint", () => {
+    storeShortcuts({ "instance.1": { added: ["i"] }, "instance.unified": { added: ["u"] } })
+
+    const groups = renderHook(() => useDestinations(() => {})).result.current
+
+    const instanceRows = ["instance.1", "instance.unified"].map(id => findEntry(groups, id))
+    expect(instanceRows.map(row => [row?.shortcut, row?.keyHint])).toEqual([["1", undefined], ["0", undefined]])
+  })
+
+  it("shows a changed Shortcut on the page row at once", () => {
+    storeShortcuts({ "nav.dashboard": { added: ["g"] } })
+    const { result } = renderHook(() => useDestinations(() => {}))
+
+    act(() => writeStoredCommandShortcuts("nav.dashboard", { added: ["h"], removed: [] }))
+
+    expect(findEntry(result.current, "page.dashboard")?.keyHint).toBe("H")
   })
 })

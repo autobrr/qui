@@ -17,7 +17,7 @@ pick() {
 	printf '%s\n' "$changed" | grep -E "$1" || true
 }
 
-code=$(printf '%s\n' "$changed" | grep -vE '\.mdx?$|^documentation/|^docs/|^\.github/|^scripts/.*\.(sh|py|txt)$' || true)
+code=$(printf '%s\n' "$changed" | grep -vE '\.mdx?$|^documentation/|^docs/|^\.github/|^scripts/triage/|^scripts/.*\.(sh|py|txt)$' || true)
 web=$(printf '%s\n' "$code" | grep '^web/' || true)
 go=$(printf '%s\n' "$code" | grep -v '^web/' || true)
 
@@ -121,7 +121,7 @@ fi
 if [ -n "$(pick '^docs/adr/')" ]; then
 	step adr-numbers go test -count=1 ./scripts/adr/
 fi
-if [ -n "$(pick '^\.github/scripts/')" ]; then
+if [ -n "$(pick '^\.github/scripts/|^scripts/triage/')" ]; then
 	step github-script-tests python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 fi
 if [ -n "$(docs_test_hits)" ]; then
@@ -140,6 +140,7 @@ step fmt make fmt
 if [ -n "$go" ]; then
 	step gofix-changed make gofix-changed
 	step lint-go make lint-go
+	step lint-deadcode make lint-deadcode
 fi
 if [ -n "$web" ]; then
 	step lint-web make lint-web

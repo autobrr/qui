@@ -36,7 +36,6 @@
     "altSpeedTurnOff": "Disattiva i limiti di velocità alternativi",
     "streamStatus": {
       "cached": "Visualizzazione di uno snapshot della dashboard in cache durante l'aggiornamento",
-      "fallback": "Aggiornamento statistiche dashboard",
       "error": "Problema dello stream; uso aggiornamento di fallback"
     }
   },

@@ -71,6 +71,7 @@ func withOptionalInstance(in *jsonschema.Schema) *jsonschema.Schema {
 }
 
 type instanceSkip struct {
+	Excluded     bool   `json:"excluded,omitzero"`
 	InstanceID   int    `json:"instanceId"`
 	InstanceName string `json:"instanceName"`
 	Field        string `json:"field" jsonschema:"the condition field or the key that needs what the instance lacks"`

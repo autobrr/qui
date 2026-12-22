@@ -25,6 +25,8 @@ import { useInfiniteQuery } from "@tanstack/react-query"
 import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
+import { DeleteFilesBadge } from "./DeletePreviewCounts"
+
 const ACTION_LABEL_KEYS: Record<AutomationActivity["action"], string> = {
   deleted_ratio: "preferences.activityRunDialog.actionLabels.deleted_ratio",
   deleted_seeding: "preferences.activityRunDialog.actionLabels.deleted_seeding",
@@ -155,6 +157,7 @@ export function AutomationActivityRunDialog({
                   <TruncatedText className="block max-w-[320px]">
                     {incognito.torrentName(item) || incognito.hash(item.hash)}
                   </TruncatedText>
+                  <DeleteFilesBadge filesKept={activity.details?.filesKept} />
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2">

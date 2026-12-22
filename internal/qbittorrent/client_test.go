@@ -953,3 +953,141 @@ func TestSyncUpdateMovesCountsGenerationOnlyForCountedChanges(t *testing.T) {
 	client.handleSyncUpdate(update(qbt.MainDataChanges{ServerState: true, Tags: true}))
 	require.Equal(t, uint64(1), client.countsGen.Load(), "a tag change invalidates the cached counts")
 }
+
+func TestSyncUpdateSkipsCountsGenOnVolatileOnlyChanges(t *testing.T) {
+	t.Parallel()
+
+	const (
+		hash1 = "1111111111111111111111111111111111111111"
+		hash2 = "2222222222222222222222222222222222222222"
+		hash3 = "3333333333333333333333333333333333333333"
+	)
+
+	base := []qbt.Torrent{
+		{
+			Hash:          hash1,
+			Name:          "Alpha",
+			State:         qbt.TorrentStateDownloading,
+			Category:      "movies",
+			Tags:          "permaseed",
+			Size:          1000,
+			ContentPath:   "/data/alpha",
+			Tracker:       "https://tracker.example.invalid/announce",
+			TrackersCount: 1,
+		},
+		{
+			Hash:          hash2,
+			Name:          "Beta",
+			State:         qbt.TorrentStateUploading,
+			Category:      "tv",
+			Tags:          "cross-seed",
+			Size:          2000,
+			ContentPath:   "/data/beta",
+			Tracker:       "https://tracker.example.invalid/announce",
+			TrackersCount: 1,
+		},
+	}
+
+	source := syncsnap.NewSource()
+	client := &Client{instanceID: 1}
+	client.handleSyncUpdate(source.Update(t, base...))
+	require.Equal(t, uint64(1), client.countsGen.Load(), "initial sync sets countsGen")
+
+	client.handleSyncUpdate(source.Partial(t, `{"rid":2,"torrents":{"`+hash1+`":{"dlspeed":5000,"upspeed":1000,"eta":120,"progress":0.5,"downloaded":500,"uploaded":250,"downloaded_session":500,"uploaded_session":250,"ratio":0.5,"last_activity":1700000100,"seeding_time":10,"time_active":60,"amount_left":500,"completed":500,"num_seeds":5,"num_leechs":2,"num_complete":10,"num_incomplete":3,"availability":1.0,"reannounce":1800,"popularity":1.5,"pieces_have":5,"total_wasted":0,"connections_count":7}}}`))
+	require.Equal(t, uint64(1), client.countsGen.Load(), "volatile-only torrent updates must not invalidate counts")
+
+	countedCases := []struct {
+		name    string
+		partial string
+	}{
+		{name: "state", partial: `{"rid":2,"torrents":{"` + hash1 + `":{"state":"uploading"}}}`},
+		{name: "category", partial: `{"rid":2,"torrents":{"` + hash1 + `":{"category":"tv"}}}`},
+		{name: "tags", partial: `{"rid":2,"torrents":{"` + hash1 + `":{"tags":"permaseed, new"}}}`},
+		{name: "size", partial: `{"rid":2,"torrents":{"` + hash1 + `":{"size":4096}}}`},
+		{name: "content_path", partial: `{"rid":2,"torrents":{"` + hash1 + `":{"content_path":"/data/moved"}}}`},
+		{name: "tracker", partial: `{"rid":2,"torrents":{"` + hash1 + `":{"tracker":"https://other.example.invalid/announce"}}}`},
+		{name: "trackers_count", partial: `{"rid":2,"torrents":{"` + hash1 + `":{"trackers_count":2}}}`},
+		{name: "torrent_added", partial: `{"rid":2,"torrents":{"` + hash3 + `":{"added_on":1700000000,"name":"Gamma","state":"stalledUP","size":500}}}`},
+		{name: "torrent_removed", partial: `{"rid":2,"torrents_removed":["` + hash2 + `"]}`},
+		{name: "categories_change", partial: `{"rid":2,"categories":{"books":{"name":"books"}}}`},
+		{name: "tags_change", partial: `{"rid":2,"tags":["extra"]}`},
+		{name: "trackers_change", partial: `{"rid":2,"trackers":{"https://other.example.invalid/announce":["` + hash1 + `"]}}`},
+	}
+
+	for _, tc := range countedCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			src := syncsnap.NewSource()
+			c := &Client{instanceID: 1}
+			c.handleSyncUpdate(src.Update(t, base...))
+			before := c.countsGen.Load()
+
+			c.handleSyncUpdate(src.Partial(t, tc.partial))
+			require.Equal(t, before+1, c.countsGen.Load(), "%s change must invalidate counts", tc.name)
+		})
+	}
+
+	t.Run("full_update_always_invalidates", func(t *testing.T) {
+		t.Parallel()
+
+		src := syncsnap.NewSource()
+		c := &Client{instanceID: 1}
+		c.handleSyncUpdate(src.Update(t, base...))
+		before := c.countsGen.Load()
+
+		c.fullUpdate.Store(true)
+		c.handleSyncUpdate(src.Partial(t, `{"rid":2,"torrents":{"`+hash1+`":{"dlspeed":100}}}`))
+		require.Equal(t, before+1, c.countsGen.Load(), "full update must invalidate counts")
+	})
+}
+
+func TestSharedContentPathsCarriedAcrossVolatileSyncAndClearedOnStructuralSync(t *testing.T) {
+	t.Parallel()
+
+	const (
+		hashShared1 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		hashShared2 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+		hashUnique  = "cccccccccccccccccccccccccccccccccccccccc"
+	)
+
+	src := syncsnap.NewSource()
+	client := &Client{instanceID: 1}
+
+	u1 := src.Update(t,
+		qbt.Torrent{Hash: hashShared1, ContentPath: "/data/shared", Size: 100, State: qbt.TorrentStateUploading},
+		qbt.Torrent{Hash: hashShared2, ContentPath: "/data/shared", Size: 200, State: qbt.TorrentStateUploading},
+		qbt.Torrent{Hash: hashUnique, ContentPath: "/data/unique", Size: 50, State: qbt.TorrentStateDownloading},
+	)
+	client.handleSyncUpdate(u1)
+
+	cached1 := client.sharedContentPaths(u1.Snapshot)
+	require.NotNil(t, cached1)
+	require.Equal(t, 1, cached1.numGroups)
+	require.Equal(t, cached1, client.cachedSharedContentPaths(u1.Snapshot))
+
+	u2 := src.Partial(t, `{"rid":2,"torrents":{"`+hashUnique+`":{"dlspeed":999}}}`)
+	client.handleSyncUpdate(u2)
+	cached2 := client.cachedSharedContentPaths(u2.Snapshot)
+	require.NotNil(t, cached2, "volatile update on unshared torrent must carry sharedPaths forward")
+	require.Equal(t, cached1.numGroups, cached2.numGroups)
+
+	u3 := src.Partial(t, `{"rid":3,"torrents":{"`+hashShared1+`":{"upspeed":42}}}`)
+	client.handleSyncUpdate(u3)
+	require.Nil(t, client.cachedSharedContentPaths(u3.Snapshot), "volatile update on shared torrent must drop stale pointer map")
+
+	cached3 := client.sharedContentPaths(u3.Snapshot)
+	require.NotNil(t, cached3)
+	require.Equal(t, 1, cached3.numGroups)
+
+	u4 := src.Partial(t, `{"rid":4,"torrents":{"`+hashShared1+`":{"content_path":"/data/moved"}}}`)
+	client.handleSyncUpdate(u4)
+	require.Nil(t, client.cachedSharedContentPaths(u4.Snapshot), "structural change must clear sharedPaths")
+	cached4 := client.sharedContentPaths(u4.Snapshot)
+	require.NotNil(t, cached4)
+	require.Equal(t, 0, cached4.numGroups)
+
+	older := client.sharedContentPaths(u3.Snapshot)
+	require.NotNil(t, older)
+	require.Equal(t, 1, older.numGroups, "a request that loaded u3 before the sync must not get the groups of u4")
+}

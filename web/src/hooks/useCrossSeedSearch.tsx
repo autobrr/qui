@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -13,6 +13,7 @@ import { useCrossSeedInstanceOf } from "@/hooks/useCrossSeedInstanceOf"
 import { useIsPhone } from "@/hooks/useMediaQuery"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { api } from "@/lib/api"
+import { crossSeedAnalysisQueryOptions } from "@/lib/cross-seed-utils"
 import { sitePickFromIds, sitePickOptions, useSitePickSources } from "@/lib/site-pick"
 import type {
   CrossSeedApplyResponse,
@@ -24,15 +25,6 @@ import type {
 } from "@/types"
 
 const CROSS_SEED_REFRESH_COOLDOWN_MS = 30_000
-
-export function crossSeedAnalysisQueryOptions(instanceId: number, hash: string) {
-  return queryOptions({
-    queryKey: ["cross-seed", "analysis", instanceId, hash] as const,
-    queryFn: () => api.analyzeTorrentForCrossSeedSearch(instanceId, hash),
-    staleTime: 60_000,
-    retry: false,
-  })
-}
 
 export function useCrossSeedSearch(instanceId: number) {
   const { t } = useTranslation("crossseed")

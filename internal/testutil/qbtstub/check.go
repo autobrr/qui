@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -140,7 +139,11 @@ func (s *Server) pieceStatesOf(w http.ResponseWriter, param func(string) string)
 
 func (s *Server) export(w http.ResponseWriter, param func(string) string) {
 	t, ok := s.torrent(param("hash"))
-	if !ok || t.add == nil {
+	switch {
+	case ok && t.ExportFail:
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	case !ok || t.add == nil || t.NoExport:
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
@@ -148,30 +151,46 @@ func (s *Server) export(w http.ResponseWriter, param func(string) string) {
 	_, _ = w.Write(t.add.torrent)
 }
 
-func (s *Server) renameFile(w http.ResponseWriter, param func(string) string) {
+func validRenamePath(name string) bool {
+	return name != "." && fs.ValidPath(name) && !strings.ContainsAny(name, `\:`)
+}
+
+func (s *Server) renamePath(w http.ResponseWriter, param func(string) string, folder bool) {
 	t, ok := s.torrent(param("hash"))
 	if !ok {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
 	names := s.fileNames(t)
-	index := slices.Index(names, param("oldPath"))
-	newPath := param("newPath")
-	if index < 0 || newPath == "" || slices.Contains(names, newPath) || path.Clean(newPath) != newPath {
+	oldPath, newPath := param("oldPath"), param("newPath")
+	if !validRenamePath(oldPath) || !validRenamePath(newPath) {
 		w.WriteHeader(http.StatusConflict)
 		return
 	}
-	from := s.diskFiles(t)[index]
+	renamed := slices.Clone(names)
+	for i, name := range names {
+		if name == newPath || folder && strings.HasPrefix(name, newPath+"/") {
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
+		if folder && strings.HasPrefix(name, oldPath+"/") || !folder && name == oldPath {
+			renamed[i] = newPath + name[len(oldPath):]
+		}
+	}
+	if slices.Equal(names, renamed) {
+		w.WriteHeader(http.StatusConflict)
+		return
+	}
 	save := s.anchor(t)
+	from := filepath.Join(onHost(save), filepath.FromSlash(oldPath))
 	if t.staleLists == 0 {
-		t.staleNames = slices.Clone(names)
+		t.staleNames = names
 	}
 	t.staleLists = s.StaleFileLists
 	if t.add != nil && t.add.seedMode && t.add.missing {
 		t.add.reload = true
 	}
-	names[index] = newPath
-	t.Layout, t.Files = NoRootFolder, names
+	t.Layout, t.Files = NoRootFolder, renamed
 	to := filepath.Join(onHost(save), filepath.FromSlash(newPath))
 	if _, err := os.Stat(from); err == nil {
 		assert.NoError(s.t, os.MkdirAll(filepath.Dir(to), 0o755))

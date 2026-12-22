@@ -10,6 +10,7 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 
+	"github.com/autobrr/qui/pkg/releases"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
@@ -27,62 +28,74 @@ func newSameDataFiles(savePath string, files qbt.TorrentFiles, normalizer *strin
 			data.filePaths[i] = normalizePathForComparisonInner(savePath + "/" + file.Name)
 		}
 	}
-	content := contentFiles(files, normalizer)
-	data.paths = make(map[string]struct{}, len(content))
-	i := 0
-	for _, file := range content {
-		for files[i].Name != file.Name {
-			i++
-		}
+	content := contentFileIndexes(files, normalizer)
+	if savePath != "" {
+		data.paths = make(map[string]struct{}, len(content))
+	}
+	data.sizes = make([]int64, len(content))
+	for j, i := range content {
 		switch {
 		case data.filePaths != nil:
 			data.paths[data.filePaths[i]] = struct{}{}
 		case savePath != "":
-			data.paths[normalizePathForComparisonInner(savePath+"/"+file.Name)] = struct{}{}
+			data.paths[normalizePathForComparisonInner(savePath+"/"+files[i].Name)] = struct{}{}
 		}
-		data.sizes = append(data.sizes, file.Size)
+		data.sizes[j] = files[i].Size
 	}
 	slices.Sort(data.sizes)
 	return data
 }
 
 func contentFiles(files qbt.TorrentFiles, normalizer *stringutils.Normalizer[string, string]) qbt.TorrentFiles {
-	var noSidecars, content qbt.TorrentFiles
-	for _, file := range files {
-		if slices.Contains(DefaultIgnoredExtensions, path.Ext(normalizer.Normalize(file.Name))) {
-			continue
-		}
-		noSidecars = append(noSidecars, file)
-		if !shouldIgnoreFile(file.Name, normalizer) {
-			content = append(content, file)
-		}
-	}
-	switch {
-	case len(content) > 0:
-		return content
-	case len(noSidecars) == 0:
+	indexes := contentFileIndexes(files, normalizer)
+	if len(indexes) == len(files) {
 		return files
 	}
+	content := make(qbt.TorrentFiles, len(indexes))
+	for j, i := range indexes {
+		content[j] = files[i]
+	}
+	return content
+}
 
-	names := make([]string, len(noSidecars))
-	for i, file := range noSidecars {
-		names[i] = normalizer.Normalize(file.Name)
-	}
-	var keywords []string
-	for _, keyword := range DefaultIgnoredPathKeywords {
-		if slices.ContainsFunc(names, func(name string) bool { return !strings.Contains(name, keyword) }) {
-			keywords = append(keywords, keyword)
+func contentFileIndexes(files qbt.TorrentFiles, normalizer *stringutils.Normalizer[string, string]) []int {
+	content := make([]int, 0, len(files))
+	var extras []int
+	var names []string
+	for i := range files {
+		name := normalizer.NormalizeUncached(files[i].Name)
+		if slices.Contains(DefaultIgnoredExtensions, path.Ext(name)) {
+			continue
 		}
-	}
-	for i, file := range noSidecars {
-		if !slices.ContainsFunc(keywords, func(keyword string) bool { return strings.Contains(names[i], keyword) }) {
-			content = append(content, file)
+		if !releases.IsExtra(name) {
+			content = append(content, i)
+		} else if len(content) == 0 {
+			extras = append(extras, i)
+			names = append(names, name)
 		}
 	}
 	if len(content) > 0 {
 		return content
 	}
-	return noSidecars
+	if len(extras) == 0 {
+		return indexesOf(len(files))
+	}
+
+	var keywords []string
+	for _, keyword := range releases.DefaultIgnoredPathKeywords {
+		if slices.ContainsFunc(names, func(name string) bool { return !strings.Contains(name, keyword) }) {
+			keywords = append(keywords, keyword)
+		}
+	}
+	for i, index := range extras {
+		if !slices.ContainsFunc(keywords, func(keyword string) bool { return strings.Contains(names[i], keyword) }) {
+			content = append(content, index)
+		}
+	}
+	if len(content) > 0 {
+		return content
+	}
+	return extras
 }
 
 func (d sameDataFiles) sharesPath(other sameDataFiles) bool {

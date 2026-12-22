@@ -24,7 +24,7 @@ const (
 	suppressionsPath = "web/eslint-suppressions.json"
 )
 
-var suppressedRules = []string{"@typescript-eslint/consistent-type-assertions", "@typescript-eslint/no-non-null-assertion", "qui/button-icon-size", "qui/disable-reason", "qui/entry-files", "qui/incognito-screen", "qui/layer-order", "qui/no-direct-effect", "qui/no-partial-media-query-mock", "react-hooks/exhaustive-deps", "react-refresh/only-export-components", "shadcn/no-arbitrary-values", "shadcn/no-raw-colors", "shadcn/no-restyle", "shadcn/require-static-classes"}
+var suppressedRules = []string{"@typescript-eslint/consistent-type-assertions", "@typescript-eslint/no-non-null-assertion", "qui/button-icon-size", "qui/disable-reason", "qui/entry-files", "qui/fixture-hash", "qui/incognito-screen", "qui/layer-order", "qui/no-direct-effect", "qui/no-key-listener", "qui/no-partial-media-query-mock", "react-hooks/exhaustive-deps", "react-refresh/only-export-components", "shadcn/no-arbitrary-values", "shadcn/no-raw-colors", "shadcn/no-restyle", "shadcn/require-static-classes"}
 
 func commentProblems() ([]string, error) {
 	var problems []string
@@ -154,4 +154,9 @@ func parseSuppressions(raw []byte) (counts, error) {
 		}
 	}
 	return got, nil
+}
+
+func showAtBase(base, path string) ([]byte, error) {
+	//nolint:gosec // the developer or CI picks -base
+	return exec.CommandContext(context.Background(), "git", "show", base+":"+path).Output()
 }

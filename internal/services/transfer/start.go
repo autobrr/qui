@@ -18,6 +18,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -30,7 +31,10 @@ type Request struct {
 	StartedBy StartedBy
 	RuleID    *int
 
-	groups GroupFinder
+	groups         GroupFinder
+	replanning     int64
+	folderOfOldest bool
+	read           map[infohash.Hash]*source
 }
 
 type RefusalError struct {
@@ -59,25 +63,13 @@ const (
 )
 
 type planned struct {
-	record   *Record
-	group    []*source
-	stay     []infohash.Hash
-	left     []infohash.Hash
-	versions []infohash.Hash
-}
-
-func (p *planned) held() []infohash.Hash {
-	var held []infohash.Hash
-	for _, src := range p.group {
-		for _, raw := range [...]string{src.torrent.Hash, src.torrent.InfohashV1, src.torrent.InfohashV2} {
-			if hash, err := infohash.Parse(raw); err == nil {
-				held = append(held, hash)
-			}
-		}
-	}
-	held = append(held, p.stay...)
-	held = append(held, p.left...)
-	return append(held, p.versions...)
+	record     *Record
+	group      []*source
+	stay       []infohash.Hash
+	left       []infohash.Hash
+	leftAtPath int
+	versions   []infohash.Hash
+	linked     func(context.Context) int
 }
 
 func (s *Service) endpoints(ctx context.Context, req Request) (source, target *models.Instance, way Way, err error) {
@@ -117,7 +109,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		return nil, refuse("qui added this torrent for a Transfer or a Share.")
 	}
 
-	src, err := s.readSource(ctx, source.ID, hash)
+	src, err := s.sourceOf(ctx, req.read, source.ID, hash)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +124,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	} else if onTarget {
 		return nil, refuse("Already on the target: %s has this torrent.", target.Name)
 	}
-	group, stay, left, err := s.groupToTake(ctx, s.groupsOf(req), source.ID, src, way, req.allowedFor(hash))
+	group, stay, left, atPath, err := s.groupToTake(ctx, req, source.ID, hash, src, way)
 	if err != nil {
 		return nil, err
 	}
@@ -140,16 +132,20 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	if err != nil {
 		return nil, err
 	}
+	folderFrom := src
+	if req.folderOfOldest {
+		folderFrom = oldestOf(group)
+	}
 
 	targetFiles, err := s.deps.Files.GetBackend(ctx, target.ID)
 	if err != nil {
 		return nil, fmt.Errorf("read the files of %s: %w", target.Name, err)
 	}
-	placement, folderOf, err := s.groupFolder(ctx, req.Placement, target, targetFiles, group, src)
+	placement, folderOf, err := s.groupFolder(ctx, req.Placement, target, targetFiles, group, folderFrom)
 	if err != nil {
 		return nil, err
 	}
-	members, err := s.members(ctx, source, target, group, placement, req.Placement, folderOf)
+	members, err := s.members(ctx, source, target, group, hash, placement, req.Placement, folderOf)
 	if err != nil {
 		return nil, err
 	}
@@ -158,6 +154,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	}
 
 	options := req.Options
+	options.FolderOfOldest = req.folderOfOldest
 	if options.After == "" {
 		options.After = AfterRemoveWithFiles
 	}
@@ -165,12 +162,20 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		return nil, refuse("Unknown choice for after the transfer: %q.", options.After)
 	}
 	options.Choices = keptChoices(req.Choices, group)
+	leftAtPath := len(atPath)
+	for _, hash := range slices.Concat(stay, left) {
+		if !slices.Contains(atPath, hash) {
+			options.LeavesLinked = append(options.LeavesLinked, hash.String())
+		}
+	}
+	var linked func(context.Context) int
+	options.LeftEntry, linked = s.leftLinksOf(source.ID, target, way, targetFiles, group, members)
 	leaveFilesToSource(members, way, options.After, len(stay)+len(left) > 0)
 	startedBy := req.StartedBy
 	if startedBy == "" {
 		startedBy = StartedByUser
 	}
-	return &planned{stay: stay, left: left, versions: versions, group: group, record: &Record{
+	return &planned{stay: stay, left: left, leftAtPath: leftAtPath, versions: versions, group: group, linked: linked, record: &Record{
 		Kind:             KindTransfer,
 		Way:              way,
 		State:            StateWaiting,
@@ -182,10 +187,31 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		TargetEndpoint:   fsops.EndpointOf(target),
 		Options:          options,
 		Steps:            []Step{{Name: "start", At: s.deps.Now()}},
-		Log:              s.stayLog(len(stay), len(left), source, target),
+		Log:              s.stayLog(len(stay), len(left), leftAtPath, source, target),
 		Members:          members,
 		Size:             src.torrent.Size,
 	}}, nil
+}
+
+func (s *Service) leftLinksOf(sourceID int, target *models.Instance, way Way, targetFiles fsops.Backend, group []*source,
+	members []Member) (bool, func(context.Context) int) {
+	none := func(context.Context) int { return 0 }
+	if !slices.ContainsFunc(group, func(src *source) bool {
+		return slices.ContainsFunc(s.deps.Store.LeftCrossSeeds(sourceID, src.hash), func(e LeftCrossSeed) bool { return e.TargetInstanceID == target.ID })
+	}) {
+		return false, none
+	}
+	if way != WayLocal && way != WaySFTP {
+		return true, none
+	}
+	return true, func(ctx context.Context) int {
+		land := map[string]bool{}
+		for i, src := range group {
+			links, _ := s.linksFor(ctx, sourceID, src.hash, target, targetFiles.Paths(), src.files)
+			linksLand(ctx, targetFiles, members[i].Placement.SavePath, links, land)
+		}
+		return len(land)
+	}
 }
 
 func (s *Service) groupFolder(ctx context.Context, req PlacementRequest, target *models.Instance, targetFiles fsops.Backend, group []*source,
@@ -241,22 +267,22 @@ func (s *Service) ruleChecks(ctx context.Context, req Request, source *models.In
 	if versions, err = s.versionsOf(ctx, source, first, stay); err != nil {
 		return nil, err
 	}
-	if err := s.alreadyPasses(ctx, req.SourceInstanceID, req.TargetInstanceID, versions); err != nil {
+	if err := s.alreadyPasses(ctx, req, versions); err != nil {
 		return nil, err
 	}
 	return versions, s.waitsForUser(ctx, req, others...)
 }
 
-func (s *Service) alreadyPasses(ctx context.Context, sourceID, targetID int, versions []infohash.Hash) error {
+func (s *Service) alreadyPasses(ctx context.Context, req Request, versions []infohash.Hash) error {
 	if len(versions) == 0 {
 		return nil
 	}
-	if slices.ContainsFunc(versions, func(hash infohash.Hash) bool { return s.deps.Store.IsClaimed(sourceID, hash) }) {
+	if slices.ContainsFunc(versions, s.heldByOther(&req)) {
 		return ErrStays
 	}
-	_, onTarget, err := s.deps.Sync.HasTorrentByAnyHash(ctx, targetID, versions)
+	_, onTarget, err := s.deps.Sync.HasTorrentByAnyHash(ctx, req.TargetInstanceID, versions)
 	if err != nil {
-		return fmt.Errorf("read the torrents of instance %d: %w", targetID, err)
+		return fmt.Errorf("read the torrents of instance %d: %w", req.TargetInstanceID, err)
 	}
 	if onTarget {
 		return ErrStays
@@ -412,12 +438,22 @@ type source struct {
 	info    *metainfo.Info
 }
 
+func (s *Service) sourceOf(ctx context.Context, read map[infohash.Hash]*source, instanceID int, hash infohash.Hash) (*source, error) {
+	if src, ok := read[hash]; ok {
+		return src, nil
+	}
+	return s.readSource(ctx, instanceID, hash)
+}
+
 func (s *Service) readSource(ctx context.Context, instanceID int, hash infohash.Hash) (*source, error) {
 	torrent, err := s.torrent(ctx, instanceID, hash)
 	if err != nil || torrent == nil {
 		return nil, err
 	}
-	files, err := s.deps.Sync.GetTorrentFiles(ctx, instanceID, hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
+	files, err := s.deps.Sync.GetTorrentFiles(ctx, instanceID, hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh(), Failures: true})
+	if errors.Is(err, qbt.ErrTorrentNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("read the files of the torrent: %w", err)
 	}
@@ -425,6 +461,9 @@ func (s *Service) readSource(ctx context.Context, instanceID int, hash infohash.
 		return nil, nil
 	}
 	export, _, _, err := s.deps.Sync.ExportTorrent(ctx, instanceID, hash.String())
+	if errors.Is(err, qbt.ErrTorrentNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("export the torrent: %w", err)
 	}
@@ -493,13 +532,16 @@ func (s *Service) has(ctx context.Context, instanceID int, hash infohash.Hash) (
 	return torrent != nil, err
 }
 
-func (s *Service) othersRead(ctx context.Context, fresh qbittorrent.FreshSnapshot, hashes []string) (bool, error) {
+func (s *Service) othersRead(ctx context.Context, fresh qbittorrent.FreshSnapshot, hashes []string) ([]crossseed.LocalMatch, error) {
 	if err := s.deps.Sync.RequireSnapshotAsNewAs(ctx, fresh); err != nil {
-		return true, err
+		return nil, err
 	}
 	res, err := s.deps.Groups.FindDeleteMatches(ctx, map[int][]string{fresh.InstanceID(): hashes})
 	if err != nil {
-		return true, err
+		return nil, err
 	}
-	return len(res.Matches) > 0 || len(res.Unchecked) > 0, nil
+	if len(res.Unchecked) > 0 {
+		return nil, fmt.Errorf("qui cannot check the torrents of %s: %s", res.Unchecked[0].InstanceName, res.Unchecked[0].Reason)
+	}
+	return res.Matches, nil
 }

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { CrossSeedGazelleSiteSummary, CrossSeedResultClass, CrossSeedResultClassCounts, CrossSeedResultReasonCounts, CrossSeedRun, CrossSeedRunListItem, CrossSeedRunResult, CrossSeedSearchFilters, CrossSeedSearchRun, LibraryRunListItem } from "@/types"
+import type { CrossSeedGazelleSiteSummary, CrossSeedResultClass, CrossSeedResultClassCounts, CrossSeedResultReasonCounts, CrossSeedRun, CrossSeedRunCounts, CrossSeedRunListItem, CrossSeedRunResult, CrossSeedSearchFilters, CrossSeedSearchRun, LibraryRunListItem } from "@/types"
 
 export type RunTrigger = "scheduled" | "manual"
 
@@ -14,14 +14,12 @@ export interface LibraryRunDetails {
   waitingTorrents: number
 }
 
-export interface RunFacts {
+export interface RunFacts extends CrossSeedRunCounts {
   id: number
   startedAt: string
   trigger: RunTrigger
   dryRun: boolean
   status: CrossSeedRun["status"] | CrossSeedSearchRun["status"]
-  counts: CrossSeedResultClassCounts
-  reasonCounts: CrossSeedResultReasonCounts
   checked: number
   total?: number
   error?: string
@@ -38,6 +36,7 @@ export function rssRunFacts(run: CrossSeedRunListItem): RunFacts {
     status: run.status,
     counts: run.counts,
     reasonCounts: run.reasonCounts,
+    recheckCounts: run.recheckCounts,
     checked: run.totalFeedItems,
     error: run.errorMessage || undefined,
     resultsKept: run.resultsKept,
@@ -53,6 +52,7 @@ export function libraryRunFacts(run: LibraryRunListItem): RunFacts {
     status: run.status,
     counts: run.counts,
     reasonCounts: run.reasonCounts,
+    recheckCounts: run.recheckCounts,
     checked: run.processed,
     total: run.totalTorrents,
     error: run.status === "canceled" ? undefined : run.errorMessage || undefined,
@@ -68,7 +68,7 @@ export function libraryRunFacts(run: LibraryRunListItem): RunFacts {
 
 export const WOULD_ADD = "would_add"
 
-export type OutcomePart = { kind: "added" | "wouldAdd" | "failed" | "stranded"; count: number }
+export type OutcomePart = { kind: "added" | "wouldAdd" | "failed" | "stranded" | "seeding" | "incomplete" | "checking" | "unavailable"; count: number }
 
 export type RunOutcome =
   | { kind: "quiet" }
@@ -82,8 +82,13 @@ export function wouldAddCount(reasonCounts: CrossSeedResultReasonCounts): number
 }
 
 function outcomeParts(facts: RunFacts): OutcomePart[] {
+  const checks = facts.recheckCounts
   const parts: OutcomePart[] = [
     { kind: "added", count: facts.counts.added },
+    { kind: "seeding", count: checks?.seeding ?? 0 },
+    { kind: "incomplete", count: (checks?.incomplete ?? 0) + (checks?.over_budget ?? 0) + (checks?.mismatch ?? 0) },
+    { kind: "checking", count: checks?.checking ?? 0 },
+    { kind: "unavailable", count: checks?.unavailable ?? 0 },
     { kind: "wouldAdd", count: facts.dryRun ? wouldAddCount(facts.reasonCounts) : 0 },
     { kind: "failed", count: facts.counts.failed },
     { kind: "stranded", count: facts.counts.stranded },

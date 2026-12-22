@@ -4,7 +4,7 @@
  */
 
 import type { TFunction } from "i18next";
-import { CONDITION_FIELD_VALUES, type AutomationRuleSkip, type ConditionField, type ConditionOperator } from "@/types";
+import { CONDITION_FIELD_VALUES, type AutomationRuleSkip, type ConditionField, type ConditionOperator, type RuleCondition } from "@/types";
 import { CONDITION_FIELDS } from "./fields.generated";
 
 export { CONDITION_FIELDS };
@@ -26,7 +26,7 @@ export const SORT_FIELDS: ReadonlySet<ConditionField> = new Set((Object.keys(CON
 
 export const SCORE_FIELDS: ReadonlySet<ConditionField> = new Set([...SORT_FIELDS].filter((field) => sortKind(field) === "number"));
 
-export const WRAPPING_BETWEEN_FIELDS: ReadonlySet<ConditionField> = new Set(CONDITION_FIELD_VALUES.filter((field) => "wrapsBetween" in CONDITION_FIELDS[field]));
+export const WRAPPING_BETWEEN_FIELDS: ReadonlySet<NonNullable<RuleCondition["field"]>> = new Set(CONDITION_FIELD_VALUES.filter((field) => "wrapsBetween" in CONDITION_FIELDS[field]));
 
 export type FieldType = "string" | "state" | "trackerStatus" | "bytes" | "duration" | "float" | "percentage" | "speed" | "integer" | "boolean" | "hardlinkScope" | "seasonPackStatus";
 
@@ -56,6 +56,7 @@ export function getFieldType(field: string): FieldType {
 }
 
 export function getOperatorsForField(field: string): readonly ConditionOperator[] {
+  if (field === "INSTANCE") return ["EQUAL", "NOT_EQUAL"];
   return getFieldSpec(field).operators;
 }
 
@@ -152,14 +153,17 @@ export const STATE_VALUE_REQUIREMENTS = {
 export const CATEGORY_UNCATEGORIZED_VALUE = "__uncategorized__";
 
 export function getFieldLabel(field: string, t: TFunction): string {
+  if (field === "INSTANCE") return t("instances:preferences.workflowDialog.instanceCondition.field");
   return t(`queryBuilder.fields.${field}`);
 }
 
 export function getFieldTypeLabel(field: string, t: TFunction): string {
+  if (field === "INSTANCE") return t("queryBuilder.fieldTypes.choice");
   return t(`queryBuilder.fieldTypes.${getFieldSpec(field).type === "enum" ? "choice" : getFieldType(field)}`);
 }
 
 export function getRuleSkipFieldLabel(field: string | undefined, t: TFunction): string {
+  if (field === "INSTANCE") return getFieldLabel(field, t);
   if (field === "includeHardlinks") {
     return t("instances:preferences.workflowDialog.delete.includeHardlinkedCopies");
   }
@@ -231,7 +235,7 @@ export function getTranslatedOperatorsForField(field: string, t: TFunction): { v
   return getOperatorsForField(field).map((op) => {
     const symbol = OPERATOR_SYMBOLS[op];
     if (symbol && (type === "integer" || type === "number")) return { value: op, label: symbol };
-    if (type === "enum" || type === "boolean") {
+    if (field === "INSTANCE" || type === "enum" || type === "boolean") {
       return { value: op, label: op === "EQUAL" ? t("queryBuilder.operators.is") : t("queryBuilder.operators.isNot") };
     }
     return { value: op, label: t(`queryBuilder.operators.${OPERATOR_LABEL_KEYS[op]}`) };

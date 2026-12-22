@@ -35,9 +35,11 @@ const baseCounts: Record<string, number> = {
 function renderAdaptiveSurface({
   variant = "compact",
   settingsSettled = true,
+  counts = baseCounts,
 }: {
   variant?: "compact" | "rail"
   settingsSettled?: boolean
+  counts?: Record<string, number>
 } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const onFilterChange = vi.fn<(filters: TorrentFilters) => void>()
@@ -51,7 +53,7 @@ function renderAdaptiveSurface({
             instanceId={1}
             filters={makeFilters()}
             onFilterChange={onFilterChange}
-            torrentCounts={baseCounts}
+            torrentCounts={counts}
             categories={{}}
             tags={["4k"]}
             isStaleData={false}
@@ -264,5 +266,22 @@ describe("FilterSidebarFlyout nested dialogs", () => {
 
     fireEvent.pointerDown(screen.getByTestId("outside-area"), { button: 0 })
     expect(screen.queryByRole("dialog", { name: "Views" })).toBeNull()
+  })
+})
+
+describe("AdaptiveFilterSurface Scheduled delete status", () => {
+  const scheduledCounts = { ...baseCounts, "status:scheduled_delete": 3 }
+
+  it.each(["compact", "rail"] as const)("shows the Scheduled delete entry with its count in the %s view", (variant) => {
+    renderAdaptiveSurface({ variant, counts: scheduledCounts })
+
+    expect(screen.getByRole("button", { name: "Scheduled delete (3)" })).not.toBeNull()
+  })
+
+  it.each(["compact", "rail"] as const)("hides the Scheduled delete entry in the %s view when no torrent is scheduled", (variant) => {
+    renderAdaptiveSurface({ variant, counts: { ...baseCounts, "status:scheduled_delete": 0 } })
+
+    expect(screen.getByRole("button", { name: "Downloading (2)" })).not.toBeNull()
+    expect(screen.queryByRole("button", { name: /Scheduled delete/ })).toBeNull()
   })
 })

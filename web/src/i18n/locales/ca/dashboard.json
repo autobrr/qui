@@ -36,7 +36,6 @@
     "altSpeedTurnOff": "Desactiva els límits de velocitat alternatius",
     "streamStatus": {
       "cached": "Es mostra una instantània del tauler desada a la memòria cau mentre s'actualitza",
-      "fallback": "S'estan actualitzant les estadístiques del tauler",
       "error": "Problema amb el flux; es fa servir l'actualització alternativa"
     }
   },

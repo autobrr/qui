@@ -3,17 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { FailureReason, FilePath, SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TrackerAddress } from "./sensitive"
+import type { FailureReason, SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TrackerAddress } from "./sensitive"
 
 export type DirScanMatchMode = "strict" | "flexible"
-
-export type DirScanFileStatus =
-  | "pending"
-  | "matched"
-  | "no_match"
-  | "error"
-  | "already_seeding"
-  | "in_qbittorrent"
 
 export type DirScanRunStatus =
   | "queued"
@@ -150,16 +142,4 @@ export interface DirScanRunInjection {
   tags: TorrentTag[]
   errorMessage?: FailureReason
   createdAt: string
-}
-
-export interface DirScanFile {
-  id: number
-  directoryId: number
-  filePath: FilePath
-  fileSize: number
-  fileModTime: string
-  status: DirScanFileStatus
-  matchedTorrentHash?: TorrentHash
-  matchedIndexerId?: number
-  lastProcessedAt?: string
 }

@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/services/transfer"
 )
 
 func TestATransferRequestWithAPartFromTheSourceAndAValueGets400(t *testing.T) {
@@ -35,4 +37,15 @@ func TestATransferRequestWithAPartFromTheSourceAndAValueGets400(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestTheSummaryNamesTheFilesAlreadyOnTheTargetFromAnEarlierTransfer(t *testing.T) {
+	body, err := json.Marshal(summaryResponse(&transfer.Summary{Way: transfer.WayLocal, Linked: 2}))
+	require.NoError(t, err)
+
+	var got struct {
+		LinkedFiles int `json:"linkedFiles"`
+	}
+	require.NoError(t, json.Unmarshal(body, &got))
+	require.Equal(t, 2, got.LinkedFiles)
 }

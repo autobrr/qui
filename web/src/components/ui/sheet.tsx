@@ -8,10 +8,18 @@ import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { NestedLayerProvider, useNestedLayer, useNestedLayerHost, usePanelOpen } from "@/hooks/useCloseOnBack"
 import { cn } from "@/lib/utils"
+import { StatusBarTint } from "@/components/ui/status-bar-tint"
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+function Sheet(props: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  const panel = usePanelOpen(props)
+  const layer = useNestedLayerHost()
+  return (
+    <NestedLayerProvider value={layer}>
+      <SheetPrimitive.Root data-slot="sheet" {...props} {...panel} />
+    </NestedLayerProvider>
+  )
 }
 
 function SheetTrigger({
@@ -34,8 +42,9 @@ function SheetPortal({
 
 function SheetOverlay({
   className,
+  tintsStatusBar,
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Overlay>) {
+}: React.ComponentProps<typeof SheetPrimitive.Overlay> & { tintsStatusBar: boolean }) {
   return (
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
@@ -44,11 +53,13 @@ function SheetOverlay({
         className
       )}
       {...props}
-    />
+    >
+      {tintsStatusBar && <StatusBarTint />}
+    </SheetPrimitive.Overlay>
   )
 }
 
-const clearTopEdge = "border-t-[length:calc(var(--app-inset-top)+var(--app-fade-gap))] border-t-transparent"
+const clearTopEdge = "border-t-[length:var(--app-inset-top)] border-t-transparent"
 
 function SheetContent({
   className,
@@ -56,6 +67,7 @@ function SheetContent({
   side = "right",
   hideClose = false,
   overlayClassName,
+  onPointerDownOutside,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
@@ -63,10 +75,11 @@ function SheetContent({
   overlayClassName?: string
 }) {
   const { t } = useTranslation("common")
+  const layer = useNestedLayer()
 
   return (
     <SheetPortal>
-      <SheetOverlay className={overlayClassName} />
+      <SheetOverlay className={overlayClassName} tintsStatusBar={side === "bottom"} />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
@@ -82,8 +95,16 @@ function SheetContent({
             "inset-x-0 bottom-0 h-auto border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
           className
         )}
+        onPointerDownOutside={(event) => {
+          if (layer?.hasOpenChild(event.detail.originalEvent)) {
+            event.preventDefault()
+            return
+          }
+          onPointerDownOutside?.(event)
+        }}
         {...props}
       >
+        {side !== "bottom" && <StatusBarTint />}
         {children}
         {!hideClose && (
           <SheetPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-secondary absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none cursor-pointer">

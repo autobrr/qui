@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { DialogActions } from "@/components/kit/DialogActions"
 import { FormPlaceholder } from "@/components/kit/Placeholder"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { SectionError } from "@/components/kit/Section"
 import { Button } from "@/components/ui/button"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { LoadingNote } from "@/components/ui/loading-note"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TruncatedText } from "@/components/ui/truncated-text"
@@ -16,11 +17,12 @@ import { useInstances } from "@/hooks/useInstances"
 import { BELOW_LG_QUERY, NARROW_PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { useIncognito } from "@/lib/incognito"
 import { transfersApi, type TransferRequest, type TransferSummary } from "@/lib/transfers-api"
+import type { TransferAfter } from "@/types"
 import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { AlertTriangle, ChevronDown, Info, Loader2, ShieldCheck } from "lucide-react"
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { TransferForm } from "./TransferForm"
@@ -55,13 +57,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   const request = useMemo(() => transferRequestOf(value, sourceInstanceId, hash), [value, sourceInstanceId, hash])
   const debounced = useDebounce(request, 400)
 
-  const summary = useQuery({
-    queryKey: ["transfers", "summary", debounced],
-    queryFn: async () => ({ request: debounced!, summary: await transfersApi.summary(debounced!) }),
-    enabled: open && debounced !== null,
-    retry: false,
-    placeholderData: keepPreviousData,
-  })
+  const startingRef = useRef(false)
 
   const start = useMutation({
     mutationFn: (req: TransferRequest) => transfersApi.start(req),
@@ -72,6 +68,17 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
       void queryClient.invalidateQueries({ queryKey: ["transfers", "list"] })
     },
     onError: (error: Error) => toast.error(t("actions.failed", { message: incognito.reason(error.message) })),
+    onSettled: () => {
+      startingRef.current = false
+    },
+  })
+
+  const summary = useQuery({
+    queryKey: ["transfers", "summary", debounced],
+    queryFn: async () => ({ request: debounced!, summary: await transfersApi.summary(debounced!) }),
+    enabled: open && debounced !== null,
+    retry: false,
+    placeholderData: keepPreviousData,
   })
 
   const closeAfterStart = () => {
@@ -80,13 +87,19 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
     setValue(null)
   }
 
+  const handleStart = () => {
+    if (!request || startingRef.current) return
+    startingRef.current = true
+    start.mutate(request, { onSuccess: closeAfterStart })
+  }
+
   const settled = request !== null && JSON.stringify(request) === JSON.stringify(debounced)
   const current = settled && summary.isSuccess && !summary.isFetching && !summary.isPlaceholderData
 
   let state: SummaryState
   if (request === null) state = { kind: "pickTarget" }
   else if (summary.isError) state = { kind: "refused", message: incognito.reason(summary.error.message) }
-  else if (summary.data) state = { kind: "summary", summary: summary.data.summary, current, sourceInstanceId, targetInstanceId: summary.data.request.targetInstanceId }
+  else if (summary.data) state = { kind: "summary", summary: summary.data.summary, current, sourceInstanceId, targetInstanceId: summary.data.request.targetInstanceId, after: summary.data.request.after }
   else state = { kind: "loading" }
 
   const warnings: string[] = []
@@ -98,48 +111,55 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
     if (noFileAccess) warnings.push(t("summary.noFileAccess", { instance: names.target }))
   }
 
+  const note = (
+    <div className="space-y-1.5">
+      {stacked && <SummaryLine state={state} />}
+      <div className={cn("space-y-1 transition-opacity", state.kind === "summary" && !state.current && "opacity-50")}>
+        {warnings.length > 0 ? <Warnings warnings={warnings} /> : (
+          <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+            <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden />
+            <span>{t("dialog.verified")}</span>
+          </p>
+        )}
+      </div>
+    </div>
+  )
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent onOpenAutoFocus={focusDialog} className="flex max-h-[90dvh] w-full max-w-[95vw] flex-col gap-0 p-0 !top-[5dvh] !translate-y-0 sm:!top-[7.5dvh] sm:max-h-[85dvh] sm:max-w-2xl lg:max-w-5xl">
-        <DialogHeader className="flex-shrink-0 border-b px-5 pt-5 pb-3 pr-12 text-left sm:px-6">
-          <DialogTitle className="flex items-center gap-2">{t("dialog.title")}<BetaBadge /></DialogTitle>
-          <DialogDescription className="[overflow-wrap:anywhere]"><TruncatedText wrap className="line-clamp-2">{shownName}</TruncatedText></DialogDescription>
-        </DialogHeader>
-
-        <ScrollBody>
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            {ready ? <TransferForm value={value} onChange={setValue} defaults={base} targets={targets} /> : failed.length > 0 ? <SectionError queries={failed} /> : <FormPlaceholder fields={3} />}
-            {stacked ? (
-              <SummaryTorrents state={state} hash={hash} />
-            ) : (
-              <div className="relative min-h-[28rem]">
-                <SummaryPanel state={state} hash={hash} className="absolute inset-0" />
-              </div>
-            )}
+    <ResponsiveDialog
+      kind="form"
+      size="xl"
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissible={!start.isPending}
+      onOpenAutoFocus={focusDialog}
+      title={<span className="flex items-center gap-2">{t("dialog.title")}<BetaBadge /></span>}
+      description={<TruncatedText wrap className="line-clamp-2">{shownName}</TruncatedText>}
+      footer={(
+        <DialogActions note={note}>
+          <Button variant="outline" disabled={start.isPending} onClick={() => onOpenChange(false)}>{t("dialog.cancel")}</Button>
+          <Button
+            className="sm:min-w-36"
+            disabled={!current}
+            pending={start.isPending}
+            onClick={handleStart}
+          >
+            {start.isPending ? t("dialog.starting") : t("dialog.start")}
+          </Button>
+        </DialogActions>
+      )}
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {ready ? <TransferForm value={value} onChange={setValue} defaults={base} targets={targets} /> : failed.length > 0 ? <SectionError queries={failed} /> : <FormPlaceholder fields={3} />}
+        {stacked ? (
+          <SummaryTorrents state={state} hash={hash} />
+        ) : (
+          <div className="relative min-h-[28rem]">
+            <SummaryPanel state={state} hash={hash} className="absolute inset-0" />
           </div>
-        </ScrollBody>
-
-        <div className="flex flex-shrink-0 flex-col gap-3 border-t bg-background px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:px-6">
-          <div className="min-w-0 flex-1 space-y-1.5">
-            {stacked && <SummaryLine state={state} />}
-            <div className={cn("space-y-1 transition-opacity", state.kind === "summary" && !state.current && "opacity-50")}>
-              {warnings.length > 0 ? <Warnings warnings={warnings} /> : (
-                <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                  <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden />
-                  <span>{t("dialog.verified")}</span>
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="flex gap-2 sm:justify-end">
-            <Button variant="outline" className="h-11 px-5 sm:h-10" onClick={() => onOpenChange(false)}>{t("dialog.cancel")}</Button>
-            <Button className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none" disabled={!current} pending={start.isPending} onClick={() => request && start.mutate(request, { onSuccess: closeAfterStart })}>
-              {start.isPending ? t("dialog.starting") : t("dialog.start")}
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        )}
+      </div>
+    </ResponsiveDialog>
   )
 }
 
@@ -148,17 +168,11 @@ function focusDialog(event: Event) {
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
 }
 
-function ScrollBody({ children }: { children: ReactNode }) {
-  const body = useRef<HTMLDivElement>(null)
-  const more = useMoreBelow(body, null)
-  return <div ref={body} className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6", more && fadeBelow)}>{children}</div>
-}
-
 type SummaryState =
   | { kind: "pickTarget" }
   | { kind: "loading" }
   | { kind: "refused"; message: string }
-  | { kind: "summary"; summary: TransferSummary; current: boolean; sourceInstanceId: number; targetInstanceId: number }
+  | { kind: "summary"; summary: TransferSummary; current: boolean; sourceInstanceId: number; targetInstanceId: number; after: TransferAfter }
 
 interface FigureItem {
   label: string
@@ -206,11 +220,11 @@ function SummaryPanel({ state, hash, className }: { state: SummaryState; hash: s
         {loading && <Planning />}
       </div>
 
-      <dl className={cn("grid grid-cols-2 gap-x-4 gap-y-3 px-4 pt-3 pb-4 transition-opacity", dim)}>
+      <dl className={cn("grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 px-4 pt-3 pb-4 transition-opacity", dim)}>
         {figures.map(({ label, text, tone }) => (
           <div key={label} className="min-w-0">
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className={cn("mt-0.5 truncate text-sm font-medium leading-5 tabular-nums", tone === "warning" && warningTone)}>
+            <dd className={cn("mt-0.5 text-sm font-medium leading-5 tabular-nums text-pretty", tone === "warning" && warningTone)}>
               <FigureValue state={state} text={text} skeleton="block h-5 w-16" />
             </dd>
           </div>
@@ -311,11 +325,14 @@ function SummaryNotes({ state, className }: { state: SummaryState; className?: s
   const instanceName = useInstanceName()
   const incognito = useIncognito()
   const shown = state.kind === "summary" ? state.summary : null
-  if (!shown || (shown.freeKnown && shown.hints.length === 0 && shown.newCategories.length === 0 && shown.crossSeedsLeft === 0)) return null
+  if (!shown || (shown.freeKnown && shown.hints.length === 0 && shown.newCategories.length === 0 && shown.crossSeedsLeft === 0 && shown.linkedFiles === 0)) return null
   return (
     <div className={cn("space-y-1.5", className)}>
-      {shown.crossSeedsLeft > 0 && state.kind === "summary" && (
-        <Note>{t("summary.crossSeedsLeft", { count: shown.crossSeedsLeft, source: instanceName(state.sourceInstanceId) })}</Note>
+      {state.kind === "summary" && crossSeedsLeftNotes(state.summary, state.after).map(note => (
+        <Note key={note.key}>{t(note.key, { count: note.count, source: instanceName(state.sourceInstanceId) })}</Note>
+      ))}
+      {shown.linkedFiles > 0 && state.kind === "summary" && (
+        <Note>{t("summary.linkedFiles", { count: shown.linkedFiles, target: instanceName(state.targetInstanceId) })}</Note>
       )}
       {shown.newCategories.length > 0 && state.kind === "summary" && (
         <Note>{t("summary.newCategories", {
@@ -328,6 +345,17 @@ function SummaryNotes({ state, className }: { state: SummaryState; className?: s
       <TransferHints hints={shown.hints} />
     </div>
   )
+}
+
+function crossSeedsLeftNotes(summary: TransferSummary, after: TransferAfter) {
+  const { crossSeedsLeft: left, crossSeedsLeftAtPath: atPath } = summary
+  if (left === 0) return []
+  if (after !== "removeWithFiles") return [{ key: "summary.crossSeedsLeft", count: left } as const]
+  const notes = []
+  const linked = left - atPath
+  if (linked > 0) notes.push({ key: "summary.crossSeedsLeftLinked", count: linked } as const)
+  if (atPath > 0) notes.push({ key: "summary.crossSeedsLeftAtPath", count: atPath } as const)
+  return notes
 }
 
 function FigureValue({ state, text, skeleton }: { state: SummaryState; text?: string; skeleton: string }) {

@@ -36,7 +36,6 @@
     "altSpeedTurnOff": "關閉備用速度限制",
     "streamStatus": {
       "cached": "重新整理時顯示快取的儀表板快照",
-      "fallback": "正在重新整理儀表板統計資訊",
       "error": "流出現問題；正在使用備用重新整理"
     }
   },

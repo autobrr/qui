@@ -7,12 +7,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"runtime"
 	"slices"
 	"sync"
 	"time"
 
-	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/fsops"
@@ -28,11 +26,10 @@ import (
 var (
 	ErrCancelTooLate = errors.New("the removal from the source started, so a cancel no longer rolls the Transfer back")
 	ErrFinished      = errors.New("the Transfer ended")
-	ErrPlanStale     = errors.New("qui wrote to the torrents of the Transfer after its preview, so the preview no longer holds")
+	ErrPlanStale     = errors.New("the preview is for another Transfer, or a start took it before")
 
-	errShutdown      = errors.New("transfers are shutting down")
-	errSourceChanged = errors.New("the torrent changed on the source while the Transfer started")
-	errCancelled     = errors.New("the Transfer was cancelled")
+	errShutdown  = errors.New("transfers are shutting down")
+	errCancelled = errors.New("the Transfer was cancelled")
 )
 
 type Config struct {
@@ -62,11 +59,20 @@ type PeerAddresses interface {
 }
 
 type GroupFinder interface {
+	FindSourceMatches(ctx context.Context, instanceID int, hashes []string) (*crossseed.DeleteMatchesResponse, error)
+}
+
+type SharerFinder interface {
+	GroupFinder
 	FindDeleteMatches(ctx context.Context, selection map[int][]string) (*crossseed.DeleteMatchesResponse, error)
 }
 
+type packOrder interface {
+	SeasonPacksFirst(ctx context.Context, instanceID int, hashes []string) []string
+}
+
 type indexKeeper interface {
-	KeepDeleteMatchIndex() *crossseed.DeleteMatchFinder
+	KeepSourceMatchIndex() *crossseed.SourceMatchFinder
 }
 
 type Deps struct {
@@ -74,7 +80,7 @@ type Deps struct {
 	Instances  *models.InstanceStore
 	Sync       *qbittorrent.SyncManager
 	Files      *fsops.Pool
-	Groups     GroupFinder
+	Groups     SharerFinder
 	Routes     RouteReader
 	CrossSeeds CrossSeeder
 	Peers      PeerAddresses
@@ -109,12 +115,24 @@ type Service struct {
 type queue struct {
 	waiting []int64
 	workers int
+	groups  *queueGroups
+}
+
+type queueGroups struct {
+	mu     sync.Mutex
+	finder GroupFinder
+}
+
+func (g *queueGroups) FindSourceMatches(ctx context.Context, instanceID int, hashes []string) (*crossseed.DeleteMatchesResponse, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.finder.FindSourceMatches(ctx, instanceID, hashes)
 }
 
 type run struct {
 	cancel    context.CancelFunc
 	cancelled bool
-	committed bool
+	cancelErr error
 	meter     *meter
 	targetID  int
 }
@@ -240,37 +258,22 @@ func (s *Service) start(ctx context.Context, req Request) (*planned, error) {
 	if s.ctx.Err() != nil {
 		return nil, errShutdown
 	}
-	for replanned := false; ; replanned = true {
-		writes := s.deps.Sync.FinishedWrites(req.SourceInstanceID)
-		plan, err := s.check(ctx, req)
-		if err != nil {
-			return nil, err
-		}
-		_, err = s.create(ctx, plan, func() error {
-			if s.deps.Sync.FinishedWrites(req.SourceInstanceID) != writes {
-				return s.sourceAsPlanned(ctx, plan.record)
-			}
-			return nil
-		})
-		if errors.Is(err, errSourceChanged) && !replanned {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		return plan, nil
+	plan, err := s.check(ctx, req)
+	if err != nil {
+		return nil, err
 	}
+	if _, err := s.create(ctx, plan); err != nil {
+		return nil, err
+	}
+	return plan, nil
 }
 
-func (s *Service) create(ctx context.Context, plan *planned, asPlanned func() error) (int64, error) {
+func (s *Service) create(ctx context.Context, plan *planned) (int64, error) {
 	if s.ctx.Err() != nil {
 		return 0, errShutdown
 	}
 	record := plan.record
 	err := s.deps.Sync.RunAlone(ctx, record.SourceInstanceID, func() error {
-		if err := asPlanned(); err != nil {
-			return err
-		}
 		return s.deps.Store.Create(ctx, record, plan.left...)
 	})
 	if err != nil {
@@ -281,97 +284,43 @@ func (s *Service) create(ctx context.Context, plan *planned, asPlanned func() er
 }
 
 func (s *Service) StartPreviewed(ctx context.Context, req Request, preview *Preview) (int64, error) {
-	if preview != nil && preview.checked.closeEdits != nil {
-		defer preview.checked.closeEdits()
-	}
-	previewed := preview.takePlan(s, req)
-	if previewed == nil {
+	plan := preview.takePlan(s, req)
+	if plan == nil {
 		return 0, ErrPlanStale
 	}
-	return s.create(ctx, previewed.plan, func() error {
-		if previewed.writtenSince(s) {
-			return ErrPlanStale
-		}
-		return nil
-	})
-}
-
-func (s *Service) sourceAsPlanned(ctx context.Context, r *Record) error {
-	hashes := make([]infohash.Hash, len(r.Members))
-	for i := range r.Members {
-		hashes[i] = r.Members[i].Hash
-	}
-	torrents, err := s.deps.Sync.GetTorrentRefsFresh(ctx, r.SourceInstanceID, qbittorrent.TorrentRefFilter{Hashes: hashes})
-	if err != nil {
-		return fmt.Errorf("read the torrents of instance %d: %w", r.SourceInstanceID, err)
-	}
-	for _, m := range r.Members {
-		i := slices.IndexFunc(torrents, func(t *qbt.Torrent) bool { return m.Hash.Is(t.Hash) })
-		if i < 0 || torrents[i].SavePath != m.SourceSavePath || torrents[i].State == qbt.TorrentStateMoving {
-			return &RefusalError{Reason: "The torrent changed on the source while the Transfer started. Start the Transfer again.", err: errSourceChanged}
-		}
-	}
-	return nil
+	return s.create(ctx, plan)
 }
 
 type Preview struct {
-	Way      Way
-	Bytes    int64
-	Members  []Member
-	Stay     int
-	Left     []infohash.Hash
-	Versions []infohash.Hash
+	Way        Way
+	Bytes      int64
+	Members    []Member
+	Stay       int
+	Left       []infohash.Hash
+	LeftAtPath int
+	Versions   []infohash.Hash
+	Linked     int
 
 	checked checked
 }
 
 type checked struct {
 	plan         *planned
-	source       int
-	target       int
-	editsSource  uint64
-	editsTarget  uint64
-	closeEdits   func()
-	writesTarget uint64
-	pickedHash   string
+	req          Request
 	takenAlready bool
-	held         []infohash.Hash
 }
 
-func (c *checked) writtenSince(s *Service) bool {
-	return s.deps.Sync.LastWriteOn(c.source, c.held) > c.editsSource
-}
-
-func (p *Preview) takePlan(s *Service, req Request) *checked {
-	if p == nil || p.checked.plan == nil || p.checked.takenAlready || p.checked.source != req.SourceInstanceID ||
-		p.checked.target != req.TargetInstanceID || p.checked.pickedHash != req.Hash || p.checked.writtenSince(s) ||
-		s.deps.Sync.FinishedWrites(req.TargetInstanceID) != p.checked.writesTarget ||
-		s.deps.Sync.LastWriteOn(req.TargetInstanceID, nil) > p.checked.editsTarget {
+func (p *Preview) takePlan(s *Service, req Request) *planned {
+	if p == nil || p.checked.plan == nil || p.checked.takenAlready || p.checked.req.SourceInstanceID != req.SourceInstanceID ||
+		p.checked.req.TargetInstanceID != req.TargetInstanceID || p.checked.req.Hash != req.Hash {
 		return nil
 	}
 	p.checked.takenAlready = true
 	p.checked.plan.record.Steps = []Step{{Name: "start", At: s.deps.Now()}}
-	return &p.checked
+	return p.checked.plan
 }
 
 func (s *Service) Preview(ctx context.Context, req Request) (*Preview, error) {
-	editsSource, closeSource := s.deps.Sync.OpenEdits(req.SourceInstanceID)
-	editsTarget, closeTarget := s.deps.Sync.OpenEdits(req.TargetInstanceID)
-	closeEdits := func() { closeSource(); closeTarget() }
-	writesTarget := s.deps.Sync.FinishedWrites(req.TargetInstanceID)
-	preview, err := s.preview(ctx, req)
-	if err != nil {
-		closeEdits()
-		return nil, err
-	}
-	preview.checked.source, preview.checked.target, preview.checked.pickedHash = req.SourceInstanceID, req.TargetInstanceID, req.Hash
-	preview.checked.editsSource, preview.checked.editsTarget = editsSource, editsTarget
-	preview.checked.closeEdits, preview.checked.writesTarget = closeEdits, writesTarget
-	runtime.AddCleanup(preview, func(closeEdits func()) { closeEdits() }, closeEdits)
-	return preview, nil
-}
-
-func (s *Service) preview(ctx context.Context, req Request) (*Preview, error) {
 	plan, err := s.check(ctx, req)
 	if err != nil {
 		return nil, err
@@ -387,8 +336,8 @@ func (s *Service) preview(ctx context.Context, req Request) (*Preview, error) {
 		return nil, fmt.Errorf("read the files of instance %d: %w", record.SourceInstanceID, err)
 	}
 	return &Preview{Way: record.Way, Bytes: groupBytes(files.Paths(), plan.group), Members: record.Members,
-		Stay: len(plan.stay), Left: plan.left, Versions: plan.versions,
-		checked: checked{plan: plan, held: plan.held()}}, nil
+		Stay: len(plan.stay), Left: plan.left, LeftAtPath: plan.leftAtPath, Versions: plan.versions, Linked: plan.linked(ctx),
+		checked: checked{plan: plan, req: req}}, nil
 }
 
 func (s *Service) enqueue(r *Record) {
@@ -400,7 +349,7 @@ func (s *Service) enqueue(r *Record) {
 	s.runs[r.ID] = &run{targetID: r.TargetInstanceID}
 	q := s.queues[r.SourceInstanceID]
 	if q == nil {
-		q = &queue{}
+		q = &queue{groups: &queueGroups{finder: s.batchGroups()}}
 		s.queues[r.SourceInstanceID] = q
 	}
 	q.waiting = append(q.waiting, r.ID)
@@ -432,9 +381,10 @@ func (s *Service) drain(sourceID int) {
 		s.runs[id].cancel, s.runs[id].meter = cancel, m
 		s.arrivals++
 		s.landings[id] = landing{order: s.arrivals, sourceID: sourceID, targetID: s.runs[id].targetID}
+		groups := q.groups
 		s.mu.Unlock()
 
-		s.runOne(ctx, id, m)
+		s.runOne(ctx, id, m, groups)
 		cancel()
 
 		s.mu.Lock()
@@ -450,7 +400,7 @@ func (s *Service) drain(sourceID int) {
 	}
 }
 
-func (s *Service) runOne(ctx context.Context, id int64, m *meter) {
+func (s *Service) runOne(ctx context.Context, id int64, m *meter, groups GroupFinder) {
 	record, err := s.deps.Store.Get(ctx, id)
 	if err != nil {
 		log.Error().Err(err).Int64("transfer", id).Msg("transfer: cannot read the Transfer")
@@ -460,12 +410,16 @@ func (s *Service) runOne(ctx context.Context, id int64, m *meter) {
 		return
 	}
 	j := s.newJob(record)
-	j.meter = m
+	j.meter, j.groups = m, groups
 	if j.reached(stepCleanUp) {
 		j.cleanUpAgain(ctx)
 		return
 	}
 	if record.State == StateCancelled {
+		if !j.reached(string(StateCancelled)) {
+			j.rollBack(ctx)
+			return
+		}
 		if err := s.deps.Store.Finish(ctx, id, StateCancelled); err != nil {
 			log.Error().Err(err).Int64("transfer", id).Msg("transfer: cannot finish the Transfer")
 		}
@@ -510,13 +464,16 @@ func (s *Service) Cancel(ctx context.Context, id int64) error {
 		})
 		return nil
 	case !held:
-	case r.committed && record.Kind == KindExport:
-		return ErrFinished
-	case r.committed:
-		return ErrCancelTooLate
+	case r.cancelErr != nil:
+		return r.cancelErr
 	case r.cancelled:
 		return nil
 	case r.cancel != nil:
+		if record.Kind == KindTransfer {
+			if err := s.deps.Store.requestCancel(ctx, id); err != nil {
+				return err
+			}
+		}
 		r.cancelled = true
 		r.cancel()
 		return nil
@@ -602,7 +559,7 @@ func (s *Service) cancelled(id int64) bool {
 	return ok && r.cancelled
 }
 
-func (s *Service) commit(id int64) bool {
+func (s *Service) commit(id int64, cancelErr error) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r, ok := s.runs[id]
@@ -612,12 +569,12 @@ func (s *Service) commit(id int64) bool {
 	if r.cancelled {
 		return false
 	}
-	r.committed = true
+	r.cancelErr = cancelErr
 	return true
 }
 
 func (s *Service) newJob(record *Record) *job {
-	return &job{svc: s, rec: record, unanswered: map[string]bool{}, away: map[int]bool{}}
+	return &job{svc: s, rec: record, unanswered: map[string]bool{}, away: map[int]bool{}, made: map[*groupFile]int64{}}
 }
 
 func (s *Service) Wait() {

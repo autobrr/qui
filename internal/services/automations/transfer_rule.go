@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -118,9 +119,16 @@ func allowMatched(transfers []pendingTransfer) {
 }
 
 func followsCurrentSavePath(path string, torrent qbt.Torrent, state *torrentDesiredState, evalCtx *EvalContext, resolved string) bool {
-	data := torrentPathData(torrent, state, evalCtx)
-	data["CurrentSavePath"] = torrent.SavePath + "-"
-	other, err := executePathTemplate(path, data)
+	if !strings.Contains(path, "{{") {
+		return false
+	}
+	tmpl, err := getPathTemplate(path, evalCtx)
+	if err != nil {
+		return false
+	}
+	data := torrentPathData(path, torrent, state, evalCtx)
+	data[currentSavePathVariable] = torrent.SavePath + "-"
+	other, err := executeParsedPathTemplate(tmpl, data)
 	return err == nil && other != resolved
 }
 
@@ -270,6 +278,7 @@ type transferDetails struct {
 	TargetInstanceID int          `json:"targetInstanceId"`
 	Way              transfer.Way `json:"way,omitempty"`
 	Count            int          `json:"count"`
+	Linked           int          `json:"linked,omitzero"`
 	Refused          bool         `json:"refused,omitzero"`
 }
 
@@ -327,6 +336,7 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 	}
 	var order []group
 	items := map[group][]models.ActivityTorrent{}
+	linked := map[group]int{}
 	for _, pending := range transfers {
 		reason := pending.failureReason
 		if reason == "" && pending.previewErr != nil {
@@ -350,13 +360,14 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 			order = append(order, key)
 		}
 		items[key] = append(items[key], item)
+		linked[key] += preview.Linked
 	}
 	for _, key := range order {
 		groupItems := items[key]
 		sortActivityRunItems(groupItems)
 		r.record(ctx, stepActivity{
 			action:  models.ActivityActionTransferredToInstance,
-			details: transferDetails{TargetInstanceID: key.target, Way: key.way, Count: len(groupItems)},
+			details: transferDetails{TargetInstanceID: key.target, Way: key.way, Count: len(groupItems), Linked: linked[key]},
 			items:   func() []models.ActivityTorrent { return groupItems },
 		})
 	}

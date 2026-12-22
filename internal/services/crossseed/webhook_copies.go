@@ -41,7 +41,7 @@ func (s *Service) webhookCopies(input webhookCheckInput, candidates map[int][]*q
 	for _, instance := range input.instances {
 		for _, torrent := range candidates[instance.ID] {
 			group, grouped := groups.GroupID(instance.ID, torrent.Hash)
-			answer := gate.check(torrent, filter)
+			answer := gate.check(instance.ID, torrent, filter)
 			if !grouped || answer.lasting() {
 				continue
 			}

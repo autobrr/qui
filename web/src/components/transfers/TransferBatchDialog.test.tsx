@@ -4,18 +4,22 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
+import { useIncognito } from "@/lib/incognito"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import type { TransferBatchRequest, TransferBatchSummary, TransferDefaults } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
 import { makeTorrent } from "@/test/mockTorrent"
 
 import { TransferBatchDialog } from "./TransferBatchDialog"
+
+const incognito = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("sonner", () => ({ toast }))
@@ -36,10 +40,11 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.clearAllMocks()
   summary = {
     torrents: 3, bytes: 12 * GiB, bytesKnown: true, way: "local", free: 100 * GiB, freeKnown: true, freeAt: "/downloads", otherFolders: false,
-    noFileAccess: false,
+    noFileAccess: false, linkedTorrents: 0,
   }
   refusal = null
   summaries = []
@@ -70,6 +75,15 @@ beforeEach(() => {
     })
   )
 })
+
+afterEach(() => {
+  incognito.on = false
+  cleanup()
+  vi.useRealTimers()
+})
+
+const flushDebounce = () => act(() => vi.advanceTimersByTimeAsync(400))
+const flushPoll = () => act(() => vi.advanceTimersByTimeAsync(2000))
 
 const hashes = ["a", "b", "c"].map(digit => digit.repeat(40))
 
@@ -103,11 +117,31 @@ const figure = (label: string) =>
 const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Start Transfer" })
 
 describe("the Transfer dialog of a batch", () => {
+  it("masks saved paths and tags in incognito mode and submits the real values", async () => {
+    incognito.on = true
+    const fake = renderHook(() => useIncognito()).result.current
+    const fields = { savePath: "/private-library", tags: ["private-first", "private-second"] }
+    defaults = { ...defaults, ...fields, targetInstanceId: 2 }
+    renderDialog()
+    fireEvent.click(await screen.findByRole("button", { name: /More options/ }))
+    const path = await screen.findByRole<HTMLInputElement>("textbox", { name: /^Save path/ })
+    const tags = screen.getByRole<HTMLInputElement>("textbox", { name: /tags/i })
+    expect([path.value, tags.value]).toEqual(["", ""])
+    expect(path.placeholder).toBe(fake.savePath(fields.savePath))
+    expect(tags.placeholder).toBe(fake.tags(fields.tags.join(", ")))
+    expect(document.body.innerHTML).not.toContain("private-")
+    await flushDebounce()
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts[0]).toMatchObject(fields))
+  })
+
   it("opens with the Transfer defaults, and starts the batch with them", async () => {
     defaults = { ...defaults, targetInstanceId: 3, after: "keepFiles", savePathFromSource: true, leaveCrossSeeds: true }
     renderDialog()
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("nas"))
-    await waitFor(() => expect(figure("Torrents")).toBe("3"), { timeout: 3000 })
+    await flushDebounce()
+    await waitFor(() => expect(figure("Torrents")).toBe("3"))
     expect(screen.getByRole("button", { name: /More options/ }).textContent).not.toContain("changed")
 
     fireEvent.click(startButton())
@@ -120,10 +154,11 @@ describe("the Transfer dialog of a batch", () => {
     expect(await screen.findByText("From seedbox")).toBeTruthy()
     expect(panel().textContent).toContain("Select a target instance to see the summary.")
     await pickTarget("homelab")
+    await flushDebounce()
 
     await waitFor(() => expect(figure("Torrents")).toBe("3"))
     expect(figure("Unique size")).toBe("12 GiB")
-    expect(figure("Way")).toBe("Copy on qui's disk")
+    expect(figure("Way")).toBe("Link or copy on qui's disk")
     expect(figure("Free on the target")).toBe("100 GiB")
     expect(panel().textContent).toContain("homelab creates each category that it lacks.")
     expect(summaries).toHaveLength(1)
@@ -152,6 +187,7 @@ describe("the Transfer dialog of a batch", () => {
     }
     renderDialog(selectAll)
     await pickTarget("homelab")
+    await flushDebounce()
 
     await waitFor(() => expect(figure("Torrents")).toBe("4800"))
     expect(figure("Unique size")).toBe("900 GiB")
@@ -169,6 +205,7 @@ describe("the Transfer dialog of a batch", () => {
     refusal = "Transfer needs qBittorrent 5.1 or newer. Update qBittorrent on homelab."
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
 
     await screen.findByText("qui does not start this Transfer: Transfer needs qBittorrent 5.1 or newer. Update qBittorrent on homelab.")
     expect(startButton().disabled).toBe(true)
@@ -178,6 +215,7 @@ describe("the Transfer dialog of a batch", () => {
     summary = { ...summary, bytesKnown: false, bytes: 0, free: 1 * GiB }
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
 
     await waitFor(() => expect(figure("Free on the target")).toBe("1 GiB"))
     expect(figure("Unique size")).toBe("")
@@ -185,7 +223,8 @@ describe("the Transfer dialog of a batch", () => {
     expect(startButton().disabled).toBe(false)
 
     summary = { ...summary, bytesKnown: true, bytes: 12 * GiB }
-    await waitFor(() => expect(figure("Unique size")).toBe("12 GiB"), { timeout: 4000 })
+    await flushPoll()
+    await waitFor(() => expect(figure("Unique size")).toBe("12 GiB"))
     expect(within(screen.getByRole("dialog")).getAllByRole("alert").map(alert => alert.textContent))
       .toEqual(["The target has less free space than the Transfer needs."])
   })
@@ -194,6 +233,7 @@ describe("the Transfer dialog of a batch", () => {
     summary = { ...summary, otherFolders: true }
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
 
     await screen.findByText(
       "Free space at /downloads. Some torrents may land in other folders. At its turn, each Transfer checks the free space at the top folder " +
@@ -201,16 +241,96 @@ describe("the Transfer dialog of a batch", () => {
     )
   })
 
+  it("says how many torrents link to files that an earlier Transfer put on the target", async () => {
+    summary = { ...summary, linkedTorrents: 2 }
+    renderDialog()
+    await pickTarget("homelab")
+    await flushDebounce()
+
+    await screen.findByText("An earlier Transfer put the files of 2 torrents on homelab, so qui links to the files that are still there where it can, and copies the rest.")
+
+    summary = { ...summary, linkedTorrents: 0 }
+    await pickTarget("nas")
+    expect(screen.queryByText("torrents on nas", { exact: false })).toBeNull()
+    await flushDebounce()
+    await waitFor(() => expect(screen.queryByText("from an earlier Transfer", { exact: false })).toBeNull())
+  })
+
   it("names the target of the shown summary in the warning about file access", async () => {
     summary = { ...summary, noFileAccess: true }
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
     await screen.findByText("qui cannot see the files on homelab", { exact: false })
 
     summary = { ...summary, noFileAccess: false }
     await pickTarget("nas")
     expect(screen.queryByText("qui cannot see the files on nas", { exact: false })).toBeNull()
+    await flushDebounce()
     await waitFor(() => expect(screen.queryByText("qui cannot see the files", { exact: false })).toBeNull())
+  })
+
+  it("locks Close, Escape, and outside clicks while Start is in flight, then closes and clears selection on success", async () => {
+    let answer = () => {}
+    startDelay = new Promise(resolve => { answer = resolve })
+    const { onOpenChange, onStarted } = renderDialog()
+    await pickTarget("homelab")
+    await flushDebounce()
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+
+    fireEvent.click(startButton())
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts).toHaveLength(1))
+
+    const busyStart = screen.getByRole<HTMLButtonElement>("button", { name: "Starting…" })
+    expect(busyStart.disabled).toBe(true)
+    expect(busyStart.getAttribute("aria-busy")).toBe("true")
+    const closeButtons = screen.getAllByRole<HTMLButtonElement>("button", { name: "Close" })
+    expect(closeButtons.length).toBeGreaterThanOrEqual(2)
+    for (const button of closeButtons) {
+      expect(button.disabled).toBe(true)
+      fireEvent.click(button)
+    }
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(onStarted).not.toHaveBeenCalled()
+    expect(starts).toHaveLength(1)
+
+    act(() => answer())
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(onStarted).toHaveBeenCalledOnce()
+  })
+
+  it("unlocks the batch dialog when Start fails", async () => {
+    let fail = () => {}
+    const held = new Promise<void>(resolve => { fail = resolve })
+    server.use(http.post("*/api/transfers/batches", async ({ request }) => {
+      starts.push(await request.json() as TransferBatchRequest)
+      await held
+      return HttpResponse.json({ error: "another batch runs" }, { status: 409 })
+    }))
+    const { onOpenChange, onStarted } = renderDialog()
+    await pickTarget("homelab")
+    await flushDebounce()
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts).toHaveLength(1))
+    for (const button of screen.getAllByRole<HTMLButtonElement>("button", { name: "Close" })) {
+      expect(button.disabled).toBe(true)
+    }
+
+    act(() => fail())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed: another batch runs"))
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(onStarted).not.toHaveBeenCalled()
+    for (const button of screen.getAllByRole<HTMLButtonElement>("button", { name: "Close" })) {
+      expect(button.disabled).toBe(false)
+    }
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
   it("leaves the selection and a new dialog alone when a Start that the user left ends later", async () => {
@@ -218,6 +338,7 @@ describe("the Transfer dialog of a batch", () => {
     startDelay = new Promise(resolve => { answer = resolve })
     const { onOpenChange, onStarted, view, client } = renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
     await waitFor(() => expect(startButton().disabled).toBe(false))
     fireEvent.click(startButton())
     await waitFor(() => expect(starts).toHaveLength(1))

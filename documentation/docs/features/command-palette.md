@@ -24,8 +24,9 @@ Type some letters of a name, then press Enter. The palette searches these groups
 | Group | Entries |
 |-------|---------|
 | Instances | Each active instance, with its [icon](./instance-settings.md#instance-icons) and its connection state. If you have two or more active instances, the **Unified** list of all instances comes first. |
-| Pages | The pages of the sidebar, and the sections of **Settings**, **Cross-Seed**, **Automations**, and **RSS**. A section shows its page below its name, for example **Settings › Connections**. |
+| Pages | The pages of the sidebar, and the sections of **Settings**, **Cross-Seed**, **Automations**, **Transfers**, and **RSS**. A section shows its page below its name, for example **Settings › Connections**. |
 | Actions | **Add torrent**, the incognito mode switch, **Theme**, and **Recent messages**. See [Change the theme](#change-the-theme). **Recent messages** lists the last 50 messages that qui showed since the page loaded. |
+| Torrent actions | On a torrent list, each action that can run now on the selected torrents, such as **Pause** or **Delete**, with the number of torrents and its [keyboard shortcut](./keyboard-shortcuts.md) if you set one. To find one, type the start of a word in its name, for example "pau" for **Pause**. |
 | Torrents | The torrents that match the text. See [Find a torrent](#find-a-torrent). |
 
 A row with an arrow on the right has a second list. For a page, the second list holds its sections. For an instance, it holds **Torrents**, which opens the torrent list of that instance, and **Add torrent**. For **Theme**, it holds the modes and the themes.
@@ -43,11 +44,15 @@ A row with an arrow on the right has a second list. For a page, the second list 
 
 On macOS, Ctrl + J and Ctrl + N also move the highlight down, and Ctrl + K and Ctrl + P move it up.
 
+A page row shows the [keyboard shortcut](./keyboard-shortcuts.md) that opens that page, if you set one. That key works only after you close the palette.
+
 ## Find a torrent
 
 When the text has two characters or more, the palette searches one torrent list. If a torrent list is open, the palette searches that list. On another page, it searches the **Unified** list. If you have one active instance, it searches the list of that instance.
 
 The search matches names, categories, tags, and info hashes, the same as the search field of the torrent list. It accepts the same glob patterns, for example `*.mkv` or `*1080p*`. A word that starts with `-` or `!` hides the torrents that it matches, for example `-x265` or `-*.mkv`.
+
+A full torrent name still finds that torrent even if it contains an excluded word. The match ignores case.
 
 The filters of that list apply to the search. These are the sidebar filters and, in the table, the column filters. The palette thus finds only the torrents that the list shows for the text. If a filter is on, the row **Search torrents for "text"** shows **List filters apply**. To find a torrent that a filter hides, first [clear the filters](./torrent-management.md#clear-filters) of the list.
 

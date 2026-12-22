@@ -238,8 +238,8 @@ func TestProcessAutomationCandidateRecheck(t *testing.T) {
 			require.Zero(t, crossSeedCalls)
 			if tt.fixTag {
 				require.Len(t, run.Results, 1)
-				require.Equal(t, runresult.SkippedRecheckFixTag.String(), run.Results[0].Status)
-				require.Equal(t, skippedFixTagMessage, run.Results[0].Message)
+				require.Equal(t, runresult.SkippedRecheckFixTag.String(), run.Results[0].Reason.String())
+				require.Equal(t, skippedFixTagMessage, run.Results[0].Detail)
 			}
 		})
 	}
@@ -586,7 +586,7 @@ func TestProcessAutomationCandidateExactSizeTriesLowerRankedSourceAfterNoMatch(t
 	require.Equal(t, []string{high.Hash, lower.Hash}, sourceHashes)
 	require.Equal(t, 1, run.CrossSeedsAdded)
 	require.Len(t, run.Results, 1)
-	require.True(t, run.Results[0].Success)
+	require.Equal(t, ClassAdded, run.Results[0].Reason.Class())
 }
 
 func TestInvokeBoundAnnouncementMatchesStopsOnTopLevelSuccess(t *testing.T) {
@@ -684,8 +684,8 @@ func TestProcessAutomationCandidateExactSizeBucketsOncePerCandidate(t *testing.T
 			require.Equal(t, tt.wantSkipped, run.CandidatesSkipped)
 			require.Len(t, run.Results, 2, "one result row per instance")
 			if tt.wantAdded > 0 {
-				require.True(t, run.Results[0].Success)
-				require.Equal(t, "error", run.Results[1].Status, "the failed instance stays visible in the results")
+				require.Equal(t, ClassAdded, run.Results[0].Reason.Class())
+				require.Equal(t, "error", run.Results[1].Reason.String(), "the failed instance stays visible in the results")
 			}
 		})
 	}
@@ -762,7 +762,7 @@ func TestProcessAutomationCandidateExactSizeInfohashPrecheckGroupsSourcesByInsta
 	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
 	require.Empty(t, torznab.downloads())
 	require.Len(t, run.Results, 1)
-	require.Equal(t, "exists", run.Results[0].Status)
+	require.Equal(t, "exists", run.Results[0].Reason.String())
 }
 
 func TestProcessAutomationCandidateExactSizeCommentPrecheckGroupsSourcesByInstance(t *testing.T) {
@@ -796,7 +796,7 @@ func TestProcessAutomationCandidateExactSizeCommentPrecheckGroupsSourcesByInstan
 	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
 	require.Empty(t, torznab.downloads())
 	require.Len(t, run.Results, 1)
-	require.Equal(t, "exists", run.Results[0].Status)
+	require.Equal(t, "exists", run.Results[0].Reason.String())
 }
 
 func TestProcessAutomationCandidateExactSizeNoMatchThenErrorFailsInstance(t *testing.T) {
@@ -835,7 +835,7 @@ func TestProcessAutomationCandidateExactSizeNoMatchThenErrorFailsInstance(t *tes
 	require.Equal(t, models.CrossSeedFeedItemStatusFailed, status)
 	require.Equal(t, 1, run.CandidatesFailed)
 	require.Len(t, run.Results, 1)
-	require.Equal(t, "error", run.Results[0].Status)
+	require.Equal(t, "error", run.Results[0].Reason.String())
 }
 
 func TestMergeCrossSeedResponsesPreservesAggregateSuccess(t *testing.T) {
@@ -946,7 +946,6 @@ func TestProcessAutomationCandidateWaitsForMovingSource(t *testing.T) {
 				Torznab:   torznab.jackett,
 				Settler:   idleSettler(sync),
 			})
-			service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 			settings := &models.CrossSeedAutomationSettings{TargetInstanceIDs: []int{instanceID}}
 			item := jackett.SearchResult{

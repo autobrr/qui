@@ -14,6 +14,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/trackergroup"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type Bucket string
@@ -53,15 +54,20 @@ func (g Grouping) releaseAttribute() bool {
 }
 
 type TransferQuery struct {
-	InstanceID int
-	From       time.Time
-	To         time.Time
-	Bucket     Bucket
-	GroupBy    Grouping
-	Group      *string
-	GroupOf    Grouping
-	Limit      int
-	Location   *time.Location
+	InstanceID     int
+	From           time.Time
+	To             time.Time
+	Bucket         Bucket
+	GroupBy        Grouping
+	Group          *string
+	GroupOf        Grouping
+	Limit          int
+	Location       *time.Location
+	HidesHashOrder bool
+}
+
+func (q TransferQuery) compareGroups() func(a, b string) int {
+	return infohash.Compare(q.HidesHashOrder && q.GroupBy == GroupByTorrent)
 }
 
 type Bytes struct {
@@ -148,13 +154,13 @@ func (m *Module) read(ctx context.Context, q TransferQuery) ([]TransferRow, erro
 		rows = slices.DeleteFunc(rows, func(r TransferRow) bool { return r.Group != *q.Group })
 	}
 	if q.Limit > 0 {
-		rows = top(rows, q.Limit)
+		rows = top(rows, q.Limit, q.compareGroups())
 	}
 	a.addTorrentFacts(rows)
 	return rows, nil
 }
 
-func top(rows []TransferRow, limit int) []TransferRow {
+func top(rows []TransferRow, limit int, tie func(a, b string) int) []TransferRow {
 	uploaded := make(map[string]int64)
 	for _, r := range rows {
 		uploaded[r.Group] += r.Uploaded
@@ -163,7 +169,7 @@ func top(rows []TransferRow, limit int) []TransferRow {
 		}
 	}
 	groups := slices.SortedFunc(maps.Keys(uploaded), func(x, y string) int {
-		return cmp.Or(cmp.Compare(uploaded[y], uploaded[x]), cmp.Compare(x, y))
+		return cmp.Or(cmp.Compare(uploaded[y], uploaded[x]), tie(x, y))
 	})
 	kept := groups[:min(limit, len(groups))]
 	rank := make(map[string]int, len(kept))
@@ -505,8 +511,9 @@ func (a *answer) sorted() []TransferRow {
 	for _, r := range a.rows {
 		out = append(out, *r)
 	}
+	tie := a.query.compareGroups()
 	slices.SortFunc(out, func(x, y TransferRow) int {
-		return cmp.Or(x.Start.Compare(y.Start), cmp.Compare(x.Group, y.Group))
+		return cmp.Or(x.Start.Compare(y.Start), tie(x.Group, y.Group))
 	})
 	return out
 }

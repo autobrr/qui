@@ -4,12 +4,13 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { useState, type ChangeEvent, type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { toast } from "sonner"
 
+import { useIncognito } from "@/lib/incognito"
 import i18n from "@/i18n"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { server } from "@/test/msw/server"
@@ -17,6 +18,7 @@ import { crossSeedRoutesKey } from "@/hooks/useCrossSeedRoutes"
 import type { CrossSeedRoute, CrossSeedRouteStatus, CrossSeedRouteTestResult, FilesystemCapabilities, Instance } from "@/types"
 
 const mocks = vi.hoisted(() => ({
+  incognito: false,
   instances: { instances: [] as unknown[] },
   translation: { t: (key: string, values?: Record<string, unknown>) => values ? [key, ...Object.values(values)].join("|") : key },
 }))
@@ -25,6 +27,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => mocks.translation,
 }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [mocks.incognito, () => {}] }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
 vi.mock("@/components/ui/field-help", () => ({ FieldHelp: () => null }))
@@ -49,6 +52,7 @@ function RouteForm({ instance, localWrite }: { instance: Instance; localWrite: b
 }
 
 afterEach(() => {
+  mocks.incognito = false
   cleanup()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
@@ -358,6 +362,119 @@ describe("CrossSeedRouteForm rows", () => {
   })
 })
 
+it("masks saved mappings, warnings, suggestions and Test route results in incognito mode", async () => {
+  mocks.incognito = true
+  const fake = renderHook(() => useIncognito()).result.current
+  mocks.instances.instances = [source, crossSeed]
+  const rows = [
+    { baseDir: "/private-base", mappedPath: "/private-target", routedTorrents: 0 },
+    { baseDir: "/private-other", mappedPath: "/private-second", routedTorrents: 0 },
+  ]
+  const read = { sourceInstanceId: 1, crossSeedInstanceId: 2, rows, brokenRule: "missing /private-folder" }
+  serve({ routes: [read], read })
+  const tests: unknown[] = []
+  server.use(
+    http.get("*/api/instances/2/getDirectoryContent", () => HttpResponse.json(["/private-suggestion"])),
+    http.post("*/api/cross-seed/routes/1/test", async ({ request }) => {
+      tests.push(await request.json())
+      return HttpResponse.json({ rows: [{ baseDir: "/private-base", listedPath: "/private-listed", result: "cannotWrite", error: "mkdir /private-error" }] })
+    })
+  )
+  renderForm(source)
+  const [first, second] = await screen.findAllByRole<HTMLInputElement>("textbox")
+  expect(screen.getByLabelText(fake.savePath(rows[0].baseDir))).toBe(first)
+  expect(first.value).toBe("")
+  expect(first.placeholder).toBe(fake.savePath(rows[0].mappedPath))
+  expect(document.body.innerHTML).not.toContain("private-")
+  fireEvent.click(screen.getByRole("button", { name: "routeForm.testRoute" }))
+  const result = await screen.findByRole("listitem")
+  expect(result.textContent).toContain(fake.savePath("/private-listed"))
+  expect(result.textContent).toContain("crossseed:routeForm.testResult.cannotWrite")
+  expect(result.textContent).toContain("transfers:incognitoHidden")
+  expect(result.textContent).not.toContain("private-")
+  expect(tests).toEqual([{ crossSeedInstanceId: 2, rows: rows.map(({ baseDir, mappedPath }) => ({ baseDir, mappedPath })) }])
+
+  fireEvent.change(first, { target: { value: "/private-second/child" } })
+  expect(screen.getByText(/^routeForm.overlap/).textContent).toBe(`routeForm.overlap|${fake.savePath(rows[0].baseDir)}|${fake.savePath(rows[1].baseDir)}`)
+  fireEvent.change(first, { target: { value: "/p" } })
+  const suggestion = await screen.findByRole("button", { name: fake.savePath("/private-suggestion/") })
+  const shown = suggestion.textContent
+  fireEvent.click(suggestion)
+  expect(first.value).toBe("")
+  expect(first.placeholder).toBe(shown)
+  expect(second.placeholder).toBe(fake.savePath(rows[1].mappedPath))
+  expect(document.body.innerHTML).not.toContain("private-")
+  fireEvent.click(screen.getByRole("button", { name: "routeForm.testRoute" }))
+  await waitFor(() => expect(tests[1]).toMatchObject({ rows: [{ mappedPath: "/private-suggestion/" }, { mappedPath: "/private-second" }] }))
+})
+
+it("browses hidden subfolders and only looks up root when the user types its separator", async () => {
+  mocks.incognito = true
+  const fake = renderHook(() => useIncognito()).result.current
+  mocks.instances.instances = [source, crossSeed]
+  serve()
+  const listed: string[] = []
+  const saves: unknown[] = []
+  const folders: Record<string, string[]> = {
+    "/parent/": ["/parent/data"],
+    "/parent/data/": ["/parent/data/tv/"],
+    "/parent/data/tv/": ["/parent/data/tv/series"],
+    "\\\\vault\\": ["\\\\vault\\Share"],
+    "/": ["D:\\"],
+    "D:\\": ["D:\\media"],
+    "D:\\media\\": ["D:\\media\\shows"],
+  }
+  server.use(
+    http.get("*/api/instances/2/getDirectoryContent", ({ request }) => {
+      const dir = new URL(request.url).searchParams.get("dirPath")!
+      listed.push(dir)
+      return HttpResponse.json(folders[dir] ?? [])
+    }),
+    http.put("*/api/cross-seed/routes/1", async ({ request }) => {
+      saves.push(await request.json())
+      return HttpResponse.json({ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [] })
+    })
+  )
+  const { queryClient } = renderForm(source)
+  await waitFor(() => expect(optionNames()).toEqual(["seedbox"]))
+  fireEvent.change(picker(), { target: { value: "2" } })
+  const input = screen.getByLabelText<HTMLInputElement>(fake.savePath("/data/a"))
+  const type = (value: string) => fireEvent.change(input, { target: { value } })
+  const suggestion = (path: string) => screen.findByRole("button", { name: fake.savePath(path) })
+  type("/parent/d")
+  fireEvent.click(await suggestion("/parent/data/"))
+  expect(input.placeholder).toBe(fake.savePath("/parent/data/"))
+  fireEvent.click(await suggestion("/parent/data/tv/"))
+  await suggestion("/parent/data/tv/series/")
+  expect(input.placeholder).toBe(fake.savePath("/parent/data/tv/"))
+  fireEvent(input, new InputEvent("beforeinput", { inputType: "deleteContentBackward", bubbles: true }))
+  expect(input.placeholder).toBe("routeForm.samePathPlaceholder")
+  expect(screen.queryByRole("button", { name: fake.savePath("/parent/data/tv/series/") })).toBeNull()
+  type("/parent/d")
+  fireEvent.click(await suggestion("/parent/data/"))
+  await suggestion("/parent/data/tv/")
+  type("t")
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  type("tv")
+  expect(screen.queryByRole("button", { name: fake.savePath("/parent/data/tv/series/") })).toBeNull()
+  type("D:")
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  expect(listed).toEqual(["/parent/", "/parent/data/", "/parent/data/tv/"])
+  type("\\\\vault\\")
+  fireEvent.click(await suggestion("\\\\vault\\Share\\"))
+  expect(input.placeholder).toBe(fake.savePath("\\\\vault\\Share\\"))
+  await waitFor(() => expect(listed).toContain("\\\\vault\\Share\\"))
+  type("/")
+  fireEvent.click(await suggestion("D:\\"))
+  expect(input.placeholder).toBe(fake.savePath("D:\\"))
+  fireEvent.click(await suggestion("D:\\media\\"))
+  expect(input.placeholder).toBe(fake.savePath("D:\\media\\"))
+  await suggestion("D:\\media\\shows\\")
+  fireEvent.click(screen.getByRole("button", { name: "routeForm.saveRoute" }))
+  await waitFor(() => expect(saves[0]).toMatchObject({ rows: [{ mappedPath: "D:\\media\\" }, { mappedPath: "" }] }))
+  expect(listed).toEqual(["/parent/", "/parent/data/", "/parent/data/tv/", "\\\\vault\\", "\\\\vault\\Share\\", "/", "D:\\", "D:\\media\\"])
+})
+
 describe("CrossSeedRouteForm Test route", () => {
   async function runTest(result: CrossSeedRouteTestResult) {
     mocks.instances.instances = [source, crossSeed]
@@ -431,6 +548,26 @@ describe("CrossSeedRouteForm confirm", () => {
   }
 
   const confirmButton = async () => within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^routeForm\.(saveRoute|clearRoute)$/ })
+
+  it("keeps the typed mapping on cancel and hides route failures in incognito mode", async () => {
+    mocks.incognito = true
+    const writes = serveSaved()
+    const [first, second] = await screen.findAllByRole<HTMLInputElement>("textbox")
+    fireEvent.change(first, { target: { value: "/replacement" } })
+    fireEvent.click(screen.getByRole("button", { name: "routeForm.saveRoute" }))
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "routeConfirm.cancel" }))
+    expect(writes).toEqual([])
+    expect(first.value).toBe("/replacement")
+    expect(second.value).toBe("")
+
+    server.use(http.post("*/api/cross-seed/routes/1/test", () => HttpResponse.json({ error: "cannot list /mnt/b" }, { status: 400 })))
+    fireEvent.click(screen.getByRole("button", { name: "routeForm.testRoute" }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("routeForm.testFailed", expect.anything()))
+    const detail = vi.mocked(toast.error).mock.lastCall?.[1]?.description
+    if (typeof detail === "function") throw new Error("Expected a rendered route failure")
+    const message = render(<>{detail}</>)
+    expect(message.container.textContent).toBe("transfers:incognitoHidden")
+  })
 
   it("asks before a row edit, with the routed torrents under the edited row", async () => {
     const writes = serveSaved()

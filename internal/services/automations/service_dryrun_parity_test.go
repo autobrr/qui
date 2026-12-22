@@ -90,11 +90,14 @@ type stubQbt struct {
 	localFS          bool
 	torrentsAfterAdd string
 	refuse           func(path string, form url.Values) bool
+	afterWrite       func(path string, form url.Values)
 	webAPIVersion    string
 	fileReads        int
 	trackers         string
 	trackerInfo      string
 	syncsSinceWrite  int
+	maindata         string
+	requests         int
 }
 
 func newStubQbt(t *testing.T, torrents string) *stubQbt {
@@ -108,6 +111,9 @@ func newStubQbt(t *testing.T, torrents string) *stubQbt {
 }
 
 func (s *stubQbt) serveHTTP(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	s.requests++
+	s.mu.Unlock()
 	switch r.URL.Path {
 	case "/api/v2/auth/login":
 		_, _ = w.Write([]byte("Ok."))
@@ -121,9 +127,13 @@ func (s *stubQbt) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(version))
 	case "/api/v2/sync/maindata":
 		s.mu.Lock()
-		torrents, trackers := s.torrents, s.trackers
+		torrents, trackers, maindata := s.torrents, s.trackers, s.maindata
 		s.syncsSinceWrite++
 		s.mu.Unlock()
+		if maindata != "" {
+			_, _ = w.Write([]byte(maindata))
+			return
+		}
 		if trackers != "" {
 			trackers = `,"trackers":` + trackers
 		}
@@ -167,6 +177,12 @@ func (s *stubQbt) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		s.syncsSinceWrite = 0
 		if path == "torrents/add" && s.torrentsAfterAdd != "" {
 			s.torrents = s.torrentsAfterAdd
+		}
+		if path == "torrents/delete" {
+			s.torrents = withoutStubTorrents(s.torrents, strings.Split(r.Form.Get("hashes"), "|"))
+		}
+		if s.afterWrite != nil {
+			s.afterWrite(path, r.Form)
 		}
 		s.mu.Unlock()
 		_, _ = w.Write([]byte("Ok."))

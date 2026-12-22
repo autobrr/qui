@@ -12,6 +12,7 @@ import {
   getTrackerTokens,
   firstActionCondition,
   hasMixedActionConditions,
+  hasRunningActionCondition,
   loadWorkflowNames,
   parseImportJSON,
   toCopyInput,
@@ -170,8 +171,9 @@ describe("getTrackerTokens", () => {
 
 describe("toDuplicateInput", () => {
   it("round-trips through export -> import and produces a unique disabled copy", () => {
-    const original = makeAutomation({ name: "Source", enabled: true, dryRun: true })
+    const original = makeAutomation({ name: "Source", enabled: true, dryRun: true, instanceSelection: { mode: "only", instances: [{ key: "a" }] } })
     const result = toDuplicateInput(original, ["Source"])
+    expect(result.instanceSelection).toEqual(original.instanceSelection)
     expect(result.name).toBe("Source (copy)")
     expect(result.enabled).toBe(false)
     expect(result.dryRun).toBe(true)
@@ -377,6 +379,19 @@ describe("allowanceInputOf", () => {
     expect(input).toEqual({ allowance: "1430511.4746103287", allowanceUnit: 1024 ** 2 })
     expect(freeSpaceSourceOf({ type: "allowance", path: "/home/user", ...input }))
       .toEqual({ type: "allowance", path: "/home/user", allowanceBytes: 1500000000001 })
+  })
+})
+
+describe("hasRunningActionCondition", () => {
+  const condition: RuleCondition = { field: "NAME", operator: "CONTAINS", value: "packed" }
+
+  it.each([
+    { name: "auto management set to off", expected: true, actions: { autoManagement: { enabled: false, condition } } },
+    { name: "export to instance", expected: true, actions: { exportToInstance: { enabled: true, targetInstanceId: 2, savePath: "", condition } } },
+    { name: "a running action without a condition", expected: false, actions: { pause: { enabled: true } } },
+    { name: "only a switched-off action", expected: false, actions: { pause: { enabled: false, condition } } },
+  ])("returns $expected for $name", ({ actions, expected }) => {
+    expect(hasRunningActionCondition(makeAutomation({ conditions: { ...conditions, ...actions } }))).toBe(expected)
   })
 })
 

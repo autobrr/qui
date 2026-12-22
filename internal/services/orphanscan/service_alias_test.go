@@ -573,7 +573,7 @@ func TestExecuteScan_KeepsFilesOfAPeerBehindASymlink(t *testing.T) {
 			}
 
 			run := f.scan(t, "manual")
-			require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 			require.True(t, run.IdentityComplete)
 			files, err := f.store.GetFilesForDeletion(t.Context(), run.ID)
 			require.NoError(t, err)
@@ -613,7 +613,7 @@ func TestExecuteScan_PeerBehindASymlinkWalk(t *testing.T) {
 			}
 
 			run := f.scan(t, "manual")
-			require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 			require.Equal(t, !tc.wantPartial, run.IdentityComplete)
 			require.Equal(t, tc.wantPartial, run.Partial, "run message: %s", run.ErrorMessage)
 		})

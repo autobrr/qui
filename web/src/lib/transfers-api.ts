@@ -96,11 +96,11 @@ export interface TransferRequest {
   sourceInstanceId: number
   hash: string
   targetInstanceId: number
-  savePath: string
+  savePath: SavePath
   savePathFromSource: boolean
   category: string
   categoryFromSource: boolean
-  tags: string[]
+  tags: TorrentTag[]
   tagsFromSource: boolean
   leaveCrossSeeds: boolean
   after: TransferAfter
@@ -124,6 +124,7 @@ export interface TransferBatchSummary {
   freeAt: string
   otherFolders: boolean
   noFileAccess: boolean
+  linkedTorrents: number
 }
 
 export type TransferBatchSkipKind = "held" | "moving" | "incomplete" | "refused" | "failed" | "other"
@@ -169,6 +170,8 @@ export interface TransferSummary {
   noFileAccess: boolean
   stayOnSource: number
   crossSeedsLeft: number
+  crossSeedsLeftAtPath: number
+  linkedFiles: number
   hints: TransferHint[]
   newCategories: TorrentCategory[]
 }

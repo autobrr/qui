@@ -25,7 +25,7 @@ import {
   type DisplayProfileLook,
   type DisplayProfilesState
 } from "./profile-mapping"
-import { isSyncReady, isSyncSettled, subscribeSyncReady, writeRaw } from "./save-queue"
+import { isSyncReady, isSyncSettled, subscribeSyncReady, writeRaw, writeRawTogether } from "./save-queue"
 
 export function useClientSettingsLoaded(): boolean {
   return useSyncExternalStore(subscribeSyncReady, isSyncReady)
@@ -114,6 +114,10 @@ export function readClientSetting<T>(key: string, options: ClientSettingOptions<
 
 export function writeClientSetting<T>(key: string, value: T, serialize: (value: T) => string = defaultSerialize): void {
   writeRaw(resolveKey(key), serialize(value))
+}
+
+export function writeClientSettingsTogether(values: Readonly<Record<string, string>>): void {
+  writeRawTogether(Object.fromEntries(Object.entries(values).map(([key, raw]) => [resolveKey(key), raw])))
 }
 
 export function useDisplayProfileSetting<T>(profileId: string, key: string, { defaultValue, parse }: ClientSettingOptions<T>): T {

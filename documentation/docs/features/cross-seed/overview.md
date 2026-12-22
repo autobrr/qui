@@ -55,6 +55,8 @@ qui keeps each RSS run for 7 days, and always keeps the 10 newest runs. Open a r
 
 **Recent RSS runs** lists the runs newest first, and each row shows the trigger, what the run added or failed on, and how many feed items it checked. Open a run to filter its results by class, search them by release or torrent name, or click the skipped line to see why releases were skipped.
 
+If RSS adds the same release on several instances, each copy has its own result. **Added** means qBittorrent accepted the copy. If qui requested a recheck, the result updates even after the RSS run ends. Open the run to see which copies are seeding and how much data is missing from an incomplete copy.
+
 **Run now** adds a **Running** row at once, and its counts grow while the run goes. In an open running run, new results wait behind a bar such as **12 new results · Show**, so the lines that you read stay in place.
 
 - **Run interval**: How often qui polls the feeds (minimum 30 minutes)
@@ -85,6 +87,10 @@ qui keeps each Library Scan run for 7 days, and always keeps the 10 newest runs 
 **Recent Library Scan runs** lists the runs of the picked **Source instance** newest first, with **All**, **Added**, and **Failed** filters; each row shows the time, the trigger (**Scheduled** or **Manual**), the outcome (for example "2 added · 1 failed", "Canceled", or "Running"), and how many search candidates it searched of the total (for example "240 of 1,200 searched"). Click a row to open its dialog, see any run error, filter results by class, search them, or click the skipped line to see why torrents were skipped. Each result leads with the release it is about, with "for" and the torrent you seed on the second line; a torrent with nothing found leads with its own name and "No match".
 
 A running run updates its row and open dialog while it goes, and new results in the dialog wait behind a bar such as "12 new results · Show".
+
+**Added** counts torrents that qBittorrent accepted, even if the recheck later shows missing data. **Content mismatch** means that a piece failed the recheck inside a linked file and did not overlap an unlinked file.
+
+For a stopped copy with new local hardlinks, expand the Library Scan or RSS result to see the estimate at recheck time. Extra space includes missing files and whole copies of every hardlinked file that shares a missing piece, even if only the cover art is missing.
 
 The run dialog shows a Skipped result with the reason "Torrent not ready" and records no cooldown if qBittorrent moves or checks a torrent at its turn. The same applies to a torrent that is not complete, and to a torrent with an error or missing files when error recovery is off.
 
@@ -172,13 +178,11 @@ An exact positive byte count can relax approved name differences. Reported size 
 
 qui still checks the downloaded torrent metadata, files, layout, and piece boundaries. Title, season, episode, and split release-group fallbacks require a full recheck.
 
-RSS uses the same classifier with its feed title and byte count. The [autobrr integration](./autobrr.md) uses passive announcement data during `/check`.
+RSS uses the same classifier with its feed title and byte count. With the [autobrr filter](./autobrr.md), `/check` uses the announced name to decide whether autobrr downloads the torrent file. qui checks the actual size during `/apply` before it adds the torrent.
 
 Announce matching over alternate titles, such as an anime announced under its English or romaji name, needs a [Sonarr or Radarr integration](../search.md#sonarr-and-radarr-integrations). Without one, qui matches announces on the release name only.
 
 Sonarr also maps a single anime episode between numbering schemes. When Sonarr names exactly one episode for a release, qui reads its season, episode, and absolute number, and stores the map with the cached IDs. A search for an absolute-numbered episode (`Show - 81`) then asks ID-capable indexers for the mapped `S04E15`, and a `S04E15` announce or search result matches a local `Show - 81` file as a strict match, in both directions. The map only adds matches: when a tracker numbers the episode differently from Sonarr, qui treats the pair as an episode mismatch, as before. Season packs are not mapped. See [Season Packs](./season-packs.md#anime-absolute-numbering).
-
-If autobrr has no positive size, qui uses a narrow name-only preflight. This preflight can approve one download, but it cannot approve an add.
 
 ### Manual Match
 

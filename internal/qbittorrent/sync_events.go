@@ -13,11 +13,23 @@ type SyncEventSink interface {
 	HandleSyncError(instanceID int, err error)
 }
 
+type TorrentRemovalSink interface {
+	HandleTorrentsRemoved(instanceID int, hashes []string)
+}
+
 type syncEventSinks []SyncEventSink
 
 func (s syncEventSinks) HandleSyncUpdate(instanceID int, update qbt.SyncUpdate) {
 	for _, sink := range s {
 		sink.HandleSyncUpdate(instanceID, update)
+	}
+}
+
+func (s syncEventSinks) HandleTorrentsRemoved(instanceID int, hashes []string) {
+	for _, sink := range s {
+		if removals, ok := sink.(TorrentRemovalSink); ok {
+			removals.HandleTorrentsRemoved(instanceID, hashes)
+		}
 	}
 }
 

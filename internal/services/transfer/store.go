@@ -42,15 +42,17 @@ type helperOwner struct {
 type Store struct {
 	db dbinterface.Querier
 
-	mu      sync.RWMutex
-	claims  map[torrentKey]int64
-	helpers map[torrentKey]helperOwner
-	orphans map[torrentKey]time.Time
+	mu         sync.RWMutex
+	claims     map[torrentKey]int64
+	helpers    map[torrentKey]helperOwner
+	orphans    map[torrentKey]time.Time
+	left       map[torrentKey][]LeftCrossSeed
+	leftWrites sync.Mutex
 }
 
 func NewStore(ctx context.Context, db dbinterface.Querier) (*Store, error) {
 	s := &Store{db: db, claims: make(map[torrentKey]int64), helpers: make(map[torrentKey]helperOwner),
-		orphans: make(map[torrentKey]time.Time)}
+		orphans: make(map[torrentKey]time.Time), left: make(map[torrentKey][]LeftCrossSeed)}
 	if err := s.load(ctx); err != nil {
 		return nil, err
 	}
@@ -99,7 +101,7 @@ func (s *Store) load(ctx context.Context) error {
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("read helper torrents: %w", err)
 	}
-	return nil
+	return s.loadLeft(ctx)
 }
 
 func (s *Store) Create(ctx context.Context, record *Record, leftOnSource ...infohash.Hash) error {
@@ -131,17 +133,17 @@ func (s *Store) Create(ctx context.Context, record *Record, leftOnSource ...info
 			}
 			claimed = append(claimed, key)
 		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit transfer: %w", err)
 	}
 
 	record.ID = id
-	s.mu.Lock()
 	for _, key := range claimed {
 		s.claims[key] = id
 	}
-	s.mu.Unlock()
 	return nil
 }
 
@@ -292,6 +294,21 @@ func (s *Store) members(ctx context.Context, transferID int64) ([]Member, error)
 	return members, rows.Err()
 }
 
+func (s *Store) requestCancel(ctx context.Context, id int64) error {
+	result, err := s.db.ExecContext(ctx, `UPDATE torrent_transfers SET state = ?, retry_at = NULL WHERE id = ? AND finished_at IS NULL`, string(StateCancelled), id)
+	if err != nil {
+		return fmt.Errorf("cancel transfer %d: %w", id, err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("check cancellation of transfer %d: %w", id, err)
+	}
+	if n == 0 {
+		return ErrFinished
+	}
+	return nil
+}
+
 func (s *Store) Save(ctx context.Context, r *Record) error {
 	steps, err := json.Marshal(r.Steps)
 	if err != nil {
@@ -301,8 +318,11 @@ func (s *Store) Save(ctx context.Context, r *Record) error {
 	if err != nil {
 		return err
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE torrent_transfers SET state = ?, steps_json = ?, log_json = ?, flush_state = ?,
-			reserved_bytes = ?, retry_at = ?, failure_class = ?, failure_reason = ?, way = ? WHERE id = ?`,
+	if _, err := s.db.ExecContext(ctx, `UPDATE torrent_transfers SET
+			state = CASE WHEN state = 'cancelled' THEN state ELSE ? END,
+			steps_json = ?, log_json = ?, flush_state = ?, reserved_bytes = ?,
+			retry_at = CASE WHEN state = 'cancelled' THEN retry_at ELSE ? END,
+			failure_class = ?, failure_reason = ?, way = ? WHERE id = ?`,
 		string(r.State), string(steps), string(logLines), string(r.FlushState),
 		r.ReservedBytes, nullTime(r.RetryAt), string(r.FailureClass), r.FailureReason, string(r.Way), r.ID); err != nil {
 		return fmt.Errorf("save transfer %d: %w", r.ID, err)
@@ -445,6 +465,13 @@ func (s *Store) IsClaimed(instanceID int, hash infohash.Hash) bool {
 	}
 	_, ok := s.claims[torrentKey{instanceID, hash}]
 	return ok
+}
+
+func (s *Store) claimant(instanceID int, hash infohash.Hash) (int64, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	id, ok := s.claims[torrentKey{instanceID, hash}]
+	return id, ok
 }
 
 func (s *Store) Hold(instanceID int, hash infohash.Hash, actor qbittorrent.Actor) error {

@@ -8,26 +8,45 @@ import type { TorrentActionTarget } from "@/lib/torrent-action-targets"
 import { combineFilterExpr } from "@/lib/torrent-filters"
 import type { CrossInstanceTorrent, Torrent, TorrentFilters } from "@/types"
 
+export interface SelectionRangeRun {
+  base: ReadonlySet<string>
+  startKey: string
+  cursorKey: string
+}
+
 export interface TorrentSelectionState {
   isAllSelected: boolean
   selected: ReadonlySet<string>
   excluded: ReadonlySet<string>
+  absentExclusions: ReadonlySet<string>
+  verifiedCount?: { total: number | null; count: number }
   scope: string
+  rangeRun: SelectionRangeRun | null
 }
+
+export type ExtendRangeInput =
+  | { startKey: string; cursorKey: string; rangeKeys: string[]; reset?: boolean }
+  | { startKey: string; cursorKey: string; step: { kind: "add" | "remove"; key: string } }
 
 export type TorrentSelectionEvent =
   | { type: "tick"; keys: string[]; checked: boolean }
   | { type: "selectOnly"; key: string }
+  | ({ type: "extendRange" } & ExtendRangeInput)
+  | { type: "endRange" }
   | { type: "selectAll" }
   | { type: "clear" }
   | { type: "restore"; selection: TorrentSelectionState }
   | { type: "scope"; scope: string }
+  | { type: "verified"; selection: TorrentSelectionState; result?: TorrentSelectionState["verifiedCount"] }
+  | { type: "membership"; selection: TorrentSelectionState; absent: ReadonlySet<string> }
 
 export const EMPTY_SELECTION: TorrentSelectionState = {
   isAllSelected: false,
   selected: new Set(),
   excluded: new Set(),
+  absentExclusions: new Set(),
   scope: "",
+  rangeRun: null,
 }
 
 function withKeys(set: ReadonlySet<string>, keys: string[], add: boolean): Set<string> {
@@ -46,17 +65,67 @@ export function selectionReducer(state: TorrentSelectionState, event: TorrentSel
   switch (event.type) {
     case "tick":
       if (state.isAllSelected) {
-        return { ...state, excluded: withKeys(state.excluded, event.keys, !event.checked) }
+        return {
+          ...state,
+          verifiedCount: undefined,
+          excluded: withKeys(state.excluded, event.keys, !event.checked),
+          absentExclusions: withKeys(state.absentExclusions, event.keys, false),
+          rangeRun: null,
+        }
       }
-      return { ...state, selected: withKeys(state.selected, event.keys, event.checked) }
+      return { ...state, selected: withKeys(state.selected, event.keys, event.checked), rangeRun: null }
     case "selectOnly":
-      return { ...state, isAllSelected: false, selected: new Set([event.key]), excluded: new Set() }
+      return { ...EMPTY_SELECTION, scope: state.scope, selected: new Set([event.key]) }
+    case "extendRange": {
+      if (state.isAllSelected) {
+        return state
+      }
+      const existing = state.rangeRun && !("reset" in event && event.reset) ? state.rangeRun : null
+      const base = existing ? existing.base : state.selected
+      let selected: Set<string>
+      if ("step" in event && existing) {
+        selected = new Set(state.selected)
+        if (event.step.kind === "add") {
+          selected.add(event.step.key)
+        } else if (!base.has(event.step.key)) {
+          selected.delete(event.step.key)
+        }
+      } else {
+        selected = new Set(base)
+        const keys = "rangeKeys" in event ? event.rangeKeys : [event.startKey, event.cursorKey]
+        for (const key of keys) {
+          selected.add(key)
+        }
+      }
+      return {
+        ...state,
+        selected,
+        rangeRun: { base, startKey: event.startKey, cursorKey: event.cursorKey },
+      }
+    }
+    case "endRange":
+      return state.rangeRun ? { ...state, rangeRun: null } : state
     case "selectAll":
-      return { ...state, isAllSelected: true, selected: new Set(), excluded: new Set() }
+      return { ...EMPTY_SELECTION, scope: state.scope, isAllSelected: true }
     case "clear":
-      return hasSelection(state) ? { ...EMPTY_SELECTION, scope: state.scope } : state
+      return hasSelection(state) || state.rangeRun ? { ...EMPTY_SELECTION, scope: state.scope } : state
     case "restore":
-      return event.selection.scope === state.scope && !hasSelection(state) ? event.selection : state
+      return event.selection.scope === state.scope && !hasSelection(state)
+        ? { ...event.selection, rangeRun: null }
+        : state
+    case "verified":
+      if (state !== event.selection || !state.isAllSelected) return state
+      return { ...state, verifiedCount: event.result }
+    case "membership": {
+      const { absent } = event
+      if (state.isAllSelected) {
+        if (!event.selection.isAllSelected || event.selection.scope !== state.scope || event.selection.excluded !== state.excluded) return state
+        if (absent.size === state.absentExclusions.size && [...absent].every(key => state.absentExclusions.has(key))) return state
+        return { ...state, absentExclusions: absent, verifiedCount: state.verifiedCount?.total === null ? state.verifiedCount : undefined }
+      }
+      if (event.selection !== state || !absent.size) return state
+      return { ...state, selected: withKeys(state.selected, [...absent], false), rangeRun: null }
+    }
     case "scope":
       return event.scope === state.scope ? state : { ...EMPTY_SELECTION, scope: event.scope }
   }
@@ -73,27 +142,29 @@ export function selectionScope(
   return JSON.stringify([instanceId, instanceIds ?? null, filters ?? null, search, columnFilters, isMobile])
 }
 
-export function hasSelection(state: Omit<TorrentSelectionState, "scope">): boolean {
+export function hasSelection(state: Pick<TorrentSelectionState, "isAllSelected" | "selected">): boolean {
   return state.isAllSelected || state.selected.size > 0
 }
 
-export function isKeySelected(state: Omit<TorrentSelectionState, "scope">, key: string): boolean {
+export function isKeySelected(state: Pick<TorrentSelectionState, "isAllSelected" | "selected" | "excluded">, key: string): boolean {
   return state.isAllSelected ? !state.excluded.has(key) : state.selected.has(key)
 }
 
 export function selectionCount(state: TorrentSelectionState, totalCount: number): number {
-  return state.isAllSelected ? Math.max(0, totalCount - state.excluded.size) : state.selected.size
+  if (state.verifiedCount?.total === totalCount) return state.verifiedCount.count
+  return state.isAllSelected ? Math.max(0, totalCount - state.excluded.size + state.absentExclusions.size) : state.selected.size
 }
 
 export function selectAllCheckboxFlags(state: TorrentSelectionState, rowKeys: string[]) {
   if (state.isAllSelected) {
-    return { checked: state.excluded.size === 0, indeterminate: state.excluded.size > 0 }
+    const checked = state.excluded.size === state.absentExclusions.size
+    return { checked, indeterminate: !checked }
   }
   const checked = state.selected.size > 0 && rowKeys.length > 0 && rowKeys.every(key => state.selected.has(key))
   return { checked, indeterminate: state.selected.size > 0 && !checked }
 }
 
-export function headerCheckboxEvent(state: Omit<TorrentSelectionState, "scope">): TorrentSelectionEvent {
+export function headerCheckboxEvent(state: Pick<TorrentSelectionState, "isAllSelected" | "selected">): TorrentSelectionEvent {
   return hasSelection(state) ? { type: "clear" } : { type: "selectAll" }
 }
 
@@ -148,6 +219,16 @@ function selectionKeyTargets(keys: Iterable<string>, isCrossInstance: boolean, i
   return targets
 }
 
+export function selectionHashesByInstance(keys: Iterable<string>, isCrossInstance: boolean, instanceId: number) {
+  const batches = new Map<number, string[]>()
+  for (const target of selectionKeyTargets(keys, isCrossInstance, instanceId)) {
+    const hashes = batches.get(target.instanceId)
+    if (hashes) hashes.push(target.hash)
+    else batches.set(target.instanceId, [target.hash])
+  }
+  return batches
+}
+
 export interface ActionTargetScope {
   instanceId: number
   instanceIds?: number[]
@@ -190,6 +271,7 @@ export function buildActionTarget(
 
   const previewTorrents = rows.loaded.filter(torrent => !selection.excluded.has(getSelectionIdentity(torrent, isCrossInstance, instanceId)))
   const excluded = selectionKeyTargets(selection.excluded, isCrossInstance, instanceId)
+  const selectedCount = columnFilters?.inBrowser ? selection.verifiedCount?.count ?? 0 : selectionCount(selection, rows.totalCount)
   return {
     kind: "selectAll",
     selectAll: {
@@ -197,7 +279,7 @@ export function buildActionTarget(
       search: scope.search,
       ...(isCrossInstance ? { instanceIds: scope.instanceIds, excludeTargets: excluded } : { excludeHashes: excluded.map(target => target.hash) }),
     },
-    count: columnFilters?.inBrowser ? previewTorrents.length : Math.max(0, rows.totalCount - selection.excluded.size),
+    count: Math.max(previewTorrents.length, selectedCount),
     previewTorrents,
   }
 }

@@ -70,6 +70,8 @@ type job struct {
 	away           map[int]bool
 	flushedPieces  int
 	meter          *meter
+	brokenLinks    bool
+	groups         GroupFinder
 }
 
 func (j *job) memberHashes() []infohash.Hash {
@@ -156,12 +158,15 @@ func (j *job) logf(format string, args ...any) {
 
 func (j *job) prepare(ctx context.Context) error {
 	resumed := j.reached(stepPrepare)
+	read, err := j.readWhenNextUp(ctx, resumed)
+	if err != nil {
+		return err
+	}
 	j.rec.RetryAt, j.rec.FailureClass, j.rec.FailureReason = time.Time{}, "", ""
 	if err := j.step(ctx, StateCopying, stepPrepare); err != nil {
 		return err
 	}
 	bitTorrent := j.rec.Way == WayBitTorrent
-	var err error
 	if !bitTorrent || models.FilesystemAccessMode(j.source) != models.FilesystemModeNone {
 		if j.srcFiles, j.source, err = j.svc.deps.Files.Require(ctx, j.rec.SourceInstanceID, models.CapabilityReadBytes); err != nil {
 			return temporary("qui cannot read the files of the Transfer source: %v", err)
@@ -176,7 +181,7 @@ func (j *job) prepare(ctx context.Context) error {
 		return temporary("qui cannot write the files of the Transfer target: %v", err)
 	}
 
-	if err := j.readParts(ctx, pathsOf(j.target, j.dstFiles, j.rec.Members[0].Placement.SavePath)); err != nil {
+	if err := j.readParts(ctx, pathsOf(j.target, j.dstFiles, j.rec.Members[0].Placement.SavePath), read); err != nil {
 		return err
 	}
 	if err := j.recordNames(ctx); err != nil {
@@ -190,6 +195,9 @@ func (j *job) prepare(ctx context.Context) error {
 		if err := j.openRoot(ctx, resumed); err != nil {
 			return err
 		}
+	}
+	if err := j.linkLeft(ctx); err != nil {
+		return err
 	}
 
 	need := j.need()
@@ -285,7 +293,7 @@ func (j *job) logStart(ctx context.Context, need int64, known bool) {
 	if n, size := j.hardlinkBytes(); n > 0 {
 		j.logf("%d files (%s) are hardlinks of other files on %s, so qui copies them once and links them on %s.", n, formatBytes(size), j.source.Name, j.target.Name)
 	}
-	if need > 0 || linked == 0 {
+	if need > 0 || linked == 0 && !slices.ContainsFunc(j.files, func(f *groupFile) bool { return f.fromLeft }) {
 		j.logf("Copying %s %s from %s to %s.", formatBytes(need), how, j.source.Name, j.target.Name)
 	}
 }
@@ -314,7 +322,7 @@ func (s *Service) onTCPAndUTP(ctx context.Context, instances ...*models.Instance
 
 const bittorrentTCPAndUTP = 0
 
-func (j *job) readParts(ctx context.Context, d fsops.PathDialect) error {
+func (j *job) readParts(ctx context.Context, d fsops.PathDialect, read map[infohash.Hash]*source) error {
 	var (
 		err   error
 		parts []*part
@@ -326,7 +334,7 @@ func (j *job) readParts(ctx context.Context, d fsops.PathDialect) error {
 	j.rootDir, j.rootPaths = topFolder(d, saves), d
 	for i := range j.rec.Members {
 		p := &part{Member: &j.rec.Members[i], position: i}
-		if p.src, err = j.svc.readSource(ctx, j.source.ID, p.Hash); err != nil {
+		if p.src, err = j.svc.sourceOf(ctx, read, j.source.ID, p.Hash); err != nil {
 			return err
 		}
 		if p.src == nil {
@@ -454,7 +462,7 @@ func (j *job) rollBack(ctx context.Context) {
 	}
 	_ = j.checkInstances(ctx)
 	j.logf("Cancelled.")
-	_ = j.cleanUp(ctx, StateCancelled)
+	j.cleanUp(ctx, StateCancelled)
 }
 
 func (j *job) cleanUpAgain(ctx context.Context) {
@@ -462,10 +470,7 @@ func (j *job) cleanUpAgain(ctx context.Context) {
 	defer cancel()
 	defer j.release()
 	_ = j.checkInstances(ctx)
-	j.cleanup(ctx)
-	if err := j.finish(ctx, j.rec.State); err == nil && j.rec.State == StateFailed {
-		j.notify(ctx, notifications.EventTransferFailed)
-	}
+	j.finishCleanup(ctx)
 }
 
 func (j *job) end(ctx context.Context, runErr error) {
@@ -490,15 +495,13 @@ func (j *job) end(ctx context.Context, runErr error) {
 		j.rec.State = StateWaiting
 		j.logf("Waits until %s is turned on again.", off.name)
 		j.giveBackSource(ctx)
-		j.save(ctx)
+		_ = j.save(ctx)
 		return
 	}
 	j.rec.FailureClass, j.rec.FailureReason = class, reason
 	if class == FailurePermanent {
 		j.logf("Failed: %s", reason)
-		if err := j.cleanUp(ctx, StateFailed); err == nil {
-			j.notify(ctx, notifications.EventTransferFailed)
-		}
+		j.cleanUp(ctx, StateFailed)
 		return
 	}
 
@@ -509,7 +512,7 @@ func (j *job) end(ctx context.Context, runErr error) {
 		j.logf("qui could not remove its helper torrents: %v", err)
 	}
 	j.giveBackSource(ctx)
-	j.save(ctx)
+	_ = j.save(ctx)
 	j.notify(ctx, notifications.EventTransferFailed)
 }
 
@@ -547,24 +550,43 @@ func (j *job) notify(ctx context.Context, eventType notifications.EventType) {
 	j.svc.deps.Notifier.Notify(ctx, event)
 }
 
-func (j *job) save(ctx context.Context) {
-	if err := j.svc.deps.Store.Save(ctx, j.rec); err != nil {
+func (j *job) save(ctx context.Context) error {
+	err := j.svc.deps.Store.Save(ctx, j.rec)
+	if err != nil {
 		log.Error().Err(err).Int64("transfer", j.rec.ID).Msg("transfer: cannot save the Transfer")
 	}
+	return err
 }
 
-func (j *job) cleanUp(ctx context.Context, state State) error {
+func (j *job) cleanUp(ctx context.Context, state State) {
 	j.rec.State = state
 	j.rec.Steps = append(j.rec.Steps, Step{Name: stepCleanUp, At: j.svc.deps.Now()})
-	j.save(ctx)
+	_ = j.save(ctx)
+	j.finishCleanup(ctx)
+}
+
+func (j *job) finishCleanup(ctx context.Context) {
 	j.cleanup(ctx)
-	return j.finish(ctx, state)
+	if j.rec.State != StateCancelled && !j.svc.commit(j.rec.ID, ErrFinished) {
+		j.rec.State = StateCancelled
+		j.logf("Cancelled.")
+	}
+	if ctx.Err() != nil {
+		j.logf("Cleanup timed out. Check both instances for files or torrents left behind.")
+	}
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	if err := j.finish(finishCtx, j.rec.State); err == nil && j.rec.State == StateFailed {
+		j.notify(finishCtx, notifications.EventTransferFailed)
+	}
 }
 
 func (j *job) finish(ctx context.Context, state State) error {
 	j.rec.State = state
 	j.rec.Steps = append(j.rec.Steps, Step{Name: string(state), At: j.svc.deps.Now()})
-	j.save(ctx)
+	if err := j.save(ctx); err != nil && state != StateDone && j.rec.Kind == KindTransfer {
+		return err
+	}
 	if err := j.svc.deps.Store.Finish(ctx, j.rec.ID, state); err != nil {
 		log.Error().Err(err).Int64("transfer", j.rec.ID).Msg("transfer: cannot finish the Transfer")
 		return err

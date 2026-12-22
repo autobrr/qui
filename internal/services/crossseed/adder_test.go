@@ -32,6 +32,7 @@ const (
 )
 
 type adderFake struct {
+	serviceSync
 	addedIDs    []string
 	instanceIDs []int
 	existing    *qbt.Torrent
@@ -79,12 +80,6 @@ func linkCheck(t testing.TB, instanceID int, hashes ...string) PreAddCheck {
 		check.hashes = append(check.hashes, mustParseHash(t, hash))
 	}
 	return check
-}
-
-func withLinkAdder(svc *Service) *adderFake {
-	sync := &adderFake{}
-	svc.adder = NewAdder(sync, svc.blocklistStore, svc.settler, nil, svc.ResumeBudgetBytes, svc.RunExternalProgram)
-	return sync
 }
 
 type adderRig struct {

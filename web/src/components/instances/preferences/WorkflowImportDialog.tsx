@@ -30,10 +30,14 @@ import { createScopedRule, GLOBAL_SCOPE, instanceScope, invalidateRules, loadRul
 import type { InstanceResponse } from "@/types"
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { AlertTriangle, FileUp, Upload } from "lucide-react"
-import { useMemo, useRef, useState } from "react"
+import { memo, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useGlobalImportSkips } from "./useGlobalRuleSkips"
+import { useInstanceMatches } from "./useInstanceMatches"
+import { ConfirmInstanceMatches, WorkflowInstanceMatches } from "./WorkflowInstanceMatches"
 import { WorkflowImportResult } from "./WorkflowImportResult"
+
+const PasteEditor = memo(JsonEditor)
 
 interface WorkflowImportDialogProps {
   instances: InstanceResponse[]
@@ -79,7 +83,6 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
   const { t } = useTranslation("instances")
   const queryClient = useQueryClient()
   const [files, setFiles] = useState<ImportSource[]>([])
-  const filePicks = useRef(0)
   const [readingFiles, setReadingFiles] = useState(false)
   const [paste, setPaste] = useState("")
   const [target, setTarget] = useState(instances.length === 1 ? String(instances[0].id) : "")
@@ -127,7 +130,9 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
     },
   })
 
-  const globalSkips = useGlobalImportSkips(selection.globalWorkflows, instances, !runImport.data)
+  const mapping = useInstanceMatches(selection.globalWorkflows, instances)
+  const workflowCount = selection.workflowCount - mapping.skipped
+  const globalSkips = useGlobalImportSkips(mapping.previews, instances, !runImport.data)
   const usedTargets = runImport.variables ? chosenTargets(runImport.variables) : []
   const importedInto = usedTargets.length === 1 ? targetName(usedTargets[0]) : null
   const hasInput = files.length > 0 || paste.trim() !== ""
@@ -136,12 +141,13 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
     ? (progress.total > 0
       ? t("preferences.workflowsOverview.workflowImport.importingCount", { done: progress.done, total: progress.total })
       : t("preferences.workflowsOverview.workflowImport.importing"))
-    : selection.workflowCount > 0 && !needsTarget && !readingFiles
+    : workflowCount > 0 && !needsTarget && !readingFiles
       ? (singleTargetName !== null
-        ? t("preferences.workflowsOverview.workflowImport.importInto", { count: selection.workflowCount, target: singleTargetName })
-        : t("preferences.workflowsOverview.workflowImport.importCount", { count: selection.workflowCount }))
+        ? t("preferences.workflowsOverview.workflowImport.importInto", { count: workflowCount, target: singleTargetName })
+        : t("preferences.workflowsOverview.workflowImport.importCount", { count: workflowCount }))
       : t("preferences.workflowsOverview.workflowImport.import")
-  const multipleGlobalTargets = selection.globalWorkflows.length > 1
+  const countInButton = mapping.required && inputs.parts.length === 1 && !showPlainTarget && !mapping.skipped
+  const multipleGlobalTargets = mapping.previews.length > 1
   const globalSkipsTitle = multipleGlobalTargets
     ? t("preferences.workflowsOverview.workflowImport.globalSkipsTitle")
     : t("preferences.workflowDialog.global.willNotRunTitle")
@@ -151,6 +157,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
       sources,
       plain: plainTarget,
       parts: partTargets,
+      matches: mapping.matches,
     })
   }
 
@@ -158,9 +165,13 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
     if (!list) return
     setReadingFiles(true)
     try {
-      filePicks.current += 1
-      const pick = filePicks.current
-      setFiles(await Promise.all(Array.from(list).map((file, index) => readSource(file, `file:${pick}:${index}`))))
+      const next = await Promise.all(Array.from(list, (file, index) => readSource(file, `file:${index}`)))
+      setPartPicks(previous => {
+        const picks = { ...previous }
+        for (const part of fileInputs.parts) delete picks[part.key]
+        return picks
+      })
+      setFiles(next)
     } finally {
       setReadingFiles(false)
     }
@@ -178,7 +189,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
       description={t("preferences.workflowsOverview.workflowImport.description")}
       error={!runImport.data ? runImport.error?.message : undefined}
       footer={(
-        <DialogActions>
+        <DialogActions secondary={mapping.required && !runImport.data && <ConfirmInstanceMatches mapping={mapping} disabled={runImport.isPending} />}>
           {runImport.data ? (
             <Button type="button" onClick={() => onOpenChange(false)}>
               {t("preferences.workflowsOverview.workflowImport.done")}
@@ -191,12 +202,15 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
               <Button
                 type="button"
                 onClick={startImport}
-                disabled={needsTarget || !hasInput || readingFiles}
+                disabled={needsTarget || !hasInput || readingFiles || mapping.blocked}
                 pending={runImport.isPending}
                 className="max-w-full overflow-hidden"
               >
                 <Upload />
-                <span className="truncate">{importButtonLabel}</span>
+                <span className="truncate max-sm:sr-only">{importButtonLabel}</span>
+                <span className="truncate sm:hidden" aria-hidden>{runImport.isPending
+                  ? t("preferences.workflowsOverview.workflowImport.importing")
+                  : t("preferences.workflowsOverview.workflowImport.import")}</span>
               </Button>
             </>
           )}
@@ -232,7 +246,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
 
           <div className={files.length > 0 ? "flex shrink-0 flex-col gap-2" : "flex min-h-[calc(min(200px,30dvh)+1.375rem)] flex-auto flex-col gap-2"}>
             <Label>{t("preferences.workflowsOverview.workflowImport.pasteLabel")}</Label>
-            <JsonEditor
+            <PasteEditor
               size={files.length > 0 ? "short" : "fill"}
               aria-label={t("preferences.workflowsOverview.workflowImport.pasteLabel")}
               placeholder={t("preferences.workflowsOverview.workflowImport.placeholder")}
@@ -263,10 +277,10 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
               <Label>{t("preferences.workflowsOverview.workflowImport.partsLabel")}</Label>
               <ul className="max-h-48 overflow-y-auto rounded-lg border divide-y">
                 {inputs.parts.map(part => (
-                  <li key={part.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)] items-center gap-3 px-3 py-2 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+                  <li key={part.key} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 px-3 py-2 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
                     <div className="min-w-0 text-sm">
                       <div className="break-words font-medium">{partName(part.part)}</div>
-                      <div className="break-words text-xs text-muted-foreground">
+                      <div className={countInButton ? "sm:sr-only text-xs text-muted-foreground" : "break-words text-xs text-muted-foreground"}>
                         {severalSources
                           ? t("preferences.workflowsOverview.workflowImport.partCountFrom", { count: part.count, source: part.source })
                           : t("preferences.workflowsOverview.workflowImport.partCount", { count: part.count })}
@@ -293,6 +307,8 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
               </ul>
             </div>
           )}
+
+          <WorkflowInstanceMatches mapping={mapping} disabled={runImport.isPending} />
 
           {globalSkips.length > 0 && (
             <Alert variant="warning" className="shrink-0 max-h-36 overflow-y-auto">

@@ -74,7 +74,19 @@
     "reportProblem": "报告问题",
     "reportThis": "报告此问题",
     "subtitle": "你的报告会发送给 qui 维护者。",
+    "whatHappened": "发生了什么？",
+    "systemBrowser": "系统与浏览器",
+    "selected": "已选 {{selected}} / {{total}}",
+    "preview": "预览",
+    "previewTitle": "报告预览",
+    "previewNote": "仅包含所选详情",
+    "overlap": "日志可能包含你排除部分的信息。",
+    "nothingSent": "在你发送报告之前，不会有任何内容离开 qui。",
+    "lines_other": "{{count}} 行",
+    "entries_other": "{{count}} 条记录",
     "textLabel": "你的报告",
+    "browserError": "浏览器错误",
+    "recentErrors": "最近的浏览器警告和错误",
     "image": {
       "hint": "粘贴、拖放或选择一张 PNG、JPEG 或 WebP 图片。",
       "pick": "选择图片",
@@ -92,7 +104,6 @@
     },
     "subject": {
       "notice": "系统通知",
-      "noticeNote": "即上方的通知。如要报告其他问题，请将其排除。",
       "search": "{{name}} 的辅种搜索",
       "searchSummary": "结果：{{results}}，匹配：{{matches}}",
       "lookupSummary": "RED/OPS 查询：{{lookups}}"
@@ -106,12 +117,9 @@
       "notice": "发生这件事时你正在做什么？",
       "search": "你预期匹配哪条结果，以及在哪个索引器上？"
     },
-    "sentWithIt": "随报告附带的信息",
-    "summary_other": "qui {{version}} 和 {{count}} 个实例",
     "details": "详情",
     "view": "查看",
     "whatGetsSent": "将发送的内容",
-    "whatGetsSentNote": "由 qui 自动填写。在你发送报告之前，不会有任何内容离开 qui。",
     "factsFailed": "无法加载报告详情：{{message}}",
     "facts": {
       "version": "版本",
@@ -130,8 +138,6 @@
         "disabled": "已禁用"
       },
       "torrentCount_other": "{{count}} 个种子",
-      "notices": "系统通知",
-      "openCount_other": "{{count}} 条未关闭",
       "matchPolicy": "匹配规则",
       "sizeTolerance": "大小容差 {{percent}}%",
       "searchScope": "搜索范围",
@@ -158,7 +164,7 @@
       "none": "无"
     },
     "logs": {
-      "title": "日志",
+      "title": "服务器日志",
       "scopeLabel": "要包含的日志行",
       "scopes": {
         "warnings": "警告和错误",
@@ -167,8 +173,7 @@
       },
       "notes": {
         "warnings_other": "最近 {{count}} 条警告和错误。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
-        "all_other": "日志级别 {{level}} 下最近的 {{count}} 行。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
-        "none": "报告中不包含日志行。"
+        "all_other": "日志级别 {{level}} 下最近的 {{count}} 行。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。"
       },
       "empty": "没有日志行。",
       "debugMissing": "当前日志级别为 {{level}}，因此 qui 不会记录调试日志。如需包含，请在 设置 > 日志 中将日志级别设为 DEBUG，复现问题后再重新报告。",
@@ -219,6 +224,7 @@
       "unavailable": "brrbin 现在无法接收报告。请稍后再试。",
       "secretFound": "qui 没有发送此报告，因为移除密钥后其中仍有机密信息。这是 qui 的错误。",
       "reportsOff": "问题报告已关闭。请在<settings>设置 → 应用</settings>中开启。",
+      "openFailed": "无法打开问题报告。请重新加载页面后重试。",
       "sendFailed": "无法发送报告：{{message}}"
     },
     "sentReports": {
@@ -303,6 +309,7 @@
     "searchTorrentsFor": "搜索种子「{{query}}」",
     "torrentMatches_other": "{{count}} 个种子匹配",
     "noTorrentMatches": "没有匹配的种子",
+    "torrentCount_other": "{{count}} 个种子",
     "searching": "正在搜索...",
     "searchFailed": "种子搜索失败",
     "listFiltersApply": "已应用列表筛选器",
@@ -670,7 +677,6 @@
   },
   "support": {
     "title": "支持 qui",
-    "description": "支持 qui 的方式及其价格。",
     "heading": "帮助 qui 持续维护",
     "intro": "qui 是免费的，无论您是否付费，功能都完全相同。支持款项用于支付投入 qui 的时间和工具。",
     "licensed": "感谢您购买主题许可证。",
@@ -768,6 +774,8 @@
   "konami": {
     "title": "兔子快跑",
     "hint": "按空格键或轻触屏幕即可跳跃。",
+    "sound": "音效",
+    "shield": "收集三根胡萝卜即可获得护盾。",
     "score": "得分：{{score}}",
     "best": "最高分：{{score}}",
     "gameOver": "游戏结束"
@@ -819,6 +827,82 @@
       "clear": "清除",
       "empty": "还没有消息。本次会话的结果会显示在这里。",
       "now": "现在"
+    }
+  },
+  "shortcuts": {
+    "commands": {
+      "openDashboard": "打开仪表盘",
+      "openStatistics": "打开统计",
+      "openSearch": "打开搜索",
+      "openCrossSeed": "打开辅种",
+      "openAutomations": "打开自动化",
+      "openTransfers": "打开传输",
+      "openBackups": "打开备份",
+      "openRss": "打开 RSS",
+      "openSettings": "打开设置",
+      "openLogs": "打开日志",
+      "openInstance1": "打开实例 1",
+      "openInstance2": "打开实例 2",
+      "openInstance3": "打开实例 3",
+      "openInstance4": "打开实例 4",
+      "openInstance5": "打开实例 5",
+      "openInstance6": "打开实例 6",
+      "openInstance7": "打开实例 7",
+      "openInstance8": "打开实例 8",
+      "openInstance9": "打开实例 9",
+      "openUnified": "打开统一视图",
+      "resume": "继续",
+      "pause": "暂停",
+      "forceStartOn": "强制开始",
+      "forceStartOff": "禁用强制开始",
+      "recheck": "强制重新校验",
+      "reannounce": "重新汇报",
+      "cancelScheduledDelete": "取消计划删除",
+      "delete": "删除",
+      "topPriority": "最高优先级",
+      "increasePriority": "提高优先级",
+      "decreasePriority": "降低优先级",
+      "bottomPriority": "最低优先级",
+      "setTags": "设置标签",
+      "setCategory": "设置分类",
+      "setLocation": "设置位置",
+      "rename": "重命名种子",
+      "setComment": "设置备注",
+      "setShareLimits": "设置分享限制",
+      "setSpeedLimits": "设置速度限制",
+      "sequentialDownloadOn": "启用按顺序下载",
+      "sequentialDownloadOff": "禁用按顺序下载",
+      "autoTmmOn": "启用自动种子管理",
+      "autoTmmOff": "禁用自动种子管理",
+      "export": "导出种子",
+      "transfer": "传输到实例",
+      "share": "与他人分享"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "meta": "Meta",
+      "enter": "回车",
+      "backspace": "退格",
+      "escape": "Esc",
+      "delete": "Delete",
+      "insert": "Insert",
+      "space": "空格",
+      "tab": "Tab",
+      "arrowUp": "上方向键",
+      "arrowDown": "下方向键",
+      "arrowLeft": "左方向键",
+      "arrowRight": "右方向键",
+      "home": "Home",
+      "end": "End",
+      "pageUp": "Page Up",
+      "pageDown": "Page Down",
+      "clear": "清除",
+      "contextMenu": "菜单键",
+      "help": "帮助",
+      "pause": "Pause",
+      "printScreen": "Print Screen"
     }
   }
 }

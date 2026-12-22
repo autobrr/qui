@@ -13,7 +13,7 @@ date: 2026-11-23
 
 `AGENTS.md` tells an agent to run each change live. Before this decision, an agent that changed a component had to read the code to find the page that shows the component, and the clicks that lead to it. The repo had no list of its pages and their controls. On 2026-11-23 the script found 18 routes and 83 dialogs in 55 files. The 18 routes got their steps in the same change, and each step was followed on a local qui. The 83 dialogs start without steps, and their number only shrinks, as the totals in ADR 0077.
 
-The script reads the id, the address, and the search parameters of a route from the type of its `Route` export, which TanStack Router makes. The tabs and the deep links of a page are search parameters, so the map lists them with no reading of the route files by hand. A dialog is a component at the top level of a file that renders `AlertDialogContent`, `DialogContent`, `DrawerContent`, or `SheetContent`. The script follows the imports from each route, so each dialog names the routes that load it.
+The script reads the id, the address, and the search parameters of a route from the type of its `Route` export, which TanStack Router makes. The tabs and the deep links of a page are search parameters, so the map lists them with no reading of the route files by hand. A dialog is a component at the top level of a file that renders `AlertDialogContent`, `BottomSheet`, `DialogContent`, `DrawerContent`, `ResponsiveDialog`, or `SheetContent`. The script follows the imports from each route, so each dialog names the routes that load it.
 
 ## Consequences
 
@@ -23,7 +23,7 @@ The script reads the id, the address, and the search parameters of a route from 
 - Nothing checks that a step is still true after the page changes. The author follows the steps on a running qui.
 - A dialog that opens through a shared component, such as `ConfirmDialog`, is in the map one time, at the shared component. Its uses are not in the map.
 - A file that a route loads only with `import()` of a computed path is not in the map.
-- The script finds a dialog by the name of the tag. A file that imports one of the four components under another name has no entry. No file does this today.
+- The script finds a dialog by the name of the tag. A file that imports one of the six components under another name has no entry. No file does this today.
 - The endpoints are not in the map. `internal/web/swagger/openapi.yaml` lists each one with a summary, and `TestAllEndpointsDocumented` fails when one is missing.
 
 ## Considered options

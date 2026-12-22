@@ -27,7 +27,7 @@ type matcher struct {
 	metrics          *ServiceMetrics
 }
 
-func (s *Service) matcher() matcher {
+func (s *sourceReader) matcher() matcher {
 	return matcher{
 		releaseCache:     s.releaseCache,
 		stringNormalizer: s.stringNormalizer,
@@ -120,6 +120,17 @@ func (m matcher) parseReleaseName(name string) *rls.Release {
 
 func (m matcher) parseFileRelease(name string) *rls.Release {
 	return m.parseReleaseName(rarVolumeSuffix.ReplaceAllString(name, ""))
+}
+
+func (m matcher) fileReleaseForTorrent(name string, parent *rls.Release) *rls.Release {
+	file := m.parseFileRelease(name)
+	if file.Series > 0 && isYearBearingMovieRelease(parent) {
+		base := m.readName(path.Base(name))
+		if read := base.withMovieTitle(parent); read.release != base.release {
+			return read.release
+		}
+	}
+	return file
 }
 
 func (k releaseKey) String() string {
@@ -686,7 +697,7 @@ func (m matcher) getMatchTypeFromTitle(targetRelease, candidateRelease *rls.Rele
 	seasonlessEpisodes := false
 	for _, cf := range candidateFiles {
 		if !shouldIgnoreFile(cf.Name, m.normalizer()) {
-			fileRelease := m.parseFileRelease(cf.Name)
+			fileRelease := m.fileReleaseForTorrent(cf.Name, candidateRelease)
 			seasonlessEpisodes = seasonlessEpisodes || (fileRelease.Series == 0 && fileRelease.Episode > 0)
 			enrichedRelease := enrichReleaseFromTorrent(fileRelease, candidateRelease)
 
@@ -815,7 +826,7 @@ func (m matcher) getMatchTypeWithReason(localRelease, newRelease *rls.Release, l
 			})
 			totalLocalSize += lf.Size
 
-			fileRelease := m.parseFileRelease(lf.Name)
+			fileRelease := m.fileReleaseForTorrent(lf.Name, localRelease)
 			enrichedRelease := enrichReleaseFromTorrent(fileRelease, localRelease)
 			key := makeReleaseKey(enrichedRelease)
 			if key != (releaseKey{}) {
@@ -834,7 +845,7 @@ func (m matcher) getMatchTypeWithReason(localRelease, newRelease *rls.Release, l
 			})
 			totalNewSize += nf.Size
 
-			fileRelease := m.parseFileRelease(nf.Name)
+			fileRelease := m.fileReleaseForTorrent(nf.Name, newRelease)
 			enrichedRelease := enrichReleaseFromTorrent(fileRelease, newRelease)
 			key := makeReleaseKey(enrichedRelease)
 			if key != (releaseKey{}) {
@@ -1100,23 +1111,7 @@ func shouldIgnoreFile(filename string, normalizer *stringutils.Normalizer[string
 		return true
 	}
 
-	dir, base := path.Split(lower)
-	for segment := range strings.SplitSeq(dir, "/") {
-		if slices.Contains(DefaultIgnoredPathKeywords, segment) || slices.Contains(DefaultIgnoredPathKeywords, strings.TrimSuffix(segment, "s")) ||
-			slices.Contains(DefaultIgnoredPathKeywords, strings.TrimSuffix(segment, "es")) {
-			return true
-		}
-	}
-	stem := strings.TrimSuffix(base, path.Ext(base))
-	for _, keyword := range DefaultIgnoredPathKeywords {
-		if after, ok := strings.CutPrefix(stem, keyword); ok && (strings.TrimLeft(after, "0123456789") == "" || after[0] == '-') {
-			return true
-		}
-		if before, ok := strings.CutSuffix(stem, keyword); ok && strings.IndexByte("-._ ", before[len(before)-1]) >= 0 {
-			return true
-		}
-	}
-	return false
+	return releases.IsExtra(lower)
 }
 
 func (m matcher) checkPartialMatch(subset, superset map[releaseKey]int64) bool {

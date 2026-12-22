@@ -506,7 +506,6 @@
         "willNotRunOnMore": "Non verrà eseguito su {{instances}} +{{more}}",
         "willNotRunReason": "{{instance}}: {{reason}}",
         "runOn": "Su:",
-        "enableEverywhere": "Confermando, la regola si attiva su ogni istanza.",
         "dryRunTitle": "Simulare \"{{name}}\"?",
         "dryRunDescription": "qui esegue il workflow una volta sull'istanza scelta e registra solo cosa farebbe. Nessun torrent cambia.",
         "dryRunConfirm": "Simula",
@@ -517,6 +516,7 @@
         "runSummary": "Eseguito su {{ran}} istanze su {{total}}.",
         "close": "Chiudi",
         "runStatus": {
+          "excluded": "Esclusa",
           "ran": "Eseguito",
           "busy": "Occupato",
           "failed": "Non riuscito",
@@ -534,10 +534,10 @@
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "Spostare \"{{name}}\" in Globale?",
-          "description": "Lascia {{instance}} e viene eseguito su ogni istanza. Parte disattivato.",
           "confirm": "Sposta in Globale",
           "failed": "Impossibile spostare il workflow.",
           "doneTitle": "\"{{name}}\" ora è un workflow globale",
+          "sourceOnly": "Il workflow viene spostato in Globale, disattivato e con la sola istanza {{instance}} selezionata.",
           "turnedOff": "È disattivato. Attivalo nella riga Globale quando sei pronto.",
           "sameName": "Workflow con lo stesso nome su altre istanze:",
           "sameNameLine": "{{name}} su {{instance}}"
@@ -624,6 +624,8 @@
         "exportFailed_other": "Esportazione di {{count}} torrent non riuscita",
         "transferredDryRun_one": "{{count}} torrent verrebbe trasferito",
         "transferredDryRun_other": "{{count}} torrent verrebbero trasferiti",
+        "transferLinkedFiles_one": "{{count}} file è già su {{target}}. qui lo collegherebbe, o lo copierebbe se il collegamento non riuscisse.",
+        "transferLinkedFiles_other": "{{count}} file sono già su {{target}}. qui li collegherebbe, o copierebbe un file il cui collegamento non riuscisse.",
         "deleteWaiting_one": "{{count}} torrent attenderebbe l'eliminazione",
         "deleteWaiting_other": "{{count}} torrent attenderebbero l'eliminazione",
         "torrents_one": "{{count}} torrent",
@@ -648,6 +650,19 @@
           "missingName": "Campo 'name' mancante o non valido",
           "missingConditions": "Campo 'conditions' mancante o non valido"
         }
+      },
+      "instanceImport": {
+        "title": "Abbina istanze",
+        "map": "Destinazione di {{name}}",
+        "choose": "Scegli istanza",
+        "skip": "Salta i workflow interessati",
+        "confirm": "Conferma gli abbinamenti",
+        "globalOnly": "Scegli Globale per i workflow con selezioni o condizioni sulle istanze.",
+        "mappingFailed": "Impossibile applicare le corrispondenze delle istanze a questo flusso di lavoro.",
+        "invalidReference": "Riferimento a istanza non valido",
+        "skipped": "Ignorato in base alla scelta delle istanze",
+        "unmapped": "Abbinamenti non confermati",
+        "edit": "Salvare nuovi abbinamenti disattiva questo workflow."
       },
       "workflowImport": {
         "title": "Importa workflow",
@@ -774,7 +789,8 @@
       "deleteMenu": "Elimina…",
       "deletedToday": "Eliminati oggi: {{count}}",
       "allInstancesOffDescription": "Tutte le istanze sono disattivate. Attivane una nelle Impostazioni per eseguirne i workflow.",
-      "openInstanceSettings": "Apri impostazioni istanze"
+      "openInstanceSettings": "Apri impostazioni istanze",
+      "scheduledDelete": "Eliminazione pianificata"
     },
     "runWorkflowNow": {
       "action": "Esegui ora…",
@@ -830,6 +846,7 @@
       "loadMore": "Carica altri",
       "exportCSV": "Esporta CSV",
       "saveWithoutPreview": "Salva senza anteprima",
+      "enableWithoutPreview": "Abilita senza anteprima",
       "previewFailed": "Anteprima non riuscita: {{error}}",
       "skipPreviewHint": "La regola agirà comunque su ogni torrent corrispondente alla prossima esecuzione. Puoi salvare senza attendere l'anteprima.",
       "deletes": "Eliminazione",
@@ -1719,13 +1736,31 @@
       "trackersLoading": "Caricamento dei tracker… puoi digitare un dominio",
       "removeItem": "Rimuovi «{{name}}»",
       "opensInNewTab": "(si apre in una nuova scheda)",
+      "instanceCondition": {
+        "field": "Istanza",
+        "required": "Seleziona almeno un’istanza",
+        "suggestions": "Mostra suggerimenti",
+        "missing": "Istanza mancante nelle condizioni o nel punteggio — {{names}}",
+        "delete": "Ogni ramo di eliminazione deve verificare un campo del torrent.",
+        "tagRemoval": "Nessun ramo corrisponde su {{names}}, quindi la sincronizzazione completa può rimuovere i tag del flusso di lavoro su queste istanze."
+      },
       "global": {
         "addTitle": "Aggiungi workflow globale",
         "editTitle": "Modifica workflow globale",
-        "pickerHint": "Il workflow in sé viene eseguito su ogni istanza attiva dove può.",
+        "instances": "Istanze",
+        "all": "Tutte le istanze",
+        "only": "Solo quelle selezionate",
+        "except": "Tutte tranne quelle selezionate",
+        "onlyNames": "Solo {{names}}",
+        "exceptNames": "Tutte tranne {{names}}",
+        "none": "Solo quelle selezionate (nessuna)",
+        "exceptNone": "Tutte tranne quelle selezionate (nessuna)",
+        "missing": "{{name}} (mancante)",
+        "preview": "Anteprima su",
+        "previewHint": "Istanza per anteprima e simulazione",
+        "noTarget": "Seleziona un’istanza attiva per visualizzare l’anteprima o attivare il workflow.",
         "willNotRunTitle": "Dove questo workflow non verrà eseguito",
-        "willNotRunLine": "{{instance}}: \"{{field}}\" richiede {{requires}}.",
-        "previewOn": "Istanza per anteprima, prova a vuoto e suggerimenti:"
+        "willNotRunLine": "{{instance}}: \"{{field}}\" richiede {{requires}}."
       }
     },
     "sections": {

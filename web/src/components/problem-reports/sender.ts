@@ -40,7 +40,7 @@ export function senderKey(sender: ProblemReportSender): string {
   return sender.anonymous ? "anonymous" : `${sender.provider}:${sender.name}`
 }
 
-export function useSender(): SenderControls {
+export function useSender(enabled = true): SenderControls {
   const { t } = useTranslation("common")
   const queryClient = useQueryClient()
   const [watched, setWatched] = useState<ProblemReportProvider | null>(null)
@@ -50,6 +50,7 @@ export function useSender(): SenderControls {
   const senderQuery = useQuery({
     queryKey: SENDER_KEY,
     queryFn: () => api.getProblemReportSender(),
+    enabled,
     staleTime: 0,
     gcTime: 0,
     refetchOnWindowFocus: true,
@@ -90,7 +91,7 @@ export function useSender(): SenderControls {
       if (state.state === "done") await queryClient.invalidateQueries({ queryKey: SENDER_KEY })
       return state
     },
-    enabled: watched !== null && !infoSaysOff,
+    enabled: enabled && watched !== null && !infoSaysOff,
     retry: (failures, error) => !isReportsOff(error) && failures < 3,
     refetchInterval: (query) => {
       if (isReportsOff(query.state.error)) return false

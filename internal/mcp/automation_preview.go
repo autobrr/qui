@@ -104,14 +104,14 @@ var previewAutomationSchemas = sync.OnceValues(func() (*jsonschema.Schema, *json
 })
 
 var previewAutomationTool = namedTool{
-	name:       "preview_automation",
+	name:       previewAutomationName,
 	operations: []string{routePreviewAutomation},
 	add: func(server *sdk.Server, c toolCaller) {
 		in, out := previewAutomationSchemas()
 		sdk.AddTool(server, &sdk.Tool{
 			Name: c.tool,
 			Description: "Gives the torrents that a drafted Automation rule matches now, the way the Preview of the rule editor in qui does, and saves nothing. " +
-				"It previews the delete, the category or the tag action of the rule. Use it to check a rule before the user saves it. With global, it previews a drafted Global rule on the instance of instance_id.",
+				"It previews the delete, the category or the tag action of the rule. Use it to check a rule before the user saves it. With global, it previews a drafted Global rule on the instance of instance_id. Among torrents that the sort of the rule leaves equal, a run of the saved rule may take another order than this answer.",
 			Annotations:  readOnly(),
 			InputSchema:  in,
 			OutputSchema: out,
@@ -123,9 +123,9 @@ var previewAutomationTool = namedTool{
 }
 
 func previewAutomation(ctx context.Context, c toolCaller, in previewAutomationInput) (previewAutomationOutput, error) {
-	var body map[string]jsontext.Value
-	if err := json.Unmarshal(in.Rule, &body); err != nil {
-		return previewAutomationOutput{}, fmt.Errorf("rule must be a JSON object, as get_automation_reference describes: %w", err)
+	body, err := parseRule(in.Rule)
+	if err != nil {
+		return previewAutomationOutput{}, err
 	}
 	delete(body, "previewLimit")
 	delete(body, "previewOffset")

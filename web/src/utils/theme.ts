@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { themes, getThemeById, getDefaultTheme, type Theme } from "@/config/themes";
+import { getThemeById, getDefaultTheme, type Theme } from "@/config/themes";
 import {
   cacheAppliedTheme,
   endDefaultThemeVisit,
@@ -47,10 +47,6 @@ interface ThemeChangeEvent extends CustomEvent {
 
 const getSystemPreference = (): MediaQueryList => {
   return window.matchMedia("(prefers-color-scheme: dark)");
-};
-
-const getSystemTheme = (): typeof THEME_DARK | typeof THEME_LIGHT => {
-  return getSystemPreference().matches ? THEME_DARK : THEME_LIGHT;
 };
 
 export const isDarkMode = (mode: ThemeMode): boolean => {
@@ -446,6 +442,4 @@ export function getThemeColors(
   };
 }
 
-export { getSystemTheme };
-export { themes };
 export { getStoredVariation };

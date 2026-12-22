@@ -12,6 +12,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery"
 import type { ViewMode } from "@/hooks/usePersistedCompactViewState"
 import { torrentEditKey } from "@/lib/pending-torrent-edits"
 import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
+import type { ExtendRangeInput, SelectionRangeRun } from "@/lib/torrent-selection"
 import { assignRowSlots, createRowSlotPool, resetRowSlotPool } from "@/lib/torrent-table/row-slot-pool"
 import { cn } from "@/lib/utils"
 import type { Torrent } from "@/types"
@@ -42,12 +43,15 @@ export interface TorrentTableBodyProps {
   showRowGutter: boolean
   preparedLayout: PreparedTableLayout
   selectedTorrent?: Torrent | null
+  isAllSelected: boolean
   selectedKeys: ReadonlySet<string>
+  rangeRun: SelectionRangeRun | null
   lastSelectedIndexRef: RefObject<number | null>
   hasSelection: boolean
   isTorrentSelected: (torrent: Torrent) => boolean
   getSelectionIdentity: (torrent: Torrent) => string
   selectOnly: (torrent: Torrent, index: number) => void
+  extendRange: (input: ExtendRangeInput, index: number) => void
   clearSelection: () => void
   onTorrentSelect?: (torrent: Torrent | null) => void
   revealTorrent?: Torrent | null
@@ -143,12 +147,15 @@ export const TorrentTableBody = memo(function TorrentTableBody({
   showRowGutter,
   preparedLayout,
   selectedTorrent,
+  isAllSelected,
   selectedKeys,
+  rangeRun,
   lastSelectedIndexRef,
   hasSelection,
   isTorrentSelected,
   getSelectionIdentity,
   selectOnly,
+  extendRange,
   clearSelection,
   onTorrentSelect,
   revealTorrent,
@@ -211,11 +218,14 @@ export const TorrentTableBody = memo(function TorrentTableBody({
     safeLoadedRows,
     loadMore: reportNearEnd,
     isReadOnly: isReadOnly || showsPreviousScope,
+    isAllSelected,
     selectedTorrent,
     selectedKeys,
+    rangeRun,
     lastSelectedIndexRef,
     getSelectionIdentity,
     selectOnly,
+    extendRange,
     onTorrentSelect,
   })
 

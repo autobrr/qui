@@ -12,6 +12,7 @@ export const SETTINGS_NAV_GROUPS = [
       { tab: "application", labelKey: "tabs.application", hintKey: "nav.hints.application" },
       { tab: "datetime", labelKey: "tabs.dateTime", hintKey: "nav.hints.dateTime" },
       { tab: "display-profiles", labelKey: "tabs.displayProfiles", hintKey: "nav.hints.displayProfiles" },
+      { tab: "keyboard-shortcuts", labelKey: "tabs.keyboardShortcuts", hintKey: "nav.hints.keyboardShortcuts" },
       { tab: "statistics", labelKey: "tabs.statistics", hintKey: "nav.hints.statistics" },
       { tab: "trackers", labelKey: "tabs.trackers", hintKey: "nav.hints.trackers" },
       { tab: "themes", labelKey: "tabs.premiumThemes", hintKey: "nav.hints.premiumThemes" },

@@ -40,7 +40,7 @@ type linkMode struct {
 	regularFallbackOnCreateError  bool
 }
 
-func (s *Service) processHardlinkMode(
+func (s *singleAdd) processHardlinkMode(
 	ctx context.Context,
 	check PreAddCheck,
 	candidate CrossSeedCandidate,
@@ -67,7 +67,7 @@ func (s *Service) processHardlinkMode(
 		})
 }
 
-func (s *Service) processReflinkMode(
+func (s *singleAdd) processReflinkMode(
 	ctx context.Context,
 	check PreAddCheck,
 	candidate CrossSeedCandidate,
@@ -108,72 +108,7 @@ func shouldWarnForReflinkCreateError(err error) bool {
 	return !joined
 }
 
-func linkSources(d fsops.PathDialect, pairs []catalogFilePair, toLink []hardlinktree.TorrentFile, existing []hardlinktree.ExistingFile) ([]linktree.Link, error) {
-	if len(pairs) > 0 {
-		return catalogLinks(d, pairs, existing)
-	}
-	matched, err := hardlinktree.MatchFiles(toLink, existing)
-	if err != nil {
-		return nil, err
-	}
-	links := make([]linktree.Link, 0, len(matched))
-	for _, m := range matched {
-		links = append(links, linktree.Link{TorrentPath: m.RelPath, SourcePath: m.AbsPath})
-	}
-	return links, nil
-}
-
-type singleAddTorrent struct {
-	hash, name                 string
-	files                      qbt.TorrentFiles
-	trackerDomain, indexerName string
-}
-
-func (s *Service) planSingleAddTree(
-	ctx context.Context,
-	backend fsops.Backend,
-	instance *models.Instance,
-	candidate CrossSeedCandidate,
-	torrent singleAddTorrent,
-	toLink []hardlinktree.TorrentFile,
-	matchedFiles qbt.TorrentFiles,
-	savePath string,
-) (*linktree.TreePlan, error) {
-	d := backend.Paths()
-	existing := make([]hardlinktree.ExistingFile, 0, len(matchedFiles))
-	for _, f := range matchedFiles {
-		existing = append(existing, hardlinktree.ExistingFile{
-			AbsPath: d.Join(savePath, d.FromSlash(f.Name)),
-			RelPath: f.Name,
-			Size:    f.Size,
-		})
-	}
-	links, err := linkSources(d, candidate.filePairs, toLink, existing)
-	if err != nil {
-		return nil, &linktree.Error{Kind: linktree.InvalidPlan, Err: err}
-	}
-
-	torrentFiles := make([]string, 0, len(torrent.files))
-	for _, f := range torrent.files {
-		torrentFiles = append(torrentFiles, f.Name)
-	}
-	cfg, _ := linktree.ConfigOf(instance)
-	var trackerFolder string
-	if cfg.Preset == linktree.PresetByTracker {
-		trackerFolder = linktree.TrackerFolderName(ctx, s.trackerCustomizationStore, torrent.trackerDomain, torrent.indexerName)
-	}
-	_, receiverName := candidate.receiver()
-	return linktree.Plan(ctx, linktree.Request{
-		Backend:        backend,
-		Config:         cfg,
-		TrackerFolder:  trackerFolder,
-		InstanceFolder: receiverName,
-		Torrent:        linktree.Torrent{InfoHash: torrent.hash, Name: torrent.name, Files: torrentFiles},
-		Links:          links,
-	})
-}
-
-func (s *Service) processLinkMode(
+func (s *singleAdd) processLinkMode(
 	ctx context.Context,
 	check PreAddCheck,
 	candidate CrossSeedCandidate,
@@ -318,7 +253,7 @@ func (s *Service) processLinkMode(
 	var backend fsops.Backend
 	if candidate.route != nil {
 		backend = candidate.route.backend
-	} else if backend, err = s.getBackendForInstance(ctx, candidate.InstanceID, models.CapabilityWrite); err != nil {
+	} else if backend, err = s.placement.getBackendForInstance(ctx, candidate.InstanceID, models.CapabilityWrite); err != nil {
 		return handleError(fmt.Sprintf("no filesystem backend: %v", err))
 	}
 	d := backend.Paths()
@@ -341,7 +276,7 @@ func (s *Service) processLinkMode(
 			Msg(logPrefix + what)
 	}
 
-	plan, err := s.planSingleAddTree(ctx, backend, instance, candidate, singleAddTorrent{
+	plan, err := s.placement.planSingleAddTree(ctx, backend, instance, candidate, singleAddTorrent{
 		hash:          torrentHash,
 		name:          torrentName,
 		files:         sourceFiles,
@@ -400,7 +335,7 @@ func (s *Service) processLinkMode(
 			logLinkError(zerolog.ErrorLevel, err, planFailed)
 			return handlePlanError(fmt.Sprintf("Failed to build %s plan: %v", mode.name, err))
 		}
-		if status, message, refused := s.checkVisible(ctx, candidate.route, d, tree.BaseDir, tree.Files[0].LinkPath); refused {
+		if status, message, refused := s.placement.checkVisible(ctx, candidate.route, d, tree.BaseDir, tree.Files[0].LinkPath); refused {
 			rollback()
 			log.Warn().
 				Int("instanceID", candidate.InstanceID).
@@ -415,7 +350,7 @@ func (s *Service) processLinkMode(
 	if crossCategory != "" {
 		categorySavePath := linkCategorySavePath(d, tree, candidate.route)
 		receiverID, _ := candidate.receiver()
-		if _, err := s.ensureCrossCategory(ctx, receiverID, crossCategory, categorySavePath, false); err != nil {
+		if _, err := s.placement.ensureCrossCategory(ctx, receiverID, crossCategory, categorySavePath, false); err != nil {
 			log.Warn().Err(err).
 				Str("category", crossCategory).
 				Str("savePath", categorySavePath).
@@ -473,6 +408,9 @@ func (s *Service) processLinkMode(
 	facts.PoolMember = pooledCompletion
 	if mode.linkedPathsForResume {
 		facts.LinkedPaths = linkedTreePaths(candidateTorrentFilesToLink)
+		if ctx.Value(recheckReportingKey{}) != nil {
+			facts.recovery = facts.localHardlinks(tree, instance, candidate.route, sourceFiles)
+		}
 	}
 	var pooledMember *models.CrossSeedPartialPoolMember
 	var poolRegistrationErr error
@@ -516,6 +454,11 @@ func (s *Service) processLinkMode(
 	})
 	if added.Outcome == AddRefused {
 		rollback()
+		if added.Status == runresult.Exists {
+			result := candidate.newResult(added.Status, added.Message)
+			candidate.refuse(&result, added)
+			return linkModeResult{Used: true, Result: result}
+		}
 		log.Error().
 			Str("reason", added.Message).
 			Int("instanceID", candidate.InstanceID).
@@ -553,6 +496,7 @@ func (s *Service) processLinkMode(
 	}
 
 	result := candidate.newResult(status, statusMsg)
+	result.recheck = added.Settled.recheck
 	result.Success = success
 	result.partialPoolPending = pooledMember != nil
 	result.MatchedTorrent = &MatchedTorrent{

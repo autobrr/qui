@@ -6,10 +6,11 @@
 import { TorrentCardsMobile } from "@/components/torrents/TorrentCardsMobile"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { MobileScrollProvider } from "@/contexts/MobileScrollContext"
-import type { BulkActionPick } from "@/components/torrents/bulk-actions/bulk-action-state"
+import { canRunBulkAction } from "@/components/torrents/bulk-actions/bulk-action-availability"
 import { BulkActionsContext } from "@/components/torrents/bulk-actions/bulk-actions-context"
 import { TorrentSelectionProvider, useTorrentSelectionSummary } from "@/contexts/TorrentSelectionContext"
 import "@/i18n"
+import type { BulkActionCanRun, BulkActionPick } from "@/lib/bulk-actions"
 import { makeFilters } from "@/test/mockFilters"
 import { makeTorrent } from "@/test/mockTorrent"
 import {
@@ -20,11 +21,12 @@ import {
   pickDisplayProfile
 } from "@/lib/client-settings"
 import { DEFAULT_DISPLAY_PROFILE_ID } from "@/lib/display-profiles"
+import { formatSpeedWithUnit } from "@/lib/speedUnits"
 import { formatBytes } from "@/lib/utils"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import type { Torrent, TorrentFilters } from "@/types"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { useMemo, useRef, type ComponentProps, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -37,6 +39,7 @@ const scenario = vi.hoisted(() => ({
   listOptions: undefined as { groupCopies?: boolean } | undefined,
   isDemo: false,
   showsPreviousScope: false,
+  isLoading: false,
   isLoadingMore: false,
 }))
 const controller = vi.hoisted(() => ({ current: undefined as undefined | { loadedRows: number; reportNearEnd: () => void } }))
@@ -49,12 +52,13 @@ const virtualizerHook = vi.hoisted(() => ({
     getTotalSize: () => number
   }, sync: boolean) => void),
   estimateSize: undefined as undefined | (() => number),
+  measure: undefined as undefined | ReturnType<typeof vi.fn>,
 }))
 
 vi.mock("react-i18next", async (importOriginal) => {
   const translation = {
     t: (key: string | string[], options?: Record<string, unknown>) =>
-      typeof key === "string" && /^(copyGroups\.|statusBar\.|mobileCards\.added$)/.test(key) && options ? `${key} ${JSON.stringify(options)}` : key,
+      typeof key === "string" && /^(copyGroups\.|statusBar\.|mobileCards\.added$|scheduledDelete\.seedingLeft$)/.test(key) && options ? `${key} ${JSON.stringify(options)}` : key,
     i18n: { resolvedLanguage: "en", language: "en" },
   }
   return {
@@ -93,6 +97,7 @@ vi.mock("@tanstack/react-virtual", () => {
     measure: vi.fn(),
     scrollToOffset: vi.fn(),
   }
+  virtualizerHook.measure = virtualizer.measure
   return {
     useVirtualizer: (options: {
       count: number
@@ -157,7 +162,7 @@ vi.mock("@/hooks/useTorrentsList", () => {
         tags: [] as string[],
         trackerHealthSupported: false,
         useSubcategories: false,
-        isLoading: false,
+        get isLoading() { return scenario.isLoading },
         get showsPreviousScope() { return scenario.showsPreviousScope },
         get isLoadingMore() { return scenario.isLoadingMore },
         get hasLoadedAll() { return scenario.hasLoadedAll },
@@ -171,17 +176,26 @@ vi.mock("@/hooks/useTorrentsList", () => {
 })
 
 const picks: Array<{ pick: BulkActionPick; target?: ActionTarget }> = []
+let publishedSwitching: boolean | undefined
 
 function BulkActionSpy({ children }: { children: ReactNode }) {
   const published = useTorrentSelectionSummary()
+  publishedSwitching = published?.listFacts.isSwitching
   const publishedRef = useRef(published)
   publishedRef.current = published
+  const publishedSwitchingValue = published?.listFacts.isSwitching ?? false
+  const publishedCapabilities = published?.listFacts.capabilities
+  const publishedInstanceId = published?.instanceId ?? 1
   const value = useMemo(() => ({
     pick: (pick: BulkActionPick) => picks.push({ pick, target: publishedRef.current?.actionTarget }),
     warm: () => {},
-    isPending: false,
-    isExporting: false,
-  }), [])
+    canRun: ((id, target) => canRunBulkAction(id, target, {
+      instanceId: publishedInstanceId,
+      isSwitching: publishedSwitchingValue,
+      capabilitiesByInstance: publishedCapabilities ? { [publishedInstanceId]: publishedCapabilities } : undefined,
+      pending: { setLocation: false, export: false },
+    })) satisfies BulkActionCanRun,
+  }), [publishedInstanceId, publishedSwitchingValue, publishedCapabilities])
   return <BulkActionsContext.Provider value={value}>{children}</BulkActionsContext.Provider>
 }
 
@@ -275,8 +289,24 @@ beforeEach(() => {
   scenario.listOptions = undefined
   scenario.isDemo = false
   scenario.showsPreviousScope = false
+  scenario.isLoading = false
   scenario.isLoadingMore = false
+  publishedSwitching = undefined
   picks.length = 0
+})
+
+describe("TorrentCardsMobile Add torrent dialog", () => {
+  it("opens again on the tab that it showed when it closed", async () => {
+    const view = renderCards(flatRows(1), { addTorrentModalOpen: true, onAddTorrentModalChange: vi.fn() })
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: /addTorrentDialog\.url/ }))
+    await waitFor(() => expect(screen.getByRole("tab", { name: /addTorrentDialog\.url/ }).getAttribute("aria-selected")).toBe("true"))
+
+    view.rerender(<TorrentCardsMobile instanceId={1} addTorrentModalOpen={false} onAddTorrentModalChange={vi.fn()} filters={makeFilters()} />)
+    await waitFor(() => expect(screen.queryByRole("tab", { name: /addTorrentDialog\.url/ })).toBeNull())
+    view.rerender(<TorrentCardsMobile instanceId={1} addTorrentModalOpen onAddTorrentModalChange={vi.fn()} filters={makeFilters()} />)
+
+    expect((await screen.findByRole("tab", { name: /addTorrentDialog\.url/ })).getAttribute("aria-selected")).toBe("true")
+  })
 })
 
 describe("TorrentCardsMobile Group copies switch", () => {
@@ -388,7 +418,7 @@ describe("TorrentCardsMobile Copy groups", () => {
   describe("selection", () => {
     const pausedHashes = (view: ReturnType<typeof render>) => {
       fireEvent.click(view.getByRole("button", { name: "managementBar.pause" }))
-      expect(picks.map(({ pick }) => pick)).toEqual([{ action: "pause" }])
+      expect(picks.map(({ pick }) => pick)).toEqual(["torrent.pause"])
       const target = picks[0].target
       return target?.kind === "ticks" ? target.hashes : undefined
     }
@@ -440,6 +470,24 @@ describe("TorrentCardsMobile Copy groups", () => {
       expect(pausedHashes(view)).toEqual(["hash-0"])
     })
 
+    it("publishes isSwitching on the cards while an instance or filter switch loads", () => {
+      scenario.isLoading = true
+      const view = renderCards([])
+      expect(publishedSwitching).toBe(true)
+
+      scenario.isLoading = false
+      view.showRows(flatRows(2))
+      expect(publishedSwitching).toBe(false)
+
+      scenario.showsPreviousScope = true
+      view.rerender(<TorrentCardsMobile instanceId={1} filters={makeFilters({ status: ["downloading"] })} />)
+      expect(publishedSwitching).toBe(true)
+
+      scenario.showsPreviousScope = false
+      view.rerender(<TorrentCardsMobile instanceId={1} filters={makeFilters({ status: ["downloading"] })} />)
+      expect(publishedSwitching).toBe(false)
+    })
+
     it("shows no ticks on the pill in Select all mode", () => {
       const view = renderGroups()
       longPress(cardOf(view.container, "Delta Release"))
@@ -482,7 +530,7 @@ describe("TorrentCardsMobile swipe actions", () => {
     swipeLeft(cardOf(container, "Release 1"))
 
     expect(tapAction(container, "managementBar.delete")).toEqual(["hash-1"])
-    expect(picks.map(({ pick }) => pick)).toEqual([{ action: "delete" }])
+    expect(picks.map(({ pick }) => pick)).toEqual(["torrent.delete"])
     expect(tickedCards(container)).toEqual([])
     expect(openCard(container)?.querySelector("h3")?.textContent).toBe("Release 1")
   })
@@ -497,7 +545,7 @@ describe("TorrentCardsMobile swipe actions", () => {
     picks.length = 0
     swipeLeft(cardOf(container, "Running Release"))
     expect(tapAction(container, "managementBar.pause")).toEqual(["hash-running"])
-    expect(picks.map(({ pick }) => pick)).toEqual([{ action: "pause" }])
+    expect(picks.map(({ pick }) => pick)).toEqual(["torrent.pause"])
   })
 
   it("closes the open card on a tap on another card, and opens no details", () => {
@@ -552,6 +600,23 @@ describe("TorrentCardsMobile Compact card", () => {
     expect(text).not.toContain("%")
   })
 
+  it("moves the added time of an unchanged idle torrent on while other torrents update", () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"] })
+    vi.setSystemTime(NOW * 1000)
+    const idle = makeTorrent({ hash: "a".repeat(40), name: "Foxtrot Release", progress: 1, size: 2 * GIB, downloaded: 2 * GIB, state: "stoppedUP", added_on: ADDED_ON })
+    const busy = makeTorrent({ hash: "b".repeat(40), name: "India Release", progress: 0.5, dlspeed: 1024, state: "downloading", added_on: ADDED_ON })
+    const view = renderCards([idle, busy])
+
+    act(() => { vi.advanceTimersByTime(2 * 60 * 60 * 1000) })
+    virtualizerHook.measure?.mockClear()
+    view.showRows([idle, { ...busy, dlspeed: 2048 }])
+    act(() => { vi.advanceTimersByTime(200) })
+
+    expect(cardText(view.container, "Foxtrot Release")).toContain("mobileCards.added {\"time\":\"23 hours ago\"}")
+    expect(cardText(view.container, "India Release")).toContain(formatSpeedWithUnit(2048, "bytes"))
+    expect(virtualizerHook.measure).not.toHaveBeenCalled()
+  })
+
   it("shows the upload speed on a complete seeding torrent, and no percent and no added time", () => {
     const { container } = renderCards([
       makeTorrent({ name: "Hotel Release", progress: 1, size: 2 * GIB, downloaded: 2 * GIB, upspeed: 1024, state: "uploading", added_on: ADDED_ON }),
@@ -572,6 +637,22 @@ describe("TorrentCardsMobile Compact card", () => {
     expect(text).toContain(`${formatBytes(GIB)} / ${formatBytes(2 * GIB)}`)
     expect(text).toContain("50%")
     expect(text).not.toContain("mobileCards.added")
+  })
+
+  it("counts the seeding time left of a closed group from the scheduled torrent itself, not from the first-sorted member", async () => {
+    localStorage.setItem(SORT_KEY, JSON.stringify({ field: "seeding_time", order: "asc" }))
+    const seeding = { progress: 1, state: "stalledUP" as const }
+    const { container } = renderGroups(copyGroupRows({
+      top: { ...seeding, seeding_time: 5 * 86400, scheduled_delete: { seeding_time_seconds: 7 * 86400, delete_files: false } },
+      sorted: { ...seeding, seeding_time: 86400 },
+      third: { ...seeding, seeding_time: 6 * 86400 },
+    }))
+
+    const clock = within(container).getByRole("img", { name: "scheduledDelete.mark" })
+    fireEvent.pointerDown(clock, { pointerType: "touch" })
+    fireEvent(clock, new PointerEvent("click", { bubbles: true, pointerType: "mouse" }))
+
+    expect((await screen.findByRole("tooltip")).textContent).toContain("scheduledDelete.seedingLeft {\"left\":\"2d\"}")
   })
 
   it("shows the added time of the first-sorted member on the card of a closed group sorted by added time", () => {
@@ -687,6 +768,22 @@ describe("TorrentCardsMobile Display profile", () => {
   })
 })
 
+describe("TorrentCardsMobile Scheduled delete", () => {
+  it.each(["normal", "compact", "ultra-compact"])("shows the clock where the helper badge sits, on the card of a scheduled torrent only, in the %s view", (mode) => {
+    localStorage.setItem(VIEW_MODE_KEY, mode)
+    const view = renderCards([
+      makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef0b", name: "Kept Release" }),
+      makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef0c", name: "Scheduled Release", scheduled_delete: { seeding_time_seconds: 86400, delete_files: true } }),
+    ])
+
+    const clocks = view.getAllByRole("img", { name: "scheduledDelete.mark" })
+    expect(clocks).toHaveLength(1)
+    expect(clocks[0].closest(".cursor-pointer")?.textContent).toContain("Scheduled Release")
+    const name = view.getByRole("heading", { name: "Scheduled Release" })
+    expect(name.compareDocumentPosition(clocks[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
 describe("TorrentCardsMobile Transfer and Share", () => {
   const openTransferGroup = (view: ReturnType<typeof render>) => {
     fireEvent.click(view.getByRole("button", { name: "mobileCards.moreActions" }))
@@ -706,7 +803,7 @@ describe("TorrentCardsMobile Transfer and Share", () => {
     expect(sheet.getByRole("button", { name: "contextMenu.shareWithSomeone" })).toBeTruthy()
     fireEvent.click(sheet.getByRole("button", { name: "contextMenu.transferToInstance" }))
 
-    await waitFor(() => expect(picks.map(({ pick }) => pick)).toEqual([{ action: "transfer" }]))
+    await waitFor(() => expect(picks.map(({ pick }) => pick)).toEqual(["torrent.transfer"]))
     const target = picks[0].target
     expect(target?.kind === "ticks" ? target.hashes : undefined).toEqual(["hash-1"])
   })

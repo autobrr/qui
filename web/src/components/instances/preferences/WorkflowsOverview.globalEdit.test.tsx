@@ -8,7 +8,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
-import "@/i18n"
+import { changeLanguage } from "@/i18n"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 import type { WorkflowScope } from "@/lib/workflow-scope"
 import type { Automation, AutomationActivity, AutomationRule, GlobalAutomation, MoveToGlobalResult, PendingDeleteList } from "@/types"
@@ -16,6 +16,7 @@ import type { Automation, AutomationActivity, AutomationRule, GlobalAutomation, 
 import { WorkflowsOverview } from "./WorkflowsOverview"
 
 const mocks = vi.hoisted(() => ({
+  risk: false,
   instances: {
     instances: [
       { id: 1, name: "main", isActive: true },
@@ -50,6 +51,11 @@ vi.mock("@/lib/api", () => ({
     },
     getAutomationActivity: (instanceId: number) => Promise.resolve(instanceId === 1 ? mocks.activity : []),
     getPendingDeletes: (instanceId: number) => Promise.resolve(instanceId === 1 ? mocks.pending : { rules: [] }),
+    checkGlobalAutomation: (input: AutomationRule) => Promise.resolve({
+      willNotRunOn: [],
+      tagRemovalRiskOn: mocks.risk && input.instanceSelection?.mode === "only" ? [{ instanceId: 2, instanceName: "spare" }] : [],
+    }),
+    previewGlobalAutomation: () => Promise.resolve({ totalMatches: 0, examples: [] }),
     listGlobalAutomations: () => Promise.resolve(mocks.globalRules),
     moveAutomationToGlobal: (instanceId: number, ruleId: number) => {
       mocks.moves.push({ instanceId, ruleId })
@@ -66,6 +72,7 @@ beforeEach(() => {
 
 afterEach(() => {
   mocks.instanceRules = []
+  mocks.risk = false
   mocks.globalRules = []
   mocks.activity = []
   mocks.pending = { rules: [] }
@@ -129,6 +136,57 @@ describe("WorkflowsOverview Global editing", () => {
     expect(await screen.findByRole("dialog", { name: "editor global on 2 for Remove unregistered" })).toBeTruthy()
   })
 
+  it("opens a workflow for repair when the only selected instance has been deleted", async () => {
+    mocks.globalRules = [globalRule(7, "Archive", {
+      enabled: false,
+      instanceSelection: { mode: "only", instances: [{ key: "deleted", name: "old", missing: true }] },
+      willNotRunOn: mocks.instances.instances.map(({ id, name }) => ({ instanceId: id, instanceName: name, field: "", requires: "", excluded: true })),
+    })]
+    renderOverview()
+    await openRow(/^Global/)
+    expect(await screen.findByText("Only old (missing)")).toBeTruthy()
+    expect(screen.getByRole("switch").hasAttribute("disabled")).toBe(true)
+    fireEvent.click(screen.getByRole("button", { name: "Edit Archive" }))
+    expect(await screen.findByRole("dialog", { name: "editor global on - for Archive" })).toBeTruthy()
+  })
+
+  it.each([true, false])("uses the full sync check for enablement with an empty preview (risk %s)", async risk => {
+    mocks.risk = risk
+    const main = { key: "a", name: "main" }
+    const both = [main, { key: "b", name: "spare" }]
+    mocks.globalRules = [globalRule(7, "Archive", {
+      enabled: false,
+      instanceSelection: { mode: "only", instances: both },
+      conditions: { schemaVersion: "1", tags: [{ enabled: true, mode: "full", tags: ["Keep"], condition: {
+        field: "INSTANCE", operator: "EQUAL", instances: risk ? [main] : both,
+      } }] },
+    })]
+    renderOverview()
+    await openRow(/^Global/)
+    fireEvent.click(await screen.findByRole("switch"))
+    const confirm = await screen.findByRole("alertdialog")
+    await waitFor(() => expect(within(confirm).getByRole("button", { name: "Enable Rule" }).hasAttribute("disabled")).toBe(false))
+    expect(confirm.textContent?.includes("No branch matches on spare")).toBe(risk)
+  })
+
+  it("blocks enabling and manual runs for a missing conditional score reference but allows repair", async () => {
+    mocks.globalRules = [globalRule(7, "Archive", {
+      enabled: false,
+      sortingConfig: { schemaVersion: "1", type: "score", direction: "DESC", scoreRules: [
+        { type: "conditional", conditional: { condition: { field: "INSTANCE", operator: "NOT_EQUAL", instances: [{ key: "gone", name: "Studio", missing: true }] }, score: 1 } },
+      ] },
+    })]
+    renderOverview()
+    await openRow(/^Global/)
+    await screen.findByText(/Missing instance.*Studio/)
+    expect(screen.getByRole("switch").hasAttribute("disabled")).toBe(true)
+    expect(screen.getByRole("button", { name: "Edit Archive" }).hasAttribute("disabled")).toBe(false)
+    const menu = await openRuleMenu("Archive")
+    for (const name of ["Run now…", "Run dry-run now"]) {
+      expect(within(menu).getByRole("menuitem", { name }).getAttribute("aria-disabled")).toBe("true")
+    }
+  })
+
   it("moves an instance rule to Global and names the rules with the same name on other instances", async () => {
     mocks.instanceRules = [instanceRule(3, 1, "Pause all"), instanceRule(4, 2, "pause ALL")]
     mocks.moveResult = { rule: { ...instanceRule(3, 1, "Pause all (imported)"), enabled: false }, sameNameRules: [{ id: 4, instanceId: 2, name: "pause ALL" }] }
@@ -138,7 +196,7 @@ describe("WorkflowsOverview Global editing", () => {
     const menu = await openRuleMenu("Pause all")
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Move to Global…" }))
     const dialog = await screen.findByRole("alertdialog", { name: "Move \"Pause all\" to Global?" })
-    expect(within(dialog).getByText(/leaves main/)).toBeTruthy()
+    expect(within(dialog).getByText(/starts turned off with only main selected/)).toBeTruthy()
     fireEvent.click(within(dialog).getByRole("button", { name: "Move to Global" }))
 
     const done = await screen.findByRole("alertdialog", { name: "\"Pause all (imported)\" is now a Global workflow" })
@@ -171,6 +229,19 @@ describe("WorkflowsOverview Global editing", () => {
 
     expect(await screen.findByText("Rule: Remove unregistered (Global)")).toBeTruthy()
     expect(screen.getByText("Rule: Pause all")).toBeTruthy()
+  })
+
+  it("names the entry of a Scheduled delete in the language of the user", async () => {
+    mocks.activity = [{ ...activity(1, "Scheduled delete", false), action: "deleted_condition", ruleId: -1 }]
+    await changeLanguage("de")
+    try {
+      renderOverview()
+      await openRow(/^main/)
+
+      expect(await screen.findByText("Regel: Geplantes Löschen")).toBeTruthy()
+    } finally {
+      await changeLanguage("en")
+    }
   })
 
   it("marks a Global rule with (Global) in a wait summary of Recent Activity", async () => {

@@ -192,6 +192,15 @@ func (s *Service) fillLocalReads(ctx context.Context, instanceID int, torrents [
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), localReadFillTimeout)
 	defer cancel()
 	fileRead := qbittorrent.FileListRead{Freshness: qbittorrent.FilesUntilChangedOrStale(), FetchLimit: localReadFetchSlots}
+	fileRead.OnStale = func(id int, hash string) {
+		memo := &s.localReadMemo
+		key := localReadKey{instanceID: id, hash: hash}
+		memo.mu.Lock()
+		if memo.filling[key] == done {
+			delete(memo.filling, key)
+		}
+		memo.mu.Unlock()
+	}
 	if firstFill {
 		fileRead.Freshness = qbittorrent.FilesByAge(localReadFilesMaxAge)
 	}
@@ -266,7 +275,7 @@ func (memo *localReadMemo) filesRead(instanceID int, torrent *qbt.Torrent) (name
 	return entry.read, true
 }
 
-func (s *Service) readLocalFiles(rules []models.CategoryMappingRule, name, category string, files qbt.TorrentFiles) namedRelease {
+func (s *sourceReader) readLocalFiles(rules []models.CategoryMappingRule, name, category string, files qbt.TorrentFiles) namedRelease {
 	read, _ := s.readRelease(name, files, readPolicy{
 		mapContent: func(contentInfo ContentTypeInfo) ContentTypeInfo {
 			if ruleInfo, ok := categoryRuleContentType(rules, category); ok {

@@ -149,6 +149,11 @@ func pass(d time.Duration) {
 
 func freshCase(t *testing.T, fullScan bool, count int, run func(*freshRig)) {
 	t.Helper()
+	freshCaseWithSettings(t, fullScan, count, fixedSettings{settings: &models.CrossSeedAutomationSettings{}}, run)
+}
+
+func freshCaseWithSettings(t *testing.T, fullScan bool, count int, settings settingsSource, run func(*freshRig)) {
+	t.Helper()
 	syncs := &freshSyncs{fakeSyncManager: newFakeSyncManager(localReadsInstance, nil, nil), instances: map[int]*freshInstance{}}
 	store := &fakeInstanceStore{instances: map[int]*models.Instance{}}
 	rig := &freshRig{syncs: syncs, fullScan: fullScan}
@@ -172,8 +177,8 @@ func freshCase(t *testing.T, fullScan bool, count int, run func(*freshRig)) {
 		rig.svc = testService(t, Parts{
 			Instances: store,
 			Sync:      syncs,
+			Settings:  settings,
 		})
-		rig.svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 		rig.t = t
 		if !fullScan {
 			rig.svc.StartHeldTitles(t.Context(), syncs, syncs, nil)

@@ -305,7 +305,7 @@ func TestExecuteScan_RemoteInstanceScansOverSFTP(t *testing.T) {
 	f, server := newSSHFixture(t, "orphanscan-remote-e2e", sshtest.ExecSFTPOnly, models.SSHTierSFTP)
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.Equal(t, models.FilesystemModeRemote, run.FilesystemMode)
 	require.Positive(t, server.Accepts(), "the walk must go over SSH")
 	require.False(t, run.IdentityComplete, "sftp reports no file identity")
@@ -323,7 +323,7 @@ func TestExecuteScan_RecordsIdentityAndEndpoint(t *testing.T) {
 	f, server := newSSHFixture(t, "orphanscan-remote-exec-identity", sshtest.ExecGNU, models.SSHTierExec)
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.True(t, run.IdentityComplete)
 	require.Empty(t, run.ErrorMessage)
 	pin := sha256.Sum256([]byte(f.instance.inst.SSHHostKeyEncrypted))
@@ -338,7 +338,7 @@ func TestExecuteScan_ExecTierFallbackLeavesIdentityIncomplete(t *testing.T) {
 	require.True(t, models.FilesystemCapabilitiesOf(&f.instance.inst).Identity, "the row claims identity")
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.False(t, run.IdentityComplete)
 	require.Contains(t, run.ErrorMessage, IdentityIncompleteMessage)
 	require.False(t, run.Partial, "every path was read, so the run is not partial")
@@ -352,7 +352,7 @@ func TestExecuteScan_FindLosingTheConnectionFailsTheRun(t *testing.T) {
 	server.DropOnExec("-mindepth", "")
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "failed", run.Status, "run message: %s", run.ErrorMessage)
+	require.Equal(t, "failed", string(run.Status), "run message: %s", run.ErrorMessage)
 	require.Contains(t, run.ErrorMessage, fsops.ErrConnectionLost.Error())
 	files, err := f.store.GetFilesForDeletion(t.Context(), run.ID)
 	require.NoError(t, err)
@@ -367,7 +367,7 @@ func TestExecuteScan_FindLosingTheConnectionFailsTheRun(t *testing.T) {
 	}, 5*time.Second, 5*time.Millisecond)
 
 	next := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", next.Status, "run message: %s", next.ErrorMessage)
+	require.Equal(t, "preview_ready", string(next.Status), "run message: %s", next.ErrorMessage)
 	require.True(t, next.IdentityComplete)
 }
 
@@ -393,7 +393,7 @@ func TestExecuteScan_FindLosingTheConnectionOnALaterRootLeavesAPartialPreview(t 
 	server.DropOnExec(cut+"' '-mindepth'", "")
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run message: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run message: %s", run.ErrorMessage)
 	require.True(t, run.Partial)
 	require.False(t, run.IdentityComplete)
 	require.Contains(t, run.ErrorMessage, "Partial scan: 1 path(s) inaccessible")
@@ -406,7 +406,7 @@ func TestExecuteScan_FindLosingTheConnectionOnALaterRootLeavesAPartialPreview(t 
 	require.Equal(t, f.orphan, files[0].FilePath)
 
 	require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID), fsops.ErrNotCapable)
-	require.Equal(t, "preview_ready", f.run(t, run.ID).Status)
+	require.Equal(t, "preview_ready", string(f.run(t, run.ID).Status))
 	f.requireNothingDeleted(t)
 	require.FileExists(t, cutOrphan)
 }
@@ -500,7 +500,7 @@ func TestExecuteScan_ModeChangedMidScanFailsTheRun(t *testing.T) {
 			}
 
 			run := f.scan(t, "scheduled")
-			require.Equal(t, "failed", run.Status, "run error: %s", run.ErrorMessage)
+			require.Equal(t, "failed", string(run.Status), "run error: %s", run.ErrorMessage)
 			require.Equal(t, ScanModeChangedMessage, run.ErrorMessage)
 			require.Equal(t, models.FilesystemModeRemote, run.FilesystemMode)
 
@@ -525,13 +525,13 @@ func TestConfirmDeletion_RemoteSFTPTierRunIsRefusedAndKeepsItsPreview(t *testing
 
 	f := newModeFixture(t, "orphanscan-remote-refuse", models.FilesystemModeRemote, nil)
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.Equal(t, models.FilesystemModeRemote, run.FilesystemMode)
 
 	err := f.svc.ConfirmDeletion(t.Context(), 1, run.ID)
 	require.ErrorIs(t, err, fsops.ErrNotCapable)
 
-	require.Equal(t, "preview_ready", f.run(t, run.ID).Status)
+	require.Equal(t, "preview_ready", string(f.run(t, run.ID).Status))
 	f.requireNothingDeleted(t)
 	f.requireNoFailureEvent(t)
 }
@@ -552,14 +552,14 @@ func TestConfirmDeletion_ModeChangedSinceTheScanFailsTheRun(t *testing.T) {
 
 			f := newModeFixture(t, "orphanscan-mode-changed", tc.scanned, nil)
 			run := f.scan(t, "manual")
-			require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 			f.instance.set(tc.switched)
 			err := f.svc.ConfirmDeletion(t.Context(), 1, run.ID)
 			require.ErrorIs(t, err, ErrFilesystemModeChanged)
 
 			stale := f.run(t, run.ID)
-			require.Equal(t, "failed", stale.Status)
+			require.Equal(t, "failed", string(stale.Status))
 			require.Equal(t, FilesystemModeChangedMessage, stale.ErrorMessage)
 			f.requireNothingDeleted(t)
 			f.requireNoFailureEvent(t)
@@ -572,13 +572,13 @@ func TestExecuteDeletion_ModeChangedAfterConfirmationDeletesNothing(t *testing.T
 
 	f := newModeFixture(t, "orphanscan-mode-changed-late", models.FilesystemModeLocal, nil)
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	f.instance.set(models.FilesystemModeRemote)
 	f.svc.executeDeletion(t.Context(), 1, run.ID)
 
 	failed := f.run(t, run.ID)
-	require.Equal(t, "failed", failed.Status)
+	require.Equal(t, "failed", string(failed.Status))
 	require.Equal(t, FilesystemModeChangedMessage, failed.ErrorMessage)
 	f.requireNothingDeleted(t)
 	select {
@@ -634,7 +634,7 @@ func TestConfirmDeletion_LocalRunFromBeforeIdentityColumnKeepsItsPreview(t *test
 	require.False(t, f.run(t, runID).IdentityComplete)
 
 	require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, runID), fsops.ErrNotCapable)
-	require.Equal(t, "preview_ready", f.run(t, runID).Status)
+	require.Equal(t, "preview_ready", string(f.run(t, runID).Status))
 	f.requireNothingDeleted(t)
 }
 
@@ -670,7 +670,7 @@ func TestMaybeAutoCleanup_RemoteSFTPTierRunKeepsItsPreviewWithAWarning(t *testin
 	f := newModeFixture(t, "orphanscan-remote-autoclean", models.FilesystemModeRemote, nil)
 	run := f.scan(t, "scheduled")
 
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.Equal(t, AutoCleanupNoIdentityMessage, run.ErrorMessage)
 	f.requireNothingDeleted(t)
 	f.requireNoFailureEvent(t)
@@ -687,7 +687,7 @@ func TestExecuteScan_FailsWhenTheModeCannotBeSaved(t *testing.T) {
 	require.NoError(t, err)
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "failed", run.Status)
+	require.Equal(t, "failed", string(run.Status))
 	require.Contains(t, run.ErrorMessage, "mode write failed")
 	f.requireNothingDeleted(t)
 }
@@ -813,14 +813,14 @@ func TestExecuteDeletion_RunNoLongerReadyDeletesNothing(t *testing.T) {
 
 	f := newModeFixture(t, "orphanscan-delete-not-ready", models.FilesystemModeLocal, nil)
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	failed, err := f.store.FailPreviewReadyRun(t.Context(), run.ID, FilesystemModeChangedMessage)
 	require.NoError(t, err)
 	require.True(t, failed)
 
 	f.svc.executeDeletion(t.Context(), 1, run.ID)
 
-	require.Equal(t, "failed", f.run(t, run.ID).Status)
+	require.Equal(t, "failed", string(f.run(t, run.ID).Status))
 	f.requireNothingDeleted(t)
 }
 
@@ -829,7 +829,7 @@ func TestConfirmDeletion_ModeChangedRefusalLeavesAMovedOnRunAlone(t *testing.T) 
 
 	f := newModeFixture(t, "orphanscan-refusal-race", models.FilesystemModeLocal, nil)
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	f.instance.set(models.FilesystemModeRemote)
 	stubSync(f.svc).listInstances = func(ctx context.Context) ([]*models.Instance, error) {
@@ -841,7 +841,7 @@ func TestConfirmDeletion_ModeChangedRefusalLeavesAMovedOnRunAlone(t *testing.T) 
 	err := f.svc.ConfirmDeletion(t.Context(), 1, run.ID)
 	require.ErrorIs(t, err, ErrInvalidRunStatus)
 	require.NotErrorIs(t, err, ErrFilesystemModeChanged)
-	require.Equal(t, "deleting", f.run(t, run.ID).Status)
+	require.Equal(t, "deleting", string(f.run(t, run.ID).Status))
 }
 
 func TestMaybeAutoCleanup_ModeChangedNotifies(t *testing.T) {
@@ -849,14 +849,14 @@ func TestMaybeAutoCleanup_ModeChangedNotifies(t *testing.T) {
 
 	f := newModeFixture(t, "orphanscan-autoclean-mode-changed", models.FilesystemModeRemote, nil)
 	run := f.scan(t, "scheduled")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	settings, err := f.store.GetSettings(t.Context(), 1)
 	require.NoError(t, err)
 
 	f.instance.set(models.FilesystemModeLocal)
 	f.svc.maybeAutoCleanup(t.Context(), 1, run.ID, settings, 1)
 
-	require.Equal(t, "failed", f.run(t, run.ID).Status)
+	require.Equal(t, "failed", string(f.run(t, run.ID).Status))
 	f.requireNothingDeleted(t)
 	select {
 	case event := <-f.events:
@@ -872,7 +872,7 @@ func TestMaybeAutoCleanup_ModeChangedOnACanceledRunDoesNotNotify(t *testing.T) {
 
 	f := newModeFixture(t, "orphanscan-autoclean-canceled", models.FilesystemModeRemote, nil)
 	run := f.scan(t, "scheduled")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	settings, err := f.store.GetSettings(t.Context(), 1)
 	require.NoError(t, err)
 
@@ -884,7 +884,7 @@ func TestMaybeAutoCleanup_ModeChangedOnACanceledRunDoesNotNotify(t *testing.T) {
 	}
 	f.svc.maybeAutoCleanup(t.Context(), 1, run.ID, settings, 1)
 
-	require.Equal(t, "canceled", f.run(t, run.ID).Status)
+	require.Equal(t, "canceled", string(f.run(t, run.ID).Status))
 	f.requireNothingDeleted(t)
 	f.requireNoFailureEvent(t)
 }
@@ -910,7 +910,7 @@ func TestTriggerScan_ReplacesARemotePreview(t *testing.T) {
 
 			f := newModeFixture(t, "orphanscan-replace-remote", models.FilesystemModeRemote, nil)
 			old := f.scan(t, "manual")
-			require.Equal(t, "preview_ready", old.Status, "run error: %s", old.ErrorMessage)
+			require.Equal(t, "preview_ready", string(old.Status), "run error: %s", old.ErrorMessage)
 			require.Positive(t, old.FilesFound)
 
 			f.instance.set(tc.modeNow)
@@ -926,9 +926,9 @@ func TestTriggerScan_ReplacesARemotePreview(t *testing.T) {
 				}
 			}
 
-			require.Equal(t, "canceled", f.run(t, old.ID).Status)
+			require.Equal(t, "canceled", string(f.run(t, old.ID).Status))
 			replacement := f.run(t, runID)
-			require.Equal(t, "preview_ready", replacement.Status, "run error: %s", replacement.ErrorMessage)
+			require.Equal(t, "preview_ready", string(replacement.Status), "run error: %s", replacement.ErrorMessage)
 			require.Equal(t, tc.modeNow, replacement.FilesystemMode)
 			f.requireNothingDeleted(t)
 		})
@@ -940,12 +940,12 @@ func TestTriggerScan_LocalPreviewStillBlocks(t *testing.T) {
 
 	f := newModeFixture(t, "orphanscan-local-preview-blocks", models.FilesystemModeLocal, nil)
 	old := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", old.Status, "run error: %s", old.ErrorMessage)
+	require.Equal(t, "preview_ready", string(old.Status), "run error: %s", old.ErrorMessage)
 	require.Positive(t, old.FilesFound)
 
 	_, err := f.svc.TriggerScan(t.Context(), 1, "manual")
 	require.ErrorIs(t, err, ErrScanInProgress)
-	require.Equal(t, "preview_ready", f.run(t, old.ID).Status)
+	require.Equal(t, "preview_ready", string(f.run(t, old.ID).Status))
 	runs, err := f.store.ListRuns(t.Context(), 1, 10)
 	require.NoError(t, err)
 	require.Len(t, runs, 1)
@@ -982,12 +982,12 @@ func TestExecuteDeletion_NeverBuildsABackendWithoutWrite(t *testing.T) {
 		return countingBackend{Backend: newTestBackend(), removes: f.removes}
 	})
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
 	f.instance.set(models.FilesystemModeRemote)
 	f.svc.executeDeletion(t.Context(), 1, run.ID)
 
-	require.Equal(t, "failed", f.run(t, run.ID).Status)
+	require.Equal(t, "failed", string(f.run(t, run.ID).Status))
 	require.Zero(t, built.Load(), "no remote backend may be built for a delete")
 	f.requireNothingDeleted(t)
 }
@@ -1002,7 +1002,7 @@ func TestExecuteScan_RecordsTheModeOfTheRowItWalks(t *testing.T) {
 
 	run := f.scan(t, "manual")
 	require.Equal(t, models.FilesystemModeRemote, run.FilesystemMode)
-	require.Equal(t, "failed", run.Status)
+	require.Equal(t, "failed", string(run.Status))
 	require.Equal(t, ScanModeChangedMessage, run.ErrorMessage)
 	f.requireNothingDeleted(t)
 }
@@ -1012,14 +1012,14 @@ func TestExecuteDeletion_RemoteRunOnALocalInstanceDeletesNothing(t *testing.T) {
 
 	f := newModeFixture(t, "orphanscan-delete-recorded-mode", models.FilesystemModeRemote, nil)
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.Equal(t, models.FilesystemModeRemote, run.FilesystemMode)
 
 	f.instance.set(models.FilesystemModeLocal)
 	f.svc.executeDeletion(t.Context(), 1, run.ID)
 
 	failed := f.run(t, run.ID)
-	require.Equal(t, "failed", failed.Status)
+	require.Equal(t, "failed", string(failed.Status))
 	require.Equal(t, FilesystemModeChangedMessage, failed.ErrorMessage)
 	f.requireNothingDeleted(t)
 }
@@ -1039,7 +1039,7 @@ func TestExecuteScan_PairsPeersByTheRowItWalks(t *testing.T) {
 	}
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "failed", run.Status)
+	require.Equal(t, "failed", string(run.Status))
 	require.Contains(t, run.ErrorMessage, "remote instance on the same host")
 	f.requireNothingDeleted(t)
 }
@@ -1051,7 +1051,7 @@ func TestConfirmDeletion_RemoteExecTierRunDeletes(t *testing.T) {
 	f.setTier(models.SSHTierExec)
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	require.Equal(t, models.FilesystemModeRemote, run.FilesystemMode)
 	require.True(t, run.IdentityComplete)
 

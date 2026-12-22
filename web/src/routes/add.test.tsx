@@ -65,6 +65,8 @@ vi.mock("@/components/torrents/AddTorrentDialog", () => ({
 
 import { Route } from "./add"
 
+const LAZY_PAGE_FIRST_RENDER = { timeout: 3000 }
+
 const disabled = {
   id: 1,
   name: "Seedbox",
@@ -124,7 +126,7 @@ describe("the add route", () => {
     renderAdd()
 
     const enable = () => screen.queryByRole("button", { name: "torrents:routes.instanceTorrents.enableInstance" })
-    const firstEnable = await screen.findByRole("button", { name: "torrents:routes.instanceTorrents.enableInstance" })
+    const firstEnable = await screen.findByRole("button", { name: "torrents:routes.instanceTorrents.enableInstance" }, LAZY_PAGE_FIRST_RENDER)
     fireEvent.click(firstEnable)
     await vi.waitFor(() => expect(statusCalls).toBe(1))
     answerFirstSave()
@@ -154,7 +156,7 @@ describe("the add route", () => {
 
     renderAdd()
 
-    const enableButtons = await screen.findAllByRole("button", { name: "torrents:routes.instanceTorrents.enableInstance" })
+    const enableButtons = await screen.findAllByRole("button", { name: "torrents:routes.instanceTorrents.enableInstance" }, LAZY_PAGE_FIRST_RENDER)
     fireEvent.click(enableButtons[enabled - 1])
 
     expect(await screen.findByText(MAGNET)).toBeTruthy()

@@ -12,10 +12,11 @@ export const SENT_REPORTS_KEY = ["problem-reports", "sent"]
 export const STORED_SENT_REPORTS_KEY = [...SENT_REPORTS_KEY, "stored"]
 export const SEND_REPORT_KEY = ["problem-reports", "send"]
 
-export function useSentReports() {
+export function useSentReports(enabled = true) {
   return useQuery({
     queryKey: SENT_REPORTS_KEY,
     queryFn: () => api.getSentProblemReports(),
+    enabled,
     staleTime: 0,
     refetchOnMount: "always",
     refetchOnReconnect: false,

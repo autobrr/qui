@@ -73,6 +73,26 @@ func TestDeriveSourceReleaseForSearch(t *testing.T) {
 			expectedEpisode: 0,
 		},
 		{
+			name:   "episode range folder supplies the season for absolute files",
+			source: "[KiraSubs] Azure Compass (1080p)",
+			files: qbt.TorrentFiles{
+				{Name: "Azure.Compass.S02E13-E14/[KiraSubs] Azure Compass - 13 (1080p).mkv", Size: 1},
+				{Name: "Azure.Compass.S02E13-E14/[KiraSubs] Azure Compass - 14 (1080p).mkv", Size: 1},
+			},
+			expectedType:   rls.Series,
+			expectedSeries: 2,
+		},
+		{
+			name:   "season numbers in filenames do not reclassify a specials pack",
+			source: "[KiraSubs] Azure Compass S00E01-E02 (1080p)",
+			files: qbt.TorrentFiles{
+				{Name: "[KiraSubs] Azure Compass S00E01-E02 (1080p)/Azure.Compass.S02E13.mkv", Size: 1},
+				{Name: "[KiraSubs] Azure Compass S00E01-E02 (1080p)/Azure.Compass.S02E14.mkv", Size: 1},
+			},
+			expectedType:   rls.Series,
+			expectedSeries: 0,
+		},
+		{
 			name:   "infer seasonless anime pack when files parse to same episode",
 			source: "[SubsPlease] Classic Stars (1080p)",
 			files: qbt.TorrentFiles{
@@ -82,6 +102,17 @@ func TestDeriveSourceReleaseForSearch(t *testing.T) {
 			expectedType:    rls.Series,
 			expectedSeries:  0,
 			expectedEpisode: 0,
+		},
+		{
+			name:   "episode one with and without a season is a single episode",
+			source: "Copper.Sky.S02.1080p.WEB-DL.x264-ORBIT",
+			files: qbt.TorrentFiles{
+				{Name: "Copper.Sky.S02E01.mkv", Size: 1},
+				{Name: "Copper Sky - 01.mkv", Size: 1},
+			},
+			expectedType:    rls.Episode,
+			expectedSeries:  2,
+			expectedEpisode: 1,
 		},
 		{
 			name:   "season pack with seasoned and absolute files",
@@ -198,15 +229,15 @@ func TestDeriveSearchSourceRelease_KeepsCategoryMappedView(t *testing.T) {
 		Sync: newFakeSyncManager(instance, []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{
 			torrent.Hash: files,
 		}),
+		Settings: fixedSettings{settings: &models.CrossSeedAutomationSettings{
+			CategoryMappingRules: []models.CategoryMappingRule{
+				{Categories: []string{torrent.Category}, ContentType: "movie"},
+			},
+		}},
 	})
-	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
-		CategoryMappingRules: []models.CategoryMappingRule{
-			{Categories: []string{torrent.Category}, ContentType: "movie"},
-		},
-	}}
 
 	searchView, contentInfo := svc.readSearchSource(context.Background(), &torrent, files)
-	replayedView := svc.deriveSearchSourceRelease(context.Background(), instanceID, &torrent)
+	replayedView := svc.deriveSearchSourceRelease(context.Background(), svc.syncManager, instanceID, &torrent)
 
 	require.Equal(t, "movie", contentInfo.ContentType)
 	require.Equal(t, rls.Movie, searchView.release.Type,
@@ -416,10 +447,12 @@ func TestReadLocalTorrentsReadsOnlyNamesThatNeedFiles(t *testing.T) {
 		"batch":  corpusPackFiles("[KAIJU] Kaiju Squad (BD 720p Ma10 FLAC) [Dual-Audio]", "[KAIJU] Kaiju Squad - %02d (BD 720p Ma10 FLAC)"),
 	}
 	recorder := &fileRequestRecorder{fakeSyncManager: newFakeSyncManager(instance, torrents, files)}
-	svc := manualMatchTestService(t, instance, nil, nil)
-	svc.syncManager = recorder
 	settings := &countedSettings{settings: &models.CrossSeedAutomationSettings{}}
-	svc.settingsSource = settings
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync:      recorder,
+		Settings:  settings,
+	})
 
 	reads := svc.readLocalTorrents(t.Context(), instance.ID, viewTorrents(buildCrossInstanceViews(instance, torrents)))
 

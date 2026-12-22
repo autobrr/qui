@@ -37,6 +37,7 @@ func listedTorrents(cached []qbittorrent.CrossInstanceTorrentView, alternateTitl
 }
 
 func (s *Service) matchEpisodeCandidatesDetailed(
+	instanceID int,
 	cached []qbittorrent.CrossInstanceTorrentView,
 	packName string,
 	packRelease *rls.Release,
@@ -44,6 +45,6 @@ func (s *Service) matchEpisodeCandidatesDetailed(
 	settings *models.CrossSeedAutomationSettings,
 	aliasTitles []string,
 ) map[episodeIdentity][]episodeMatch {
-	candidates, _ := s.matchEpisodeTorrents(listedTorrents(cached, nil), packName, packRelease, packEpisodes, settings, aliasTitles)
+	candidates, _ := s.matchEpisodeTorrents(instanceID, listedTorrents(cached, nil), packName, packRelease, packEpisodes, settings, aliasTitles)
 	return candidates
 }

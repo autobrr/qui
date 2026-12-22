@@ -13,6 +13,8 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
+import { useIncognito } from "@/lib/incognito"
+import { useIncognitoInput } from "@/lib/incognito/useIncognitoInput"
 import { TRANSFER_AFTER_VALUES, type InstanceResponse, type TransferAfter, type TransferWayChoice } from "@/types"
 import { ChevronDown, SlidersHorizontal } from "lucide-react"
 import { useId, useMemo, useState } from "react"
@@ -36,6 +38,7 @@ interface TransferFormProps {
 
 export function TransferForm({ value, onChange, targets, defaults, asDefaults = false }: TransferFormProps) {
   const { t } = useTranslation("transfers")
+  const incognito = useIncognito()
   const id = useId()
   const target = value.targetInstanceId !== null && targets?.some(instance => instance.id === value.targetInstanceId) ? value.targetInstanceId : null
   const unlisted = value.targetInstanceId !== null && targets !== undefined && target === null ? value.targetInstanceId : null
@@ -43,9 +46,14 @@ export function TransferForm({ value, onChange, targets, defaults, asDefaults = 
   const categories = useMemo(() => {
     const names = Object.keys(metadata?.categories ?? {})
     if (value.category && !names.includes(value.category)) names.push(value.category)
-    return names.sort()
-  }, [metadata, value.category])
+    return names
+      .map(name => ({ name, label: incognito.category(name) }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+  }, [incognito, metadata, value.category])
   const set = (patch: Partial<TransferFormValue>) => onChange({ ...value, ...patch })
+  const draft = value !== defaults
+  const path = useIncognitoInput(incognito, "savePath", value.savePath, draft, savePath => set({ savePath }))
+  const tags = useIncognitoInput(incognito, "tags", value.tags, draft, tags => set({ tags }))
   const changed = countChangedOptions(value, defaults)
   const [moreOpen, setMoreOpen] = useState(() => changed > 0)
 
@@ -59,12 +67,13 @@ export function TransferForm({ value, onChange, targets, defaults, asDefaults = 
           </Label>
           <Input
             id={`${id}-save-path`}
-            value={value.savePath}
+            ref={path.clearOnDelete}
+            value={path.value}
             disabled={value.savePathFromSource}
-            onChange={event => set({ savePath: event.target.value })}
-            placeholder={value.savePathFromSource
+            onChange={event => path.edit(event.target.value)}
+            placeholder={path.placeholder ?? (value.savePathFromSource
               ? t("form.sameAsSource")
-              : value.category || value.categoryFromSource ? t("form.savePathPlaceholderCategory") : t("form.savePathPlaceholder")}
+              : value.category || value.categoryFromSource ? t("form.savePathPlaceholderCategory") : t("form.savePathPlaceholder"))}
           />
         </div>
         <SwitchRow
@@ -90,8 +99,8 @@ export function TransferForm({ value, onChange, targets, defaults, asDefaults = 
           <SelectContent>
             <SelectItem value={sourceCategory}>{t("form.sameAsSource")}</SelectItem>
             <SelectItem value={noCategory}>{t("form.noCategory")}</SelectItem>
-            {categories.map(category => (
-              <SelectItem key={category} value={categoryPrefix + category}>{category}</SelectItem>
+            {categories.map(({ name, label }) => (
+              <SelectItem key={name} value={categoryPrefix + name}>{label}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -119,9 +128,10 @@ export function TransferForm({ value, onChange, targets, defaults, asDefaults = 
           <Label htmlFor={`${id}-tags`}>{value.tagsFromSource ? t("form.extraTags") : t("form.tags")}</Label>
           <Input
             id={`${id}-tags`}
-            value={value.tags}
-            onChange={event => set({ tags: event.target.value })}
-            placeholder={t("form.tagsPlaceholder")}
+            ref={tags.clearOnDelete}
+            value={tags.value}
+            onChange={event => tags.edit(event.target.value)}
+            placeholder={tags.placeholder ?? t("form.tagsPlaceholder")}
           />
         </div>
         <SwitchRow

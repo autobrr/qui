@@ -267,7 +267,7 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
 
   const isAddTorrentModalOpen = !isAllInstances && search?.modal === "add-torrent"
 
-  const handleAddTorrentModalChange = (open: boolean) => {
+  const handleAddTorrentModalChange = useCallback((open: boolean) => {
     if (open) {
       onSearchChange({ ...search, modal: "add-torrent" })
     } else {
@@ -276,7 +276,7 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
       )
       onSearchChange(rest)
     }
-  }
+  }, [onSearchChange, search])
 
   const isCreateTorrentModalOpen = !isAllInstances && search?.modal === "create-torrent"
 
@@ -675,12 +675,12 @@ export function UnifiedInstanceTorrentsRoute() {
   const navigate = route.useNavigate()
   useInstanceLayout(ALL_INSTANCES_ID, true)
 
-  const handleSearchChange = (newSearch: TorrentsSearch) => {
+  const handleSearchChange = useCallback((newSearch: TorrentsSearch) => {
     navigate({
       search: newSearch,
       replace: true,
     })
-  }
+  }, [navigate])
 
   return (
     <Torrents
@@ -703,7 +703,7 @@ export function InstanceTorrentsRoute() {
   const instance = instances?.find(i => i.id === instanceIdNumber)
   useInstanceLayout(Number.isFinite(instanceIdNumber) ? instanceIdNumber : null, instance?.isActive ?? false)
 
-  const handleSearchChange = (newSearch: {
+  const handleSearchChange = useCallback((newSearch: {
     modal?: "add-torrent" | "create-torrent" | "tasks" | undefined
     torrent?: string
     tab?: string
@@ -712,7 +712,12 @@ export function InstanceTorrentsRoute() {
       search: newSearch,
       replace: true,
     })
-  }
+  }, [navigate])
+
+  const normalizedSearch = useMemo<TorrentsSearch>(
+    () => ({ ...search, modal: search.modal === "connection" ? undefined : search.modal }),
+    [search]
+  )
 
   if (isLoading || (!instance && isFetching)) {
     return <InstanceLoading />
@@ -732,7 +737,7 @@ export function InstanceTorrentsRoute() {
     <Torrents
       instanceId={instanceIdNumber}
       instanceName={instanceDisplayName}
-      search={{ ...search, modal: search.modal === "connection" ? undefined : search.modal }}
+      search={normalizedSearch}
       onSearchChange={handleSearchChange}
     />
   )

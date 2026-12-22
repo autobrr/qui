@@ -543,39 +543,39 @@ func (s *TorznabSearchCacheStore) RebaseTTL(ctx context.Context, ttlMinutes int)
 		return 0, errors.New("ttlMinutes must be positive")
 	}
 
-	rows, err := s.db.QueryContext(ctx, `SELECT cache_key, cached_at FROM torznab_search_cache`)
-	if err != nil {
-		return 0, fmt.Errorf("load torznab search cache rows for ttl rebase: %w", err)
-	}
-	defer rows.Close()
-
 	var (
-		totalUpdated int64
-		cacheKey     string
-		cachedAt     time.Time
-		newExpires   time.Time
+		res sql.Result
+		err error
 	)
-
-	for rows.Next() {
-		if err := rows.Scan(&cacheKey, &cachedAt); err != nil {
-			return 0, fmt.Errorf("scan torznab search cache row for ttl rebase: %w", err)
-		}
-
-		newExpires = cachedAt.Add(time.Duration(ttlMinutes) * time.Minute)
-		res, err := s.db.ExecContext(ctx, `UPDATE torznab_search_cache SET expires_at = ? WHERE cache_key = ?`, newExpires, cacheKey)
-		if err != nil {
-			return 0, fmt.Errorf("rebase torznab search cache ttl: %w", err)
-		}
-		if n, err := res.RowsAffected(); err == nil {
-			totalUpdated += n
-		}
+	if dbinterface.DialectOf(s.db) == "postgres" {
+		res, err = s.db.ExecContext(
+			ctx,
+			`UPDATE torznab_search_cache
+			 SET expires_at = cached_at + (? * INTERVAL '1 minute')
+			 WHERE expires_at IS DISTINCT FROM cached_at + (? * INTERVAL '1 minute')`,
+			ttlMinutes,
+			ttlMinutes,
+		)
+	} else {
+		modifier := fmt.Sprintf("+%d minutes", ttlMinutes)
+		res, err = s.db.ExecContext(
+			ctx,
+			`UPDATE torznab_search_cache
+			 SET expires_at = datetime(cached_at, ?)
+			 WHERE datetime(expires_at) != datetime(cached_at, ?)`,
+			modifier,
+			modifier,
+		)
+	}
+	if err != nil {
+		return 0, fmt.Errorf("rebase torznab search cache ttl: %w", err)
 	}
 
-	if err := rows.Err(); err != nil {
-		return 0, fmt.Errorf("iterate torznab search cache rows for ttl rebase: %w", err)
+	updated, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("rebase torznab search cache ttl rows affected: %w", err)
 	}
-
-	return totalUpdated, nil
+	return updated, nil
 }
 
 func (s *TorznabSearchCacheStore) touchEntry(ctx context.Context, id int64) {

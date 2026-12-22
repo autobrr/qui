@@ -29,3 +29,10 @@ function lookupText() {
 it("names the HTTP status of a server error", () => {
   expect(lookupText()({ ...ops, reason: "server_error", httpStatus: 502, detail: "the site returned server error 502" })).toBe("failed: the site returned a server error (502)")
 })
+
+it("translates a missed search in the selected language", async () => {
+  await changeLanguage("de")
+  const text = lookupText()
+  expect(text({ ...ops, status: "no_match", detail: "audio track count mismatch" })).toBe("Anzahl der Audiotitel stimmt nicht überein")
+  expect(text({ ...ops, status: "no_match", detail: "unknown future reason" })).toBe("kein Treffer")
+})

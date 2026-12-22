@@ -25,19 +25,23 @@ import (
 )
 
 const (
-	changeTorrentsName = "change_torrents"
-	routeBulkAction    = "POST /instances/{instanceID}/torrents/bulk-action"
-	routeTorrentField  = "POST /instances/{instanceID}/torrents/field"
-	deletesTurnedOff   = "deletes are turned off in qui's MCP settings"
-	trackerEditRefusal = "editTrackers is off limits: this changes an address that qBittorrent calls with a stored credential, do this in qui"
-	shareLimitRemoval  = "change_torrents never sets a limit that can remove torrents, also while deletes are allowed"
-	trackerRemoval     = "change_torrents never removes trackers, so that the user approves each removal; " +
+	changeTorrentsName    = "change_torrents"
+	actionScheduleDelete  = "scheduleDelete"
+	routeBulkAction       = "POST /instances/{instanceID}/torrents/bulk-action"
+	routeTorrentField     = "POST /instances/{instanceID}/torrents/field"
+	deletesTurnedOff      = "deletes are turned off in qui's MCP settings"
+	scheduleDeleteRefusal = "change_torrents refuses scheduleDelete: use delete_torrents with seeding_time_seconds or ratio, and expected_count after the user agrees to the count"
+	trackerEditRefusal    = "editTrackers is off limits: this changes an address that qBittorrent calls with a stored credential, do this in qui"
+	trackerAddRefusal     = "addTrackers is off limits: this sets an address that qBittorrent sends the info hash of each torrent to, do this in qui"
+	shareLimitRemoval     = "change_torrents never sets a limit that can remove torrents, also while deletes are allowed"
+	trackerRemoval        = "change_torrents never removes trackers, so that the user approves each removal; " +
 		"remove them from one torrent with `delete_operation` and DELETE /instances/{instanceID}/torrents/{hash}/trackers, " +
 		"whose urls takes whole tracker URLs, and qui shows an MCP client only their scheme and host, so ask the user for the URLs"
 )
 
 var (
 	deleteActions    = []string{"delete", "deleteWithFiles"}
+	scheduleFields   = []string{"seedingTimeSeconds", "ratio", "blockCrossSeeds"}
 	selectionFields  = []string{"action", "hashes", "targets", "selectAll", "filters", "search", "excludeHashes", "excludeTargets", "instanceIds", "deleteFiles"}
 	keptLimitEnds    = []string{"Stop", "EnableSuperSeeding"}
 	shareLimitFields = []string{"ratioLimit", "seedingTimeLimit", "inactiveSeedingTimeLimit"}
@@ -55,7 +59,7 @@ type torrentTarget struct {
 type changeTorrentsInput struct {
 	InstanceID int                       `json:"instance_id" jsonschema:"the ID of the instance, from list_instances"`
 	Action     bulkAction                `json:"action" jsonschema:"the bulk action of the torrent list to run"`
-	Hashes     []string                  `json:"hashes,omitempty" jsonschema:"change the torrents with these info hashes"`
+	Hashes     []string                  `json:"hashes,omitempty" jsonschema:"change the torrents with these hashes, as search_torrents gives them"`
 	Filter     *torrentFilter            `json:"filter,omitzero" jsonschema:"change the torrents that match this filter, as search_torrents picks them"`
 	All        bool                      `json:"all,omitzero" jsonschema:"change every torrent of the instance"`
 	Options    map[string]jsontext.Value `json:"options,omitempty" jsonschema:"the fields that the action takes, such as the category of setCategory"`
@@ -89,7 +93,7 @@ func pickTorrents(hashes []string, filter *torrentFilter, all bool) (torrentTarg
 	for _, value := range hashes {
 		hash, err := infohash.Parse(value)
 		if err != nil {
-			return torrentTarget{}, fmt.Errorf("%q is not an info hash: %w", value, err)
+			return torrentTarget{}, fmt.Errorf("%q is not a torrent hash: %w", value, err)
 		}
 		target.hashes = append(target.hashes, hash)
 	}
@@ -110,6 +114,10 @@ func (in changeTorrentsInput) refusal() error {
 		return errors.New(trackerRemoval)
 	case "editTrackers":
 		return errors.New(trackerEditRefusal)
+	case "addTrackers":
+		return errors.New(trackerAddRefusal)
+	case actionScheduleDelete:
+		return errors.New(scheduleDeleteRefusal)
 	case "setShareLimit":
 		if end := in.option("shareLimitAction"); !slices.Contains(keptLimitEnds, end) {
 			return fmt.Errorf("a share limit that ends in %s can remove torrents, and %s; give shareLimitAction Stop or EnableSuperSeeding, or set this limit in qui",
@@ -204,7 +212,7 @@ var changeTorrentsInputSchema = sync.OnceValue(func() *jsonschema.Schema {
 	schema := mustSchema[changeTorrentsInput](filterSchemas())
 	options := &jsonschema.Schema{Type: "object", Properties: map[string]*jsonschema.Schema{}, AdditionalProperties: &jsonschema.Schema{Not: &jsonschema.Schema{}}}
 	for name, field := range bulkActionSchema().Properties {
-		if !slices.Contains(selectionFields, name) {
+		if !slices.Contains(selectionFields, name) && !slices.Contains(scheduleFields, name) {
 			options.Properties[name] = asJSONSchema(field)
 		}
 	}
@@ -213,6 +221,14 @@ var changeTorrentsInputSchema = sync.OnceValue(func() *jsonschema.Schema {
 	schema.Properties["action"].Enum = enumOf(bulkActions())
 	return schema
 })
+
+const changeTorrentsDescription = "Runs a bulk action of the torrent list, such as pause, resume, recheck, reannounce, setCategory, addTags or setLocation, " +
+	"on the torrents of an instance that hashes, a filter or all name, and answers how many torrents it changed. " +
+	"It has no preview step: count first with summarize_torrents when the user did not name the torrents. " +
+	"It removes no trackers: delete_operation does that, one torrent at a time. " +
+	"setShareLimit takes only the shareLimitAction Stop or EnableSuperSeeding, and editTrackers is off limits. " +
+	"It schedules no delete: delete_torrents does that. " +
+	"cancelScheduledDelete cancels the Scheduled delete of the named torrents, even while deletes are turned off."
 
 var changeTorrentsOutputSchema = sync.OnceValue(func() *jsonschema.Schema {
 	return mustSchema[changeTorrentsOutput](nil)
@@ -224,12 +240,8 @@ var changeTorrentsTool = namedTool{
 	needs:      &models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite},
 	add: func(server *sdk.Server, c toolCaller) {
 		sdk.AddTool(server, &sdk.Tool{
-			Name: c.tool,
-			Description: "Runs a bulk action of the torrent list, such as pause, resume, recheck, reannounce, setCategory, addTags or setLocation, " +
-				"on the torrents of an instance that hashes, a filter or all name, and answers how many torrents it changed. " +
-				"It has no preview step: count first with summarize_torrents when the user did not name the torrents. " +
-				"It removes no trackers: delete_operation does that, one torrent at a time. " +
-				"setShareLimit takes only the shareLimitAction Stop or EnableSuperSeeding, and editTrackers is off limits.",
+			Name:         c.tool,
+			Description:  changeTorrentsDescription,
 			Annotations:  &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(true)},
 			InputSchema:  changeTorrentsInputSchema(),
 			OutputSchema: changeTorrentsOutputSchema(),

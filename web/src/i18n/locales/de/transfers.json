@@ -38,7 +38,7 @@
   },
   "ways": {
     "sftp": "Kopie über SFTP",
-    "local": "Kopie auf dem Datenträger von qui",
+    "local": "Link oder Kopie auf dem Datenträger von qui",
     "none": "Keine Kopie",
     "bittorrent": "BitTorrent",
     "fallback": "Unbekannte Methode"
@@ -209,7 +209,7 @@
   },
   "dialog": {
     "title": "Auf eine andere Instanz übertragen",
-    "verified": "qui prüft jedes Piece auf dem Ziel, bevor es die Quelle ändert.",
+    "verified": "qui ändert den Torrent und seine Dateien auf der Quelle erst, wenn das Ziel jedes Piece hat.",
     "warningsMore": "Warnungen vollständig anzeigen",
     "warningsLess": "Eine Zeile je Warnung anzeigen",
     "start": "Transfer starten",
@@ -236,12 +236,18 @@
     "pathOnTarget": "Auf dem Ziel:",
     "notEnoughSpace": "Das Ziel hat weniger freien Speicher, als der Transfer braucht.",
     "noFileAccess": "qui sieht die Dateien auf {{instance}} nicht, daher kann eine Datei mit anderem Inhalt am selben Pfad ersetzt werden.",
-    "crossSeedsStay_one": "{{count}} Cross-Seed bleibt auf {{source}}. Er liest diese Dateien über Hardlinks, und qui kann auf {{target}} ohne Dateizugriff keine Hardlinks anlegen. Um ihn mit zu übertragen, gib qui Dateizugriff auf {{target}}, auf dem eigenen Datenträger von qui oder über SSH, oder führe Cross-Seed auf {{target}} erneut aus.",
-    "crossSeedsStay_other": "{{count}} Cross-Seeds bleiben auf {{source}}. Sie lesen diese Dateien über Hardlinks, und qui kann auf {{target}} ohne Dateizugriff keine Hardlinks anlegen. Um sie mit zu übertragen, gib qui Dateizugriff auf {{target}}, auf dem eigenen Datenträger von qui oder über SSH, oder führe Cross-Seed auf {{target}} erneut aus.",
-    "crossSeedsStayForced_one": "{{count}} Cross-Seed bleibt auf {{source}}. Er liest diese Dateien über Hardlinks, und ein Transfer-Torrent kann keine Hardlinks anlegen. Um ihn mit zu übertragen, wähle die Methode „Auto“ oder „Über qui kopieren“.",
-    "crossSeedsStayForced_other": "{{count}} Cross-Seeds bleiben auf {{source}}. Sie lesen diese Dateien über Hardlinks, und ein Transfer-Torrent kann keine Hardlinks anlegen. Um sie mit zu übertragen, wähle die Methode „Auto“ oder „Über qui kopieren“.",
+    "crossSeedsStay_one": "{{count}} Cross-Seed bleibt auf {{source}}. Er behält seine eigenen Dateien über Hardlinks, und qui kann auf {{target}} ohne Dateizugriff keine Hardlinks anlegen. Um ihn mit zu übertragen, gib qui Dateizugriff auf {{target}}, auf dem eigenen Datenträger von qui oder über SSH, oder führe Cross-Seed auf {{target}} erneut aus.",
+    "crossSeedsStay_other": "{{count}} Cross-Seeds bleiben auf {{source}}. Sie behalten ihre eigenen Dateien über Hardlinks, und qui kann auf {{target}} ohne Dateizugriff keine Hardlinks anlegen. Um sie mit zu übertragen, gib qui Dateizugriff auf {{target}}, auf dem eigenen Datenträger von qui oder über SSH, oder führe Cross-Seed auf {{target}} erneut aus.",
+    "crossSeedsStayForced_one": "{{count}} Cross-Seed bleibt auf {{source}}. Er behält seine eigenen Dateien über Hardlinks, und ein Transfer-Torrent kann keine Hardlinks anlegen. Um ihn mit zu übertragen, wähle die Methode „Auto“ oder „Über qui kopieren“.",
+    "crossSeedsStayForced_other": "{{count}} Cross-Seeds bleiben auf {{source}}. Sie behalten ihre eigenen Dateien über Hardlinks, und ein Transfer-Torrent kann keine Hardlinks anlegen. Um sie mit zu übertragen, wähle die Methode „Auto“ oder „Über qui kopieren“.",
     "crossSeedsLeft_one": "{{count}} Cross-Seed bleibt auf {{source}}, weil „Auch seine Cross-Seeds übertragen“ aus ist.",
     "crossSeedsLeft_other": "{{count}} Cross-Seeds bleiben auf {{source}}, weil „Auch seine Cross-Seeds übertragen“ aus ist.",
+    "crossSeedsLeftLinked_one": "{{count}} Cross-Seed bleibt auf {{source}}, weil „Auch seine Cross-Seeds übertragen“ aus ist. Er behält seine eigenen Dateien über Hardlinks.",
+    "crossSeedsLeftLinked_other": "{{count}} Cross-Seeds bleiben auf {{source}}, weil „Auch seine Cross-Seeds übertragen“ aus ist. Sie behalten ihre eigenen Dateien über Hardlinks.",
+    "crossSeedsLeftAtPath_one": "{{count}} Cross-Seed bleibt auf {{source}}, weil „Auch seine Cross-Seeds übertragen“ aus ist. Er teilt Dateien am selben Pfad, daher bleiben sie auf {{source}}, und qui entfernt sie auch nicht, wenn er geht. Ein Cross-Seed über Hardlinks oder Reflinks vermeidet das.",
+    "crossSeedsLeftAtPath_other": "{{count}} Cross-Seeds bleiben auf {{source}}, weil „Auch seine Cross-Seeds übertragen“ aus ist. Sie teilen Dateien am selben Pfad, daher bleiben die Dateien auf {{source}}, und qui entfernt sie auch nicht, wenn die Cross-Seeds gehen. Cross-Seeds über Hardlinks oder Reflinks vermeiden das.",
+    "linkedFiles_one": "{{count}} Datei liegt schon aus einem früheren Transfer auf {{target}}. qui verlinkt sie dort oder kopiert sie, wenn der Link fehlschlägt.",
+    "linkedFiles_other": "{{count}} Dateien liegen schon aus einem früheren Transfer auf {{target}}. qui verlinkt sie dort oder kopiert eine Datei, deren Link fehlschlägt.",
     "crossSeed": "Cross-Seed",
     "crossSeedInstance": "Auf {{instance}}"
   },
@@ -280,7 +286,9 @@
       "other": "Andere Gründe. Das qui-Log nennt jeden Torrent."
     },
     "uniqueSize": "Eindeutige Größe",
-    "freeAt": "Freier Speicher in {{folder}}. Manche Torrents können in anderen Ordnern landen. Wenn er an der Reihe ist, prüft jeder Transfer den freien Speicher im obersten gemeinsamen Ordner seiner Torrents, sofern qui ihn lesen kann. Ein Laufwerk, das unterhalb dieses Ordners eingehängt ist, wird nicht geprüft."
+    "freeAt": "Freier Speicher in {{folder}}. Manche Torrents können in anderen Ordnern landen. Wenn er an der Reihe ist, prüft jeder Transfer den freien Speicher im obersten gemeinsamen Ordner seiner Torrents, sofern qui ihn lesen kann. Ein Laufwerk, das unterhalb dieses Ordners eingehängt ist, wird nicht geprüft.",
+    "linkedTorrents_one": "Ein früherer Transfer hat die Dateien von {{count}} Torrent auf {{target}} gelegt, daher verlinkt qui die Dateien, die noch dort sind, wo es geht, und kopiert den Rest.",
+    "linkedTorrents_other": "Ein früherer Transfer hat die Dateien von {{count}} Torrents auf {{target}} gelegt, daher verlinkt qui die Dateien, die noch dort sind, wo es geht, und kopiert den Rest."
   },
   "settings": {
     "title": "Transfers",

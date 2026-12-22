@@ -219,7 +219,7 @@ func applyCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 	}
 	req.TargetRelease = svc.readApplyTarget(row.candidate,
 		corpusFiles(row.candidate, row.candidateSize, row.candidateFiles), req.SearchDecision.admitted())
-	resp, err := svc.FindCandidates(t.Context(), req)
+	resp, err := svc.candidates.find(t.Context(), req, nil)
 	require.NoError(t, err)
 	if resp.seasonPackUsableEpisodes > 0 {
 		return corpusMatch
@@ -251,7 +251,7 @@ func seasonPackCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 	settings.SeasonPackEnabled = true
 	views := buildCrossInstanceViews(corpusInstance, []qbt.Torrent{row.sourceTorrent()})
 	if row.candidateFiles != nil {
-		matched := svc.matchEpisodeCandidatesDetailed(views, row.candidate, pack, packEpisodes, settings, row.titles)
+		matched := svc.matchEpisodeCandidatesDetailed(corpusInstanceID, views, row.candidate, pack, packEpisodes, settings, row.titles)
 		if len(matched) == 0 {
 			return corpusNoMatch
 		}
@@ -260,7 +260,7 @@ func seasonPackCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 		require.NoError(t, err)
 		return corpusVerdictOf(len(selected) > 0)
 	}
-	return corpusVerdictOf(len(svc.matchEpisodeCandidatesDetailed(views, row.candidate, pack, packEpisodes, settings, row.titles)) > 0)
+	return corpusVerdictOf(len(svc.matchEpisodeCandidatesDetailed(corpusInstanceID, views, row.candidate, pack, packEpisodes, settings, row.titles)) > 0)
 }
 
 func crossSeedTabCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {

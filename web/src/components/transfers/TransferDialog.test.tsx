@@ -15,6 +15,7 @@ import "@/i18n"
 import { useIncognito } from "@/lib/incognito"
 import type { TransferDefaults, TransferRequest, TransferSummary } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
+import { stubPhone } from "@/test/stubPhone"
 
 import { TransferDialog } from "./TransferDialog"
 
@@ -47,8 +48,10 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  localStorage.clear()
+  vi.useFakeTimers({ shouldAdvanceTime: true })
   summary = {
-    way: "sftp", bytes: 4 * GiB, free: 100 * GiB, freeKnown: true, noFileAccess: false, stayOnSource: 0, crossSeedsLeft: 0, hints: [], newCategories: [],
+    way: "sftp", bytes: 4 * GiB, free: 100 * GiB, freeKnown: true, noFileAccess: false, stayOnSource: 0, crossSeedsLeft: 0, crossSeedsLeftAtPath: 0, linkedFiles: 0, hints: [], newCategories: [],
     members: [
       { hash: "aaaa", name: "Show.S01.1080p-GRP", targetInstanceId: 2, savePath: "/srv/tv", sourceSavePath: "/srv/tv", category: "", tags: [] },
       { hash: "bbbb", name: "Show.S01.1080p-GRP.cs", targetInstanceId: 3, savePath: "/srv/cs", sourceSavePath: "/seed/cs", category: "", tags: [] },
@@ -85,8 +88,11 @@ beforeEach(() => {
 afterEach(() => {
   incognito.on = false
   cleanup()
+  vi.useRealTimers()
   vi.clearAllMocks()
 })
+
+const flushDebounce = () => act(() => vi.advanceTimersByTimeAsync(400))
 
 const newQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
@@ -122,6 +128,25 @@ const openMoreOptions = () => fireEvent.click(screen.getByRole("button", { name:
 const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Start Transfer" })
 
 describe("the Transfer dialog", () => {
+  it("masks saved paths and tags in incognito mode and submits the real values", async () => {
+    incognito.on = true
+    const fake = renderHook(() => useIncognito()).result.current
+    const fields = { savePath: "/private-library", tags: ["private-first", "private-second"] }
+    defaults = { ...defaults, ...fields, targetInstanceId: 2 }
+    renderDialog()
+    fireEvent.click(await screen.findByRole("button", { name: /More options/ }))
+    const path = await screen.findByRole<HTMLInputElement>("textbox", { name: /^Save path/ })
+    const tags = screen.getByRole<HTMLInputElement>("textbox", { name: /tags/i })
+    expect([path.value, tags.value]).toEqual(["", ""])
+    expect(path.placeholder).toBe(fake.savePath(fields.savePath))
+    expect(tags.placeholder).toBe(fake.tags(fields.tags.join(", ")))
+    expect(document.body.innerHTML).not.toContain("private-")
+    await flushDebounce()
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts[0]).toMatchObject(fields))
+  })
+
   it("waits for the instances before it shows the form, and asks for another instance only when none exists", async () => {
     let answer: () => void = () => {}
     const loaded = new Promise<void>(resolve => { answer = resolve })
@@ -150,6 +175,7 @@ describe("the Transfer dialog", () => {
     fireEvent.click(screen.getByRole("option", { name: "homelab" }))
     openMoreOptions()
     fireEvent.change(screen.getByLabelText("Extra tags"), { target: { value: "moved,, kept, " } })
+    await flushDebounce()
 
     await waitFor(() => expect(figure("Torrents")).toBe("2"))
     expect(figure("Size")).toBe("4 GiB")
@@ -187,6 +213,7 @@ describe("the Transfer dialog", () => {
       "Stop the torrent on the source and keep it",
     ])
     fireEvent.click(screen.getByRole("option", { name: "Stop the torrent on the source and keep it" }))
+    await flushDebounce()
 
     await waitFor(() => expect(startButton().disabled).toBe(false))
     fireEvent.click(startButton())
@@ -198,11 +225,12 @@ describe("the Transfer dialog", () => {
     summary = { ...summary, way: "bittorrent", free: 1 * GiB, noFileAccess: true, stayOnSource: 2, hints: [{ kind: "tcpAndUtp", instanceId: 2 }] }
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
 
     await waitFor(() => expect(figure("Way")).toBe("BitTorrent"))
     const alerts = within(screen.getByRole("dialog")).getAllByRole("alert")
     expect(alerts.map(alert => alert.textContent)).toEqual([
-      "2 cross-seeds stay on seedbox. They read these files through hardlinks, and qui cannot make hardlinks on homelab without file access. " +
+      "2 cross-seeds stay on seedbox. They keep their own files through hardlinks, and qui cannot make hardlinks on homelab without file access. " +
         "To move them too, give qui file access to homelab, on qui's own disk or over SSH, or cross-seed again on homelab.",
       "The target has less free space than the Transfer needs.",
       "qui cannot see the files on homelab, so a file with other content at the same path can be replaced.",
@@ -219,10 +247,11 @@ describe("the Transfer dialog", () => {
     summary = { ...summary, way: "bittorrent", stayOnSource: 1 }
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
 
     await waitFor(() => expect(figure("Way")).toBe("BitTorrent"))
     expect(within(screen.getByRole("dialog")).getAllByRole("alert").map(alert => alert.textContent)).toEqual([
-      "1 cross-seed stays on seedbox. It reads these files through hardlinks, and a Transfer torrent cannot make hardlinks. " +
+      "1 cross-seed stays on seedbox. It keeps its own files through hardlinks, and a Transfer torrent cannot make hardlinks. " +
         "To move it too, select the way \"Auto\" or \"Copy through qui\".",
     ])
   })
@@ -231,6 +260,7 @@ describe("the Transfer dialog", () => {
     summary = { ...summary, members: summary.members.map(member => ({ ...member, targetInstanceId: 2 })) }
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
 
     await waitFor(() => expect(figure("Torrents")).toBe("2"))
     expect(memberRow("Show.S01.1080p-GRP")).toBe("Show.S01.1080p-GRPOn the source and the target: /srv/tv")
@@ -241,6 +271,7 @@ describe("the Transfer dialog", () => {
     summary = { ...summary, noFileAccess: true }
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
     await waitFor(() => expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn crossboxOn the source: /seed/cs"))
     let answer: () => void = () => {}
     server.use(http.post("*/api/transfers/summary", async ({ request }) => {
@@ -250,6 +281,7 @@ describe("the Transfer dialog", () => {
     }))
 
     await pickTarget("crossbox")
+    await flushDebounce()
     await waitFor(() => expect(summaries.at(-1)?.targetInstanceId).toBe(3))
     expect(memberRow("Show.S01.1080p-GRP")).toBe("Show.S01.1080p-GRPOn the source and the target: /srv/tv")
     expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn crossboxOn the source: /seed/cs")
@@ -277,6 +309,7 @@ describe("the Transfer dialog", () => {
       expect(hint.compareDocumentPosition(startButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
       await pickTarget("homelab")
+      await flushDebounce()
       await waitFor(() => expect(summaries).toHaveLength(1))
       const line = screen.getByRole("region", { name: "Summary" })
       const labels = () => Array.from(line.querySelectorAll("dt"), label => label.textContent)
@@ -306,6 +339,7 @@ describe("the Transfer dialog", () => {
     const text = "qui cannot see the files on homelab, so a file with other content at the same path can be replaced."
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
     expect((await screen.findByText(text)).className).not.toContain("truncate")
     expect(screen.queryByRole("button", { name: "Show the full warnings" })).toBeNull()
     cleanup()
@@ -316,6 +350,7 @@ describe("the Transfer dialog", () => {
     try {
       renderDialog()
       await pickTarget("homelab")
+      await flushDebounce()
       const warning = await screen.findByText(text)
       const toggle = screen.getByRole("button", { name: "Show the full warnings" })
       expect(toggle.getAttribute("aria-expanded")).toBe("false")
@@ -342,6 +377,7 @@ describe("the Transfer dialog", () => {
     expect(figure("Torrents")).toBe("—")
 
     await pickTarget("homelab")
+    await flushDebounce()
     await waitFor(() => expect(summaries).toHaveLength(1))
     expect(figureLabels()).toEqual(labels)
     expect(summaryPanel().getAttribute("aria-busy")).toBe("true")
@@ -351,6 +387,7 @@ describe("the Transfer dialog", () => {
 
     openMoreOptions()
     fireEvent.change(screen.getByLabelText("Extra tags"), { target: { value: "kept" } })
+    await flushDebounce()
     await waitFor(() => expect(summaries).toHaveLength(2))
     expect(figureLabels()).toEqual(labels)
     expect(figure("Torrents")).toBe("2")
@@ -365,12 +402,14 @@ describe("the Transfer dialog", () => {
     const queryClient = newQueryClient()
     renderDialog(queryClient)
     await pickTarget("homelab")
+    await flushDebounce()
     await waitFor(() => expect(startButton().disabled).toBe(false))
 
     onlineManager.setOnline(false)
     try {
       openMoreOptions()
       fireEvent.change(screen.getByLabelText("Extra tags"), { target: { value: "kept" } })
+      await flushDebounce()
       await waitFor(() => expect(queryClient.getQueryCache().findAll({ queryKey: ["transfers", "summary"] })
         .some(query => query.state.fetchStatus === "paused")).toBe(true))
       expect(figure("Torrents")).toBe("2")
@@ -386,6 +425,7 @@ describe("the Transfer dialog", () => {
     summary = { ...summary, freeKnown: false, free: 0 }
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
 
     await waitFor(() => expect(summaryText()).toContain("Free space unknown"))
     expect(figure("Free on the target")).toBe("Unknown")
@@ -396,6 +436,7 @@ describe("the Transfer dialog", () => {
     refusal = "The torrent is already moving to homelab."
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
 
     await waitFor(() => expect(summaryText()).toContain("qui does not start this Transfer: The torrent is already moving to homelab."))
     expect(startButton().disabled).toBe(true)
@@ -414,6 +455,7 @@ describe("the Transfer dialog", () => {
     fireEvent.keyDown(category, { key: "Enter" })
     fireEvent.click(await screen.findByRole("option", { name: "__none__" }))
     expect(screen.getByRole("button", { name: /More options/ }).textContent).toContain("1 changed")
+    await flushDebounce()
 
     await waitFor(() => expect(startButton().disabled).toBe(false))
     fireEvent.click(startButton())
@@ -424,6 +466,7 @@ describe("the Transfer dialog", () => {
   it("starts with the category and the tags of the source, turns that off for the category the user picks and for the tags, and drops a picked category with the target", async () => {
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
     await waitFor(() => expect(summaries).toHaveLength(1))
     expect(summaries[0]).toMatchObject({ category: "", categoryFromSource: true, tags: [], tagsFromSource: true })
     openMoreOptions()
@@ -434,10 +477,12 @@ describe("the Transfer dialog", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Keep the tags of the source" }))
     expect(screen.getByLabelText("Tags")).toBeTruthy()
     expect(screen.getByRole("button", { name: /More options/ }).textContent).toContain("2 changed")
+    await flushDebounce()
     await waitFor(() => expect(summaries.at(-1)).toMatchObject({ category: "tv", categoryFromSource: false, tagsFromSource: false }))
 
     await pickTarget("crossbox")
     expect(screen.getByRole("combobox", { name: "Category" }).textContent).toContain("No category")
+    await flushDebounce()
     await waitFor(() => expect(summaries.at(-1)).toMatchObject({ targetInstanceId: 3, category: "", categoryFromSource: false }))
   })
 
@@ -446,6 +491,8 @@ describe("the Transfer dialog", () => {
     const queryClient = newQueryClient()
     renderDialog(queryClient)
     expect(document.activeElement?.getAttribute("role")).toBe("dialog")
+    await screen.findByRole("combobox", { name: "Target instance" })
+    await flushDebounce()
     await waitFor(() => expect(summaries).toHaveLength(1))
     expect(summaries[0]).toMatchObject({ targetInstanceId: 2, after: "keepFiles", tags: ["moved"], tagsFromSource: true, way: "bittorrent" })
     expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("homelab")
@@ -475,6 +522,8 @@ describe("the Transfer dialog", () => {
 
     fail = false
     fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await screen.findByRole("combobox", { name: "Target instance" })
+    await flushDebounce()
     await waitFor(() => expect(summaries).toHaveLength(1))
     expect(summaries[0]).toMatchObject({ targetInstanceId: 2, after: "keepFiles" })
   })
@@ -496,6 +545,7 @@ describe("the Transfer dialog", () => {
     defaults = { ...defaults, targetInstanceId: 1, category: "films", categoryFromSource: false }
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
     await waitFor(() => expect(summaries).toHaveLength(1))
     expect(summaries[0]).toMatchObject({ targetInstanceId: 2, category: "films", categoryFromSource: false })
   })
@@ -512,6 +562,7 @@ describe("the Transfer dialog", () => {
   it("leaves the cross-seeds on the source when the switch is off, and says that they stay", async () => {
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
     await waitFor(() => expect(summaries).toHaveLength(1))
     expect(summaries[0]).toMatchObject({ leaveCrossSeeds: false })
     openMoreOptions()
@@ -521,6 +572,7 @@ describe("the Transfer dialog", () => {
     summary = { ...summary, members: summary.members.slice(0, 1), crossSeedsLeft: 1 }
     fireEvent.click(moveCrossSeeds)
     expect(screen.getByRole("button", { name: /More options/ }).textContent).toContain("1 changed")
+    await flushDebounce()
     await waitFor(() => expect(summaries.at(-1)).toMatchObject({ leaveCrossSeeds: true }))
     await waitFor(() => expect(summaryText()).toContain("1 cross-seed stays on seedbox, because \"Move its cross-seeds too\" is off."))
     expect(within(screen.getByRole("dialog")).queryAllByRole("alert")).toEqual([])
@@ -531,12 +583,54 @@ describe("the Transfer dialog", () => {
     expect(starts[0]).toMatchObject({ leaveCrossSeeds: true })
   })
 
+  it.each([
+    { name: "a linked cross-seed", left: 1, atPath: 0,
+      notes: ["1 cross-seed stays on seedbox, because \"Move its cross-seeds too\" is off. It keeps its own files through hardlinks."] },
+    { name: "a cross-seed at the same path beside a linked one", left: 2, atPath: 1,
+      notes: [
+        "1 cross-seed stays on seedbox, because \"Move its cross-seeds too\" is off. It keeps its own files through hardlinks.",
+        "1 cross-seed stays on seedbox, because \"Move its cross-seeds too\" is off. It shares files at the same path, so the files stay on seedbox, " +
+          "and qui does not remove them when the cross-seed leaves. A cross-seed on hardlinks or reflinks avoids this.",
+      ] },
+  ])("says which files stay for $name", async ({ left, atPath, notes }) => {
+    summary = { ...summary, way: "local", members: summary.members.slice(0, 1), crossSeedsLeft: left, crossSeedsLeftAtPath: atPath }
+    renderDialog()
+    await pickTarget("homelab")
+    await flushDebounce()
+
+    await waitFor(() => expect(summaryText()).toContain(notes[0]))
+    expect(figure("Way")).toBe("Link or copy on qui's disk")
+    for (const note of notes) expect(summaryText()).toContain(note)
+    expect(summaryText()).not.toContain("leave seedbox")
+  })
+
+  it("says how many files are already on the target from an earlier Transfer", async () => {
+    summary = { ...summary, members: summary.members.slice(0, 1), linkedFiles: 2 }
+    renderDialog()
+    await pickTarget("homelab")
+    await flushDebounce()
+
+    await waitFor(() => expect(summaryText()).toContain("2 files are already on homelab from an earlier Transfer. qui links them there, or copies a file whose link fails."))
+  })
+
+  it("names only the cross-seeds that stay when the files stay on the source anyway", async () => {
+    defaults = { ...defaults, after: "keepFiles" }
+    summary = { ...summary, members: summary.members.slice(0, 1), crossSeedsLeft: 2, crossSeedsLeftAtPath: 1 }
+    renderDialog()
+    await pickTarget("homelab")
+    await flushDebounce()
+
+    await waitFor(() => expect(summaryText()).toContain("2 cross-seeds stay on seedbox, because \"Move its cross-seeds too\" is off."))
+    expect(summaryText()).not.toContain("hardlinks")
+  })
+
   it("offers the save path of the source, which empties and locks the save path field in place", async () => {
     renderDialog()
     await pickTarget("homelab")
     openMoreOptions()
     const savePath = screen.getByRole<HTMLInputElement>("textbox", { name: /^Save path/ })
     fireEvent.change(savePath, { target: { value: "/data/new" } })
+    await flushDebounce()
     await waitFor(() => expect(summaries.at(-1)).toMatchObject({ savePath: "/data/new", savePathFromSource: false }))
 
     fireEvent.click(screen.getByRole("switch", { name: "Keep the save path of the source" }))
@@ -545,6 +639,7 @@ describe("the Transfer dialog", () => {
     expect(savePath.disabled).toBe(true)
     expect(savePath.placeholder).toBe("Same as on the source")
     expect(screen.getByRole("button", { name: /More options/ }).textContent).toContain("1 changed")
+    await flushDebounce()
     await waitFor(() => expect(summaries.at(-1)).toMatchObject({ savePath: "", savePathFromSource: true }))
     await waitFor(() => expect(startButton().disabled).toBe(false))
     fireEvent.click(startButton())
@@ -556,18 +651,20 @@ describe("the Transfer dialog", () => {
     summary = { ...summary, newCategories: ["tv", "tv/4k"] }
     renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
 
     await waitFor(() => expect(summaryText()).toContain("New categories on homelab: tv, tv/4k"))
   })
 
   it("renders nothing more while the form stays as it is", async () => {
-    const queryClient = newQueryClient()
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5_000 } } })
     queryClient.setQueryData(["instance-metadata", 2], { categories: { tv: { name: "tv", savePath: "" } }, tags: [] })
     renderDialog(queryClient)
     await pickTarget("homelab")
+    await flushDebounce()
     await waitFor(() => expect(figure("Torrents")).toBe("2"))
     const settled = commits
-    await act(() => new Promise(resolve => setTimeout(resolve, 500)))
+    await act(() => vi.advanceTimersByTimeAsync(500))
     expect(commits).toBe(settled)
   })
 
@@ -581,6 +678,7 @@ describe("the Transfer dialog", () => {
     }))
     const onOpenChange = renderDialog()
     await pickTarget("homelab")
+    await flushDebounce()
     await waitFor(() => expect(startButton().disabled).toBe(false))
     fireEvent.click(startButton())
     await waitFor(() => expect(starts).toHaveLength(1))
@@ -592,6 +690,74 @@ describe("the Transfer dialog", () => {
     expect(onStarted).not.toHaveBeenCalled()
   })
 
+  it("locks Close, Escape, and outside clicks while Start is in flight, then closes and clears selection on success", async () => {
+    let answer = () => {}
+    const held = new Promise<void>(resolve => { answer = resolve })
+    server.use(http.post("*/api/transfers", async ({ request }) => {
+      starts.push(await request.json() as TransferRequest)
+      await held
+      return HttpResponse.json({ id: 5 }, { status: 202 })
+    }))
+    const onOpenChange = renderDialog()
+    await pickTarget("homelab")
+    await flushDebounce()
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+
+    fireEvent.click(startButton())
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts).toHaveLength(1))
+
+    const busyStart = screen.getByRole<HTMLButtonElement>("button", { name: "Starting…" })
+    expect(busyStart.disabled).toBe(true)
+    expect(busyStart.getAttribute("aria-busy")).toBe("true")
+    const closeButtons = screen.getAllByRole<HTMLButtonElement>("button", { name: "Close" })
+    expect(closeButtons.length).toBeGreaterThanOrEqual(2)
+    for (const button of closeButtons) {
+      expect(button.disabled).toBe(true)
+      fireEvent.click(button)
+    }
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(onStarted).not.toHaveBeenCalled()
+    expect(starts).toHaveLength(1)
+
+    act(() => answer())
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(onStarted).toHaveBeenCalledOnce()
+  })
+
+  it("unlocks the dialog when Start fails", async () => {
+    let fail = () => {}
+    const held = new Promise<void>(resolve => { fail = resolve })
+    server.use(http.post("*/api/transfers", async ({ request }) => {
+      starts.push(await request.json() as TransferRequest)
+      await held
+      return HttpResponse.json({ error: "target unreachable" }, { status: 500 })
+    }))
+    const onOpenChange = renderDialog()
+    await pickTarget("homelab")
+    await flushDebounce()
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts).toHaveLength(1))
+    for (const button of screen.getAllByRole<HTMLButtonElement>("button", { name: "Close" })) {
+      expect(button.disabled).toBe(true)
+    }
+
+    act(() => fail())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed: target unreachable"))
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(onStarted).not.toHaveBeenCalled()
+    for (const button of screen.getAllByRole<HTMLButtonElement>("button", { name: "Close" })) {
+      expect(button.disabled).toBe(false)
+    }
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
   it("shows made-up names in incognito mode, and hides the reason of a refusal", async () => {
     incognito.on = true
     summary = { ...summary, newCategories: ["private-tv"] }
@@ -599,6 +765,7 @@ describe("the Transfer dialog", () => {
     const dialog = await screen.findByRole("dialog")
     expect(dialog.textContent).toContain(fakeName("aaaa"))
     await pickTarget("homelab")
+    await flushDebounce()
     await waitFor(() => expect(summaryText()).toContain("Copy over SFTP"))
     expect(summaryText()).toContain(fakeName("bbbb"))
     expect(summaryText()).toContain("New category on homelab:")
@@ -613,7 +780,46 @@ describe("the Transfer dialog", () => {
 
     refusal = "Only complete torrents can move, and Show.S01.1080p-GRP is not complete."
     await pickTarget("crossbox")
+    await flushDebounce()
     await waitFor(() => expect(summaryText()).toContain("Hidden in incognito mode"))
     expect(summaryText()).not.toContain("Show.S01")
+  })
+
+  it("masks the Category list and selected category in incognito mode while starting the Transfer with the real category", async () => {
+    incognito.on = true
+    const planted = "planted-private-cat"
+    const fakeCategory = renderHook(() => useIncognito()).result.current.category(planted)
+    server.use(http.get("*/api/instances/:id/categories", () => HttpResponse.json({ [planted]: { name: planted, savePath: "" } })))
+    renderDialog()
+    await pickTarget("homelab")
+    openMoreOptions()
+
+    const category = screen.getByRole("combobox", { name: "Category" })
+    fireEvent.keyDown(category, { key: "Enter" })
+    const option = await screen.findByRole("option", { name: fakeCategory })
+    expect(document.body.textContent).not.toContain(planted)
+
+    fireEvent.click(option)
+    expect(category.textContent).toContain(fakeCategory)
+    expect(document.body.textContent).not.toContain(planted)
+    await flushDebounce()
+
+    await waitFor(() => expect(summaries.at(-1)).toMatchObject({ category: planted, categoryFromSource: false }))
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts).toHaveLength(1))
+    expect(starts[0]).toMatchObject({ category: planted, categoryFromSource: false })
+  })
+
+  it.each([
+    ["upright", "sheet-content"],
+    ["tablet", "dialog-content"],
+  ] as const)("opens as %s panel on a %s screen without focusing a text input", async (screenKind, slot) => {
+    stubPhone(screenKind)
+    renderDialog()
+    const dialog = await screen.findByRole("dialog")
+    expect(dialog.getAttribute("data-slot")).toBe(slot)
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement?.tagName).not.toBe("INPUT")
   })
 })

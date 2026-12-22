@@ -71,7 +71,6 @@ func testService(tb testing.TB, p Parts) *Service {
 	svc := NewService(p)
 	svc.metadataService = nil
 	svc.gazelleSlots = gazellemusic.NewUnpacedRequestSlots()
-	shortenAlignerWaits(svc.aligner)
 	tb.Cleanup(serviceCachesCloser(svc))
 	return svc
 }
@@ -105,17 +104,17 @@ func serviceCachesCloser(s *Service) func() {
 	}
 }
 
-func shortenAlignerWaits(a *Aligner) {
-	a.filesWait = 50 * time.Millisecond
-	a.verifyWait = 20 * time.Millisecond
-	a.pollEvery = time.Millisecond
-	a.retryDelay = time.Millisecond
-	a.timeout = 5 * time.Second
-}
-
 type emptySync struct{}
 
 var _ serviceSync = emptySync{}
+
+func (emptySync) TorrentRefs(context.Context, int, qbittorrent.TorrentRead) ([]*qbt.Torrent, error) {
+	return nil, nil
+}
+
+func (emptySync) TorrentRefsByHash(_ context.Context, _ int, hashes []infohash.Hash, _ qbittorrent.TorrentFreshness) ([]*qbt.Torrent, error) {
+	return make([]*qbt.Torrent, len(hashes)), nil
+}
 
 func (emptySync) GetTorrentRefs(context.Context, int, qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
 	return nil, nil

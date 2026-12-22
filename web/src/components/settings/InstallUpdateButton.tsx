@@ -4,17 +4,12 @@
  */
 
 import { AlertTriangle, ArrowRight, Download, ExternalLink, Info, Loader2 } from "lucide-react"
+import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
+import { DialogActions } from "@/components/kit/DialogActions"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
+import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { Elapsed } from "@/components/settings/Elapsed"
 import { useUpdateGuidance } from "@/components/settings/update-guidance"
 import { Button } from "@/components/ui/button"
@@ -31,9 +26,11 @@ interface InstallUpdateButtonProps {
 
 export function InstallUpdateButton({ selfUpdate, release, className, onShowNotes }: InstallUpdateButtonProps) {
   const { t } = useTranslation("settings")
+  const returnFocus = useReturnFocus()
+  const cancelRef = useRef<HTMLButtonElement>(null)
   const {
     selfUpdateAvailable, supportChecking, supportCheckFailed, retrySupportCheck,
-    currentVersion, confirmOpen, setConfirmOpen, install, pending, error, progress,
+    currentVersion, confirmOpen, setConfirmOpen, install, pending, error, progress, overlay,
   } = selfUpdate
   const supported = selfUpdateAvailable && !supportCheckFailed && !supportChecking
   const { guidance, howTo } = useUpdateGuidance(selfUpdate)
@@ -44,24 +41,54 @@ export function InstallUpdateButton({ selfUpdate, release, className, onShowNote
       : progress?.stage === "installing" ? t("application.update.stages.installing", { version })
         : t("application.update.stages.downloading", { version })
 
+  const focusCancel = (event: Event) => {
+    event.preventDefault()
+    returnFocus.remember()
+    cancelRef.current?.focus()
+  }
+
+  const restoreFocus = (event: Event) => {
+    if (overlay !== "hidden") {
+      event.preventDefault()
+      return
+    }
+    returnFocus.restore(event)
+  }
+
   return (
     <>
       <Button variant="outline" size="sm" className={className} pending={supportChecking} onClick={() => setConfirmOpen(true)}>
         {howTo ? <Info /> : <Download />}
         {howTo ? t("application.update.howTo") : t("application.update.button")}
       </Button>
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {supportChecking ? (
-                <span className="flex items-center gap-2"><LoadingNote className="flex"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /></LoadingNote>{t("application.update.support.checkingTitle")}</span>
-              ) : supportCheckFailed ? t("application.update.support.failedTitle") : supported ? t("application.update.confirmTitle") : t("application.update.button")}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {supportChecking ? t("application.update.support.checkingDescription") : supportCheckFailed ? t("application.update.support.failedDescription") : supported ? t("application.update.confirmDescription") : t("application.update.unavailable.description")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
+      <ResponsiveDialog
+        kind="quick"
+        role="alertdialog"
+        size="default"
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        dismissible={!pending}
+        onOpenAutoFocus={focusCancel}
+        onCloseAutoFocus={restoreFocus}
+        title={supportChecking ? (
+          <span className="flex items-center gap-2"><LoadingNote className="flex"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /></LoadingNote>{t("application.update.support.checkingTitle")}</span>
+        ) : supportCheckFailed ? t("application.update.support.failedTitle") : supported ? t("application.update.confirmTitle") : t("application.update.button")}
+        description={supportChecking ? t("application.update.support.checkingDescription") : supportCheckFailed ? t("application.update.support.failedDescription") : supported ? t("application.update.confirmDescription") : t("application.update.unavailable.description")}
+        footer={(
+          <DialogActions>
+            <Button ref={cancelRef} type="button" variant="outline" disabled={pending} onClick={() => setConfirmOpen(false)}>
+              {t(supported ? "common:actions.cancel" : "common:actions.close")}
+            </Button>
+            {supportCheckFailed && <Button type="button" onClick={retrySupportCheck}>{t("application.update.support.retry")}</Button>}
+            {supported && (
+              <Button type="button" onClick={() => install(release.tag_name)} pending={pending}>
+                {t("application.update.confirm")}
+              </Button>
+            )}
+          </DialogActions>
+        )}
+      >
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border bg-muted/40 px-4 py-3">
             <dl className="flex items-center gap-4">
               <div>
@@ -112,17 +139,8 @@ export function InstallUpdateButton({ selfUpdate, release, className, onShowNote
           {supported && error && (
             <p className="text-sm text-destructive">{error.message}</p>
           )}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>{t(supported ? "common:actions.cancel" : "common:actions.close")}</AlertDialogCancel>
-            {supportCheckFailed && <Button onClick={retrySupportCheck}>{t("application.update.support.retry")}</Button>}
-            {supported && (
-              <Button onClick={() => install(release.tag_name)} pending={pending}>
-                {t("application.update.confirm")}
-              </Button>
-            )}
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        </div>
+      </ResponsiveDialog>
     </>
   )
 }

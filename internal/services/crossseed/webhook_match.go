@@ -90,40 +90,20 @@ func (s *Service) webhookMatchTorrents(ctx context.Context, instance *models.Ins
 			return err
 		}
 
-		gateAnswer := gate.check(torrent, webhookFilter)
+		gateAnswer := gate.check(instance.ID, torrent, webhookFilter)
 		if hasWebhookSourceFilters {
 			counts.add(torrent.Category, gateAnswer != sourceOutsideFilter)
 		}
 		if gateAnswer.lasting() {
 			if logNearMisses && gateAnswer == sourceOutsideFilter && isNearMiss(torrent) {
-				if answer.nearMisses < nearMissDebugLimit {
-					log.Debug().
-						Str("source", "cross-seed.webhook").
-						Int("instanceId", instance.ID).
-						Str("incomingName", announcedCandidate.rawName).
-						Str("existingName", torrent.Name).
-						Str("category", torrent.Category).
-						Str("tags", torrent.Tags).
-						Msg("Webhook check: source filter skipped near miss")
-				}
-				answer.nearMisses++
+				answer.recordSkippedNearMiss(instance.ID, announcedCandidate.rawName, torrent)
 			}
 			continue
 		}
 		decision := decide(torrent)
 		if !decision.Accepted {
 			if logNearMisses && isNearMiss(torrent) {
-				if answer.nearMisses < nearMissDebugLimit {
-					log.Debug().
-						Str("source", "cross-seed.webhook").
-						Int("instanceId", instance.ID).
-						Str("incomingName", announcedCandidate.rawName).
-						Str("existingName", torrent.Name).
-						Str("rejectReason", decision.RejectReason).
-						Str("class", string(decision.Class)).
-						Msg("Webhook check: rejected near miss")
-				}
-				answer.nearMisses++
+				answer.recordRejectedNearMiss(instance.ID, announcedCandidate.rawName, torrent, decision)
 			}
 			continue
 		}
@@ -157,4 +137,32 @@ func (s *Service) webhookMatchTorrents(ctx context.Context, instance *models.Ins
 	}
 
 	return nil
+}
+
+func (a *webhookCheckAnswer) recordSkippedNearMiss(instanceID int, incomingName string, torrent *qbt.Torrent) {
+	if a.nearMisses < nearMissDebugLimit {
+		log.Debug().
+			Str("source", "cross-seed.webhook").
+			Int("instanceId", instanceID).
+			Str("incomingName", incomingName).
+			Str("existingName", torrent.Name).
+			Str("category", torrent.Category).
+			Str("tags", torrent.Tags).
+			Msg("Webhook check: source filter skipped near miss")
+	}
+	a.nearMisses++
+}
+
+func (a *webhookCheckAnswer) recordRejectedNearMiss(instanceID int, incomingName string, torrent *qbt.Torrent, decision searchCandidateDecision) {
+	if a.nearMisses < nearMissDebugLimit {
+		log.Debug().
+			Str("source", "cross-seed.webhook").
+			Int("instanceId", instanceID).
+			Str("incomingName", incomingName).
+			Str("existingName", torrent.Name).
+			Str("rejectReason", decision.RejectReason).
+			Str("class", string(decision.Class)).
+			Msg("Webhook check: rejected near miss")
+	}
+	a.nearMisses++
 }

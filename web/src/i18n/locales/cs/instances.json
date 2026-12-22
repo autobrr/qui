@@ -511,7 +511,6 @@
         "willNotRunOnMore": "Nespustí se na {{instances}} +{{more}}",
         "willNotRunReason": "{{instance}}: {{reason}}",
         "runOn": "Na:",
-        "enableEverywhere": "Potvrzením se toto pravidlo zapne na každé instanci.",
         "dryRunTitle": "Zkušební běh „{{name}}“?",
         "dryRunDescription": "qui spustí workflow jednou na vybrané instanci a jen zaznamená, co by udělal. Žádný torrent se nezmění.",
         "dryRunConfirm": "Zkušební běh",
@@ -522,6 +521,7 @@
         "runSummary": "Proběhl na {{ran}} z {{total}} instancí.",
         "close": "Zavřít",
         "runStatus": {
+          "excluded": "Vynecháno z výběru",
           "ran": "Proběhl",
           "busy": "Zaneprázdněno",
           "failed": "Selhal",
@@ -539,10 +539,10 @@
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "Přesunout „{{name}}“ do globálních?",
-          "description": "Opustí {{instance}} a poběží na každé instanci. Začne vypnutý.",
           "confirm": "Přesunout do globálních",
           "failed": "Workflow se nepodařilo přesunout.",
           "doneTitle": "„{{name}}“ je teď globální workflow",
+          "sourceOnly": "Automatizace se přesune do sekce Globální jako vypnutá a bude vybrána pouze instance {{instance}}.",
           "turnedOff": "Je vypnutý. Zapněte ho v řádku Globální, až budete připraveni.",
           "sameName": "Workflowy se stejným názvem na jiných instancích:",
           "sameNameLine": "{{name}} na {{instance}}"
@@ -647,6 +647,9 @@
         "transferredDryRun_one": "{{count}} torrent by byl přenesen",
         "transferredDryRun_few": "{{count}} torrenty by byly přeneseny",
         "transferredDryRun_other": "{{count}} torrentů by bylo přeneseno",
+        "transferLinkedFiles_one": "{{count}} soubor už je na instanci {{target}}. qui by ho propojil, nebo zkopíroval, kdyby propojení selhalo.",
+        "transferLinkedFiles_few": "{{count}} soubory už jsou na instanci {{target}}. qui by je propojil, nebo zkopíroval soubor, jehož propojení by selhalo.",
+        "transferLinkedFiles_other": "{{count}} souborů už je na instanci {{target}}. qui by je propojil, nebo zkopíroval soubor, jehož propojení by selhalo.",
         "deleteWaiting_one": "{{count}} torrent by čekal na smazání",
         "deleteWaiting_few": "{{count}} torrenty by čekaly na smazání",
         "deleteWaiting_other": "{{count}} torrentů by čekalo na smazání",
@@ -673,6 +676,19 @@
           "missingName": "Chybí nebo je neplatné pole 'name'",
           "missingConditions": "Chybí nebo je neplatné pole 'conditions'"
         }
+      },
+      "instanceImport": {
+        "title": "Přiřadit instance",
+        "map": "Cíl pro {{name}}",
+        "choose": "Vyberte instanci",
+        "skip": "Přeskočit dotčené workflowy",
+        "confirm": "Potvrdit přiřazení",
+        "globalOnly": "Pro workflowy s výběrem nebo podmínkami instancí zvolte Globální.",
+        "mappingFailed": "Na tento pracovní postup se nepodařilo použít přiřazení instancí.",
+        "invalidReference": "Neplatný odkaz na instanci",
+        "skipped": "Přeskočeno podle výběru instancí",
+        "unmapped": "Nepotvrzené přiřazení instancí",
+        "edit": "Uložením nových přiřazení tento workflow vypnete."
       },
       "workflowImport": {
         "title": "Importovat workflowy",
@@ -811,7 +827,8 @@
       "deleteMenu": "Smazat…",
       "deletedToday": "Dnes smazáno: {{count}}",
       "allInstancesOffDescription": "Všechny instance jsou vypnuté. Zapněte některou v Nastavení, aby běžely její postupy automatizace.",
-      "openInstanceSettings": "Otevřít nastavení instancí"
+      "openInstanceSettings": "Otevřít nastavení instancí",
+      "scheduledDelete": "Naplánované smazání"
     },
     "runWorkflowNow": {
       "action": "Spustit nyní…",
@@ -867,6 +884,7 @@
       "loadMore": "Načíst více",
       "exportCSV": "Exportovat CSV",
       "saveWithoutPreview": "Uložit bez náhledu",
+      "enableWithoutPreview": "Aktivovat bez náhledu",
       "previewFailed": "Náhled se nezdařil: {{error}}",
       "skipPreviewHint": "Pravidlo se při dalším spuštění stejně použije na každý odpovídající torrent. Můžete uložit bez čekání na náhled.",
       "deletes": "Smazání",
@@ -1793,13 +1811,31 @@
       "trackersLoading": "Načítání trackerů… můžete zadat doménu",
       "removeItem": "Odebrat {{name}}",
       "opensInNewTab": "(otevře se na nové kartě)",
+      "instanceCondition": {
+        "field": "Instance",
+        "required": "Vyberte alespoň jednu instanci",
+        "suggestions": "Zobrazit návrhy",
+        "missing": "Chybějící instance v podmínkách nebo bodování — {{names}}",
+        "delete": "Každá větev pro smazání musí kontrolovat pole torrentu.",
+        "tagRemoval": "Na {{names}} nevyhovuje žádná větev, takže úplná synchronizace tam může odebrat štítky této automatizace."
+      },
       "global": {
         "addTitle": "Přidat globální automatizaci",
         "editTitle": "Upravit globální automatizaci",
-        "pickerHint": "Samotná automatizace se spouští na každé aktivní instanci, kde může.",
+        "instances": "Instance",
+        "all": "Všechny instance",
+        "only": "Pouze vybrané",
+        "except": "Všechny kromě vybraných",
+        "onlyNames": "Pouze {{names}}",
+        "exceptNames": "Všechny kromě {{names}}",
+        "none": "Pouze vybrané (žádné)",
+        "exceptNone": "Všechny kromě vybraných (žádné)",
+        "missing": "{{name}} (chybí)",
+        "preview": "Náhled na",
+        "previewHint": "Instance pro náhled a zkušební spuštění",
+        "noTarget": "Pro náhled nebo zapnutí této automatizace vyberte aktivní instanci.",
         "willNotRunTitle": "Kde se tento workflow nespustí",
-        "willNotRunLine": "{{instance}}: „{{field}}“ vyžaduje {{requires}}.",
-        "previewOn": "Instance pro náhled, zkušební běh a návrhy:"
+        "willNotRunLine": "{{instance}}: „{{field}}“ vyžaduje {{requires}}."
       }
     },
     "sections": {

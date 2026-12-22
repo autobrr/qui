@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, vi } from "vitest"
-import type { QueryClient, QueryKey } from "@tanstack/react-query"
+import { QueryClient, type QueryKey } from "@tanstack/react-query"
 import { ACTIVITY_EVENT_KIND_VALUES, type ActivityEvent } from "@/types"
 import {
   ACTIVITY_FEATURE_PREFIXES,
@@ -27,7 +27,7 @@ describe("activityQueryKeys", () => {
     expect(activityQueryKeys(ev({ kind: "orphanscan.run", instanceId: 3 }))).toEqual([["orphan-scan", 3]])
     expect(activityQueryKeys(ev({ kind: "discscan.run", instanceId: 3, resourceId: "7" }))).toEqual([["disc-scans", 3]])
     expect(activityQueryKeys(ev({ kind: "reannounce.activity", instanceId: 9 }))).toEqual([["instance-reannounce-activity", 9]])
-    expect(activityQueryKeys(ev({ kind: "automation.activity", instanceId: 2 }))).toEqual([["automation-activity", 2], ["nav-status"]])
+    expect(activityQueryKeys(ev({ kind: "automation.activity", instanceId: 2 }))).toEqual([["automation-activity", 2], ["workflow-suggestions", 2], ["nav-status"]])
   })
 
   it("falls back to the feature prefix when no instanceId is present", () => {
@@ -62,9 +62,17 @@ describe("activityQueryKeys", () => {
     expect(activityQueryKeys(ev({ kind: "theme.custom" }))).toEqual([["custom-themes"]])
   })
 
-  it("loads again only the live queries of the one run that a run history event names, and never its shown results", () => {
+  it("refreshes only the matching history and run when a recheck finishes", () => {
     expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "rss:42" }))).toEqual([["cross-seed", "runs", "live", 42]])
     expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "library:7" }))).toEqual([["cross-seed", "search-runs", "live", 7]])
+    expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "rss:7:recheck" }))).toEqual([
+      ["cross-seed", "runs", "list"],
+      ["cross-seed", "runs", "results", 7],
+    ])
+    expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "library:7:recheck" }))).toEqual([
+      ["cross-seed", "search-runs", "list"],
+      ["cross-seed", "search-runs", "results", 7],
+    ])
     expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "rss:x" }))).toEqual([
       ["cross-seed", "runs", "list"],
       ["cross-seed", "runs", "live"],
@@ -104,8 +112,8 @@ describe("invalidateForActivity", () => {
 
 describe("invalidateAllActivity", () => {
   it("invalidates every activity feature prefix exactly once", () => {
-    const invalidateQueries = vi.fn()
-    const queryClient = { invalidateQueries } as unknown as QueryClient
+    const queryClient = new QueryClient()
+    const invalidateQueries = vi.spyOn(queryClient, "invalidateQueries")
 
     invalidateAllActivity(queryClient)
 

@@ -68,7 +68,7 @@ export function SupportButton() {
           size={worded ? "sm" : "icon"}
           className={cn("hover:bg-muted transition-colors", worded && "h-9 rounded-full px-1 hover:bg-transparent")}
           aria-label={label}
-          onClick={openSupport}
+          onClick={() => openSupport(reminder.due ? reminder.days : null)}
         >
           <SupportMark supporter={isSupporter} worded={worded} />
         </Button>

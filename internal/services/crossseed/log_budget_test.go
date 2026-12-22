@@ -97,8 +97,8 @@ func TestWebhookCheckLogBudgetWithSourceFilter(t *testing.T) {
 		service := testService(t, Parts{
 			Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 			Sync:      newFakeSyncManager(instance, torrents, nil),
+			Settings:  fixedSettings{settings: &models.CrossSeedAutomationSettings{WebhookSourceExcludeCategories: []string{"skipped"}}},
 		})
-		service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{WebhookSourceExcludeCategories: []string{"skipped"}}}
 		startHeldTitlesOnFake(t, service)
 		return logbudget.Count(t, func() {
 			_, err := service.CheckWebhook(t.Context(), announce)
@@ -113,6 +113,42 @@ func TestWebhookCheckLogBudgetWithSourceFilter(t *testing.T) {
 	require.Positive(t, rejected)
 	require.Equal(t, nearMissDebugLimit, skipped+rejected)
 	logbudget.AssertFlat(t, small, large)
+}
+
+func TestWebhookCheckLogsAtMostTheNearMissLimit(t *testing.T) {
+	instance := &models.Instance{ID: 12, Name: "primary", IsActive: true}
+	announce := &WebhookCheckRequest{InstanceIDs: []int{instance.ID}, TorrentName: "Silver.Harbor.S01E06.1080p.WEB-DL.H.264-LUMA", Size: 3_000_000_000}
+	tests := []struct {
+		name     string
+		category string
+		excluded []string
+		message  string
+	}{
+		{name: "rejected", message: "Webhook check: rejected near miss"},
+		{name: "filter skipped", category: "skipped", excluded: []string{"skipped"}, message: "Webhook check: source filter skipped near miss"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			torrents := make([]qbt.Torrent, 0, nearMissDebugLimit+1)
+			for i := range nearMissDebugLimit + 1 {
+				torrents = append(torrents, qbt.Torrent{
+					Hash: fmt.Sprintf("c%039x", i), Name: fmt.Sprintf("Show%04d.S01E05.1080p.WEB-DL.H.264-LUMA", i), Category: tt.category,
+					Size: 3_000_000_000, TotalSize: 3_000_000_000, Progress: 1, AddedOn: 1,
+				})
+			}
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync:      newFakeSyncManager(instance, torrents, nil),
+				Settings:  fixedSettings{settings: &models.CrossSeedAutomationSettings{WebhookSourceExcludeCategories: tt.excluded}},
+			})
+			startHeldTitlesOnFake(t, service)
+			lines := logbudget.Count(t, func() {
+				_, err := service.CheckWebhook(t.Context(), announce)
+				require.NoError(t, err)
+			})
+			require.Equal(t, nearMissDebugLimit, lines[logbudget.Line{Level: "debug", Message: tt.message}])
+		})
+	}
 }
 
 func TestWebhookCheckWritesDebugOnlyForAMatchOrNearMiss(t *testing.T) {
@@ -171,8 +207,8 @@ func TestSeasonPackCheckWritesNoDebugLineWithoutMatch(t *testing.T) {
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:           newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: other}, map[int]*models.Instance{inst.ID: inst}),
 		SeasonPackRuns: &stubSeasonPackRunStore{},
+		Settings:       defaultSettings(true, 0.75),
 	})
-	svc.settingsSource = defaultSettings(true, 0.75)
 	check := func() {
 		resp, err := svc.CheckSeasonPackWebhook(t.Context(), &SeasonPackCheckRequest{TorrentName: fix.packName, InstanceIDs: []int{inst.ID}})
 		require.NoError(t, err)
@@ -220,8 +256,8 @@ func TestSeasonPackCheckOnAHeldShowWritesNoDebugLineFromTheEpisodeTotal(t *testi
 				Sync:           newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: held}, map[int]*models.Instance{inst.ID: inst}),
 				SeasonPackRuns: &stubSeasonPackRunStore{},
 				Arr:            tt.arr,
+				Settings:       defaultSettings(true, 0.75),
 			})
-			svc.settingsSource = defaultSettings(true, 0.75)
 			svc.metadataService = metadata.NewService("", "", tt.transport)
 			check := func() {
 				resp, err := svc.CheckSeasonPackWebhook(t.Context(), &SeasonPackCheckRequest{TorrentName: fix.packName, TorrentData: fix.torrentData, InstanceIDs: []int{inst.ID}})

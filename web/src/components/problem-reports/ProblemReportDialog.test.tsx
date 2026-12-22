@@ -10,7 +10,7 @@ import type { AnchorHTMLAttributes, ReactNode } from "react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { _resetProblemReportDraftForTests } from "@/components/problem-reports/draft"
-import { closeProblemReport, showProblemReportView } from "@/components/problem-reports/open"
+import { closeProblemReport, openSentProblemReports, showProblemReportView } from "@/components/problem-reports/open"
 import { ProblemReportButton, ProblemReportDialogRoot, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
 import { reportKey, subjectReport } from "@/components/problem-reports/subject"
 import { SENDER_KEY, senderKey } from "@/components/problem-reports/sender"
@@ -19,9 +19,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { api } from "@/lib/api"
-import { _resetClientSettingsForTests, parseJsonNumber, readClientSetting, writeClientSetting } from "@/lib/client-settings"
+import { captureBrowserErrors } from "@/lib/browser-errors"
+import { _resetClientSettingsForTests, markClientSettingsUnavailable, parseJsonNumber, readClientSetting, writeClientSetting } from "@/lib/client-settings"
 import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
+import { stubPhone } from "@/test/stubPhone"
 import type {
   ApplicationInfo,
   ListedProblemReport,
@@ -145,6 +147,7 @@ function serveSend(answers: Response[] = []) {
 }
 
 function mount() {
+  markClientSettingsUnavailable()
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
   render(
     <QueryClientProvider client={queryClient}>
@@ -167,13 +170,9 @@ async function openDialog() {
   fireEvent.click(await screen.findByRole("button", { name: "Report a problem" }))
   await screen.findByRole("button", { name: "Details" })
   return {
-    textField: screen.getByRole("textbox", { name: "Your report" }) as HTMLTextAreaElement,
+    textField: screen.getByRole("textbox", { name: "What happened?" }) as HTMLTextAreaElement,
     sendButton: () => screen.getByRole("button", { name: /^Send/ }) as HTMLButtonElement,
   }
-}
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
 function pickLogScope(name: string) {
@@ -231,6 +230,45 @@ describe("Problem report entry point", () => {
 })
 
 describe("ProblemReportDialog", () => {
+  it("offers a snapshot of recent browser errors separately from server logs and retries only the same selection", async () => {
+    serve()
+    const refused = () => HttpResponse.json({ error: "brrbin_unavailable" }, { status: 503 })
+    const { reports } = serveSend([refused(), refused()])
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const stop = captureBrowserErrors()
+    try {
+      mount()
+      console.warn("Table update failed")
+      const { textField, sendButton } = await openDialog()
+      console.warn("After the dialog opened")
+      const include = screen.getByRole("checkbox", { name: "Recent browser warnings and errors" })
+      expect(include.getAttribute("aria-checked")).toBe("false")
+      fireEvent.click(screen.getByRole("button", { name: "View", description: "Recent browser warnings and errors" }))
+      expect(screen.getByText(/Table update failed/)).not.toBeNull()
+      expect(screen.queryByText(/After the dialog opened/)).toBeNull()
+      pickLogScope("Leave out")
+      fireEvent.change(textField, { target: { value: "The list froze" } })
+      fireEvent.click(sendButton())
+
+      await waitFor(() => expect(reports).toHaveLength(1))
+      expect(reports[0].browser).not.toHaveProperty("recentErrors")
+      await waitFor(() => expect(sendButton().disabled).toBe(false))
+      fireEvent.click(include)
+      fireEvent.click(sendButton())
+      await waitFor(() => expect(reports).toHaveLength(2))
+      await waitFor(() => expect(sendButton().disabled).toBe(false))
+      expect(localStorage.getItem("qui-problem-report-draft")).not.toContain("Table update failed")
+      fireEvent.click(sendButton())
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+      expect(reports[1].logs).toEqual({ scope: "none", lines: [] })
+      expect(reports[1].browser.recentErrors).toMatchObject([{ source: "console.warn", message: "Table update failed" }])
+      expect(reports[1].submissionId).not.toBe(reports[0].submissionId)
+      expect(reports[2]).toEqual(reports[1])
+    } finally {
+      stop()
+    }
+  })
+
   it("keeps Send off until the text holds a character that is not a space, and while a Send runs", async () => {
     serve()
     server.use(http.post("*/api/problem-reports", () => new Promise<Response>(() => {})))
@@ -258,9 +296,11 @@ describe("ProblemReportDialog", () => {
     mount()
 
     await openDialog()
-    fireEvent.click(screen.getByRole("button", { name: "Details" }))
+    expect(screen.getByRole("checkbox", { name: "Recording stopped" }).getAttribute("aria-checked")).toBe("true")
+    expect(screen.getByText(/08:30/)).not.toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "View", description: "Recording stopped" }))
 
-    expect(screen.getByText(/Recording stopped · .+ · database is locked/)).not.toBeNull()
+    expect(screen.getByText("database is locked")).not.toBeNull()
   })
 
   it("posts the report as multipart, with the facts, the browser facts and the failed requests, and closes on success", async () => {
@@ -279,7 +319,7 @@ describe("ProblemReportDialog", () => {
 
     const { textField, sendButton } = await openDialog()
     fireEvent.click(screen.getByRole("button", { name: "Details" }))
-    expect(screen.getByText(new RegExp(`Browser: ${escapeRegExp(navigator.userAgent)}`))).not.toBeNull()
+    expect(screen.getByText(navigator.userAgent)).not.toBeNull()
     fireEvent.change(textField, { target: { value: "Torrents vanish" } })
     fireEvent.click(sendButton())
 
@@ -303,6 +343,99 @@ describe("ProblemReportDialog", () => {
       devicePixelRatio: window.devicePixelRatio,
     })
     expect(report.failedRequests).toContainEqual(expect.objectContaining({ method: "GET", path: "/api/instances/9/torrents", status: 502, error: "instance offline" }))
+  })
+
+  it("shows a request in incognito only on inspection and sends it only after opt-in", async () => {
+    localStorage.setItem("qui-incognito-mode", "true")
+    serve({ ...baseFacts, logs: { warnings: [], all: [] } })
+    server.use(http.get("*/api/instances/42/torrents", () => HttpResponse.json({ error: "instance unreachable" }, { status: 504 })))
+    await expect(api.request("/instances/42/torrents")).rejects.toThrow()
+    const { reports } = serveSend()
+    mount()
+
+    const { textField, sendButton } = await openDialog()
+    expect(screen.getByText("0 of 1 selected")).not.toBeNull()
+    expect(screen.queryByRole("checkbox", { name: "Server logs" })).toBeNull()
+    expect(screen.queryByText(/instance unreachable/)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "View", description: "Failed requests" }))
+    expect(screen.getByText(/instance unreachable/)).not.toBeNull()
+    expect(screen.getByText("0 of 1 selected")).not.toBeNull()
+    fireEvent.click(screen.getByRole("checkbox", { name: "Failed requests" }))
+    fireEvent.change(textField, { target: { value: "Instance timed out" } })
+    fireEvent.click(sendButton())
+    await waitFor(() => expect(reports).toHaveLength(1))
+    expect(reports[0].failedRequests).toContainEqual(expect.objectContaining({ error: "instance unreachable" }))
+    expect(reports[0].logs).toEqual({ scope: "none", lines: [] })
+  })
+
+  it("keeps an incognito default out of the saved log preference after a refusal", async () => {
+    localStorage.setItem("qui-incognito-mode", "true")
+    serve()
+    const { reports } = serveSend([HttpResponse.json({ error: "unavailable" }, { status: 502 })])
+    mount()
+
+    const { textField, sendButton } = await openDialog()
+    fireEvent.change(textField, { target: { value: "The list stays empty" } })
+    fireEvent.click(sendButton())
+    await screen.findByRole("alert")
+    expect(reports[0].logs).toEqual({ scope: "none", lines: [] })
+    act(() => closeProblemReport())
+    localStorage.setItem("qui-incognito-mode", "false")
+    await openDialog()
+    expect(screen.getByRole("combobox").textContent).toBe("Everything recent")
+    fireEvent.click(sendButton())
+    await waitFor(() => expect(reports).toHaveLength(2))
+    expect(reports[1].logs.lines).toEqual(baseFacts.logs.all)
+    expect(reports[1].submissionId).not.toBe(reports[0].submissionId)
+  })
+
+  it("counts only available options and lets the sender inspect an excluded request without adding it back", async () => {
+    serve({ ...baseFacts, notices: [{ kind: "low_disk", severity: "warning", cause: "5% free", openedAt: "2026-11-19T07:00:00Z" }] })
+    server.use(http.get("*/api/instances/8/torrents", () => HttpResponse.json({ error: "request timed out" }, { status: 504 })))
+    await expect(api.request("/instances/8/torrents")).rejects.toThrow()
+    const { reports } = serveSend()
+    mount()
+
+    const { textField, sendButton } = await openDialog()
+    expect(screen.getByText("3 of 3 selected")).not.toBeNull()
+    const requests = screen.getByRole("checkbox", { name: "Failed requests" })
+    fireEvent.click(requests)
+    fireEvent.click(screen.getByRole("button", { name: "View", description: "Failed requests" }))
+    expect(screen.getByText(/request timed out/)).not.toBeNull()
+    expect(requests.getAttribute("aria-checked")).toBe("false")
+    expect(screen.getByText("2 of 3 selected")).not.toBeNull()
+    expect(screen.getByText(/Logs may contain/)).not.toBeNull()
+
+    fireEvent.change(textField, { target: { value: "The list stays empty" } })
+    pickLogScope("Warnings and errors")
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }))
+    expect(screen.getByRole("dialog", { name: "Report preview" }).textContent).toContain("The list stays empty")
+    expect(screen.getByText(/Logs may contain/)).not.toBeNull()
+    expect(screen.queryByText(/request timed out|DBG sync/)).toBeNull()
+    expect(screen.getByText("WRN disk almost full")).not.toBeNull()
+    expect(screen.getByText("5% free")).not.toBeNull()
+    expect(reports).toHaveLength(0)
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Back to report" }))
+    fireEvent.click(screen.getByRole("button", { name: "Back to report" }))
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Preview" }))
+    expect(screen.getByRole("combobox").textContent).toBe("Warnings and errors")
+    expect(screen.getByText("2 of 3 selected")).not.toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }))
+    fireEvent.click(sendButton())
+    await waitFor(() => expect(reports).toHaveLength(1))
+    expect(reports[0].failedRequests).toEqual([])
+    expect(reports[0].notices).toHaveLength(1)
+    expect(reports[0].logs.lines).toEqual(baseFacts.logs.warnings)
+  })
+
+  it("includes the dates when server logs cover more than one day", async () => {
+    localStorage.setItem("qui-datetime-preferences", JSON.stringify({ timezone: "UTC" }))
+    const all = ["2026-11-12T09:15:00Z", "2026-11-19T09:15:00Z"].map(time => JSON.stringify({ time }))
+    serve({ ...baseFacts, logs: { all, warnings: [] } })
+    mount()
+
+    await openDialog()
+    expect(screen.getByText(/2 lines/).textContent).toContain("2026-11-12 09:15 – 2026-11-19 09:15")
   })
 
   it.each([
@@ -332,6 +465,7 @@ describe("ProblemReportDialog", () => {
 
     await openDialog()
 
+    fireEvent.click(screen.getByRole("button", { name: "View", description: "Server logs" }))
     expect(screen.queryByText(/does not record debug lines/) !== null).toBe(missing)
   })
 
@@ -352,7 +486,7 @@ describe("ProblemReportDialog", () => {
     await waitFor(() => expect(reports).toHaveLength(1))
   })
 
-  it("from 1024 px, shows what gets sent in a second column with no click", async () => {
+  it("from 1024 px, shows summaries in the second column and expands details independently", async () => {
     const matchMedia = window.matchMedia
     window.matchMedia = ((query: string) => ({
       matches: query === "(min-width: 1024px)",
@@ -366,9 +500,14 @@ describe("ProblemReportDialog", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Report a problem" }))
 
       const column = await screen.findByRole("complementary", { name: "What gets sent" })
-      await waitFor(() => expect(column.textContent).toContain("WRN disk almost full"))
+      await within(column).findByText("3 lines")
+      expect(column.textContent).toContain("qui v1.2.3")
+      expect(column.textContent).not.toContain("WRN disk almost full")
+      fireEvent.click(within(column).getByRole("button", { name: "Details", description: "System & browser" }))
       expect(column.textContent).toContain("v5.1.0")
-      expect(screen.queryByRole("button", { name: "Details" })).toBeNull()
+      fireEvent.click(within(column).getByRole("button", { name: "View", description: "Server logs" }))
+      expect(column.textContent).toContain("WRN disk almost full")
+      expect(column.textContent).toContain("v5.1.0")
     } finally {
       window.matchMedia = matchMedia
     }
@@ -465,6 +604,27 @@ describe("ProblemReportDialog", () => {
 
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Could not send the report: Problem reports are off in the qui config."))
     expect(reports).toHaveLength(2)
+    expect(reports[1].submissionId).toBe(reports[0].submissionId)
+  })
+
+  it("keeps the submission id when the log buffer fills before a retry", async () => {
+    serve({ ...baseFacts, logs: { all: [], warnings: [] } })
+    const { reports } = serveSend([HttpResponse.json({ error: "unavailable" }, { status: 502 })])
+    mount()
+
+    const { textField, sendButton } = await openDialog()
+    fireEvent.change(textField, { target: { value: "Torrents vanish" } })
+    fireEvent.click(sendButton())
+    await screen.findByRole("alert")
+    expect(reports[0].logs).toEqual({ scope: "none", lines: [] })
+    act(() => closeProblemReport())
+    serve()
+    await openDialog()
+    await screen.findByRole("checkbox", { name: "Server logs" })
+    fireEvent.click(sendButton())
+
+    await waitFor(() => expect(reports).toHaveLength(2))
+    expect(reports[1].logs).toEqual({ scope: "all", lines: baseFacts.logs.all })
     expect(reports[1].submissionId).toBe(reports[0].submissionId)
   })
 
@@ -571,7 +731,7 @@ describe("Draft", () => {
     localStorage.setItem("qui-problem-report-draft", JSON.stringify({
       text: "Torrents vanish",
       logScope: "none",
-      attempt: { submissionId, text: "Torrents vanish", logScope: "none", reportKey: reportKey(subjectReport({ startedFrom: "menu" }, true, baseFacts)) + senderKey({ anonymous: true }) },
+      attempt: { submissionId, text: "Torrents vanish", logScope: "none", reportKey: reportKey(subjectReport({ startedFrom: "menu" }, () => true, baseFacts)) + senderKey({ anonymous: true }) },
     }))
     serve()
     const { reports } = serveSend()
@@ -609,7 +769,7 @@ describe("Draft", () => {
     await waitFor(() => expect(screen.queryByText("Torrents vanish")).toBeNull())
     expect(screen.getByText("Uploads stall")).not.toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "Back to report" }))
-    expect((screen.getByRole("textbox", { name: "Your report" }) as HTMLTextAreaElement).value).toBe("")
+    expect((screen.getByRole("textbox", { name: "What happened?" }) as HTMLTextAreaElement).value).toBe("")
     expect(screen.queryByRole("alert")).toBeNull()
   })
 
@@ -1332,7 +1492,7 @@ describe("Sent reports", () => {
     await screen.findByRole("list")
     fireEvent.click(screen.getByRole("button", { name: "Back to report" }))
 
-    const report = screen.getByRole("textbox", { name: "Your report" })
+    const report = screen.getByRole("textbox", { name: "What happened?" })
     expect((report as HTMLTextAreaElement).value).toBe("Torrents vanish")
     expect(document.activeElement).toBe(report)
   })
@@ -1514,5 +1674,40 @@ describe("Sent reports", () => {
     expect(first.disabled).toBe(true)
     release()
     await waitFor(() => expect(screen.queryByText("Uploads stall") ?? screen.queryByText("Torrents vanish")).toBeNull())
+  })
+
+  it.each([
+    ["upright", "sheet-content", false],
+    ["tablet", "dialog-content", false],
+    ["desktop", "dialog-content", true],
+  ] as const)("on a %s screen, renders Problem Report as %s and focuses the textarea on open: %s", async (screenKind, expectedSlot, focusesTextarea) => {
+    stubPhone(screenKind)
+    serve()
+    mount()
+
+    const { textField } = await openDialog()
+
+    const panel = screen.getByRole("dialog", { name: "Report a problem" })
+    expect(panel.getAttribute("data-slot")).toBe(expectedSlot)
+    expect(panel.hasAttribute("data-vaul-drawer")).toBe(false)
+    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true))
+    expect(document.activeElement === textField).toBe(focusesTextarea)
+  })
+
+  it.each([
+    ["upright", "drawer"],
+    ["tablet", "dialog"],
+  ] as const)("on a %s screen, renders read-only Sent reports as a %s when problem reports are off", async (screenKind, expected) => {
+    stubPhone(screenKind)
+    serve(baseFacts, { experimentalFeatures: ["problemReports"], problemReports: false })
+    serveSentReports([listed({ id: "r1", title: "Uploads stall" })])
+    mount()
+
+    act(() => openSentProblemReports())
+
+    const panel = await screen.findByRole("dialog", { name: "Sent reports" })
+    expect(panel.hasAttribute("data-vaul-drawer")).toBe(expected === "drawer")
+    if (expected === "dialog") expect(panel.getAttribute("data-slot")).toBe("dialog-content")
+    expect(screen.getByRole("button", { name: "Close" })).not.toBeNull()
   })
 })

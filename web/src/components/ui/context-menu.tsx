@@ -7,12 +7,12 @@ import * as ContextMenuPrimitive from "@radix-ui/react-context-menu"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 import * as React from "react"
 
+import { usePanelOpen } from "@/hooks/useCloseOnBack"
 import { cn } from "@/lib/utils"
 
-function ContextMenu({
-  ...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
-  return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />
+function ContextMenu(props: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
+  const panel = usePanelOpen(props)
+  return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} {...panel} />
 }
 
 function ContextMenuTrigger({

@@ -72,6 +72,7 @@ automations.enabled
 automations.free_space_source
 automations.id
 automations.instance_id
+automations.instance_selection
 automations.interval_seconds
 automations.name
 automations.notify
@@ -466,6 +467,7 @@ instances.has_local_filesystem_access
 instances.id
 instances.is_active
 instances.name_id
+instances.selection_key
 instances.sort_order
 instances.ssh_hardlink
 instances.ssh_host_key_encrypted
@@ -577,7 +579,10 @@ run_results.detail
 run_results.indexer_name
 run_results.instance_id
 run_results.instance_name
+run_results.missing_bytes
 run_results.reason
+run_results.recheck
+run_results.recovery_estimate
 run_results.release_title
 run_results.result_class
 run_results.run_id
@@ -585,6 +590,17 @@ run_results.run_kind
 run_results.seq
 run_results.torrent_hash
 run_results.torrent_name
+scheduled_deletes.added_on
+scheduled_deletes.block_cross_seeds
+scheduled_deletes.block_owed
+scheduled_deletes.created_at
+scheduled_deletes.delete_files
+scheduled_deletes.instance_id
+scheduled_deletes.owed_torrent_name
+scheduled_deletes.owed_tracker
+scheduled_deletes.ratio
+scheduled_deletes.seeding_time_seconds
+scheduled_deletes.torrent_hash
 season_pack_runs.added_instance_id
 season_pack_runs.coverage
 season_pack_runs.created_at
@@ -884,3 +900,9 @@ whats_new_prompt.id
 whats_new_prompt.last_version
 whats_new_prompt.prompt_version
 whats_new_prompt.updated_at
+transfer_left_cross_seeds.source_instance_id
+transfer_left_cross_seeds.hash
+transfer_left_cross_seeds.target_instance_id
+transfer_left_cross_seeds.moved_hash
+transfer_left_cross_seeds.separate_copy
+transfer_left_cross_seeds.created_at

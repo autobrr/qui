@@ -59,15 +59,15 @@ func TestSourceGateCheck(t *testing.T) {
 	for _, row := range states {
 		off, on := sourceGate{}, sourceGate{recoverErrored: true}
 		torrent := &qbt.Torrent{State: row.state, Progress: 1, Category: "tv"}
-		assert.Equal(t, row.recoveryOff, off.check(torrent, sourceFilter{}), "%s, recovery off, empty filter", row.state)
-		assert.Equal(t, row.recoveryOn, on.check(torrent, sourceFilter{}), "%s, recovery on, empty filter", row.state)
-		assert.Equal(t, row.recoveryOff, off.check(torrent, keeper), "%s, recovery off, set filter", row.state)
+		assert.Equal(t, row.recoveryOff, off.check(1, torrent, sourceFilter{}), "%s, recovery off, empty filter", row.state)
+		assert.Equal(t, row.recoveryOn, on.check(1, torrent, sourceFilter{}), "%s, recovery on, empty filter", row.state)
+		assert.Equal(t, row.recoveryOff, off.check(1, torrent, keeper), "%s, recovery off, set filter", row.state)
 
-		assert.Equal(t, sourceOutsideFilter, off.check(torrent, sourceFilter{excludeCategories: []string{"tv"}}), "%s, outside filter", row.state)
+		assert.Equal(t, sourceOutsideFilter, off.check(1, torrent, sourceFilter{excludeCategories: []string{"tv"}}), "%s, outside filter", row.state)
 
 		torrent.Progress = 0.99
-		assert.Equal(t, row.partialOff, off.check(torrent, sourceFilter{}), "%s, recovery off, incomplete", row.state)
-		assert.Equal(t, row.partialOn, on.check(torrent, sourceFilter{}), "%s, recovery on, incomplete", row.state)
+		assert.Equal(t, row.partialOff, off.check(1, torrent, sourceFilter{}), "%s, recovery off, incomplete", row.state)
+		assert.Equal(t, row.partialOn, on.check(1, torrent, sourceFilter{}), "%s, recovery on, incomplete", row.state)
 	}
 
 	filters := []struct {
@@ -93,7 +93,7 @@ func TestSourceGateCheck(t *testing.T) {
 	}
 	for _, row := range filters {
 		row.torrent.Progress = 1
-		assert.Equal(t, row.want, sourceGate{}.check(&row.torrent, row.filter), row.name)
+		assert.Equal(t, row.want, sourceGate{}.check(1, &row.torrent, row.filter), row.name)
 	}
 }
 
@@ -156,8 +156,8 @@ func TestSearchRunLoop_SkipsSourceThatCannotGiveFilesAtItsTurn(t *testing.T) {
 			base := &hashFilteringSyncManager{}
 			base.torrents = []qbt.Torrent{tt.atQueue, duplicate}
 			base.filesByHash = map[string]qbt.TorrentFiles{picked.Hash: files, duplicate.Hash: files}
-			svc, state := newSearchRunLoopFixture(t, "crossseed-source-gate-turn", base)
-			svc.syncManager = &turnStateSyncManager{base, map[string]qbt.Torrent{picked.Hash: tt.atTurn}}
+			sync := &turnStateSyncManager{base, map[string]qbt.Torrent{picked.Hash: tt.atTurn}}
+			svc, state := newSearchRunLoopFixture(t, "crossseed-source-gate-turn", sync)
 
 			runSearchLoopToCompletion(t, svc, state)
 			svc.finalizeSearchRun(state, false)
@@ -293,8 +293,8 @@ func TestSearchRunLoop_SourceThatSettledBeforeItsTurnGetsItsSearch(t *testing.T)
 	base := &hashFilteringSyncManager{}
 	base.torrents = []qbt.Torrent{checking}
 	base.filesByHash = map[string]qbt.TorrentFiles{checking.Hash: {{Name: name + "/01 - Track.flac", Size: 1_000}}}
-	svc, state := newSearchRunLoopFixture(t, "crossseed-source-gate-settled", base)
-	svc.syncManager = &turnStateSyncManager{base, map[string]qbt.Torrent{checking.Hash: settled}}
+	sync := &turnStateSyncManager{base, map[string]qbt.Torrent{checking.Hash: settled}}
+	svc, state := newSearchRunLoopFixture(t, "crossseed-source-gate-settled", sync)
 	var lookups atomic.Int32
 	findGazelleMatch = func(context.Context, *gazellemusic.Client, []byte, map[string]int64, int64, gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 		lookups.Add(1)
@@ -385,7 +385,6 @@ func TestExecuteCompletionSearch_StopsForErroredSource(t *testing.T) {
 		}}),
 		Sync: newFakeSyncManager(instance, []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{torrent.Hash: {{Name: torrent.Name + ".mkv", Size: 1_000}}}),
 	})
-	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	err := svc.executeCompletionSearch(jackett.WithSearchPriority(t.Context(), jackett.RateLimitPriorityCompletion), instance.ID, &torrent, models.DefaultCrossSeedAutomationSettings(), &models.InstanceCrossSeedCompletionSettings{
 		InstanceID: instance.ID, Enabled: true, IndexerIDs: []int{indexerID},

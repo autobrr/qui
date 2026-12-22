@@ -199,6 +199,7 @@
           "indexers",
           "instances",
           "integrations",
+          "keyboard-shortcuts",
           "logs",
           "mcp",
           "notifications",
@@ -560,16 +561,31 @@
         "Tap a theme under \"Theme\". The page takes the theme and the dialog closes. A theme with \"Needs a license\" cannot be tapped. \"Choose menu themes\" and \"Unlock themes\" open /settings?tab=themes."
       ]
     },
-    "web/src/components/problem-reports/ProblemReportDialog.tsx#ProblemReportDialogRoot": {
+    "web/src/components/problem-reports/ProblemReportDialog.tsx#ProblemReportComposerDialog": {
       "routes": [
-        "/_authenticated",
         "__root__"
       ],
       "steps": [
         "Start qui with problemReports in experimentalFeatures, for example QUI__EXPERIMENTAL_FEATURES=problemReports.",
         "Click the Report a problem icon in the sidebar footer. With the sidebar collapsed, pick Report a problem in the More actions menu at its foot. On a phone, pick it in the Settings menu of the bottom bar. Or press Ctrl+K and pick Report a problem.",
-        "Type what went wrong in \"Your report\" and press Send. The dialog closes and a toast says \"Report sent\".",
+        "On a page that failed, click \"Report a problem…\" to report the browser error.",
+        "For a failed action, click \"Report this\" in Recent messages to include the error and its details.",
+        "Type what went wrong in \"What happened?\".",
+        "Under \"What gets sent\", click the arrow beside a section to inspect it without changing its checkbox.",
+        "Check the sections to include, such as \"Recent browser warnings and errors\", or clear \"Failed requests\" to leave them out.",
+        "Under \"Server logs\", choose \"Everything recent\", \"Warnings and errors\" or \"Leave out\".",
+        "Click Preview to review the selected details.",
+        "Click \"Back to report\" to edit the report.",
+        "Press Send. The dialog closes and a toast says \"Report sent\".",
         "Open the dialog again and click Sent reports. Each report shows its status, such as Received or Became issue #N."
+      ]
+    },
+    "web/src/components/problem-reports/ProblemReportDialog.tsx#SentReportsOnlyDialog": {
+      "routes": [
+        "__root__"
+      ],
+      "steps": [
+        "Turn Problem reports off in Settings after sending a report, then click \"Sent reports\" in Settings. The dialog opens showing previously sent reports without a compose form."
       ]
     },
     "web/src/components/rss/FeedAddDialogs.tsx#AddFeedDialog": {
@@ -662,7 +678,7 @@
         "After a search, a filter button above the results, such as \"Source\" or \"Group\", opens the same sheet with the values of that column. Tick a value and tap \"Done\": the results show only the matching rows, and the button shows the number of ticked values."
       ]
     },
-    "web/src/components/settings/ApiKeysManager.tsx#ApiKeysManager": {
+    "web/src/components/settings/ApiKeysManager.tsx#ApiKeyDialog": {
       "routes": [
         "/_authenticated/settings"
       ],
@@ -682,12 +698,6 @@
         "/_authenticated",
         "/_authenticated/settings",
         "__root__"
-      ],
-      "steps": []
-    },
-    "web/src/components/settings/RestartButton.tsx#RestartButton": {
-      "routes": [
-        "/_authenticated/settings"
       ],
       "steps": []
     },
@@ -974,7 +984,7 @@
       ],
       "steps": []
     },
-    "web/src/components/ui/SystemNotice.tsx#SystemNoticeDialog": {
+    "web/src/components/ui/SystemNotice.tsx#SystemNoticeDialogPanel": {
       "routes": [
         "/_authenticated",
         "__root__"

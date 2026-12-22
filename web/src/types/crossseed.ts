@@ -247,7 +247,19 @@ export interface CrossSeedBlocklistEntry {
   createdAt: string
 }
 
+export type CrossSeedRecheck = "checking" | "seeding" | "resumed" | "incomplete" | "over_budget" | "mismatch" | "auto_resume_disabled" | "unavailable"
+
 export interface CrossSeedRunResult {
+  recheck?: CrossSeedRecheck
+  missingBytes?: number
+  recovery?: {
+    keptFiles: number
+    keptBytes: number
+    copyFiles: number
+    copyBytes: number
+    pendingBytes: number
+    sharedPiece?: boolean
+  }
   seq: number
   class: CrossSeedResultClass
   reason: string
@@ -281,10 +293,13 @@ export interface CrossSeedRunResultsPage {
 
 export type CrossSeedRunFilter = "all" | "added" | "failed"
 
-export interface CrossSeedRunListItem extends CrossSeedRun {
+export interface CrossSeedRunCounts {
+  recheckCounts?: Partial<Record<CrossSeedRecheck, number>>
   counts: CrossSeedResultClassCounts
   reasonCounts: CrossSeedResultReasonCounts
 }
+
+export type CrossSeedRunListItem = CrossSeedRun & CrossSeedRunCounts
 
 export interface RunList<Run> {
   runs: Run[]
@@ -542,10 +557,7 @@ export interface CrossSeedSearchRun {
   createdAt: string
 }
 
-export interface LibraryRunListItem extends CrossSeedSearchRun {
-  counts: CrossSeedResultClassCounts
-  reasonCounts: CrossSeedResultReasonCounts
-}
+export type LibraryRunListItem = CrossSeedSearchRun & CrossSeedRunCounts
 
 export type LibraryRunList = RunList<LibraryRunListItem>
 
@@ -584,8 +596,8 @@ export interface SeasonPackRun {
 }
 
 export interface CrossSeedRouteRow {
-  baseDir: string
-  mappedPath: string
+  baseDir: SavePath
+  mappedPath: SavePath
 }
 
 export interface CrossSeedRoute {
@@ -596,12 +608,12 @@ export interface CrossSeedRoute {
 
 export interface CrossSeedRouteStatus extends CrossSeedRoute {
   rows: (CrossSeedRouteRow & { routedTorrents: number | null })[]
-  brokenRule?: string
+  brokenRule?: FailureReason
 }
 
 export type CrossSeedRouteTestRowResult = "sees" | "seesFolderNotMarker" | "cannotSeeFolder" | "cannotWrite"
 
 export interface CrossSeedRouteTestResult {
-  crossSeedUnavailable?: string
-  rows: { baseDir: string; listedPath: string; result: CrossSeedRouteTestRowResult; error?: string }[]
+  crossSeedUnavailable?: FailureReason
+  rows: { baseDir: SavePath; listedPath: SavePath; result: CrossSeedRouteTestRowResult; error?: FailureReason }[]
 }

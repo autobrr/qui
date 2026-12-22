@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -15,6 +16,32 @@ import (
 	"testing"
 	"time"
 )
+
+func TestMakeSearchQuery(t *testing.T) {
+	for filename, want := range map[string]string{
+		"Album/01 - Song (Live).flac": "01 Song Live",
+		"103-artist-song_title.flac":  "103 artist song title",
+		"06. L'été [Björk] {東京}.flac": "06 L été Björk 東京",
+		"[Cover].jpg":                 "",
+		"---__().flac":                "",
+	} {
+		if got := makeSearchQuery(filename); got != want {
+			t.Errorf("makeSearchQuery(%q) = %q, want %q", filename, got, want)
+		}
+	}
+}
+
+func FuzzMakeSearchQuery(f *testing.F) {
+	f.Add("06 - Nightfall (feat. Søl & Léa).flac")
+	f.Add("CD1/[folder].png")
+	words := regexp.MustCompile(`^[\p{L}\p{Nd}]+( [\p{L}\p{Nd}]+)*$`)
+	f.Fuzz(func(t *testing.T, filename string) {
+		query := makeSearchQuery(filename)
+		if query != "" && (!words.MatchString(query) || makeSearchQuery(query) != query) {
+			t.Fatalf("invalid search query %q for %q", query, filename)
+		}
+	})
+}
 
 func TestFindMatchBroadFilenameFallback(t *testing.T) {
 	for _, tt := range []struct {
@@ -24,6 +51,7 @@ func TestFindMatchBroadFilenameFallback(t *testing.T) {
 		wantMatch  bool
 		wantBrowse int32
 	}{
+		{"empty results try another filename", 0, false, true, 2},
 		{"20 unrelated results stop", 20, false, false, 1},
 		{"21 unrelated results try another filename", 21, false, true, 2},
 		{"21 results with an exact total stop", 21, true, true, 1},
@@ -40,7 +68,7 @@ func TestFindMatchBroadFilenameFallback(t *testing.T) {
 					}
 					if tt.firstExact {
 						groups[len(groups)-1] = `{"groupId":999,"groupName":"Synthetic Album","torrents":[{"torrentId":7,"size":300}]}`
-					} else if r.URL.Query().Get("filelist") == "02 - Brief" {
+					} else if r.URL.Query().Get("filelist") == "02 Brief Live" {
 						groups = []string{`{"groupId":999,"groupName":"Synthetic Album","torrents":[{"torrentId":7,"size":300}]}`}
 					}
 					_, _ = fmt.Fprintf(w, `{"status":"success","response":{"results":[%s]}}`, strings.Join(groups, ","))
@@ -50,7 +78,7 @@ func TestFindMatchBroadFilenameFallback(t *testing.T) {
 			}))
 			t.Cleanup(server.Close)
 			client := fakeSiteClient(t, "orpheus.network", server.URL)
-			match, err := FindMatch(t.Context(), client, nil, map[string]int64{"Album/01 - A distinctive longer song.flac": 100, "Album/02 - Brief.flac": 200}, 300, FindOptions{})
+			match, err := FindMatch(t.Context(), client, nil, map[string]int64{"Album/01 - A distinctive longer song.flac": 100, "Album/02 - Brief (Live).flac": 200}, 300, FindOptions{})
 			if err != nil || (match != nil) != tt.wantMatch {
 				t.Fatalf("match=%+v err=%v, wantMatch=%v", match, err, tt.wantMatch)
 			}
@@ -176,6 +204,29 @@ func legacyFlagHashes(t *testing.T, torrent []byte) (current, old string) {
 	return hashes[0].Upper(), hashes[1].Upper()
 }
 
+func TestFindMatchEmptyTrackSearches(t *testing.T) {
+	files := make(map[string]int64)
+	for i := range 6 {
+		files[fmt.Sprintf("%02d - Track.flac", i+1)] = 100
+	}
+	upload := oldFlagUpload(t, files)
+	current, _ := legacyFlagHashes(t, upload)
+	client, requests := lookupSite(t, func(action, _ string) (int, string) {
+		if action == "torrent" {
+			return http.StatusOK, noHashMatch
+		}
+		return http.StatusOK, browseAnswer()
+	})
+	match, err := FindMatch(t.Context(), client, upload, nil, 600, FindOptions{})
+	if err != nil || match != nil {
+		t.Fatalf("match=%+v err=%v", match, err)
+	}
+	want := []string{"torrent " + current, "browse 01 Track", "browse 02 Track", "browse 03 Track", "browse 04 Track", "browse 05 Track"}
+	if !slices.Equal(requests(), want) {
+		t.Fatalf("requests = %q, want %q", requests(), want)
+	}
+}
+
 func TestFindMatchDecisiveMissSendsTwoRequests(t *testing.T) {
 	upload := oldFlagUpload(t, map[string]int64{"01 - Synthetic Track.flac": 123, "cover.jpg": 5})
 	current, _ := legacyFlagHashes(t, upload)
@@ -191,7 +242,7 @@ func TestFindMatchDecisiveMissSendsTwoRequests(t *testing.T) {
 	if match != nil || err != nil {
 		t.Fatalf("expected no match and no error, got %+v, %v", match, err)
 	}
-	if want := []string{"torrent " + current, "browse 01 - Synthetic Track"}; !slices.Equal(requests(), want) {
+	if want := []string{"torrent " + current, "browse 01 Synthetic Track"}; !slices.Equal(requests(), want) {
 		t.Fatalf("the site got %q, want %q", requests(), want)
 	}
 }
@@ -230,7 +281,7 @@ func TestFindMatchSearchesTheFileNamesOfTheTorrentAfterALocalRename(t *testing.T
 			return http.StatusOK, `{"status":"success","response":{"group":{"id":3,"name":"Album"},"torrent":{"id":7,"size":123}}}`
 		case action == "torrent":
 			return http.StatusOK, noHashMatch
-		case value == "01 - Synthetic Track":
+		case value == "01 Synthetic Track":
 			return http.StatusOK, browseAnswer(123)
 		}
 		return http.StatusOK, browseAnswer()
@@ -244,7 +295,7 @@ func TestFindMatchSearchesTheFileNamesOfTheTorrentAfterALocalRename(t *testing.T
 	if match == nil || match.TorrentID != 7 {
 		t.Fatalf("expected the old-flag upload, got %+v", match)
 	}
-	if want := []string{"torrent " + current, "browse 01 - Synthetic Track"}; !slices.Equal(requests(), want) {
+	if want := []string{"torrent " + current, "browse 01 Synthetic Track"}; !slices.Equal(requests(), want) {
 		t.Fatalf("the site got %q, want %q", requests(), want)
 	}
 }

@@ -829,6 +829,7 @@ func mapCrossSeedErrorStatus(err error) int {
 		errors.Is(err, crossseed.ErrTorrentNotComplete),
 		errors.Is(err, crossseed.ErrSourceNotSettled),
 		errors.Is(err, crossseed.ErrSourceErrored),
+		errors.Is(err, crossseed.ErrSourceScheduledDelete),
 		errors.Is(err, crossseed.ErrNoIndexersConfigured):
 		return http.StatusBadRequest
 	default:
@@ -1185,12 +1186,13 @@ func runResultsQuery(w http.ResponseWriter, r *http.Request) (int64, runhistory.
 		}
 	}
 	return runID, runhistory.Query{
-		Class:  class,
-		Reason: strings.TrimSpace(query.Get("reason")),
-		Search: query.Get("q"),
-		Limit:  limit,
-		Offset: offset,
-		UpTo:   int64(upTo),
+		Class:     class,
+		Reason:    strings.TrimSpace(query.Get("reason")),
+		Search:    query.Get("q"),
+		NamesOnly: middleware.HasNoAudience(r),
+		Limit:     limit,
+		Offset:    offset,
+		UpTo:      int64(upTo),
 	}, true
 }
 

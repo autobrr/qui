@@ -194,47 +194,140 @@ func unreachableCoveredRoots(ctx context.Context, scanRoots, walkRoots []string,
 	return errs, missing
 }
 
+type cachedLstat struct {
+	info *fsops.LstatInfo
+	err  error
+}
+
 func pruneNestedScanRoots(ctx context.Context, roots []string, backend fsops.Backend) []string {
+	if len(roots) == 0 {
+		return []string{}
+	}
+
 	d := backend.Paths()
+	sep := d.Separator()
 	cleaned := make([]string, len(roots))
+	rootSet := make(map[string]struct{}, len(roots))
+	rootEndsWithSep := false
 	for i, root := range roots {
-		cleaned[i] = d.Clean(root)
+		c := d.Clean(root)
+		cleaned[i] = c
+		rootSet[c] = struct{}{}
+		rootEndsWithSep = rootEndsWithSep || strings.HasSuffix(c, sep)
+	}
+
+	candidateChains, statPaths := collectPruneCandidateChains(d, sep, cleaned, rootSet, rootEndsWithSep)
+	if len(candidateChains) == 0 {
+		pruned := make([]string, len(roots))
+		copy(pruned, roots)
+		return pruned
+	}
+
+	infos, errs := fsops.LstatAll(ctx, backend, statPaths)
+	lstatCache := make(map[string]cachedLstat, len(statPaths))
+	for i, p := range statPaths {
+		lstatCache[p] = cachedLstat{info: infos[i], err: errs[i]}
 	}
 
 	pruned := make([]string, 0, len(roots))
 	for i, root := range roots {
-		if info, err := backend.Lstat(ctx, cleaned[i]); err == nil && info.IsSymlink {
-			pruned = append(pruned, root)
-			continue
-		}
-		covered := false
-		for j := range roots {
-			if isPathUnderNormalized(d, cleaned[i], cleaned[j]) && walkReaches(ctx, backend, cleaned[j], cleaned[i]) {
-				covered = true
-				break
-			}
-		}
-		if !covered {
+		chain, hasCandidate := candidateChains[i]
+		if !hasCandidate || !isCoveredByWalk(cleaned[i], chain, lstatCache) {
 			pruned = append(pruned, root)
 		}
 	}
 	return pruned
 }
 
-func walkReaches(ctx context.Context, backend fsops.Backend, cover, below string) bool {
-	d := backend.Paths()
-	for dir := d.Dir(below); ; dir = d.Dir(dir) {
-		info, err := backend.Lstat(ctx, dir)
-		if err != nil || !info.IsDir || info.IsSymlink {
+func collectPruneCandidateChains(
+	d fsops.PathDialect,
+	sep string,
+	cleaned []string,
+	rootSet map[string]struct{},
+	rootEndsWithSep bool,
+) (map[int][]string, []string) {
+	candidateChains := make(map[int][]string)
+	seenStat := make(map[string]struct{})
+	var statPaths []string
+	addStatPath := func(p string) {
+		if _, ok := seenStat[p]; !ok {
+			seenStat[p] = struct{}{}
+			statPaths = append(statPaths, p)
+		}
+	}
+
+	for i, c := range cleaned {
+		if !hasPotentialRootAncestor(c, sep, rootSet, rootEndsWithSep) {
+			continue
+		}
+		chain := ancestorChainToCover(d, sep, c, rootSet)
+		if len(chain) == 0 {
+			continue
+		}
+		candidateChains[i] = chain
+		addStatPath(c)
+		for _, dir := range chain {
+			addStatPath(dir)
+		}
+	}
+	return candidateChains, statPaths
+}
+
+func hasPotentialRootAncestor(child, sep string, rootSet map[string]struct{}, rootEndsWithSep bool) bool {
+	for i := 0; ; i += len(sep) {
+		next := strings.Index(child[i:], sep)
+		if next < 0 {
 			return false
 		}
-		if dir == cover || dir == cover+d.Separator() {
+		i += next
+		if _, ok := rootSet[child[:i]]; ok {
 			return true
 		}
+		if rootEndsWithSep && i+len(sep) < len(child) {
+			if _, ok := rootSet[child[:i+len(sep)]]; ok {
+				return true
+			}
+		}
+	}
+}
+
+func ancestorChainToCover(d fsops.PathDialect, sep, child string, rootSet map[string]struct{}) []string {
+	var chain []string
+	for dir := d.Dir(child); ; dir = d.Dir(dir) {
+		chain = append(chain, dir)
+		if isCoveringRootDir(d, sep, child, dir, rootSet) {
+			return chain
+		}
 		if d.Dir(dir) == dir {
+			return nil
+		}
+	}
+}
+
+func isCoveringRootDir(d fsops.PathDialect, sep, child, dir string, rootSet map[string]struct{}) bool {
+	if _, ok := rootSet[dir]; ok && isPathUnderNormalized(d, child, dir) {
+		return true
+	}
+	if strings.HasSuffix(dir, sep) {
+		trimmed := dir[:len(dir)-len(sep)]
+		if _, ok := rootSet[trimmed]; ok && isPathUnderNormalized(d, child, trimmed) {
+			return true
+		}
+	}
+	return false
+}
+
+func isCoveredByWalk(cleanedRoot string, chain []string, lstatCache map[string]cachedLstat) bool {
+	if res := lstatCache[cleanedRoot]; res.err == nil && res.info != nil && res.info.IsSymlink {
+		return false
+	}
+	for _, dir := range chain {
+		res := lstatCache[dir]
+		if res.err != nil || res.info == nil || !res.info.IsDir || res.info.IsSymlink {
 			return false
 		}
 	}
+	return true
 }
 
 func scanRootsFromTorrents(d fsops.PathDialect, torrents []*qbt.Torrent) []string {
@@ -854,6 +947,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 
 	progress.setStage(ScanStageChecking)
 	allOrphans = dropAliasOrphans(ctx, backend, instance, dedupeOrphans(d, allOrphans), keys)
+	filesFound := len(allOrphans)
 	if err := s.store.UpdateRunIdentityComplete(ctx, runID, !keys.incomplete); err != nil {
 		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to record file identity")
 	}
@@ -882,7 +976,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		allOrphans = dedupeOrphans(d, append(allOrphans, abandoned...))
 	}
 
-	previewSort := strings.TrimSpace(settings.PreviewSort)
+	previewSort := strings.TrimSpace(string(settings.PreviewSort))
 	if previewSort == "" {
 		previewSort = "size_desc"
 	}
@@ -1039,12 +1133,6 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		})
 	}
 
-	filesFound := 0
-	for i := range allOrphans {
-		if !allOrphans[i].IsAbandonedDir {
-			filesFound++
-		}
-	}
 	s.maybeAutoCleanup(ctx, instanceID, runID, settings, filesFound)
 }
 
@@ -1347,6 +1435,8 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		}
 	}
 
+	scanRootIndex := newScanRootMatcher(d, run.ScanPaths)
+
 	for i, f := range fileEntries {
 		if ctx.Err() != nil {
 			log.Warn().Msg("orphanscan: deletion canceled mid-progress")
@@ -1357,7 +1447,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			break
 		}
 
-		scanRoot := findScanRoot(d, f.FilePath, run.ScanPaths)
+		scanRoot := scanRootIndex.find(f.FilePath)
 		if scanRoot == "" {
 			s.updateFileStatus(ctx, f.ID, "failed", "no matching scan root")
 			failedDeletes++
@@ -1396,7 +1486,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 
 	var foldersDeleted int
 
-	normScanRoots := normalizePaths(d, fileMapResult.scanRoots)
+	normScanRoots := normalizePathSet(d, fileMapResult.scanRoots)
 	normCategoryPaths := normalizePaths(d, fileMapResult.categoryPaths)
 
 	if sshChanged {
@@ -1412,7 +1502,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			break
 		}
 
-		scanRoot := findScanRoot(d, dir.FilePath, run.ScanPaths)
+		scanRoot := scanRootIndex.find(dir.FilePath)
 		if scanRoot == "" {
 			s.updateFileStatus(ctx, dir.ID, "failed", "no matching scan root")
 			failedDeletes++
@@ -1423,7 +1513,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			continue
 		}
 		normDir := fsops.NormalizePath(d, dir.FilePath)
-		if slices.Contains(normScanRoots, normDir) {
+		if _, isRoot := normScanRoots[normDir]; isRoot {
 			s.updateFileStatus(ctx, dir.ID, "skipped", "directory is now a scan root")
 			continue
 		}
@@ -1811,15 +1901,14 @@ func dedupeCaseVariantRootAliases(ctx context.Context, roots []string, backend f
 		return roots, nil
 	}
 
-	type firstRoot struct {
+	type uniqueRoot struct {
 		root string
-		info *fsops.LstatInfo
+		norm string
 	}
 	d := backend.Paths()
-	kept = make([]string, 0, len(roots))
-	mergedInto = make(map[string]string)
-	seen := make(map[string]firstRoot, len(roots))
+	unique := make([]uniqueRoot, 0, len(roots))
 	exact := make(map[string]struct{}, len(roots))
+	normCounts := make(map[string]int, len(roots))
 	for _, root := range roots {
 		cleaned := d.Clean(root)
 		if _, ok := exact[cleaned]; ok {
@@ -1827,19 +1916,57 @@ func dedupeCaseVariantRootAliases(ctx context.Context, roots []string, backend f
 			continue
 		}
 		exact[cleaned] = struct{}{}
-
 		norm := fsops.NormalizePath(d, root)
-		info, _ := backend.Lstat(ctx, root)
+		unique = append(unique, uniqueRoot{root: root, norm: norm})
+		normCounts[norm]++
+	}
 
-		if prev, ok := seen[norm]; ok && prev.info != nil && info != nil && sameRootIdentity(prev.info, info, instance) {
-			log.Debug().Str("root", root).Msg("orphanscan: dropped scan root that is the same directory as an earlier root")
-			mergedInto[root] = prev.root
+	kept = make([]string, 0, len(unique))
+	mergedInto = make(map[string]string)
+
+	var statPaths []string
+	var statIdx map[int]int
+	for i, u := range unique {
+		if normCounts[u.norm] > 1 {
+			if statIdx == nil {
+				statIdx = make(map[int]int)
+			}
+			statIdx[i] = len(statPaths)
+			statPaths = append(statPaths, u.root)
+		}
+	}
+
+	if len(statPaths) == 0 {
+		for _, u := range unique {
+			kept = append(kept, u.root)
+		}
+		return kept, mergedInto
+	}
+
+	infos, _ := fsops.LstatAll(ctx, backend, statPaths)
+
+	type firstRoot struct {
+		root string
+		info *fsops.LstatInfo
+	}
+	seen := make(map[string]firstRoot)
+	for i, u := range unique {
+		pos, hasCollision := statIdx[i]
+		if !hasCollision {
+			kept = append(kept, u.root)
 			continue
 		}
 
-		kept = append(kept, root)
-		if _, ok := seen[norm]; !ok {
-			seen[norm] = firstRoot{root: root, info: info}
+		info := infos[pos]
+		if prev, ok := seen[u.norm]; ok && prev.info != nil && info != nil && sameRootIdentity(prev.info, info, instance) {
+			log.Debug().Str("root", u.root).Msg("orphanscan: dropped scan root that is the same directory as an earlier root")
+			mergedInto[u.root] = prev.root
+			continue
+		}
+
+		kept = append(kept, u.root)
+		if _, ok := seen[u.norm]; !ok {
+			seen[u.norm] = firstRoot{root: u.root, info: info}
 		}
 	}
 	return kept, mergedInto
@@ -2245,21 +2372,69 @@ func torrentHashes(torrents []*qbt.Torrent) []string {
 	return hashes
 }
 
-func findScanRoot(d fsops.PathDialect, path string, scanRoots []string) string {
-	nPath := fsops.NormalizePath(d, path)
+type scanRootEntry struct {
+	root  string
+	order int
+}
 
-	longest := ""
-	for _, root := range scanRoots {
+type scanRootMatcher struct {
+	d         fsops.PathDialect
+	exact     map[string]scanRootEntry
+	ancestors map[string]scanRootEntry
+}
+
+func newScanRootMatcher(d fsops.PathDialect, scanRoots []string) *scanRootMatcher {
+	m := &scanRootMatcher{
+		d:         d,
+		exact:     make(map[string]scanRootEntry, len(scanRoots)),
+		ancestors: make(map[string]scanRootEntry, len(scanRoots)),
+	}
+	for i, root := range scanRoots {
 		nRoot := fsops.NormalizePath(d, root)
-		if nPath != nRoot && isAbsoluteFilesystemRoot(d, nRoot) {
-			continue
+		entry := scanRootEntry{root: root, order: i}
+		if cur, ok := m.exact[nRoot]; !ok || len(root) > len(cur.root) {
+			m.exact[nRoot] = entry
 		}
-		if nPath != nRoot && !isPathUnderNormalized(d, nPath, nRoot) {
-			continue
-		}
-		if len(root) > len(longest) {
-			longest = root
+		if !isAbsoluteFilesystemRoot(d, nRoot) {
+			if cur, ok := m.ancestors[nRoot]; !ok || len(root) > len(cur.root) {
+				m.ancestors[nRoot] = entry
+			}
 		}
 	}
-	return longest
+	return m
+}
+
+func (m *scanRootMatcher) find(path string) string {
+	if m == nil || len(m.exact) == 0 {
+		return ""
+	}
+	nPath := fsops.NormalizePath(m.d, path)
+
+	best, hasBest := m.exact[nPath]
+	consider := func(cand scanRootEntry) {
+		if !hasBest || len(cand.root) > len(best.root) || (len(cand.root) == len(best.root) && cand.order < best.order) {
+			best = cand
+			hasBest = true
+		}
+	}
+
+	sep := m.d.Separator()
+	for i := 0; ; i += len(sep) {
+		next := strings.Index(nPath[i:], sep)
+		if next < 0 {
+			break
+		}
+		i += next
+		if cand, ok := m.ancestors[nPath[:i]]; ok {
+			consider(cand)
+		}
+	}
+	if !hasBest {
+		return ""
+	}
+	return best.root
+}
+
+func findScanRoot(d fsops.PathDialect, path string, scanRoots []string) string {
+	return newScanRootMatcher(d, scanRoots).find(path)
 }

@@ -7,7 +7,7 @@ import i18n from "i18next"
 import { toast } from "sonner"
 
 import { getApiBaseUrl } from "@/lib/base-url"
-import { getStored, readRaw, removeStored, SERVER_COPY_PREFIX, setStored, writeLocal } from "./local-store"
+import { getStored, readRaw, removeStored, SERVER_COPY_PREFIX, setStored, writeLocal, writeLocalTogether } from "./local-store"
 
 const FLUSH_DELAY_MS = 800
 
@@ -16,9 +16,29 @@ export function writeRaw(key: string, raw: string): void {
   if (writeLocal(key, raw)) enqueuePush(key, raw)
 }
 
+export function writeRawTogether(values: Readonly<Record<string, string>>): void {
+  const changed = Object.entries(values).filter(([key, raw]) => readRaw(key) !== raw)
+  if (changed.length === 0 || !writeLocalTogether(changed)) return
+  for (const [key, raw] of changed) queue(key, raw)
+  joinGroup(Object.keys(values).filter((key) => pending.has(key)))
+  persistPending()
+  scheduleFlush()
+}
+
 const pending = new Map<string, string>()
 const queuedGeneration = new Map<string, number>()
+const groupOf = new Map<string, Set<string>>()
 let generation = 0
+
+function joinGroup(keys: readonly string[]): void {
+  if (keys.length < 2) return
+  const members = new Set<string>()
+  for (const key of keys) {
+    members.add(key)
+    for (const member of groupOf.get(key) ?? []) members.add(member)
+  }
+  for (const member of members) groupOf.set(member, members)
+}
 
 export function queue(key: string, raw: string): void {
   pending.set(key, raw)
@@ -28,6 +48,25 @@ export function queue(key: string, raw: string): void {
 function unqueue(key: string): void {
   pending.delete(key)
   queuedGeneration.delete(key)
+  groupOf.get(key)?.delete(key)
+  groupOf.delete(key)
+}
+
+function pendingUnits(): [string, string][][] {
+  const units: [string, string][][] = []
+  const placed = new Set<string>()
+  for (const key of pending.keys()) {
+    if (placed.has(key)) continue
+    const unit: [string, string][] = []
+    for (const member of groupOf.get(key) ?? [key]) {
+      const raw = pending.get(member)
+      if (raw === undefined || placed.has(member)) continue
+      placed.add(member)
+      unit.push([member, raw])
+    }
+    units.push(unit)
+  }
+  return units
 }
 
 export function isPending(key: string): boolean {
@@ -66,11 +105,15 @@ export function isSyncSettled(): boolean {
 }
 
 const OUTBOX_KEY = "qui-client-settings-outbox"
+const OUTBOX_GROUPS_KEY = "qui-client-settings-outbox-groups"
 
 function persistPending(): void {
   try {
     if (pending.size === 0) removeStored(OUTBOX_KEY)
     else setStored(OUTBOX_KEY, JSON.stringify([...pending.keys()]))
+    const groups = pendingUnits().filter((unit) => unit.length > 1).map((unit) => unit.map(([key]) => key))
+    if (groups.length === 0) removeStored(OUTBOX_GROUPS_KEY)
+    else setStored(OUTBOX_GROUPS_KEY, JSON.stringify(groups))
   } catch {
     return
   }
@@ -83,6 +126,11 @@ function loadPersistedPending(): void {
     for (const key of JSON.parse(raw) as string[]) {
       const value = readRaw(key)
       if (value !== null) queue(key, value)
+    }
+    const groups: unknown = JSON.parse(getStored(OUTBOX_GROUPS_KEY) ?? "[]")
+    if (!Array.isArray(groups)) return
+    for (const group of groups) {
+      if (Array.isArray(group)) joinGroup(group.filter((key): key is string => typeof key === "string" && pending.has(key)))
     }
   } catch {
     return
@@ -131,19 +179,20 @@ let putsInFlight = 0
 const MAX_PUT_BODY_BYTES = 64 * 1024
 const utf8 = new TextEncoder()
 
-function splitIntoBodies(entries: [string, string][]): [string, string][][] {
+function splitIntoBodies(units: [string, string][][]): [string, string][][] {
   const chunks: [string, string][][] = []
   let chunk: [string, string][] = []
   let bytes = 2
-  for (const entry of entries) {
-    const entryBytes = utf8.encode(`${JSON.stringify(entry[0])}:${JSON.stringify(entry[1])}`).length
-    if (chunk.length > 0 && bytes + 1 + entryBytes > MAX_PUT_BODY_BYTES) {
+  for (const unit of units) {
+    let unitBytes = unit.length - 1
+    for (const [key, raw] of unit) unitBytes += utf8.encode(`${JSON.stringify(key)}:${JSON.stringify(raw)}`).length
+    if (chunk.length > 0 && bytes + 1 + unitBytes > MAX_PUT_BODY_BYTES) {
       chunks.push(chunk)
       chunk = []
       bytes = 2
     }
-    bytes += (chunk.length > 0 ? 1 : 0) + entryBytes
-    chunk.push(entry)
+    bytes += (chunk.length > 0 ? 1 : 0) + unitBytes
+    chunk.push(...unit)
   }
   if (chunk.length > 0) chunks.push(chunk)
   return chunks
@@ -154,7 +203,7 @@ async function putPending(keepalive: boolean): Promise<void> {
   putsInFlight++
   try {
     const sentGeneration = new Map(queuedGeneration)
-    for (const chunk of splitIntoBodies([...pending])) {
+    for (const chunk of splitIntoBodies(pendingUnits())) {
       const response = await fetch(`${getApiBaseUrl()}/client-settings`, {
         method: "PUT",
         headers: {
@@ -278,6 +327,7 @@ if (typeof document !== "undefined") {
 export function resetSaveQueueForTests(): void {
   pending.clear()
   queuedGeneration.clear()
+  groupOf.clear()
   if (flushTimer !== null) clearTimeout(flushTimer)
   flushTimer = null
   flushInFlight = false

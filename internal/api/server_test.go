@@ -47,6 +47,7 @@ import (
 	"github.com/autobrr/qui/internal/services/peerclienticons"
 	"github.com/autobrr/qui/internal/services/problemreport"
 	"github.com/autobrr/qui/internal/services/runhistory"
+	"github.com/autobrr/qui/internal/services/scheduleddelete"
 	"github.com/autobrr/qui/internal/services/share"
 	"github.com/autobrr/qui/internal/services/sharetracker"
 	"github.com/autobrr/qui/internal/services/systemnotice"
@@ -212,6 +213,8 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 
 	problemReportStore, err := models.NewProblemReportStore(db, encryptionKey)
 	require.NoError(t, err)
+	scheduledDeletes, err := scheduleddelete.New(t.Context(), db, models.NewCrossSeedBlocklistStore(db))
+	require.NoError(t, err)
 
 	return &Dependencies{
 		ProblemReports: problemreport.NewService("http://brrbin.invalid", &http.Client{Transport: testutil.NoNetwork{}}, problemReportStore, problemreport.Sources{}),
@@ -238,6 +241,7 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		BackupService:             backups.NewService(models.NewBackupStore(db), syncManager, backups.Config{}, notificationService),
 		AutomationStore:           models.NewAutomationStore(db),
 		AutomationActivityStore:   models.NewAutomationActivityStore(db),
+		ScheduledDeletes:          scheduledDeletes,
 		TrackerCustomizationStore: trackerCustomizationStore,
 		DashboardSettingsStore:    models.NewDashboardSettingsStore(db),
 		UpdateSettingsStore:       models.NewUpdateSettingsStore(db),

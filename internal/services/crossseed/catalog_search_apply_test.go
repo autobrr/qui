@@ -16,6 +16,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -78,12 +79,6 @@ func (m *catalogReplaySync) RenameTorrentFolder(_ context.Context, _ int, hash, 
 	return nil
 }
 
-func useCatalogReplaySync(svc *Service, sync *catalogReplaySync) {
-	svc.syncManager = sync
-	svc.adder = NewAdder(sync, svc.blocklistStore, svc.settler, svc.crossSeedRoutes, svc.ResumeBudgetBytes, svc.RunExternalProgram)
-	svc.aligner = testAligner(sync)
-}
-
 type catalogReplayBackend struct {
 	*local.Backend
 	plan *hardlinktree.TreePlan
@@ -124,8 +119,7 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 	require.NoError(t, err)
 	total := sourceFilesTotalSize(sourceMeta.Files)
 	instance := &models.Instance{ID: 1, Name: "catalog", HasLocalFilesystemAccess: true, HardlinkBaseDir: filepath.Join(temp, "links"), UseHardlinks: mode == "hardlink", UseReflinks: mode == "reflink"}
-	svc, base, candidate := newRenameOnlyService(t, instance, sourceMeta.HashV1.String(), sourceMeta.Name, sourceMeta.Files, targetMeta.HashV1.String(), targetMeta.Files)
-	source := candidate.Torrents[0]
+	base, source := renameOnlySource(sourceMeta.HashV1.String(), sourceMeta.Name, sourceMeta.Files, targetMeta.HashV1.String(), targetMeta.Files)
 	source.Size, source.TotalSize = total, total
 	source.Tracker = "https://flacsfor.me/announce"
 	if host == "redacted.sh" {
@@ -139,8 +133,6 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 		require.NoError(t, os.WriteFile(name, []byte("metadata replay placeholder"), 0o600))
 	}
 	sync := &catalogReplaySync{renameOnlySyncManager: base, source: source, sourceBytes: sourceBytes}
-	svc.settler = idleSettler(sync)
-	useCatalogReplaySync(svc, sync)
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.GazelleEnabled = true
 	if host == "redacted.sh" {
@@ -148,9 +140,11 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 	} else {
 		settings.OrpheusAPIKey = "test-key"
 	}
-	svc.settingsSource = fixedSettings{settings: settings}
+	parts := renameParts(instance, Parts{Sync: sync, Settings: fixedSettings{settings: settings}})
 	backend := &catalogReplayBackend{Backend: local.NewBackend()}
-	svc.backendPool = fsops.NewPool(svc.instanceStore, backend)
+	parts.BackendPool = fsops.NewPool(parts.Instances, backend)
+	svc := testService(t, parts)
+	words := regexp.MustCompile(`[\p{L}\p{Nd}]+`)
 	var query string
 	var downloads int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -167,8 +161,10 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 			query = q.Get("filelist")
 			found := false
 			for _, file := range targetMeta.Files {
-				if strings.Contains(strings.TrimSuffix(path.Base(file.Name), path.Ext(file.Name)), query) {
+				name := strings.TrimSuffix(path.Base(file.Name), path.Ext(file.Name))
+				if query != "" && strings.Contains(strings.Join(words.FindAllString(name, -1), " "), query) {
 					found = true
+					break
 				}
 			}
 			if !found {

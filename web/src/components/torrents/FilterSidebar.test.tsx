@@ -137,3 +137,21 @@ describe("FilterSidebar while the next instance loads", () => {
     expect(screen.getByText("movies/hd")).not.toBeNull()
   })
 })
+
+describe("FilterSidebar Scheduled delete status", () => {
+  const counts = (scheduled: number) => ({ ...lastInstance.torrentCounts, "status:downloading": 1, "status:scheduled_delete": scheduled })
+
+  it("shows the Scheduled delete entry with its count", () => {
+    render(sidebar({ torrentCounts: counts(3) }))
+
+    const label = screen.getByText("filterSidebar.states.scheduledDelete").closest("label")
+    expect(label?.textContent).toContain("3")
+  })
+
+  it("hides the Scheduled delete entry with the other empty entries when no torrent is scheduled", () => {
+    render(sidebar({ torrentCounts: counts(0) }))
+
+    expect(screen.getByText("filterSidebar.states.downloading")).not.toBeNull()
+    expect(screen.queryByText("filterSidebar.states.scheduledDelete")).toBeNull()
+  })
+})

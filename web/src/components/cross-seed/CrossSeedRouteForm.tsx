@@ -5,7 +5,7 @@
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { countRoutedTorrents, RouteProtectionConfirmDialog } from "@/components/cross-seed/RouteProtectionConfirm"
+import { countRoutedTorrents, RouteFailure, RouteProtectionConfirmDialog } from "@/components/cross-seed/RouteProtectionConfirm"
 import { sameCrossSeedRoute } from "@/components/cross-seed/routeProtection"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
@@ -20,6 +20,9 @@ import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useInstances } from "@/hooks/useInstances"
 import { usePathAutocomplete } from "@/hooks/usePathAutocomplete"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
+import { useIncognitoInput } from "@/lib/incognito/useIncognitoInput"
+import { endsWithSeparator, lastSeparatorIndex, pathSeparator } from "@/lib/paths"
 import { cn } from "@/lib/utils"
 import type { CrossSeedRouteRow, CrossSeedRouteStatus, CrossSeedRouteTestRowResult, Instance } from "@/types"
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query"
@@ -86,6 +89,7 @@ interface CrossSeedRouteFormProps {
 
 export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange }: CrossSeedRouteFormProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
   const { instances = [] } = useInstances()
   const { data: routes = [], isSuccess: routesRead } = useCrossSeedRoutes()
@@ -141,7 +145,7 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
 
   const testRoute = useMutation({
     mutationFn: () => api.testCrossSeedRoute(instance.id, { crossSeedInstanceId: crossSeedInstanceId!, rows }),
-    onError: (error) => toast.error(t("routeForm.testFailed"), { description: error.message }),
+    onError: (error) => toast.error(t("routeForm.testFailed"), { description: <RouteFailure error={error} /> }),
   })
   const onRouteChanged = async () => {
     await queryClient.invalidateQueries({ queryKey: crossSeedRoutesKey })
@@ -160,12 +164,12 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
     mutationFn: (payload: { crossSeedInstanceId: number; rows: CrossSeedRouteRow[] }) =>
       api.saveCrossSeedRoute(instance.id, payload),
     onSuccess: onSaved,
-    onError: (error) => toast.error(t("routeForm.saveFailed"), { description: error.message }),
+    onError: (error) => toast.error(t("routeForm.saveFailed"), { description: <RouteFailure error={error} /> }),
   })
   const clearRoute = useMutation({
     mutationFn: () => api.clearCrossSeedRoute(instance.id),
     onSuccess: onCleared,
-    onError: (error) => toast.error(t("routeForm.clearFailed"), { description: error.message }),
+    onError: (error) => toast.error(t("routeForm.clearFailed"), { description: <RouteFailure error={error} /> }),
   })
   const readRouteFirst = (unchanged: (current: CrossSeedRouteStatus | null) => boolean, next: (current: CrossSeedRouteStatus | null) => void, readFailed: (error: Error) => void) => {
     setChecking(true)
@@ -184,7 +188,7 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
   const handleSave = () => readRouteFirst(
     current => sameCrossSeedRoute(current, savedRoute ?? null),
     decideSave,
-    error => toast.error(t("routeConfirm.routeReadFailed", { source: instance.name }), { description: error.message })
+    error => toast.error(t("routeConfirm.routeReadFailed", { source: instance.name }), { description: <RouteFailure error={error} /> })
   )
   const decideSave = (current: CrossSeedRouteStatus | null) => {
     if (crossSeedInstanceId === undefined) return
@@ -257,7 +261,7 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
       {savedRoute?.brokenRule && (
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
-          <AlertDescription>{t("routeForm.brokenRule", { reason: savedRoute.brokenRule })}</AlertDescription>
+          <AlertDescription>{t("routeForm.brokenRule", { reason: incognito.reason(savedRoute.brokenRule) })}</AlertDescription>
         </Alert>
       )}
 
@@ -274,29 +278,30 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
               key={row.baseDir}
               baseDir={row.baseDir}
               crossSeedInstanceId={crossSeedInstanceId}
+              draft={draft?.paths[row.baseDir] !== undefined}
               value={row.mappedPath}
               onChange={(mappedPath) => edit({ baseDir: row.baseDir, mappedPath })}
               disabled={disabledReason !== undefined || busy}
             />
           ))}
           {overlap && (
-            <p className="text-xs text-destructive">{t("routeForm.overlap", { first: overlap[0], second: overlap[1] })}</p>
+            <p className="text-xs text-destructive">{t("routeForm.overlap", { first: incognito.savePath(overlap[0]), second: incognito.savePath(overlap[1]) })}</p>
           )}
 
           {testResult?.crossSeedUnavailable ? (
             <div className="text-sm text-destructive">
               <p>{t("routeStatus.unavailable")}</p>
-              <p className="text-xs text-muted-foreground">{testResult.crossSeedUnavailable.replace(/^Cross-seed instance unavailable: /, "")}</p>
+              <p className="text-xs text-muted-foreground">{incognito.reason(testResult.crossSeedUnavailable.replace(/^Cross-seed instance unavailable: /, ""))}</p>
             </div>
           ) : testResult && (
             <ul className="space-y-1 text-sm">
               {testResult.rows.map(result => (
                 <li key={result.baseDir} className={result.result === "sees" ? "text-primary" : "text-destructive"}>
-                  {t("routeForm.testResultRow", { baseDir: result.baseDir, listedPath: result.listedPath, result: t(testResultKeys[result.result]) })}
+                  {t("routeForm.testResultRow", { baseDir: incognito.savePath(result.baseDir), listedPath: incognito.savePath(result.listedPath), result: t(testResultKeys[result.result]) })}
                   {result.result === "seesFolderNotMarker" && (
                     <span className="block text-xs text-muted-foreground">{t("routeForm.markerHint")}</span>
                   )}
-                  {result.error && <span className="block text-xs text-muted-foreground">{result.error}</span>}
+                  {result.error && <span className="block text-xs text-muted-foreground">{incognito.reason(result.error)}</span>}
                 </li>
               ))}
             </ul>
@@ -348,39 +353,51 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
   )
 }
 
-function RoutePathInput({ baseDir, crossSeedInstanceId, value, onChange, disabled }: {
+function RoutePathInput({ baseDir, crossSeedInstanceId, draft, value, onChange, disabled }: {
   baseDir: string
   crossSeedInstanceId: number
+  draft: boolean
   value: string
   onChange: (value: string) => void
   disabled: boolean
 }) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
+  const path = useIncognitoInput(incognito, "savePath", value, draft, onChange)
+  const [waitingForSeparator, setWaitingForSeparator] = useState(false)
   const id = useId()
   const { data: capabilities } = useInstanceCapabilities(crossSeedInstanceId)
   const suggestsFolders = capabilities?.supportsPathAutocomplete ?? false
   const { suggestions, handleInputChange, handleSelect, handleKeyDown, handleBlur, highlightedIndex, showSuggestions, inputRef, listRef } =
-    usePathAutocomplete(onChange, crossSeedInstanceId)
+    usePathAutocomplete(path.pick, crossSeedInstanceId)
+  const suggestionLabel = (entry: string) => incognito.savePath(incognito.on && !endsWithSeparator(entry) ? entry + pathSeparator(entry) : entry)
+
+  const change = (next: string) => {
+    const wait = incognito.on && (path.hidden || waitingForSeparator) && lastSeparatorIndex(next) < 0
+    setWaitingForSeparator(wait)
+    path.edit(next)
+    if (suggestsFolders) handleInputChange(wait ? "" : next)
+  }
 
   return (
     <div className="space-y-1">
-      <Label htmlFor={id} size="sm" className="text-muted-foreground">{baseDir}</Label>
+      <Label htmlFor={id} size="sm" className="text-muted-foreground">{incognito.savePath(baseDir)}</Label>
       <Input
-        ref={inputRef}
+        ref={input => {
+          inputRef.current = input
+          path.clearOnDelete(input, change)
+        }}
         id={id}
         autoComplete="off"
         spellCheck={false}
-        value={value}
+        value={path.value}
         disabled={disabled}
-        placeholder={t("routeForm.samePathPlaceholder")}
-        onChange={(e) => {
-          onChange(e.target.value)
-          if (suggestsFolders) handleInputChange(e.target.value)
-        }}
-        onKeyDown={handleKeyDown}
+        placeholder={path.placeholder ?? t("routeForm.samePathPlaceholder")}
+        onChange={event => change(event.target.value)}
+        onKeyDown={waitingForSeparator ? undefined : handleKeyDown}
         onBlur={handleBlur}
       />
-      {suggestsFolders && showSuggestions && (
+      {suggestsFolders && !waitingForSeparator && showSuggestions && (
         <div className="relative">
           <div ref={listRef} className="absolute left-0 right-0 z-50 mt-1 rounded-md border bg-popover text-popover-foreground shadow-md">
             <div className="max-h-55 overflow-y-auto py-1">
@@ -392,7 +409,7 @@ function RoutePathInput({ baseDir, crossSeedInstanceId, value, onChange, disable
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleSelect(entry)}
                 >
-                  <TruncatedText className="block text-left" openOnTap={false}>{entry}</TruncatedText>
+                  <TruncatedText className="block text-left" openOnTap={false}>{suggestionLabel(entry)}</TruncatedText>
                 </button>
               ))}
             </div>

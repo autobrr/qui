@@ -5,8 +5,9 @@
 
 import type { TFunction } from "i18next"
 
+import type { ReportOption } from "@/components/problem-reports/selection"
 import { gazelleLookupTextKey } from "@/lib/gazelle-lookup"
-import type { ProblemReportFacts, ProblemReportMatchPolicy, ProblemReportNoticeFacts, ProblemReportPayload, ProblemReportSearchScope, ProblemReportSubject, SystemNotice } from "@/types"
+import type { ProblemReportBrowserErrors, ProblemReportFacts, ProblemReportMatchPolicy, ProblemReportNoticeFacts, ProblemReportPayload, ProblemReportSearch, ProblemReportSearchScope, ProblemReportSubject } from "@/types"
 
 // i18n-namespace: common
 
@@ -20,31 +21,36 @@ export interface FactRow {
 
 export type SubjectReport = Pick<ProblemReportPayload, "startedFrom" | "notices" | "search" | "matchPolicy" | "searchScope">
 
-export function subjectReport(subject: ProblemReportSubject, kept: boolean, facts: ProblemReportFacts): SubjectReport {
-  switch (subject.startedFrom) {
-    case "menu":
-      return { startedFrom: "menu", notices: facts.notices }
-    case "notice":
-      return kept
-        ? { startedFrom: "notice", notices: subjectFirst(facts.notices, subject.notice) }
-        : { startedFrom: "menu", notices: facts.notices.filter((notice) => notice.kind !== subject.notice.kind) }
-    case "search":
-      return {
-        startedFrom: "search",
-        notices: facts.notices,
-        search: kept ? subject.search.report : undefined,
-        matchPolicy: facts.matchPolicy,
-        searchScope: facts.searchScope,
-      }
+export function reportNotices(subject: ProblemReportSubject, facts: ProblemReportFacts): ProblemReportNoticeFacts[] {
+  if (subject.startedFrom !== "notice") return facts.notices
+  const opened = facts.notices.find(notice => notice.kind === subject.notice.kind)
+  return [opened ?? subject.notice, ...facts.notices.filter(notice => notice !== opened)]
+}
+
+export function reportOrigin(subject: ProblemReportSubject, kept: (option: ReportOption) => boolean) {
+  return subject.startedFrom === "notice" && !kept(`notice:${subject.notice.kind}`) ? "menu" : subject.startedFrom
+}
+
+export function subjectReport(subject: ProblemReportSubject, kept: (option: ReportOption) => boolean, facts: ProblemReportFacts): SubjectReport {
+  const startedFrom = reportOrigin(subject, kept)
+  const notices = reportNotices(subject, facts).filter(notice => kept(`notice:${notice.kind}`))
+  if (subject.startedFrom !== "search" || !kept("search")) return { startedFrom, notices }
+  return {
+    startedFrom,
+    notices,
+    search: subject.search.report,
+    matchPolicy: facts.matchPolicy,
+    searchScope: facts.searchScope,
   }
 }
 
-function subjectFirst(notices: ProblemReportNoticeFacts[], subject: SystemNotice): ProblemReportNoticeFacts[] {
-  const open = notices.find((notice) => notice.kind === subject.kind)
-  return [open ?? subject, ...notices.filter((notice) => notice !== open)]
+export function searchSummary({ trace, gazelleLookups }: ProblemReportSearch, t: TFunction<"common">): string {
+  return trace
+    ? t("problemReports.subject.searchSummary", { results: trace.totalResults, matches: trace.finalMatches })
+    : t("problemReports.subject.lookupSummary", { lookups: gazelleLookups.length })
 }
 
-export function reportKey(report: SubjectReport): string {
+export function reportKey(report: SubjectReport & ProblemReportBrowserErrors & { excludeFailed?: boolean; excludeLogs?: boolean }): string {
   const text = JSON.stringify(report)
   let sum = 0x811c9dc5
   for (let i = 0; i < text.length; i++) {

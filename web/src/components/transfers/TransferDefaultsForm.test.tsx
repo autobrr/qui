@@ -4,13 +4,14 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { useInstances } from "@/hooks/useInstances"
+import { useIncognito } from "@/lib/incognito"
 import type { TransferDefaults } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
 
@@ -18,6 +19,9 @@ import { TransferDefaultsForm } from "./TransferDefaultsForm"
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("sonner", () => ({ toast }))
+
+const incognito = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
 const factory: TransferDefaults = {
   targetInstanceId: null, savePath: "", savePathFromSource: false, category: "", categoryFromSource: true, tags: [], tagsFromSource: true,
@@ -50,6 +54,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  incognito.on = false
   cleanup()
   vi.clearAllMocks()
 })
@@ -75,6 +80,62 @@ async function pick(label: string, option: string) {
 }
 
 describe("TransferDefaultsForm", () => {
+  it("masks saved paths and tags in incognito mode and submits the real values", async () => {
+    incognito.on = true
+    const fake = renderHook(() => useIncognito()).result.current
+    const fields = { savePath: "/private-library", tags: ["private-first", "private-second"] }
+    stored = { ...factory, ...fields, tagsFromSource: false }
+    renderForm()
+    const path = await screen.findByRole<HTMLInputElement>("textbox", { name: /^Save path/ })
+    const tags = screen.getByRole<HTMLInputElement>("textbox", { name: /tags/i })
+    expect([path.value, tags.value]).toEqual(["", ""])
+    expect(path.placeholder).toBe(fake.savePath(fields.savePath))
+    expect(tags.placeholder).toBe(fake.tags(fields.tags.join(", ")))
+    expect(document.body.innerHTML).not.toContain("private-")
+    fireEvent.click(screen.getByRole("switch", { name: "Move its cross-seeds too" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(saved[0]).toMatchObject(fields))
+  })
+
+  it.each(["deleteContent", "deleteWord"])("clears hidden paths and tags on %s", async inputType => {
+    incognito.on = true
+    stored = { ...factory, savePath: "/private-library", tags: ["private-tag"] }
+    renderForm()
+    const path = await screen.findByRole<HTMLInputElement>("textbox", { name: /^Save path/ })
+    const tags = screen.getByRole<HTMLInputElement>("textbox", { name: /tags/i })
+    fireEvent(path, new InputEvent("beforeinput", { inputType: `${inputType}Forward`, bubbles: true }))
+    fireEvent(tags, new InputEvent("beforeinput", { inputType: `${inputType}Backward`, bubbles: true }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(saved[0]).toBeDefined())
+    expect(saved[0]).toMatchObject({ savePath: "", tags: [] })
+  })
+
+  it("hides replacements after saving and preserves drafts when switching incognito mode", async () => {
+    incognito.on = true
+    stored = { ...factory, savePath: "/original", tags: ["first"] }
+    const fake = renderHook(() => useIncognito()).result.current
+    renderForm()
+    const path = await screen.findByRole<HTMLInputElement>("textbox", { name: /^Save path/ })
+    const tags = screen.getByRole<HTMLInputElement>("textbox", { name: /tags/i })
+    const toggleOption = screen.getByRole("switch", { name: "Move its cross-seeds too" })
+    fireEvent.change(path, { target: { value: "/replacement" } })
+    expect(path.value).toBe("/replacement")
+    expect(tags.value).toBe("")
+    incognito.on = false
+    fireEvent.click(toggleOption)
+    expect([path.value, tags.value]).toEqual(["/replacement", "first"])
+    fireEvent.change(tags, { target: { value: "edited" } })
+    incognito.on = true
+    fireEvent.click(toggleOption)
+    expect([path.value, tags.value]).toEqual(["", ""])
+    expect(tags.placeholder).toBe(fake.tag("edited"))
+    fireEvent.change(path, { target: { value: "/final" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(path.placeholder).toBe(fake.savePath("/final")))
+    expect(path.value).toBe("")
+    expect(saved).toEqual([{ ...factory, savePath: "/final", tags: ["edited"] }])
+  })
+
   it("shows the factory values with every option open, and saves a target and After the Transfer", async () => {
     renderForm()
     const save = await screen.findByRole<HTMLButtonElement>("button", { name: "Save" })
@@ -201,5 +262,37 @@ describe("TransferDefaultsForm", () => {
     await waitFor(() => expect(saved).toHaveLength(1))
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("No instance"))
     expect(save.disabled).toBe(true)
+  })
+
+  it("masks the Category list and a saved category in incognito mode while saving the real category", async () => {
+    incognito.on = true
+    const savedCategory = "planted-saved-cat"
+    const targetCategory = "planted-target-cat"
+    const fake = renderHook(() => useIncognito()).result.current
+    const fakeSaved = fake.category(savedCategory)
+    const fakeTarget = fake.category(targetCategory)
+    stored = { ...factory, targetInstanceId: 2, category: savedCategory, categoryFromSource: false }
+    server.use(http.get("*/api/instances/:id/categories", () => HttpResponse.json({
+      [savedCategory]: { name: savedCategory, savePath: "" },
+      [targetCategory]: { name: targetCategory, savePath: "" },
+    })))
+    renderForm()
+
+    const category = await screen.findByRole("combobox", { name: "Category" })
+    expect(category.textContent).toContain(fakeSaved)
+    expect(document.body.textContent).not.toContain(savedCategory)
+
+    fireEvent.keyDown(category, { key: "Enter" })
+    const option = await screen.findByRole("option", { name: fakeTarget })
+    expect(document.body.textContent).not.toContain(savedCategory)
+    expect(document.body.textContent).not.toContain(targetCategory)
+
+    fireEvent.click(option)
+    expect(category.textContent).toContain(fakeTarget)
+    expect(document.body.textContent).not.toContain(targetCategory)
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0]).toMatchObject({ category: targetCategory, categoryFromSource: false })
   })
 })

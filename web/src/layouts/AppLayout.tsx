@@ -7,14 +7,15 @@ import { Outlet, useLocation } from "@tanstack/react-router"
 import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { CommandPalette } from "@/components/command-palette/CommandPalette"
 import { KonamiEasterEgg } from "@/components/konami/KonamiEasterEgg"
+import { AppShellShortcuts } from "@/components/layout/AppShellShortcuts"
 import { Header } from "@/components/layout/Header"
 import { MobileFooterNav } from "@/components/layout/MobileFooterNav"
+import { PhoneDockProvider } from "@/components/layout/PhoneDock"
 import { PageVersionBar } from "@/components/layout/PageVersionBar"
 import { RouteProgress } from "@/components/layout/RouteProgress"
 import type { DockedSidebar } from "@/components/layout/HeaderBrand"
 import { PageHeaderSlotProvider } from "@/components/layout/PageHeaderSlotProvider"
 import { Sidebar } from "@/components/layout/Sidebar"
-import { LazyProblemReportDialogRoot } from "@/components/problem-reports/LazyProblemReportDialogRoot"
 import { LazySupportDialogRoot } from "@/components/support/LazySupportDialogRoot"
 import { TransferBatchToasts } from "@/components/transfers/TransferBatchToasts"
 import { ReminderBar } from "@/components/support/SupportReminder"
@@ -70,14 +71,15 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
     ? { mode: "hidden", flyoutOpen, openButtonRef: openSidebarButtonRef, onOpen: () => setFlyout({ kind: "open", pathname }) }
     : { mode: sidebarIconOnly ? "icons" : "full" }
   const { isFooterVisible } = useMobileScroll()
-  const isInstanceRoute = useLayoutRoute().state.instanceId !== null
+  const { instanceId, showInstanceControls } = useLayoutRoute().state
+  const isInstanceRoute = instanceId !== null
   const spreadsheetDisguise = useSpreadsheetDisguise()
-  const topBarShowsSideways = isInstanceRoute || spreadsheetDisguise
   const showDesktopSidebar = !belowLg
   const showDesktopHeader = !isMobile || spreadsheetDisguise || (isInstanceRoute && connectionModalRequested)
+  const torrentCardsPadBottom = isMobile && showInstanceControls
 
   return (
-    <div className={cn("flex min-h-0 flex-1 md:pt-(--app-fade-gap)", !topBarShowsSideways && "sideways:pt-0")}>
+    <div className="flex min-h-0 flex-1">
       {showDesktopSidebar && (
         <div
           ref={dockedSidebarRef}
@@ -133,9 +135,7 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
         <ReminderBar />
         <main className={cn(
           "flex-1 overflow-y-auto",
-          isInstanceRoute ? "max-md:pt-(--app-fade-gap)" : "max-md:pt-[max(0px,var(--app-fade-gap)_-_0.5rem)]",
-          !topBarShowsSideways && "sideways:pt-[max(0px,var(--app-fade-gap)_-_0.5rem)]",
-          isFooterVisible ? "pb-[calc(4rem+env(safe-area-inset-bottom))]" : "pb-0",
+          isFooterVisible && !torrentCardsPadBottom ? "pb-[calc(4rem+env(safe-area-inset-bottom))]" : "pb-0",
           "lg:pb-0"
         )}>
           {children ?? <Outlet />}
@@ -144,10 +144,10 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
 
       {belowLg && <MobileFooterNav />}
 
+      <AppShellShortcuts />
       <CommandPalette />
       <TransferBatchToasts />
       <LazySupportDialogRoot />
-      <LazyProblemReportDialogRoot />
       <KonamiEasterEgg />
     </div>
   )
@@ -161,12 +161,14 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         <TorrentSelectionProvider>
           <BulkActionProvider>
             <MobileScrollProvider>
-              <DatabaseShrinkProvider>
-                <div data-page-version-arrival className="flex h-[calc(100dvh-var(--app-inset-top))] flex-col bg-background">
-                  <PageVersionBar />
-                  <AppLayoutContent>{children}</AppLayoutContent>
-                </div>
-              </DatabaseShrinkProvider>
+              <PhoneDockProvider>
+                <DatabaseShrinkProvider>
+                  <div data-page-version-arrival className="flex h-[calc(100dvh-var(--app-inset-top))] flex-col bg-background">
+                    <PageVersionBar />
+                    <AppLayoutContent>{children}</AppLayoutContent>
+                  </div>
+                </DatabaseShrinkProvider>
+              </PhoneDockProvider>
             </MobileScrollProvider>
           </BulkActionProvider>
         </TorrentSelectionProvider>

@@ -120,54 +120,14 @@ describe("resolveDashboardStreamError", () => {
 })
 
 describe("resolveDashboardDataStatusKind", () => {
-  it("reports fallback before live when fallback data is active on a connected stream", () => {
-    expect(resolveDashboardDataStatusKind({
-      streamError: null,
-      fallbackActive: true,
-      cacheMetadata: null,
-      isFirstLoad: false,
-      streamConnected: true,
-    })).toBe("fallback")
-  })
-
-  it("reports cached before live when fallback-active data came from cache", () => {
-    expect(resolveDashboardDataStatusKind({
-      streamError: null,
-      fallbackActive: true,
-      cacheMetadata: { source: "cache", age: 0, isStale: false },
-      isFirstLoad: false,
-      streamConnected: true,
-    })).toBe("cached")
-  })
-
-  it("keeps initial fallback-active no-data state from reporting live", () => {
-    expect(resolveDashboardDataStatusKind({
-      streamError: null,
-      fallbackActive: true,
-      cacheMetadata: null,
-      isFirstLoad: true,
-      streamConnected: true,
-    })).toBeNull()
-  })
-
-  it("reports live when connected and no fallback data is active", () => {
-    expect(resolveDashboardDataStatusKind({
-      streamError: null,
-      fallbackActive: false,
-      cacheMetadata: null,
-      isFirstLoad: false,
-      streamConnected: true,
-    })).toBe("live")
-  })
-
-  it("reports cached stream data as cached instead of live", () => {
-    expect(resolveDashboardDataStatusKind({
-      streamError: null,
-      fallbackActive: false,
-      cacheMetadata: { source: "cache", age: 30, isStale: true },
-      isFirstLoad: false,
-      streamConnected: true,
-    })).toBe("cached")
+  const stale = { source: "cache", age: 30, isStale: true } as const
+  it.each([
+    ["a stream error over stale live data", "stream down", false, stale, "error"],
+    ["stale live data as cached", null, false, stale, "cached"],
+    ["no status for fresh live data", null, false, { source: "fresh", age: 0, isStale: false }, null],
+    ["no status for stale polled data while the stream connects", null, true, stale, null],
+  ] as const)("reports %s", (_name, streamError, fallbackActive, cacheMetadata, kind) => {
+    expect(resolveDashboardDataStatusKind({ streamError, fallbackActive, cacheMetadata })).toBe(kind)
   })
 })
 

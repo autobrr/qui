@@ -56,13 +56,21 @@ type localMatchContext struct {
 	fetched        bool
 	sourceFilesErr error
 	sourceFiles    qbt.TorrentFiles
-	sourceData     sameDataFiles
+	batchFiles     map[string]qbt.TorrentFiles
 
 	fileIDsFetched bool
 	sourceFileIDs  map[fsops.FileKey]struct{}
+	sourceIDsErr   error
 
 	candidateFilesErr error
 	verificationErr   error
+}
+
+func (m *localMatchContext) filesFor(instanceID int, hash string) (qbt.TorrentFiles, error) {
+	if files, ok := m.batchFiles[cacheKeyForTorrentFiles(instanceID, hash)]; ok {
+		return files, nil
+	}
+	return m.svc.getTorrentFilesCached(m.ctx, m.svc.syncManager, instanceID, hash)
 }
 
 func (m *localMatchContext) getSourceFiles() error {
@@ -71,7 +79,7 @@ func (m *localMatchContext) getSourceFiles() error {
 	}
 	m.fetched = true
 
-	srcFiles, err := m.svc.getTorrentFilesCached(m.ctx, m.sourceInstanceID, m.sourceHash)
+	srcFiles, err := m.filesFor(m.sourceInstanceID, m.sourceHash)
 	if err != nil {
 		m.sourceFilesErr = err
 		return err
@@ -82,10 +90,19 @@ func (m *localMatchContext) getSourceFiles() error {
 		return m.sourceFilesErr
 	}
 
-	normalizer := normalizerForService(m.svc)
-	m.sourceFiles = contentFiles(srcFiles, normalizer)
-	m.sourceData = newSameDataFiles(m.sourceSavePath, srcFiles, normalizer, false)
+	m.setSourceFiles(srcFiles)
 	return nil
+}
+
+func (m *localMatchContext) useSourceFiles(files qbt.TorrentFiles) {
+	if !m.fetched {
+		m.fetched = true
+		m.setSourceFiles(files)
+	}
+}
+
+func (m *localMatchContext) setSourceFiles(files qbt.TorrentFiles) {
+	m.sourceFiles = contentFiles(files, normalizerForService(m.svc))
 }
 
 func (m *localMatchContext) getSourceFileIDs() map[fsops.FileKey]struct{} {
@@ -98,10 +115,11 @@ func (m *localMatchContext) getSourceFileIDs() map[fsops.FileKey]struct{} {
 		return nil
 	}
 
-	backend, err := m.svc.getBackendForInstance(m.ctx, m.sourceInstanceID, m.identity())
+	backend, err := m.svc.placement.getBackendForInstance(m.ctx, m.sourceInstanceID, m.identity())
 	if err != nil {
+		m.sourceIDsErr = fmt.Errorf("resolve filesystem backend for instance %d: %w", m.sourceInstanceID, err)
 		if m.verificationErr == nil {
-			m.verificationErr = fmt.Errorf("resolve filesystem backend for instance %d: %w", m.sourceInstanceID, err)
+			m.verificationErr = m.sourceIDsErr
 		}
 		return nil
 	}
@@ -112,8 +130,11 @@ func (m *localMatchContext) getSourceFileIDs() map[fsops.FileKey]struct{} {
 			ids[key] = struct{}{}
 		}
 		return true
-	}); err != nil && m.verificationErr == nil {
-		m.verificationErr = fmt.Errorf("source torrent %s: %w", m.sourceHash, err)
+	}); err != nil {
+		m.sourceIDsErr = fmt.Errorf("source torrent %s: %w", m.sourceHash, err)
+		if m.verificationErr == nil {
+			m.verificationErr = m.sourceIDsErr
+		}
 	}
 	m.sourceFileIDs = ids
 	return m.sourceFileIDs
@@ -174,13 +195,13 @@ func (s *Service) localLinkedMatchType(
 		return ""
 	}
 
-	candidateFiles, ok := s.getLocalMatchCandidateFiles(matchCtx, candidate)
+	candidateFiles, ok := matchCtx.getLocalMatchCandidateFiles(candidate)
 	if !ok {
 		return ""
 	}
 	candidateFiles = contentFiles(candidateFiles, normalizerForService(s))
 
-	candidateBackend, err := s.getBackendForInstance(matchCtx.ctx, candidateInstance.ID, matchCtx.identity())
+	candidateBackend, err := s.placement.getBackendForInstance(matchCtx.ctx, candidateInstance.ID, matchCtx.identity())
 	if err != nil {
 		if matchCtx.verificationErr == nil {
 			matchCtx.verificationErr = fmt.Errorf("resolve filesystem backend for instance %d: %w", candidateInstance.ID, err)
@@ -199,7 +220,7 @@ func (s *Service) localLinkedMatchType(
 	if filesShareAllocation == nil {
 		return ""
 	}
-	sourceBackend, err := s.getBackendForInstance(matchCtx.ctx, matchCtx.sourceInstanceID, matchCtx.identity())
+	sourceBackend, err := s.placement.getBackendForInstance(matchCtx.ctx, matchCtx.sourceInstanceID, matchCtx.identity())
 	if err != nil {
 		if matchCtx.verificationErr == nil {
 			matchCtx.verificationErr = fmt.Errorf("resolve filesystem backend for instance %d: %w", matchCtx.sourceInstanceID, err)
@@ -233,17 +254,16 @@ func (s *Service) localLinkedMatchType(
 	return ""
 }
 
-func (s *Service) getLocalMatchCandidateFiles(
-	matchCtx *localMatchContext,
+func (m *localMatchContext) getLocalMatchCandidateFiles(
 	candidate *qbittorrent.CrossInstanceTorrentView,
 ) (qbt.TorrentFiles, bool) {
-	candidateFiles, err := s.getTorrentFilesCached(matchCtx.ctx, candidate.InstanceID, candidate.Hash)
+	candidateFiles, err := m.filesFor(candidate.InstanceID, candidate.Hash)
 	if err == nil && len(candidateFiles) == 0 {
 		err = fmt.Errorf("candidate torrent %s returned empty file list", candidate.Hash)
 	}
 	if err != nil {
-		if matchCtx.candidateFilesErr == nil {
-			matchCtx.candidateFilesErr = err
+		if m.candidateFilesErr == nil {
+			m.candidateFilesErr = err
 		}
 		return nil, false
 	}

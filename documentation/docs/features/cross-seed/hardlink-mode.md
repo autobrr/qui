@@ -101,7 +101,9 @@ qui groups related members persistently by their original source torrent identit
 
 After each recheck, **Max auto-start download** under Cross-Seed → After injection determines whether a member may acquire missing data. Over-budget members remain paused and can be reconsidered when another member supplies files or the limit changes. The existing sidecar allowance for samples, `.nfo` files, and subtitles still applies.
 
-Only one member downloads in a pool at a time. When a whole wanted file completes, qui can link or clone it into stopped related members, recheck each target, and resume only targets that qBittorrent verifies as complete. Exact file evidence is required; ambiguous names, moved roots, changed priorities, conflicting targets, and unsafe paths remain paused for review.
+Only one member downloads in a pool at a time. When a whole wanted file completes, qui can link or clone it into stopped related members, recheck each target, and resume only targets that qBittorrent verifies as complete. For unfinished torrents, qui pauses for review if names are ambiguous, the save path or file selection changes, targets conflict, or paths are unsafe.
+
+If you move a completed torrent, rename its files, or change which files you want, qui waits for qBittorrent to finish moving or checking the files. If the torrent is still complete, it leaves the pool. A seeding torrent keeps seeding. A stopped torrent stays stopped until you start it. The other members can still share files.
 
 Pool path validation rejects dangling symbolic links, even when their missing destinations are inside the pool root. This applies on every platform. Ordinary missing files and directories remain valid, as do existing symbolic links that resolve inside the root.
 
@@ -303,3 +305,11 @@ Reflinks use copy-on-write semantics:
 :::note
 Hardlink and reflink modes are mutually exclusive. You can enable only one per instance.
 :::
+
+### Switch between hardlink and reflink mode
+
+A change of the **Cross-seed mode** applies only to cross-seeds that qui adds after the change. qui does not convert, move, or relink the cross-seeds it already added, so one instance can hold hardlinked and reflinked cross-seeds side by side. Both modes use the same base directories and directory organization.
+
+Check your automations before you switch to reflink mode. [Hardlink scope](../automations.md#hardlink-detection) does not detect reflinks, so every reflinked cross-seed gets scope `none`. A rule that left your hardlinked cross-seeds alone, such as [Remove Upgraded Torrents](../automations.md#example-remove-upgraded-torrents), can delete the reflinked ones.
+
+If you use [pooled partial completion](#pooled-partial-completion), qui stops completing the unfinished pool members that it added in the old mode. It pauses the member that is downloading, and moves unfinished members to manual review instead of resuming them. Switching back does not return them to the pool. Members that already finished keep seeding.

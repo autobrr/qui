@@ -5,17 +5,23 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from "@tanstack/react-router"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { useState } from "react"
 import { toast } from "sonner"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { server } from "@/test/msw/server"
 
 const stubs = vi.hoisted(() => ({
   translation: { t: (key: string) => key, i18n: { language: "en", resolvedLanguage: "en" } },
+  incognito: false,
+}))
+
+vi.mock("@/lib/incognito/mode", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/incognito/mode")>(),
+  useIncognitoMode: () => [stubs.incognito, () => {}],
 }))
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -57,8 +63,48 @@ const settings = {
   keepHourly: 0, keepDaily: 7, keepWeekly: 4, keepMonthly: 12, includeCategories: true, includeTags: true, includeSavePaths: true,
 }
 
+const nextPoll = () => act(() => vi.advanceTimersByTimeAsync(500))
+
 describe("InstanceBackups restore dialog", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    stubs.incognito = false
+  })
+
+  it("hides the reason of a restore error in incognito mode, because it can name a torrent", async () => {
+    stubs.incognito = true
+    const hash = "abcdef0123456789abcdef0123456789abcdef01"
+    const plan = { mode: "incremental", runId: 10, instanceId: 1, categories: {}, tags: {}, torrents: { add: [{ manifest: { hash, name: "Planted.Movie.2024.1080p.WEB-DL-GRP", sizeBytes: 1024 } }] } }
+    server.use(
+      http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "A", host: "http://a.test", connected: true }])),
+      http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentExport: true })),
+      http.get("*/api/instances/:id/backups/settings", () => HttpResponse.json(settings)),
+      http.get("*/api/instances/:id/backups/runs", () => HttpResponse.json({
+        runs: [{ id: 10, instanceId: 1, kind: "manual", status: "success", requestedBy: "ui", requestedAt: "2026-11-27T00:00:00Z", completedAt: "2026-11-27T00:01:00Z", totalBytes: 3072, torrentCount: 1 }],
+        hasMore: false,
+      })),
+      http.post("*/api/instances/:id/backups/runs/:runId/restore/preview", () => HttpResponse.json(plan)),
+      http.post("*/api/instances/:id/backups/runs/:runId/restore", () => HttpResponse.json({
+        mode: "incremental", runId: 10, instanceId: 1, dryRun: false, plan, applied: { categories: {}, tags: {}, torrents: {} },
+        errors: [{ operation: "add_torrent", target: hash, message: "Already in qBittorrent as \"Planted.Movie.2024.1080p.WEB-DL-GRP\"" }],
+      }))
+    )
+    renderPage()
+
+    const restoreBtn = await screen.findByRole("button", { name: "backups.history.restoreFromLatest" })
+    await waitFor(() => expect(restoreBtn.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(restoreBtn)
+    fireEvent.click(await screen.findByRole("switch", { name: "backups.restore.dryRun" }))
+    fireEvent.click(screen.getByRole("button", { name: "backups.restore.execute" }))
+    fireEvent.click(await screen.findByRole("button", { name: "backups.restore.confirm.action" }))
+
+    await screen.findByText("backups.restore.errors")
+    expect(document.body.textContent).toContain("transfers:incognitoHidden")
+    expect(document.body.innerHTML).not.toContain("Planted")
+  })
+
   it("shows the progress of a restore that still runs when the dialog opens again, and keeps Execute off until it ends", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval"] })
     let running = false
     let finish: () => void = () => {}
     const restored = new Promise<void>(resolve => { finish = resolve })
@@ -89,7 +135,10 @@ describe("InstanceBackups restore dialog", () => {
     fireEvent.click(screen.getByRole("switch", { name: "backups.restore.dryRun" }))
     fireEvent.click(screen.getByRole("button", { name: "backups.restore.execute" }))
     fireEvent.click(await screen.findByRole("button", { name: "backups.restore.confirm.action" }))
-    await screen.findByRole("status", {}, { timeout: 3000 })
+    await vi.waitFor(async () => {
+      await nextPoll()
+      expect(screen.getByRole("status")).toBeTruthy()
+    })
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
@@ -100,7 +149,10 @@ describe("InstanceBackups restore dialog", () => {
     expect(screen.getByRole("button", { name: "backups.restore.runDryRun" }).hasAttribute("disabled")).toBe(true)
 
     finish()
-    await waitFor(() => expect(screen.queryByRole("status")).toBeNull(), { timeout: 3000 })
+    await vi.waitFor(async () => {
+      await nextPoll()
+      expect(screen.queryByRole("status")).toBeNull()
+    })
     expect(screen.getByRole("button", { name: "backups.restore.runDryRun" }).hasAttribute("disabled")).toBe(false)
     expect(screen.getByRole("button", { name: "backups.restore.refreshPlan" }).hasAttribute("disabled")).toBe(false)
   })

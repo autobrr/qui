@@ -9,8 +9,6 @@ import { paintKonamiLook } from "@/lib/konami-egg"
 import phosphorCss from "../../../../internal/themes/assets/premium/phosphor.css?raw"
 import { RabbitRunDialog } from "./RabbitRunDialog"
 
-const CRT_LAYERS = ["static", "hum", "tear", "veil", "tube"]
-
 interface RetroScreenProps {
   gameOpen: boolean
   onGameClose: () => void
@@ -34,10 +32,9 @@ export function RetroScreen({ gameOpen, onGameClose }: RetroScreenProps) {
 
   return (
     <>
-      <div data-konami-retro="" aria-hidden="true" className="pointer-events-none fixed inset-0 z-60">
-        {CRT_LAYERS.map((layer) => (
-          <span key={layer} data-crt={layer} />
-        ))}
+      <div data-konami-retro="" data-game-open={gameOpen} aria-hidden="true" className="pointer-events-none fixed inset-0 z-60">
+        <span data-crt="static" />
+        <span data-crt="tube" />
       </div>
       <RabbitRunDialog open={gameOpen} onClose={onGameClose} />
     </>

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
@@ -71,6 +71,19 @@ describe("ConfirmDialog", () => {
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
+  it("shows the secondary step beside Cancel, and runs it without the confirm", () => {
+    const onConfirm = vi.fn()
+    const undo = vi.fn()
+    render(<ConfirmDialog open onOpenChange={() => {}} title="Delete later?" description="It goes later." confirmLabel="Update schedule" onConfirm={onConfirm} secondary={<button type="button" onClick={undo}>Cancel scheduled delete</button>} />)
+
+    const alert = screen.getByRole("alertdialog")
+    fireEvent.click(within(alert).getByRole("button", { name: "Cancel scheduled delete" }))
+
+    expect(undo).toHaveBeenCalledOnce()
+    expect(onConfirm).not.toHaveBeenCalled()
+    expect(within(alert).getByRole("button", { name: "Cancel" })).not.toBeNull()
+  })
+
   it("closes at once with closeAtOnce while the step still runs", () => {
     const onOpenChange = vi.fn()
     render(<ConfirmDialog open onOpenChange={onOpenChange} closeAtOnce title="Delete key?" description="It stops working." confirmLabel="Delete" onConfirm={() => new Promise(() => {})} />)
@@ -78,5 +91,61 @@ describe("ConfirmDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete" }))
 
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it("hands close focus to a caller-supplied onCloseAutoFocus and falls back to the opener when not prevented", async () => {
+    const view = render(
+      <>
+        <button type="button">Opener</button>
+        <button type="button">Next target</button>
+        <ConfirmDialog open={false} onOpenChange={() => {}} title="Remove?" description="Gone." confirmLabel="Remove" onConfirm={() => {}} />
+      </>
+    )
+
+    const opener = screen.getByRole("button", { name: "Opener" })
+    const nextTarget = screen.getByRole("button", { name: "Next target" })
+    opener.focus()
+
+    const handoffFocus = (event: Event) => {
+      event.preventDefault()
+      nextTarget.focus()
+    }
+    view.rerender(
+      <>
+        <button type="button">Opener</button>
+        <button type="button">Next target</button>
+        <ConfirmDialog open onOpenChange={() => {}} onCloseAutoFocus={handoffFocus} title="Remove?" description="Gone." confirmLabel="Remove" onConfirm={() => {}} />
+      </>
+    )
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })))
+
+    view.rerender(
+      <>
+        <button type="button">Opener</button>
+        <button type="button">Next target</button>
+        <ConfirmDialog open={false} onOpenChange={() => {}} onCloseAutoFocus={handoffFocus} title="Remove?" description="Gone." confirmLabel="Remove" onConfirm={() => {}} />
+      </>
+    )
+    await waitFor(() => expect(document.activeElement).toBe(nextTarget))
+
+    opener.focus()
+    const observeOnly = () => {}
+    view.rerender(
+      <>
+        <button type="button">Opener</button>
+        <button type="button">Next target</button>
+        <ConfirmDialog open onOpenChange={() => {}} onCloseAutoFocus={observeOnly} title="Remove?" description="Gone." confirmLabel="Remove" onConfirm={() => {}} />
+      </>
+    )
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })))
+
+    view.rerender(
+      <>
+        <button type="button">Opener</button>
+        <button type="button">Next target</button>
+        <ConfirmDialog open={false} onOpenChange={() => {}} onCloseAutoFocus={observeOnly} title="Remove?" description="Gone." confirmLabel="Remove" onConfirm={() => {}} />
+      </>
+    )
+    await waitFor(() => expect(document.activeElement).toBe(opener))
   })
 })

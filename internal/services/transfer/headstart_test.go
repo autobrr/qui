@@ -163,27 +163,44 @@ func TestTransferUsesFilesAlreadyOnTheTarget(t *testing.T) {
 }
 
 func TestTransferStopsAtAFileOnTheTargetThatFailsItsCheck(t *testing.T) {
-	r := newRig(t)
-	s := newPack(t)
-	r.seed(s)
-	r.dst.IncompleteFilesExt = true
-	theirs := map[string][]byte{episode2: numbered("e02", 36)}
-	before := r.placeOnTarget(theirs)
+	for _, tc := range []struct {
+		name   string
+		file   string
+		theirs func(ours []byte) []byte
+	}{
+		{name: "every piece differs", file: episode2, theirs: func([]byte) []byte { return numbered("e02", 36) }},
+		{name: "only the first piece of a file at a piece boundary differs", file: episode1, theirs: func(ours []byte) []byte {
+			return append(numbered("e01", 16), ours[16:]...)
+		}},
+		{name: "only the short last piece of the last file differs", file: episode3, theirs: func(ours []byte) []byte {
+			return append(slices.Clone(ours[:20]), numbered("e03", 10)...)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t)
+			s := newPack(t)
+			r.seed(s)
+			r.dst.IncompleteFilesExt = true
+			theirs := map[string][]byte{tc.file: tc.theirs(s.files[tc.file])}
+			require.NotEqual(t, s.files[tc.file], theirs[tc.file])
+			before := r.placeOnTarget(theirs)
 
-	record := r.run(r.request(s))
+			record := r.run(r.request(s))
 
-	require.Equal(t, transfer.StateFailed, record.State)
-	require.Equal(t, transfer.FailurePermanent, record.FailureClass)
-	require.Equal(t, "Conflict: the file at "+filepath.Join(r.dstDir, showName, episode2)+" on homelab differs from the torrent.", record.FailureReason)
-	r.requireUntouched(before, theirs)
-	require.Equal(t, map[string]string{showName + "/" + episode2: string(theirs[episode2])}, tree(t, r.dstDir),
-		"no link, no .!qB name, and no copy of qui remains")
-	require.False(t, r.dst.Has(s.hash))
-	require.Equal(t, contents(s, showName), tree(t, r.srcDir))
-	require.False(t, r.src.Stopped(s.hash))
-	require.Equal(t, []string{"torrents/add", "torrents/delete"}, r.dst.WriteLog(), "the add of the helper and its removal")
-	require.Equal(t, "FilesChecked", r.dst.LastParams("torrents/add").Get("stopCondition"))
-	require.Equal(t, "false", r.dst.LastParams("torrents/delete").Get("deleteFiles"))
+			require.Equal(t, transfer.StateFailed, record.State)
+			require.Equal(t, transfer.FailurePermanent, record.FailureClass)
+			require.Equal(t, "Conflict: the file at "+filepath.Join(r.dstDir, showName, tc.file)+" on homelab differs from the torrent.", record.FailureReason)
+			r.requireUntouched(before, theirs)
+			require.Equal(t, map[string]string{showName + "/" + tc.file: string(theirs[tc.file])}, tree(t, r.dstDir),
+				"no link, no .!qB name, and no copy of qui remains")
+			require.False(t, r.dst.Has(s.hash))
+			require.Equal(t, contents(s, showName), tree(t, r.srcDir))
+			require.False(t, r.src.Stopped(s.hash))
+			require.Equal(t, []string{"torrents/add", "torrents/delete"}, r.dst.WriteLog(), "the add of the helper and its removal")
+			require.Equal(t, "FilesChecked", r.dst.LastParams("torrents/add").Get("stopCondition"))
+			require.Equal(t, "false", r.dst.LastParams("torrents/delete").Get("deleteFiles"))
+		})
+	}
 }
 
 func TestTransferTreatsAFileItCannotLinkAsAConflict(t *testing.T) {

@@ -6,7 +6,6 @@
 import { useEffect, useMemo, useState } from "react"
 
 export const MIN_RSS_INTERVAL_MINUTES = 30
-export const DEFAULT_RSS_INTERVAL_MINUTES = 120
 
 function formatDurationShort(ms: number): string {
   const totalSeconds = Math.ceil(Math.max(ms, 0) / 1000)

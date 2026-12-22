@@ -41,8 +41,9 @@ import type {
   Torrent
 } from "@/types"
 import { AlertTriangle, ChevronDown, ChevronRight, Copy, ExternalLink, ListTree, Loader2, MessageSquareWarning, RefreshCw } from "lucide-react"
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { memo, useCallback, useMemo, useRef, useState } from "react"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
+import { useNow } from "@/hooks/useNow"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -236,7 +237,7 @@ const CrossSeedDialogComponent = ({
         return { ...base, picked: null, note: lookupText(entry) }
       }
       const picked = isPicked(entry.indexerId)
-      const quiet = entry.reason === "not_selected" || entry.status === "no_match" || entry.status === "failed" || (entry.status === "will_ask" && entry.reason !== "key_rejected")
+      const quiet = entry.reason === "not_selected" || (entry.status === "no_match" && !entry.detail) || entry.status === "failed" || (entry.status === "will_ask" && entry.reason !== "key_rejected")
       const matchCount = matches.get(entry.indexerId) ?? 0
       return {
         ...base,
@@ -971,11 +972,7 @@ function getInstanceStatusDisplay(
 
 function RefreshCountdown({ until }: { until: number }) {
   const { t } = useTranslation("crossseed")
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(id)
-  }, [])
+  const now = useNow(1000)
   return t("crossseed:hooks.search.refreshReadyIn", { seconds: Math.max(1, Math.ceil((until - now) / 1000)) })
 }
 

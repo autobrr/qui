@@ -21,7 +21,7 @@ export function instanceScope(instanceId: number): WorkflowScope {
 
 export function firstInstanceWhereItRuns(rule: GlobalAutomation, instances: readonly Pick<InstanceResponse, "id">[]): number | undefined {
   const runs = instances.find(instance => !rule.willNotRunOn.some(skip => skip.instanceId === instance.id))
-  return (runs ?? instances[0])?.id
+  return (runs ?? instances.find(instance => !rule.willNotRunOn.some(skip => skip.excluded && skip.instanceId === instance.id)))?.id
 }
 
 export function globalEditorInstanceIds(rules: readonly GlobalAutomation[], instances: readonly Pick<InstanceResponse, "id">[]): number[] {
@@ -72,8 +72,8 @@ export function invalidateRules(queryClient: QueryClient, scope: WorkflowScope) 
   void queryClient.invalidateQueries({ queryKey: ["automation-activity"], predicate: query => isPendingDeletesKey(query.queryKey) })
 }
 
-export function previewScopedRule(scope: WorkflowScope, instanceId: number, payload: AutomationPreviewInput): Promise<AutomationPreviewResult> {
-  return scope.kind === "global" ? api.previewGlobalAutomation(instanceId, payload) : api.previewAutomation(instanceId, payload)
+export function previewScopedRule(scope: WorkflowScope, instanceId: number, payload: AutomationPreviewInput, signal?: AbortSignal): Promise<AutomationPreviewResult> {
+  return scope.kind === "global" ? api.previewGlobalAutomation(instanceId, payload, signal) : api.previewAutomation(instanceId, payload, signal)
 }
 
 export function dryRunScopedRule(scope: WorkflowScope, instanceId: number, payload: AutomationInput): Promise<AutomationDryRunResult> {

@@ -144,3 +144,42 @@ func (exportsEnd) Export(context.Context, transfer.ExportRequest) (int64, <-chan
 	close(done)
 	return 1, done, nil
 }
+
+type staleOnce struct {
+	*transfers
+	stale bool
+}
+
+func (s *staleOnce) StartPreviewed(ctx context.Context, req transfer.Request, preview *transfer.Preview) (int64, error) {
+	if !s.stale {
+		s.stale = true
+		return 0, transfer.ErrPlanStale
+	}
+	return s.transfers.StartPreviewed(ctx, req, preview)
+}
+
+func TestTransferToInstanceLooksAgainOnceAtAStalePreview(t *testing.T) {
+	svc, _, instanceIDs := newStubService(t, nil, newStubQbt(t, everyActionTorrents()), newStubQbt(t, `{}`))
+	runner := &transfers{}
+	svc.SetTransferRunner(&staleOnce{transfers: runner})
+	rules := []*models.Automation{transferRule(1, instanceIDs[1], models.TransferToInstanceAction{SavePath: "/archive", Condition: nameIs("running")})}
+
+	_, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
+	require.NoError(t, err)
+
+	require.Len(t, runner.previews, 2, "the stale preview gets one new look")
+	require.Equal(t, []string{runningHash}, runner.hashes())
+}
+
+func TestARefusedTransferPreviewGetsNoNewLookWithoutAWrite(t *testing.T) {
+	svc, _, instanceIDs := newStubService(t, nil, newStubQbt(t, everyActionTorrents()), newStubQbt(t, `{}`))
+	runner := &transfers{previewErr: map[string]error{runningHash: errors.New("refused")}}
+	svc.SetTransferRunner(runner)
+	rules := []*models.Automation{transferRule(1, instanceIDs[1], models.TransferToInstanceAction{SavePath: "/archive", Condition: nameIs("running")})}
+
+	_, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
+	require.NoError(t, err)
+
+	require.Len(t, runner.previews, 1)
+	require.Empty(t, runner.hashes())
+}

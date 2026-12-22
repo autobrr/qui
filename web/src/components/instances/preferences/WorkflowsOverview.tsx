@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
+import { useInstanceName } from "@/components/transfers/use-instance-name"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useInstances } from "@/hooks/useInstances"
@@ -32,12 +33,12 @@ import { useClientSetting, useClientSettingsSettled } from "@/lib/client-setting
 import { useIncognito } from "@/lib/incognito"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { previewRowCount } from "@/lib/delete-wait"
-import { downloadBlob, toCsv, type CsvColumn } from "@/lib/csv-export"
+import { useWorkflowPreview } from "@/hooks/useWorkflowPreview"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
 import { formatSpeedWithUnit } from "@/lib/speedUnits"
-import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
+import { cn, copyTextToClipboard } from "@/lib/utils"
 import { activityRunQueryOptions, isRunSummary, runResultActivity, runSummaryActions } from "@/lib/workflow-activity"
-import { createScopedRule, GLOBAL_SCOPE, globalEditorInstanceIds, globalRulesQueryOptions, instanceActivityQueryOptions, instanceRulesQueryOptions, instanceScope, invalidateRules, loadRuleNames, previewScopedRule, reorderScopedRules, rulesQueryKey, type WorkflowScope } from "@/lib/workflow-scope"
+import { createScopedRule, GLOBAL_SCOPE, globalEditorInstanceIds, globalRulesQueryOptions, instanceActivityQueryOptions, instanceRulesQueryOptions, instanceScope, invalidateRules, loadRuleNames, reorderScopedRules, rulesQueryKey, type WorkflowScope } from "@/lib/workflow-scope"
 import {
   getRuleTagActions,
   pendingDeletesQueryKey,
@@ -45,20 +46,22 @@ import {
   toDuplicateInput,
   inCardOrder,
   toDryRunInput,
+  toRuleInput,
   toExportFormat,
   toExportJSON
 } from "@/lib/workflow-utils"
-import type { Automation, AutomationActivity, AutomationPreviewInput, AutomationPreviewResult, AutomationPreviewTorrent, AutomationRule, PendingDeleteGroup, PreviewView, RuleCondition } from "@/types"
+import type { Automation, AutomationActivity, AutomationRule, PendingDeleteGroup, RuleCondition } from "@/types"
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { ChevronRight, Clock, Download, Plus, RefreshCcw, Search, Settings, Trash2, Upload } from "lucide-react"
-import { useCallback, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
+import { useCallback, useMemo, useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import i18n from "../../../i18n"
 import { toast } from "sonner"
 import { AutomationActivityRunDialog } from "./AutomationActivityRunDialog"
 import { DeletePreviewCounts } from "./DeletePreviewCounts"
 import { GlobalRunInstancePicker, MoveToGlobalDialog } from "./GlobalRuleDialogs"
+import { useSelectionSummary, useTagRemovalCheck } from "./useGlobalInstanceSelection"
 import { GlobalWorkflowsItem } from "./GlobalWorkflowsItem"
 import { PendingDeletesDialog } from "./PendingDeletesDialog"
 import { UnregisteredDeleteFacts } from "./UnregisteredDeleteFacts"
@@ -148,6 +151,11 @@ function formatAction(action: AutomationActivity["action"]): string {
   }
   const key = actionKeys[action]
   return key ? i18n.t(`preferences.workflowsOverview.actions.${key}`, { ns: "instances" }) : action
+}
+
+function activityRuleName(event: AutomationActivity): string | undefined {
+  if (event.ruleId !== undefined && event.ruleId < 0) return i18n.t("preferences.workflowsOverview.scheduledDelete", { ns: "instances" })
+  return event.ruleName
 }
 
 function getOutcomeBadgeText(event: AutomationActivity): string {
@@ -300,24 +308,11 @@ function parseExpanded(raw: string): string[] | null {
 
 const EXPANDED_SETTING = { defaultValue: null, parse: parseExpanded }
 
-interface PreviewTarget {
-  scope: WorkflowScope
-  instanceId: number
-  rule: AutomationRule
-  generation: number
-}
-
-function fetchPreview(target: PreviewTarget, page: Pick<AutomationPreviewInput, "previewLimit" | "previewOffset" | "previewView">) {
-  return previewScopedRule(target.scope, target.instanceId, { ...target.rule, enabled: true, ...page })
-}
-
-function isSamePreview(a: PreviewTarget, b: PreviewTarget): boolean {
-  return a.generation === b.generation
-}
-
 export function WorkflowsOverview() {
+  const summary = useSelectionSummary()
   const { t } = useTranslation("instances")
   const { instances } = useInstances()
+  const instanceName = useInstanceName()
   const queryClient = useQueryClient()
 
   useActivityStream()
@@ -335,16 +330,7 @@ export function WorkflowsOverview() {
   const [editing, setEditing] = useState<{ scope: WorkflowScope; rule: AutomationRule | null; startInstanceId?: number; key: number } | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<{ scope: WorkflowScope; rule: AutomationRule } | null>(null)
   const [runNowTarget, setRunNowTarget] = useState<RunWorkflowNowTarget | null>(null)
-  const [enableConfirm, setEnableConfirm] = useState<PreviewTarget & {
-    preview: AutomationPreviewResult | null
-    isInitialLoading: boolean
-    error?: string
-  } | null>(null)
-  const [previewView, setPreviewView] = useState<PreviewView>("needed")
-  const [isLoadingPreviewView, setIsLoadingPreviewView] = useState(false)
-  const [isExporting, setIsExporting] = useState(false)
-  const previewPageSize = 25
-  const previewGeneration = useRef(0)
+  const { target: enableConfirm, preview, open: openPreview, close: closePreview, changeInstance } = useWorkflowPreview<AutomationRule>("overview")
 
   const reorderRules = useMutation<
     void,
@@ -473,40 +459,6 @@ export function WorkflowsOverview() {
     },
   })
 
-  const previewRule = useMutation({
-    mutationFn: ({ target, view }: { target: PreviewTarget; view: PreviewView }) =>
-      fetchPreview(target, { previewLimit: previewPageSize, previewOffset: 0, previewView: view }),
-    onSuccess: (preview, { target }) => {
-      setEnableConfirm(prev => prev && isSamePreview(prev, target) ? { ...prev, preview, isInitialLoading: false } : prev)
-    },
-    onError: (error, { target }) => {
-      const message = error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.previewFailed")
-      setEnableConfirm(prev => prev && isSamePreview(prev, target) ? { ...prev, isInitialLoading: false, error: message } : prev)
-    },
-  })
-
-  const loadMorePreview = useMutation({
-    mutationFn: ({ target, offset }: { target: PreviewTarget; offset: number }) =>
-      fetchPreview(target, { previewLimit: previewPageSize, previewOffset: offset, previewView }),
-    onSuccess: (preview, { target }) => {
-      setEnableConfirm(prev => {
-        if (!prev?.preview || !isSamePreview(prev, target)) return prev
-        return {
-          ...prev,
-          preview: {
-            ...prev.preview,
-            examples: [...prev.preview.examples, ...preview.examples],
-            totalMatches: preview.totalMatches,
-            waitingCount: preview.waitingCount,
-          },
-        }
-      })
-    },
-    onError: (error) => {
-      toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.loadMoreFailed"))
-    },
-  })
-
   const createWorkflow = useMutation({
     mutationFn: ({ scope, payload }: { scope: WorkflowScope; payload: Parameters<typeof api.createAutomation>[1] }) =>
       createScopedRule(scope, payload),
@@ -584,11 +536,7 @@ export function WorkflowsOverview() {
   const handleToggle = (scope: WorkflowScope, rule: AutomationRule, previewInstanceId: number | undefined) => {
     if (togglingIds.has(rule.id)) return
     if (previewInstanceId !== undefined && !rule.enabled && (isDeleteRule(rule) || isCategoryRule(rule) || isTagRule(rule))) {
-      const target = { scope, instanceId: previewInstanceId, rule, generation: ++previewGeneration.current }
-      setPreviewView("needed")
-      setIsLoadingPreviewView(false)
-      setEnableConfirm({ ...target, preview: null, isInitialLoading: true })
-      previewRule.mutate({ target, view: "needed" })
+      openPreview({ scope, instanceId: previewInstanceId, rule })
     } else {
       toggleEnabled.mutate({ scope, rule, id: rule.id })
     }
@@ -599,95 +547,18 @@ export function WorkflowsOverview() {
     return conditionUsesField(rule.conditions?.delete?.condition, "FREE_SPACE")
   }
 
-  const handlePreviewViewChange = async (newView: PreviewView) => {
-    if (!enableConfirm) return
-    const current = enableConfirm
-    const target = { ...current, generation: ++previewGeneration.current }
-    setEnableConfirm(prev => prev && isSamePreview(prev, current) ? { ...prev, generation: target.generation } : prev)
-    setPreviewView(newView)
-    setIsLoadingPreviewView(true)
-    try {
-      const preview = await fetchPreview(target, { previewLimit: previewPageSize, previewOffset: 0, previewView: newView })
-      setEnableConfirm(prev => prev && isSamePreview(prev, target) ? { ...prev, preview, isInitialLoading: false } : prev)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.switchViewFailed"))
-    } finally {
-      if (previewGeneration.current === target.generation) setIsLoadingPreviewView(false)
-    }
-  }
-
-  const handlePreviewInstanceChange = (instanceId: number) => {
-    if (!enableConfirm || enableConfirm.instanceId === instanceId) return
-    const target = { scope: enableConfirm.scope, instanceId, rule: enableConfirm.rule, generation: ++previewGeneration.current }
-    setIsLoadingPreviewView(false)
-    setEnableConfirm({ ...target, preview: null, isInitialLoading: true })
-    previewRule.mutate({ target, view: previewView })
-  }
-
-  const csvColumns: CsvColumn<AutomationPreviewTorrent>[] = [
-    { header: t("preferences.workflowDialog.csv.name"), accessor: item => item.name },
-    { header: t("preferences.workflowDialog.csv.hash"), accessor: item => item.hash },
-    { header: t("preferences.workflowDialog.csv.tracker"), accessor: item => item.tracker },
-    { header: t("preferences.workflowDialog.csv.size"), accessor: item => formatBytes(item.size) },
-    { header: t("preferences.workflowDialog.csv.ratio"), accessor: item => item.ratio === -1 ? t("preferences.workflowDialog.infinity") : item.ratio.toFixed(2) },
-    { header: t("preferences.workflowDialog.csv.seedingTimeSeconds"), accessor: item => item.seedingTime },
-    { header: t("preferences.workflowDialog.csv.category"), accessor: item => item.category },
-    { header: t("preferences.workflowDialog.csv.tags"), accessor: item => item.tags },
-    { header: t("preferences.workflowDialog.csv.state"), accessor: item => item.state },
-    { header: t("preferences.workflowDialog.csv.addedOn"), accessor: item => item.addedOn },
-    { header: t("preferences.workflowDialog.csv.path"), accessor: item => item.contentPath ?? "" },
-    ...(enableConfirm?.rule.conditions?.delete?.enabled ? [{ header: t("preferences.workflowDialog.csv.deletes"), accessor: (item: AutomationPreviewTorrent) => item.waitsUntil ? new Date(item.waitsUntil * 1000).toISOString() : t("preferences.workflowDialog.csv.deletesNow") }] : []),
-  ]
-
-  const handleExportPreviewCsv = async () => {
-    if (!enableConfirm?.preview) return
-
-    setIsExporting(true)
-    const total = previewRowCount(enableConfirm.preview)
-    const toastId = toast.loading(t("preferences.workflowsOverview.toast.exportProgress", { done: 0, total }))
-    try {
-      const pageSize = 500
-      const allItems: AutomationPreviewTorrent[] = []
-      let offset = 0
-
-      while (allItems.length < total) {
-        const result = await fetchPreview(enableConfirm, { previewLimit: pageSize, previewOffset: offset, previewView })
-        allItems.push(...result.examples)
-        offset += pageSize
-        toast.loading(t("preferences.workflowsOverview.toast.exportProgress", { done: allItems.length, total }), { id: toastId })
-        if (result.examples.length === 0) break
-      }
-
-      const csv = toCsv(allItems, csvColumns)
-      const ruleName = (enableConfirm.rule.name || t("preferences.workflowDialog.automationFallbackName")).replace(/[^a-zA-Z0-9-_]/g, "_")
-      downloadBlob(csv, `${ruleName}_preview.csv`)
-      toast.success(t("preferences.workflowsOverview.toast.exportedTorrents", { count: allItems.length }), { id: toastId })
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.exportFailed"), { id: toastId })
-    } finally {
-      setIsExporting(false)
-    }
-  }
-
+  const tagCheck = useTagRemovalCheck(enableConfirm?.scope.kind === "global"
+    ? { ...toRuleInput(enableConfirm.rule), instanceSelection: enableConfirm.rule.instanceSelection, enabled: true }
+    : undefined)
   const enableNote = enableConfirm?.scope.kind === "global"
-    ? t("preferences.workflowsOverview.global.enableEverywhere")
+    ? summary(enableConfirm.rule.instanceSelection)
     : t("preferences.workflowsOverview.enableRuleImmediately")
 
   const confirmEnableRule = () => {
     if (enableConfirm) {
       toggleEnabled.mutate({ scope: enableConfirm.scope, rule: enableConfirm.rule, id: enableConfirm.rule.id })
-      setEnableConfirm(null)
+      closePreview()
     }
-  }
-
-  const handleLoadMorePreview = () => {
-    if (!enableConfirm?.preview) {
-      return
-    }
-    loadMorePreview.mutate({
-      target: enableConfirm,
-      offset: enableConfirm.preview.examples.length,
-    })
   }
 
   const activeInstances = useMemo(
@@ -789,7 +660,7 @@ export function WorkflowsOverview() {
     )
   }
 
-  if (instances.length === 0) {
+  if (instances.length === 0 && !globalRulesQuery.data?.length) {
     return (
       <Card>
         <CardHeader>
@@ -877,7 +748,7 @@ export function WorkflowsOverview() {
               if (!activitySearchTerm) return true
               const nameMatch = e.torrentName?.toLowerCase().includes(activitySearchTerm)
               const hashMatch = e.hash.toLowerCase().includes(activitySearchTerm)
-              const ruleMatch = [e.ruleName, ...(e.details?.rules ?? []).map((rule) => rule.name)]
+              const ruleMatch = [activityRuleName(e), ...(e.details?.rules ?? []).map((rule) => rule.name)]
                 .some((name) => name?.toLowerCase().includes(activitySearchTerm))
               return nameMatch || hashMatch || ruleMatch
             })
@@ -1155,9 +1026,17 @@ export function WorkflowsOverview() {
                                             {formatExportedToInstanceSummary(event.details, event.outcome)}
                                           </span>
                                         ) : event.action === "transferred_to_instance" && event.hash === "" ? (
-                                          <span className="font-medium text-sm block">
-                                            {t("preferences.workflowsOverview.summary.transferredDryRun", { count: event.details?.count ?? 0 })}
-                                          </span>
+                                          <>
+                                            <span className="font-medium text-sm block">
+                                              {t("preferences.workflowsOverview.summary.transferredDryRun", { count: event.details?.count ?? 0 })}
+                                            </span>
+                                            {(event.details?.linked ?? 0) > 0 && (
+                                              <span className="text-xs text-muted-foreground block">
+                                                {t("preferences.workflowsOverview.summary.transferLinkedFiles", { count: event.details?.linked,
+                                                  target: instanceName(event.details?.targetInstanceId ?? 0) })}
+                                              </span>
+                                            )}
+                                          </>
                                         ) : event.action === "delete_waiting" ? (
                                           <span className="font-medium text-sm block">
                                             {t("preferences.workflowsOverview.summary.deleteWaiting", { count: event.details?.count ?? 0 })}
@@ -1288,7 +1167,9 @@ export function WorkflowsOverview() {
                                           let label: string
                                           const badgeClassName = "text-10 px-1.5 py-0 h-5"
 
-                                          if (deleteMode === "delete") {
+                                          if (event.outcome === "dry-run") {
+                                            label = filesKept ? t("preferences.workflowsOverview.filesKept") : t("preferences.workflowsOverview.withFiles")
+                                          } else if (deleteMode === "delete") {
                                             label = t("preferences.workflowsOverview.torrentOnly")
                                           } else if (deleteMode === "deleteWithFilesPreserveCrossSeeds" && filesKept) {
                                             label = t("preferences.workflowsOverview.filesKeptDueToCrossSeeds")
@@ -1408,7 +1289,7 @@ export function WorkflowsOverview() {
                                           <span className="text-muted-foreground">{t("preferences.workflowsOverview.programLabel", { name: event.details.programName })}</span>
                                         )}
                                         {event.ruleName && (
-                                          <span className="text-muted-foreground">{t("preferences.workflowsOverview.ruleLabel", { name: event.ruleGlobal ? t("preferences.workflowsOverview.global.nameMarked", { name: event.ruleName }) : event.ruleName })}</span>
+                                          <span className="text-muted-foreground">{t("preferences.workflowsOverview.ruleLabel", { name: event.ruleGlobal ? t("preferences.workflowsOverview.global.nameMarked", { name: event.ruleName }) : activityRuleName(event) })}</span>
                                         )}
                                         {event.details?.paths && (() => {
                                           const paths = Object.entries(event.details.paths as Record<string, number>)
@@ -1557,20 +1438,19 @@ export function WorkflowsOverview() {
       />
 
       <WorkflowPreviewDialog
-        open={!!enableConfirm}
-        onOpenChange={(open) => !open && setEnableConfirm(null)}
+        onOpenChange={(open) => !open && closePreview()}
         title={
           enableConfirm && isCategoryRule(enableConfirm.rule)? t("preferences.workflowsOverview.enableCategoryRule", { category: enableConfirm.rule.conditions?.category?.category }): enableConfirm && isTagRule(enableConfirm.rule)? t("preferences.workflowsOverview.enableTagRule"): t("preferences.workflowsOverview.enableDeleteRule")
         }
         description={
-          enableConfirm?.preview && previewRowCount(enableConfirm.preview) > 0 ? (
+          enableConfirm && preview.result && previewRowCount(preview.result) > 0 ? (
             enableConfirm && isCategoryRule(enableConfirm.rule) ? (
               <>
                 <p>
                   {t("preferences.workflowDialog.preview.categoryPrefix", { name: enableConfirm.rule.name })}{" "}
-                  <strong>{(enableConfirm.preview.totalMatches) - (enableConfirm.preview.crossSeedCount ?? 0)}</strong> {t("preferences.workflowDialog.preview.torrents", { count: (enableConfirm.preview.totalMatches) - (enableConfirm.preview.crossSeedCount ?? 0) })}
-                  {enableConfirm.preview.crossSeedCount ? (
-                    <> {t("preferences.workflowDialog.preview.and")} <strong>{enableConfirm.preview.crossSeedCount}</strong> {t("preferences.workflowDialog.preview.crossSeeds", { count: enableConfirm.preview.crossSeedCount })}</>
+                  <strong>{(preview.result.totalMatches) - (preview.result.crossSeedCount ?? 0)}</strong> {t("preferences.workflowDialog.preview.torrents", { count: (preview.result.totalMatches) - (preview.result.crossSeedCount ?? 0) })}
+                  {preview.result.crossSeedCount ? (
+                    <> {t("preferences.workflowDialog.preview.and")} <strong>{preview.result.crossSeedCount}</strong> {t("preferences.workflowDialog.preview.crossSeeds", { count: preview.result.crossSeedCount })}</>
                   ) : null}
                   {" "}{t("preferences.workflowDialog.preview.toCategory")} <strong>"{enableConfirm.rule.conditions?.category?.category}"</strong>.
                 </p>
@@ -1580,16 +1460,16 @@ export function WorkflowsOverview() {
               <>
                 <p>
                   {t("preferences.workflowDialog.preview.tagPrefix")}{" "}
-                  <strong>{(enableConfirm.preview.totalMatches) - (enableConfirm.preview.crossSeedCount ?? 0)}</strong> {t("preferences.workflowDialog.preview.torrents", { count: (enableConfirm.preview.totalMatches) - (enableConfirm.preview.crossSeedCount ?? 0) })}
-                  {enableConfirm.preview.crossSeedCount ? (
-                    <> {t("preferences.workflowDialog.preview.and")} <strong>{enableConfirm.preview.crossSeedCount}</strong> {t("preferences.workflowDialog.preview.crossSeeds", { count: enableConfirm.preview.crossSeedCount })}</>
+                  <strong>{(preview.result.totalMatches) - (preview.result.crossSeedCount ?? 0)}</strong> {t("preferences.workflowDialog.preview.torrents", { count: (preview.result.totalMatches) - (preview.result.crossSeedCount ?? 0) })}
+                  {preview.result.crossSeedCount ? (
+                    <> {t("preferences.workflowDialog.preview.and")} <strong>{preview.result.crossSeedCount}</strong> {t("preferences.workflowDialog.preview.crossSeeds", { count: preview.result.crossSeedCount })}</>
                   ) : null}.
                 </p>
                 <p className="text-muted-foreground text-sm">{enableNote}</p>
               </>
             ) : (
               <>
-                <DeletePreviewCounts preview={enableConfirm.preview} enabled name={enableConfirm.rule.name} />
+                <DeletePreviewCounts preview={preview.result} enabled name={enableConfirm.rule.name} />
                 <p className="text-muted-foreground text-sm">{enableNote}</p>
               </>
             )
@@ -1600,27 +1480,20 @@ export function WorkflowsOverview() {
             </>
           )
         }
-        preview={enableConfirm?.preview ?? null}
+        preview={preview}
+        tagCheck={tagCheck}
         condition={enableConfirm ? previewCondition(enableConfirm.rule) : null}
         onConfirm={confirmEnableRule}
-        previewError={enableConfirm?.error ?? null}
-        onLoadMore={handleLoadMorePreview}
-        isLoadingMore={loadMorePreview.isPending}
         confirmLabel={t("preferences.workflowsOverview.enableRule")}
+        withoutPreview={{ label: t("preferences.workflowPreview.enableWithoutPreview"), hint: enableNote }}
         isConfirming={toggleEnabled.isPending}
         destructive={enableConfirm ? isDeleteRule(enableConfirm.rule) : false}
-        previewView={previewView}
-        onPreviewViewChange={handlePreviewViewChange}
         showPreviewViewToggle={enableConfirm ? ruleUsesFreeSpace(enableConfirm.rule) : false}
-        isLoadingPreview={isLoadingPreviewView}
-        onExport={handleExportPreviewCsv}
-        isExporting={isExporting}
-        isInitialLoading={enableConfirm?.isInitialLoading ?? false}
         instancePicker={enableConfirm?.scope.kind === "global" ? (
           <GlobalRunInstancePicker
             instances={activeInstances}
             value={enableConfirm.instanceId}
-            onChange={handlePreviewInstanceChange}
+            onChange={changeInstance}
             skips={globalRulesQuery.data?.find(rule => rule.id === enableConfirm.rule.id)?.willNotRunOn}
           />
         ) : undefined}

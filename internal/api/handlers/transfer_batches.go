@@ -66,6 +66,7 @@ type transferBatchSummary struct {
 	FreeAt       string       `json:"freeAt"`
 	OtherFolders bool         `json:"otherFolders"`
 	NoFileAccess bool         `json:"noFileAccess"`
+	Linked       int          `json:"linkedTorrents"`
 }
 
 func batchOf(b transfer.Batch) transferBatch {
@@ -150,7 +151,7 @@ func (h *TransfersHandler) BatchSummary(w http.ResponseWriter, r *http.Request) 
 	}
 	RespondJSON(w, r, http.StatusOK, transferBatchSummary{Torrents: summary.Torrents, Bytes: summary.Bytes, BytesKnown: summary.BytesKnown,
 		Way: summary.Way, Free: summary.Free, FreeKnown: summary.FreeKnown, FreeAt: summary.FreeAt, OtherFolders: summary.OtherFolders,
-		NoFileAccess: summary.NoFileAccess})
+		NoFileAccess: summary.NoFileAccess, Linked: summary.Linked})
 }
 
 func (h *TransfersHandler) Batches(w http.ResponseWriter, r *http.Request) {

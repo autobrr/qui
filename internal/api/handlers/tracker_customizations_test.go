@@ -32,3 +32,16 @@ func TestTrackerCustomizationCreateIgnoresIncludedInStats(t *testing.T) {
 	require.Equal(t, http.StatusOK, list.Code)
 	require.Contains(t, list.Body.String(), `"domains":["a.example.invalid","b.example.invalid"]`)
 }
+
+func TestTrackerCustomizationListWithNoRowsAnswersAnEmptyArray(t *testing.T) {
+	t.Parallel()
+
+	db := testdb.NewMigratedSQLite(t, "tracker-customizations-empty-list")
+	handler := NewTrackerCustomizationHandler(models.NewTrackerCustomizationStore(db), nil)
+
+	rec := httptest.NewRecorder()
+	handler.List(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/tracker-customizations", nil))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.JSONEq(t, `[]`, rec.Body.String())
+}

@@ -29,7 +29,7 @@ import type { InstanceResponse, TorznabSearchCacheMetadata, TorznabSearchResult 
 import { useQueryClient } from "@tanstack/react-query"
 import type { TFunction } from "i18next"
 import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, Database, Download, ExternalLink, MoreHorizontal, Plus, RefreshCw, X, Zap } from "lucide-react"
-import { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from "react"
+import { memo, useCallback, useDeferredValue, useId, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -511,16 +511,26 @@ interface AddTrigger {
 }
 
 function useFirstTab() {
-  const [tabbed, setTabbed] = useState(false)
-  useEffect(() => {
-    if (tabbed) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Tab") setTabbed(true)
-    }
-    document.addEventListener("keydown", onKeyDown)
-    return () => document.removeEventListener("keydown", onKeyDown)
-  }, [tabbed])
-  return tabbed
+  const [store] = useState(firstTabStore)
+  return useSyncExternalStore(store.subscribe, store.tabbed)
+}
+
+function firstTabStore() {
+  let tabbed = false
+  return {
+    tabbed: () => tabbed,
+    subscribe(onChange: () => void) {
+      if (tabbed) return () => {}
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key !== "Tab") return
+        tabbed = true
+        document.removeEventListener("keydown", onKeyDown)
+        onChange()
+      }
+      document.addEventListener("keydown", onKeyDown)
+      return () => document.removeEventListener("keydown", onKeyDown)
+    },
+  }
 }
 
 function TipButton({ tip, ...props }: ComponentProps<typeof Button> & { tip?: string }) {

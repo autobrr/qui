@@ -6,6 +6,7 @@ package crossseed
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -87,6 +88,7 @@ type AddFacts struct {
 	LinkTree             bool
 	PoolMember           bool
 	LinkedPaths          map[string]struct{}
+	recovery             recoveryLayout
 	RecoverMissingFiles  bool
 	ManualAssembly       bool
 	SeasonPackLinked     float64
@@ -328,6 +330,15 @@ func (a *Adder) Add(ctx context.Context, req AddRequest) AddResult {
 	}
 
 	response, err := a.sync.AddTorrent(ctx, instanceID, req.Torrent, options)
+	if dup, ok := errors.AsType[*qbittorrent.DuplicateTorrentError](err); ok {
+		log.Debug().
+			Int("instanceID", instanceID).
+			Strs("torrentHashes", hashStrings(req.Check.hashes)).
+			Str("existingHash", dup.Existing.Hash).
+			Str("existingName", dup.Existing.Name).
+			Msg("Cross-seed add refused: torrent already exists in instance")
+		return AddResult{Status: runresult.Exists, Message: existsInThisInstance, Existing: dup.Existing}
+	}
 	if err != nil {
 		log.Error().
 			Err(err).
@@ -374,6 +385,7 @@ func (a *Adder) Add(ctx context.Context, req AddRequest) AddResult {
 			InstanceID:          instanceID,
 			Hashes:              infohash.NewSet(append(infohash.ParseAll([]string{hash}), req.Check.hashes...)...).Hashes(),
 			LinkedPaths:         req.Facts.LinkedPaths,
+			recovery:            req.Facts.recovery,
 			Gate:                v.gate,
 			Verify:              v.verify,
 			SkipAutoResume:      req.Facts.SkipAutoResume,

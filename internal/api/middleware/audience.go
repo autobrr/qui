@@ -19,8 +19,19 @@ var secretKindPermissions = [...]struct {
 	{secrets.NotificationToken, models.AreaNotifications},
 }
 
+func HasNoAudience(r *http.Request) bool {
+	return r == nil || r.Context().Value(ctxkeys.NoAudience) != nil
+}
+
+func SentStandIn(r *http.Request, sent string) string {
+	if unmarked, ok := r.Context().Value(ctxkeys.LinkMark).(func(string) string); ok {
+		return unmarked(sent)
+	}
+	return sent
+}
+
 func AudienceOf(r *http.Request) secrets.Audience {
-	if r == nil || r.Context().Value(ctxkeys.NoAudience) != nil {
+	if HasNoAudience(r) {
 		return secrets.Audience{}
 	}
 	key, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)

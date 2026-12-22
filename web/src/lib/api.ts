@@ -31,6 +31,7 @@ import type {
   AutomationPreviewResult,
   AutomationRule,
   GlobalAutomation,
+  GlobalInstance,
   GlobalCheckResult,
   GlobalRunResult,
   MoveToGlobalResult,
@@ -197,8 +198,10 @@ import type {
   ArrTestConnectionRequest,
   ArrTestResponse
 } from "@/types/arr"
+import { AddFailedError } from "./add-torrent-answer"
 import { getApiBaseUrl, withBasePath } from "./base-url"
-import { consumeBootPrefetch } from "./boot-prefetch"
+import { clearBootCache } from "./boot-cache"
+import { consumeBootPrefetch, setSignedInHint } from "./boot-prefetch"
 import { recordFailedRequest } from "./failed-requests"
 import { normalizeCrossInstanceTorrents, type RawCrossInstanceTorrent } from "./cross-instance-torrents"
 import type { CustomThemeFile } from "./custom-themes"
@@ -317,31 +320,46 @@ function isSSOHTMLResponse(response: Response): boolean {
   return status < 500
 }
 
-async function isLikelySSOHTMLResponse(response: Response): Promise<boolean> {
+async function isLikelySSOHTMLResponse(response: Response, options?: { consumeBody?: boolean }): Promise<boolean> {
   if (isSSOHTMLResponse(response)) {
+    if (options?.consumeBody) {
+      void response.body?.cancel().catch(() => undefined)
+    }
     return true
   }
 
   if (response.status >= 500) {
+    if (options?.consumeBody) {
+      void response.body?.cancel().catch(() => undefined)
+    }
     return false
   }
 
   const contentType = response.headers.get("content-type") || ""
   if (contentType && !contentType.includes("text/html")) {
+    if (options?.consumeBody) {
+      void response.body?.cancel().catch(() => undefined)
+    }
     return false
   }
 
   if (response.headers.get("content-disposition")) {
+    if (options?.consumeBody) {
+      void response.body?.cancel().catch(() => undefined)
+    }
     return false
   }
 
   const contentLength = Number(response.headers.get("content-length") || "0")
   if (contentLength > 1_000_000) {
+    if (options?.consumeBody) {
+      void response.body?.cancel().catch(() => undefined)
+    }
     return false
   }
 
   try {
-    const body = response.clone().body
+    const body = options?.consumeBody ? response.body : response.clone().body
     if (!body) {
       return false
     }
@@ -367,7 +385,11 @@ async function isLikelySSOHTMLResponse(response: Response): Promise<boolean> {
         }
       }
     } finally {
-      await reader.cancel().catch(() => undefined)
+      if (options?.consumeBody) {
+        await reader.cancel().catch(() => undefined)
+      } else {
+        void reader.cancel().catch(() => undefined)
+      }
       reader.releaseLock()
     }
     snippet += decoder.decode()
@@ -417,7 +439,68 @@ async function deleteCaches(quiScope: string): Promise<void> {
   }
 }
 
-async function attemptSSORecoveryNavigation(options?: { bypassGuard?: boolean; target?: string }): Promise<boolean> {
+const SW_BYPASS_PARAM = "qui-sw-bypass"
+const SSO_PROBE_TIMEOUT_MS = 3_000
+let ssoProbeInFlight: Promise<boolean> | null = null
+
+async function probeSSORedirect(): Promise<boolean> {
+  if (ssoProbeInFlight) return ssoProbeInFlight
+  ssoProbeInFlight = (async () => {
+    const controller = new AbortController()
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    const timeoutPromise = new Promise<false>((resolve) => {
+      timeoutId = setTimeout(() => {
+        controller.abort()
+        resolve(false)
+      }, SSO_PROBE_TIMEOUT_MS)
+    })
+    const probePromise = (async () => {
+      try {
+        const response = await fetch(`${API_BASE}/auth/validate`, {
+          method: "GET",
+          credentials: "include",
+          redirect: "manual",
+          signal: controller.signal,
+          headers: {
+            "X-Requested-With": "XMLHttpRequest",
+          },
+        })
+        if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+          void response.body?.cancel().catch(() => undefined)
+          return true
+        }
+        return await isLikelySSOHTMLResponse(response, { consumeBody: true })
+      } catch {
+        return false
+      }
+    })()
+    try {
+      return await Promise.race([probePromise, timeoutPromise])
+    } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId)
+      ssoProbeInFlight = null
+    }
+  })()
+  return ssoProbeInFlight
+}
+
+async function isProxyUnauthorizedResponse(response: Response, url: string): Promise<boolean> {
+  if (response.status !== 401) return false
+  if (response.headers.has("www-authenticate") || response.headers.has("cf-mitigated")) {
+    return true
+  }
+  if (!url.includes("/api/auth/me")) return false
+  const contentType = response.headers.get("content-type") || ""
+  if (!contentType.includes("application/json")) return true
+  try {
+    const body: unknown = await response.clone().json()
+    return !(typeof body === "object" && body !== null && "error" in body && body.error === "Not authenticated")
+  } catch {
+    return true
+  }
+}
+
+function canAttemptSSORecoveryNavigation(options?: { bypassGuard?: boolean }): boolean {
   if (ssoRecoveryPaused || typeof window === "undefined" || typeof sessionStorage === "undefined") {
     return false
   }
@@ -430,15 +513,20 @@ async function attemptSSORecoveryNavigation(options?: { bypassGuard?: boolean; t
   if (!options?.bypassGuard && sessionStorage.getItem(SSO_RECOVERY_GUARD_KEY)) {
     return false
   }
+  return true
+}
+
+function attemptSSORecoveryNavigation(options?: { bypassGuard?: boolean }): boolean {
+  if (!canAttemptSSORecoveryNavigation(options)) {
+    return false
+  }
   sessionStorage.setItem(SSO_RECOVERY_GUARD_KEY, "1")
   sessionStorage.setItem(SSO_RECOVERY_TS_KEY, Date.now().toString())
-
-  await clearQuiServiceWorker()
-
   sessionStorage.setItem("qui_sso_recovered", "1")
 
-  const target = options?.target ?? withBasePath("/")
-  window.location.assign(new URL(target, window.location.origin).href)
+  const recoveryUrl = new URL(withBasePath("/"), window.location.origin)
+  recoveryUrl.searchParams.set(SW_BYPASS_PARAM, "1")
+  window.location.assign(recoveryUrl.href)
   return true
 }
 
@@ -547,8 +635,13 @@ async function fetchPastSSO(url: string, options: RequestInit, transport: Transp
         credentials: "include",
       })
   } catch (error) {
-    if (!isSetupCheck && isSSOBlockedNetworkError(error) && url.includes("/api/")) {
-      if (await attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {
+    if (
+      !isSetupCheck &&
+      isSSOBlockedNetworkError(error) &&
+      url.includes("/api/") &&
+      canAttemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })
+    ) {
+      if (await probeSSORedirect() && attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {
         return new Promise<Response>(() => {})
       }
     }
@@ -559,7 +652,7 @@ async function fetchPastSSO(url: string, options: RequestInit, transport: Transp
   }
 
   if (await isLikelySSOHTMLResponse(response)) {
-    if (await attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {
+    if (attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {
       return new Promise<Response>(() => {})
     }
     const message = i18n.t("errors.ssoHtmlResponse", { ns: "common" })
@@ -567,7 +660,14 @@ async function fetchPastSSO(url: string, options: RequestInit, transport: Transp
     throw new Error(message)
   }
 
-  clearSSORecoveryGuard()
+  const proxyUnauthorized = !isSetupCheck && await isProxyUnauthorizedResponse(response, url)
+  if (proxyUnauthorized) {
+    if (attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {
+      return new Promise<Response>(() => {})
+    }
+  } else {
+    clearSSORecoveryGuard()
+  }
   if (!response.ok) {
     const time = new Date().toISOString()
     void extractErrorData(response.clone()).then(({ message }) => recordFailedRequest(url, options.method, response.status, message, time))
@@ -738,6 +838,8 @@ class ApiClient {
       return
     }
 
+    setSignedInHint(false)
+    clearBootCache()
     window.location.href = withBasePath("/login")
     throw new Error("Session expired")
   }
@@ -1207,7 +1309,7 @@ class ApiClient {
 
   async getTorrentField(
     instanceId: number,
-    field: "name" | "hash" | "full_path" | "tags" | "magnet_uri",
+    field: "name" | "hash" | "full_path" | "tags" | "magnet_uri" | "count",
     params: {
       sort?: string
       order?: "asc" | "desc"
@@ -1219,12 +1321,14 @@ class ApiClient {
       excludeHashes?: string[]
       excludeTargets?: Array<{ instanceId: number; hash: string }>
       instanceIds?: number[]
-    }
+    },
+    signal?: AbortSignal
   ): Promise<{ values: string[]; total: number }> {
     return this.request(
       `/instances/${instanceId}/torrents/field`,
       {
         method: "POST",
+        signal,
         body: JSON.stringify({
           field,
           sort: params.sort,
@@ -1338,12 +1442,16 @@ class ApiClient {
 
     if (!response.ok) {
       let errorMessage = `HTTP error! status: ${response.status}`
+      let errorData: (Partial<AddTorrentResponse> & { error?: string }) | undefined
       try {
-        const errorData = await response.json()
-        errorMessage = errorData.error || errorData.message || errorMessage
+        errorData = await response.json()
+        errorMessage = errorData?.error || errorData?.message || errorMessage
       } catch {
         const errorText = await response.text().catch(() => "")
         errorMessage = errorText || errorMessage
+      }
+      if (errorData?.failedFiles?.length || errorData?.failedURLs?.length) {
+        throw new AddFailedError(errorMessage, { message: errorMessage, added: 0, failed: 0, ...errorData })
       }
       throw new Error(errorMessage)
     }
@@ -1364,12 +1472,13 @@ class ApiClient {
     data: {
       hashes: string[]
       targets?: Array<{ instanceId: number; hash: string }>
-      action: "pause" | "resume" | "delete" | "recheck" | "reannounce" | "increasePriority" | "decreasePriority" | "topPriority" | "bottomPriority" | "setCategory" | "addTags" | "removeTags" | "setTags" | "setComment" | "toggleAutoTMM" | "forceStart" | "setShareLimit" | "setUploadLimit" | "setDownloadLimit" | "setLocation" | "editTrackers" | "addTrackers" | "removeTrackers" | "toggleSequentialDownload"
+      action: "pause" | "resume" | "delete" | "recheck" | "reannounce" | "increasePriority" | "decreasePriority" | "topPriority" | "bottomPriority" | "setCategory" | "addTags" | "removeTags" | "setTags" | "setComment" | "toggleAutoTMM" | "forceStart" | "setShareLimit" | "setUploadLimit" | "setDownloadLimit" | "setLocation" | "editTrackers" | "addTrackers" | "removeTrackers" | "toggleSequentialDownload" | "scheduleDelete" | "cancelScheduledDelete"
       deleteFiles?: boolean
       category?: string
       tags?: string
       comment?: string
       enable?: boolean
+      requireSingle?: boolean
       selectAll?: boolean
       filters?: TorrentFilters
       search?: string
@@ -1387,6 +1496,9 @@ class ApiClient {
       trackerOldURL?: string
       trackerNewURL?: string
       trackerURLs?: string
+      seedingTimeSeconds?: number
+      ratio?: number
+      blockCrossSeeds?: boolean
     }
   ): Promise<void> {
     return this.request(`/instances/${instanceId}/torrents/bulk-action`, {
@@ -2293,6 +2405,10 @@ class ApiClient {
     })
   }
 
+  async listGlobalInstances(): Promise<GlobalInstance[]> {
+    return this.request("/automations/global/instances")
+  }
+
   async listGlobalAutomations(): Promise<GlobalAutomation[]> {
     return this.request("/automations/global")
   }
@@ -2324,10 +2440,11 @@ class ApiClient {
     })
   }
 
-  async previewGlobalAutomation(instanceId: number, payload: AutomationPreviewInput): Promise<AutomationPreviewResult> {
+  async previewGlobalAutomation(instanceId: number, payload: AutomationPreviewInput, signal?: AbortSignal): Promise<AutomationPreviewResult> {
     return this.request<AutomationPreviewResult>(`/automations/global/preview?instanceId=${instanceId}`, {
       method: "POST",
       body: JSON.stringify(payload),
+      signal,
     })
   }
 
@@ -2397,10 +2514,11 @@ class ApiClient {
     })
   }
 
-  async previewAutomation(instanceId: number, payload: AutomationPreviewInput): Promise<AutomationPreviewResult> {
+  async previewAutomation(instanceId: number, payload: AutomationPreviewInput, signal?: AbortSignal): Promise<AutomationPreviewResult> {
     return this.request<AutomationPreviewResult>(`/instances/${instanceId}/automations/preview`, {
       method: "POST",
       body: JSON.stringify(payload),
+      signal,
     })
   }
 

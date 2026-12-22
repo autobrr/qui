@@ -5,10 +5,8 @@ package crossseed
 
 import (
 	"context"
+	"database/sql"
 	"errors"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync"
@@ -21,7 +19,8 @@ import (
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
-	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -81,7 +80,7 @@ type partialPoolPollingSyncManager struct {
 	checkingAfterRead int
 }
 
-func (m *partialPoolPollingSyncManager) GetTorrentRefs(context.Context, int, qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
+func (m *partialPoolPollingSyncManager) TorrentRefs(context.Context, int, qbittorrent.TorrentRead) ([]*qbt.Torrent, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.reads++
@@ -185,7 +184,7 @@ type scopedPartialPoolSyncManager struct {
 	actions               []string
 }
 
-func (m *scopedPartialPoolSyncManager) GetTorrentRefs(_ context.Context, instanceID int, _ qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
+func (m *scopedPartialPoolSyncManager) TorrentRefs(_ context.Context, instanceID int, _ qbittorrent.TorrentRead) ([]*qbt.Torrent, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.torrentsErrByInstance[instanceID]; err != nil {
@@ -430,7 +429,7 @@ func TestPartialPoolStalledPauseFailureRetriesUntilStopped(t *testing.T) {
 	require.True(t, member.ReviewPausePending)
 
 	syncManager.bulkActionErr = nil
-	service.reconcilePartialPoolReviewPauses(t.Context(), reloaded, snapshots)
+	service.refreshPartialPoolFiles(t.Context(), reloaded, snapshots, false)
 	require.Equal(t, []string{"pause:" + member.TorrentKey, "pause:" + member.TorrentKey}, syncManager.recordedActions())
 	reloaded, err = store.GetPartialPool(t.Context(), pool.ID)
 	require.NoError(t, err)
@@ -438,7 +437,7 @@ func TestPartialPoolStalledPauseFailureRetriesUntilStopped(t *testing.T) {
 	require.True(t, member.ReviewPausePending)
 
 	snapshot.torrent.State = qbt.TorrentStateStoppedDl
-	service.reconcilePartialPoolReviewPauses(t.Context(), reloaded, snapshots)
+	service.refreshPartialPoolFiles(t.Context(), reloaded, snapshots, false)
 	reloaded, err = store.GetPartialPool(t.Context(), pool.ID)
 	require.NoError(t, err)
 	member = reloaded.Members[0]
@@ -482,9 +481,10 @@ func TestSelectPartialPoolDownloaderWaitsForAvailablePoolFilePropagation(t *test
 	sourceSnapshot.fileByIndex[0] = sourceSnapshot.files[0]
 	require.Same(t, target, service.selectPartialPoolDownloader(t.Context(), pool, snapshots, now), "stale durable availability must not strand the deferred member")
 
-	sourceSnapshot.torrent.State = qbt.TorrentStateCheckingUp
+	sourceSnapshot.torrent.State = qbt.TorrentStateUploading
 	sourceSnapshot.files[0].Progress = 1
 	sourceSnapshot.fileByIndex[0] = sourceSnapshot.files[0]
+	require.Nil(t, service.selectPartialPoolDownloader(t.Context(), pool, snapshots, now), "a complete source must supply the file before the target starts downloading")
 	delete(snapshots, source.ID)
 	require.Same(t, target, service.selectPartialPoolDownloader(t.Context(), pool, snapshots, now), "an unavailable source instance must not strand the deferred member")
 
@@ -1736,6 +1736,12 @@ func TestPartialPoolCoordinatorPausesExternalTransferWhenFileRefreshFails(t *tes
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusComplete, partialPoolMemberByTorrentKey(reloaded, staleComplete.TorrentKey).Status)
 	require.Equal(t, 1, syncManager.filesCalls)
 	require.Equal(t, []string{"pause:" + external.TorrentKey, "pause:" + staleComplete.TorrentKey}, syncManager.recordedActions())
+
+	syncManager.bulkActionErr = errors.New("synthetic pause failure")
+	lines := logbudget.Count(t, func() {
+		service.reconcilePartialPoolsScheduled(t.Context(), now.Add(partialPoolActiveRecoveryInterval), partialPoolWake{}, false)
+	})
+	require.Positive(t, lines.Message("Failed to pause unowned partial pool transfer"))
 }
 
 func TestPartialPoolExpiredCooldownSurvivesTransientFileRefreshFailure(t *testing.T) {
@@ -2122,7 +2128,7 @@ func TestObservePartialPoolMembersRetainsPendingAdmissionWithoutAuthoritativeAbs
 	pool, member, err := store.RegisterPartialPoolMember(t.Context(), registration)
 	require.NoError(t, err)
 
-	service := &partialPoolCoordinator{automationStore: store, syncManager: &recheckResumeSyncManager{}}
+	service := &partialPoolCoordinator{automationStore: store, syncManager: &scopedPartialPoolSyncManager{torrentsErr: errors.New("update failed")}}
 	observed := service.observePartialPoolMembers(t.Context(), member.CreatedAt.Add(partialPoolRecheckGrace), pool, map[int]partialPoolTorrentInventory{
 		instanceID: {loaded: true, byAlias: map[string]*qbt.Torrent{}},
 	}, partialPoolAllLocal(pool))
@@ -2148,10 +2154,13 @@ func TestPartialPoolAdmissionDriftPausesForReview(t *testing.T) {
 			wantFilesCalls: 1,
 		},
 		{
-			name:   "save path",
+			name:   "save path during a new download",
 			status: models.CrossSeedPartialPoolMemberStatusComplete,
-			mutate: func(torrent *qbt.Torrent, _ qbt.TorrentFiles) {
+			mutate: func(torrent *qbt.Torrent, files qbt.TorrentFiles) {
 				torrent.SavePath = filepath.Join(torrent.SavePath, "moved")
+				torrent.State = qbt.TorrentStateDownloading
+				torrent.AmountLeft = files[0].Size / 2
+				torrent.Progress, files[0].Progress = 0.5, 0.5
 			},
 			reason: "qBittorrent save path no longer matches admitted root",
 		},
@@ -2200,7 +2209,7 @@ func TestPartialPoolAdmissionDriftPausesForReview(t *testing.T) {
 			member = pool.Members[0]
 			require.Equal(t, test.status, member.Status, "completion waits for admitted evidence validation")
 			snapshots := map[int64]*partialPoolMemberSnapshot{member.ID: {torrent: torrent}}
-			service.refreshPartialPoolFiles(t.Context(), pool, snapshots)
+			service.refreshPartialPoolFiles(t.Context(), pool, snapshots, true)
 
 			require.Equal(t, test.wantFilesCalls, sync.filesCalls)
 			require.Equal(t, []string{"pause:" + member.TorrentKey}, sync.bulkActions)
@@ -2437,7 +2446,7 @@ func TestPartialPoolManualMemberCompletesAfterEvidenceValidation(t *testing.T) {
 	service := &partialPoolCoordinator{automationStore: store,
 		settings: store.GetSettings, syncManager: sync}
 	snapshots := map[int64]*partialPoolMemberSnapshot{member.ID: {torrent: torrent}}
-	service.refreshPartialPoolFiles(t.Context(), pool, snapshots)
+	service.refreshPartialPoolFiles(t.Context(), pool, snapshots, true)
 	requirePartialPoolReconciled(t, service, time.Now(), pool, snapshots, 0)
 
 	reloaded, err := store.GetPartialPool(t.Context(), pool.ID)
@@ -2600,6 +2609,20 @@ func TestPartialPoolExceptionalStateRecovery(t *testing.T) {
 	handled, _ = service.reconcilePartialPoolExceptionalState(ctx, time.Now(), hardlinkMember, hardlinkSnapshot)
 	require.True(t, handled)
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, hardlinkMember.Status)
+
+	service.syncManager = &failingPartialPoolRecheckSyncManager{}
+	rejected := register("rejected", models.CrossSeedPartialPoolModeReflink)
+	rejectedSnapshot := partialPoolTestSnapshot(rejected, 100)
+	rejectedSnapshot.torrent.State = qbt.TorrentStateError
+	for range partialPoolRecoveryLimit {
+		handled, _ = service.reconcilePartialPoolExceptionalState(ctx, rejected.UpdatedAt.Add(partialPoolRecheckGrace), rejected, rejectedSnapshot)
+		require.True(t, handled)
+	}
+	reloaded, err := store.GetPartialPool(ctx, rejected.PoolID)
+	require.NoError(t, err)
+	rejected = partialPoolMemberByTorrentKey(reloaded, rejected.TorrentKey)
+	require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, rejected.Status)
+	require.Contains(t, rejected.LastError, "synthetic recheck failure")
 }
 
 type partialPoolTestFile struct {
@@ -2631,6 +2654,7 @@ func partialPoolTestMember(id int64, instanceID int, key string, files ...partia
 func partialPoolTestSnapshot(member *models.CrossSeedPartialPoolMember, amountLeft int64) *partialPoolMemberSnapshot {
 	snapshot := &partialPoolMemberSnapshot{
 		torrent: qbt.Torrent{
+			SavePath:   member.RootPath,
 			AmountLeft: amountLeft,
 			State:      qbt.TorrentStateStoppedDl,
 		},
@@ -2648,47 +2672,51 @@ func (*recheckResumeSyncManager) AwaitDirectoryContent(context.Context, int, str
 	return nil, nil
 }
 
-type snapshotPartialPoolSyncManager struct {
-	recheckResumeSyncManager
-	owner *syncowner.Owner
-}
+func TestObservePartialPoolMembersConfirmsMissingTorrent(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		leaveOutNew bool
+		gone        bool
+	}{
+		{name: "the update leaves out a new torrent", leaveOutNew: true},
+		{name: "the torrent is gone", gone: true},
+		{name: "the update includes the torrent"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			r := newFilesCacheRig(t)
+			r.stub.PartialUpdates, r.stub.LeaveOutNew = true, tc.leaveOutNew
+			store, err := models.NewCrossSeedStore(r.db, make([]byte, 32))
+			require.NoError(t, err)
+			pool, member, err := store.RegisterPartialPoolMember(ctx, partialPoolFilesystemRegistration(
+				r.instanceID, "source", models.CrossSeedPartialPoolModeReflink, r.stub.DefaultSavePath(),
+				models.CrossSeedPartialPoolMemberStatusWaiting, models.CrossSeedPartialPoolFileStatusMissing, nil,
+			))
+			require.NoError(t, err)
+			target, err := partialPoolLocalPath(member, member.Files[0])
+			require.NoError(t, err)
+			staging, _ := partialPoolReflinkStagingPaths(target)
+			require.NoError(t, ensurePartialPoolReflinkStagingRoot(staging))
 
-func (m *snapshotPartialPoolSyncManager) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) {
-	return m.owner, nil
-}
+			service := &partialPoolCoordinator{automationStore: store, syncManager: r.sm}
+			inventories := service.loadPartialPoolTorrentInventories(ctx, []*models.CrossSeedPartialPool{pool})
+			if !tc.gone {
+				r.stub.Add(qbtstub.Torrent{Hash: member.TorrentKey, Name: "Source"})
+			}
 
-func TestObservePartialPoolMembersKeepsMemberThatTheFreshSyncHolds(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/api/v2/app/webapiVersion":
-			_, _ = io.WriteString(w, "2.11.4")
-		case "/api/v2/sync/maindata":
-			_, _ = io.WriteString(w, `{"rid":1,"full_update":true,"torrents":{"`+fakeHash("source")+`":{"name":"Source","state":"stalledUP"}}}`)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	t.Cleanup(srv.Close)
-	owner := syncowner.New(qbt.NewClient(qbt.Config{Host: srv.URL}), qbt.DefaultSyncOptions())
-
-	store, instanceID := newPartialPoolFilesystemStore(t)
-	pool, _, err := store.RegisterPartialPoolMember(t.Context(), partialPoolFilesystemRegistration(
-		instanceID,
-		"source",
-		models.CrossSeedPartialPoolModeHardlink,
-		t.TempDir(),
-		models.CrossSeedPartialPoolMemberStatusWaiting,
-		models.CrossSeedPartialPoolFileStatusMissing,
-		nil,
-	))
-	require.NoError(t, err)
-
-	service := &partialPoolCoordinator{automationStore: store, syncManager: &snapshotPartialPoolSyncManager{owner: owner}}
-	observed := service.observePartialPoolMembers(t.Context(), pool.Members[0].CreatedAt.Add(partialPoolRecheckGrace), pool, map[int]partialPoolTorrentInventory{
-		instanceID: {loaded: true, byAlias: map[string]*qbt.Torrent{}},
-	}, partialPoolAllLocal(pool))
-	require.Contains(t, observed, pool.Members[0].ID, "the fresh sync still holds the torrent")
-
-	_, err = store.GetPartialPool(t.Context(), pool.ID)
-	require.NoError(t, err)
+			observed := service.observePartialPoolMembers(ctx, member.CreatedAt.Add(partialPoolRecheckGrace), pool, inventories, partialPoolAllLocal(pool))
+			saved, err := store.GetPartialPool(ctx, pool.ID)
+			if tc.gone {
+				require.Empty(t, observed)
+				require.Equal(t, models.CrossSeedPartialPoolMemberStatusRemoved, pool.Members[0].Status)
+				require.ErrorIs(t, err, sql.ErrNoRows)
+				require.NoDirExists(t, staging)
+				return
+			}
+			require.NoError(t, err)
+			require.Contains(t, observed, member.ID)
+			require.NotNil(t, partialPoolMemberByTorrentKey(saved, member.TorrentKey))
+			require.DirExists(t, staging)
+		})
+	}
 }

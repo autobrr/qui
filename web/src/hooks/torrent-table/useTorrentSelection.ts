@@ -10,6 +10,8 @@ import {
   headerCheckboxEvent,
   isKeySelected,
   selectAllCheckboxFlags,
+  type ExtendRangeInput,
+  type SelectionRangeRun,
   type TorrentSelectionEvent
 } from "@/lib/torrent-selection"
 import type { CopyGroupExpansion } from "@/lib/copy-groups"
@@ -35,6 +37,7 @@ export interface TorrentSelection {
   isAllSelected: boolean
   selectedKeys: ReadonlySet<string>
   excludedFromSelectAll: ReadonlySet<string>
+  rangeRun: SelectionRangeRun | null
   hasSelection: boolean
   lastSelectedIndexRef: RefObject<number | null>
   getSelectionIdentity: (torrent: Torrent) => string
@@ -42,6 +45,7 @@ export interface TorrentSelection {
   handleSelectAll: () => void
   selectAll: () => void
   selectOnly: (torrent: Torrent, index: number) => void
+  extendRange: (input: ExtendRangeInput, index: number) => void
   clearSelection: () => void
   tickRows: (rows: SelectionRow[], checked: boolean) => void
   isSelectAllChecked: boolean
@@ -76,7 +80,8 @@ export function useTorrentSelection({
 
   useEffect(() => {
     lastSelectedIndexRef.current = null
-  }, [groupExpansion, groupedRows])
+    dispatch({ type: "endRange" })
+  }, [dispatch, groupExpansion, groupedRows])
 
   const send = useCallback((event: TorrentSelectionEvent) => {
     if (!isReadOnly) {
@@ -111,6 +116,14 @@ export function useTorrentSelection({
     dispatch({ type: "selectOnly", key: getSelectionIdentity(torrent) })
     lastSelectedIndexRef.current = index
   }, [dispatch, getSelectionIdentity, isReadOnly])
+
+  const extendRange = useCallback((input: ExtendRangeInput, index: number) => {
+    if (isReadOnly) {
+      return
+    }
+    dispatch({ type: "extendRange", ...input })
+    lastSelectedIndexRef.current = index
+  }, [dispatch, isReadOnly])
 
   const tickRows = useCallback((rows: SelectionRow[], checked: boolean) => {
     send({ type: "tick", keys: rows.map(row => getSelectionIdentity(row.original)), checked })
@@ -148,6 +161,7 @@ export function useTorrentSelection({
     isAllSelected: selection.isAllSelected,
     selectedKeys: selection.selected,
     excludedFromSelectAll: selection.excluded,
+    rangeRun: selection.rangeRun,
     hasSelection,
     lastSelectedIndexRef,
     getSelectionIdentity,
@@ -155,6 +169,7 @@ export function useTorrentSelection({
     handleSelectAll,
     selectAll,
     selectOnly,
+    extendRange,
     clearSelection,
     tickRows,
     isSelectAllChecked,

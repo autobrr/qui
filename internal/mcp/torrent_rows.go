@@ -56,7 +56,7 @@ type sortField string
 
 var defaultRowFields = []rowField{"hash", "name", "state", "progress", "size", "category", "tags", "ratio", "added_on"}
 
-var unsortedRowFields = []rowField{"tracker_health"}
+var unsortedRowFields = []rowField{"tracker_health", "hash"}
 
 var rowFields = sync.OnceValue(func() []rowField {
 	typ := reflect.TypeFor[torrentRow]()

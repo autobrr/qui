@@ -85,11 +85,16 @@ func (p *Parser) Parse(name string) *rls.Release {
 	}
 
 	tags, end := rls.ParseTagsString(key)
-	release := releaseBuilder.Build(slices.Clone(tags), end)
-	enrichReleaseHDR(key, &release)
+	release := buildRelease(key, slices.Clone(tags), end)
+	p.cache.Set(key, release, ttlcache.DefaultTTL)
+	return release
+}
+
+func buildRelease(name string, tags []rls.Tag, end int) *rls.Release {
+	release := releaseBuilder.Build(tags, end)
+	enrichReleaseHDR(name, &release)
 	enrichUHDWebSource(&release)
 	enrichEpisodeRange(&release)
-	p.cache.Set(key, &release, ttlcache.DefaultTTL)
 	return &release
 }
 

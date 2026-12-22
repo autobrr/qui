@@ -35,7 +35,7 @@ func dominantFileContent(files qbt.TorrentFiles) rls.Type {
 		ext := strings.ToLower(path.Ext(file.Name))
 		if gazellemusic.IsAudioExtension(ext) {
 			audioBytes += file.Size
-		} else if _, ok := videoExtensions[ext]; ok {
+		} else if releases.IsVideoExtension(ext) {
 			videoBytes += file.Size
 		}
 		totalBytes += file.Size
@@ -210,11 +210,7 @@ func ParseTorrentMetadataWithInfo(torrentBytes []byte) (TorrentMetadata, error) 
 	}
 
 	name := pathutil.TorrentPathName(infoVal.Name)
-	hashV1 := parseHash(mi.HashInfoBytes().HexString())
-	var hashV2 infohash.Hash
-	if infoVal.HasV2() {
-		hashV2 = parseHash(metainfo.HashV2Bytes([]byte(mi.InfoBytes)).HexString())
-	}
+	hashV1, hashV2 := infohash.OfMetaInfo(mi, &infoVal)
 
 	if name == "" {
 		return TorrentMetadata{}, errors.New("torrent has no name")

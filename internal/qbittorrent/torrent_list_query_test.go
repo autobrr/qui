@@ -95,18 +95,19 @@ func byDomain(mapping map[string]map[string]struct{}) map[string]map[string]stru
 func TestSidebarCountsEqualRows(t *testing.T) {
 	t.Parallel()
 
-	torrents, mapping, sources, health := sidebarLibrary()
+	torrents, domains, sources, health := sidebarLibrary()
+	mapping := &ValidatedTrackerMapping{HashToDomains: domains, DomainToHashes: byDomain(domains)}
 	for _, useSubcategories := range []bool{false, true} {
 		t.Run(fmt.Sprintf("subcategories %t", useSubcategories), func(t *testing.T) {
 			counts := countTorrents(torrentCountsInput{
 				torrents:         torrentRefs(torrents),
 				useSubcategories: useSubcategories,
 				health:           health,
-				domainToHashes:   byDomain(mapping),
+				domainToHashes:   mapping.DomainToHashes,
 				trackers:         sources,
 			}).counts
 			rowSources := sources
-			rowSources.mapping = mapping
+			rowSources.mapping = mapping.filterDomains()
 			rows := func(filters FilterOptions) int {
 				rule := newTorrentListRule(filters, health, useSubcategories, rowSources)
 				n := 0

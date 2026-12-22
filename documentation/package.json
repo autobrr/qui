@@ -1,6 +1,7 @@
 {
   "name": "documentation",
   "version": "0.0.0",
+  "packageManager": "pnpm@11.1.2",
   "private": true,
   "scripts": {
     "docusaurus": "docusaurus",

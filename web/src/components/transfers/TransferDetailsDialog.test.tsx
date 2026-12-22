@@ -12,6 +12,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import type { TransferDetail, TransferList, TransferRow } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
+import { stubPhone } from "@/test/stubPhone"
 
 import { TransferDetailsDialog } from "./TransferDetailsDialog"
 
@@ -108,5 +109,18 @@ describe("TransferDetailsDialog", () => {
     const sent = await screen.findByRole<HTMLButtonElement>("button", { name: "Cancelling…" })
     expect(sent.disabled).toBe(true)
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull()
+  })
+
+  it.each([
+    ["upright", true, "horizontal"],
+    ["tablet", false, "vertical"],
+  ] as const)("on a %s screen, renders a drawer (%s) with %s tabs and a close button", async (screenKind, asDrawer, orientation) => {
+    stubPhone(screenKind)
+    renderDialog(row({}))
+    const dialog = await screen.findByRole("dialog")
+
+    expect(dialog.hasAttribute("data-vaul-drawer")).toBe(asDrawer)
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeTruthy()
+    expect(within(dialog).getByRole("tablist").getAttribute("aria-orientation")).toBe(orientation)
   })
 })

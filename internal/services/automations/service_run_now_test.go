@@ -5,6 +5,7 @@ package automations
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/activity"
+	"github.com/autobrr/qui/internal/services/notifications"
 )
 
 type recordingPublisher struct {
@@ -96,6 +98,28 @@ func TestApplyRuleNow_HonorsFreeSpaceDeleteCooldown(t *testing.T) {
 	require.Empty(t, activities)
 }
 
+func TestApplyRuleNow_FreeSpaceDeleteResumesAtCooldownExpiry(t *testing.T) {
+	svc, instanceID := newRunNowService(t)
+	lastDelete := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	svc.lastFreeSpaceDeleteAt[instanceID] = lastDelete
+	expires := lastDelete.Add(freeSpaceDeleteCooldown)
+	now := expires.Add(-time.Nanosecond)
+	svc.clock = func() time.Time { return now }
+	rule := freeSpaceRule(DeleteModeWithFiles, "2000")
+
+	activities, err := svc.ApplyRuleNow(t.Context(), instanceID, rule)
+	require.NoError(t, err)
+	require.Empty(t, activities)
+
+	now = expires
+	activities, err = svc.ApplyRuleNow(t.Context(), instanceID, rule)
+	require.NoError(t, err)
+	require.Len(t, activities, 1)
+	require.Equal(t, models.ActivityActionDeletedCondition, activities[0].Action)
+	require.Equal(t, models.ActivityOutcomeSuccess, activities[0].Outcome)
+	require.Equal(t, parityHash, activities[0].Hash)
+}
+
 func TestRunLock_RejectsOverlappingRuns(t *testing.T) {
 	svc, instanceID := newRunNowService(t)
 	require.True(t, svc.tryLockRun(instanceID))
@@ -142,4 +166,22 @@ func TestManualRun_FinishesAfterTheCallerGoesAway(t *testing.T) {
 		require.Equal(t, models.ActivityActionPaused, stored[0].Action)
 		require.Equal(t, models.ActivityOutcomeSuccess, stored[0].Outcome)
 	})
+}
+
+func TestApplyRuleNow_ReportsOneFailureWhenTheRunCannotOpen(t *testing.T) {
+	svc, instanceID := newRunNowService(t)
+	notifier := &recordingNotifier{}
+	svc.notifier = notifier
+	failure := errors.New("snapshot unavailable")
+	svc.crossMatcher = unavailableCrossMatcher{err: failure}
+	rule := parityDeleteRule(DeleteModeWithFilesPreserveCrossSeeds, parityDeleteTag)
+
+	_, err := svc.ApplyRuleNow(t.Context(), instanceID, rule)
+
+	require.ErrorIs(t, err, failure)
+	require.Len(t, notifier.events, 1)
+	event := notifier.events[0]
+	require.Equal(t, notifications.EventAutomationsRunFailed, event.Type)
+	require.Equal(t, instanceID, event.InstanceID)
+	require.Equal(t, err.Error(), event.ErrorMessage)
 }

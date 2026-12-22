@@ -135,9 +135,11 @@ var (
 	markdownChars = "`|<>{}[]*_#\\'"
 )
 
+var publishedFields = automations.RuleBuilderFields()
+
 func conditionFieldNames(keep func(automations.FieldSpec) bool) []string {
 	var names []string
-	for field, spec := range automations.ConditionFields {
+	for field, spec := range publishedFields {
 		if !spec.Legacy && keep(spec) {
 			names = append(names, string(field))
 		}
@@ -316,7 +318,7 @@ func (g *generator) conditionSections(labels map[string]string) error {
 	fields := conditionFieldNames(func(automations.FieldSpec) bool { return true })
 	usedOperators := map[models.ConditionOperator]bool{models.OperatorAnd: true, models.OperatorOr: true}
 	for _, field := range fields {
-		for _, op := range automations.ConditionFields[automations.ConditionField(field)].Operators {
+		for _, op := range publishedFields[automations.ConditionField(field)].Operators {
 			usedOperators[op] = true
 		}
 	}
@@ -341,7 +343,7 @@ func (g *generator) conditionSections(labels map[string]string) error {
 	g.line("| Field | Label | Type | Operators | Values | Requires |")
 	g.line("| --- | --- | --- | --- | --- | --- |")
 	for _, field := range fields {
-		spec := automations.ConditionFields[automations.ConditionField(field)]
+		spec := publishedFields[automations.ConditionField(field)]
 		label, ok := labels[field]
 		if !ok {
 			return fmt.Errorf("%s has no label in %s", field, labelsPath)
@@ -374,8 +376,8 @@ import type { ConditionField, ConditionOperator, InstanceCapabilities } from "@/
 
 export const CONDITION_FIELDS = {
 `)
-	for _, field := range slices.Sorted(maps.Keys(automations.ConditionFields)) {
-		spec := automations.ConditionFields[field]
+	for _, field := range slices.Sorted(maps.Keys(publishedFields)) {
+		spec := publishedFields[field]
 		props := []string{"type: " + tsString(string(spec.Type))}
 		if spec.Unit != automations.UnitNone {
 			props = append(props, "unit: "+tsString(string(spec.Unit)))

@@ -28,7 +28,7 @@ var torrentParts = []torrentPart{partProperties, partTrackers, partFiles}
 
 type getTorrentInput struct {
 	InstanceID int           `json:"instance_id" jsonschema:"the ID of the instance, from list_instances"`
-	Hash       string        `json:"hash" jsonschema:"the info hash of the torrent"`
+	Hash       string        `json:"hash" jsonschema:"the hash of the torrent, as search_torrents gives it"`
 	Parts      []torrentPart `json:"parts,omitempty" jsonschema:"the parts to return; every part when left out"`
 }
 

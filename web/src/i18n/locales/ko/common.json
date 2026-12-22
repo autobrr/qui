@@ -74,7 +74,19 @@
     "reportProblem": "문제 신고",
     "reportThis": "신고",
     "subtitle": "신고 내용은 qui 관리자에게 전달됩니다.",
+    "whatHappened": "무슨 일이 일어났나요?",
+    "systemBrowser": "시스템 및 브라우저",
+    "selected": "{{total}}개 중 {{selected}}개 선택됨",
+    "preview": "미리 보기",
+    "previewTitle": "신고 미리 보기",
+    "previewNote": "선택한 세부 정보만",
+    "overlap": "로그에는 제외한 섹션의 정보가 포함될 수 있습니다.",
+    "nothingSent": "신고를 보내기 전에는 아무것도 qui 밖으로 나가지 않습니다.",
+    "lines_other": "{{count}}줄",
+    "entries_other": "{{count}}건",
     "textLabel": "신고 내용",
+    "browserError": "브라우저 오류",
+    "recentErrors": "최근 브라우저 경고 및 오류",
     "image": {
       "hint": "PNG, JPEG 또는 WebP 이미지를 붙여넣거나, 끌어다 놓거나, 선택하세요.",
       "pick": "이미지 선택",
@@ -92,7 +104,6 @@
     },
     "subject": {
       "notice": "시스템 알림",
-      "noticeNote": "위의 알림입니다. 다른 내용을 신고하려면 제외하세요.",
       "search": "{{name}}의 크로스 시드 검색",
       "searchSummary": "결과: {{results}}, 일치: {{matches}}",
       "lookupSummary": "RED/OPS 조회: {{lookups}}"
@@ -106,12 +117,9 @@
       "notice": "이 문제가 생겼을 때 무엇을 하고 있었나요?",
       "search": "어떤 인덱서에서 어떤 일치를 기대했나요?"
     },
-    "sentWithIt": "함께 전송되는 정보",
-    "summary_other": "qui {{version}} 및 인스턴스 {{count}}개",
     "details": "세부 정보",
     "view": "보기",
     "whatGetsSent": "전송되는 내용",
-    "whatGetsSentNote": "qui가 이 항목을 채웁니다. 신고를 보내기 전에는 아무것도 qui 밖으로 나가지 않습니다.",
     "factsFailed": "세부 정보를 불러오지 못했습니다: {{message}}",
     "facts": {
       "version": "버전",
@@ -130,8 +138,6 @@
         "disabled": "비활성화됨"
       },
       "torrentCount_other": "토렌트 {{count}}개",
-      "notices": "시스템 알림",
-      "openCount_other": "{{count}}개 열림",
       "matchPolicy": "일치 규칙",
       "sizeTolerance": "크기 허용 오차 {{percent}}%",
       "searchScope": "검색 범위",
@@ -158,7 +164,7 @@
       "none": "없음"
     },
     "logs": {
-      "title": "로그",
+      "title": "서버 로그",
       "scopeLabel": "포함할 로그 줄",
       "scopes": {
         "warnings": "경고 및 오류",
@@ -167,8 +173,7 @@
       },
       "notes": {
         "warnings_other": "최근 경고 및 오류 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
-        "all_other": "로그 수준 {{level}}의 최근 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
-        "none": "신고에 로그 줄을 포함하지 않습니다."
+        "all_other": "로그 수준 {{level}}의 최근 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다."
       },
       "empty": "로그 줄이 없습니다.",
       "debugMissing": "로그 수준이 {{level}}이므로 qui가 디버그 줄을 기록하지 않습니다. 포함하려면 설정 > 로그에서 로그 수준을 DEBUG로 바꾼 뒤 문제를 재현하고 다시 신고하세요.",
@@ -219,6 +224,7 @@
       "unavailable": "brrbin이 지금은 신고를 받을 수 없습니다. 나중에 다시 시도하세요.",
       "secretFound": "qui가 키를 제거한 뒤에도 비밀 값이 남아 있어 이 신고를 보내지 않았습니다. qui의 버그입니다.",
       "reportsOff": "문제 신고가 꺼져 있습니다. <settings>설정 → 애플리케이션</settings>에서 켜세요.",
+      "openFailed": "문제 신고를 열 수 없습니다. 페이지를 새로고침한 후 다시 시도하세요.",
       "sendFailed": "신고를 보내지 못했습니다: {{message}}"
     },
     "sentReports": {
@@ -303,6 +309,7 @@
     "searchTorrentsFor": "\"{{query}}\" 토렌트 검색",
     "torrentMatches_other": "일치하는 토렌트 {{count}}개",
     "noTorrentMatches": "일치하는 토렌트 없음",
+    "torrentCount_other": "토렌트 {{count}}개",
     "searching": "검색 중...",
     "searchFailed": "토렌트 검색에 실패했습니다",
     "listFiltersApply": "목록 필터 적용됨",
@@ -670,7 +677,6 @@
   },
   "support": {
     "title": "qui 후원하기",
-    "description": "qui를 후원하는 방법과 가격입니다.",
     "heading": "qui의 유지 관리를 도와주세요",
     "intro": "qui는 무료이며, 결제 여부와 관계없이 똑같이 작동합니다. 후원금은 qui에 들어가는 시간과 도구 비용으로 쓰입니다.",
     "licensed": "테마 라이선스를 구매해 주셔서 감사합니다.",
@@ -768,6 +774,8 @@
   "konami": {
     "title": "토끼 달리기",
     "hint": "스페이스 키를 누르거나 화면을 탭하면 점프합니다.",
+    "sound": "효과음",
+    "shield": "당근 세 개를 모으면 보호막이 생깁니다.",
     "score": "점수: {{score}}",
     "best": "최고 점수: {{score}}",
     "gameOver": "게임 오버"
@@ -819,6 +827,82 @@
       "clear": "지우기",
       "empty": "아직 메시지가 없습니다. 이 세션의 결과가 여기에 표시됩니다.",
       "now": "지금"
+    }
+  },
+  "shortcuts": {
+    "commands": {
+      "openDashboard": "대시보드 열기",
+      "openStatistics": "통계 열기",
+      "openSearch": "검색 열기",
+      "openCrossSeed": "Cross-Seed 열기",
+      "openAutomations": "자동화 열기",
+      "openTransfers": "전송 열기",
+      "openBackups": "백업 열기",
+      "openRss": "RSS 열기",
+      "openSettings": "설정 열기",
+      "openLogs": "로그 열기",
+      "openInstance1": "인스턴스 1 열기",
+      "openInstance2": "인스턴스 2 열기",
+      "openInstance3": "인스턴스 3 열기",
+      "openInstance4": "인스턴스 4 열기",
+      "openInstance5": "인스턴스 5 열기",
+      "openInstance6": "인스턴스 6 열기",
+      "openInstance7": "인스턴스 7 열기",
+      "openInstance8": "인스턴스 8 열기",
+      "openInstance9": "인스턴스 9 열기",
+      "openUnified": "통합 열기",
+      "resume": "재개",
+      "pause": "일시 정지",
+      "forceStartOn": "강제 시작",
+      "forceStartOff": "강제 시작 비활성화",
+      "recheck": "강제 재확인",
+      "reannounce": "재요청",
+      "cancelScheduledDelete": "예약된 삭제 취소",
+      "delete": "삭제",
+      "topPriority": "최상위 우선순위",
+      "increasePriority": "우선순위 높이기",
+      "decreasePriority": "우선순위 낮추기",
+      "bottomPriority": "최하위 우선순위",
+      "setTags": "태그 설정",
+      "setCategory": "카테고리 설정",
+      "setLocation": "위치 설정",
+      "rename": "토렌트 이름 바꾸기",
+      "setComment": "설명 설정",
+      "setShareLimits": "공유 제한 설정",
+      "setSpeedLimits": "속도 제한 설정",
+      "sequentialDownloadOn": "순차 다운로드 활성화",
+      "sequentialDownloadOff": "순차 다운로드 비활성화",
+      "autoTmmOn": "TMM 활성화",
+      "autoTmmOff": "TMM 비활성화",
+      "export": "토렌트 내보내기",
+      "transfer": "인스턴스로 전송",
+      "share": "다른 사람과 공유"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "meta": "Meta",
+      "enter": "Enter",
+      "backspace": "Backspace",
+      "escape": "Esc",
+      "delete": "Delete",
+      "insert": "Insert",
+      "space": "Space",
+      "tab": "Tab",
+      "arrowUp": "위쪽 화살표",
+      "arrowDown": "아래쪽 화살표",
+      "arrowLeft": "왼쪽 화살표",
+      "arrowRight": "오른쪽 화살표",
+      "home": "Home",
+      "end": "End",
+      "pageUp": "Page Up",
+      "pageDown": "Page Down",
+      "clear": "Clear",
+      "contextMenu": "메뉴",
+      "help": "도움말",
+      "pause": "Pause",
+      "printScreen": "Print Screen"
     }
   }
 }

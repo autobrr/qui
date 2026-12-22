@@ -13,6 +13,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { UpdateBanner } from "@/components/ui/UpdateBanner"
 import { api } from "@/lib/api"
 import { server } from "@/test/msw/server"
+import { stubPhone } from "@/test/stubPhone"
 
 const i18n = vi.hoisted(() => ({
   t: (key: string, options?: Record<string, unknown>) => [key, ...Object.values(options ?? {})].join(" "),
@@ -65,9 +66,11 @@ async function navigateTo(path: string) {
   return router.history.location.pathname
 }
 
+const LAZY_DIALOG_FIRST_RENDER = { timeout: 3000 }
+
 async function openWhatsNew() {
   fireEvent.click(await screen.findByRole("button", { name: UPDATE_ROW }))
-  await screen.findByText("whatsNew.title v1.31.0")
+  await screen.findByText("whatsNew.title v1.31.0", undefined, LAZY_DIALOG_FIRST_RENDER)
 }
 
 async function clickInstall(label = "application.update.button") {
@@ -406,5 +409,19 @@ describe("Install update", () => {
     finishUpdate()
     await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
     expect(await navigateTo("/settings")).toBe("/dashboard")
+  })
+
+  it.each([
+    ["upright", true],
+    ["tablet", false],
+    ["desktop", false],
+  ] as const)("on a %s screen, renders a drawer (%s) and focuses Cancel on open", async (screenKind, asDrawer) => {
+    stubPhone(screenKind)
+    renderBanner()
+    await openDialog()
+
+    const dialog = screen.getByRole("alertdialog")
+    expect(dialog.hasAttribute("data-vaul-drawer")).toBe(asDrawer)
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "common:actions.cancel" }))
   })
 })

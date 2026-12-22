@@ -4,7 +4,7 @@
  */
 
 import { DEFAULT_DISPLAY_PROFILE_ID } from "@/lib/display-profiles"
-import { readRaw, storedKeys, writeLocal } from "./local-store"
+import { readRaw, storedKeys, writeServerCopies } from "./local-store"
 import {
   deletedProfileIds,
   FILTER_SIDEBAR_COLLAPSED_KEY,
@@ -30,6 +30,7 @@ const LEGACY_TORRENT_VIEW_MODES = {
 const SYNCED_KEYS = new Set<string>([
   "qui-delete-files-default",
   "qui-delete-files-lock",
+  "qui-delete-later-terms",
   "qui-speed-units",
   "qui-incognito-mode",
   "qui-datetime-preferences",
@@ -80,6 +81,7 @@ const SYNCED_PREFIXES = [
   "qui-display-profile:",
   "qui-display-profile-entry:",
   "qui-display-profile-deleted:",
+  "qui-shortcut:",
 ]
 
 function isSyncedKey(key: string): boolean {
@@ -91,12 +93,7 @@ export function applyServerSettings(settings: Record<string, string>): string[] 
   const deletedIds = deletedProfileIds(settings)
   for (const id of deletedIds) dropPending((key) => isKeyOfProfile(key, id))
 
-  const changed: string[] = []
-  for (const [key, raw] of Object.entries(settings)) {
-    if (isPending(key)) continue
-    if (readRaw(key) === raw) continue
-    if (writeLocal(key, raw, true)) changed.push(key)
-  }
+  const changed = writeServerCopies(settings, isPending)
 
   if (!active.isDefault && deletedIds.includes(active.id)) {
     pickDisplayProfile(DEFAULT_DISPLAY_PROFILE_ID)

@@ -9,16 +9,7 @@ import { AlertTriangle, Eye, Loader2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Button } from "@/components/ui/button"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
@@ -263,27 +254,19 @@ export function CustomThemeEditor({ target, onClose }: CustomThemeEditorProps) {
         </SheetContent>
       </Sheet>
 
-      <AlertDialog
+      <ConfirmDialog
         open={state.phase.kind === "confirm-replace"}
         onOpenChange={(open) => {
           if (!open) dispatch({ type: "keep-editing" })
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("themes.custom.editor.replaceTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("themes.custom.editor.replaceDescription", { filename: `${id}.css` })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void save(true)}>
-              {t("themes.custom.editor.replace")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("themes.custom.editor.replaceTitle")}
+        description={t("themes.custom.editor.replaceDescription", { filename: `${id}.css` })}
+        cancelLabel={t("common:actions.cancel")}
+        confirmLabel={t("themes.custom.editor.replace")}
+        onConfirm={() => {
+          void save(true)
+        }}
+      />
     </>
   )
 }

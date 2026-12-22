@@ -14,12 +14,16 @@ import (
 	"github.com/autobrr/qui/internal/models"
 )
 
-func (s *Service) rulesOfInstance(ctx context.Context, instanceID int) ([]*models.Automation, error) {
-	rules, err := s.ruleStore.List(ctx, models.InstanceRuleOwner(instanceID))
+func (s *Service) rulesOfInstance(ctx context.Context, instance *models.Instance) ([]*models.Automation, error) {
+	rules, err := s.ruleStore.List(ctx, models.InstanceRuleOwner(instance.ID))
 	if err != nil {
 		return rules, err
 	}
 	global, err := s.ruleStore.List(ctx, models.GlobalRuleOwner())
+	if err != nil {
+		return nil, err
+	}
+	global, err = s.selectedRules(ctx, instance, global)
 	if err != nil {
 		return nil, err
 	}
@@ -34,17 +38,20 @@ type runOrder struct {
 }
 
 func orderRun(rules []*models.Automation) runOrder {
-	var instance, global []*models.Automation
+	var scheduled, instance, global []*models.Automation
 	for _, rule := range rules {
-		if rule.Owner.Global() {
+		switch {
+		case isScheduledRule(rule):
+			scheduled = append(scheduled, rule)
+		case rule.Owner.Global():
 			global = append(global, rule)
-		} else {
+		default:
 			instance = append(instance, rule)
 		}
 	}
 	order := runOrder{
-		lastWins:  slices.Concat(global, instance),
-		firstWins: slices.Concat(instance, global),
+		lastWins:  slices.Concat(global, instance, scheduled),
+		firstWins: slices.Concat(scheduled, instance, global),
 		byID:      make(map[int]*models.Automation, len(rules)),
 		pos:       make(map[int]int, len(rules)),
 	}

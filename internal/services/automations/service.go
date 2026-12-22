@@ -28,6 +28,7 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/externalprograms"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/internal/services/scheduleddelete"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/releases"
 )
@@ -648,6 +649,8 @@ type Service struct {
 	clock             func() time.Time
 	trackerHealth     trackerHealthSource
 	pendingDeletes    pendingDeleteStore
+	scheduledDeletes  scheduledDeletes
+	scheduledRuleIDs  map[scheduleddelete.Terms]int
 }
 
 func NewService(cfg Config, instanceStore *models.InstanceStore, ruleStore *models.AutomationStore, activityStore *models.AutomationActivityStore, trackerCustomizationStore *models.TrackerCustomizationStore, syncManager *qbittorrent.SyncManager, notifier notifications.Notifier, externalProgramService *externalprograms.Service, crossMatcher CrossMatcher, backendPool *fsops.Pool) *Service {
@@ -777,7 +780,7 @@ func (s *Service) applyAll(ctx context.Context) {
 		if !instance.IsActive {
 			continue
 		}
-		if err := s.applyForInstance(ctx, instance.ID, false); errors.Is(err, ErrRunInProgress) {
+		if err := s.applyForInstance(ctx, instance, false); errors.Is(err, ErrRunInProgress) {
 			log.Debug().Int("instanceID", instance.ID).Msg("automations: run in progress, skipping instance until the next check")
 		} else if err != nil {
 			log.Error().Err(err).Int("instanceID", instance.ID).Msg("automations: apply failed")
@@ -786,7 +789,7 @@ func (s *Service) applyAll(ctx context.Context) {
 }
 
 func (s *Service) ApplyOnceForInstance(ctx context.Context, instanceID int) error {
-	return s.applyForInstance(context.WithoutCancel(ctx), instanceID, true)
+	return s.applyForInstance(context.WithoutCancel(ctx), &models.Instance{ID: instanceID}, true)
 }
 
 var ErrRunInProgress = errors.New("automations: a run is in progress on this instance")
@@ -811,11 +814,21 @@ func (s *Service) unlockRun(instanceID int) {
 }
 
 func (s *Service) ApplyRuleNow(ctx context.Context, instanceID int, rule *models.Automation) ([]*models.AutomationActivity, error) {
-	if s.syncManager == nil || s.instanceStore == nil {
+	if s.instanceStore == nil {
+		return nil, nil
+	}
+	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
+		return nil, err
+	}
+	return s.applySelectedRule(ctx, instanceID, rule)
+}
+
+func (s *Service) applySelectedRule(ctx context.Context, instanceID int, rule *models.Automation) ([]*models.AutomationActivity, error) {
+	if s.syncManager == nil {
 		return nil, nil
 	}
 	if rule.DryRun {
-		activities, err := s.ApplyRuleDryRun(ctx, instanceID, rule)
+		activities, err := s.dryRunSelectedRule(ctx, instanceID, rule)
 		s.publishActivity(instanceID, activities)
 		return activities, err
 	}
@@ -831,7 +844,7 @@ func (s *Service) ApplyRuleNow(ctx context.Context, instanceID int, rule *models
 	if !rule.Enabled {
 		kind = runUnrecorded
 	}
-	activities, err := s.applyRules(context.WithoutCancel(ctx), instanceID, []*models.Automation{&liveRule}, true, kind)
+	activities, err := s.applyRules(context.WithoutCancel(ctx), instanceID, []*models.Automation{&liveRule}, true, kind, scheduledRules{})
 	if err != nil {
 		return nil, err
 	}
@@ -858,6 +871,13 @@ func (s *Service) ApplyRuleDryRun(ctx context.Context, instanceID int, rule *mod
 		return nil, nil
 	}
 
+	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
+		return nil, err
+	}
+	return s.dryRunSelectedRule(ctx, instanceID, rule)
+}
+
+func (s *Service) dryRunSelectedRule(ctx context.Context, instanceID int, rule *models.Automation) ([]*models.AutomationActivity, error) {
 	dryRunRule := prepareRuleForDryRun(rule, instanceID)
 	activities, err := s.applyRulesForInstance(ctx, instanceID, true, []*models.Automation{dryRunRule}, true)
 	if err != nil {
@@ -930,6 +950,7 @@ type PreviewTorrent struct {
 	IsUnregistered bool    `json:"isUnregistered,omitempty"`
 	IsCrossSeed    bool    `json:"isCrossSeed,omitempty"`
 	IsHardlinkCopy bool    `json:"isHardlinkCopy,omitempty"`
+	FilesKept      *bool   `json:"filesKept,omitempty"`
 
 	NumSeeds           int64    `json:"numSeeds"`
 	NumComplete        int64    `json:"numComplete"`
@@ -1004,16 +1025,32 @@ func (c *previewConfig) normalize() {
 	}
 }
 
-func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance *models.Instance, torrents []*qbt.Torrent, needs RuleNeeds, trackers qbittorrent.TrackerLookup) (*EvalContext, *HardlinkIndex, error) {
-	evalCtx := &EvalContext{ReleaseParser: s.releaseParser, trackers: trackers}
+func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance *models.Instance, torrents []*qbt.Torrent, needs RuleNeeds, trackers qbittorrent.TrackerLookup, claimed ...*qbt.Torrent) (*EvalContext, *HardlinkIndex, error) {
+	now := s.now()
+	evalCtx := &EvalContext{ReleaseParser: s.releaseParser, trackers: trackers, NowUnix: now.Unix(), hidesHashOrder: hidesHashOrder(ctx)}
+	if needs.TrackerEntries {
+		details, err := s.syncManager.TrackerDetails(ctx, instanceID, torrents)
+		if err != nil {
+			log.Debug().Err(err).Int("instanceID", instanceID).Msg("automations: tracker data incomplete, skipping run")
+			return nil, nil, err
+		}
+		evalCtx.staleTrackerDetails = staleTrackerDetails(torrents, trackers, details)
+		evalCtx.trackerDetails = details
+	}
 	if instance != nil {
+		evalCtx.instanceKey = instance.SelectionKey
 		evalCtx.setFilesystemAccess(instance)
 	}
 
-	evalCtx.CategoryIndex, evalCtx.CategoryNames = BuildCategoryIndex(torrents)
+	if needs.CategoryExistsIn {
+		evalCtx.CategoryIndex = buildCategoryExistsIndex(torrents)
+	}
+	if needs.CategoryContainsIn {
+		evalCtx.categoryContainsIndex, evalCtx.categoryNormByHash = buildCategoryContainsIndex(torrents)
+	}
 
 	if health := s.trackerHealthSource(); health != nil {
-		evalCtx.waited = verdict.ForDelete(health.GetTrackerHealthSnapshot(instanceID), s.now())
+		evalCtx.waited = verdict.ForDelete(health.GetTrackerHealthSnapshot(instanceID), now)
 		evalCtx.health = evalCtx.waited.Raw()
 	}
 
@@ -1060,11 +1097,8 @@ func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance
 		}
 	}
 
-	if needs.SeasonPack {
-		evalCtx.SeasonPackSet = buildSeasonPackSet(s.releaseParser, torrents)
-	}
-	if needs.SeasonPackAnyInstance {
-		evalCtx.SeasonPackSetAnyInstance = s.buildAnyInstanceSeasonPackSet(ctx)
+	if needs.SeasonPack || needs.SeasonPackAnyInstance {
+		evalCtx.seasonPacks, evalCtx.seasonPacksAnyInstance = s.buildSeasonPackStatuses(ctx, instanceID, torrents, needs, claimed...)
 	}
 
 	if needs.TrackerNames && s.trackerCustomizationStore != nil {
@@ -1084,86 +1118,42 @@ func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance
 	return evalCtx, hardlinkIndex, nil
 }
 
-func (s *Service) previewEvalContext(ctx context.Context, instanceID int, rule *models.Automation, torrents []*qbt.Torrent, scope *ruleScope) (*EvalContext, *HardlinkIndex, *models.Instance, error) {
-	instance, err := s.instanceStore.Get(ctx, instanceID)
-	if err != nil {
-		log.Warn().Err(err).Int("instanceID", instanceID).Msg("automations: failed to get instance for preview, proceeding without instance context")
-	}
-	evalCtx, hardlinkIndex, err := s.buildEvalContext(ctx, instanceID, instance, torrents, previewNeeds(rule), scope.trackers)
-	if err != nil {
-		return nil, nil, instance, err
-	}
-	askRuleFacts([]*models.Automation{rule}, torrents, evalCtx, scope)
-	return evalCtx, hardlinkIndex, instance, nil
-}
-
 func (s *Service) PreviewDeleteRule(ctx context.Context, instanceID int, rule *models.Automation, limit, offset int, previewView string) (*PreviewResult, error) {
-	if s == nil || s.syncManager == nil {
+	if s == nil || s.syncManager == nil || rule == nil {
 		return &PreviewResult{}, nil
 	}
-	rule = prepareRuleForPreview(rule, instanceID)
-	if rule == nil {
-		return &PreviewResult{}, nil
+	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
+		return nil, err
 	}
-
-	torrents, err := s.syncManager.GetAllTorrentRefs(ctx, instanceID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get torrents: %w", err)
-	}
-	torrents = s.leaveOutClaimed(instanceID, torrents)
-	if skip, ok := s.ruleSkipOnInstance(ctx, instanceID, rule); ok {
-		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &skip}, nil
-	}
-	trackers, err := s.trackersForRule(ctx, instanceID, torrents, rule)
+	run, err := s.openInstanceRun(ctx, instanceID, []*models.Automation{rule}, runOptions{kind: deletePreview, view: previewView})
 	if err != nil {
 		return nil, err
+	}
+	if run.nothingToDo {
+		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &run.skipped[0].RuleSkip}, nil
 	}
 
 	cfg := previewConfig{limit: limit, offset: offset}
 	cfg.normalize()
-
-	scope := newRuleScope([]*models.Automation{rule}, nil, trackers)
-	evalCtx, hardlinkIndex, instance, err := s.previewEvalContext(ctx, instanceID, rule, torrents, scope)
-	if err != nil {
-		return nil, err
-	}
-	ledgers, unread, err := s.buildFreeSpaceLedgers(ctx, instance, []*models.Automation{rule}, previewView == "eligible", s.previewUsageUnder)
-	if err != nil {
-		return nil, err
-	}
-	if len(unread) > 0 {
-		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &unread[0].RuleSkip}, nil
-	}
-	evalCtx.freeSpaceLedgers = ledgers
-	enterRule(evalCtx, rule, torrents, scope)
-
-	deleteWaitOf(rule, evalCtx.waited).read(evalCtx)
-	scoreByHash := buildPreviewScoreMap(torrents, rule, evalCtx)
-	evalCtx.health = evalCtx.waited.Raw()
-
-	crossSeeds := buildCrossSeedGroups(torrents, evalCtx)
-	if ruleNeedsCrossSeedFiles(rule) {
-		var projectionHardlinks *HardlinkIndex
-		if ruleUsesIncludeCrossSeedsFreeSpace(rule) && rule.Conditions.Delete.IncludeHardlinks {
-			projectionHardlinks = hardlinkIndex
-		}
-		s.loadCrossSeedFiles(ctx, instanceID, crossSeeds, evalCtx, projectionHardlinks)
-	}
+	entered := run.enter(run.order.firstWins[0])
+	deleteWaitOf(entered.rule, entered.facts.waited).read(entered.facts)
+	scoreByHash := buildPreviewScoreMap(run.torrents, entered.rule, entered.facts)
+	entered.facts.health = entered.facts.waited.Raw()
 
 	selection := s.selectDeletions(ctx, instanceID, deletionSelectionInput{
-		rules:      []*models.Automation{rule},
-		torrents:   torrents,
-		evalCtx:    evalCtx,
-		crossSeeds: crossSeeds,
-		scope:      scope,
+		rules:      run.order.firstWins,
+		torrents:   run.torrents,
+		evalCtx:    run.facts,
+		crossSeeds: run.crossSeeds,
+		scope:      run.scope,
 	})
-	if err := selection.failedRules[rule.ID]; err != nil {
+	if err := selection.failedRules[entered.rule.ID]; err != nil {
 		return nil, err
 	}
 	if len(selection.notLoaded) > 0 {
 		return nil, ErrUnregisteredSinceNotLoaded
 	}
-	return buildDeletePreviewResult(torrents, selection, evalCtx, cfg, rule, scoreByHash, scope), nil
+	return buildDeletePreviewResult(run.torrents, selection, run.facts, cfg, entered.rule, scoreByHash, run.scope), nil
 }
 
 func buildPreviewScoreMap(torrents []*qbt.Torrent, rule *models.Automation, evalCtx *EvalContext) map[string]float64 {
@@ -1317,7 +1307,9 @@ func buildDeletePreviewResult(
 			continue
 		}
 		score := computePreviewScore(torrent, rule, evalCtx, scoreByHash)
-		result.Examples = append(result.Examples, buildPreviewTorrent(torrent, scope.tracker(torrent), evalCtx, isCrossSeed, selected.hardlinkCopy, score))
+		row := buildPreviewTorrent(torrent, scope.tracker(torrent), evalCtx, isCrossSeed, selected.hardlinkCopy, score)
+		row.FilesKept = new(selected.filesKept())
+		result.Examples = append(result.Examples, row)
 	}
 
 	addWaitingPreviewRows(result, torrents, selection, evalCtx, cfg, rule, scoreByHash, scope, matchIndex)
@@ -1350,42 +1342,22 @@ func (s *Service) previewPlanPart(ctx context.Context, instanceID int, rule *mod
 	if s == nil || s.syncManager == nil {
 		return &PreviewResult{}, nil
 	}
-	rule = prepareRuleForPreview(rule, instanceID)
-
-	torrents, err := s.syncManager.GetAllTorrentRefs(ctx, instanceID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get torrents: %w", err)
+	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
+		return nil, err
 	}
-	torrents = s.leaveOutClaimed(instanceID, torrents)
-	if skip, ok := s.ruleSkipOnInstance(ctx, instanceID, rule); ok {
-		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &skip}, nil
-	}
-	trackers, err := s.trackersForRule(ctx, instanceID, torrents, rule)
+	run, err := s.openInstanceRun(ctx, instanceID, []*models.Automation{rule}, runOptions{kind: planPreview, keep: keep})
 	if err != nil {
 		return nil, err
+	}
+	if run.nothingToDo {
+		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &run.skipped[0].RuleSkip}, nil
 	}
 
 	cfg := previewConfig{limit: limit, offset: offset}
 	cfg.normalize()
-
-	scope := newRuleScope([]*models.Automation{rule}, nil, trackers)
-	evalCtx, _, instance, err := s.previewEvalContext(ctx, instanceID, rule, torrents, scope)
-	if err != nil {
-		return nil, err
-	}
-	crossSeeds := buildCrossSeedGroups(torrents, evalCtx)
-
-	ledgers, unread, err := s.buildFreeSpaceLedgers(ctx, instance, []*models.Automation{rule}, false, s.previewUsageUnder)
-	if err != nil {
-		return nil, err
-	}
-	if len(unread) > 0 {
-		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &unread[0].RuleSkip}, nil
-	}
-	evalCtx.freeSpaceLedgers = ledgers
-
-	plan, own := s.planPreview(ctx, instanceID, rule, keep, torrents, evalCtx, crossSeeds, scope)
-	scoreByHash := buildPreviewScoreMap(torrents, rule, evalCtx)
+	plan, own := s.planPreview(ctx, instanceID, run)
+	rule = run.order.lastWins[0]
+	scoreByHash := buildPreviewScoreMap(run.torrents, rule, run.facts)
 
 	directSet := make(map[string]struct{})
 	crossSeedSet := make(map[string]struct{})
@@ -1397,7 +1369,7 @@ func (s *Service) previewPlanPart(ctx context.Context, instanceID int, rule *mod
 		}
 	}
 
-	return buildMatchPreviewResult(torrents, directSet, crossSeedSet, evalCtx, cfg, rule, scoreByHash, scope), nil
+	return buildMatchPreviewResult(run.torrents, directSet, crossSeedSet, run.facts, cfg, rule, scoreByHash, run.scope), nil
 }
 
 type categoryActionConfig struct {
@@ -1491,25 +1463,6 @@ func buildMatchPreviewResult(
 	return result
 }
 
-type hardlinkUse struct {
-	single bool
-	cross  bool
-}
-
-func deleteUsesHardlinkData(rule *models.Automation) hardlinkUse {
-	if rule == nil || rule.Conditions == nil || rule.Conditions.Delete == nil {
-		return hardlinkUse{}
-	}
-	deleteOnly := *rule
-	deleteOnly.Enabled = true
-	deleteOnly.Conditions = &models.ActionConditions{Delete: rule.Conditions.Delete}
-	needs := NeedsFor([]*models.Automation{&deleteOnly})
-	return hardlinkUse{
-		single: rule.Conditions.Delete.IncludeHardlinks || needs.HardlinkScope || ruleUsesHardlinkSignatureGrouping(rule),
-		cross:  needs.HardlinkCrossScope,
-	}
-}
-
 func (s *Service) blockedDeleteCandidates(
 	ctx context.Context,
 	instanceID int,
@@ -1528,19 +1481,27 @@ func (s *Service) blockedDeleteCandidates(
 	return s.verifyDeleteCandidates(ctx, instanceID, hardlinkIndex, torrentByHash, candidates)
 }
 
-func (s *Service) applyForInstance(ctx context.Context, instanceID int, force bool) error {
+func (s *Service) applyForInstance(ctx context.Context, instance *models.Instance, force bool) error {
+	instanceID := instance.ID
 	if !s.tryLockRun(instanceID) {
 		return ErrRunInProgress
 	}
 	defer s.unlockRun(instanceID)
 
-	rules, err := s.rulesOfInstance(ctx, instanceID)
+	var scheduled scheduledRules
+	if !force {
+		scheduled = s.scheduledRules(instanceID)
+	}
+	rules, err := s.rulesOfInstance(ctx, instance)
+	if err == nil {
+		rules, err = s.skipUnresolvedInstances(ctx, instanceID, rules, force)
+	}
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to load rules")
 		s.notifyAutomationFailure(ctx, instanceID, err)
 		return err
 	}
-	if len(rules) == 0 {
+	if len(rules) == 0 && len(scheduled.rules) == 0 {
 		return nil
 	}
 
@@ -1554,11 +1515,11 @@ func (s *Service) applyForInstance(ctx context.Context, instanceID int, force bo
 		}
 	}
 
-	dryActivity, err := s.applyRulesForInstance(ctx, instanceID, force, dryRunRules, true)
+	dryActivity, err := s.applyRules(ctx, instanceID, dryRunRules, force, runDry, scheduledRules{})
 	if err != nil {
 		return err
 	}
-	liveActivity, err := s.applyRulesForInstance(ctx, instanceID, force, liveRules, false)
+	liveActivity, err := s.applyRules(ctx, instanceID, liveRules, force, runRecorded, scheduled)
 	if err != nil {
 		return err
 	}
@@ -1597,16 +1558,17 @@ func (s *Service) applyRulesForInstance(ctx context.Context, instanceID int, for
 	if dryRun {
 		kind = runDry
 	}
-	return s.applyRules(ctx, instanceID, rules, force, kind)
+	return s.applyRules(ctx, instanceID, rules, force, kind, scheduledRules{})
 }
 
-func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*models.Automation, force bool, kind runKind) ([]*models.AutomationActivity, error) {
-	dryRun := kind == runDry
+func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*models.Automation, force bool, kind runKind, scheduled scheduledRules) ([]*models.AutomationActivity, error) {
+	isDryRun := kind == runDry
+	rules = slices.Concat(scheduled.rules, rules)
 	if len(rules) == 0 {
 		return nil, nil
 	}
 
-	now := time.Now()
+	now := s.now()
 	eligibleRules := make([]*models.Automation, 0, len(rules))
 	for _, rule := range rules {
 		if !rule.Enabled {
@@ -1635,7 +1597,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 	lastFSDelete := s.lastFreeSpaceDeleteAt[instanceID]
 	s.mu.RUnlock()
 
-	if !dryRun && !lastFSDelete.IsZero() && now.Sub(lastFSDelete) < freeSpaceDeleteCooldown {
+	if !isDryRun && !lastFSDelete.IsZero() && now.Sub(lastFSDelete) < freeSpaceDeleteCooldown {
 		filtered := make([]*models.Automation, 0, len(eligibleRules))
 		for _, rule := range eligibleRules {
 			if rule.Conditions != nil && rule.Conditions.Delete != nil && rule.Conditions.Delete.Enabled {
@@ -1666,100 +1628,41 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		}
 	}
 
-	torrents, err := s.syncManager.GetAllTorrentRefs(ctx, instanceID)
+	options := runOptions{kind: liveRun, now: now, force: force, scheduled: scheduled}
+	if isDryRun {
+		options.kind = dryRun
+	}
+	run, err := s.openInstanceRun(ctx, instanceID, eligibleRules, options)
 	if err != nil {
-		log.Debug().Err(err).Int("instanceID", instanceID).Msg("automations: unable to fetch torrents")
 		s.notifyAutomationFailure(ctx, instanceID, err)
 		return nil, err
 	}
-	torrents = s.leaveOutClaimed(instanceID, torrents)
-
-	eligibleRules, skipped := s.skipRulesThatCannotRun(ctx, instanceID, eligibleRules, now)
-	skipActivities := s.recordRuleSkips(ctx, instanceID, skipped, force, dryRun)
-	order := orderRun(eligibleRules)
-	eligibleRules = order.lastWins
-	if len(torrents) == 0 || len(eligibleRules) == 0 {
-		s.forgetSkips(instanceID, eligibleRules)
+	eligibleRules = run.order.lastWins
+	skipActivities := run.activities
+	if run.nothingToDo {
+		if isDryRun && force && run.emptyAfterLedgers {
+			return append(s.recordDryRunNoMatch(ctx, instanceID), skipActivities...), nil
+		}
 		if kind == runRecorded {
 			skipActivities = append(skipActivities, s.recordPendingDeletes(ctx, instanceID, pendingCompare{rules: eligibleRules, waited: s.waitedNow(instanceID)})...)
 		}
 		return skipActivities, nil
 	}
 
-	needs := NeedsFor(eligibleRules)
-	var trackers qbittorrent.TrackerLookup
-	if needs.TrackerEntries || needs.TrackerURLs {
-		trackers, err = s.readTrackers(ctx, instanceID, torrents, needs)
-		if err != nil {
-			log.Debug().Err(err).Int("instanceID", instanceID).Msg("automations: tracker data incomplete, skipping run")
-			s.notifyAutomationFailure(ctx, instanceID, err)
-			return nil, err
-		}
-		if trackerDataMissing(torrents, trackers) {
-			log.Debug().
-				Int("instanceID", instanceID).
-				Int("torrents", len(torrents)).
-				Msg("automations: no tracker data for any torrent, tracker conditions will not match")
-		}
-	}
-
-	instance, err := s.instanceStore.Get(ctx, instanceID)
-	if err != nil {
-		log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to get instance")
-		s.notifyAutomationFailure(ctx, instanceID, err)
-		return nil, err
-	}
-
-	evalCtx, hardlinkIndex, err := s.buildEvalContext(ctx, instanceID, instance, torrents, needs, trackers)
-	if err != nil {
-		s.notifyAutomationFailure(ctx, instanceID, err)
-		return nil, err
-	}
-
-	if needs.FreeSpace {
-		var unread []skippedRule
-		evalCtx.freeSpaceLedgers, unread, err = s.freeSpaceLedgers(ctx, instance, eligibleRules, false)
-		if err != nil {
-			s.notifyAutomationFailure(ctx, instanceID, err)
-			return nil, err
-		}
-		if len(unread) > 0 {
-			eligibleRules = s.leaveOutUnread(instanceID, eligibleRules, unread, now)
-			order = orderRun(eligibleRules)
-			skipActivities = append(skipActivities, s.recordRuleSkips(ctx, instanceID, unread, force, dryRun)...)
-		}
-	}
-	s.forgetSkips(instanceID, eligibleRules)
-
-	crossSeeds := buildCrossSeedGroups(torrents, evalCtx)
-	if rulesNeedCrossSeedFiles(eligibleRules) {
-		var projectionHardlinks *HardlinkIndex
-		if rulesNeedHardlinkSignatureMap(eligibleRules) {
-			projectionHardlinks = hardlinkIndex
-		}
-		s.loadCrossSeedFiles(ctx, instanceID, crossSeeds, evalCtx, projectionHardlinks)
-	}
-
-	var skipWindow map[string]struct{}
-	if !dryRun {
-		skipWindow = s.skipWindow(instanceID, now)
-	}
-	scope := newRuleScope(eligibleRules, skipWindow, trackers)
-
-	askRuleFacts(eligibleRules, torrents, evalCtx, scope)
-
+	torrents := run.torrents
+	evalCtx, crossSeeds, scope := run.facts, run.crossSeeds, run.scope
 	rulesUsed, consideredTorrents := rulesWithTorrents(eligibleRules, torrents, scope)
 
-	ruleByID := order.byID
+	ruleByID := run.order.byID
 	ruleStats := make(map[int]*ruleRunStats)
 	deletions := s.selectDeletions(ctx, instanceID, deletionSelectionInput{
-		rules:      order.firstWins,
+		rules:      run.order.firstWins,
 		torrents:   torrents,
 		evalCtx:    evalCtx,
 		crossSeeds: crossSeeds,
 		scope:      scope,
 		stats:      ruleStats,
-		live:       !dryRun,
+		live:       !isDryRun,
 	})
 	for ruleID, err := range deletions.failedRules {
 		log.Warn().Err(err).Int("instanceID", instanceID).Int("ruleID", ruleID).Str("ruleName", ruleByID[ruleID].Name).
@@ -1831,25 +1734,18 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 	}
 	s.mu.Unlock()
 
-	torrentByHash := evalCtx.torrentsByHash
-	if torrentByHash == nil {
-		torrentByHash = make(map[string]*qbt.Torrent, len(torrents))
-		for _, t := range torrents {
-			torrentByHash[t.Hash] = t
-		}
-	}
-
+	torrentByHash := run.byHash()
 	for _, hash := range deletions.order {
 		pending := deletions.byHash[hash]
 		log.Info().Str("hash", hash).Str("name", torrentByHash[hash].Name).Bool("isTrigger", pending.trigger).Str("reason", "condition matched").Bool("filesKept", pending.filesKept()).Func(pending.logUnregistered).Msg(pending.logMsg)
 	}
-	if !dryRun {
+	if !isDryRun {
 		s.startSkipWindow(instanceID, deletions.order, now)
 	}
 
-	if !dryRun {
+	if !isDryRun {
 		recheckCtx, cancelRecheck := context.WithTimeout(ctx, s.cfg.ApplyTimeout)
-		blocked := s.blockedDeleteCandidates(recheckCtx, instanceID, hardlinkIndex, torrentByHash, deletions, ruleByID)
+		blocked := s.blockedDeleteCandidates(recheckCtx, instanceID, evalCtx.hardlinkIndex, torrentByHash, deletions, ruleByID)
 		cancelRecheck()
 		for hash, reason := range blocked {
 			pending := deletions.byHash[hash]
@@ -1863,9 +1759,8 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 				Msg("automations: skipped delete, hardlink state changed since the rule decided")
 		}
 	}
-	deletes := groupDeletesByRule(deletions)
 
-	if !dryRun {
+	if !isDryRun {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, s.cfg.ApplyTimeout)
 		defer cancel()
@@ -1878,7 +1773,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		deletions:     deletions,
 		torrents:      torrents,
 		torrentByHash: torrentByHash,
-		rules:         order,
+		rules:         run.order,
 		crossSeeds:    crossSeeds,
 		evalCtx:       evalCtx,
 		scope:         scope,
@@ -1886,7 +1781,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		admitTransfers: true,
 	})
 
-	if dryRun {
+	if isDryRun {
 		return append(s.recordDryRunActivities(ctx, instanceID, plan, torrentByHash, scope, force), skipActivities...), nil
 	}
 
@@ -1930,16 +1825,42 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		}
 	}
 	undeleted := infohash.NewSet()
-	for _, group := range deletes {
+	var scheduledDone []scheduleddelete.Torrent
+	scheduledDeletion := func(ruleID int) func(hash string) (scheduleddelete.Deletion, bool) {
+		return func(hash string) (scheduleddelete.Deletion, bool) {
+			torrent := torrentByHash[hash]
+			return scheduled.deletion(ruleID, torrent, scope.tracker(torrent))
+		}
+	}
+	recordDeleted := func(ctx context.Context, hash string, pending selectedDeletion) {
+		activity := deleteActivity(hash, pending, models.ActivityActionDeletedCondition, models.ActivityOutcomeSuccess, "condition matched")
+		summary.recordActivity(activity, 1)
+		if s.activityStore != nil {
+			if err := s.activityStore.Create(ctx, activity, nil); err != nil {
+				log.Warn().Err(err).Str("hash", hash).Int("instanceID", instanceID).Msg("automations: failed to record activity")
+			}
+		}
+	}
+	left := make(map[string]struct{}, len(deletions.byHash))
+	var waitingForLast []string
+	for group := range deletions.deletePasses(left, s.stillSharedInInstance(ctx, instanceID, deletions, torrentByHash)) {
 		actor := qbittorrent.Actor{Kind: qbittorrent.ActorAutomation, RuleName: group.rule.name}
 		deleteFiles, modeErr := deleteFilesForMode(group.mode)
 		for _, batch := range limitHashBatch(group.hashes, s.cfg.MaxBatchHashes) {
 			err := modeErr
 			if err == nil {
-				var held []string
-				batch, held, err = writeSkippingHeld(batch, func(batch []string) error {
-					return s.deleter.DeleteTorrents(ctx, instanceID, batch, deleteFiles, actor)
-				})
+				var (
+					batchActor qbittorrent.Actor
+					release    func()
+					held       []string
+				)
+				batchActor, batch, release, err = s.lockScheduled(ctx, instanceID, scheduled, group.rule.id, actor, batch, scheduledDeletion(group.rule.id))
+				if err == nil {
+					batch, held, err = writeSkippingHeld(batch, func(batch []string) error {
+						return s.deleter.DeleteTorrents(ctx, instanceID, batch, deleteFiles, batchActor)
+					})
+					release()
+				}
 				for _, hash := range held {
 					if parsed, err := infohash.Parse(hash); err == nil {
 						undeleted.Add(parsed)
@@ -1957,6 +1878,9 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 						undeleted.Add(parsed)
 					}
 					if pending, ok := deletions.byHash[hash]; ok {
+						if pending.group != nil {
+							pending.group.kept = true
+						}
 						activity := deleteActivity(hash, pending, models.ActivityActionDeleteFailed, models.ActivityOutcomeFailed, err.Error())
 						summary.recordActivity(activity, 1)
 						if s.activityStore != nil {
@@ -1974,36 +1898,55 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 
 					if len(freeSpaceDeleteRuleIDs) > 0 {
 						for _, hash := range batch {
-							if pending, ok := deletions.byHash[hash]; ok {
-								if _, isFSRule := freeSpaceDeleteRuleIDs[pending.rule.id]; isFSRule {
-									s.mu.Lock()
-									s.lastFreeSpaceDeleteAt[instanceID] = now
-									s.mu.Unlock()
-									log.Debug().
-										Int("instanceID", instanceID).
-										Int("ruleID", pending.rule.id).
-										Dur("cooldown", freeSpaceDeleteCooldown).
-										Msg("automations: started FREE_SPACE delete cooldown")
-									break
-								}
+							rule := deletions.byHash[hash].cooldownRule()
+							if rule == nil {
+								continue
+							}
+							if _, ok := freeSpaceDeleteRuleIDs[rule.id]; ok {
+								s.mu.Lock()
+								s.lastFreeSpaceDeleteAt[instanceID] = now
+								s.mu.Unlock()
+								log.Debug().
+									Int("instanceID", instanceID).
+									Int("ruleID", rule.id).
+									Dur("cooldown", freeSpaceDeleteCooldown).
+									Msg("automations: started FREE_SPACE delete cooldown")
+								break
 							}
 						}
 					}
 				}
 
 				for _, hash := range batch {
+					left[hash] = struct{}{}
 					if pending, ok := deletions.byHash[hash]; ok {
-						activity := deleteActivity(hash, pending, models.ActivityActionDeletedCondition, models.ActivityOutcomeSuccess, "condition matched")
-						summary.recordActivity(activity, 1)
-						if s.activityStore != nil {
-							if err := s.activityStore.Create(ctx, activity, nil); err != nil {
-								log.Warn().Err(err).Str("hash", hash).Int("instanceID", instanceID).Msg("automations: failed to record activity")
-							}
+						torrent := torrentByHash[hash]
+						if schedule, ok := scheduled.scheduleOf(pending.rule.id, torrent); ok {
+							scheduledDone = append(scheduledDone, schedule.Torrent)
 						}
+						if pending.waitsForLastOfGroup() {
+							waitingForLast = append(waitingForLast, hash)
+							continue
+						}
+						recordDeleted(ctx, hash, pending)
 					}
 				}
 			}
 		}
+	}
+	deletions.settleGroups(instanceID, left)
+	if len(waitingForLast) > 0 {
+		recordCtx, cancelRecord := context.WithTimeout(context.WithoutCancel(ctx), scheduledDoneTimeout)
+		for _, hash := range waitingForLast {
+			recordDeleted(recordCtx, hash, deletions.byHash[hash])
+		}
+		cancelRecord()
+	}
+
+	if len(scheduledDone) > 0 {
+		doneCtx, cancelDone := context.WithTimeout(context.WithoutCancel(ctx), scheduledDoneTimeout)
+		s.scheduledDeletes.Deleted(doneCtx, instanceID, scheduledDone)
+		cancelDone()
 	}
 
 	var waitActivities []*models.AutomationActivity
@@ -2728,13 +2671,8 @@ func crossSeedGroupMembers(
 }
 
 func shouldPreserveCrossSeedFiles(torrent qbt.Torrent, crossSeeds *crossSeedGroups, filesByHash map[string]qbt.TorrentFiles) bool {
-	verifiedHashes, ok := crossSeedGroupMembers(
-		torrent,
-		crossSeeds.members(torrent.Hash),
-		nil,
-		cachedTorrentFilesFetcher(filesByHash),
-	)
-	return !ok || len(verifiedHashes) > 1
+	_, keep := preserveSharers(torrent, crossSeeds, filesByHash)
+	return keep
 }
 
 func (s *Service) verifyFileOverlap(ctx context.Context, instanceID int, torrent1, torrent2 qbt.Torrent, minOverlapPercent int) (bool, error) {
@@ -3076,50 +3014,36 @@ func (s *Service) loadCategorySavePaths(ctx context.Context, instanceID int) map
 	return buildCategorySavePaths(categories, prefs.SavePath, rule)
 }
 
-func (s *Service) trackersForRule(ctx context.Context, instanceID int, torrents []*qbt.Torrent, rule *models.Automation) (qbittorrent.TrackerLookup, error) {
-	if s == nil || s.syncManager == nil || rule == nil {
-		return nil, nil
+func staleTrackerDetails(torrents []*qbt.Torrent, synced, details qbittorrent.TrackerLookup) map[string]bool {
+	stale := make(map[string]bool)
+	urls := make(map[string]struct{})
+	for _, torrent := range torrents {
+		current, rows := synced.Trackers(torrent.Hash), details.Trackers(torrent.Hash)
+		if len(current) == 1 && len(rows) == 1 && current[0].Url == rows[0].Url {
+			continue
+		}
+		clear(urls)
+		for _, row := range rows {
+			if !qbittorrent.IsPseudoTrackerLabel(row.Url) {
+				urls[row.Url] = struct{}{}
+			}
+		}
+		for _, tracker := range current {
+			if _, ok := urls[tracker.Url]; !ok {
+				stale[torrent.Hash] = true
+				break
+			}
+			delete(urls, tracker.Url)
+		}
+		if len(urls) != 0 {
+			stale[torrent.Hash] = true
+		}
 	}
-	needs := previewNeeds(rule)
-	if !needs.TrackerEntries && !needs.TrackerURLs {
-		return nil, nil
-	}
-
-	trackers, err := s.readTrackers(ctx, instanceID, torrents, needs)
-	if err != nil {
-		return nil, err
-	}
-	if trackerDataMissing(torrents, trackers) {
-		log.Debug().
-			Int("instanceID", instanceID).
-			Str("rule", rule.Name).
-			Int("torrents", len(torrents)).
-			Msg("automations: no tracker data for any torrent, tracker conditions will not match")
-	}
-	return trackers, nil
-}
-
-func (s *Service) readTrackers(ctx context.Context, instanceID int, torrents []*qbt.Torrent, needs RuleNeeds) (qbittorrent.TrackerLookup, error) {
-	if needs.TrackerEntries {
-		return s.syncManager.TrackerDetails(ctx, instanceID, torrents)
-	}
-	return s.syncManager.TrackerURLs(ctx, instanceID), nil
+	return stale
 }
 
 func trackerDataMissing(torrents []*qbt.Torrent, trackers qbittorrent.TrackerLookup) bool {
 	return len(torrents) > 0 && !slices.ContainsFunc(torrents, func(t *qbt.Torrent) bool { return len(trackers.Trackers(t.Hash)) > 0 })
-}
-
-func ruleUsesIncludeCrossSeedsDelete(rule *models.Automation) bool {
-	if rule == nil || rule.Conditions == nil {
-		return false
-	}
-	deleteAction := rule.Conditions.Delete
-	return deleteAction != nil && deleteAction.Enabled && deleteAction.Mode == DeleteModeWithFilesIncludeCrossSeeds
-}
-
-func ruleUsesIncludeCrossSeedsFreeSpace(rule *models.Automation) bool {
-	return ruleUsesIncludeCrossSeedsDelete(rule) && ConditionUsesField(rule.Conditions.Delete.Condition, FieldFreeSpace)
 }
 
 func ruleNeedsCrossSeedFiles(rule *models.Automation) bool {
@@ -3337,9 +3261,17 @@ func (s *Service) recordDryRunActivities(
 		}
 	}
 
-	if len(deletions) > 0 {
-		hashes := slices.Collect(maps.Keys(deletions))
-		createActivity(models.ActivityActionDeletedCondition, map[string]any{"count": len(hashes)}, func() []models.ActivityTorrent {
+	for _, kept := range []bool{false, true} {
+		var hashes []string
+		for _, hash := range plan.deletions.order {
+			if deletions[hash].filesKept() == kept {
+				hashes = append(hashes, hash)
+			}
+		}
+		if len(hashes) == 0 {
+			continue
+		}
+		createActivity(models.ActivityActionDeletedCondition, map[string]any{"count": len(hashes), "filesKept": kept}, func() []models.ActivityTorrent {
 			return buildRunItemsFromHashes(hashes, torrentByHash, scope)
 		})
 	}
@@ -3542,7 +3474,7 @@ func sortActivityRunItems(items []models.ActivityTorrent) {
 		if nameA != nameB {
 			return nameA < nameB
 		}
-		return items[i].Hash < items[j].Hash
+		return infohash.CompareHidden(items[i].Hash, items[j].Hash) < 0
 	})
 }
 
@@ -3768,7 +3700,7 @@ func rulesWithTorrents(rules []*models.Automation, torrents []*qbt.Torrent, scop
 			answer := scope.answer(rule, torrent)
 			if answer == scopeSkipWindow {
 				inSkipWindow = true
-			} else if answer != scopeOtherTracker {
+			} else if answer != scopeOtherTracker && answer != scopeNotScheduled {
 				used[rule.ID] = struct{}{}
 			}
 		}
@@ -3923,7 +3855,7 @@ func conditionEqual(a, b *models.RuleCondition) bool {
 		a.Regex != b.Regex || a.Negate != b.Negate {
 		return false
 	}
-	if a.GroupID != b.GroupID {
+	if a.GroupID != b.GroupID || !slices.Equal(a.Instances, b.Instances) {
 		return false
 	}
 	if (a.MinValue == nil) != (b.MinValue == nil) {

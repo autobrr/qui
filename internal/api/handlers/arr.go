@@ -113,6 +113,10 @@ func (h *ArrHandler) CreateInstance(w http.ResponseWriter, r *http.Request) {
 		RespondError(w, http.StatusBadRequest, "Base URL is required")
 		return
 	}
+	if strings.ContainsAny(req.BaseURL, "?#") {
+		RespondError(w, http.StatusBadRequest, baseURLQueryOrFragmentMessage)
+		return
+	}
 	req.BaseURL, req.BasicUsername, req.BasicPassword = normalizeBasicAuthFromURL(req.BaseURL, req.BasicUsername, req.BasicPassword)
 	req.BasicUsername, req.BasicPassword = normalizeBasicAuthForCreate(req.BasicUsername, req.BasicPassword)
 
@@ -191,6 +195,10 @@ func (h *ArrHandler) UpdateInstance(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if baseURL := strings.TrimSpace(req.BaseURL); baseURL != "" {
+		if strings.ContainsAny(baseURL, "?#") {
+			RespondError(w, http.StatusBadRequest, baseURLQueryOrFragmentMessage)
+			return
+		}
 		baseURL, req.BasicUsername, req.BasicPassword = normalizeBasicAuthFromURL(baseURL, req.BasicUsername, req.BasicPassword)
 		params.BaseURL = &baseURL
 	}
@@ -313,6 +321,10 @@ func (h *ArrHandler) TestConnection(w http.ResponseWriter, r *http.Request) {
 		RespondError(w, http.StatusBadRequest, "Base URL is required")
 		return
 	}
+	if strings.ContainsAny(req.BaseURL, "?#") {
+		RespondError(w, http.StatusBadRequest, baseURLQueryOrFragmentMessage)
+		return
+	}
 	req.BaseURL, req.BasicUsername, req.BasicPassword = normalizeBasicAuthFromURL(req.BaseURL, req.BasicUsername, req.BasicPassword)
 	req.BasicUsername, req.BasicPassword = normalizeBasicAuthForCreate(req.BasicUsername, req.BasicPassword)
 
@@ -343,6 +355,8 @@ func (h *ArrHandler) TestConnection(w http.ResponseWriter, r *http.Request) {
 
 	RespondJSON(w, r, http.StatusOK, response)
 }
+
+const baseURLQueryOrFragmentMessage = "Base URL must not contain ? or #"
 
 func normalizeBasicAuthFromURL(rawBaseURL string, basicUsername, basicPassword *string) (string, *string, *string) {
 	trimmedURL := strings.TrimSpace(rawBaseURL)

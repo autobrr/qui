@@ -14,9 +14,10 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/internal/services/runhistory"
 )
 
-func (s *Service) notifyAutomationRun(ctx context.Context, run *models.CrossSeedRun, results []models.CrossSeedRunResult, runErr error) {
+func (s *Service) notifyAutomationRun(ctx context.Context, run *models.CrossSeedRun, results []runhistory.Result, runErr error) {
 	if s == nil || run == nil {
 		return
 	}
@@ -177,7 +178,7 @@ func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, ca
 	})
 }
 
-func collectCrossSeedRunSamples(results []models.CrossSeedRunResult, limit int) []string {
+func collectCrossSeedRunSamples(results []runhistory.Result, limit int) []string {
 	if len(results) == 0 {
 		return nil
 	}
@@ -191,14 +192,12 @@ func collectCrossSeedRunSamples(results []models.CrossSeedRunResult, limit int) 
 	seen := make(map[string]struct{}, capHint)
 	samples := make([]string, 0, capHint)
 	for _, result := range results {
-		if !result.Success {
+		if result.Reason.Class() != ClassAdded {
 			continue
 		}
-		label := ""
-		if result.MatchedTorrentName != nil && strings.TrimSpace(*result.MatchedTorrentName) != "" {
-			label = strings.TrimSpace(*result.MatchedTorrentName)
-		} else if result.MatchedTorrentHash != nil && strings.TrimSpace(*result.MatchedTorrentHash) != "" {
-			label = strings.TrimSpace(*result.MatchedTorrentHash)
+		label := strings.TrimSpace(result.TorrentName)
+		if label == "" {
+			label = strings.TrimSpace(result.TorrentHash)
 		}
 		if label == "" {
 			continue
@@ -289,18 +288,7 @@ func (s *Service) notifyWebhookApply(ctx context.Context, req *AutobrrApplyReque
 		return
 	}
 
-	var addedResults, failedResults []InstanceCrossSeedResult
-	if resp != nil {
-		addedResults = make([]InstanceCrossSeedResult, 0, len(resp.Results))
-		failedResults = make([]InstanceCrossSeedResult, 0, len(resp.Results))
-		for _, result := range resp.Results {
-			if class := result.class(); class == ClassAdded {
-				addedResults = append(addedResults, result)
-			} else if class == ClassStranded || class == ClassFailed {
-				failedResults = append(failedResults, result)
-			}
-		}
-	}
+	addedResults, failedResults := splitWebhookApplyResults(resp)
 	if len(addedResults) == 0 && len(failedResults) == 0 && runErr == nil {
 		return
 	}
@@ -326,20 +314,7 @@ func (s *Service) notifyWebhookApply(ctx context.Context, req *AutobrrApplyReque
 	results = append(results, addedResults...)
 	results = append(results, failedResults...)
 	const maxSamples = 3
-	samples := make([]string, 0, min(maxSamples, len(results)))
-	seenSamples := make(map[string]struct{}, min(maxSamples, len(results)))
-	for _, result := range results {
-		if instanceName := strings.TrimSpace(result.InstanceName); instanceName != "" {
-			if _, ok := seenSamples[instanceName]; ok {
-				continue
-			}
-			seenSamples[instanceName] = struct{}{}
-			samples = append(samples, instanceName)
-			if len(samples) == maxSamples {
-				break
-			}
-		}
-	}
+	samples := uniqueInstanceSamples(results, maxSamples)
 	if sampleText := formatSamplesForMessage(samples, maxSamples); sampleText != "" {
 		lines = append(lines, "Instances: "+sampleText)
 	}
@@ -348,15 +323,7 @@ func (s *Service) notifyWebhookApply(ctx context.Context, req *AutobrrApplyReque
 	errorMessage := ""
 	if len(failedResults) > 0 || runErr != nil {
 		eventType = notifications.EventCrossSeedWebhookFailed
-		if runErr != nil {
-			errorMessage = strings.TrimSpace(runErr.Error())
-		}
-		if errorMessage == "" && len(failedResults) > 0 {
-			errorMessage = strings.TrimSpace(failedResults[0].Message)
-		}
-		if errorMessage == "" {
-			errorMessage = "cross-seed webhook apply failed"
-		}
+		errorMessage = webhookApplyErrorMessage(failedResults, runErr)
 		lines = append(lines, "Error: "+errorMessage)
 	}
 
@@ -381,6 +348,54 @@ func (s *Service) notifyWebhookApply(ctx context.Context, req *AutobrrApplyReque
 		StartedAt:   &startedAt,
 		CompletedAt: &completedAt,
 	})
+}
+
+func splitWebhookApplyResults(resp *CrossSeedResponse) (addedResults, failedResults []InstanceCrossSeedResult) {
+	if resp == nil {
+		return nil, nil
+	}
+	addedResults = make([]InstanceCrossSeedResult, 0, len(resp.Results))
+	failedResults = make([]InstanceCrossSeedResult, 0, len(resp.Results))
+	for _, result := range resp.Results {
+		if class := result.class(); class == ClassAdded {
+			addedResults = append(addedResults, result)
+		} else if class == ClassStranded || class == ClassFailed {
+			failedResults = append(failedResults, result)
+		}
+	}
+	return addedResults, failedResults
+}
+
+func uniqueInstanceSamples(results []InstanceCrossSeedResult, maxSamples int) []string {
+	samples := make([]string, 0, min(maxSamples, len(results)))
+	seenSamples := make(map[string]struct{}, min(maxSamples, len(results)))
+	for _, result := range results {
+		if instanceName := strings.TrimSpace(result.InstanceName); instanceName != "" {
+			if _, ok := seenSamples[instanceName]; ok {
+				continue
+			}
+			seenSamples[instanceName] = struct{}{}
+			samples = append(samples, instanceName)
+			if len(samples) == maxSamples {
+				break
+			}
+		}
+	}
+	return samples
+}
+
+func webhookApplyErrorMessage(failedResults []InstanceCrossSeedResult, runErr error) string {
+	errorMessage := ""
+	if runErr != nil {
+		errorMessage = strings.TrimSpace(runErr.Error())
+	}
+	if errorMessage == "" && len(failedResults) > 0 {
+		errorMessage = strings.TrimSpace(failedResults[0].Message)
+	}
+	if errorMessage == "" {
+		errorMessage = "cross-seed webhook apply failed"
+	}
+	return errorMessage
 }
 
 func (s *Service) notifyWebhookCheckFailure(ctx context.Context, req *WebhookCheckRequest, err error, startedAt time.Time) {

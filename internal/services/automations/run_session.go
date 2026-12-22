@@ -16,6 +16,11 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
+type torrentSlot struct {
+	torrent  *qbt.Torrent
+	position int
+}
+
 type runSession struct {
 	ctx         context.Context
 	session     CrossMatchSession
@@ -23,8 +28,7 @@ type runSession struct {
 	filesRead   filesReader
 	evalCtx     *EvalContext
 	groups      *crossSeedGroups
-	torrents    []*qbt.Torrent
-	position    map[string]int
+	byHash      map[string]torrentSlot
 	links       map[string][]string
 	groupsOff   bool
 	grouped     map[string]struct{}
@@ -47,8 +51,7 @@ func (s *Service) openRunSession(ctx context.Context, instanceID int, torrents [
 		instanceID: instanceID,
 		filesRead:  s.filesReader,
 		evalCtx:    evalCtx,
-		torrents:   torrents,
-		position:   make(map[string]int, len(torrents)),
+		byHash:     make(map[string]torrentSlot, len(torrents)),
 		links:      make(map[string][]string),
 		groupsOff:  !needs.CrossMatch.SameContent,
 		grouped:    make(map[string]struct{}),
@@ -57,7 +60,7 @@ func (s *Service) openRunSession(ctx context.Context, instanceID int, torrents [
 		tagGroups:  needs.TagCrossSeeds,
 	}
 	for i, t := range torrents {
-		r.position[t.Hash] = i
+		r.byHash[t.Hash] = torrentSlot{torrent: t, position: i}
 	}
 	r.groups = &crossSeedGroups{byHash: make(map[string][]*qbt.Torrent), session: r}
 	evalCtx.crossSeeds = r.groups
@@ -312,9 +315,8 @@ func mergeSet(dst *map[string]struct{}, src map[string]struct{}) {
 
 func (r *runSession) addGroups(starts []string) []string {
 	byHash := r.groups.byHash
-	var groups [][]string
-	need := make(map[string]struct{})
 	seen := make(map[string]struct{})
+	var added []string
 	for _, start := range starts {
 		if _, done := seen[start]; done || len(r.links[start]) == 0 {
 			continue
@@ -324,42 +326,27 @@ func (r *runSession) addGroups(starts []string) []string {
 		}
 		component := r.walk(start, seen)
 		first := ""
+		firstPos := -1
 		for _, hash := range component {
-			if p, ok := r.position[hash]; ok && (first == "" || p < r.position[first]) {
+			if slot, ok := r.byHash[hash]; ok && (firstPos < 0 || slot.position < firstPos) {
 				first = hash
+				firstPos = slot.position
 			}
 		}
 		if first == "" {
 			continue
 		}
-		var members []string
-		for _, hash := range r.walk(first, make(map[string]struct{})) {
-			if _, ok := r.position[hash]; ok {
-				members = append(members, hash)
-				need[hash] = struct{}{}
+		walked := r.walk(first, make(map[string]struct{}, len(component)))
+		members := make([]*qbt.Torrent, 0, len(walked))
+		for _, hash := range walked {
+			if slot, ok := r.byHash[hash]; ok {
+				members = append(members, slot.torrent)
 			}
 		}
-		groups = append(groups, members)
-	}
-	if len(groups) == 0 {
-		return nil
-	}
-	torrentByHash := make(map[string]*qbt.Torrent, len(need))
-	for _, t := range r.torrents {
-		if _, ok := need[t.Hash]; ok {
-			torrentByHash[t.Hash] = t
+		for _, m := range members {
+			byHash[m.Hash] = members
+			added = append(added, m.Hash)
 		}
-	}
-	var added []string
-	for _, hashes := range groups {
-		members := make([]*qbt.Torrent, len(hashes))
-		for i, hash := range hashes {
-			members[i] = torrentByHash[hash]
-		}
-		for _, hash := range hashes {
-			byHash[hash] = members
-		}
-		added = append(added, hashes...)
 	}
 	return added
 }

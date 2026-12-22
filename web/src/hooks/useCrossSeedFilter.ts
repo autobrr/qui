@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -18,7 +18,14 @@ interface UseCrossSeedFilterOptions {
 export function useCrossSeedFilter({ instanceId, onFilterChange }: UseCrossSeedFilterOptions) {
   const { t } = useTranslation("crossseed")
   const [isFilteringCrossSeeds, setIsFilteringCrossSeeds] = useState(false)
-  const isFilteringRef = useRef(false)
+  const pending = useRef<symbol | null>(null)
+
+  useLayoutEffect(() => {
+    return () => {
+      pending.current = null
+      setIsFilteringCrossSeeds(false)
+    }
+  }, [instanceId])
 
   const filterCrossSeeds = useCallback(async (torrents: Torrent[]) => {
     if (!onFilterChange) {
@@ -26,7 +33,7 @@ export function useCrossSeedFilter({ instanceId, onFilterChange }: UseCrossSeedF
       return
     }
 
-    if (isFilteringRef.current) {
+    if (pending.current) {
       return
     }
 
@@ -36,12 +43,14 @@ export function useCrossSeedFilter({ instanceId, onFilterChange }: UseCrossSeedF
     }
 
     const selectedTorrent = torrents[0]
-    isFilteringRef.current = true
+    const request = Symbol()
+    pending.current = request
     setIsFilteringCrossSeeds(true)
     toast.info(t("hooks.filter.identifying"))
 
     try {
       const matches = await api.getLocalCrossSeedMatches(instanceId, selectedTorrent.hash)
+      if (pending.current !== request) return
 
       if (matches.length === 0) {
         toast.info(t("hooks.filter.noResults"))
@@ -67,11 +76,14 @@ export function useCrossSeedFilter({ instanceId, onFilterChange }: UseCrossSeedF
       onFilterChange(newFilters)
       toast.success(t("hooks.filter.found", { matches: matches.length, total: uniqueConditions.length }))
     } catch (error) {
+      if (pending.current !== request) return
       console.error("Failed to identify cross-seeded torrents:", error)
       toast.error(t("hooks.filter.failed"))
     } finally {
-      isFilteringRef.current = false
-      setIsFilteringCrossSeeds(false)
+      if (pending.current === request) {
+        pending.current = null
+        setIsFilteringCrossSeeds(false)
+      }
     }
   }, [instanceId, onFilterChange, t])
 

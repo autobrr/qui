@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
+import { existsSync } from "node:fs"
 import path from "node:path"
 import { describe, it } from "node:test"
 import { ESLint } from "eslint"
@@ -8,7 +8,7 @@ import config from "../eslint.config.js"
 import { bottomBarAllowlist, bottomBarSelectors } from "./bottom-bar-guard.mjs"
 import { listFilterAllowlist, listFilterSelectors } from "./list-filter-guard.mjs"
 import { headerBrandGuardedFiles, pageHeaderInternalImportPattern, pageHeaderOwnerFiles } from "./page-shell-guard.mjs"
-import { bottomSheetSelector, modalExemptFiles, modalImportPatterns, modalLifts, modalMigrationAllowlist, modalPermanentExceptions } from "./modal-guard.mjs"
+import { bottomSheetSelector, modalImportPatterns, modalLifts, modalPermanentExceptions } from "./modal-guard.mjs"
 
 const webRoot = path.resolve(import.meta.dirname, "..")
 
@@ -79,7 +79,7 @@ describe("eslint.config.js override inheritance", () => {
         [
           JSON.stringify([
             "src/components/torrents/bulk-actions/**",
-            "src/components/torrents/{TorrentDialogs,TorrentDialogs.panel,DeleteTorrentDialog}.test.tsx",
+            "src/components/torrents/{TorrentDialogs,TorrentDialogs.panel,TorrentDialogs.lookup,DeleteTorrentDialog}.test.tsx",
           ]),
           [
             "(^|/)(TorrentDialogs|DeleteTorrentDialog)$:CreateAndAssignCategoryDialog,DeleteTorrentDialog,LocationWarningDialog,RenameTorrentDialog,SetCategoryDialog,SetCommentDialog,SetLocationDialog,ShareLimitDialog,SpeedLimitsDialog,TagEditorDialog,TmmConfirmDialog",
@@ -304,6 +304,7 @@ describe("eslint.config.js override inheritance", () => {
 
 describe("modal guard", () => {
   const modalKeys = modalImportPatterns.map(importPatternKey)
+  const modalExemptFiles = Object.keys(modalPermanentExceptions)
   const representativeFiles = [
     "src/components/torrents/NewPanel.tsx",
     "src/hooks/useTorrentListController.ts",
@@ -379,30 +380,23 @@ describe("modal guard", () => {
     const command = await ruleIds(eslint, "import { Command } from \"@/components/ui/command\"\nexport const x = Command\n", "src/components/torrents/NewPanel.tsx")
     assert.ok(!command.includes("no-restricted-imports"))
 
-    const migrationFile = Object.keys(modalMigrationAllowlist)[0]
-    assert.ok(migrationFile, "expected at least one remaining file on the migration allowlist")
-
-    const drawerInMigration = await ruleIds(eslint, "import { Drawer } from \"vaul\"\nexport const x = Drawer\n", migrationFile)
-    assert.ok(drawerInMigration.includes("no-restricted-imports"), "a file on the migration allowlist may keep its dialog, not add a drawer")
+    const dialogException = "src/components/konami/RabbitRunDialog.tsx"
+    const drawerInDialogException = await ruleIds(eslint, "import { Drawer } from \"vaul\"\nexport const x = Drawer\n", dialogException)
+    assert.ok(drawerInDialogException.includes("no-restricted-imports"), "a dialog exception may keep its dialog, not add a drawer")
 
     const sheet = (side) => `import { Sheet, SheetContent } from "@/components/ui/sheet"\nexport function Panel() { return <Sheet><SheetContent side="${side}" /></Sheet> }\n`
     assert.ok(!(await ruleIds(eslint, sheet("left"), "src/components/torrents/NewPanel.tsx")).includes("no-restricted-syntax"))
     assert.ok(!(await ruleIds(eslint, sheet("right"), "src/components/torrents/NewPanel.tsx")).includes("no-restricted-syntax"))
     assert.ok((await ruleIds(eslint, sheet("bottom"), "src/components/torrents/NewPanel.tsx")).includes("no-restricted-syntax"))
 
-    const allowed = await ruleIds(eslint, "import { Dialog } from \"@/components/ui/dialog\"\nexport const x = Dialog\n", migrationFile)
-    assert.ok(!allowed.includes("no-restricted-imports"), `${migrationFile} is on the migration allowlist, got ${JSON.stringify(allowed)}`)
+    const allowed = await ruleIds(eslint, "import { Dialog } from \"@/components/ui/dialog\"\nexport const x = Dialog\n", dialogException)
+    assert.ok(!allowed.includes("no-restricted-imports"), `${dialogException} is on the permanent exception list, got ${JSON.stringify(allowed)}`)
   })
 
-  it("lists each file once, and only files that still import a raw modal", () => {
-    const permanent = Object.keys(modalPermanentExceptions)
-    for (const file of Object.keys(modalMigrationAllowlist)) {
-      assert.ok(!permanent.includes(file), `${file} is on both lists`)
-      const source = readFileSync(path.join(webRoot, file), "utf8")
-      const imports = [...source.matchAll(/from\s+["']([^"']+)["']/g)].map(match => match[1])
-      const raw = imports.some(specifier => modalImportPatterns.some(pattern => !pattern.importNames && new RegExp(pattern.regex).test(specifier)))
-      assert.ok(raw, `${file} no longer imports a raw dialog, alert dialog, or drawer. Delete it from scripts/modal-migration-allowlist.json.`)
-      assert.ok(modalMigrationAllowlist[file].trim().length > 0, `${file} needs a reason`)
+  it("keeps only existing permanent exceptions with reasons", () => {
+    for (const [file, entry] of Object.entries(modalPermanentExceptions)) {
+      assert.ok(existsSync(path.join(webRoot, file)), `${file} does not exist`)
+      assert.ok(entry.reason.trim().length > 0, `${file} needs a reason`)
     }
   })
 })

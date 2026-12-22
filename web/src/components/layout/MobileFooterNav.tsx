@@ -10,12 +10,13 @@ import { isInstancePage, isMorePage, MORE_PAGES } from "@/components/layout/navi
 import { phoneTabClassName as tabClassName, phoneTabStateClassName as tabStateClassName } from "@/components/layout/shell-classes"
 import { groupStatus, useNavStatuses } from "@/components/layout/nav-status"
 import { NavStatusMark } from "@/components/layout/NavStatusMark"
+import { PhoneDock } from "@/components/layout/PhoneDock"
 import { SystemNoticeMenuItems } from "@/components/layout/SystemNoticeMenuItems"
 import { WhatsNewMenuItem, WhatsNewTabBadge } from "@/components/layout/WhatsNewMenuItem"
 import { useWarmProblemReport } from "@/components/problem-reports/facts"
 import { ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportMenuItem"
 import { openSupport } from "@/components/support/open"
-import { useSupportShortcutHidden } from "@/components/support/reminder"
+import { useSupportReminder } from "@/components/support/reminder"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -29,7 +30,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
-import { useMobileScroll } from "@/contexts/MobileScrollContext"
 import { useTorrentSelectionContext } from "@/contexts/TorrentSelectionContext"
 import { useAuth } from "@/hooks/useAuth"
 import { useHasPremiumAccess } from "@/hooks/useLicense"
@@ -41,7 +41,6 @@ import { getVersionLabel } from "@/lib/build-info"
 import { demoLinks, isDemo } from "@/lib/demo"
 import { tapKonamiEgg } from "@/lib/konami-egg"
 import { systemNoticeDotColor, topSystemNoticeSeverity } from "@/lib/system-notice"
-import { themeArea } from "@/lib/theme-areas"
 import { openRecentToasts } from "@/lib/toast-center"
 import { hasSelection } from "@/lib/torrent-selection"
 import { cn } from "@/lib/utils"
@@ -90,10 +89,9 @@ export function MobileFooterNav() {
   const deferred = useBootDeferred()
   const navStatuses = useNavStatuses()
   const isSelectionMode = hasSelection(useTorrentSelectionContext().selection)
-  const { isFooterVisible } = useMobileScroll()
   const [showThemeDialog, setShowThemeDialog] = useState(false)
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
-  const supportShortcutHidden = useSupportShortcutHidden()
+  const supportReminder = useSupportReminder()
   const { isSupporter } = useHasPremiumAccess()
   const appVersion = getVersionLabel()
 
@@ -118,17 +116,8 @@ export function MobileFooterNav() {
   }
 
   return (
-    <nav
-      {...themeArea("mobile-nav")}
-      className={cn(
-        "fixed bottom-0 left-0 right-0 z-40 lg:hidden",
-        "bg-background/80 backdrop-blur-md border-t border-border/50",
-        "transition-transform duration-300",
-        !isFooterVisible && "translate-y-full"
-      )}
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-    >
-      <div className="flex items-center justify-around h-16">
+    <PhoneDock>
+      <nav className="flex items-center justify-around h-16">
         {!isDemo && (
           <Link to="/dashboard" className={cn(tabClassName, tabStateClassName(location.pathname === "/dashboard"))}>
             <Home className="h-5 w-5" />
@@ -259,8 +248,8 @@ export function MobileFooterNav() {
 
             <DropdownMenuSeparator />
             <DropdownMenuLabel className={groupLabelClassName}>{t("mobileNav.groupApp")}</DropdownMenuLabel>
-            {!supportShortcutHidden && (
-              <DropdownMenuItem onClick={openSupport}>
+            {!supportReminder.shortcutHidden && (
+              <DropdownMenuItem onClick={() => openSupport(supportReminder.due ? supportReminder.days : null)}>
                 <Heart className="h-4 w-4 fill-current text-red-500" />
                 {isSupporter ? t("support.supporter.title") : t("support.title")}
               </DropdownMenuItem>
@@ -326,7 +315,7 @@ export function MobileFooterNav() {
             )}
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
+      </nav>
 
       {showThemeDialog && (
         <Suspense fallback={null}>
@@ -338,6 +327,6 @@ export function MobileFooterNav() {
           <LazySystemNoticeDialog notice={openSystemNotice.notice} returnFocusTo={openSystemNotice.menuButton} onClose={openSystemNotice.close} />
         </Suspense>
       )}
-    </nav>
+    </PhoneDock>
   )
 }

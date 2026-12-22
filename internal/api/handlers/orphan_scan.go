@@ -4,7 +4,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -14,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/api/shape"
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/orphanscan"
@@ -59,20 +59,37 @@ func (h *OrphanScanHandler) requireFilesystemAccess(w http.ResponseWriter, r *ht
 }
 
 type OrphanScanSettingsPayload struct {
-	Enabled             *bool    `json:"enabled"`
-	GracePeriodMinutes  *int     `json:"gracePeriodMinutes"`
-	IgnorePaths         []string `json:"ignorePaths"`
-	ScanIntervalHours   *int     `json:"scanIntervalHours"`
-	PreviewSort         *string  `json:"previewSort"`
-	MaxFilesPerRun      *int     `json:"maxFilesPerRun"`
-	AutoCleanupEnabled  *bool    `json:"autoCleanupEnabled"`
-	AutoCleanupMaxFiles *int     `json:"autoCleanupMaxFiles"`
-	ScanDefaultSavePath *bool    `json:"scanDefaultSavePath"`
-	ScanCategoryPaths   *bool    `json:"scanCategoryPaths"`
-	DeleteAbandonedDirs *bool    `json:"deleteAbandonedDirs"`
+	Enabled             *bool                         `json:"enabled"`
+	GracePeriodMinutes  *int                          `json:"gracePeriodMinutes" minimum:"0"`
+	IgnorePaths         []string                      `json:"ignorePaths"`
+	ScanIntervalHours   *int                          `json:"scanIntervalHours" minimum:"1"`
+	PreviewSort         *models.OrphanScanPreviewSort `json:"previewSort" api:"enum"`
+	MaxFilesPerRun      *int                          `json:"maxFilesPerRun" minimum:"1"`
+	AutoCleanupEnabled  *bool                         `json:"autoCleanupEnabled" desc:"Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first."`
+	AutoCleanupMaxFiles *int                          `json:"autoCleanupMaxFiles" minimum:"1" desc:"Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories do not count toward it."`
+	ScanDefaultSavePath *bool                         `json:"scanDefaultSavePath"`
+	ScanCategoryPaths   *bool                         `json:"scanCategoryPaths" desc:"Cleared when scanDefaultSavePath is false"`
+	DeleteAbandonedDirs *bool                         `json:"deleteAbandonedDirs"`
 }
 
-func (h *OrphanScanHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
+type OrphanScanStarted struct {
+	RunID int64 `json:"runId" format:"int64" desc:"ID of the created scan run"`
+}
+
+type OrphanScanDeletionStarted struct {
+	Status string `json:"status" example:"deleting"`
+}
+
+type OrphanScanRunCanceled struct {
+	Status string `json:"status" example:"canceled"`
+}
+
+type OrphanScanRunWithFiles struct {
+	orphanScanRunResponse `api:"allOf"`
+	Files                 []*models.OrphanScanFile `json:"files"`
+}
+
+func (h *OrphanScanHandler) GetSettings(w http.ResponseWriter, r *http.Request, io shape.IO[shape.None, *models.OrphanScanSettings]) {
 	instanceID, err := parseInstanceID(w, r)
 	if err != nil {
 		return
@@ -107,10 +124,10 @@ func (h *OrphanScanHandler) GetSettings(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	RespondJSON(w, r, http.StatusOK, settings)
+	io.Respond(w, r, http.StatusOK, settings)
 }
 
-func (h *OrphanScanHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
+func (h *OrphanScanHandler) UpdateSettings(w http.ResponseWriter, r *http.Request, io shape.IO[OrphanScanSettingsPayload, *models.OrphanScanSettings]) {
 	instanceID, err := parseInstanceID(w, r)
 	if err != nil {
 		return
@@ -120,8 +137,8 @@ func (h *OrphanScanHandler) UpdateSettings(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	var payload OrphanScanSettingsPayload
-	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+	payload, err := io.Body(r)
+	if err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Msg("orphanscan: failed to decode settings payload")
 		RespondError(w, http.StatusBadRequest, "Invalid request payload")
 		return
@@ -183,7 +200,7 @@ func (h *OrphanScanHandler) UpdateSettings(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	RespondJSON(w, r, http.StatusOK, savedSettings)
+	io.Respond(w, r, http.StatusOK, savedSettings)
 }
 
 func applyOrphanScanSettingsPayload(settings *models.OrphanScanSettings, payload *OrphanScanSettingsPayload) string {
@@ -243,7 +260,7 @@ func applyOrphanScanSettingsPayload(settings *models.OrphanScanSettings, payload
 	return ""
 }
 
-func (h *OrphanScanHandler) TriggerScan(w http.ResponseWriter, r *http.Request) {
+func (h *OrphanScanHandler) TriggerScan(w http.ResponseWriter, r *http.Request, io shape.IO[shape.None, OrphanScanStarted]) {
 	instanceID, err := parseInstanceID(w, r)
 	if err != nil {
 		return
@@ -281,10 +298,10 @@ func (h *OrphanScanHandler) TriggerScan(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	RespondJSON(w, r, http.StatusAccepted, map[string]int64{"runId": runID})
+	io.Respond(w, r, http.StatusAccepted, OrphanScanStarted{RunID: runID})
 }
 
-func (h *OrphanScanHandler) ListRuns(w http.ResponseWriter, r *http.Request) {
+func (h *OrphanScanHandler) ListRuns(w http.ResponseWriter, r *http.Request, io shape.IO[shape.None, []orphanScanRunResponse]) {
 	instanceID, err := parseInstanceID(w, r)
 	if err != nil {
 		return
@@ -313,7 +330,7 @@ func (h *OrphanScanHandler) ListRuns(w http.ResponseWriter, r *http.Request) {
 		listed[i] = h.withProgress(run)
 	}
 
-	RespondJSON(w, r, http.StatusOK, listed)
+	io.Respond(w, r, http.StatusOK, listed)
 }
 
 type orphanScanRunResponse struct {
@@ -332,7 +349,7 @@ func (h *OrphanScanHandler) withProgress(run *models.OrphanScanRun) orphanScanRu
 	return response
 }
 
-func (h *OrphanScanHandler) GetRun(w http.ResponseWriter, r *http.Request) {
+func (h *OrphanScanHandler) GetRun(w http.ResponseWriter, r *http.Request, io shape.IO[shape.None, OrphanScanRunWithFiles]) {
 	instanceID, err := parseInstanceID(w, r)
 	if err != nil {
 		return
@@ -380,7 +397,7 @@ func (h *OrphanScanHandler) GetRun(w http.ResponseWriter, r *http.Request) {
 
 	previewSort := "size_desc"
 	if settings, sErr := h.store.GetSettings(r.Context(), instanceID); sErr == nil && settings != nil && settings.PreviewSort != "" {
-		previewSort = settings.PreviewSort
+		previewSort = string(settings.PreviewSort)
 	}
 
 	files, err := h.store.ListFiles(r.Context(), runID, limit, offset, previewSort)
@@ -394,18 +411,13 @@ func (h *OrphanScanHandler) GetRun(w http.ResponseWriter, r *http.Request) {
 		files = []*models.OrphanScanFile{}
 	}
 
-	type RunWithFiles struct {
-		orphanScanRunResponse
-		Files []*models.OrphanScanFile `json:"files"`
-	}
-
-	RespondJSON(w, r, http.StatusOK, RunWithFiles{
+	io.Respond(w, r, http.StatusOK, OrphanScanRunWithFiles{
 		orphanScanRunResponse: h.withProgress(run),
 		Files:                 files,
 	})
 }
 
-func (h *OrphanScanHandler) ConfirmDeletion(w http.ResponseWriter, r *http.Request) {
+func (h *OrphanScanHandler) ConfirmDeletion(w http.ResponseWriter, r *http.Request, io shape.IO[shape.None, OrphanScanDeletionStarted]) {
 	instanceID, err := parseInstanceID(w, r)
 	if err != nil {
 		return
@@ -469,10 +481,10 @@ func (h *OrphanScanHandler) ConfirmDeletion(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	RespondJSON(w, r, http.StatusAccepted, map[string]string{"status": "deleting"})
+	io.Respond(w, r, http.StatusAccepted, OrphanScanDeletionStarted{Status: "deleting"})
 }
 
-func (h *OrphanScanHandler) CancelRun(w http.ResponseWriter, r *http.Request) {
+func (h *OrphanScanHandler) CancelRun(w http.ResponseWriter, r *http.Request, io shape.IO[shape.None, OrphanScanRunCanceled]) {
 	instanceID, err := parseInstanceID(w, r)
 	if err != nil {
 		return
@@ -528,5 +540,5 @@ func (h *OrphanScanHandler) CancelRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, r, http.StatusOK, map[string]string{"status": "canceled"})
+	io.Respond(w, r, http.StatusOK, OrphanScanRunCanceled{Status: "canceled"})
 }

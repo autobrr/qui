@@ -82,7 +82,7 @@ func (s *PendingDeleteStore) ApplyPendingDeletes(ctx context.Context, instanceID
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := requireRulesKeepPendingDeletes(ctx, tx, change); err != nil {
+	if err := requireRulesKeepPendingDeletes(ctx, tx, instanceID, change); err != nil {
 		return err
 	}
 	if err := putPendingDeletes(ctx, tx, instanceID, change.Put); err != nil {
@@ -106,26 +106,33 @@ func (s *PendingDeleteStore) ApplyPendingDeletes(ctx context.Context, instanceID
 	return nil
 }
 
-func requireRulesKeepPendingDeletes(ctx context.Context, tx dbinterface.TxQuerier, change PendingDeleteChange) error {
+func requireRulesKeepPendingDeletes(ctx context.Context, tx dbinterface.TxQuerier, instanceID int, change PendingDeleteChange) error {
 	ruleIDs := make(map[int]struct{})
 	for _, row := range slices.Concat(change.Put, change.Remove) {
 		ruleIDs[row.RuleID] = struct{}{}
 	}
-	args := make([]any, 0, len(ruleIDs))
+	args := make([]any, 1, 1+len(ruleIDs))
+	args[0] = instanceID
 	for ruleID := range ruleIDs {
 		args = append(args, ruleID)
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT enabled, dry_run, conditions FROM automations WHERE id IN (`+
-		strings.TrimSuffix(strings.Repeat("?,", len(args)), ",")+`)`, args...)
+	query := `SELECT id, enabled, dry_run, conditions, instance_selection,
+		CASE WHEN instance_selection IS NULL THEN '' ELSE COALESCE((SELECT selection_key FROM instances WHERE id = ?), '') END
+		FROM automations WHERE id IN (` + strings.TrimSuffix(strings.Repeat("?,", len(ruleIDs)), ",") + `)`
+	if dbinterface.DialectOf(tx) == "postgres" {
+		query += " ORDER BY id FOR UPDATE"
+	}
+	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("read the rules of pending deletes: %w", err)
 	}
 	defer rows.Close()
 	keeping := 0
 	for rows.Next() {
-		var enabled, dryRun int
-		var conditionsJSON string
-		if err := rows.Scan(&enabled, &dryRun, &conditionsJSON); err != nil {
+		var ruleID, enabled, dryRun int
+		var conditionsJSON, key string
+		var selection InstanceSelection
+		if err := rows.Scan(&ruleID, &enabled, &dryRun, &conditionsJSON, storedSelection{&ruleID, &selection}, &key); err != nil {
 			return fmt.Errorf("scan the rule of a pending delete: %w", err)
 		}
 		var conditions ActionConditions
@@ -133,7 +140,7 @@ func requireRulesKeepPendingDeletes(ctx context.Context, tx dbinterface.TxQuerie
 			return fmt.Errorf("read the conditions of the rule of a pending delete: %w", err)
 		}
 		rule := Automation{Enabled: SQLiteIntToBool(enabled), DryRun: SQLiteIntToBool(dryRun), Conditions: &conditions}
-		if rule.KeepsPendingDeletes() {
+		if rule.KeepsPendingDeletes() && selection.Includes(key) {
 			keeping++
 		}
 	}
@@ -195,4 +202,35 @@ func removeRulePendingDeletes(ctx context.Context, tx dbinterface.TxQuerier, rul
 
 func (a *Automation) KeepsPendingDeletes() bool {
 	return a.Enabled && !a.DryRun && a.Conditions != nil && a.Conditions.Delete != nil && a.Conditions.Delete.Enabled
+}
+
+func removeExcludedPendingDeletes(ctx context.Context, tx dbinterface.TxQuerier, ruleID int, selection InstanceSelection) error {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT DISTINCT i.id, COALESCE(i.selection_key, '')
+		FROM automation_pending_deletes p JOIN instances i ON i.id = p.instance_id
+		WHERE p.rule_id = ?`, ruleID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var excluded []int
+	for rows.Next() {
+		var id int
+		var key string
+		if err := rows.Scan(&id, &key); err != nil {
+			return err
+		}
+		if !selection.Includes(key) {
+			excluded = append(excluded, id)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range excluded {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM automation_pending_deletes WHERE rule_id = ? AND instance_id = ?`, ruleID, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }

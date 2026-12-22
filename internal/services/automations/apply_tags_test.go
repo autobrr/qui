@@ -64,7 +64,7 @@ func TestApplyTagChanges(t *testing.T) {
 			require.Eventually(t, func() bool {
 				cached := map[string][]string{}
 				for _, torrent := range client.SyncOwner().SnapshotUnchecked().Torrents() {
-					cached[torrent.Hash] = slices.Sorted(slices.Values(splitTags(torrent.Tags)))
+					cached[torrent.Hash] = slices.Sorted(splitTags(torrent.Tags))
 				}
 				return slices.Equal(cached[hashA], []string{"keep", "new1"}) && slices.Equal(cached[hashB], []string{"new1", "new2"})
 			}, 5*time.Second, 10*time.Millisecond)

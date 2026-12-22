@@ -53,6 +53,9 @@ func main() {
 	if got[testHookLinter], err = testHookCounts(); err != nil {
 		fail(err)
 	}
+	if got[testHashLinter], err = testHashCounts(); err != nil {
+		fail(err)
+	}
 	offLines, err := offLogLines()
 	if err != nil {
 		fail(err)
@@ -104,11 +107,6 @@ func main() {
 		fail(err)
 	}
 	problems = append(problems, grown...)
-	modals, err := modalAllowlistGrowth(*base)
-	if err != nil {
-		fail(err)
-	}
-	problems = append(problems, modals...)
 	oversized, err := fileSizeProblems(*base)
 	if err != nil {
 		fail(err)

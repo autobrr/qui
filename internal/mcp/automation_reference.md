@@ -6,9 +6,10 @@ This section lists every key of a rule as JSON, the condition fields and their o
 
 | Key | Type | Values | Description |
 | --- | --- | --- | --- |
+| `instanceSelection` | object |  | Global rules only. New rules include all instances by default. Omit this key on update to keep the current selection. See `instanceSelection`. |
 | `name` | string |  | Rule name. Required. |
 | `trackerPattern` | string |  | Tracker domains that the rule applies to, separated by commas. `*` matches all trackers. `tracker.example.com` matches one domain, `*.example.com` its subdomains, and `.example.com` the domain and its subdomains. A leading `!` excludes a domain. |
-| `enabled` | boolean |  | Whether the rule runs. Import always sets it to `false`. Edit as JSON keeps the current value. |
+| `enabled` | boolean |  | Whether the rule runs. Import always sets it to `false`. Edit as JSON keeps the current value unless you add new instance references. |
 | `dryRun` | boolean |  | When `true`, the rule logs what it would do and changes nothing. Default `false`. |
 | `notify` | boolean |  | When `true`, qui sends a notification when the rule acts. Default `true`. |
 | `sortOrder` | integer |  | Position of the rule in the list. Import puts the rule at the end. Edit as JSON keeps the current value. |
@@ -16,6 +17,21 @@ This section lists every key of a rule as JSON, the condition fields and their o
 | `conditions` | object |  | The actions of the rule, each with its condition. All running actions must have the same condition, or qui refuses to save the rule. An action runs when its `enabled` is `true`, and `autoManagement` runs whenever it is present. Required. See `conditions`. |
 | `freeSpaceSource` | object |  | Where the `FREE_SPACE` condition field reads free space. Default: the free space that qBittorrent reports. See `freeSpaceSource`. |
 | `sortingConfig` | object |  | The order in which the rule processes torrents. Default: oldest first. See `sortingConfig`. |
+
+### `instanceSelection`
+
+| Key | Type | Values | Description |
+| --- | --- | --- | --- |
+| `mode` | string |  | `all` includes new instances. `only` includes just the listed instances. `except` excludes the listed instances and includes new ones. |
+| `instances` | array of object |  | Required for `only` and `except`. Use each key once. An empty `only` list selects nothing. See `instanceSelection.instances[]`. |
+
+### `instanceSelection.instances[]`
+
+| Key | Type | Values | Description |
+| --- | --- | --- | --- |
+| `key` | string |  | Stable instance key from `GET /api/automations/global/instances`. Required. |
+| `name` | string |  | Instance name for display and import suggestions. |
+| `missing` | boolean |  | True when the referenced instance no longer exists. |
 
 ### `conditions`
 
@@ -242,15 +258,24 @@ A condition is a test or an `AND` or `OR` group of conditions. The `value` of a 
 
 | Key | Type | Values | Description |
 | --- | --- | --- | --- |
+| `instances` | array of object |  | Global rules only. For field `INSTANCE`, use `EQUAL` or `NOT_EQUAL` and one or more distinct references instead of `value`. A missing reference blocks the rule, including in a conditional score. See `instances[]`. |
 | `field` | condition field |  | The condition field to test. Leave it out on an `AND` or `OR` group. See Condition field names. |
 | `operator` | operator |  | An operator that the field allows, or `AND` or `OR` for a group. See Operator names. |
 | `groupId` | string | `cross_seed_content_path`, `cross_seed_content_save_path`, `release_item`, `tracker_release_item`, `hardlink_signature` | For `GROUP_SIZE` and `IS_GROUPED`: the group to use. A built-in group ID or the id of a group in `conditions.grouping`. Default: `conditions.grouping.defaultGroupId`. |
-| `value` | string |  | The value to compare, always as a JSON string, also for numbers and yes/no values. Not used with `BETWEEN`. |
+| `value` | string |  | The value to compare, always as a JSON string, also for numbers and yes/no values. Not used with `BETWEEN` or `INSTANCE`. |
 | `minValue` | number |  | For `BETWEEN`: the lower end of the range, as a JSON number. |
 | `maxValue` | number |  | For `BETWEEN`: the upper end of the range, as a JSON number. On `SYSTEM_HOUR`, `SYSTEM_MINUTE`, `SYSTEM_DAY_OF_WEEK` and `SYSTEM_MONTH`, a `minValue` above `maxValue` wraps past the end of the field. |
 | `regex` | boolean |  | When `true`, `value` is a regular expression. Applies to string fields. `MATCHES` always uses a regular expression. |
 | `negate` | boolean |  | When `true`, the condition matches when the test is false. |
 | `conditions` | array of condition |  | For an `AND` or `OR` group: the child conditions. See Condition object. |
+
+### `instances[]`
+
+| Key | Type | Values | Description |
+| --- | --- | --- | --- |
+| `key` | string |  | Stable instance key from `GET /api/automations/global/instances`. Required. |
+| `name` | string |  | Instance name for display and import suggestions. |
+| `missing` | boolean |  | True when the referenced instance no longer exists. |
 
 ### Operator names
 

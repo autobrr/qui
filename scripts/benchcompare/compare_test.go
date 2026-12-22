@@ -119,3 +119,24 @@ func TestTimeoutOnlyOnTheBranchHasNoVerdictAndDoesNotFail(t *testing.T) {
 	assert.Equal(t, cantTell, rows[0].label)
 	assert.Equal(t, "it fails on the branch: "+timeout.Error(), rows[0].reason)
 }
+
+func TestCompareNamesTheBenchmarksWithMoreRuns(t *testing.T) {
+	r := driftRepo(t)
+	r.commit("start")
+	r.write("list/list.go", "package list\n\nconst Size = 1\n")
+	o := options{cache: t.TempDir(), rounds: 10, benchtime: time.Microsecond, limit: time.Hour, progress: io.Discard, runs: map[bench]int{{"list", "BenchmarkList"}: 12}}
+	got := compared(t.Context(), t, r, o)
+	assert.Contains(t, got.report, "at least 10 runs of 1µs on each side, 12 for list.BenchmarkList, in turns")
+}
+
+func TestCompareRefusesMoreRunsForABenchmarkThatIsGone(t *testing.T) {
+	r := driftRepo(t)
+	r.commit("start")
+	r.write("list/list.go", "package list\n\nfunc New() {}\n")
+	o := options{cache: t.TempDir(), rounds: 10, progress: io.Discard, limit: time.Hour, runs: map[bench]int{{"list", "BenchmarkGone"}: 20}}
+	err := withBuilder(t.Context(), r.repo, o, func(b *builder) error {
+		_, err := compare(t.Context(), b, "main")
+		return err
+	})
+	require.ErrorContains(t, err, "-runs: list.BenchmarkGone is not a benchmark")
+}

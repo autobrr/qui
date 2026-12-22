@@ -119,7 +119,7 @@ func NewClient(baseURL, apiKey string, basicUsername, basicPassword *string, bac
 
 	switch backend {
 	case models.TorznabBackendProwlarr:
-		httpClient := &http.Client{Timeout: c.timeout}
+		httpClient := &http.Client{Timeout: c.timeout, CheckRedirect: gojackett.RedirectWithoutReferer}
 		c.httpClient = httpClient
 		c.prowlarr = prowlarr.NewClient(prowlarr.Config{
 			Host:       baseURL,
@@ -151,7 +151,7 @@ func NewClient(baseURL, apiKey string, basicUsername, basicPassword *string, bac
 	}
 
 	if c.httpClient == nil {
-		c.httpClient = &http.Client{Timeout: c.timeout}
+		c.httpClient = &http.Client{Timeout: c.timeout, CheckRedirect: gojackett.RedirectWithoutReferer}
 	}
 
 	return c
@@ -408,11 +408,12 @@ func (c *Client) Download(ctx context.Context, downloadURL string) ([]byte, erro
 	}
 	req.Header.Set("Accept", "application/x-bittorrent, application/octet-stream")
 	req.Header.Set("User-Agent", buildinfo.UserAgent)
-	if c.basicUser != "" {
+	onIndexerHost := c.isIndexerHost(req.URL)
+	if onIndexerHost && c.basicUser != "" {
 		req.SetBasicAuth(c.basicUser, c.basicPass)
 	}
 
-	if c.apiKey != "" && !strings.Contains(downloadURL, "apikey=") {
+	if onIndexerHost && c.apiKey != "" && !strings.Contains(downloadURL, "apikey=") {
 		query := req.URL.Query()
 		query.Set("apikey", c.apiKey)
 		req.URL.RawQuery = query.Encode()
@@ -458,6 +459,21 @@ func (c *Client) Download(ctx context.Context, downloadURL string) ([]byte, erro
 	return data, nil
 }
 
+func (c *Client) isIndexerHost(link *url.URL) bool {
+	base, err := url.Parse(c.baseURL)
+	return err == nil && base.Host != "" &&
+		strings.EqualFold(link.Hostname(), base.Hostname()) &&
+		nonDefaultPort(link) == nonDefaultPort(base)
+}
+
+func nonDefaultPort(u *url.URL) string {
+	port := u.Port()
+	if (u.Scheme == "http" && port == "80") || (u.Scheme == "https" && port == "443") {
+		return ""
+	}
+	return port
+}
+
 func stringOrEmpty(s *string) string {
 	if s == nil {
 		return ""
@@ -484,12 +500,8 @@ func (c *Client) convertRssToResults(rss gojackett.Rss) []Result {
 			result.Size = size
 		}
 
-		if item.PubDate != "" {
-			if t, err := time.Parse(time.RFC1123Z, item.PubDate); err == nil {
-				result.PublishDate = t
-			} else if t, err := time.Parse(time.RFC1123, item.PubDate); err == nil {
-				result.PublishDate = t
-			}
+		if t, ok := parseRssPubDate(item.PubDate); ok {
+			result.PublishDate = t
 		}
 
 		if len(item.Category) > 0 {
@@ -503,26 +515,7 @@ func (c *Client) convertRssToResults(rss gojackett.Rss) []Result {
 				continue
 			}
 			attrMap[name] = attr.Value
-			switch name {
-			case "seeders":
-				if v, err := strconv.Atoi(attr.Value); err == nil {
-					result.Seeders = v
-				}
-			case "peers":
-				if v, err := strconv.Atoi(attr.Value); err == nil {
-					result.Peers = v
-				}
-			case "downloadvolumefactor":
-				if v, err := strconv.ParseFloat(attr.Value, 64); err == nil {
-					result.DownloadVolumeFactor = v
-				}
-			case "uploadvolumefactor":
-				if v, err := strconv.ParseFloat(attr.Value, 64); err == nil {
-					result.UploadVolumeFactor = v
-				}
-			case "imdb":
-				result.Imdb = attr.Value
-			}
+			applyTorznabAttr(&result, name, attr.Value)
 		}
 		result.Attributes = attrMap
 
@@ -530,6 +523,42 @@ func (c *Client) convertRssToResults(rss gojackett.Rss) []Result {
 	}
 
 	return results
+}
+
+func parseRssPubDate(pubDate string) (time.Time, bool) {
+	if pubDate == "" {
+		return time.Time{}, false
+	}
+	if t, err := time.Parse(time.RFC1123Z, pubDate); err == nil {
+		return t, true
+	}
+	if t, err := time.Parse(time.RFC1123, pubDate); err == nil {
+		return t, true
+	}
+	return time.Time{}, false
+}
+
+func applyTorznabAttr(result *Result, name, value string) {
+	switch name {
+	case "seeders":
+		if v, err := strconv.Atoi(value); err == nil {
+			result.Seeders = v
+		}
+	case "peers":
+		if v, err := strconv.Atoi(value); err == nil {
+			result.Peers = v
+		}
+	case "downloadvolumefactor":
+		if v, err := strconv.ParseFloat(value, 64); err == nil {
+			result.DownloadVolumeFactor = v
+		}
+	case "uploadvolumefactor":
+		if v, err := strconv.ParseFloat(value, 64); err == nil {
+			result.UploadVolumeFactor = v
+		}
+	case "imdb":
+		result.Imdb = value
+	}
 }
 
 type JackettIndexer struct {

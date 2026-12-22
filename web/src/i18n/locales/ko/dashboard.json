@@ -36,7 +36,6 @@
     "altSpeedTurnOff": "대체 속도 제한 끄기",
     "streamStatus": {
       "cached": "새로 고치는 동안 캐시된 대시보드 스냅샷 표시",
-      "fallback": "대시보드 통계 새로 고침 중",
       "error": "스트림 문제; 대체 새로 고침 사용 중"
     }
   },

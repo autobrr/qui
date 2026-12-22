@@ -11,6 +11,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/api/shape"
+	"github.com/autobrr/qui/internal/api/shape/shapegen"
 )
 
 var walkPathValues = map[string]string{
@@ -85,10 +88,26 @@ func TestReadKeyGetsNoPlantedSecret(t *testing.T) {
 	readKey := rig.key(t, readPermissions()...)
 	cookie := rig.sessionCookie(t)
 
+	router, err := NewServer(rig.deps).Handler()
+	require.NoError(t, err)
+	statements := map[routeKey]shape.Statement{}
+	for _, op := range routedOperations(t, router) {
+		statements[routeKey{op.Method, op.Route}] = op.Statement
+	}
+	shapes := shapegen.Derive(statedOperations(routedOperations(t, router)), shapegen.Qui)
+	fitsItsShape := func(route routeKey, status int, response string) {
+		statement := statements[routeKey{route.Method, strings.TrimSuffix(route.Path, "/")}]
+		if statement.Answer == nil || status < 200 || status >= 300 {
+			return
+		}
+		assert.Empty(t, shapes.Fits(shapes.Of(statement.Answer), []byte(response)), "%s %s answers outside its shape", route.Method, route.Path)
+	}
+
 	shownToSession := map[string]bool{}
 	reached := map[routeKey]bool{}
 	for _, route := range rig.routes {
 		status, response := rig.answer(t, route, readKey, nil)
+		fitsItsShape(route, status, response)
 		require.NotEqual(t, handlerPanicBody, response, "%s %s panicked for a read key", route.Method, route.Path)
 		if status == http.StatusForbidden && (response == browserOnlyBody || strings.HasPrefix(response, needsPermissionPrefix)) {
 			continue
@@ -106,6 +125,7 @@ func TestReadKeyGetsNoPlantedSecret(t *testing.T) {
 
 		status, response = rig.answer(t, route, "", cookie)
 		require.NotEqual(t, handlerPanicBody, response, "%s %s panicked for a session (status %d)", route.Method, route.Path, status)
+		fitsItsShape(route, status, response)
 		for _, secret := range rig.planted {
 			if secret.audience != shownToNobody {
 				shownToSession[secret.name] = shownToSession[secret.name] || strings.Contains(response, secret.value)

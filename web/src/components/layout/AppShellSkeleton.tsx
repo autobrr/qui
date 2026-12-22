@@ -36,7 +36,7 @@ import type { InstanceResponse } from "@/types"
 import { ChartColumn, Code, Cog, Copyright, Ellipsis, FileEdit, FunnelPlus, Globe, Home, Info, ListTodo, LogOut, Menu, Palette, PanelLeftClose, PanelLeftDashed, PanelLeftOpen, Plus, Search, type LucideIcon } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { isInstancePage, isMorePage, NAV_ITEMS } from "./navigation"
+import { isMorePage, NAV_ITEMS } from "./navigation"
 
 interface AppShellSkeletonProps {
   pathname?: string
@@ -310,7 +310,7 @@ function ShellSkeleton({ pathname = "", search, children }: AppShellSkeletonProp
   )
 
   return (
-    <div ref={trackShellSkeleton} role="status" aria-busy="true" className="flex h-[calc(100dvh-var(--app-inset-top))] bg-background md:pt-(--app-fade-gap)">
+    <div ref={trackShellSkeleton} role="status" aria-busy="true" className="flex h-[calc(100dvh-var(--app-inset-top))] bg-background">
       <span className="sr-only">{t("mobileNav.loading")}</span>
       <div {...loadingWait} aria-hidden="true" inert className="flex min-w-0 flex-1 animate-appear">
         {!sidebarHidden && <SidebarSkeleton pathname={pathname} search={search} instances={instances} iconOnly={sidebarIconOnly} barHeight={barHeight} />}
@@ -344,7 +344,7 @@ function ShellSkeleton({ pathname = "", search, children }: AppShellSkeletonProp
               actions={actions}
             />
           )}
-          <div className={cn("min-h-0 flex-1 overflow-hidden", isInstancePage(pathname) ? "max-md:pt-(--app-fade-gap)" : "max-md:pt-(--app-page-gap)")}>
+          <div className="min-h-0 flex-1 overflow-hidden">
             {children}
           </div>
           <div className="shrink-0 border-t border-border/50 lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>

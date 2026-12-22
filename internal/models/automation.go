@@ -10,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -150,20 +152,21 @@ func (c *SortingConfig) Validate() error {
 }
 
 type Automation struct {
-	ID              int               `json:"id"`
-	Owner           RuleOwner         `json:"instanceId,omitzero"`
-	Name            string            `json:"name"`
-	TrackerPattern  string            `json:"trackerPattern"`
-	Conditions      *ActionConditions `json:"conditions"`
-	FreeSpaceSource *FreeSpaceSource  `json:"freeSpaceSource,omitempty"`
-	SortingConfig   *SortingConfig    `json:"sortingConfig,omitempty"`
-	Enabled         bool              `json:"enabled"`
-	DryRun          bool              `json:"dryRun"`
-	Notify          bool              `json:"notify"`
-	SortOrder       int               `json:"sortOrder"`
-	IntervalSeconds *int              `json:"intervalSeconds,omitempty"`
-	CreatedAt       time.Time         `json:"createdAt"`
-	UpdatedAt       time.Time         `json:"updatedAt"`
+	InstanceSelection InstanceSelection `json:"instanceSelection,omitzero"`
+	ID                int               `json:"id"`
+	Owner             RuleOwner         `json:"instanceId,omitzero"`
+	Name              string            `json:"name"`
+	TrackerPattern    string            `json:"trackerPattern"`
+	Conditions        *ActionConditions `json:"conditions"`
+	FreeSpaceSource   *FreeSpaceSource  `json:"freeSpaceSource,omitempty"`
+	SortingConfig     *SortingConfig    `json:"sortingConfig,omitempty"`
+	Enabled           bool              `json:"enabled"`
+	DryRun            bool              `json:"dryRun"`
+	Notify            bool              `json:"notify"`
+	SortOrder         int               `json:"sortOrder"`
+	IntervalSeconds   *int              `json:"intervalSeconds,omitempty"`
+	CreatedAt         time.Time         `json:"createdAt"`
+	UpdatedAt         time.Time         `json:"updatedAt"`
 }
 
 type AutomationStore struct {
@@ -206,7 +209,7 @@ func normalizeTrackerPattern(pattern string) string {
 func (s *AutomationStore) List(ctx context.Context, owner RuleOwner) ([]*Automation, error) {
 	ownerClause, args := owner.where()
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, instance_id, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config, created_at, updated_at
+		SELECT id, instance_id, instance_selection, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config, created_at, updated_at
 		FROM automations
 		WHERE `+ownerClause+`
 		ORDER BY sort_order ASC, id ASC
@@ -228,6 +231,7 @@ func (s *AutomationStore) List(ctx context.Context, owner RuleOwner) ([]*Automat
 		if err := rows.Scan(
 			&automation.ID,
 			&automation.Owner,
+			storedSelection{&automation.ID, &automation.InstanceSelection},
 			&automation.Name,
 			&automation.TrackerPattern,
 			&conditionsJSON,
@@ -289,7 +293,7 @@ func (s *AutomationStore) List(ctx context.Context, owner RuleOwner) ([]*Automat
 func (s *AutomationStore) Get(ctx context.Context, owner RuleOwner, id int) (*Automation, error) {
 	ownerClause, args := owner.where()
 	row := s.db.QueryRowContext(ctx, `
-		SELECT id, instance_id, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config, created_at, updated_at
+		SELECT id, instance_id, instance_selection, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config, created_at, updated_at
 		FROM automations
 		WHERE id = ? AND `+ownerClause, append([]any{id}, args...)...)
 
@@ -303,6 +307,7 @@ func (s *AutomationStore) Get(ctx context.Context, owner RuleOwner, id int) (*Au
 	if err := row.Scan(
 		&automation.ID,
 		&automation.Owner,
+		storedSelection{&automation.ID, &automation.InstanceSelection},
 		&automation.Name,
 		&automation.TrackerPattern,
 		&conditionsJSON,
@@ -423,18 +428,37 @@ func (s *AutomationStore) Create(ctx context.Context, automation *Automation) (*
 		}
 		sortingConfigJSON = sql.NullString{String: string(data), Valid: true}
 	}
+	insert := s.db.QueryRowContext
+	var tx dbinterface.TxQuerier
+	if automation.InstanceSelection.Restricted() {
+		var err error
+		tx, err = s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = tx.Rollback() }()
+		if err := automation.InstanceSelection.checkSave(ctx, tx, automation.Enabled, true); err != nil {
+			return nil, err
+		}
+		insert = tx.QueryRowContext
+	}
 	var id int
-	err = s.db.QueryRowContext(ctx, `
+	err = insert(ctx, `
 		INSERT INTO automations
-			(instance_id, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config)
+			(instance_id, instance_selection, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config)
 		VALUES
-			(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		RETURNING id
-	`, automation.Owner, automation.Name, automation.TrackerPattern, string(conditionsJSON), boolToInt(automation.Enabled), boolToInt(automation.DryRun), boolToInt(automation.Notify), sortOrder, intervalSeconds, freeSpaceSourceJSON, sortingConfigJSON).Scan(&id)
+	`, automation.Owner, automation.InstanceSelection, automation.Name, automation.TrackerPattern, string(conditionsJSON), boolToInt(automation.Enabled), boolToInt(automation.DryRun), boolToInt(automation.Notify), sortOrder, intervalSeconds, freeSpaceSourceJSON, sortingConfigJSON).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
 
+	if tx != nil {
+		if err := tx.Commit(); err != nil {
+			return nil, err
+		}
+	}
 	return s.Get(ctx, automation.Owner, id)
 }
 
@@ -495,26 +519,34 @@ func (s *AutomationStore) Update(ctx context.Context, automation *Automation) (*
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	ownerClause, ownerArgs := automation.Owner.where()
-	res, err := tx.ExecContext(ctx, `
-		UPDATE automations
-		SET name = ?, tracker_pattern = ?, conditions = ?, enabled = ?, dry_run = ?, notify = ?, sort_order = ?, interval_seconds = ?, free_space_source = ?, sorting_config = ?
-		WHERE id = ? AND `+ownerClause,
-		append([]any{automation.Name, automation.TrackerPattern, string(conditionsJSON), boolToInt(automation.Enabled), boolToInt(automation.DryRun), boolToInt(automation.Notify), automation.SortOrder, intervalSeconds, freeSpaceSourceJSON, sortingConfigJSON, automation.ID}, ownerArgs...)...)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := res.RowsAffected()
-	if err != nil {
-		return nil, err
-	}
-	if rows == 0 {
-		return nil, sql.ErrNoRows
-	}
-	if !automation.KeepsPendingDeletes() {
-		if err := removeRulePendingDeletes(ctx, tx, automation.ID); err != nil {
+	if automation.InstanceSelection.Restricted() {
+		if err := automation.InstanceSelection.checkSave(ctx, tx, automation.Enabled, true); err != nil {
 			return nil, err
 		}
+	}
+	ownerClause, ownerArgs := automation.Owner.where()
+	var savedSelection InstanceSelection
+	err = tx.QueryRowContext(ctx, `
+		UPDATE automations
+		SET name = ?, tracker_pattern = ?, conditions = ?, enabled = ?, dry_run = ?, notify = ?, sort_order = ?, interval_seconds = ?, free_space_source = ?, sorting_config = ?,
+		    instance_selection = CASE WHEN ? = 1 THEN ? ELSE instance_selection END
+		WHERE id = ? AND `+ownerClause+` RETURNING instance_selection`,
+		append([]any{automation.Name, automation.TrackerPattern, string(conditionsJSON), boolToInt(automation.Enabled), boolToInt(automation.DryRun), boolToInt(automation.Notify), automation.SortOrder, intervalSeconds, freeSpaceSourceJSON, sortingConfigJSON, boolToInt(automation.InstanceSelection.Mode != ""), automation.InstanceSelection, automation.ID}, ownerArgs...)...).Scan(storedSelection{&automation.ID, &savedSelection})
+	if err != nil {
+		return nil, err
+	}
+	if automation.InstanceSelection.Mode == "" && automation.Enabled && savedSelection.Restricted() {
+		if err := savedSelection.checkSave(ctx, tx, true, false); err != nil {
+			return nil, err
+		}
+	}
+	if !automation.KeepsPendingDeletes() {
+		err = removeRulePendingDeletes(ctx, tx, automation.ID)
+	} else if savedSelection.Restricted() {
+		err = removeExcludedPendingDeletes(ctx, tx, automation.ID, savedSelection)
+	}
+	if err != nil {
+		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
@@ -543,8 +575,12 @@ func (s *AutomationStore) Reorder(ctx context.Context, owner RuleOwner, orderedI
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	positions := make(map[int]int, len(orderedIDs))
 	for idx, id := range orderedIDs {
-		if _, err := tx.ExecContext(ctx, `UPDATE automations SET sort_order = ? WHERE id = ? AND `+ownerClause, append([]any{idx + 1, id}, ownerArgs...)...); err != nil {
+		positions[id] = idx + 1
+	}
+	for _, id := range slices.Sorted(maps.Keys(positions)) {
+		if _, err := tx.ExecContext(ctx, `UPDATE automations SET sort_order = ? WHERE id = ? AND `+ownerClause, append([]any{positions[id], id}, ownerArgs...)...); err != nil {
 			return err
 		}
 	}
@@ -638,6 +674,7 @@ func boolToInt(v bool) int {
 type ConditionField string
 
 const (
+	FieldInstance      ConditionField = "INSTANCE"
 	FieldName          ConditionField = "NAME"
 	FieldHash          ConditionField = "HASH"
 	FieldInfohashV1    ConditionField = "INFOHASH_V1"
@@ -792,16 +829,17 @@ const (
 )
 
 type RuleCondition struct {
-	Field      ConditionField    `json:"field,omitempty" doc:"The condition field to test. Leave it out on an 'AND' or 'OR' group."`
-	Operator   ConditionOperator `json:"operator" doc:"An operator that the field allows, or 'AND' or 'OR' for a group."`
-	GroupID    string            `json:"groupId,omitempty" doc:"For 'GROUP_SIZE' and 'IS_GROUPED': the group to use. A built-in group ID or the id of a group in 'conditions.grouping'. Default: 'conditions.grouping.defaultGroupId'."`
-	Value      string            `json:"value,omitempty" doc:"The value to compare, always as a JSON string, also for numbers and yes/no values. Not used with 'BETWEEN'."`
-	MinValue   *float64          `json:"minValue,omitempty" doc:"For 'BETWEEN': the lower end of the range, as a JSON number."`
-	MaxValue   *float64          `json:"maxValue,omitempty" doc:"For 'BETWEEN': the upper end of the range, as a JSON number. On 'SYSTEM_HOUR', 'SYSTEM_MINUTE', 'SYSTEM_DAY_OF_WEEK' and 'SYSTEM_MONTH', a 'minValue' above 'maxValue' wraps past the end of the field."`
-	Regex      bool              `json:"regex,omitempty" doc:"When 'true', 'value' is a regular expression. Applies to string fields. 'MATCHES' always uses a regular expression."`
-	Negate     bool              `json:"negate,omitempty" doc:"When 'true', the condition matches when the test is false."`
-	Conditions []*RuleCondition  `json:"conditions,omitempty" doc:"For an 'AND' or 'OR' group: the child conditions."`
-	Compiled   *regexp.Regexp    `json:"-"`
+	Instances  []InstanceReference `json:"instances,omitempty" doc:"Global rules only. For field 'INSTANCE', use 'EQUAL' or 'NOT_EQUAL' and one or more distinct references instead of 'value'. A missing reference blocks the rule, including in a conditional score."`
+	Field      ConditionField      `json:"field,omitempty" doc:"The condition field to test. Leave it out on an 'AND' or 'OR' group."`
+	Operator   ConditionOperator   `json:"operator" doc:"An operator that the field allows, or 'AND' or 'OR' for a group."`
+	GroupID    string              `json:"groupId,omitempty" doc:"For 'GROUP_SIZE' and 'IS_GROUPED': the group to use. A built-in group ID or the id of a group in 'conditions.grouping'. Default: 'conditions.grouping.defaultGroupId'."`
+	Value      string              `json:"value,omitempty" doc:"The value to compare, always as a JSON string, also for numbers and yes/no values. Not used with 'BETWEEN' or 'INSTANCE'."`
+	MinValue   *float64            `json:"minValue,omitempty" doc:"For 'BETWEEN': the lower end of the range, as a JSON number."`
+	MaxValue   *float64            `json:"maxValue,omitempty" doc:"For 'BETWEEN': the upper end of the range, as a JSON number. On 'SYSTEM_HOUR', 'SYSTEM_MINUTE', 'SYSTEM_DAY_OF_WEEK' and 'SYSTEM_MONTH', a 'minValue' above 'maxValue' wraps past the end of the field."`
+	Regex      bool                `json:"regex,omitempty" doc:"When 'true', 'value' is a regular expression. Applies to string fields. 'MATCHES' always uses a regular expression."`
+	Negate     bool                `json:"negate,omitempty" doc:"When 'true', the condition matches when the test is false."`
+	Conditions []*RuleCondition    `json:"conditions,omitempty" doc:"For an 'AND' or 'OR' group: the child conditions."`
+	Compiled   *regexp.Regexp      `json:"-"`
 }
 
 func (c *RuleCondition) IsGroup() bool {

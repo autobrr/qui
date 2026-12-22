@@ -7,7 +7,9 @@ import type { ListFacts, TorrentSelectionSummary } from "@/contexts/TorrentSelec
 import type { InstanceMetadata } from "@/hooks/useInstanceMetadata"
 import type { TorrentAction } from "./bulk-action-requests"
 import type { api } from "@/lib/api"
+import type { BulkActionDataPick, BulkActionPick } from "@/lib/bulk-actions"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
+import { hasScheduledDelete } from "@/lib/scheduled-delete"
 import { buildTorrentActionTargets, type TorrentActionTarget } from "@/lib/torrent-action-targets"
 import { actionTargetRequest } from "@/lib/torrent-selection"
 import { getTotalSize } from "@/lib/torrent-utils"
@@ -20,11 +22,6 @@ export type RequestPick =
   | { action: "pause" | "resume" | "recheck" | "reannounce" | QueueAction }
   | { action: "forceStart" | "toggleSequentialDownload" | "toggleAutoTMM"; enable: boolean }
   | { action: "setCategory"; category: string }
-
-export type BulkActionPick =
-  | RequestPick
-  | { action: "delete" | "setLocation" | "export" | ValueDialogAction }
-  | { action: "setCategory"; category?: undefined }
 
 export type BulkWarmAction = "delete" | "setTags"
 
@@ -47,8 +44,8 @@ export function isConfirmationDialog(dialog: BulkDialog): dialog is Confirmation
 export type BulkDialogEvent =
   | { type: "open"; dialog: OpenBulkDialog }
   | { type: "close" }
-  | { type: "requestSent"; action: BulkActionPick["action"] | TorrentAction }
-  | { type: "requestSucceeded"; action: BulkActionPick["action"] | TorrentAction }
+  | { type: "requestSent"; action: TorrentAction | "renameTorrent" }
+  | { type: "requestSucceeded"; action: TorrentAction | "renameTorrent" }
   | { type: "deleteCrossSeeds"; checked: boolean }
 
 export const CLOSED_DIALOG: BulkDialog = { name: "closed" }
@@ -68,32 +65,77 @@ export function bulkDialogReducer(state: BulkDialog, event: BulkDialogEvent): Bu
   }
 }
 
-export type PickOutcome = { kind: "run"; pick: RequestPick } | { kind: "open"; dialog: OpenBulkDialog } | { kind: "export" }
+export type PickOutcome =
+  | { kind: "run"; pick: RequestPick }
+  | { kind: "open"; dialog: OpenBulkDialog }
+  | { kind: "export" }
+  | { kind: "cancelScheduledDelete" }
 
-export function resolvePick(pick: BulkActionPick, count: number): PickOutcome {
-  switch (pick.action) {
-    case "recheck":
-    case "reannounce":
-      return count > 1 ? { kind: "open", dialog: { name: pick.action } } : { kind: "run", pick }
-    case "toggleAutoTMM":
-      return { kind: "open", dialog: { name: pick.action, enable: pick.enable } }
-    case "delete":
-      return { kind: "open", dialog: { name: pick.action, deleteCrossSeeds: false } }
-    case "setCategory":
-      return pick.category === undefined ? { kind: "open", dialog: { name: pick.action } } : { kind: "run", pick }
-    case "setLocation":
-    case "setTags":
-    case "setShareLimit":
-    case "setSpeedLimits":
-    case "setComment":
-    case "renameTorrent":
-    case "transfer":
-    case "share":
-      return { kind: "open", dialog: { name: pick.action } }
-    case "export":
+function resolveDataPick(pick: BulkActionDataPick): PickOutcome {
+  switch (pick.kind) {
+    case "category":
+      return { kind: "run", pick: { action: "setCategory", category: pick.category } }
+  }
+}
+
+export function resolvePick(pick: BulkActionPick, count: number, checkAgain = false): PickOutcome | null {
+  if (typeof pick !== "string") {
+    return resolveDataPick(pick)
+  }
+
+  switch (pick) {
+    case "torrent.pause":
+      return { kind: "run", pick: { action: "pause" } }
+    case "torrent.resume":
+      return { kind: "run", pick: { action: "resume" } }
+    case "torrent.recheck":
+      return count > 1 && !checkAgain ? { kind: "open", dialog: { name: "recheck" } } : { kind: "run", pick: { action: "recheck" } }
+    case "torrent.reannounce":
+      return count > 1 && !checkAgain ? { kind: "open", dialog: { name: "reannounce" } } : { kind: "run", pick: { action: "reannounce" } }
+    case "torrent.delete":
+      return { kind: "open", dialog: { name: "delete", deleteCrossSeeds: false } }
+    case "torrent.cancel-scheduled-delete":
+      return { kind: "cancelScheduledDelete" }
+    case "torrent.top-priority":
+      return { kind: "run", pick: { action: "topPriority" } }
+    case "torrent.increase-priority":
+      return { kind: "run", pick: { action: "increasePriority" } }
+    case "torrent.decrease-priority":
+      return { kind: "run", pick: { action: "decreasePriority" } }
+    case "torrent.bottom-priority":
+      return { kind: "run", pick: { action: "bottomPriority" } }
+    case "torrent.force-start-on":
+      return { kind: "run", pick: { action: "forceStart", enable: true } }
+    case "torrent.force-start-off":
+      return { kind: "run", pick: { action: "forceStart", enable: false } }
+    case "torrent.sequential-download-on":
+      return { kind: "run", pick: { action: "toggleSequentialDownload", enable: true } }
+    case "torrent.sequential-download-off":
+      return { kind: "run", pick: { action: "toggleSequentialDownload", enable: false } }
+    case "torrent.auto-tmm-on":
+      return { kind: "open", dialog: { name: "toggleAutoTMM", enable: true } }
+    case "torrent.auto-tmm-off":
+      return { kind: "open", dialog: { name: "toggleAutoTMM", enable: false } }
+    case "torrent.set-category":
+      return { kind: "open", dialog: { name: "setCategory" } }
+    case "torrent.set-tags":
+      return { kind: "open", dialog: { name: "setTags" } }
+    case "torrent.set-location":
+      return { kind: "open", dialog: { name: "setLocation" } }
+    case "torrent.set-share-limits":
+      return { kind: "open", dialog: { name: "setShareLimit" } }
+    case "torrent.set-speed-limits":
+      return { kind: "open", dialog: { name: "setSpeedLimits" } }
+    case "torrent.set-comment":
+      return { kind: "open", dialog: { name: "setComment" } }
+    case "torrent.rename":
+      return count === 1 ? { kind: "open", dialog: { name: "renameTorrent" } } : null
+    case "torrent.export":
       return { kind: "export" }
-    default:
-      return { kind: "run", pick }
+    case "torrent.transfer":
+      return { kind: "open", dialog: { name: "transfer" } }
+    case "torrent.share":
+      return { kind: "open", dialog: { name: "share" } }
   }
 }
 
@@ -116,7 +158,7 @@ export function bulkRequest(values: BulkRequestValues, published: TorrentSelecti
   const { actionTarget, instanceIds } = published
   return {
     scope: requestInstanceId(published),
-    count: actionTarget.count,
+    count: values.requireSingle ? 1 : actionTarget.count,
     editTargets: editTargets(published),
     body: { ...values, instanceIds, ...actionTargetRequest(actionTarget) },
   }
@@ -161,6 +203,39 @@ export function deleteRequests(published: TorrentSelectionSummary, crossSeedTarg
     })
   }
   return requests
+}
+
+export interface CancelScheduledDeleteRequest {
+  scope: number
+  count: number | "unknown"
+  editTargets: TorrentActionTarget[]
+  body: Parameters<typeof api.bulkAction>[1]
+}
+
+export function cancelScheduledDeleteRequest(published: TorrentSelectionSummary): CancelScheduledDeleteRequest | null {
+  const { actionTarget, instanceId, instanceIds } = published
+  const scheduled = actionTarget.previewTorrents.filter(hasScheduledDelete)
+  if (actionTarget.kind === "selectAll") {
+    const notLoaded = Math.max(0, actionTarget.count - actionTarget.previewTorrents.length)
+    if (scheduled.length === 0 && notLoaded === 0) return null
+    return {
+      scope: requestInstanceId(published),
+      count: notLoaded > 0 ? "unknown" : scheduled.length,
+      editTargets: buildTorrentActionTargets(scheduled, instanceId),
+      body: { action: "cancelScheduledDelete", instanceIds, ...actionTargetRequest(actionTarget) },
+    }
+  }
+  if (scheduled.length === 0) return null
+  const targets = buildTorrentActionTargets(scheduled, instanceId)
+  const useTargets = Boolean(actionTarget.targets?.length) || targets.some(target => target.instanceId !== instanceId) || instanceId === ALL_INSTANCES_ID
+  return {
+    scope: useTargets ? ALL_INSTANCES_ID : instanceId,
+    count: targets.length,
+    editTargets: targets,
+    body: useTargets
+      ? { action: "cancelScheduledDelete", hashes: [], targets, selectAll: false, instanceIds }
+      : { action: "cancelScheduledDelete", hashes: targets.map(target => target.hash), selectAll: false, instanceIds },
+  }
 }
 
 export function deleteSize({ actionTarget, totalSize, excludedSize }: TorrentSelectionSummary): number {

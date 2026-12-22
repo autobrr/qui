@@ -22,7 +22,7 @@ it("opens the support dialog in the same render as the click, once the app has s
   render(<LazySupportDialogRoot />)
   await screen.findByTestId("closed-support-dialog")
 
-  act(() => openSupport())
+  act(() => openSupport(null))
 
   expect(screen.getByRole("dialog")).toBeTruthy()
 })

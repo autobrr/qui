@@ -21,14 +21,14 @@ export function RunningRabbit({ pose }: RunningRabbitProps) {
       className="block h-full w-full origin-bottom overflow-visible"
       style={{ transform: `translateY(${-(shape.lift + pose.air)}%) rotate(${pose.turn}deg) scale(${pose.stretch}, ${2 - pose.stretch})` }}
     >
-      <path className="fill-primary/20 stroke-primary" strokeLinejoin="round" strokeWidth="30" d={shape.outline} />
+      <path className="stroke-current" fill="var(--run-body)" strokeLinejoin="round" strokeWidth="38" d={shape.outline} />
       <path
-        className="stroke-primary/80"
+        className="stroke-current"
         strokeLinecap="round"
         strokeWidth="84"
         d="M59.736 258.506h81.696M134.328 137.738h131.424"
       />
-      <circle className="fill-primary" cx="875.512" cy="305.866" r="45.584" />
+      <circle fill="currentColor" cx="875.512" cy="305.866" r="45.584" />
     </svg>
   )
 }

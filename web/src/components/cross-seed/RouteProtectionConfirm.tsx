@@ -7,10 +7,15 @@ import { confirmProtectedRoute, type RouteRetryCheck } from "@/components/cross-
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { crossSeedRouteKey, useCrossSeedRoutes } from "@/hooks/useCrossSeedRoutes"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import type { CrossSeedRouteStatus } from "@/types"
 import { QueryClientContext, useQueries, useQuery } from "@tanstack/react-query"
 import { useContext, useState } from "react"
 import { useTranslation } from "react-i18next"
+
+export function RouteFailure({ error }: { error: unknown }) {
+  return useIncognito().reason(error instanceof Error ? error.message : String(error))
+}
 
 export function countRoutedTorrents(rows: CrossSeedRouteStatus["rows"]): number | null {
   let total = 0
@@ -75,6 +80,7 @@ export function RouteProtectionConfirmDialog({
       source: { id: retryCheck.sourceId, name: notice.sourceName },
       t,
       retry,
+      describeError: error => <RouteFailure error={error} />,
       check: retryCheck,
       queryClient,
       onFailed: () => setRetry(true),

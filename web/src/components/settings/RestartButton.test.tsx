@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { RestartButton } from "@/components/settings/RestartButton"
 import { api } from "@/lib/api"
 import { server } from "@/test/msw/server"
+import { stubPhone } from "@/test/stubPhone"
 
 const i18n = vi.hoisted(() => ({ t: (key: string) => key }))
 vi.mock("react-i18next", () => ({ useTranslation: () => i18n }))
@@ -95,6 +96,31 @@ describe("RestartButton", () => {
 
     expect(await screen.findByText("An update or restart is already running")).toBeTruthy()
     expect(screen.queryByText("application.restart.overlay.restartingTitle")).toBeNull()
+  })
+
+  it("still polls and reloads when a retry succeeds after an error without closing the dialog", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let attempts = 0
+    server.use(http.post("*/api/system/restart", () => {
+      attempts += 1
+      if (attempts === 1) {
+        return HttpResponse.json({ error: "An update or restart is already running" }, { status: 409 })
+      }
+      return new HttpResponse(null, { status: 202, headers: { "Content-Length": "0" } })
+    }))
+    renderButton()
+
+    await confirmRestart()
+    expect(await screen.findByText("An update or restart is already running")).toBeTruthy()
+
+    fireEvent.click(screen.getByText("application.restart.confirm"))
+    await screen.findByText("application.restart.overlay.restartingTitle")
+
+    qui = "new"
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000)
+    })
+    expect(location.reload).toHaveBeenCalledTimes(1)
   })
 
   it("keeps the dialog open on Escape while the restart request runs", async () => {
@@ -205,5 +231,18 @@ describe("RestartButton", () => {
     expect(location.assign).not.toHaveBeenCalled()
     expect(serviceWorker.getRegistrations).not.toHaveBeenCalled()
     expect(cacheStorage.keys).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["upright", true],
+    ["tablet", false],
+  ] as const)("on a %s screen, renders the restart confirmation as a drawer (%s) with Cancel focused", async (screenKind, asDrawer) => {
+    stubPhone(screenKind)
+    renderButton()
+    fireEvent.click(await screen.findByText("application.restart.button"))
+
+    const dialog = screen.getByRole("alertdialog")
+    expect(dialog.hasAttribute("data-vaul-drawer")).toBe(asDrawer)
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "common:actions.cancel" }))
   })
 })

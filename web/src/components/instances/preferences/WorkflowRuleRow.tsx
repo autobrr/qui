@@ -20,7 +20,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { cn, parseTrackerDomains } from "@/lib/utils"
-import { getRuleTagActions } from "@/lib/workflow-utils"
+import { getRuleTagActions, hasRunningActionCondition } from "@/lib/workflow-utils"
 import type { AutomationRule, GlobalRuleSkip, InstanceResponse } from "@/types"
 import type { DragEndEvent } from "@dnd-kit/core"
 import {
@@ -65,8 +65,8 @@ interface RulePreviewProps {
   dragHandle?: ReactNode
   onEdit?: () => void
   onDelete: () => void
-  onRunDryRun: () => void
-  onRunNow: () => void
+  onRunDryRun?: () => void
+  onRunNow?: () => void
   onDuplicate: () => void
   otherInstances?: InstanceResponse[]
   onCopyToInstance?: (targetInstanceId: number) => void
@@ -75,6 +75,8 @@ interface RulePreviewProps {
   onExport: () => void
   pendingDeleteCount?: number
   onShowPendingDeletes?: () => void
+  coverage?: string
+  missing?: string
   willNotRunOn?: GlobalRuleSkip[]
 }
 
@@ -185,11 +187,11 @@ function WillNotRunBadge({ skips }: { skips: GlobalRuleSkip[] }) {
             : t("preferences.workflowsOverview.global.willNotRunOn", { instances })}
         </Badge>
       </TooltipTrigger>
-      <TooltipContent className="max-w-[320px]">
+      <TooltipContent side={skips.every(skip => skip.excluded) ? "bottom" : "top"} className="max-w-[320px]">
         <ul className="space-y-1">
           {skips.map(skip => (
             <li key={`${skip.instanceId}:${skip.field}`}>
-              {t("preferences.workflowsOverview.global.willNotRunReason", { instance: skip.instanceName, reason: getRuleSkipReason(skip, t) })}
+              {t("preferences.workflowsOverview.global.willNotRunReason", { instance: skip.instanceName, reason: skip.excluded ? t("preferences.workflowsOverview.global.runStatus.excluded") : getRuleSkipReason(skip, t) })}
             </li>
           ))}
         </ul>
@@ -217,6 +219,8 @@ function RulePreview({
   onExport,
   pendingDeleteCount = 0,
   onShowPendingDeletes,
+  coverage,
+  missing,
   willNotRunOn = [],
 }: RulePreviewProps) {
   const { t } = useTranslation("instances")
@@ -224,20 +228,6 @@ function RulePreview({
   const isAllTrackers = rule.trackerPattern === "*"
   const tagActions = getRuleTagActions(rule)
   const saving = isSaving(rule)
-  const hasAnyCondition = Boolean(
-    (rule.conditions?.speedLimits?.enabled && rule.conditions.speedLimits.condition) ||
-    (rule.conditions?.shareLimits?.enabled && rule.conditions.shareLimits.condition) ||
-    (rule.conditions?.pause?.enabled && rule.conditions.pause.condition) ||
-    (rule.conditions?.resume?.enabled && rule.conditions.resume.condition) ||
-    (rule.conditions?.recheck?.enabled && rule.conditions.recheck.condition) ||
-    (rule.conditions?.reannounce?.enabled && rule.conditions.reannounce.condition) ||
-    (rule.conditions?.delete?.enabled && rule.conditions.delete.condition) ||
-    tagActions.some((action) => action.enabled && action.condition) ||
-    (rule.conditions?.category?.enabled && rule.conditions.category.condition) ||
-    (rule.conditions?.move?.enabled && rule.conditions.move.condition) ||
-    (rule.conditions?.externalProgram?.enabled && rule.conditions.externalProgram.condition) ||
-    (rule.conditions?.transferToInstance?.enabled && rule.conditions.transferToInstance.condition)
-  )
 
   return (
     <div className={cn(
@@ -255,15 +245,20 @@ function RulePreview({
         aria-label={t("preferences.workflowsOverview.enableWorkflow", { name: rule.name })}
         className="shrink-0"
       />
-      <div className="min-w-0">
-        <TruncatedText className={cn(
-          "text-sm font-medium block cursor-default",
-          !rule.enabled && "text-muted-foreground"
+      <div className={cn("min-w-0", coverage && "@max-sm:col-span-2")}>
+        <TruncatedText wrap={Boolean(coverage)} className={cn(
+          "text-sm font-medium block cursor-default wrap-anywhere",
+          !rule.enabled && !coverage && "text-muted-foreground"
         )}>
           {rule.name}
         </TruncatedText>
+        {coverage && <p className={cn("text-xs wrap-anywhere", rule.enabled && "text-muted-foreground")}>{coverage}</p>}
+        {missing && <p className="text-xs text-destructive wrap-anywhere">{missing}</p>}
       </div>
-      <div className="col-span-full order-last flex flex-wrap items-center gap-1.5 empty:hidden @xl:col-span-1 @xl:order-none @xl:justify-end">
+      <div className={cn(
+        "order-last flex flex-wrap items-center gap-1.5 empty:hidden @xl:col-span-1 @xl:order-none @xl:justify-end",
+        coverage ? "@max-sm:col-start-2 @max-sm:col-end-4 @sm:@max-xl:col-start-3 @sm:@max-xl:col-end-5" : "col-span-full"
+      )}>
         {(isRunning || saving) && (
           <Badge variant="info" size="sm">
             <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -292,7 +287,7 @@ function RulePreview({
             </TooltipContent>
           </Tooltip>
         )}
-        {!hasAnyCondition && (
+        {!hasRunningActionCondition(rule) && (
           <Badge variant="outline" className="text-10 px-1.5 h-5 cursor-default">
             {t("preferences.workflowsOverview.allTorrents")}
           </Badge>
@@ -384,7 +379,7 @@ function RulePreview({
           </Badge>
         )}
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className={cn("flex items-center gap-1.5", coverage && "@max-sm:row-start-2 @max-sm:col-start-4")}>
         {onEdit && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -414,11 +409,11 @@ function RulePreview({
             <TooltipContent>{t("preferences.workflowsOverview.moreActions")}</TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onRunDryRun} disabled={isRunning}>
+            <DropdownMenuItem onClick={onRunDryRun} disabled={!onRunDryRun || isRunning}>
               <RefreshCcw className="h-4 w-4 mr-2" />
               {t("preferences.workflowsOverview.runDryRunNow")}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={onRunNow} disabled={isRunning}>
+            <DropdownMenuItem onClick={onRunNow} disabled={!onRunNow || isRunning}>
               <Zap className="h-4 w-4 mr-2" />
               {t("preferences.runWorkflowNow.action")}
             </DropdownMenuItem>

@@ -4,15 +4,15 @@
  */
 
 import type { TransferChoices, TransferDefaults, TransferRequest } from "@/lib/transfers-api"
-import type { InstanceResponse, TransferAfter, TransferWayChoice } from "@/types"
+import type { InstanceResponse, SavePath, TorrentTags, TransferAfter, TransferWayChoice } from "@/types"
 
 export interface TransferFormValue {
   targetInstanceId: number | null
-  savePath: string
+  savePath: SavePath
   savePathFromSource: boolean
   category: string
   categoryFromSource: boolean
-  tags: string
+  tags: TorrentTags
   tagsFromSource: boolean
   moveCrossSeeds: boolean
   after: TransferAfter

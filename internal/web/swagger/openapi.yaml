@@ -928,6 +928,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ArrInstance'
+        '400':
+          description: Invalid request
         '404':
           description: ARR instance not found
         '409':
@@ -1023,7 +1025,7 @@ paths:
         - Instances
       summary: List the Global automation rules
       description: |
-        Lists the Global rules in their order. A Global rule runs on every instance together with the rules of that instance, and an instance rule beats it. A Global rule has no `instanceId`. Each rule has `willNotRunOn`, the active instances where it will not run and why, as `POST /api/automations/global/check` gives them.
+        Lists the Global rules in their order. A Global rule runs on each selected active instance together with the rules of that instance, and an instance rule beats it. A Global rule has no `instanceId`. Each rule has `willNotRunOn`, the active instances where it will not run and why, as `POST /api/automations/global/check` gives them.
         It answers 403 to an API key with an Instance limit.
       responses:
         '200':
@@ -1059,7 +1061,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AutomationRulePayload'
+              $ref: '#/components/schemas/GlobalAutomationRulePayload'
       responses:
         '201':
           description: The rule as qui saved it
@@ -1086,13 +1088,44 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/automations/global/instances:
+    get:
+      tags:
+        - Instances
+      summary: List instance keys for Global rules
+      description: Requires Automations read access across all instances.
+      responses:
+        '200':
+          description: Active and inactive instances in display order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [instanceId, key, name, isActive]
+                  properties:
+                    instanceId:
+                      type: integer
+                    key:
+                      type: string
+                      description: Stable across renames and unique to this instance
+                    name:
+                      type: string
+                    isActive:
+                      type: boolean
+        '403':
+          description: Missing permission or a key with an Instance limit
+        '500':
+          description: Failed to list instances
+
   /api/automations/global/{ruleID}:
     put:
       tags:
         - Instances
       summary: Update a Global automation rule
       description: |
-        Replaces a saved Global rule with the rule in the body, with the checks of create. A key that is left out takes its default, and `sortOrder` 0 when it is left out.
+        Replaces a saved Global rule with the rule in the body, with the checks of create. Omit `instanceSelection` to keep the current selection. Other omitted keys take their defaults, including 0 for `sortOrder`.
       parameters:
         - in: path
           name: ruleID
@@ -1105,7 +1138,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AutomationRulePayload'
+              $ref: '#/components/schemas/GlobalAutomationRulePayload'
       responses:
         '200':
           description: The rule as qui saved it
@@ -1226,10 +1259,10 @@ paths:
     post:
       tags:
         - Instances
-      summary: Run one Global automation now on every active instance
+      summary: Run one Global automation now on each selected active instance
       description: |
-        Runs one saved Global rule now on each active instance, one instance at a time, and applies its actions. The run ignores the interval of the rule, and it also runs a rule that is turned off. A rule with dryRun set stays a simulation.
-        The answer has one line for each active instance: `ran`, `busy` when a run was in progress there, or `failed` with the reason, also when one action of the rule failed there. When one instance did not run or an action failed, the answer is 503 and still lists every instance with its activity rows.
+        Runs one saved Global rule now on each selected active instance, one instance at a time, and applies its actions. The run ignores the interval of the rule, and it also runs a rule that is turned off. A rule with dryRun set stays a simulation.
+        Each active instance gets a status of `excluded` when outside the selection, `ran` when included, `busy` when a run was in progress there, or `failed` with the reason, also when one action of the rule failed there. When an instance was busy or an action failed, the answer is 503 and still lists every instance with its activity rows.
         On an instance where the rule cannot run (a field that needs a newer qBittorrent, a field or `includeHardlinks` that needs filesystem access, or a free space source that the instance cannot read), the line is `ran` and its activities hold one `rule_skipped` row with the `field` and what it `requires`.
       parameters:
         - in: path
@@ -1240,7 +1273,7 @@ paths:
           description: Automation ID
       responses:
         '202':
-          description: The rule ran on every active instance
+          description: The rule ran on each selected active instance
           content:
             application/json:
               schema:
@@ -1270,7 +1303,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: The rule did not run on one instance or more (the line for each instance), or the automations service is not available (an error)
+          description: An included instance was busy or failed (the line for each instance), or the automations service is not available (an error)
           content:
             application/json:
               schema:
@@ -1284,7 +1317,7 @@ paths:
         - Instances
       summary: Preview a drafted Global rule on one instance
       description: |
-        Gives the torrents of one instance that a drafted Global rule matches now, and saves nothing, as the preview of an instance rule does. When the rule cannot run on that instance, the answer has no matches and `skipped` says why.
+        Gives the torrents of one instance that a drafted Global rule matches now, and saves nothing, as the preview of an instance rule does. An excluded target returns 400. For an incompatible target, the answer has no matches and `skipped` says why.
       parameters:
         - $ref: '#/components/parameters/globalRunInstance'
       requestBody:
@@ -1293,7 +1326,7 @@ paths:
           application/json:
             schema:
               allOf:
-                - $ref: '#/components/schemas/AutomationRulePayload'
+                - $ref: '#/components/schemas/GlobalAutomationRulePayload'
                 - type: object
                   properties:
                     previewLimit:
@@ -1355,7 +1388,7 @@ paths:
         - Instances
       summary: Dry run a drafted Global rule on one instance
       description: |
-        Runs a drafted Global rule once as a Dry run on one instance, and saves no rule. The run changes no torrent and runs no program, and it writes dry-run activity rows on that instance. When the rule cannot run on that instance, the run writes one `rule_skipped` row that says why.
+        Runs a drafted Global rule once as a Dry run on one instance, and saves no rule. The run changes no torrent and runs no program, and it writes dry-run activity rows on that instance. An excluded target returns 400. For an incompatible target, the run writes one `rule_skipped` row that says why.
       parameters:
         - $ref: '#/components/parameters/globalRunInstance'
       requestBody:
@@ -1363,7 +1396,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AutomationRulePayload'
+              $ref: '#/components/schemas/GlobalAutomationRulePayload'
       responses:
         '202':
           description: The Dry run is complete
@@ -1425,13 +1458,13 @@ paths:
         - Instances
       summary: Check where a drafted Global rule will not run
       description: |
-        Names each active instance where a drafted Global rule will not run, and why: a field that needs a newer qBittorrent, a field or `includeHardlinks` that needs filesystem access, or a free space source that the instance cannot read. It saves nothing. qui reads the qBittorrent version that it last saw, and leaves out the version check for an instance that it has not reached yet.
+        An excluded instance has `excluded: true`. For other active instances the check reports compatibility problems such as a field that needs a newer qBittorrent, a field or `includeHardlinks` that needs filesystem access, or a free space source that the instance cannot read. It saves nothing. qui reads the qBittorrent version that it last saw, and leaves out the version check for an instance that it has not reached yet.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AutomationRulePayload'
+              $ref: '#/components/schemas/GlobalAutomationRulePayload'
       responses:
         '200':
           description: The instances where the rule will not run
@@ -1446,6 +1479,17 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/GlobalRuleSkip'
+                  tagRemovalRiskOn:
+                    type: array
+                    description: Selected active instances where the rule can run but a full tag action has no applicable branch. Omitted when none are at risk. Independent of the torrent preview.
+                    items:
+                      type: object
+                      required: [instanceId, instanceName]
+                      properties:
+                        instanceId:
+                          type: integer
+                        instanceName:
+                          type: string
         '400':
           description: The body is not a rule
           content:
@@ -1477,7 +1521,7 @@ paths:
         - Instances
       summary: Move an instance rule to Global
       description: |
-        Makes one instance rule a Global rule in one step. The rule keeps its ID and settings, is turned off, and goes to the end of the Global list. When a Global rule already has its name, compared without case, the rule gets " (imported)", then " (imported 2)", and so on. Its Pending deletes on its old instance are dropped, as when a rule is turned off.
+        Makes one instance rule a Global rule in one step. The rule initially selects only its source instance. The rule keeps its ID and settings, is turned off, and goes to the end of the Global list. When a Global rule already has its name, compared without case, the rule gets " (imported)", then " (imported 2)", and so on. Its Pending deletes on its old instance are dropped, as when a rule is turned off.
         qui refuses a rule with Export to instance or Transfer to instance turned on, and names the action. The answer names the rules with the same name on other instances, which stay.
       requestBody:
         required: true
@@ -2494,7 +2538,7 @@ paths:
           in: query
           schema:
             type: string
-            description: JSON object with filter criteria (`status`, `categories`, `tags`, `excludeTags`, `trackers`)
+            description: JSON object with filter criteria (`status`, `categories`, `tags`, `excludeTags`, `trackers`). The status `scheduled_delete` matches the torrents that have a Scheduled delete.
         - name: groupCopies
           in: query
           schema:
@@ -2541,6 +2585,15 @@ paths:
                   exprError:
                     type: string
                     description: The error of the Expression filter in `filters.expr` when it does not compile. The torrent list then has no rows. Absent when the filter compiles.
+                  counts:
+                    type: object
+                    description: The number of torrents for the entries of the filter sidebar, before the filters apply.
+                    properties:
+                      status:
+                        type: object
+                        description: The number of torrents for each status, keyed by status. `scheduled_delete` counts the torrents that have a Scheduled delete.
+                        additionalProperties:
+                          type: integer
     post:
       tags:
         - Torrents
@@ -2610,9 +2663,31 @@ paths:
                   description: Automatic torrent management
       responses:
         '201':
-          description: Torrent added successfully
+          description: At least one torrent was added. `failedFiles` and `failedURLs` list the torrents that failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddTorrentAnswer'
+        '400':
+          description: The instance ID, the form, or `indexer_id` is not valid, or the form has no torrent file and no URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '413':
           description: The form has more than 1000 parts. Send at most 1000 files and fields per request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: No torrent was added. `error` gives the last failure, and `failedFiles` and `failedURLs` list the torrents that failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddTorrentAnswer'
+        '503':
+          description: '`indexer_id` was sent, but no indexer service is available.'
           content:
             application/json:
               schema:
@@ -2697,6 +2772,9 @@ paths:
                 selectAll:
                   type: boolean
                   description: Apply the action to all torrents matching the provided filters.
+                requireSingle:
+                  type: boolean
+                  description: Reject a selection that resolves to more than one torrent before any action runs.
                 filters:
                   type: object
                   description: Filter criteria used when selectAll is true.
@@ -2754,9 +2832,11 @@ paths:
                     - addTrackers
                     - removeTrackers
                     - toggleSequentialDownload
+                    - scheduleDelete
+                    - cancelScheduledDelete
                 deleteFiles:
                   type: boolean
-                  description: Only for delete action
+                  description: For delete, whether the files go too. For scheduleDelete, whether the files go when the Scheduled delete runs.
                 tags:
                   type: string
                   description: Comma-separated list of tags for tag-related actions.
@@ -2807,11 +2887,25 @@ paths:
                 trackerURLs:
                   type: string
                   description: Newline-separated tracker URLs for addTrackers/removeTrackers actions.
+                seedingTimeSeconds:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  description: For scheduleDelete, the seeding time in seconds after which qui deletes a complete torrent. Give it, ratio, or both; qui deletes at the first one reached.
+                ratio:
+                  type: number
+                  format: double
+                  description: For scheduleDelete, the ratio at which qui deletes a complete torrent. Must be greater than 0.
+                blockCrossSeeds:
+                  type: boolean
+                  description: For scheduleDelete, whether qui puts the hash on the cross-seed Blocklist of the instance when it deletes the torrent.
       responses:
         '200':
           description: Action performed successfully
+        '400':
+          description: The request is not valid, for example scheduleDelete with neither seedingTimeSeconds nor ratio, or with a value of 0 or less.
         '409':
-          description: A Transfer or a Share holds the torrent. The message says why.
+          description: A Transfer or a Share holds the torrent, or requireSingle is true and more than one torrent matches.
         '503':
           description: qui cannot check whether a Transfer or a Share holds the torrent.
 
@@ -2820,7 +2914,7 @@ paths:
       tags:
         - Torrents
       summary: Get torrent field values
-      description: Returns field values for torrents matching the given filters. Used for select all copy operations and bulk tag baselines.
+      description: Returns field values for torrents matching the given filters. For `field=count`, set `selectAll` to true. The server refreshes expired data and counts matching torrents after exclusions.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       requestBody:
@@ -2841,6 +2935,7 @@ paths:
                     - full_path
                     - tags
                     - magnet_uri
+                    - count
                 sort:
                   type: string
                   description: Sort field. Defaults to added_on.
@@ -2894,6 +2989,21 @@ paths:
                       type: array
                       items:
                         type: string
+                instanceIds:
+                  type: array
+                  items:
+                    type: integer
+                  description: Limit a Unified selection to these instances.
+                excludeTargets:
+                  type: array
+                  items:
+                    type: object
+                    required: [instanceId, hash]
+                    properties:
+                      instanceId:
+                        type: integer
+                      hash:
+                        type: string
                 excludeHashes:
                   type: array
                   items:
@@ -2907,6 +3017,9 @@ paths:
               schema:
                 type: object
                 properties:
+                  total:
+                    type: integer
+                    description: Number of matching torrents for `field=count`, otherwise the number of values.
                   values:
                     type: array
                     items:
@@ -2914,7 +3027,13 @@ paths:
                     description: |
                       List of per-torrent field values for the matching torrents. When `field=tags`, each item is the raw
                       comma-separated tag string returned for one matching torrent, and an empty string indicates
-                      an untagged torrent.
+                      an untagged torrent. For `field=count`, this array is empty.
+        '400':
+          description: Invalid field or selection
+        '500':
+          description: The server could not resolve the selection.
+        '503':
+          description: The server could only resolve part of the selection.
         '403':
           description: 'The API key needs `Torrents: write` to read `magnet_uri`'
 
@@ -9290,7 +9409,11 @@ paths:
               properties:
                 report:
                   type: string
-                  description: The report as JSON, with submissionId, text, startedFrom, the facts, browser, failedRequests, logs, and for a search search, matchPolicy, and searchScope.
+                  description: >-
+                    The report as JSON, with submissionId, text, startedFrom, the facts, browser, failedRequests,
+                    and logs. The optional browser.error holds the selected error and its stack when available.
+                    The optional browser.recentErrors lists recent warnings and errors with time, source, and message.
+                    Search reports can also include search, matchPolicy, and searchScope.
                 image:
                   type: string
                   format: binary
@@ -10380,12 +10503,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  runId:
-                    type: integer
-                    format: int64
-                    description: ID of the created scan run
+                $ref: '#/components/schemas/OrphanScanStarted'
         '403':
           description: Instance has no filesystem access, local or over SSH
         '404':
@@ -10484,11 +10602,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: "canceled"
+                $ref: '#/components/schemas/OrphanScanRunCanceled'
         '400':
           description: Run already finished
         '403':
@@ -10519,11 +10633,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: "deleting"
+                $ref: '#/components/schemas/OrphanScanDeletionStarted'
         '400':
           description: Run is not in preview_ready status
         '409':
@@ -11092,6 +11202,56 @@ paths:
           description: Service is alive
 
 
+tags:
+  - name: Authentication
+    description: User authentication and session management
+  - name: API Keys
+    description: API key management
+  - name: Notifications
+    description: Notification-related endpoints for targets and events
+  - name: ARR Integrations
+    description: Sonarr/Radarr instance management for external ID lookups
+  - name: Client API Keys
+    description: Client API key management for external applications
+  - name: External Programs
+    description: Manage and execute external applications
+  - name: Instances
+    description: qBittorrent instance management
+  - name: Torrents
+    description: Torrent operations
+  - name: Torrent Details
+    description: Individual torrent information
+  - name: Categories
+    description: Category management
+  - name: Tags
+    description: Tag management
+  - name: Cross-Seed
+    description: Cross-seeding operations for finding and adding duplicate torrents
+  - name: Dir Scan
+    description: Directory scanner operations for data-based matching and injection
+  - name: Orphan Scan
+    description: Orphan file scanning and cleanup (files on disk not associated with any torrent)
+  - name: Transfer History
+    description: The upload and download that qui recorded for each instance
+  - name: Transfers
+    description: Moves of a torrent and its files from one instance to another
+  - name: Problem Reports
+    description: Sending a description of a problem, with facts about qui, to brrbin
+  - name: Shares
+    description: Giving the files of one torrent to someone whose client qui does not manage
+  - name: Disc Scans
+    description: BDInfo scans of Blu-ray Discs (BDMV folders and .iso files) in torrents
+  - name: RSS
+    description: RSS feed and auto-download rule management
+  - name: Theme Licenses
+    description: Theme license management (optional feature)
+  - name: Themes
+    description: Sideloaded custom theme listing (premium)
+  - name: Proxy
+    description: qBittorrent-compatible proxy endpoints authenticated by client API key
+  - name: MCP
+    description: The MCP endpoint, where an MCP client reads qui with an API key
+
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -11209,6 +11369,63 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
 
   schemas:
+    AddTorrentAnswer:
+      type: object
+      required:
+        - added
+        - failed
+      properties:
+        error:
+          type: string
+          description: Sent only when no torrent was added.
+        message:
+          type: string
+          description: A summary of the add. Sent only when at least one torrent was added.
+        added:
+          type: integer
+        failed:
+          type: integer
+        failedURLs:
+          type: array
+          items:
+            type: object
+            required:
+              - url
+              - error
+            properties:
+              url:
+                type: string
+              error:
+                type: string
+              existing:
+                $ref: '#/components/schemas/AddTorrentExisting'
+        failedFiles:
+          type: array
+          items:
+            type: object
+            required:
+              - filename
+              - error
+            properties:
+              filename:
+                type: string
+              error:
+                type: string
+              existing:
+                $ref: '#/components/schemas/AddTorrentExisting'
+
+    AddTorrentExisting:
+      type: object
+      description: The torrent that qBittorrent already has. Sent only when qBittorrent refused the torrent because it has the same infohash.
+      required:
+        - hash
+        - name
+      properties:
+        hash:
+          type: string
+        name:
+          type: string
+
     ErrorResponse:
       type: object
       required:
@@ -11244,7 +11461,7 @@ components:
         conditions:
           type: object
           additionalProperties: true
-          description: The actions of the rule, each with its condition.
+          description: The actions of the rule, each with its condition. Only Global rules allow an Instance condition.
         freeSpaceSource:
           type: object
           additionalProperties: true
@@ -11252,7 +11469,7 @@ components:
         sortingConfig:
           type: object
           additionalProperties: true
-          description: The order in which the rule processes torrents.
+          description: The order in which the rule processes torrents. Only Global rules allow an Instance condition in a conditional score.
 
     AutomationRule:
       allOf:
@@ -11282,9 +11499,59 @@ components:
               type: string
               format: date-time
 
-    GlobalAutomationRule:
+    GlobalAutomationRulePayload:
+      description: |
+        A Global rule may use an Instance condition
+        in an action or a conditional score. For example, `{"field":"INSTANCE","operator":"EQUAL","instances":[{"key":"a"},{"key":"b"}]}`
+        matches on either listed instance. Use the stable keys returned by GET /api/automations/global/instances.
+        NOT_EQUAL matches outside the list. Both operators require one or more distinct keys and take no
+        separate value. AND, OR and negate work as for other conditions. A missing key anywhere in the
+        rule blocks the entire rule, including an unused branch or score. Inactive instances still exist.
+        Instance selection decides where the rule runs before it tests conditions. A full tag action may
+        remove tags on a selected instance that fails its condition. Every successful Delete branch must
+        check a torrent field. A score condition cannot qualify a Delete.
       allOf:
         - $ref: '#/components/schemas/AutomationRulePayload'
+        - type: object
+          properties:
+            instanceSelection:
+              $ref: '#/components/schemas/InstanceSelection'
+
+    InstanceSelection:
+      type: object
+      additionalProperties: false
+      required: [mode]
+      description: |
+        New rules default to all instances.
+        Both `only` and `except` require an array of distinct instance keys.
+        Only `all` and `except` include new instances automatically.
+        Save an empty `only` list with `enabled: false`. It selects no instances.
+      properties:
+        mode:
+          type: string
+          enum: [all, only, except]
+        instances:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [key]
+            properties:
+              key:
+                type: string
+                description: Use the key from GET /api/automations/global/instances.
+              name:
+                type: string
+                readOnly: true
+                description: Current name or the saved name of a deleted instance
+              missing:
+                type: boolean
+                readOnly: true
+                description: True when the instance no longer exists
+
+    GlobalAutomationRule:
+      allOf:
+        - $ref: '#/components/schemas/GlobalAutomationRulePayload'
         - type: object
           required:
             - id
@@ -11320,6 +11587,9 @@ components:
           type: integer
         instanceName:
           type: string
+        excluded:
+          type: boolean
+          description: True for an exclusion. The field and requires strings are then empty.
         field:
           type: string
           description: The condition field, `includeHardlinks`, or `FREE_SPACE` for a free space source that the instance cannot read
@@ -11363,6 +11633,7 @@ components:
                 type: string
                 enum:
                   - ran
+                  - excluded
                   - busy
                   - failed
               reason:
@@ -11491,6 +11762,9 @@ components:
                 type: boolean
               isHardlinkCopy:
                 type: boolean
+              filesKept:
+                type: boolean
+                description: Whether the planned delete keeps the files. Omitted for waiting torrents and other actions.
               score:
                 type: number
               waitsUntil:
@@ -11656,6 +11930,7 @@ components:
         - freeAt
         - otherFolders
         - noFileAccess
+        - linkedTorrents
       properties:
         torrents:
           type: integer
@@ -11688,6 +11963,9 @@ components:
         noFileAccess:
           type: boolean
           description: qui cannot see the files on the target
+        linkedTorrents:
+          type: integer
+          description: The torrents of the batch that qui remembers as cross-seeds left on the source by an earlier Transfer to this target. Their Transfers link the files that are still on the target where they can and copy the rest.
     TransferChoices:
       type: object
       required:
@@ -11877,6 +12155,8 @@ components:
         - noFileAccess
         - stayOnSource
         - crossSeedsLeft
+        - crossSeedsLeftAtPath
+        - linkedFiles
         - hints
         - newCategories
       properties:
@@ -11908,11 +12188,22 @@ components:
         stayOnSource:
           type: integer
           description: >-
-            The cross-seeds that stay on the source. They read the files through hardlinks, and a Transfer torrent
+            The cross-seeds that stay on the source. They keep their own files through hardlinks, and a Transfer torrent
             makes no hardlinks on the target
         crossSeedsLeft:
           type: integer
           description: The cross-seeds that stay on the source, because the request sets leaveCrossSeeds
+        crossSeedsLeftAtPath:
+          type: integer
+          description: >-
+            The part of crossSeedsLeft that reads the files at the same path. qui keeps the files on the source for
+            them, also with after removeWithFiles. The others keep their own files through hardlinks
+        linkedFiles:
+          type: integer
+          description: >-
+            The files of the torrent that an earlier Transfer already put on the target, as the files of the torrent
+            that it moved there. qui links them there and checks each piece. It copies a file whose link fails or
+            fails the check
         hints:
           type: array
           items:
@@ -13190,6 +13481,25 @@ components:
               type: integer
             hash:
               type: string
+    ScheduledDeleteRow:
+      type: object
+      description: Sent only on the row of a torrent with a Scheduled delete. qui deletes the torrent once it is complete and has reached the seeding time or the ratio, whichever comes first.
+      required: [delete_files]
+      properties:
+        seeding_time_seconds:
+          type: integer
+          format: int64
+          description: Seeding time in seconds. Absent when the schedule has only a ratio.
+        ratio:
+          type: number
+          format: double
+          description: Ratio. Absent when the schedule has only a seeding time.
+        delete_files:
+          type: boolean
+          description: Whether the files go with the torrent.
+        block_cross_seeds:
+          type: boolean
+          description: Whether qui puts the hash on the cross-seed Blocklist when the Scheduled delete runs. Absent when false.
     Torrent:
       type: object
       properties:
@@ -13239,6 +13549,8 @@ components:
           description: Whether the torrent is private. Omitted for instances before Web API 2.11.2 (qBittorrent 5.0.0rc1), which do not send it in the torrent list, and for a torrent without metadata, such as a magnet link.
         savePath:
           type: string
+        scheduled_delete:
+          $ref: '#/components/schemas/ScheduledDeleteRow'
 
     TorrentProperties:
       type: object
@@ -14390,6 +14702,40 @@ components:
         detail:
           type: string
           description: The detail of the result, such as the error of a failed result. A URL in it keeps only its host.
+        recheck:
+          type: string
+          enum: [checking, seeding, resumed, incomplete, over_budget, mismatch, auto_resume_disabled, unavailable]
+          description: Outcome of the post-add check for a Library Scan or RSS copy. Seeding means qBittorrent confirmed a complete, active seed. A mismatch means a missing piece inside a hardlinked file did not overlap an unlinked file. Omitted when qui did not track a recheck.
+        missingBytes:
+          type: integer
+          format: int64
+          description: Bytes qBittorrent reported missing for the whole copy at the end of the check. Omitted for zero or unknown.
+        recovery:
+          type: object
+          description: Read-only estimate at the end of a stopped local hardlink recheck. Extra disk space is copyBytes plus pendingBytes. The estimated download is missingBytes. Omitted without a complete file and piece map.
+          required: [keptFiles, keptBytes, copyFiles, copyBytes, pendingBytes]
+          properties:
+            keptFiles:
+              type: integer
+              description: Hardlinked files with all pieces verified.
+            keptBytes:
+              type: integer
+              format: int64
+              description: Bytes that can stay hardlinked.
+            copyFiles:
+              type: integer
+              description: Hardlinked files touched by a missing piece, including pieces shared with unlinked files.
+            copyBytes:
+              type: integer
+              format: int64
+              description: Full size of those files counted once each.
+            pendingBytes:
+              type: integer
+              format: int64
+              description: Full size of incomplete files that were not hardlinked.
+            sharedPiece:
+              type: boolean
+              description: A missing piece touches both a hardlink and an unlinked file. Omitted when false.
         at:
           type: string
           format: date-time
@@ -14449,17 +14795,25 @@ components:
             - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
           description: The results that match the filter and arrived after upTo, per Result class and Result reason.
 
+    CrossSeedRunCounts:
+      type: object
+      properties:
+        counts:
+          $ref: '#/components/schemas/CrossSeedResultClassCounts'
+        recheckCounts:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Number of added copies by recheck outcome. These copies still count as added. Omitted if no copy has a tracked recheck.
+        reasonCounts:
+          allOf:
+            - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
+          description: Results by class and reason, for example skipped.would_add in a dry run. Empty for runs that predate run history.
+
     CrossSeedRunListItem:
       allOf:
         - $ref: '#/components/schemas/CrossSeedRun'
-        - type: object
-          properties:
-            counts:
-              $ref: '#/components/schemas/CrossSeedResultClassCounts'
-            reasonCounts:
-              allOf:
-                - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
-              description: The results of the run per Result class and Result reason, for example skipped.would_add in a dry run. Empty for a run from before the run history.
+        - $ref: '#/components/schemas/CrossSeedRunCounts'
 
     CrossSeedRunList:
       type: object
@@ -14497,14 +14851,7 @@ components:
     LibraryRunListItem:
       allOf:
         - $ref: '#/components/schemas/CrossSeedSearchRun'
-        - type: object
-          properties:
-            counts:
-              $ref: '#/components/schemas/CrossSeedResultClassCounts'
-            reasonCounts:
-              allOf:
-                - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
-              description: The results of the run per Result class and Result reason. Empty for a run from before the run history.
+        - $ref: '#/components/schemas/CrossSeedRunCounts'
 
     LibraryRunList:
       type: object
@@ -15314,7 +15661,7 @@ components:
               reason:
                 type: string
                 description: Empty for a paired target. Otherwise names why the target was rejected or dropped at apply.
-                enum: ['', target_not_found, incomplete, errored, not_settled, no_episode_identity, file_list_unavailable, episode_file_invalid, size_mismatch, release_mismatch, local_file_unavailable, not_paired]
+                enum: ['', target_not_found, incomplete, errored, scheduled_delete, not_settled, no_episode_identity, file_list_unavailable, episode_file_invalid, size_mismatch, release_mismatch, local_file_unavailable, not_paired]
         matched_episodes:
           type: integer
         total_episodes:
@@ -16282,7 +16629,7 @@ components:
           type: array
           items:
             type: string
-          description: Filter by torrent status. A value is a status of qui, for example `seeding` or `completed`, or a qBittorrent state name such as `stalledUP`, in any letter case. A value that qui does not know gives no rows.
+          description: Filter by torrent status. A value is a status of qui, for example `seeding`, `completed`, or `scheduled_delete`, or a qBittorrent state name such as `stalledUP`, in any letter case. A value that qui does not know gives no rows.
         excludeStatus:
           type: array
           items:
@@ -16387,80 +16734,6 @@ components:
         savePath:
           type: string
 
-    OrphanScanSettings:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        instanceId:
-          type: integer
-        enabled:
-          type: boolean
-          description: Whether scheduled orphan scanning is enabled
-        gracePeriodMinutes:
-          type: integer
-          description: Skip files modified within this many minutes
-        ignorePaths:
-          type: array
-          items:
-            type: string
-          description: Absolute paths to exclude from scanning
-        scanIntervalHours:
-          type: integer
-          description: Hours between scheduled scans
-        previewSort:
-          type: string
-          description: Sorting applied to the orphan preview list
-          enum: ["size_desc", "directory_size_desc"]
-        maxFilesPerRun:
-          type: integer
-          description: Maximum orphan entries, files and directories together, to record per run (prevents DB bloat)
-        scanDefaultSavePath:
-          type: boolean
-          description: Also scan qBittorrent's default save path, even when no torrent points into it
-        scanCategoryPaths:
-          type: boolean
-          description: Also scan every qBittorrent category destination; false when scanDefaultSavePath is false
-        deleteAbandonedDirs:
-          type: boolean
-          description: Report directories the run empties, so they can be removed with the orphan files
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-
-    OrphanScanSettingsUpdate:
-      type: object
-      properties:
-        enabled:
-          type: boolean
-        gracePeriodMinutes:
-          type: integer
-          minimum: 0
-        ignorePaths:
-          type: array
-          items:
-            type: string
-        scanIntervalHours:
-          type: integer
-          minimum: 1
-        previewSort:
-          type: string
-          enum: ["size_desc", "directory_size_desc"]
-        maxFilesPerRun:
-          type: integer
-          minimum: 1
-        scanDefaultSavePath:
-          type: boolean
-        scanCategoryPaths:
-          type: boolean
-          description: Cleared when scanDefaultSavePath is false
-        deleteAbandonedDirs:
-          type: boolean
-
     OrphanScanRun:
       type: object
       properties:
@@ -16522,31 +16795,6 @@ components:
         progress:
           $ref: '#/components/schemas/OrphanScanProgress'
 
-    OrphanScanProgress:
-      type: object
-      description: How far a scan has come. Present only while this qui process runs the scan; a run left from before a restart has none.
-      required: [stage, torrents, rootsDone, rootsTotal, filesSeen, orphansFound]
-      properties:
-        stage:
-          type: string
-          enum: [torrents, walking, checking, saving]
-          description: "`torrents` reads the torrents and their files from qBittorrent, `walking` lists the files under the scan paths, `checking` compares file identity and looks for abandoned directories, `saving` stores the preview."
-        torrents:
-          type: integer
-          description: Number of torrents read. Zero until the `torrents` stage ends.
-        rootsDone:
-          type: integer
-          description: Scan paths walked so far.
-        rootsTotal:
-          type: integer
-          description: Scan paths to walk. Zero until the `walking` stage starts.
-        filesSeen:
-          type: integer
-          format: int64
-          description: Files listed so far, directories not included.
-        orphansFound:
-          type: integer
-          description: Orphan files found in the scan paths walked so far, before the checks and before abandoned directories are added.
 
     TransferHistoryBytes:
       type: object
@@ -16818,15 +17066,6 @@ components:
           type: string
           nullable: true
 
-    OrphanScanRunWithFiles:
-      allOf:
-        - $ref: '#/components/schemas/OrphanScanRun'
-        - type: object
-          properties:
-            files:
-              type: array
-              items:
-                $ref: '#/components/schemas/OrphanScanFile'
 
     ArrInstance:
       type: object
@@ -16881,6 +17120,7 @@ components:
           type: string
         base_url:
           type: string
+          description: The address of the Sonarr or Radarr server. A value with a query (`?`) or a fragment (`#`) gets a 400.
         api_key:
           type: string
           writeOnly: true
@@ -16908,6 +17148,7 @@ components:
           type: string
         base_url:
           type: string
+          description: The address of the Sonarr or Radarr server. A value with a query (`?`) or a fragment (`#`) gets a 400.
         api_key:
           type: string
           writeOnly: true
@@ -16938,6 +17179,7 @@ components:
           enum: ["sonarr", "radarr"]
         base_url:
           type: string
+          description: The address of the Sonarr or Radarr server. A value with a query (`?`) or a fragment (`#`) gets a 400.
         api_key:
           type: string
           writeOnly: true
@@ -16957,6 +17199,7 @@ components:
         error:
           type: string
           nullable: true
+          description: Why the test failed. For a reply other than 200, it gives the status code and no part of the reply body.
 
     ArrResolveRequest:
       type: object
@@ -17646,52 +17889,148 @@ components:
         add_to_top_of_queue:
           type: boolean
 
-tags:
-  - name: Authentication
-    description: User authentication and session management
-  - name: API Keys
-    description: API key management
-  - name: Notifications
-    description: Notification-related endpoints for targets and events
-  - name: ARR Integrations
-    description: Sonarr/Radarr instance management for external ID lookups
-  - name: Client API Keys
-    description: Client API key management for external applications
-  - name: External Programs
-    description: Manage and execute external applications
-  - name: Instances
-    description: qBittorrent instance management
-  - name: Torrents
-    description: Torrent operations
-  - name: Torrent Details
-    description: Individual torrent information
-  - name: Categories
-    description: Category management
-  - name: Tags
-    description: Tag management
-  - name: Cross-Seed
-    description: Cross-seeding operations for finding and adding duplicate torrents
-  - name: Dir Scan
-    description: Directory scanner operations for data-based matching and injection
-  - name: Orphan Scan
-    description: Orphan file scanning and cleanup (files on disk not associated with any torrent)
-  - name: Transfer History
-    description: The upload and download that qui recorded for each instance
-  - name: Transfers
-    description: Moves of a torrent and its files from one instance to another
-  - name: Problem Reports
-    description: Sending a description of a problem, with facts about qui, to brrbin
-  - name: Shares
-    description: Giving the files of one torrent to someone whose client qui does not manage
-  - name: Disc Scans
-    description: BDInfo scans of Blu-ray Discs (BDMV folders and .iso files) in torrents
-  - name: RSS
-    description: RSS feed and auto-download rule management
-  - name: Theme Licenses
-    description: Theme license management (optional feature)
-  - name: Themes
-    description: Sideloaded custom theme listing (premium)
-  - name: Proxy
-    description: qBittorrent-compatible proxy endpoints authenticated by client API key
-  - name: MCP
-    description: The MCP endpoint, where an MCP client reads qui with an API key
+    # The shapes below are generated from the Go types of the handlers. Edit the Go types, not this region.
+    OrphanScanDeletionStarted:
+      type: object
+      properties:
+        status:
+          type: string
+          example: deleting
+
+    OrphanScanProgress:
+      type: object
+      description: How far a scan has come. Present only while this qui process runs the scan; a run left from before a restart has none.
+      required: [stage, torrents, rootsDone, rootsTotal, filesSeen, orphansFound]
+      properties:
+        stage:
+          type: string
+          description: '`torrents` reads the torrents and their files from qBittorrent, `walking` lists the files under the scan paths, `checking` compares file identity and looks for abandoned directories, `saving` stores the preview.'
+          enum: [torrents, walking, checking, saving]
+        torrents:
+          type: integer
+          description: Number of torrents read. Zero until the `torrents` stage ends.
+        rootsDone:
+          type: integer
+          description: Scan paths walked so far.
+        rootsTotal:
+          type: integer
+          description: Scan paths to walk. Zero until the `walking` stage starts.
+        filesSeen:
+          type: integer
+          format: int64
+          description: Files listed so far, directories not included.
+        orphansFound:
+          type: integer
+          description: Orphan files found in the scan paths walked so far, before the checks and before abandoned directories are added.
+
+    OrphanScanRunCanceled:
+      type: object
+      properties:
+        status:
+          type: string
+          example: canceled
+
+    OrphanScanRunWithFiles:
+      allOf:
+        - $ref: '#/components/schemas/OrphanScanRun'
+        - type: object
+          properties:
+            files:
+              type: array
+              items:
+                $ref: '#/components/schemas/OrphanScanFile'
+
+    OrphanScanSettings:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        instanceId:
+          type: integer
+        enabled:
+          type: boolean
+          description: Whether scheduled orphan scanning is enabled
+        gracePeriodMinutes:
+          type: integer
+          description: Skip files modified within this many minutes
+        ignorePaths:
+          type: array
+          description: Absolute paths to exclude from scanning
+          items:
+            type: string
+        scanIntervalHours:
+          type: integer
+          description: Hours between scheduled scans
+        previewSort:
+          type: string
+          description: Sorting applied to the orphan preview list
+          enum: [size_desc, directory_size_desc]
+        maxFilesPerRun:
+          type: integer
+          description: Maximum orphan entries, files and directories together, to record per run (prevents DB bloat)
+        autoCleanupEnabled:
+          type: boolean
+          description: Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first.
+        autoCleanupMaxFiles:
+          type: integer
+          description: 'Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories do not count toward it.'
+        scanDefaultSavePath:
+          type: boolean
+          description: Also scan qBittorrent's default save path, even when no torrent points into it
+        scanCategoryPaths:
+          type: boolean
+          description: Also scan every qBittorrent category destination; false when scanDefaultSavePath is false
+        deleteAbandonedDirs:
+          type: boolean
+          description: Report directories the run empties, so they can be removed with the orphan files
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    OrphanScanSettingsUpdate:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        gracePeriodMinutes:
+          type: integer
+          minimum: 0
+        ignorePaths:
+          type: array
+          items:
+            type: string
+        scanIntervalHours:
+          type: integer
+          minimum: 1
+        previewSort:
+          type: string
+          enum: [size_desc, directory_size_desc]
+        maxFilesPerRun:
+          type: integer
+          minimum: 1
+        autoCleanupEnabled:
+          type: boolean
+          description: Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first.
+        autoCleanupMaxFiles:
+          type: integer
+          description: 'Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories do not count toward it.'
+          minimum: 1
+        scanDefaultSavePath:
+          type: boolean
+        scanCategoryPaths:
+          type: boolean
+          description: Cleared when scanDefaultSavePath is false
+        deleteAbandonedDirs:
+          type: boolean
+
+    OrphanScanStarted:
+      type: object
+      properties:
+        runId:
+          type: integer
+          format: int64
+          description: ID of the created scan run

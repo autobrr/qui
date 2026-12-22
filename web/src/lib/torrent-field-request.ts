@@ -20,7 +20,7 @@ export interface TorrentFieldScope {
   excludeTargets?: TorrentActionTarget[]
 }
 
-export interface TorrentFieldSelection {
+interface TorrentFieldSelection {
   hashes: string[]
   targets: TorrentActionTarget[]
 }

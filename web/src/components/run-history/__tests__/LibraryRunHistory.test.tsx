@@ -5,7 +5,7 @@
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -16,12 +16,14 @@ vi.mock("@/lib/incognito/mode", () => {
   return { useIncognitoMode: () => incognitoState.on ? on : off }
 })
 
-import "@/i18n"
+import { changeLanguage } from "@/i18n"
+import { invalidateAllActivity, invalidateForActivity } from "@/lib/activity-invalidation"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 import { server } from "@/test/msw/server"
 import { planted, plantedValuesIn } from "@/test/planted"
 import type { CrossSeedResultClassCounts, CrossSeedRunResult, CrossSeedRunResultsPage, LibraryRunList, LibraryRunListItem } from "@/types"
 
+import { ResultLine } from "../ResultLine"
 import { LibraryRunHistory } from "../LibraryRunHistory"
 import { libraryRunNowKey } from "../run-now"
 
@@ -63,11 +65,11 @@ function serveRuns(answer: LibraryRunList) {
   }))
 }
 
-function serveResults(answer: (params: URLSearchParams) => CrossSeedRunResultsPage) {
-  server.use(http.get("*/api/cross-seed/search/runs/:runId/results", ({ request, params }) => {
+function serveResults(answer: (params: URLSearchParams) => CrossSeedRunResultsPage | Promise<CrossSeedRunResultsPage>) {
+  server.use(http.get("*/api/cross-seed/search/runs/:runId/results", async ({ request, params }) => {
     const search = new URL(request.url).searchParams
     resultRequests.push({ runId: String(params.runId), params: search })
-    return HttpResponse.json(answer(search))
+    return HttpResponse.json(await answer(search))
   }))
 }
 
@@ -88,6 +90,7 @@ async function openSection() {
 const rows = () => screen.getAllByRole("listitem").map(item => item.textContent?.replace(/^\d{2}:\d{2}/, "TIME"))
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
   localStorage.clear()
   _resetClientSettingsForTests()
   seedAndMarkReady({})
@@ -146,6 +149,139 @@ describe("a Library run that is starting", () => {
 })
 
 describe("Library run dialog", () => {
+  it("keeps the add method and shows what happened to each copy after recheck", async () => {
+    const counts = { ...noCounts, added: 4 }
+    const reasonCounts = { added: { added_hardlink: 4 } }
+    const recheckCounts = { seeding: 1, checking: 1, incomplete: 1, mismatch: 1 }
+    serveRuns(list([run(9, { counts, reasonCounts, recheckCounts, crossSeedsAdded: 4 })]))
+    const copy = { class: "added", reason: "added_hardlink", torrentName: "Winter River" } as const
+    serveResults(() => page([
+      { ...copy, title: "First copy", recheck: "seeding" },
+      { ...copy, title: "Second copy", recheck: "checking" },
+      { ...copy, title: "Third copy", recheck: "incomplete", missingBytes: 4096, recovery: {
+        keptFiles: 10, keptBytes: 128 * 1024 * 1024, copyFiles: 1, copyBytes: 24 * 1024, pendingBytes: 1024, sharedPiece: true,
+      } },
+      { ...copy, title: "Fourth copy", recheck: "mismatch", missingBytes: 2097152 },
+    ], { classCounts: counts, reasonCounts }))
+
+    const dialog = await openRun(/4 added.*1 seeding.*2 incomplete.*1 rechecking/)
+    const result = (name: string) => within(dialog).findByRole("button", { name: new RegExp(name) })
+    expect((await result("First copy")).textContent).toContain("Seeding")
+    expect((await result("Second copy")).textContent).toContain("Rechecking")
+    const shared = await result("Third copy")
+    expect(shared.textContent).toMatch(/Incomplete.*4.*KiB missing.*About 25.*KiB extra space/)
+    fireEvent.click(shared)
+    expect(within(dialog).getByText("Missing files").nextElementSibling?.textContent).toMatch(/1.*KiB/)
+    expect(within(dialog).getByText(/shares a piece.*Keep this torrent paused/)).toBeTruthy()
+    const mismatch = (await result("Fourth copy")).textContent
+    expect(mismatch).toContain("Added with hardlinks")
+    expect(mismatch).toMatch(/Content mismatch.*2.*MiB missing/)
+  })
+
+  it.each([
+    ["the first request", undefined],
+    ["Show with a settled row", "incomplete"],
+    ["Show with a pending row", "checking"],
+  ] as const)("refreshes a recheck that finishes during %s", async (_, cached) => {
+    const show = cached !== undefined
+    const counts = { ...noCounts, added: 1 }
+    const row = run(9, { counts, status: show ? "running" : "success", recheckCounts: { [cached ?? "checking"]: 1 } })
+    serveRuns(list([row]))
+    let release: (() => void) | undefined
+    const previous: ResultInput = { class: "added", reason: "added", title: "First copy", recheck: "incomplete" }
+    serveResults(async params => {
+      if (show && (params.get("limit") === "1" || params.get("upTo") === "1")) {
+        return page([{ ...previous, recheck: cached }], { classCounts: counts, newResults: params.get("upTo") === "1" ? 1 : 0 })
+      }
+      const first = !release
+      if (first) await new Promise<void>(resolve => { release = resolve })
+      const copy: ResultInput = { class: "added", reason: "added", title: "Lake Road", recheck: first ? "checking" : "seeding" }
+      return page(show ? [previous, copy] : [copy], { classCounts: row.counts })
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    renderHistory(client)
+    await openSection()
+    fireEvent.click(await within(await screen.findByRole("list")).findByRole("button", { name: /1 added/ }))
+    const dialog = within(await screen.findByRole("dialog"))
+    if (show) fireEvent.click(await dialog.findByRole("button", { name: "Show" }))
+    await waitFor(() => expect(release).toBeDefined())
+    row.counts = { ...counts, added: show ? 2 : 1 }
+    row.recheckCounts = show ? { seeding: 1, incomplete: 1 } : { seeding: 1 }
+    act(() => {
+      invalidateForActivity(client, { kind: "runhistory.results", resourceId: "library:9:recheck", timestamp: "" })
+      release?.()
+    })
+    await dialog.findByText("Seeding")
+    expect(dialog.queryByText("Rechecking")).toBeNull()
+    const requests = resultRequests.filter(({ params }) => !show || params.get("limit") !== "1")
+    expect(requests).toHaveLength(2)
+    expect(requests[1].params.get("upTo")).toBe(show ? "2" : "1")
+  })
+
+  it.each([
+    ["running", "recheck"],
+    ["success", "recheck"],
+    ["running", "reconnect"],
+  ] as const)("refreshes a %s run on %s without moving the reader past newly added rows", async (status, event) => {
+    const counts = { ...noCounts, added: 1 }
+    const reasonCounts = { added: { added: 1 } }
+    const row = run(9, { status, counts, reasonCounts, recheckCounts: { checking: 1 } })
+    serveRuns(list([row]))
+    let settled = false
+    serveResults(params => {
+      const added: ResultInput = { class: "added", reason: "added", title: "Lake Road", recheck: settled ? "seeding" : "checking" }
+      const newer: ResultInput = { class: "failed", reason: "search_failed", title: "New arrival" }
+      const latest = settled && status === "running" && !params.has("upTo")
+      return page(latest ? [newer, added] : [added], {
+        classCounts: counts, reasonCounts, upTo: latest ? 2 : 1,
+        newResults: settled && status === "running" && !latest ? 1 : 0,
+      })
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    renderHistory(client)
+    await openSection()
+    fireEvent.click(await within(await screen.findByRole("list")).findByRole("button", { name: /1 rechecking/ }))
+    const dialog = within(await screen.findByRole("dialog"))
+    await dialog.findByText("Rechecking")
+    settled = true
+    row.recheckCounts = { seeding: 1 }
+    act(() => {
+      if (event === "reconnect") invalidateAllActivity(client)
+      else {
+        invalidateForActivity(client, { kind: "runhistory.results", resourceId: "library:9", timestamp: "" })
+        invalidateForActivity(client, { kind: "runhistory.results", resourceId: "library:9:recheck", timestamp: "" })
+      }
+    })
+    await dialog.findByText("Seeding")
+    expect(await dialog.findByText("1 seeding")).toBeTruthy()
+    expect(dialog.queryByText("New arrival")).toBeNull()
+    if (status === "running") {
+      fireEvent.click(await dialog.findByRole("button", { name: "Show" }))
+      await dialog.findByText("New arrival")
+    }
+  })
+
+  it("translates site skips, audio misses and rejection counts in saved rows", async () => {
+    await changeLanguage("de")
+    try {
+      const row = { class: "skipped", seq: 1, at: "2026-12-05T00:00:00Z", torrentName: "Quiet Orchard" } as const
+      render(<ul>
+        <ResultLine kind="library" result={{ ...row, reason: "no_site", detail: "Redacted (source site) · Orpheus (you already seed it there)" }} />
+        <ResultLine kind="library" result={{ ...row, reason: "no_site", detail: "skipped: already seeded from 2 tracker(s) · Redacted (source site)" }} />
+        <ResultLine kind="library" result={{ ...row, reason: "no_site", detail: "load torznab indexers: database unavailable (retry later) · Orpheus (unknown future reason)" }} />
+        <ResultLine kind="library" result={{ ...row, reason: "no_match", detail: "Orpheus (filename search returned no results) · Torznab (group/site mismatch ×1, year mismatch ×3, 2 excluded by content filters)" }} />
+        <ResultLine kind="library" result={{ ...row, reason: "no_match", detail: "Redacted (no admissible file evidence: incomplete or inconsistent catalog-file evidence) · Orpheus (invalid or duplicate full file table entry)" }} />
+      </ul>)
+      expect(screen.getByText("Redacted (Quellseite) · Orpheus (du seedest dort bereits)")).toBeTruthy()
+      expect(screen.getByText("du seedest bereits auf 2 Trackern · Redacted (Quellseite)")).toBeTruthy()
+      expect(screen.getByText("Torznab-Indexer konnten nicht geladen werden · Orpheus (Unbekannt)")).toBeTruthy()
+      expect(screen.getByText("Orpheus (Dateinamensuche ohne Treffer) · Torznab (Abweichung bei Gruppe oder Seite ×1, Jahr stimmt nicht überein ×3, 2 durch Inhaltsfilter ausgeschlossen)")).toBeTruthy()
+      expect(screen.getByText("Redacted (Torrent-Details fehlen oder widersprechen sich) · Orpheus (ungültige Dateiliste)")).toBeTruthy()
+    } finally {
+      await changeLanguage("en")
+    }
+  })
+
   it("shows the filters and the RED and OPS lookups of the run in its head, and names the Search candidate of each result", async () => {
     const counts = { ...noCounts, added: 1, skipped: 1 }
     const reasonCounts = { added: { added: 1 }, skipped: { no_match: 1 } }
@@ -155,7 +291,7 @@ describe("Library run dialog", () => {
       gazelleSummary: [{ site: "redacted.sh", name: "RED", asked: 4, matched: 1, failed: 0 }],
     })]))
     serveResults(params => params.get("class") === "skipped"
-      ? page([{ class: "skipped", reason: "no_match", torrentName: "Quiet.Orchard.2024.FLAC-GRP", torrentHash: "b".repeat(40) }], { classCounts: counts, reasonCounts })
+      ? page([{ class: "skipped", reason: "no_match", detail: "Orpheus (filename search returned no results)", torrentName: "Quiet.Orchard.2024.FLAC-GRP", torrentHash: "b".repeat(40) }], { classCounts: counts, reasonCounts })
       : page([{ class: "added", reason: "added", title: "Quiet.Fields.2024.FLAC-OTHER", torrentName: "Quiet.Fields.2024.FLAC-GRP", torrentHash: "a".repeat(40), indexerName: "RED" }], { classCounts: counts, reasonCounts, total: 2 }))
     renderHistory()
     await openSection()
@@ -177,6 +313,9 @@ describe("Library run dialog", () => {
     const noMatch = await within(dialog).findByRole("button", { name: /Quiet\.Orchard\.2024\.FLAC-GRP/ })
     expect(noMatch.textContent).toContain("No match")
     expect(noMatch.textContent).not.toContain("for ")
+    expect(noMatch.textContent).toContain("Orpheus (filename search returned no results)")
+    fireEvent.click(noMatch)
+    expect(within(dialog).queryByText("Error")).toBeNull()
   })
 
   it("shows a canceled run as canceled, not as an error", async () => {

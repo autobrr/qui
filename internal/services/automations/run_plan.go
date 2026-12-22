@@ -77,37 +77,17 @@ func (s *Service) instanceSupports(ctx context.Context, instanceID int) func(qbi
 	return client.Supports
 }
 
-func ruleSkipOf(rule *models.Automation, supports func(qbittorrent.Capability) bool) (RuleSkip, bool) {
+func versionSkipOf(rule *models.Automation, supports func(qbittorrent.Capability) bool) (RuleSkip, bool) {
 	for _, field := range versionedFields {
 		requires := ConditionFields[field].Requires
 		if !supports(*requires.Capability) && ruleUsesCondition(rule, field) {
 			return RuleSkip{Field: string(field), Requires: requires.Label}, true
 		}
 	}
+	if source := rule.FreeSpaceSource; rule.Owner.Global() && source != nil && source.Type == models.FreeSpaceSourceQbitPath && ruleUsesCondition(rule, FieldFreeSpace) && !supports(qbittorrent.CapFreeSpaceAtPath) {
+		return RuleSkip{Field: string(FieldFreeSpace), Requires: requiresFreeSpaceAtPath}, true
+	}
 	return RuleSkip{}, false
-}
-
-func (s *Service) skipRulesThatCannotRun(ctx context.Context, instanceID int, rules []*models.Automation, now time.Time) ([]*models.Automation, []skippedRule) {
-	supports := s.instanceSupports(ctx, instanceID)
-	var instance *models.Instance
-	if slices.ContainsFunc(rules, func(rule *models.Automation) bool { return rule.Owner.Global() }) {
-		instance = s.instanceOf(ctx, instanceID)
-	}
-	runnable := make([]*models.Automation, 0, len(rules))
-	var skipped []skippedRule
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, rule := range rules {
-		key := ruleKey{instanceID, rule.ID}
-		skip, ok := ruleSkipOn(rule, instance, supports)
-		if !ok {
-			runnable = append(runnable, rule)
-			continue
-		}
-		s.lastRuleRun[key] = now
-		skipped = append(skipped, skippedRule{RuleSkip: skip, rule: ruleRef{id: rule.ID, name: rule.Name}})
-	}
-	return runnable, skipped
 }
 
 func (s *Service) forgetSkips(instanceID int, rules []*models.Automation) {
@@ -298,7 +278,7 @@ func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
 	if len(plan.transfers) > 1 {
 		pos := in.rules.pos
 		slices.SortFunc(plan.transfers, func(a, b pendingTransfer) int {
-			return cmp.Or(cmp.Compare(pos[b.rule.id], pos[a.rule.id]), strings.Compare(a.hash.String(), b.hash.String()))
+			return cmp.Or(cmp.Compare(pos[b.rule.id], pos[a.rule.id]), evalCtx.compareHashes(a.hash.String(), b.hash.String()))
 		})
 	}
 	allowMatched(plan.transfers)
@@ -590,48 +570,61 @@ func (g *categoryGroups) addMembers(in runPlanInput, category string, expandedHa
 	if len(g.expand) == 0 {
 		return expandedHashes
 	}
-	expandedSet := make(map[string]struct{})
+	expandedSet := make(map[string]struct{}, len(expandedHashes))
 	for _, h := range expandedHashes {
 		expandedSet[h] = struct{}{}
 	}
 
-	for _, t := range in.torrents {
-		if t.Category == category {
+	keys := slices.Collect(maps.Keys(g.expand))
+	slices.SortFunc(keys, func(a, b groupExpandKey) int {
+		if c := cmp.Compare(a.ruleID, b.ruleID); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.groupID, b.groupID)
+	})
+
+	for _, k := range keys {
+		idx := g.indexes[k]
+		if idx == nil {
 			continue
 		}
-		if _, deleting := in.deletions.byHash[t.Hash]; deleting {
-			continue
-		}
-		if _, exists := expandedSet[t.Hash]; exists {
-			continue
-		}
-		if state, hasState := in.states[t.Hash]; hasState && state.category != nil && *state.category != category {
-			continue
-		}
-		k, ok := g.groupOf(t.Hash)
-		if !ok {
-			continue
-		}
-		expandedHashes = append(expandedHashes, t.Hash)
-		expandedSet[t.Hash] = struct{}{}
-		if _, exists := ruleByHash[t.Hash]; !exists {
-			ruleByHash[t.Hash] = g.rules[k]
+		rule := g.rules[k]
+		for _, gk := range slices.Sorted(maps.Keys(g.expand[k])) {
+			expandedHashes = addCategoryGroupKeyMembers(in, category, rule, idx.hashesByKey[gk], expandedHashes, expandedSet, ruleByHash)
 		}
 	}
 	return expandedHashes
 }
 
-func (g *categoryGroups) groupOf(hash string) (groupExpandKey, bool) {
-	for k, keySet := range g.expand {
-		gk := g.indexes[k].KeyForHash(hash)
-		if gk == "" {
+func addCategoryGroupKeyMembers(in runPlanInput, category string, rule ruleRef, hashes, expandedHashes []string, expandedSet map[string]struct{}, ruleByHash map[string]ruleRef) []string {
+	for _, hash := range hashes {
+		if !categoryGroupMemberEligible(in, category, hash, expandedSet) {
 			continue
 		}
-		if _, ok := keySet[gk]; ok {
-			return k, true
+		expandedHashes = append(expandedHashes, hash)
+		expandedSet[hash] = struct{}{}
+		if _, exists := ruleByHash[hash]; !exists {
+			ruleByHash[hash] = rule
 		}
 	}
-	return groupExpandKey{}, false
+	return expandedHashes
+}
+
+func categoryGroupMemberEligible(in runPlanInput, category, hash string, expandedSet map[string]struct{}) bool {
+	t := in.torrentByHash[hash]
+	if t == nil || t.Category == category {
+		return false
+	}
+	if _, deleting := in.deletions.byHash[hash]; deleting {
+		return false
+	}
+	if _, exists := expandedSet[hash]; exists {
+		return false
+	}
+	if state, hasState := in.states[hash]; hasState && state.category != nil && *state.category != category {
+		return false
+	}
+	return true
 }
 
 type moveExpansion struct {
@@ -799,25 +792,17 @@ func (m *moveExpansion) legacyCrossSeeds(triggers []string, normalizedDest strin
 	return expandedHashes
 }
 
-func (s *Service) planPreview(ctx context.Context, instanceID int, rule *models.Automation, keep models.ActionConditions, torrents []*qbt.Torrent, evalCtx *EvalContext, crossSeeds *crossSeedGroups, scope *ruleScope) (runPlan, map[string]struct{}) {
-	keep.SchemaVersion = rule.Conditions.SchemaVersion
-	keep.Grouping = rule.Conditions.Grouping
-	only := *rule
-	only.Conditions = &keep
-	only.Enabled = true
-
-	states := make(map[string]*torrentDesiredState)
-	executeBatch(instanceID, []*models.Automation{&only}, torrents, evalCtx, crossSeeds, scope, nil, states)
-	for i := range torrents {
-		if scope.answer(rule, torrents[i]) == scopeNoValue {
-			delete(states, torrents[i].Hash)
+func (s *Service) planPreview(ctx context.Context, instanceID int, run *preparedRun) (runPlan, map[string]struct{}) {
+	entered := run.enter(run.planRule)
+	SortTorrentsWithFallback(run.torrents, entered.rule.SortingConfig, entered.facts, instanceID, entered.rule.Name)
+	states := processTorrents(run.torrents, []*models.Automation{entered.rule}, entered.facts, run.crossSeeds, run.scope, nil, nil)
+	for _, torrent := range run.torrents {
+		if run.scope.answer(run.order.lastWins[0], torrent) == scopeNoValue {
+			delete(states, torrent.Hash)
 		}
 	}
 
-	torrentByHash := make(map[string]*qbt.Torrent, len(torrents))
-	for _, t := range torrents {
-		torrentByHash[t.Hash] = t
-	}
+	torrentByHash := run.byHash()
 	own := make(map[string]struct{})
 	for hash, state := range states {
 		if (state.category != nil && torrentByHash[hash].Category != *state.category) || plannedTagChange(state) != nil {
@@ -829,12 +814,12 @@ func (s *Service) planPreview(ctx context.Context, instanceID int, rule *models.
 		instanceID:    instanceID,
 		states:        states,
 		deletions:     &deletionSelection{},
-		torrents:      torrents,
+		torrents:      run.torrents,
 		torrentByHash: torrentByHash,
-		rules:         orderRun([]*models.Automation{rule}),
-		crossSeeds:    crossSeeds,
-		evalCtx:       evalCtx,
-		scope:         scope,
+		rules:         run.order,
+		crossSeeds:    run.crossSeeds,
+		evalCtx:       run.facts,
+		scope:         run.scope,
 	})
 	return plan, own
 }

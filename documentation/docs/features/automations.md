@@ -35,6 +35,7 @@ The query builder supports complex nested conditions with AND/OR groups. Drag co
 
 | Field | Description |
 | --- | --- |
+| Instance | Active instance evaluating the workflow (Global workflows only, see [Global rules](#global-rules)) |
 | Name | Torrent display name (supports cross-category operators) |
 | Hash | Info hash |
 | Infohash v1 | BitTorrent v1 info hash |
@@ -270,6 +271,8 @@ A **between** range includes both ends. The one exception is a range that wraps 
 
 **State:** is, is not
 
+**Instance** supports **is** and **is not** in Global workflows.
+
 **Cross-Category (Name field only):**
 
 - `EXISTS_IN`: exact name match in the target category
@@ -360,7 +363,7 @@ When you edit workflows, qui provides immediate feedback for delete, category, a
 - The save or enable confirmation dialog for a delete rule shows both counts, and shows the waiting count instead of "No torrents currently match" when nothing deletes now. It lists the torrents that delete now first, then the waiting torrents, in one list. When torrents wait, a **Deletes** column shows **Now**, **After \<date and time\>**, or **When the tracker answers unregistered** (the wait is over, but the tracker does not answer unregistered now). Its CSV export holds every row and a **Deletes** column (`Now` or the ISO time).
 - A delete dry run writes a "Waiting to delete" line with the waiting count to the activity log next to the delete line. "No match" appears only when nothing matches or waits.
 
-When you save an enabled delete, category, or tag workflow in the workflow dialog, qui opens a confirmation dialog that loads the same preview. In the workflow list, this dialog opens when you flip the switch. The preview does not block the save. Click **Save without preview** while it loads, or after it fails, to save at once. If **Dry run** is off, an enabled workflow acts on every matching torrent on its next run. If **Dry run** is on, the workflow writes the result to automation activity and does not change the torrents.
+When you save an enabled delete, category, or tag workflow in the workflow dialog, qui opens a confirmation dialog that loads the same preview. In the workflow list, this dialog opens when you flip the switch. While the preview loads, select **Save without preview** in the editor or **Enable without preview** in the workflow list. If the preview fails, you can still select **Save Rule** or **Enable Rule**. If **Dry run** is off, an enabled workflow acts on every matching torrent on its next run. If **Dry run** is on, the workflow writes the result to automation activity and does not change the torrents.
 
 To run a dry-run immediately without waiting for interval execution:
 
@@ -413,11 +416,14 @@ Available score rule types:
 - **Field Multiplier**: Extracts a numeric value from the torrent (such as `Size` or `Time Active`), multiplies it by a configured multiplier, and adds the result to the score.
 - **Conditional**: Evaluates a standard query condition (see [Query builder](#query-builder)). If the condition is true, qui adds a static value to the score.
 
+In a Global workflow, a **Conditional** score rule can also test **Instance** to give torrents different priority scores on different instances.
+
 qui processes torrents by their final score. The **Live impact preview** shows the computed scores.
 
 ## Tracker matching
 
 You can also scope trackers with a **Tracker** condition, but the tracker pattern field remains available.
+On qBittorrent 5.1 and newer, qui matches the pattern against every tracker domain on the torrent.
 
 | Pattern | Example | Matches |
 | --- | --- | --- |
@@ -574,7 +580,7 @@ Remove torrents from qBittorrent. **Delete must be standalone.** You cannot comb
 | --- | --- |
 | `delete` | Remove from client, keep files |
 | `deleteWithFiles` | Remove with files |
-| `deleteWithFilesPreserveCrossSeeds` | Remove files, but keep them if qui detects cross-seeds |
+| `deleteWithFilesPreserveCrossSeeds` | Remove files when no other torrent shares them. For shared files, [the whole group must match and one torrent must cover every shared file](#how-preserve-cross-seeds-works). |
 | `deleteWithFilesIncludeCrossSeeds` | Remove files and also delete all cross-seeded torrents sharing the same files |
 
 Delete skips a torrent while qBittorrent checks it, because the progress of the torrent is not correct until the check ends. qui still deletes a checking torrent that another match pulls in, such as a cross-seed in `deleteWithFilesIncludeCrossSeeds` mode.
@@ -593,7 +599,7 @@ The editor shows **Unregistered for at least** (hours or days, set to 2 days) on
 
 A delete rule on **Tracker message** or **Tracker status** alone, for example `Tracker message contains unregistered`, reads the raw tracker answer and gets no wait: it deletes on the first match. When an `AND` joins such a condition with **Unregistered**, the rule waits for the Unregistered condition. The editor shows a hint under each such condition of a delete rule. To get the wait, use **Unregistered**.
 
-- **Unregistered since:** qui stores in its database when it first sees a torrent as unregistered. Restarts of qui or qBittorrent and tracker downtime do not move it. It starts over when a tracker works again (DHT, PeX, and LSD do not count), the torrent stops, you edit its trackers in qui, or it leaves the client.
+- **Unregistered since:** qui stores in its database when it first sees a torrent as unregistered. Restarts of qui or qBittorrent and tracker downtime do not move it. It starts over when a tracker works again (DHT, PeX, and LSD do not count), the torrent stops, you edit its trackers in qui or through the [reverse proxy](./reverse-proxy.md), or it leaves the client. A stop in qui or through the reverse proxy counts at once. A stop in another app counts only when qui's tracker read, every 60 seconds, sees the torrent stopped: if the torrent starts again before that read, qui keeps the old time. To start the wait over for sure, stop the torrent in qui or through the reverse proxy.
 - **Live check:** Past its wait, a torrent whose tracker is down waits until the tracker answers unregistered again. Before a live delete, qui re-reads those trackers from qBittorrent and keeps working torrents. If that read fails, qui skips those deletes until the next run; other delete rules (ratio) still delete.
 - **Stopped torrents and startup:** Stopped torrents never become due because qBittorrent forgets tracker answers on stop, so a pause rule stops delete rules from deleting them. After startup, rules with a wait above 0 skip an instance until its first tracker health pass loads stored times (about a minute); the preview says to try again in a minute.
 - **Conditions and other rules:** A rule deletes for `Unregistered` only when it matches both with **Unregistered since** set and after the wait with a live unregistered answer. `Unregistered is not true` keeps waiting torrents; an `OR` matching another condition deletes at once. Another delete rule (ratio below 1) or a **Delete trigger** past its wait pulling in a cross-seed, hardlink copy, or group member still deletes a waiting torrent. All-or-none group deletes (`atomic: "all"`, keep-files with `groupId`) hold while one member waits.
@@ -814,7 +820,7 @@ The executable path of the program must be in the allowlist. Disabled programs a
 
 ### Transfer to Instance
 
-Move each matching torrent with its files to a different qBittorrent instance. The action starts a [Transfer](./transfers.md): qui copies the files that the target does not have, checks every piece, adds the torrent on the target, and then removes, stops, or keeps the torrent on the source. Transfer needs qBittorrent 5.1 or newer on both instances.
+Move each matching torrent with its files to a different qBittorrent instance. The action starts a [Transfer](./transfers.md): qui copies the files that the target does not have, checks every piece or confirms both instances use the same files, adds the torrent on the target, and then removes, stops, or keeps the torrent on the source. Transfer needs qBittorrent 5.1 or newer on both instances.
 
 The fields are **Target instance**, **Save path**, **Category**, **Tags**, **Move its cross-seeds too**, **After the Transfer**, **Leave the torrent stopped on the target**, and **Way**. [Transfers](./transfers.md#start-a-transfer) describes each field. Turn off **Move its cross-seeds too** to move only the torrents that the rule matches in that run. Any unmatched cross-seed stays on the source. In JSON, set `leaveCrossSeeds: true` to turn the switch off. A rule without this key moves the cross-seeds, as before. With **After the Transfer** set to **Stop the torrent on the source and keep it**, the source keeps the torrent, stopped, with its files. The save path accepts the [save path templates](#save-path-templates) of Export to Instance. A new **Transfer to Instance** action starts with **Category** set to **Same as on the source** and **Keep the tags of the source** on. In JSON, these are `categoryFromSource` and `tagsFromSource`; a rule without them uses only the category and tags of the rule, and a rule with `categoryFromSource: true` cannot also set `category`. **Keep the save path of the source** is `savePathFromSource` in JSON, and a rule with it cannot also set `savePath`. A save path of `{{ .CurrentSavePath }}` works the same way: each torrent of the Transfer, also a cross-seed in another folder, lands at its own save path of the source.
 
@@ -896,7 +902,7 @@ Automations detect cross-seeded torrents (same content and files) and can handle
 - **Unknown groups**: A move, or a category or tag action with **Include affected cross-seeds**, skips a group when a file check cannot complete.
 - **Nested save folders**: Automatic moves skip a group when its torrents have different save folders. Giving those torrents the same destination can separate their shared files.
 - **Delete rules**:
-  - If cross-seeds exist, use `deleteWithFilesPreserveCrossSeeds` to keep files.
+  - If cross-seeds exist, use `deleteWithFilesPreserveCrossSeeds`. qui keeps the files when another torrent that shares them stays. When the whole group matches, qui needs one torrent that covers every shared file to remove the group.
   - Use `deleteWithFilesIncludeCrossSeeds` to delete matching torrents and all their cross-seeds together.
 - **Category rules**: Enable "Include affected cross-seeds" to move related torrents together.
 - **Blocking**: If cross-seeds are in protected categories, prevent category moves.
@@ -1141,7 +1147,11 @@ This configuration works because `HARDLINK_SCOPE_CROSS != outside_qbittorrent` m
 
 ## Season pack status
 
-The `SEASON_PACK_STATUS` field tells you whether a torrent is a season pack, an episode that a season pack in the client already covers, or an episode with no such pack. qui builds the set of season packs from the torrent names it already has in memory. It sends no extra requests to qBittorrent, and it builds the set only when a rule uses the field.
+The `SEASON_PACK_STATUS` field tells you whether a torrent is a season pack, an episode that a season pack in the client already covers, or an episode with no such pack.
+
+For ambiguous names such as `Copper.Season.2.2008`, qui reads the qBittorrent file list and counts only the episodes it finds there. If the list is missing or inconclusive, qui skips the affected torrents for that rule, even with `is not` or `NOT`.
+
+In this example, `Copper.E01.mkv` and `Copper.E02.mkv` count as `S02E01` and `S02E02`. If the files use [absolute numbering](./cross-seed/season-packs.md#anime-absolute-numbering), qui can still identify the pack but skips episodes whose coverage it cannot verify.
 
 | Value | Meaning |
 | --- | --- |
@@ -1314,16 +1324,21 @@ The preview expands and shows cross-seeds only in `Remove with files (include cr
 | --- | --- |
 | Remove with files | Full torrent size |
 | Preserve cross-seeds (no shared files) | Full torrent size |
-| Preserve cross-seeds (shared files) | 0 (files kept) |
+| Preserve cross-seeds (shared files, another torrent stays) | 0 (files kept) |
+| Preserve cross-seeds (shared files, the rule removes all of them) | 0 until the group is complete, then the wanted files of the final torrent once. If no torrent covers every shared file, the group counts as 0 |
 | Preserve or include cross-seeds (another instance needs the files, or is offline) | 0 (files kept) |
 
-**How preserve cross-seeds works:**
+#### How preserve cross-seeds works
 
 - Two torrents are candidates when they have the same Content Path, or when one Content Path is inside the folder of the other torrent. They are also candidates when they have the same Save Path and one torrent has no subfolder. qui then compares their resolved file paths and sizes.
-- qui does not treat torrents in the same directory that use different files as cross-seeds. qui removes their files.
-- If torrents share files or the file comparison cannot complete, qui keeps the files.
-- When one run removes every torrent that shares the files, qui keeps the files because each torrent still sees the others in the list from the start of the run. Use [orphan scan](./orphan-scan.md) to remove the leftover files.
-- Only torrents whose files qui removes contribute to the free-space projection.
+- qui does not treat torrents in the same directory that use different files as cross-seeds, so it removes their files.
+- qui keeps the files when another torrent that shares them stays in qBittorrent, or when a rule in `delete` (keep files) mode removes one of them in the same run. qui also keeps the files when the file comparison cannot complete, when a torrent on another instance shares them, or when a local instance is offline and qui cannot check it.
+- When one run removes every torrent in a shared-file group through one or more rules in this mode (including a Global rule), qui removes the files only if one torrent in the group covers every file shared by two or more torrents in that group. Among the torrents that cover all shared files, qui chooses the one with the most bytes in files selected for download. If two tie, the first one selected by the rules wins.
+- If no single torrent covers every shared file, qui skips the whole group. All its torrents and files stay, and the group counts as 0 bytes.
+- When a group qualifies, qui removes the other torrents without their files first, then removes the final torrent with its files only after every other torrent is removed. Preview and dry run show "With files" or "Files kept" for each torrent, and Recent Activity shows "Files kept due to cross-seeds" only when qui keeps the files.
+- If qBittorrent fails to remove a torrent, or a Transfer or a Share holds one, qui keeps the files so the torrent that stays keeps its data. qui also keeps the files when a torrent arrives in the same path or moves into it during the run, and while qBittorrent is moving any torrent on the instance. A later run removes that torrent with its files when it still matches the rule and no other torrent shares the files.
+- A file that only one torrent has (for example, an extra `.nfo` file on one cross-seed) stays on disk when that torrent is not the final torrent. Use [orphan scan](./orphan-scan.md) to find those files.
+- Only torrents whose files qui removes count toward the Free Space projection. A shared-file group counts 0 when another torrent stays or when no single torrent covers every shared file. When a rule removes the full group and a final torrent qualifies, Free Space ignores skipped files and counts that final torrent once, when the rule matches the last remaining torrent of the group. The group starts the Free Space cooldown only if the rule counted bytes and qBittorrent accepted the removal with files. The preview shows one rule alone, so when two rules remove a group together, each rule's preview counts 0 for that group while the live run removes the files.
 
 With **Include hardlinked copies**, a free-space rule counts the complete group that deletion selects through shared paths and hardlinks. Each physical file counts once. The preview uses the same estimate.
 
@@ -1385,11 +1400,37 @@ qui groups torrents by action value and sends them to qBittorrent in batches of 
 
 ## Global rules
 
-A Global workflow belongs to no instance. It runs on every active instance, including instances you add later, together with each instance's own workflows. One edit reaches every instance.
+Open **Global** at the top of the Workflows card. Each workflow shows which instances it covers. Select **Add Global workflow** to create one.
 
-The Workflows card has a **Global** row at the top, above the instance rows. It shows how many Global workflows are turned on. Click it to open the list, and click **Add Global workflow** to add one.
+Choose where the workflow runs under **Instances**. qui skips inactive instances and checks compatibility on each included instance.
 
-A Global workflow has one value for each path and setting on every instance. There are no per-instance overrides, and you cannot pick which instances it covers. Instances that are turned off in qui are skipped.
+| Selection | Where the workflow runs | When you add an instance |
+| --- | --- | --- |
+| **All instances** | Every instance. This is the default for new workflows and existing workflows without a selection. | It joins automatically. |
+| **Only selected** | Only the instances you select. An empty list covers none. | Select it to include it. |
+| **All except selected** | Every instance except those you select. | It joins automatically. |
+
+All included instances share the tracker pattern, schedule and actions. Use separate workflows if the actions or schedules differ.
+
+### Match different categories by instance
+
+Use **Instance** in a condition group to test where qui is evaluating a torrent. Choose **is** or **is not** and select one or more instances. You can also use **Instance** in a conditional score to give the same torrent different priorities on different instances.
+
+For example, set **Seedout** to **Only selected** and select A, B and C. Set **Run every** to **2 hours**. Require **Tags contains** `noHL` and an **OR** group with these three branches. Within each branch, combine **Instance** and **Category** with **AND**.
+
+| Instance | Category equals any of |
+| --- | --- |
+| A | `movies`, `movies4k` or `cross-seed-link` |
+| B | `films` or `films4k` |
+| C | `cinema` |
+
+Suggestions come from the instances that can match the group. In the B branch, qui suggests categories from B even when you preview A. Shared suggestions list their sources.
+
+Add the `Seedout` tag in **Full sync** mode and set a 28-day seeding time limit (40,320 minutes). Both actions use the same conditions.
+
+- A matching torrent gets the tag and the limit.
+- A torrent in `movies` on B fails the category test. Within the tracker pattern, Full sync removes `Seedout` if present. The torrent keeps its previous limit.
+- D is outside the selection. qui skips D before testing any torrents, so both tags and limits stay untouched.
 
 The menu of a Global workflow has **Run dry-run now**, **Run now**, **Duplicate**, **Edit as JSON**, **Copy as JSON**, and **Delete**. It has no **Copy to...** and no **Move to Global**.
 
@@ -1402,45 +1443,53 @@ An instance workflow beats a Global workflow for every action:
 - A delete by any workflow still wins over every other action, Global or not.
 - Global workflows keep their own order among themselves, and instance workflows keep theirs.
 
-A Global workflow runs on its own interval on each instance, and a run includes only the workflows that are due. When only the Global workflow is due in a run, its value applies until the instance workflow is due again.
+A Global workflow runs on its own interval on each included instance, and a run includes only the workflows that are due. When only the Global workflow is due in a run, its value applies until the instance workflow is due again.
 
 ### Limits and instance compatibility
 
 A Global workflow cannot use **Export to Instance** or **Transfer to Instance**, because both name one instance. The editor does not offer them, and qui refuses to save a Global workflow with either one turned on.
 
-A Global workflow still saves when a condition or action needs something an instance lacks: a newer qBittorrent, local filesystem access, a delete with hardlinked files included (`includeHardlinks`), or a free space source that reads a path or an allowance. The editor and a warning badge on the row ("Won't run on" and the instances) name those instances and why. On each of those instances, the run skips the workflow and writes a skip line with the reason in that instance's Recent Activity.
+When a Global workflow uses **Instance**, every path that can trigger **Delete** must also test a torrent field. This includes nested and negated groups. For example, `Instance is A AND Ratio > 2` qualifies, but `Instance is A OR Ratio > 2` lets every torrent on A through. Free space, system fields and score conditions cannot supply the required torrent check.
+
+A Global workflow can still save when an included instance lacks a required feature. Examples include a newer qBittorrent version, local filesystem access, hardlinked deletes (`includeHardlinks`) or a path or allowance free space source. The editor and the **Won't run on** badge list incompatible instances and explain why. qui skips the workflow there and records the reason in Recent Activity.
+
+Renaming an instance keeps its references. If you delete it, a new instance with the same name gets a different key.
+
+- A missing selection entry stays visible under its last name. Remove or replace it in **Instances**. Other included instances keep running the workflow.
+- A missing **Instance** condition blocks the whole workflow, even in a negated group or a conditional score. You can still edit or disable it. Remove or replace the missing reference before you run it again.
 
 ### Preview, dry run, and Run now
 
-- Preview and dry run in the editor run on one instance that you pick in the **On:** picker.
-- Turning a Global workflow on shows the usual confirmation with a preview on the instance in the **On:** picker.
-- **Run dry-run now** in the menu also asks for the instance.
-- **Run now** runs the workflow once on every active instance, also when it is turned off, and then lists each instance as **Ran**, **Busy** (a run was already going on that instance), **Failed** with the reason, or **Skipped**.
+- **Preview on** and **Run dry-run now** offer only included active instances. Changing the preview leaves the selection and conditions intact. If none are available, you can still edit the workflow.
+- When you enable a workflow, qui previews it on one included instance. A warning names included instances where no branch can match and Full sync can remove tags. An empty preview alone does not trigger this warning.
+- **Run now** runs the workflow once on each included active instance, even when the workflow is turned off. Results show **Ran**, **Busy**, **Failed**, **Skipped** or **Excluded**.
 
 ### Activity and notifications
 
 A Global workflow has no Recent Activity of its own. What it did shows in the Recent Activity of the instance where it acted, with `(Global)` after its name. Notifications from a Global workflow also name the instance where it acted, and add `(Global)` to the workflow name.
 
-Pending deletes of a Global delete workflow show on each instance under "Global workflows waiting to delete torrents here:". The unregistered wait is kept per instance, so the same torrent on two instances waits separately on each.
+Pending deletes appear on each instance. Excluding an instance clears only this workflow's pending deletes there. qui keeps the **Unregistered** wait for each torrent separately on each instance.
 
 ### Move an instance workflow to Global
 
-**Move to Global** in the menu of an instance workflow turns it into a Global workflow. It keeps its settings, starts turned off, and goes to the end of the Global list.
+**Move to Global** keeps the workflow's settings and puts it last in the Global list. It starts turned off with **Only selected** set to its source instance.
 
 - If Global already has a workflow with that name (case does not matter), the moved workflow gets `(imported)`, then `(imported 2)`, and so on.
 - Its pending deletes on its old instance are dropped, as when you turn a workflow off.
-- Workflows with the same name on other instances stay; after the move, qui lists them so you can delete the copies the Global workflow replaces.
+- Workflows with the same name on other instances stay. After the move, qui lists them so you can delete the copies that the Global workflow replaces.
 
-Turn the moved workflow on in the **Global** row when you are ready.
+Open the moved workflow in the **Global** row to include more instances. Turn it on when you are ready.
 
 ## Rules as JSON
 
 A rule can move as JSON. The workflow menu has two JSON entries, and **Import** and **Export** sit in the header of the Workflows card:
 
 - **Copy as JSON** copies the rule to the clipboard.
-- **Edit as JSON** opens the rule's JSON in an editor. Save updates the rule in place. The rule keeps its enabled state and its position in the list.
+- **Edit as JSON** updates the rule in place. It keeps its position and enabled state unless you add new instance references. In that case, confirm the matches and save the workflow turned off.
 
-The JSON carries the name, the tracker fields, the conditions, the sorting config, the free space source, the interval, dry-run, and notify. It does not carry the id, the instance id, the enabled state, or the sort order. The export omits `intervalSeconds` at the default 15 minutes, `dryRun` when off, and `notify` when on; when you remove one of these keys, the rule goes back to that default.
+The JSON carries the name, tracker fields, conditions, sorting config, free space source, interval, dry-run and notify. It omits the rule ID, instance ID, enabled state and sort order. Export omits `intervalSeconds` at the default 15 minutes, `dryRun` when off and `notify` when on. Removing one of these keys restores its default.
+
+For Global workflows, exports include restricted `instanceSelection` settings and any **Instance** conditions. References carry the instance key and name. To cover all instances explicitly, set `instanceSelection` to `{"mode":"all"}`.
 
 The editor highlights the JSON and underlines syntax errors as you type. Save runs the same checks as Import. When qui rejects the JSON, the editor stays open with your text.
 
@@ -1474,7 +1523,7 @@ You can pass workflows as files, pasted JSON, or both in one import:
 
 Each file or paste can be one workflow, a list of workflows, or a Rule file (an object with `quiWorkflows`). Anything else is one failed line. A list item that is not a workflow fails on its own line, and the other items still import.
 
-Plain workflows and lists go to one target that you pick under **Import into**: Global or an instance. **Import into** appears once you add a valid workflow. With one instance, it starts on that instance; otherwise you pick a target before you can import. When workflows target Global, the dialog also lists any active instances where they will not run.
+Plain workflows and lists go to one target that you pick under **Import into**, either Global or an instance. **Import into** appears once you add a valid workflow. With one instance, it starts on that instance. Otherwise you pick a target before you can import. When workflows target Global, the dialog also lists any included active instances where they will not run.
 
 A Rule file shows one row per part under **Where each part goes**:
 
@@ -1483,6 +1532,12 @@ A Rule file shows one row per part under **Where each part goes**:
 - The `global` part starts on Global.
 - You can send any part to any target, for example the part of your old "main" to your new "seedbox".
 - **Skip** is offered only for parts of a Rule file.
+
+Choose **Global** for workflows with an instance selection or an **Instance** condition, including conditions in scores. If you choose an individual instance, these workflows fail and other valid workflows can still import.
+
+For files and pasted JSON, **Match instances** shows the local destination for each referenced instance. qui suggests unique name matches without regard to case. Choose a destination for missing or ambiguous names, or select **Skip affected workflows**. If several references in a list point to one destination, qui keeps it once.
+
+Select **Confirm instance matches** even when you accept all suggestions. Changing a match clears the confirmation. Imported workflows start turned off. Older files without instance references need no confirmation and keep their original coverage.
 
 Before saving, Import changes each workflow as follows:
 
@@ -1511,7 +1566,7 @@ The file is a Rule file (one JSON object):
 - `instances` holds one part per ticked instance, with its `name` and its `workflows`.
 - Workflows keep their order within each part.
 
-Each workflow inside is the same JSON that **Copy as JSON** copies for one workflow. The file holds no workflow or instance IDs of its own. Instance and program IDs inside actions stay as they are; Import turns those actions off. **Copy as JSON** in the menu of one workflow still copies that one workflow as plain JSON.
+Each workflow inside is the same JSON that **Copy as JSON** copies for one workflow. The file holds no workflow or instance IDs of its own. For Global workflows, any restricted `instanceSelection` and any **Instance** conditions keep each referenced instance's key and name so Import can suggest local matches. Instance and program IDs inside actions stay as they are, and Import turns those actions off. Older files without `instanceSelection` or **Instance** conditions keep working unchanged. **Copy as JSON** in the menu of one workflow still copies that one workflow as plain JSON.
 
 ```json
 {

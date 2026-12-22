@@ -4,24 +4,23 @@
  */
 
 import { CrossSeedRouteForm, type RouteDraft } from "@/components/cross-seed/CrossSeedRouteForm"
-import { countRoutedTorrents, RouteProtectionConfirmDialog } from "@/components/cross-seed/RouteProtectionConfirm"
+import { LinkModeOptions } from "@/components/cross-seed/LinkModeOptions"
+import { countRoutedTorrents, RouteFailure, RouteProtectionConfirmDialog } from "@/components/cross-seed/RouteProtectionConfirm"
 import { isInstanceSettingsApplied, type InstanceHardlinkSettings } from "@/components/cross-seed/routeProtection"
 import { useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
+import { ListPlaceholder } from "@/components/kit/Placeholder"
+import { SectionError } from "@/components/kit/Section"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { FieldHelp } from "@/components/ui/field-help"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useCrossSeedRoutes } from "@/hooks/useCrossSeedRoutes"
 import { useInstances } from "@/hooks/useInstances"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import type { CrossSeedRouteStatus, Instance } from "@/types"
 import { ChevronDown } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
@@ -38,10 +37,12 @@ function baseDirKey(dir: string): string {
 
 export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }) {
   const { t } = useTranslation("crossseed")
-  const { instances, updateInstance } = useInstances()
+  const incognito = useIncognito()
+  const { instances, isBootSnapshot, error, refetch, updateInstance } = useInstances()
   const { data: routes = [] } = useCrossSeedRoutes()
   const [expandedInstances, setExpandedInstances] = useState<string[]>([])
   const [dirtyMap, setDirtyMap] = useState<Record<number, boolean>>({})
+  const [editedLinkBaseDirMap, setEditedLinkBaseDirMap] = useState<Record<number, boolean>>({})
   const [routeDrafts, setRouteDrafts] = useState<Record<number, RouteDraft | null>>({})
   const [savingId, setSavingId] = useState<number | null>(null)
   const [formMap, setFormMap] = useState<Record<number, InstanceHardlinkSettings>>({})
@@ -49,12 +50,13 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
   const [checking, setChecking] = useState(false)
   const [pendingSave, setPendingSave] = useState<{ instance: Instance; form: InstanceHardlinkSettings; crossSeedName: string; routedTorrents: number | null; expected: CrossSeedRouteStatus } | null>(null)
 
+  const readyInstances = isBootSnapshot ? undefined : instances
   const activeInstances = useMemo(
-    () => (instances ?? []).filter((inst) => inst.isActive),
-    [instances]
+    () => (readyInstances ?? []).filter((inst) => inst.isActive),
+    [readyInstances]
   )
 
-  if (isOpen === undefined && instances !== undefined) {
+  if (isOpen === undefined && readyInstances !== undefined) {
     setIsOpen(activeInstances.length <= 3)
   }
 
@@ -133,7 +135,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
           const crossSeedName = instances?.find(i => i.id === route.crossSeedInstanceId)?.name ?? ""
           setPendingSave({ instance, form, crossSeedName, routedTorrents: countRoutedTorrents(removed), expected: route })
         })
-        .catch((error: Error) => toast.error(t("routeConfirm.routeReadFailed", { source: instance.name }), { description: error.message }))
+        .catch((error: Error) => toast.error(t("routeConfirm.routeReadFailed", { source: instance.name }), { description: incognito.reason(error.message) }))
         .finally(() => setChecking(false))
       return
     }
@@ -143,6 +145,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
   const markSaved = (instance: Instance) => {
     toast.success(t("toast.settingsSaved"), { description: instance.name })
     setDirtyMap((prev) => ({ ...prev, [instance.id]: false }))
+    setEditedLinkBaseDirMap((prev) => ({ ...prev, [instance.id]: false }))
   }
 
   const saveInstance = (instance: Instance, form = getForm(instance), settled?: { resolve: () => void; reject: (error: unknown) => void }) => {
@@ -157,12 +160,32 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
       },
       onError: (error) => {
         toast.error(t("toast.failedToSaveSettings"), {
-          description: error instanceof Error ? error.message : t("toast.unknownError"),
+          description: error instanceof Error ? <RouteFailure error={error} /> : t("toast.unknownError"),
         })
         settled?.reject(error)
       },
       onSettled: () => setSavingId((current) => current === instance.id ? null : current),
     })
+  }
+
+  if (isBootSnapshot) {
+    return (
+      <Collapsible key={error ? "loading-error" : "loading"} defaultOpen={Boolean(error)} className="rounded-lg border border-border/70 bg-muted/40">
+        <CollapsibleTrigger className="flex w-full items-center justify-between p-4 font-medium [&[data-state=open]>svg]:rotate-180">
+          <span>{t("rules.hardlinkReflink")}</span>
+          <ChevronDown className="h-4 w-4 transition-transform duration-200" />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="border-t border-border/70 p-4 pt-4">
+            {error ? (
+              <SectionError queries={[{ isLoading: false, isLoadingError: true, error, refetch }]} />
+            ) : (
+              <ListPlaceholder />
+            )}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    )
   }
 
   if (!activeInstances.length) {
@@ -301,63 +324,14 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
                       </div>
 
                       {(form.useHardlinks || form.useReflinks) && (
-                        <>
-                          <Separator />
-
-                          <div className="space-y-4">
-                            <div className="space-y-2">
-                              <div className="flex items-center gap-1.5">
-                                <Label>{t("rules.baseDirectories")}</Label>
-                                <FieldHelp>{t("rules.baseDirectoriesDescription")}</FieldHelp>
-                              </div>
-                              <Input
-                                placeholder={t("rules.baseDirectoriesPlaceholder")}
-                                value={form.hardlinkBaseDir}
-                                onChange={(e) => handleFormChange(instance.id, "hardlinkBaseDir", e.target.value, form)}
-                                disabled={checking}
-                              />
-                            </div>
-
-                            <div className="space-y-2">
-                              <Label>{t("rules.directoryOrganization")}</Label>
-                              <Select
-                                value={form.hardlinkDirPreset}
-                                onValueChange={(value: "flat" | "by-tracker" | "by-instance") =>
-                                  handleFormChange(instance.id, "hardlinkDirPreset", value, form)
-                                }
-                                disabled={checking}
-                              >
-                                <SelectTrigger>
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="flat">{t("rules.flat")}</SelectItem>
-                                  <SelectItem value="by-tracker">{t("rules.byTracker")}</SelectItem>
-                                  <SelectItem value="by-instance">{t("rules.byInstance")}</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-
-                            <div className="flex items-center gap-3">
-                              <Checkbox
-                                id={`fallback-${instance.id}`}
-                                checked={form.fallbackToRegularMode}
-                                onCheckedChange={(checked) =>
-                                  handleFormChange(instance.id, "fallbackToRegularMode", checked === true, form)
-                                }
-                                disabled={checking}
-                              />
-                              <div className="flex items-center gap-1.5">
-                                <Label htmlFor={`fallback-${instance.id}`} className="cursor-pointer">
-                                  {t("rules.fallbackToRegular")}
-                                </Label>
-                                <FieldHelp>
-                                  {t("rules.fallbackDescription", { mode: form.useReflinks ? t("rules.reflink") : t("rules.hardlink") })}
-                                </FieldHelp>
-                              </div>
-                            </div>
-                          </div>
-                        </>
+                        <LinkModeOptions
+                          instanceId={instance.id}
+                          form={form}
+                          linkBaseDirEdited={editedLinkBaseDirMap[instance.id] ?? false}
+                          disabled={saving || checking}
+                          onLinkBaseDirEdit={() => setEditedLinkBaseDirMap((prev) => ({ ...prev, [instance.id]: true }))}
+                          onChange={(field, value) => handleFormChange(instance.id, field, value, form)}
+                        />
                       )}
 
                       {isDirty && (

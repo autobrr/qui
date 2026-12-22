@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { JUMP_LIFT, type RabbitRun } from "./rabbit-run"
+import { JUMP_LIFT, LANDING_PHASE, type RabbitRun } from "./rabbit-run"
 
 export interface RabbitPose {
   turn: number
@@ -11,42 +11,71 @@ export interface RabbitPose {
   air: number
   front: number
   hind: number
+  ear: number
+  tail: number
 }
 
-type StrideKeys = readonly (readonly [phase: number, value: number])[]
+const STANDING = { turn: 0, stretch: 1, air: 0, front: 0, hind: 0, ear: 0, tail: 0 }
+const KNOCKED_BACK = { ...STANDING, turn: -25, front: 1, ear: 1 }
 
-export const STRIDE_LENGTH = 22
-
-const STANDING = { turn: 0, stretch: 1, air: 0, front: 0, hind: 0 }
-const KNOCKED_BACK = { turn: -25, stretch: 1, air: 0, front: 1, hind: 0 }
 const STRIDE = {
-  hind: [[0, 0], [0.22, 0.75], [0.45, 0.45], [0.64, -0.45], [0.82, -0.3], [0.93, 0]],
-  front: [[0, 0.12], [0.12, 0], [0.42, 1], [0.56, 0.74], [0.82, 0.5], [0.93, 0.25]],
-  turn: [[0, 0], [0.22, -8], [0.42, 0], [0.6, 11], [0.82, 7]],
-  air: [[0, 0], [0.22, 0], [0.38, 9], [0.57, 0]],
-} satisfies Record<string, StrideKeys>
+  hind: [0, .24, .58, .86, 1, .9, .49, -.08, -.4, -.48, -.35, -.15],
+  front: [.12, 0, .02, .25, .65, .96, 1, .82, .67, .54, .38, .22],
+  turn: [0, -4, -9, -10, -6, -1, 5, 11, 12, 9, 6, 3],
+  stretch: [.95, .96, 1, 1.06, 1.1, 1.12, 1.09, 1.05, 1.02, .99, .95, .93],
+  ear: [.77, .44, .1, -.14, -.25, -.17, 0, .37, .82, 1, .86, .8],
+  tail: [-.64, -.75, -.4, 0, .42, .84, 1, .91, .49, -.15, -.5, -.57],
+} satisfies Record<Exclude<keyof RabbitPose, "air">, number[]>
 
-function strideValue(keys: StrideKeys, phase: number): number {
-  const next = keys.findIndex(([at]) => at > phase)
-  const [fromAt, from] = keys[(next === -1 ? keys.length : next) - 1]
-  const [toAt, to] = next === -1 ? [1, keys[0][1]] : keys[next]
-  const eased = (1 - Math.cos((Math.PI * (phase - fromAt)) / (toAt - fromAt))) / 2
-  return from + (to - from) * eased
+function strideValue(keys: number[], phase: number): number {
+  const frame = phase * keys.length
+  const index = Math.floor(frame)
+  const t = frame - index
+  const a = keys[(index + keys.length - 1) % keys.length]
+  const b = keys[index]
+  const c = keys[(index + 1) % keys.length]
+  const d = keys[(index + 2) % keys.length]
+  const start = (c - a) / 2
+  const end = (d - b) / 2
+  return b + (c - b) * t * t * (3 - 2 * t) + t * (1 - t) * (start * (1 - t) - end * t)
+}
+
+function stridePose(phase: number): RabbitPose {
+  const takeoff = 0.23
+  const flight = Math.max(0, Math.min(1, (phase - takeoff) / (LANDING_PHASE - takeoff)))
+  return {
+    turn: strideValue(STRIDE.turn, phase),
+    stretch: strideValue(STRIDE.stretch, phase),
+    air: 14 * 4 * flight * (1 - flight),
+    front: strideValue(STRIDE.front, phase),
+    hind: strideValue(STRIDE.hind, phase),
+    ear: strideValue(STRIDE.ear, phase),
+    tail: strideValue(STRIDE.tail, phase),
+  }
 }
 
 export function poseOf(game: RabbitRun): RabbitPose {
   if (game.phase === "ready") return STANDING
   if (game.phase === "over") return KNOCKED_BACK
-  if (game.height > 0) {
-    const rise = Math.max(-1, Math.min(1, game.lift / JUMP_LIFT))
-    return { turn: -rise * 20, stretch: 1.06, air: 0, front: rise > 0 ? rise * 0.3 : -rise, hind: Math.max(0, rise) }
+  if (game.height === 0) return stridePose(game.stride)
+
+  const rise = Math.max(-1, Math.min(1, game.lift / JUMP_LIFT))
+  const peak = 1 - rise * rise
+  const jump = {
+    turn: -rise * 14,
+    stretch: 1.04 + .08 * peak,
+    air: 0,
+    front: .75 * peak + .8 * Math.max(0, -rise) ** 2,
+    hind: Math.max(0, rise) ** .65,
+    ear: .2 - .33 * rise - .39 * peak,
+    tail: .8 * peak - .73 * rise,
   }
-  const phase = (game.distance / STRIDE_LENGTH) % 1
-  return {
-    turn: strideValue(STRIDE.turn, phase),
-    stretch: 1,
-    air: strideValue(STRIDE.air, phase),
-    front: strideValue(STRIDE.front, phase),
-    hind: strideValue(STRIDE.hind, phase),
+  if (rise <= .8) return jump
+
+  const launch = stridePose(game.stride)
+  const weight = (rise - .8) * 5
+  for (const key of ["turn", "stretch", "air", "front", "hind", "ear", "tail"] as const) {
+    jump[key] += (launch[key] - jump[key]) * weight
   }
+  return jump
 }

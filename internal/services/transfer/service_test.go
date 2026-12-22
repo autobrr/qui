@@ -79,6 +79,8 @@ type disk struct {
 	failRemove      func(name string) bool
 	failOpenRoots   int
 	lostAt          func(op, name string) bool
+	noIdentity      string
+	sameFilesystem  func(p1, p2 string) bool
 
 	mu                   sync.Mutex
 	writes               []diskWrite
@@ -114,6 +116,9 @@ func (d *disk) Statfs(ctx context.Context, path string) (*fsops.StatfsResult, er
 func (d *disk) SameFilesystem(ctx context.Context, p1, p2 string) (bool, error) {
 	if d.otherFilesystem {
 		return false, nil
+	}
+	if d.sameFilesystem != nil {
+		return d.sameFilesystem(p1, p2), nil
 	}
 	return d.Backend.SameFilesystem(ctx, p1, p2)
 }
@@ -163,6 +168,13 @@ func (f *sftpFiles) Lstat(ctx context.Context, p string) (*fsops.LstatInfo, erro
 		return nil, &fs.PathError{Op: "lstat", Path: p, Err: fsops.ErrConnectionLost}
 	}
 	return f.Backend.Lstat(ctx, p)
+}
+
+func (f *sftpFiles) ReadDir(ctx context.Context, dir string) ([]fsops.DirEntry, error) {
+	if f.d.lostAt != nil && f.d.lostAt("readdir", dir) {
+		return nil, &fs.PathError{Op: "readdir", Path: dir, Err: fsops.ErrConnectionLost}
+	}
+	return f.Backend.ReadDir(ctx, dir)
 }
 
 func (f *sftpFiles) Statfs(ctx context.Context, p string) (*fsops.StatfsResult, error) {
@@ -1370,7 +1382,7 @@ func TestTransferKeepsSourceFiles(t *testing.T) {
 		require.False(t, r.src.Has(s.hash))
 		require.True(t, r.src.Has(episode))
 		require.Equal(t, contents(s, showName), tree(t, r.srcDir))
-		require.Contains(t, logOf(record), "kept its files, because another torrent reads them: 70 B stay in use.")
+		require.Contains(t, logOf(record), "kept its files, because qui cannot check the folder of a torrent that reads them: 70 B stay in use.")
 	})
 	for _, tc := range []struct {
 		name   string
@@ -1399,7 +1411,7 @@ func TestTransferKeepsSourceFiles(t *testing.T) {
 			require.False(t, r.src.Has(s.hash))
 			require.True(t, r.src.Has(episode))
 			require.Equal(t, contents(s, showName), tree(t, r.srcDir))
-			require.Contains(t, logOf(record), "kept its files, because another torrent reads them: 70 B stay in use.")
+			require.Contains(t, logOf(record), "kept its files, because qui cannot check the folder of a torrent that reads them: 70 B stay in use.")
 		})
 	}
 	t.Run("the torrents of the source cannot be read before the removal, so the retry checks again", func(t *testing.T) {

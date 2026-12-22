@@ -506,7 +506,6 @@
         "willNotRunOnMore": "Läuft nicht auf {{instances}} +{{more}}",
         "willNotRunReason": "{{instance}}: {{reason}}",
         "runOn": "Auf:",
-        "enableEverywhere": "Mit der Bestätigung wird diese Regel auf jeder Instanz eingeschaltet.",
         "dryRunTitle": "Testlauf für \"{{name}}\"?",
         "dryRunDescription": "qui führt den Workflow einmal auf der gewählten Instanz aus und hält nur fest, was er tun würde. Kein Torrent wird geändert.",
         "dryRunConfirm": "Testlauf",
@@ -517,6 +516,7 @@
         "runSummary": "Auf {{ran}} von {{total}} Instanzen gelaufen.",
         "close": "Schließen",
         "runStatus": {
+          "excluded": "Ausgeschlossen",
           "ran": "Gelaufen",
           "busy": "Beschäftigt",
           "failed": "Fehlgeschlagen",
@@ -534,10 +534,10 @@
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "„{{name}}“ nach Global verschieben?",
-          "description": "Er verlässt {{instance}} und läuft auf jeder Instanz. Er startet ausgeschaltet.",
           "confirm": "Nach Global verschieben",
           "failed": "Der Workflow konnte nicht verschoben werden.",
           "doneTitle": "„{{name}}“ ist jetzt ein globaler Workflow",
+          "sourceOnly": "Der Workflow wird deaktiviert nach Global verschoben. Nur {{instance}} ist ausgewählt.",
           "turnedOff": "Er ist ausgeschaltet. Schalte ihn in der Zeile Global ein, wenn du so weit bist.",
           "sameName": "Workflows mit demselben Namen auf anderen Instanzen:",
           "sameNameLine": "{{name}} auf {{instance}}"
@@ -624,6 +624,8 @@
         "exportFailed_other": "{{count}} Torrents konnten nicht exportiert werden",
         "transferredDryRun_one": "{{count}} Torrent würde übertragen",
         "transferredDryRun_other": "{{count}} Torrents würden übertragen",
+        "transferLinkedFiles_one": "{{count}} Datei liegt schon auf {{target}}. qui würde sie verlinken oder kopieren, wenn der Link fehlschlägt.",
+        "transferLinkedFiles_other": "{{count}} Dateien liegen schon auf {{target}}. qui würde sie verlinken oder eine Datei kopieren, deren Link fehlschlägt.",
         "deleteWaiting_one": "{{count}} Torrent würde auf die Löschung warten",
         "deleteWaiting_other": "{{count}} Torrents würden auf die Löschung warten",
         "torrents_one": "{{count}} Torrent",
@@ -648,6 +650,19 @@
           "missingName": "Feld 'name' fehlt oder ist ungültig",
           "missingConditions": "Feld 'conditions' fehlt oder ist ungültig"
         }
+      },
+      "instanceImport": {
+        "title": "Instanzen zuordnen",
+        "map": "Ziel für {{name}}",
+        "choose": "Instanz wählen",
+        "skip": "Betroffene Workflows überspringen",
+        "confirm": "Zuordnung bestätigen",
+        "globalOnly": "Wähle Global für Workflows mit Instanzauswahl oder Instanzbedingungen.",
+        "mappingFailed": "Die Instanzzuordnung konnte nicht auf diesen Workflow angewendet werden.",
+        "invalidReference": "Ungültiger Instanzverweis",
+        "skipped": "Aufgrund der Instanzauswahl übersprungen",
+        "unmapped": "Instanzzuordnung nicht bestätigt",
+        "edit": "Beim Speichern neuer Zuordnungen wird dieser Workflow deaktiviert."
       },
       "workflowImport": {
         "title": "Workflows importieren",
@@ -774,7 +789,8 @@
       "deleteMenu": "Löschen…",
       "deletedToday": "Heute gelöscht: {{count}}",
       "allInstancesOffDescription": "Alle Instanzen sind ausgeschaltet. Schalte eine in den Einstellungen ein, damit ihre Workflows laufen.",
-      "openInstanceSettings": "Instanz-Einstellungen öffnen"
+      "openInstanceSettings": "Instanz-Einstellungen öffnen",
+      "scheduledDelete": "Geplantes Löschen"
     },
     "runWorkflowNow": {
       "action": "Jetzt ausführen…",
@@ -830,6 +846,7 @@
       "loadMore": "Mehr laden",
       "exportCSV": "CSV exportieren",
       "saveWithoutPreview": "Ohne Vorschau speichern",
+      "enableWithoutPreview": "Ohne Vorschau aktivieren",
       "previewFailed": "Vorschau fehlgeschlagen: {{error}}",
       "skipPreviewHint": "Die Regel wirkt beim nächsten Lauf trotzdem auf jeden passenden Torrent. Du kannst speichern, ohne auf die Vorschau zu warten.",
       "deletes": "Löschen",
@@ -1719,13 +1736,31 @@
       "trackersLoading": "Tracker werden geladen… du kannst eine Domain eingeben",
       "removeItem": "„{{name}}“ entfernen",
       "opensInNewTab": "(öffnet in einem neuen Tab)",
+      "instanceCondition": {
+        "field": "Instanz",
+        "required": "Mindestens eine Instanz wählen",
+        "suggestions": "Vorschläge anzeigen",
+        "missing": "Fehlende Instanz in Bedingungen oder Bewertung — {{names}}",
+        "delete": "Jeder Zweig zum Löschen muss ein Torrent-Feld prüfen.",
+        "tagRemoval": "Auf {{names}} trifft kein Zweig zu, daher kann der volle Sync dort die Tags dieses Workflows entfernen."
+      },
       "global": {
         "addTitle": "Globalen Workflow hinzufügen",
         "editTitle": "Globalen Workflow bearbeiten",
-        "pickerHint": "Der Workflow selbst läuft auf jeder aktiven Instanz, auf der er kann.",
+        "instances": "Instanzen",
+        "all": "Alle Instanzen",
+        "only": "Nur ausgewählte",
+        "except": "Alle außer ausgewählten",
+        "onlyNames": "Nur {{names}}",
+        "exceptNames": "Alle außer {{names}}",
+        "none": "Nur ausgewählte (keine)",
+        "exceptNone": "Alle außer ausgewählten (keine)",
+        "missing": "{{name}} (fehlt)",
+        "preview": "Vorschau auf",
+        "previewHint": "Instanz für Vorschau und Testlauf",
+        "noTarget": "Wähle für die Vorschau oder zum Aktivieren des Workflows eine aktive Instanz aus.",
         "willNotRunTitle": "Wo dieser Workflow nicht läuft",
-        "willNotRunLine": "{{instance}}: „{{field}}“ braucht {{requires}}.",
-        "previewOn": "Instanz für Vorschau, Testlauf und Vorschläge:"
+        "willNotRunLine": "{{instance}}: „{{field}}“ braucht {{requires}}."
       }
     },
     "sections": {

@@ -23,7 +23,8 @@ import type { FailureReason, SavePath, TorrentCategory, TorrentHash, TorrentName
 
 export interface RuleCondition {
   clientId?: string
-  field?: ConditionField
+  field?: ConditionField | "INSTANCE"
+  instances?: InstanceReference[]
   operator: ConditionOperator
   groupId?: string
   value?: string
@@ -214,7 +215,26 @@ export type SortingConfig =
     scoreRules: ScoreRule[]
   }
 
+export interface GlobalInstance {
+  instanceId: number
+  key: string
+  name: string
+  isActive: boolean
+}
+
+export interface InstanceReference {
+  key: string
+  name?: string
+  missing?: boolean
+}
+
+export interface InstanceSelection {
+  mode: "all" | "only" | "except"
+  instances: InstanceReference[]
+}
+
 export interface AutomationRule {
+  instanceSelection?: InstanceSelection
   id: number
   name: string
   trackerPattern: string
@@ -235,6 +255,7 @@ export interface Automation extends AutomationRule {
 }
 
 export interface GlobalRuleSkip extends AutomationRuleSkip {
+  excluded?: boolean
   instanceId: number
   instanceName: string
 }
@@ -244,6 +265,7 @@ export interface GlobalAutomation extends AutomationRule {
 }
 
 export interface GlobalCheckResult {
+  tagRemovalRiskOn?: { instanceId: number; instanceName: string }[]
   willNotRunOn: GlobalRuleSkip[]
 }
 
@@ -261,7 +283,7 @@ export interface MoveToGlobalResult {
 export interface GlobalRunLine {
   instanceId: number
   instanceName: string
-  status: "ran" | "busy" | "failed"
+  status: "ran" | "busy" | "failed" | "excluded"
   reason?: string
   activities?: AutomationActivity[]
 }
@@ -271,6 +293,7 @@ export interface GlobalRunResult {
 }
 
 export interface AutomationInput {
+  instanceSelection?: InstanceSelection
   name: string
   trackerPattern?: string
   conditions: ActionConditions
@@ -318,6 +341,8 @@ export interface AutomationActivity {
     deleteMode?: "delete" | "deleteWithFiles" | "deleteWithFilesPreserveCrossSeeds" | "deleteWithFilesIncludeCrossSeeds"
     limitKiB?: number
     count?: number
+    targetInstanceId?: number
+    linked?: number
     type?: string
     field?: string
     requires?: string
@@ -381,6 +406,7 @@ export interface AutomationPreviewTorrent {
   isUnregistered?: boolean
   isCrossSeed?: boolean
   isHardlinkCopy?: boolean
+  filesKept?: boolean
   hardlinkScope?: string
   hardlinkCrossScope?: string
   numSeeds: number

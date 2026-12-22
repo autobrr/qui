@@ -5,6 +5,7 @@ package api
 
 import (
 	"cmp"
+	"compress/flate"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/CAFxX/httpcompression"
+	httpgzip "github.com/CAFxX/httpcompression/contrib/klauspost/gzip"
 	httpzstd "github.com/CAFxX/httpcompression/contrib/klauspost/zstd"
 	"github.com/alexedwards/scs/v2"
 	"github.com/go-chi/chi/v5"
@@ -24,6 +26,7 @@ import (
 
 	"github.com/autobrr/qui/internal/api/handlers"
 	"github.com/autobrr/qui/internal/api/middleware"
+	"github.com/autobrr/qui/internal/api/shape"
 	"github.com/autobrr/qui/internal/api/sse"
 	"github.com/autobrr/qui/internal/auth"
 	"github.com/autobrr/qui/internal/backups"
@@ -52,6 +55,7 @@ import (
 	"github.com/autobrr/qui/internal/services/peerclienticons"
 	"github.com/autobrr/qui/internal/services/problemreport"
 	"github.com/autobrr/qui/internal/services/reannounce"
+	"github.com/autobrr/qui/internal/services/scheduleddelete"
 	"github.com/autobrr/qui/internal/services/share"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 	"github.com/autobrr/qui/internal/services/trackericons"
@@ -101,6 +105,7 @@ type Server struct {
 	automationStore                  *models.AutomationStore
 	automationActivityStore          *models.AutomationActivityStore
 	automationService                *automations.Service
+	scheduledDeletes                 *scheduleddelete.Module
 	trackerCustomizationStore        *models.TrackerCustomizationStore
 	dashboardSettingsStore           *models.DashboardSettingsStore
 	updateSettingsStore              *models.UpdateSettingsStore
@@ -167,6 +172,7 @@ type Dependencies struct {
 	AutomationStore                  *models.AutomationStore
 	AutomationActivityStore          *models.AutomationActivityStore
 	AutomationService                *automations.Service
+	ScheduledDeletes                 *scheduleddelete.Module
 	TrackerCustomizationStore        *models.TrackerCustomizationStore
 	DashboardSettingsStore           *models.DashboardSettingsStore
 	UpdateSettingsStore              *models.UpdateSettingsStore
@@ -253,6 +259,7 @@ func NewServer(deps *Dependencies) *Server {
 		automationStore:                  deps.AutomationStore,
 		automationActivityStore:          deps.AutomationActivityStore,
 		automationService:                deps.AutomationService,
+		scheduledDeletes:                 deps.ScheduledDeletes,
 		trackerCustomizationStore:        deps.TrackerCustomizationStore,
 		dashboardSettingsStore:           deps.DashboardSettingsStore,
 		updateSettingsStore:              deps.UpdateSettingsStore,
@@ -307,6 +314,7 @@ func (s *Server) searchStreamRoute(r chi.Router, jackettHandler *handlers.Jacket
 func (s *Server) newTorrentsHandler() *handlers.TorrentsHandler {
 	torrentsHandler := handlers.NewTorrentsHandler(s.syncManager, s.jackettService, s.instanceStore, s.crossSeedService)
 	torrentsHandler.SetInstallPaths(s.config)
+	torrentsHandler.SetScheduledDeletes(s.scheduledDeletes)
 	return torrentsHandler
 }
 
@@ -408,15 +416,44 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	return s.server.Shutdown(ctx)
 }
 
+var incompressibleContentTypes = []string{
+	"application/zip",
+	"application/gzip",
+	"application/x-gzip",
+	"application/zstd",
+	"application/x-brotli",
+	"application/x-xz",
+	"application/x-bzip2",
+	"application/octet-stream",
+	"image/png",
+	"image/jpeg",
+	"image/gif",
+	"image/webp",
+	"image/avif",
+	"font/woff",
+	"font/woff2",
+}
+
 func newCompressionMiddleware() (func(http.Handler) http.Handler, error) {
-	zstdCompressor, err := httpzstd.New(zstd.WithWindowSize(1<<20), zstd.WithLowerEncoderMem(true))
+	zstdCompressor, err := httpzstd.New(
+		zstd.WithWindowSize(1<<20),
+		zstd.WithLowerEncoderMem(true),
+		zstd.WithEncoderConcurrency(1),
+	)
 	if err != nil {
 		return nil, err
 	}
-	return httpcompression.DefaultAdapter(
+	gzipCompressor, err := httpgzip.New(httpgzip.Options{Level: 2})
+	if err != nil {
+		return nil, err
+	}
+	return httpcompression.Adapter(
 		httpcompression.MinSize(1024),
-		httpcompression.GzipCompressionLevel(2),
-		httpcompression.ZstandardCompressor(zstdCompressor),
+		httpcompression.Compressor(httpzstd.Encoding, -50, zstdCompressor),
+		httpcompression.Compressor(httpgzip.Encoding, -75, gzipCompressor),
+		httpcompression.BrotliCompressionLevel(2),
+		httpcompression.DeflateCompressionLevel(flate.DefaultCompression),
+		httpcompression.ContentTypes(incompressibleContentTypes, true),
 		httpcompression.Prefer(httpcompression.PreferServer),
 	)
 }
@@ -658,14 +695,14 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			})
 
 			r.Route("/tracker-customizations", func(r chi.Router) {
-				r.With(settings.Read).Get("/", trackerCustomizationHandler.List)
-				r.With(settings.Write).Post("/", trackerCustomizationHandler.Create)
-				r.With(settings.Write).Put("/{id}", trackerCustomizationHandler.Update)
-				r.With(settings.Write).Delete("/{id}", trackerCustomizationHandler.Delete)
+				r.With(settings.Read).Method(http.MethodGet, "/", shape.Undescribed(trackerCustomizationHandler.List))
+				r.With(settings.Write).Method(http.MethodPost, "/", shape.Undescribed(trackerCustomizationHandler.Create))
+				r.With(settings.Write).Method(http.MethodPut, "/{id}", shape.Undescribed(trackerCustomizationHandler.Update))
+				r.With(settings.Write).Method(http.MethodDelete, "/{id}", shape.Undescribed(trackerCustomizationHandler.Delete))
 			})
 
-			r.With(settings.Read).Get("/dashboard-settings", dashboardSettingsHandler.Get)
-			r.With(settings.Write).Put("/dashboard-settings", dashboardSettingsHandler.Update)
+			r.With(settings.Read).Method(http.MethodGet, "/dashboard-settings", shape.Undescribed(dashboardSettingsHandler.Get))
+			r.With(settings.Write).Method(http.MethodPut, "/dashboard-settings", shape.Undescribed(dashboardSettingsHandler.Update))
 
 			r.Route("/filter-views", func(r chi.Router) {
 				r.With(settings.Read).Get("/", filterViewHandler.List)
@@ -698,6 +735,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.Route("/automations/global", func(r chi.Router) {
 				r.Use(allInstances)
 				r.With(automations.Read).Get("/", automationsHandler.ListGlobal)
+				r.With(automations.Read).Get("/instances", automationsHandler.GlobalInstances)
 				r.With(automations.Write).Post("/", automationsHandler.CreateGlobal)
 				r.With(automations.Write).Put("/order", automationsHandler.ReorderGlobal)
 				r.With(automations.Run).Post("/dry-run", automationsHandler.DryRunGlobal)
@@ -800,19 +838,19 @@ func (s *Server) Handler() (*chi.Mux, error) {
 					r.Route("/automations", func(r chi.Router) {
 						r.With(automations.Read).Get("/", automationsHandler.List)
 						r.With(automations.Write).Post("/", automationsHandler.Create)
-						r.With(automations.Write).Put("/order", automationsHandler.Reorder)
-						r.With(automations.Run).Post("/apply", automationsHandler.ApplyNow)
+						r.With(automations.Write).Method(http.MethodPut, "/order", shape.Undescribed(automationsHandler.Reorder))
+						r.With(automations.Run).Method(http.MethodPost, "/apply", shape.Undescribed(automationsHandler.ApplyNow))
 						r.With(automations.Run).Post("/dry-run", automationsHandler.DryRunNow)
 						r.With(automations.Read).Post("/preview", automationsHandler.PreviewDeleteRule)
-						r.With(automations.Read).Post("/validate-regex", automationsHandler.ValidateRegex)
+						r.With(automations.Read).Method(http.MethodPost, "/validate-regex", shape.Undescribed(automationsHandler.ValidateRegex))
 						r.With(automations.Read).Get("/activity", automationsHandler.ListActivity)
 						r.With(automations.Read).Get("/pending-deletes", automationsHandler.ListPendingDeletes)
-						r.With(automations.Read).Get("/activity/{activityId}", automationsHandler.GetActivityRun)
-						r.With(automations.Write).Delete("/activity", automationsHandler.DeleteActivity)
+						r.With(automations.Read).Method(http.MethodGet, "/activity/{activityId}", shape.Undescribed(automationsHandler.GetActivityRun))
+						r.With(automations.Write).Method(http.MethodDelete, "/activity", shape.Undescribed(automationsHandler.DeleteActivity))
 
 						r.Route("/{ruleID}", func(r chi.Router) {
 							r.With(automations.Write).Put("/", automationsHandler.Update)
-							r.With(automations.Write).Delete("/", automationsHandler.Delete)
+							r.With(automations.Write).Method(http.MethodDelete, "/", shape.Undescribed(automationsHandler.Delete))
 							r.With(automations.Run).Post("/apply", automationsHandler.ApplyRuleNow)
 						})
 					})
@@ -834,29 +872,29 @@ func (s *Server) Handler() (*chi.Mux, error) {
 					r.With(instances.Read).Get("/getDirectoryContent", torrentsHandler.GetDirectoryContent)
 
 					r.Route("/backups", func(r chi.Router) {
-						r.With(backups.Read).Get("/settings", backupsHandler.GetSettings)
-						r.With(backups.Write).Put("/settings", backupsHandler.UpdateSettings)
+						r.With(backups.Read).Method(http.MethodGet, "/settings", shape.Undescribed(backupsHandler.GetSettings))
+						r.With(backups.Write).Method(http.MethodPut, "/settings", shape.Undescribed(backupsHandler.UpdateSettings))
 						r.With(backups.Write).Post("/import", backupsHandler.ImportManifest)
-						r.With(backups.Run).Post("/run", backupsHandler.TriggerBackup)
-						r.With(backups.Read).Get("/runs", backupsHandler.ListRuns)
-						r.With(backups.Write).Delete("/runs", backupsHandler.DeleteAllRuns)
-						r.With(backups.Read).Get("/runs/{runID}/manifest", backupsHandler.GetManifest)
+						r.With(backups.Run).Method(http.MethodPost, "/run", shape.Undescribed(backupsHandler.TriggerBackup))
+						r.With(backups.Read).Method(http.MethodGet, "/runs", shape.Undescribed(backupsHandler.ListRuns))
+						r.With(backups.Write).Method(http.MethodDelete, "/runs", shape.Undescribed(backupsHandler.DeleteAllRuns))
+						r.With(backups.Read).Method(http.MethodGet, "/runs/{runID}/manifest", shape.Undescribed(backupsHandler.GetManifest))
 						r.With(backups.Write).Get("/runs/{runID}/download", backupsHandler.DownloadRun)
 						r.With(backups.Read).Post("/runs/{runID}/restore/preview", backupsHandler.PreviewRestore)
 						r.With(backups.Write).Post("/runs/{runID}/restore", backupsHandler.ExecuteRestore)
 						r.With(backups.Write).Get("/runs/{runID}/items/{torrentHash}/download", backupsHandler.DownloadTorrentBlob)
-						r.With(backups.Write).Delete("/runs/{runID}", backupsHandler.DeleteRun)
+						r.With(backups.Write).Method(http.MethodDelete, "/runs/{runID}", shape.Undescribed(backupsHandler.DeleteRun))
 					})
 
 					r.Route("/orphan-scan", func(r chi.Router) {
-						r.With(orphanScan.Read).Get("/settings", orphanScanHandler.GetSettings)
-						r.With(orphanScan.Write).Put("/settings", orphanScanHandler.UpdateSettings)
-						r.With(orphanScan.Run).Post("/scan", orphanScanHandler.TriggerScan)
-						r.With(orphanScan.Read).Get("/runs", orphanScanHandler.ListRuns)
+						r.With(orphanScan.Read).Method(http.MethodGet, "/settings", handlers.Stated(orphanScanHandler.GetSettings))
+						r.With(orphanScan.Write).Method(http.MethodPut, "/settings", handlers.Stated(orphanScanHandler.UpdateSettings))
+						r.With(orphanScan.Run).Method(http.MethodPost, "/scan", handlers.Stated(orphanScanHandler.TriggerScan))
+						r.With(orphanScan.Read).Method(http.MethodGet, "/runs", handlers.Stated(orphanScanHandler.ListRuns))
 						r.Route("/runs/{runID}", func(r chi.Router) {
-							r.With(orphanScan.Read).Get("/", orphanScanHandler.GetRun)
-							r.With(orphanScan.Write).Post("/confirm", orphanScanHandler.ConfirmDeletion)
-							r.With(orphanScan.Run).Delete("/", orphanScanHandler.CancelRun)
+							r.With(orphanScan.Read).Method(http.MethodGet, "/", handlers.Stated(orphanScanHandler.GetRun))
+							r.With(orphanScan.Write).Method(http.MethodPost, "/confirm", handlers.Stated(orphanScanHandler.ConfirmDeletion))
+							r.With(orphanScan.Run).Method(http.MethodDelete, "/", handlers.Stated(orphanScanHandler.CancelRun))
 						})
 					})
 				})

@@ -614,6 +614,26 @@ func TestTransferRollbackStartsOnlyWhatQuiStopped(t *testing.T) {
 }
 
 func TestTransferCancel(t *testing.T) {
+	t.Run("the database cannot save the last step", func(t *testing.T) {
+		r := newRig(t)
+		r.restartOn(crashAt{Querier: r.db, fail: string(transfer.StateCancelled)})
+		s := newShow(t, showName)
+		r.seed(s)
+
+		id := r.startOnWrite(s, func(id int64) { require.NoError(t, r.svc.Cancel(t.Context(), id)) })
+		record := r.get(id)
+		require.Equal(t, transfer.StateCancelled, record.State)
+		require.True(t, record.FinishedAt.IsZero())
+		require.True(t, r.store.IsClaimed(r.source.ID, mustParse(t, s.hash)))
+
+		r.restart()
+		r.svc.Wait()
+		record = r.get(id)
+		require.Equal(t, transfer.StateCancelled, record.State)
+		require.Equal(t, string(transfer.StateCancelled), record.Steps[len(record.Steps)-1].Name)
+		require.False(t, record.FinishedAt.IsZero())
+		require.False(t, r.store.IsClaimed(r.source.ID, mustParse(t, s.hash)))
+	})
 	t.Run("during the copy", func(t *testing.T) {
 		r := newRig(t)
 		s := newShow(t, showName)
@@ -774,11 +794,11 @@ func TestTransferKeepsATorrentWhoseAddLostItsAnswer(t *testing.T) {
 }
 
 type onFind struct {
-	transfer.GroupFinder
+	transfer.SharerFinder
 	find func()
 }
 
 func (f onFind) FindDeleteMatches(ctx context.Context, selection map[int][]string) (*crossseed.DeleteMatchesResponse, error) {
 	f.find()
-	return f.GroupFinder.FindDeleteMatches(ctx, selection)
+	return f.SharerFinder.FindDeleteMatches(ctx, selection)
 }

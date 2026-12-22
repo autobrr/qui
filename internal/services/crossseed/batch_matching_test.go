@@ -136,6 +136,17 @@ func cmFile(name string, size int64) qbt.TorrentFiles {
 	return qbt.TorrentFiles{{Name: name, Size: size}}
 }
 
+func TestSeasonPackIndexLeavesOutSpecials(t *testing.T) {
+	svc := testService(t, Parts{})
+	idx := newMatchIndex()
+	for i, name := range []string{"Birch.S00E01.mkv", "Birch.S01E01.mkv"} {
+		view := makeView(fmt.Sprintf("%040x", i+1), name, "", "", 1, qbt.TorrentStateUploading)
+		svc.indexView(idx, &view, false, nil)
+	}
+	require.NotContains(t, idx.episodeFiles, titleSeasonKey{title: "birch", season: 0})
+	require.Len(t, idx.episodeFiles[titleSeasonKey{title: "birch", season: 1}], 1)
+}
+
 func TestBuildCrossMatchSets_SameInstance(t *testing.T) {
 	sameNeeds := CrossMatchNeeds{SameExists: true, SameContent: true}
 
@@ -505,9 +516,7 @@ func TestBuildCrossMatchSets_HardlinkWithExtraFile(t *testing.T) {
 					crossMatchTorrent(1, "bbb", cmEpisode, candidateDir, candidateDir, nil).view,
 				}},
 			}
-			svc := hardlinkTestService(t, nil)
-			svc.syncManager = sm
-			svc.instanceStore = newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true})
+			svc := testService(t, localMatchParts(sm))
 
 			result := svc.BuildCrossMatchSets(t.Context(), 1, CrossMatchNeeds{SameExists: true})
 
@@ -539,12 +548,11 @@ func TestBuildCrossMatchSets_LinkVerificationFailureIsUnknown(t *testing.T) {
 					crossMatchTorrent(1, "bbb", cmEpisode, candidateDir, candidateDir, nil).view,
 				}},
 			}
-			svc := hardlinkTestService(t, nil)
+			parts := localMatchParts(sm)
 			if backendFailure {
-				svc.backendPool = nil
+				parts.BackendPool = nil
 			}
-			svc.syncManager = sm
-			svc.instanceStore = newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true})
+			svc := testService(t, parts)
 
 			result := svc.BuildCrossMatchSets(t.Context(), 1, CrossMatchNeeds{SameExists: true})
 

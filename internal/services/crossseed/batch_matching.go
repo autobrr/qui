@@ -6,11 +6,15 @@ package crossseed
 import (
 	"cmp"
 	"context"
+	"errors"
+	"fmt"
+	"io/fs"
 	"maps"
 	"path"
 	"slices"
+	"strings"
+	"sync"
 
-	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/rls"
 	"github.com/rs/zerolog/log"
@@ -18,6 +22,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/releases"
 )
 
 type CrossMatchNeeds struct {
@@ -81,9 +86,15 @@ type releaseCandidate struct {
 }
 
 type matchIndex struct {
-	byName     map[string][]candidateEntry
-	byTitleKey map[titleEpisodeKey][]*releaseCandidate
-	bySize     map[int64][]*releaseCandidate
+	byName       map[string][]candidateEntry
+	byTitleKey   map[titleEpisodeKey][]*releaseCandidate
+	bySize       map[int64][]*releaseCandidate
+	episodeFiles map[titleSeasonKey][]*releaseCandidate
+}
+
+type titleSeasonKey struct {
+	title  string
+	season int
 }
 
 type titleEpisodeKey struct {
@@ -239,6 +250,8 @@ type batchFiles struct {
 	trustedIdentityOnly bool
 	allPaths            bool
 	otherSharedOnly     bool
+	skipsGone           bool
+	fetchedOnly         bool
 }
 
 type localLinkResult struct {
@@ -247,33 +260,58 @@ type localLinkResult struct {
 }
 
 type batchFileData struct {
-	data  sameDataFiles
-	files qbt.TorrentFiles
+	data        sameDataFiles
+	files       qbt.TorrentFiles
+	wantedSizes map[int64]struct{}
+	unread      error
 }
 
-func (b *batchFiles) get(ctx context.Context, instanceID int, hash, savePath string) (batchFileData, bool) {
-	key := cacheKeyForTorrentFiles(instanceID, hash)
-	if data, ok := b.byKey[key]; ok {
-		if data == nil {
-			return batchFileData{}, false
+func (d *batchFileData) wantedSizeSet() map[int64]struct{} {
+	if d.wantedSizes == nil {
+		sizes := make(map[int64]struct{}, len(d.files))
+		for _, f := range d.files {
+			if f.Priority != 0 {
+				sizes[f.Size] = struct{}{}
+			}
 		}
-		return *data, true
+		d.wantedSizes = sizes
+	}
+	return d.wantedSizes
+}
+
+var errNoFiles = errors.New("qBittorrent lists no files")
+
+func (b *batchFiles) get(ctx context.Context, instanceID int, hash, savePath string) (batchFileData, bool) {
+	data, ok := b.getByKey(ctx, torrentFileKey(instanceID, hash), instanceID, hash, savePath)
+	return *data, ok
+}
+
+func (b *batchFiles) getByKey(ctx context.Context, key string, instanceID int, hash, savePath string) (*batchFileData, bool) {
+	if data, ok := b.byKey[key]; ok {
+		if savePath != "" && data.data.paths == nil && data.unread == nil {
+			data.data = newSameDataFiles(savePath, data.files, normalizerForService(b.svc), b.allPaths)
+		}
+		return data, data.unread == nil
 	}
 	files, ok := b.fetched[key]
 	var err error
-	if !ok {
-		files, err = b.svc.getTorrentFilesCached(ctx, instanceID, hash)
+	if !ok && !b.fetchedOnly {
+		files, err = b.svc.getTorrentFilesCached(ctx, b.svc.syncManager, instanceID, hash)
 		if err != nil {
 			log.Debug().Err(err).Int("instanceID", instanceID).Str("hash", hash).
 				Msg("crossseed: could not read the file list of a cross-match candidate")
 		}
 	}
-	if err != nil || len(files) == 0 {
-		b.byKey[key] = nil
-		return batchFileData{}, false
+	if err == nil && len(files) == 0 {
+		err = errNoFiles
 	}
-	data := batchFileData{data: newSameDataFiles(savePath, files, normalizerForService(b.svc), b.allPaths), files: files}
-	b.byKey[key] = &data
+	if err != nil {
+		entry := &batchFileData{unread: err}
+		b.byKey[key] = entry
+		return entry, false
+	}
+	data := &batchFileData{data: newSameDataFiles(savePath, files, normalizerForService(b.svc), b.allPaths), files: files}
+	b.byKey[key] = data
 	return data, true
 }
 
@@ -287,6 +325,14 @@ func (s *Service) selectAllCandidates(ctx context.Context, torrents []qbittorren
 		picks[i] = s.selectCandidates(source, reads.read(s.matcher(), torrents[i].InstanceID, source), idx, sameInstance)
 	}
 	return picks
+}
+
+func (b *batchFiles) storeBatch(instanceID int, filesByHash map[string]qbt.TorrentFiles) {
+	for hash, files := range filesByHash {
+		key := cacheKeyForTorrentFiles(instanceID, hash)
+		b.fetched[key] = files
+		b.svc.torrentFilesCache.Delete(key)
+	}
 }
 
 func (b *batchFiles) prefetch(ctx context.Context, sourceInstanceID int, sources []qbittorrent.CrossInstanceTorrentView, pathGroups [][]int, picksBySource ...[][]*candidatePick) {
@@ -322,11 +368,7 @@ func (b *batchFiles) prefetch(ctx context.Context, sourceInstanceID int, sources
 		if err != nil {
 			log.Debug().Err(err).Int("instanceID", instanceID).Msg("crossseed: some cross-match file lists could not be read")
 		}
-		for hash, files := range filesByHash {
-			key := cacheKeyForTorrentFiles(instanceID, hash)
-			b.fetched[key] = files
-			b.svc.torrentFilesCache.Set(key, cloneTorrentFiles(files), ttlcache.DefaultTTL)
-		}
+		b.storeBatch(instanceID, filesByHash)
 	}
 }
 
@@ -630,13 +672,12 @@ func sharesFolderEntry(folders map[string][]fsops.FileKey, entries map[folderEnt
 }
 
 func (b *batchFiles) linkedTier(ctx context.Context, source *qbt.Torrent, sourceInstanceID int, c candidateEntry) localLinkResult {
-	candidateInstance := instanceByID(b.instances, c.instanceID)
 	identity := models.CapabilityIdentity
 	if b.trustedIdentityOnly {
 		identity = models.CapabilityTrustedIdentity
 	}
-	if candidateInstance == nil || !models.FilesystemCapabilitiesOf(candidateInstance).Has(identity) ||
-		!instanceHas(b.instances, sourceInstanceID, identity) {
+	candidateInstance := b.linkable(sourceInstanceID, c.instanceID, identity)
+	if candidateInstance == nil {
 		return localLinkResult{}
 	}
 	key := cacheKeyForTorrentFiles(sourceInstanceID, source.Hash)
@@ -647,9 +688,72 @@ func (b *batchFiles) linkedTier(ctx context.Context, source *qbt.Torrent, source
 	if tier, ok := b.linkTiers[pair]; ok {
 		return tier
 	}
+	matchCtx := b.linkContext(ctx, source, sourceInstanceID)
+	tier := b.svc.localLinkedMatchType(matchCtx, candidateInstance, c.view)
+	result := localLinkResult{tier: tier}
+	if tier == "" {
+		result.err = cmp.Or(matchCtx.sourceFilesErr, matchCtx.candidateFilesErr, matchCtx.verificationErr)
+	}
+	b.linkTiers[pair] = result
+	return result
+}
+
+func (b *batchFiles) episodeTier(ctx context.Context, source *qbt.Torrent, sourceInstanceID int, sourceOf func() (batchFileData, error), c candidateEntry) (string, error) {
+	candidateInstance := b.linkable(sourceInstanceID, c.instanceID, models.CapabilityTrustedIdentity)
+	if candidateInstance == nil {
+		return "", nil
+	}
+	matchCtx := b.linkContext(ctx, source, sourceInstanceID)
+	backend, err := b.svc.placement.getBackendForInstance(ctx, c.instanceID, models.CapabilityTrustedIdentity)
+	if err != nil {
+		return "", fmt.Errorf("resolve filesystem backend for instance %d: %w", c.instanceID, err)
+	}
+	d := backend.Paths()
+	content := d.Clean(d.FromSlash(c.view.ContentPath))
+	if !d.IsAbs(content) {
+		return "", nil
+	}
+	info, err := backend.Lstat(ctx, content)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "", nil
+	case err != nil:
+		return "", fmt.Errorf("check the links of torrent %s: %w", c.hash, err)
+	}
+	key, ok := fsops.FileKeyOf(info.FileID, candidateInstance)
+	if !ok || info.Nlinks < 2 {
+		return "", nil
+	}
+	sourceData, err := sourceOf()
+	if err != nil {
+		return "", err
+	}
+	matchCtx.useSourceFiles(sourceData.files)
+	ids := matchCtx.getSourceFileIDs()
+	if err := cmp.Or(matchCtx.sourceFilesErr, matchCtx.sourceIDsErr); err != nil {
+		return "", fmt.Errorf("check the links of torrent %s: %w", c.hash, err)
+	}
+	if _, shared := ids[key]; shared {
+		return matchTypeHardlink, nil
+	}
+	return "", nil
+}
+
+func (b *batchFiles) linkable(sourceInstanceID, candidateInstanceID int, identity models.FilesystemCapability) *models.Instance {
+	candidateInstance := instanceByID(b.instances, candidateInstanceID)
+	if candidateInstance == nil || !models.FilesystemCapabilitiesOf(candidateInstance).Has(identity) ||
+		!instanceHas(b.instances, sourceInstanceID, identity) {
+		return nil
+	}
+	return candidateInstance
+}
+
+func (b *batchFiles) linkContext(ctx context.Context, source *qbt.Torrent, sourceInstanceID int) *localMatchContext {
+	key := cacheKeyForTorrentFiles(sourceInstanceID, source.Hash)
 	matchCtx, ok := b.links[key]
 	if !ok {
 		matchCtx = &localMatchContext{
+			batchFiles:            b.fetched,
 			ctx:                   ctx,
 			svc:                   b.svc,
 			sourceInstanceID:      sourceInstanceID,
@@ -663,13 +767,7 @@ func (b *batchFiles) linkedTier(ctx context.Context, source *qbt.Torrent, source
 		}
 		b.links[key] = matchCtx
 	}
-	tier := b.svc.localLinkedMatchType(matchCtx, candidateInstance, c.view)
-	result := localLinkResult{tier: tier}
-	if tier == "" {
-		result.err = cmp.Or(matchCtx.sourceFilesErr, matchCtx.candidateFilesErr, matchCtx.verificationErr)
-	}
-	b.linkTiers[pair] = result
-	return result
+	return matchCtx
 }
 
 func (s *Service) buildIndexFromViews(views []qbittorrent.CrossInstanceTorrentView, needsSeeding bool, reads localReads) *matchIndex {
@@ -688,9 +786,10 @@ func (s *Service) buildIndexFromViews(views []qbittorrent.CrossInstanceTorrentVi
 
 func newMatchIndex() *matchIndex {
 	return &matchIndex{
-		byName:     make(map[string][]candidateEntry),
-		byTitleKey: make(map[titleEpisodeKey][]*releaseCandidate),
-		bySize:     make(map[int64][]*releaseCandidate),
+		byName:       make(map[string][]candidateEntry),
+		byTitleKey:   make(map[titleEpisodeKey][]*releaseCandidate),
+		bySize:       make(map[int64][]*releaseCandidate),
+		episodeFiles: make(map[titleSeasonKey][]*releaseCandidate),
 	}
 }
 
@@ -740,12 +839,17 @@ func (s *Service) indexView(idx *matchIndex, view *qbittorrent.CrossInstanceTorr
 	read := reads.read(s.matcher(), view.InstanceID, view.Torrent)
 	candidate := &releaseCandidate{candidateEntry: entry, read: read}
 	date := releaseDate(read.release)
+	episodeFile := read.release.Series > 0 && read.release.Episode > 0 && releases.IsVideoExtension(strings.ToLower(path.Ext(view.Name)))
 	for _, title := range s.matcher().titleKeys(read) {
 		key := titleEpisodeKey{title: title, episode: read.release.Episode, date: date}
 		idx.byTitleKey[key] = append(idx.byTitleKey[key], candidate)
 		if date != 0 {
 			key.date = anyDate
 			idx.byTitleKey[key] = append(idx.byTitleKey[key], candidate)
+		}
+		if episodeFile {
+			season := titleSeasonKey{title: title, season: read.release.Series}
+			idx.episodeFiles[season] = append(idx.episodeFiles[season], candidate)
 		}
 	}
 	if size := searchSourceSize(view.Torrent); size > 0 {
@@ -764,15 +868,50 @@ type indexMatch struct {
 type candidatePick struct {
 	entry         candidateEntry
 	nameOrRelease string
+	episodeFile   bool
+}
+
+func (s *Service) episodeFilesOf(pack *qbt.Torrent, packRead namedRelease, idx *matchIndex, picks []*candidatePick) []*candidatePick {
+	if !isSeasonPack(packRead.release) {
+		return picks
+	}
+	for _, title := range s.matcher().titleKeys(packRead) {
+		for _, c := range idx.episodeFiles[titleSeasonKey{title: title, season: packRead.release.Series}] {
+			if c.hash != pack.Hash && !inFolder(c.view.ContentPath, pack.ContentPath) &&
+				!slices.ContainsFunc(picks, func(p *candidatePick) bool { return p.entry.key() == c.key() }) {
+				picks = append(picks, &candidatePick{entry: c.candidateEntry, nameOrRelease: matchTypeRelease, episodeFile: true})
+			}
+		}
+	}
+	return picks
+}
+
+func inFolder(p, folder string) bool {
+	p, folder = normalizePathForComparison(p), normalizePathForComparison(folder)
+	rest, found := strings.CutPrefix(p, folder)
+	return found && folder != "" && strings.HasPrefix(rest, "/")
+}
+
+type candidateSelection struct {
+	sameInstance bool
+	eitherWay    bool
+	skip         func(candidateKey) bool
 }
 
 func (s *Service) selectCandidates(source *qbt.Torrent, sourceRead namedRelease, idx *matchIndex, sameInstance bool) []*candidatePick {
+	return s.selectCandidatesWith(source, sourceRead, idx, candidateSelection{sameInstance: sameInstance})
+}
+
+func (s *Service) selectCandidatesWith(source *qbt.Torrent, sourceRead namedRelease, idx *matchIndex, sel candidateSelection) []*candidatePick {
 	sourceHash := source.Hash
+	skipped := func(c candidateKey) bool {
+		return sel.sameInstance && c.hash == sourceHash || sel.skip != nil && sel.skip(c)
+	}
 
 	var picks []*candidatePick
 	picked := make(map[candidateKey]struct{})
 	add := func(c candidateEntry, nameOrRelease string) {
-		if sameInstance && c.hash == sourceHash {
+		if skipped(c.key()) {
 			return
 		}
 		if _, ok := picked[c.key()]; ok {
@@ -797,12 +936,14 @@ func (s *Service) selectCandidates(source *qbt.Torrent, sourceRead namedRelease,
 	evaluated := make(map[*releaseCandidate]struct{})
 	rejected := 0
 	evaluate := func(c *releaseCandidate) {
-		if _, done := evaluated[c]; done || (sameInstance && c.hash == sourceHash) {
+		if _, done := evaluated[c]; done || skipped(c.key()) {
+			return
+		}
+		if _, ok := picked[c.key()]; ok {
 			return
 		}
 		evaluated[c] = struct{}{}
-		verdict := s.matcher().matchVerdict(sourceRead, c.read,
-			matchEvidence{SourceSize: searchSourceSize(source), CandidateSize: searchSourceSize(c.view.Torrent)}, localMatchPolicy)
+		verdict := s.candidateVerdict(source, sourceRead, c, sel.eitherWay)
 		if verdict.Matched {
 			add(c.candidateEntry, matchTypeRelease)
 			return
@@ -829,6 +970,15 @@ func (s *Service) selectCandidates(source *qbt.Torrent, sourceRead namedRelease,
 	return picks
 }
 
+func (s *Service) candidateVerdict(source *qbt.Torrent, sourceRead namedRelease, c *releaseCandidate, eitherWay bool) matchVerdict {
+	sourceSize, candidateSize := searchSourceSize(source), searchSourceSize(c.view.Torrent)
+	verdict := s.matcher().matchVerdict(sourceRead, c.read, matchEvidence{SourceSize: sourceSize, CandidateSize: candidateSize}, localMatchPolicy)
+	if !verdict.Matched && eitherWay {
+		verdict = s.matcher().matchVerdict(c.read, sourceRead, matchEvidence{SourceSize: candidateSize, CandidateSize: sourceSize}, localMatchPolicy)
+	}
+	return verdict
+}
+
 func (s *Service) classifyCandidates(
 	ctx context.Context,
 	source *qbt.Torrent,
@@ -841,37 +991,49 @@ func (s *Service) classifyCandidates(
 	if len(picks) == 0 || source.ContentPath == "" {
 		return result
 	}
-	sourceData, ok := files.get(ctx, sourceInstanceID, source.Hash, source.SavePath)
-	if !ok {
-		result.unread = true
+	matchPath := func(savePath string) string {
 		if sameInstance {
-			for _, p := range picks {
-				if p.entry.view.ContentPath != "" {
-					result.unreadCandidates = append(result.unreadCandidates, p.entry.hash)
-				}
-			}
+			return savePath
 		}
-		return result
+		return ""
 	}
-
+	sourceOf := sync.OnceValues(func() (batchFileData, error) {
+		data, ok := files.get(ctx, sourceInstanceID, source.Hash, matchPath(source.SavePath))
+		if !ok {
+			return data, fmt.Errorf("read the file list of torrent %s", source.Hash)
+		}
+		return data, nil
+	})
 	for _, p := range picks {
 		c := p.entry
 		if c.view.ContentPath == "" {
 			continue
 		}
-		candidateData, ok := files.get(ctx, c.instanceID, c.hash, c.savePath)
-		if !ok {
-			result.unread = true
-			if sameInstance {
-				result.unreadCandidates = append(result.unreadCandidates, c.hash)
+		var tier string
+		if p.episodeFile {
+			var err error
+			tier, err = files.episodeTier(ctx, source, sourceInstanceID, sourceOf, c)
+			result.unread = result.unread || err != nil
+		} else {
+			sourceData, err := sourceOf()
+			var candidateData batchFileData
+			ok := err == nil
+			if ok {
+				candidateData, ok = files.get(ctx, c.instanceID, c.hash, matchPath(c.savePath))
 			}
-			continue
-		}
-		tier := localMatchTier(sameInstance, p.nameOrRelease, sourceData.data, candidateData.data, nil)
-		if tier == "" && p.nameOrRelease != "" {
-			linked := files.linkedTier(ctx, source, sourceInstanceID, c)
-			tier = linked.tier
-			result.unread = result.unread || linked.err != nil
+			if !ok {
+				result.unread = true
+				if sameInstance {
+					result.unreadCandidates = append(result.unreadCandidates, c.hash)
+				}
+				continue
+			}
+			tier = localMatchTier(sameInstance, p.nameOrRelease, sourceData.data, candidateData.data, nil)
+			if tier == "" && p.nameOrRelease != "" {
+				linked := files.linkedTier(ctx, source, sourceInstanceID, c)
+				tier = linked.tier
+				result.unread = result.unread || linked.err != nil
+			}
 		}
 		if tier == "" {
 			continue

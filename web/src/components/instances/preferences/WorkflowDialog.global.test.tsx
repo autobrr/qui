@@ -9,14 +9,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
+import { testWorkflowConfirmation } from "@/test/workflow-confirmation"
+import { deferred, example, testGlobalSelection, testInstanceBuilder } from "@/test/workflow-selection"
 import { GLOBAL_SCOPE, instanceScope, type WorkflowScope } from "@/lib/workflow-scope"
-import type { AutomationActivity, AutomationInput, AutomationRule, GlobalCheckResult } from "@/types"
+import type { AutomationActivity, AutomationInput, AutomationPreviewInput, AutomationRule, GlobalCheckResult } from "@/types"
 
 import { WorkflowDialog } from "./WorkflowDialog"
 
-type PreviewPage = (instanceId: number, offset: number) => Promise<unknown>
+type PreviewPage = (instanceId: number, offset: number, payload: AutomationPreviewInput, signal?: AbortSignal) => Promise<unknown>
 
 const mocks = vi.hoisted(() => ({
+  tags: (id: number) => Promise.resolve([String(id)]),
+  saves: [] as AutomationInput[],
   instances: {
     instances: [
       { id: 1, name: "main", isActive: true, capabilities: {} },
@@ -55,11 +59,21 @@ vi.mock("@/hooks/useTrackerCustomizations", async (importOriginal) => ({
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.empty }))
 vi.mock("@/lib/api", () => ({
   api: {
+    getCategories: (id: number) => Promise.resolve({ [id === 1 ? "movies" : "films"]: {}, shared: {} }),
+    getTags: (id: number) => mocks.tags(id),
+    getActiveTrackers: (id: number) => Promise.resolve({ [id + ".test"]: "" }),
+    listGlobalInstances: () => {
+      return Promise.resolve(mocks.instances.instances.map(instance => ({ ...instance, instanceId: instance.id, key: String(instance.id) })))
+    },
+    updateGlobalAutomation: (id: number, payload: AutomationInput) => {
+      mocks.saves.push(payload)
+      return Promise.resolve({ id, ...payload })
+    },
     listExternalPrograms: () => Promise.resolve([]),
     listNotificationTargets: () => Promise.resolve([]),
-    previewGlobalAutomation: (instanceId: number, payload: { previewOffset?: number }) => {
+    previewGlobalAutomation: (instanceId: number, payload: AutomationPreviewInput, signal?: AbortSignal) => {
       mocks.previews.push(instanceId)
-      return mocks.previewPage(instanceId, payload.previewOffset ?? 0)
+      return mocks.previewPage(instanceId, payload.previewOffset ?? 0, payload, signal)
     },
     dryRunGlobalAutomation: (instanceId: number) => {
       mocks.dryRuns.push(instanceId)
@@ -92,6 +106,10 @@ beforeEach(() => {
 
 afterEach(() => {
   Reflect.deleteProperty(Element.prototype, "scrollIntoView")
+  mocks.instances.instances.length = 2
+  for (const instance of mocks.instances.instances) instance.isActive = true
+  mocks.tags = id => Promise.resolve([String(id)])
+  mocks.saves = []
   mocks.metadataReads = []
   mocks.previews = []
   mocks.dryRuns = []
@@ -118,32 +136,25 @@ const unregisteredDelete: AutomationRule = {
 const pauseRule: AutomationRule = { ...unregisteredDelete, name: "Pause all", conditions: { schemaVersion: "1", pause: { enabled: true } } }
 
 function renderEditor(scope: WorkflowScope, rule: AutomationRule | null, startInstanceId?: number) {
-  return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const editor = () => (
+    <QueryClientProvider client={client}>
       <TooltipProvider>
         <WorkflowDialog open onOpenChange={() => {}} scope={scope} startInstanceId={startInstanceId} rule={rule} />
       </TooltipProvider>
     </QueryClientProvider>
   )
+  const view = render(editor())
+  return { ...view, client, refresh: () => view.rerender(editor()) }
 }
 
 async function pickOn(name: string) {
-  fireEvent.keyDown(screen.getByRole("combobox", { name: "Instance for preview, dry run and suggestions:" }), { key: "Enter" })
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Preview on" }), { key: "Enter" })
   fireEvent.keyDown(await screen.findByRole("option", { name }), { key: "Enter" })
-}
-
-function example(name: string) {
-  return { name, hash: name, size: 1, ratio: 1, seedingTime: 0, tracker: "tracker.example", category: "", tags: "", state: "stalledUP", addedOn: 0, uploaded: 0, downloaded: 0, numSeeds: 0, numComplete: 0, numLeechs: 0, numIncomplete: 0, progress: 1, availability: 1, timeActive: 0, lastActivity: 0, completionOn: 0, totalSize: 1 }
 }
 
 function dryRunLine(count: number): AutomationActivity {
   return { id: 9, instanceId: 1, hash: "", torrentName: "", action: "paused", outcome: "success", createdAt: "2026-12-03T12:00:00Z", details: { count } }
-}
-
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {}
-  const promise = new Promise<T>(done => { resolve = done })
-  return { promise, resolve }
 }
 
 function openSaveConfirm() {
@@ -158,11 +169,40 @@ async function addActionOptions() {
 }
 
 describe("WorkflowDialog for a Global rule", () => {
+  testWorkflowConfirmation("Save Rule", async (conditions, preview) => {
+    mocks.previewPage = (id, _, input, signal) => input.previewLimit === 5 ? Promise.resolve({ totalMatches: 0, examples: [] }) : preview(id, input, signal)
+    renderEditor(GLOBAL_SCOPE, { ...unregisteredDelete, conditions }, 1)
+    openSaveConfirm()
+    return screen.findByRole("alertdialog", {}, { timeout: 3000 })
+  })
+
+  testInstanceBuilder(mocks, pauseRule, rule => renderEditor(GLOBAL_SCOPE, rule, 1))
+
+  testGlobalSelection(mocks, (instanceSelection, { enabled = false, active = true } = {}) => {
+    mocks.instances.instances[0].isActive = active
+    return renderEditor(GLOBAL_SCOPE, { ...pauseRule, enabled, instanceSelection }, 1)
+  })
+
+  it("keeps a removed instance separate from a replacement and discards a pending preview on exclusion", async () => {
+    const pending = deferred<unknown>()
+    mocks.previewPage = id => id === 1 ? pending.promise : Promise.resolve({ totalMatches: 1, examples: [example("Spare.Show.S01")] })
+    renderEditor(GLOBAL_SCOPE, { ...unregisteredDelete, instanceSelection: { mode: "except", instances: [{ key: "old", name: "main", missing: true }] } }, 1)
+    await waitFor(() => expect(mocks.previews).toEqual([1]), { timeout: 3000 })
+    fireEvent.click(screen.getByRole("checkbox", { name: "main (missing)" }))
+    fireEvent.click(screen.getByRole("checkbox", { name: "main" }))
+    expect(await screen.findByText("Spare.Show.S01", {}, { timeout: 3000 })).toBeTruthy()
+    await act(async () => pending.resolve({ totalMatches: 1, examples: [example("Old.Show.S01")] }))
+    expect(screen.queryByText("Old.Show.S01")).toBeNull()
+    expect(screen.getByRole("combobox", { name: "Preview on" }).textContent).toBe("spare")
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(mocks.saves[0]?.instanceSelection).toEqual({ mode: "except", instances: [{ key: "1", name: "main" }] }))
+  })
+
   it("shows Preview and Dry run of the instance picked under On, and reads its suggestions", async () => {
     const sparePreview = deferred<unknown>()
     mocks.previewPage = instanceId => instanceId === 1 ? Promise.resolve({ totalMatches: 1, examples: [example("Main.Show.S01")] }) : sparePreview.promise
     mocks.dryRunActivities = { 1: [dryRunLine(2)], 2: [dryRunLine(5)] }
-    renderEditor(GLOBAL_SCOPE, unregisteredDelete, 1)
+    const editor = renderEditor(GLOBAL_SCOPE, unregisteredDelete, 1)
 
     expect(await screen.findByText("Main.Show.S01", {}, { timeout: 3000 })).toBeTruthy()
     expect(mocks.metadataReads.filter(id => id !== 0).at(-1)).toBe(1)
@@ -177,14 +217,18 @@ describe("WorkflowDialog for a Global rule", () => {
     expect(await screen.findByText("Spare.Show.S01", {}, { timeout: 3000 })).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Dry-run now" }))
     expect(await screen.findByText("Summary entries: 1. Planned operations: 5.")).toBeTruthy()
+
+    mocks.instances.instances = mocks.instances.instances.map(i => ({ ...i, isActive: i.id === 1 }))
+    editor.refresh()
+    expect(screen.getByRole("combobox", { name: "Preview on" }).textContent).toBe("main")
+    expect(screen.queryByText("Spare.Show.S01")).toBeNull()
   })
 
-  it("lets the confirm of Save pick the instance that it previews", async () => {
-    renderEditor(GLOBAL_SCOPE, unregisteredDelete, 1)
+  it("switches the Save preview manually and dismisses it on automatic fallback", async () => {
+    const editor = renderEditor(GLOBAL_SCOPE, unregisteredDelete, 1)
     await waitFor(() => expect(mocks.previews).toEqual([1]))
 
-    fireEvent.click(screen.getByRole("switch", { name: "Enabled" }))
-    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    openSaveConfirm()
     const confirm = await screen.findByRole("alertdialog", {}, { timeout: 3000 })
     expect(mocks.regexChecks).toEqual([1])
     expect(within(confirm).getByRole("combobox", { name: "On:" }).textContent).toBe("main")
@@ -194,14 +238,19 @@ describe("WorkflowDialog for a Global rule", () => {
     fireEvent.keyDown(await screen.findByRole("option", { name: "spare" }), { key: "Enter" })
 
     await waitFor(() => expect(mocks.previews).toEqual([1, 1, 2, 2]))
-    expect(within(await screen.findByRole("alertdialog", {}, { timeout: 3000 })).getByRole("combobox", { name: "On:" }).textContent).toBe("spare")
+    expect(within(confirm).getByRole("combobox", { name: "On:" }).textContent).toBe("spare")
+
+    mocks.instances.instances = mocks.instances.instances.map(i => ({ ...i, isActive: i.id === 1 }))
+    editor.refresh()
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+    expect(screen.getByRole("combobox", { name: "Preview on" }).textContent).toBe("main")
   })
 
   it("saves a new rule through the Global route", async () => {
     renderEditor(GLOBAL_SCOPE, null, 2)
 
     expect(screen.getByRole("heading", { name: "Add Global Workflow" })).toBeTruthy()
-    expect(within(screen.getByRole("combobox", { name: "Instance for preview, dry run and suggestions:" })).getByText("spare")).toBeTruthy()
+    expect(within(screen.getByRole("combobox", { name: "Preview on" })).getByText("spare")).toBeTruthy()
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pause everywhere" } })
     fireEvent.keyDown(screen.getByText("Select an action..."), { key: "ArrowDown" })
     fireEvent.click(await screen.findByRole("option", { name: "Pause" }))
@@ -211,6 +260,7 @@ describe("WorkflowDialog for a Global rule", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create" }))
 
     await waitFor(() => expect(mocks.creates).toHaveLength(1))
+    expect(screen.getByRole("combobox", { name: "Instances" }).textContent).toBe("All instances")
     expect(mocks.creates[0]).toMatchObject({ name: "Pause everywhere", enabled: false })
     await waitFor(() => expect(mocks.checks.length).toBeGreaterThan(0))
     expect(screen.queryByRole("list", { name: "Where this workflow won't run" })).toBeNull()
@@ -228,21 +278,25 @@ describe("WorkflowDialog for a Global rule", () => {
     const instanceOptions = await addActionOptions()
     expect(instanceOptions).toContain("Export to instance")
     expect(instanceOptions).toContain("Transfer to instance")
-    expect(screen.queryByRole("combobox", { name: "Instance for preview, dry run and suggestions:" })).toBeNull()
+    expect(screen.queryByRole("combobox", { name: "Preview on" })).toBeNull()
   })
 
   it("names the instances where the drafted rule will not run, and why", async () => {
+    mocks.instances.instances.push({ id: 3, name: "remote", isActive: true, capabilities: {} })
     mocks.check = { willNotRunOn: [
       { instanceId: 2, instanceName: "spare", field: "IS_UNREGISTERED", requires: "qBittorrent 5.1+" },
       { instanceId: 3, instanceName: "remote", field: "includeHardlinks", requires: "local filesystem access" },
+      { instanceId: 4, instanceName: "archive", excluded: true, field: "", requires: "" },
     ] }
-    renderEditor(GLOBAL_SCOPE, unregisteredDelete, 1)
+    const instanceSelection = { mode: "except" as const, instances: [{ key: "archive-key" }] }
+    renderEditor(GLOBAL_SCOPE, { ...unregisteredDelete, instanceSelection }, 1)
 
     const list = await screen.findByRole("list", { name: "Where this workflow won't run" })
     expect(within(list).getAllByRole("listitem").map(item => item.textContent)).toEqual([
       "spare: \"Unregistered\" needs qBittorrent 5.1+.",
       "remote: \"Include hardlinked copies\" needs local filesystem access.",
     ])
+    expect(mocks.checks.at(-1)?.instanceSelection).toEqual(instanceSelection)
     expect(mocks.checks.at(-1)?.conditions.delete?.enabled).toBe(true)
   })
 

@@ -8,6 +8,7 @@ import { renderHook } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { TorrentSelectionProvider } from "@/contexts/TorrentSelectionContext"
 import type { StreamState } from "@/contexts/SyncStreamContext"
 import type { InstanceResponse } from "@/types"
 
@@ -75,7 +76,7 @@ function useCardList(instanceId: number, routeQuery: string, sort: string, order
 
 function firstListKeys(render: () => void): string[] {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}><TorrentSelectionProvider>{children}</TorrentSelectionProvider></QueryClientProvider>
   renderHook(render, { wrapper })
   return queryClient.getQueryCache().findAll({ queryKey: ["torrents-list"] }).map(query => query.queryHash)
 }

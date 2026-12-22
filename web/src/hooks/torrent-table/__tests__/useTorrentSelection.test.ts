@@ -52,6 +52,7 @@ describe("useTorrentSelection — read-only mode", () => {
     act(() => result.current.selectAll())
     act(() => result.current.handleCheckboxChange(DEFAULT_TORRENTS[0], "0", true))
     act(() => result.current.selectOnly(DEFAULT_TORRENTS[1], 1))
+    act(() => result.current.extendRange({ startKey: "h0", cursorKey: "h1", rangeKeys: ["h0", "h1"] }, 1))
     expect(result.current.hasSelection).toBe(false)
   })
 })
@@ -85,6 +86,14 @@ describe("useTorrentSelection — shift-click anchor", () => {
     expect(result.current.lastSelectedIndexRef.current).toBe(1)
     rerender(props(DEFAULT_TORRENTS, { groupedRows: after }))
     expect(result.current.lastSelectedIndexRef.current).toBeNull()
+  })
+  it("extends a range run and moves the anchor", () => {
+    const { result } = render()
+    act(() => result.current.selectOnly(DEFAULT_TORRENTS[0], 0))
+    act(() => result.current.extendRange({ startKey: "h0", cursorKey: "h1", rangeKeys: ["h0", "h1"] }, 1))
+    expect([...result.current.selectedKeys].sort()).toEqual(["h0", "h1"])
+    expect(result.current.rangeRun).toMatchObject({ startKey: "h0", cursorKey: "h1" })
+    expect(result.current.lastSelectedIndexRef.current).toBe(1)
   })
 })
 

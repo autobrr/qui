@@ -83,6 +83,36 @@ func TestClient_Ping(t *testing.T) {
 	}
 }
 
+func TestClientKeepsTheReplyBodyOutOfAStatusError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTeapot)
+		_, _ = w.Write([]byte("internal-reply"))
+	}))
+	defer server.Close()
+	client := NewClient(server.URL, "test-api-key", nil, nil, models.ArrInstanceTypeSonarr, 15)
+
+	for name, call := range map[string]func() error{
+		"ping": func() error {
+			return client.Ping(t.Context())
+		},
+		"parse title": func() error {
+			_, err := client.ParseTitle(t.Context(), "Show S01")
+			return err
+		},
+		"season episodes": func() error {
+			_, err := client.GetSonarrSeasonEpisodes(t.Context(), 123, 1)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := call()
+
+			require.ErrorContains(t, err, "unexpected status 418")
+			require.NotContains(t, err.Error(), "internal-reply")
+		})
+	}
+}
+
 func TestClient_Ping_WithBasicAuth(t *testing.T) {
 	user := "alice"
 	pass := "secret"

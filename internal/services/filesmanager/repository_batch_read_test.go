@@ -48,17 +48,17 @@ func testBatchReadsMatchViews(t *testing.T, open testDBOpener) {
 		var files []CachedFile
 		var infos []SyncInfo
 		for instanceID := 1; instanceID <= 2; instanceID++ {
-			for _, hash := range []string{testHash("aaa111"), testHash("bbb222"), testHash("ccc333")} {
-				for idx := range 3 {
+			for hash, count := range map[string]int{testHash("aaa111"): 3, testHash("bbb222"): 41, testHash("ccc333"): 22} {
+				for idx := range count {
 					f := baseFile()
 					f.InstanceID = instanceID
 					f.TorrentHash = hash
-					f.FileIndex = 2 - idx
+					f.FileIndex = count - 1 - idx
 					f.Name = fmt.Sprintf("%s/%d/file%d.mkv", hash, instanceID, idx)
 					f.Size = int64(instanceID*100 + idx)
 					files = append(files, f)
 				}
-				infos = append(infos, SyncInfo{InstanceID: instanceID, TorrentHash: hash, TorrentProgress: 1, FileCount: 3})
+				infos = append(infos, SyncInfo{InstanceID: instanceID, TorrentHash: hash, TorrentProgress: 1, FileCount: count})
 			}
 		}
 		other := baseFile()
@@ -84,6 +84,27 @@ func testBatchReadsMatchViews(t *testing.T, open testDBOpener) {
 			gotFiles := queryRows(ctx, t, db, fmt.Sprintf(filesBatchQuery, placeholders), args)
 			require.NotEmpty(t, wantFiles)
 			require.Equal(t, wantFiles, gotFiles, "files rows, instance %d", instanceID)
+
+			batchFiles, err := repo.GetFilesBatch(ctx, instanceID, input)
+			require.NoError(t, err)
+			for hash, cached := range batchFiles {
+				for i := 1; i < len(cached); i++ {
+					require.Less(t, cached[i-1].FileIndex, cached[i].FileIndex, "GetFilesBatch order for %s on instance %d", hash, instanceID)
+				}
+			}
+
+			batchEntries, err := repo.getEntriesBatch(ctx, instanceID, input)
+			require.NoError(t, err)
+			require.Len(t, batchEntries, len(batchFiles))
+			for hash, entry := range batchEntries {
+				require.Len(t, entry.files, len(batchFiles[hash]))
+				for i, file := range entry.files {
+					require.Equal(t, hash, file.TorrentHash)
+					require.Equal(t, hash, batchFiles[hash][i].TorrentHash)
+					require.Equal(t, i, file.FileIndex)
+					require.Equal(t, batchFiles[hash][i].Name, file.Name)
+				}
+			}
 
 			wantSync := queryRows(ctx, t, db, fmt.Sprintf(viewSyncInfoBatchQuery, placeholders), args)
 			gotSync := queryRows(ctx, t, db, fmt.Sprintf(syncInfoBatchQuery, placeholders), args)

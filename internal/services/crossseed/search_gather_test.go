@@ -189,6 +189,36 @@ func TestGatherSearchResults(t *testing.T) {
 			wantPartial:  true,
 		},
 		{
+			name: "failed connector retry returns the parent cancellation",
+			req:  jackett.TorznabSearchRequest{Query: "Lake and Hill", IndexerIDs: []int{1}},
+			replies: map[string]fakeReply{
+				replyKey("Lake and Hill", 0, []int{1}): {covered: []int{1}},
+				replyKey("Lake & Hill", 0, []int{1}):   {err: errPass},
+			},
+			cancelParent: true,
+			wantRequests: []wantRequest{
+				{query: "Lake and Hill", indexerIDs: []int{1}},
+				{query: "Lake & Hill", indexerIDs: []int{1}, skipHistory: true},
+			},
+			wantErr: context.Canceled,
+		},
+		{
+			name:     "empty partial retry leaves the search unanswered and the primary complete",
+			req:      jackett.TorznabSearchRequest{Query: "Show", IndexerIDs: []int{1}},
+			altTitle: "Alias",
+			replies: map[string]fakeReply{
+				replyKey("Show", 0, []int{1}):  {},
+				replyKey("Alias", 0, []int{1}): {partial: true},
+			},
+			wantRequests: []wantRequest{
+				{query: "Show", indexerIDs: []int{1}},
+				{query: "Alias", indexerIDs: []int{1}, skipHistory: true},
+			},
+			wantAnswered: false,
+			wantTitles:   []string{},
+			wantPartial:  false,
+		},
+		{
 			name: "failed yearless retry uncovers every indexer but the primary still answered",
 			req:  jackett.TorznabSearchRequest{Query: "Movie", Year: 2020, IndexerIDs: []int{1}},
 			replies: map[string]fakeReply{

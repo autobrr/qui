@@ -34,11 +34,11 @@ If strict release matching rejects an approved metadata difference, some discove
 
 Interactive Torznab search, Library Scan, and completion search share this rule. RSS uses the title and byte count from the feed before its single download.
 
-The autobrr `/check` endpoint uses `.Size` without fetching the torrent file. The value is exact, rounded, or `0`.
-
-If autobrr sends `0`, qui uses a narrow name-only preflight. The `/apply` endpoint calculates the actual size and repeats the match against live sources.
-
 An exact reported size is evidence, not byte verification. qui still checks the downloaded torrent metadata, files, layout, and piece boundaries.
+
+If your [autobrr filter](./autobrr.md#2-configure-autobrr-external-filter) sends `size`, remove that field from **External** → **Data (JSON)**. An inaccurate size in an IRC announce can cause qui to reject a valid match.
+
+Without `size`, `/check` skips [**Rescue title mismatches**](./rules.md#matching) even if you enable it. It also cannot use an exact size to match different episode numbers or packs with different season numbers. `/check` uses the announced name and `/apply` checks the actual size from the torrent file.
 
 ### Season pack vs episodes
 
@@ -56,7 +56,7 @@ Prowlarr does not support per-search filter overrides. Add a second entry for th
 
 ## Cross-seed search run statuses
 
-Library scan and completion search rows use **added**, **skipped**, or **failed** as the top-level outcome. Open the row details to see the per-attempt status and message.
+Library scan and completion search rows use **added**, **skipped**, or **failed** as the top-level outcome. In Library Scan, **No site to search** explains why qui skipped each site, and **No match** explains why a search found no usable copy. Select a row to read the full reason.
 
 | Status or message | Outcome | What it usually means | What to check |
 | --- | --- | --- | --- |

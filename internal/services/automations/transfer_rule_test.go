@@ -88,12 +88,12 @@ func TestTransferToInstanceLosesToDeleteAndWaitsForAMove(t *testing.T) {
 	}
 }
 
-func TestTransferToInstanceDryRunListsWayAndSize(t *testing.T) {
+func TestTransferToInstanceDryRunListsWayAndSizeAndTheFilesAlreadyOnTheTarget(t *testing.T) {
 	svc, _, runner, instanceIDs := transferRig(t, everyActionTorrents())
 	runner.preview = map[string]*transfer.Preview{
 		runningHash: {Way: transfer.WayBitTorrent, Bytes: 4096, Members: members(runningHash, stoppedHash)},
 		stoppedHash: {Way: transfer.WayBitTorrent, Bytes: 4096, Members: members(stoppedHash, runningHash)},
-		doomedHash:  {Way: transfer.WaySFTP, Bytes: 2048, Members: members(doomedHash)},
+		doomedHash:  {Way: transfer.WaySFTP, Bytes: 2048, Members: members(doomedHash), Linked: 2},
 	}
 	rules := []*models.Automation{transferRule(1, instanceIDs[1], models.TransferToInstanceAction{SavePath: "/archive"})}
 
@@ -109,7 +109,7 @@ func TestTransferToInstanceDryRunListsWayAndSize(t *testing.T) {
 	}
 	require.Len(t, byWay, 2)
 	target := strconv.Itoa(instanceIDs[1])
-	require.JSONEq(t, `{"targetInstanceId":`+target+`,"way":"sftp","count":1}`, byWay["sftp"].Details)
+	require.JSONEq(t, `{"targetInstanceId":`+target+`,"way":"sftp","count":1,"linked":2}`, byWay["sftp"].Details)
 	require.Len(t, byWay["sftp"].Items, 1)
 	require.Equal(t, doomedHash, byWay["sftp"].Items[0].Hash)
 	require.Equal(t, new(int64(2048)), byWay["sftp"].Items[0].Size)
