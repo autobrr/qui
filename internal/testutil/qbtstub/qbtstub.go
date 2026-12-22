@@ -544,8 +544,19 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	s.requests++
 	endpoint := strings.TrimPrefix(r.URL.Path, "/api/v2/")
 	s.calls[endpoint]++
-	if r.Method == http.MethodPost && endpoint != "auth/login" && !s.recordWrite(w, r, endpoint) {
-		return
+	if r.Method == http.MethodPost && endpoint != "auth/login" {
+		body, err := io.ReadAll(r.Body)
+		assert.NoError(s.t, err)
+		r.Body = io.NopCloser(strings.NewReader(string(body)))
+		s.bodies[endpoint] = string(body)
+		s.writes[endpoint]++
+		if s.OnWrite != nil {
+			s.OnWrite(endpoint)
+		}
+		if s.Reject != 0 {
+			w.WriteHeader(s.Reject)
+			return
+		}
 	}
 	params, form := s.readParams(r, endpoint)
 	param := func(key string) string {
@@ -557,22 +568,6 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if !s.serveApp(w, r, endpoint, param) {
 		s.serveTorrents(w, r, endpoint, params, form, param)
 	}
-}
-
-func (s *Server) recordWrite(w http.ResponseWriter, r *http.Request, endpoint string) bool {
-	body, err := io.ReadAll(r.Body)
-	assert.NoError(s.t, err)
-	r.Body = io.NopCloser(strings.NewReader(string(body)))
-	s.bodies[endpoint] = string(body)
-	s.writes[endpoint]++
-	if s.OnWrite != nil {
-		s.OnWrite(endpoint)
-	}
-	if s.Reject != 0 {
-		w.WriteHeader(s.Reject)
-		return false
-	}
-	return true
 }
 
 func (s *Server) readParams(r *http.Request, endpoint string) (url.Values, *multipart.Form) {
@@ -740,7 +735,7 @@ func (s *Server) mainData(w http.ResponseWriter, param func(string) string) {
 		return
 	}
 	s.rid++
-	torrents := map[string]map[string]any{}
+	torrents := map[string]any{}
 	for h, t := range s.torrents {
 		if row, ok := s.syncRow(t); ok {
 			torrents[h] = row
@@ -759,7 +754,7 @@ func (s *Server) mainData(w http.ResponseWriter, param func(string) string) {
 	} else if s.LeaveOutNew {
 		for h, row := range torrents {
 			if !s.listed[h] {
-				delete(row, "added_on")
+				delete(row.(map[string]any), "added_on")
 			}
 		}
 	}
@@ -774,7 +769,7 @@ func (s *Server) mainData(w http.ResponseWriter, param func(string) string) {
 			"last_external_address_v4": s.externalV4, "last_external_address_v6": s.externalV6, "free_space_on_disk": s.FreeSpace}})
 }
 
-func (s *Server) syncRow(t *Torrent) (map[string]any, bool) {
+func (s *Server) syncRow(t *Torrent) (any, bool) {
 	content := t
 	if t.movingFrom != nil {
 		content = t.movingFrom
@@ -838,7 +833,7 @@ func (s *Server) torrentPeers(w http.ResponseWriter, r *http.Request, param func
 }
 
 func (s *Server) torrentsInfo(w http.ResponseWriter) {
-	rows := []qbt.Torrent{}
+	rows := make([]qbt.Torrent, 0, len(s.torrents))
 	for h, t := range s.torrents {
 		rows = append(rows, qbt.Torrent{Hash: h, Name: t.Name, SavePath: t.SavePath, Trackers: t.Trackers})
 	}
