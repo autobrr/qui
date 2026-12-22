@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query"
 import { act, renderHook, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
 import type { TorrentFile, TorrentTracker } from "@/types"
 
 const mocks = vi.hoisted(() => ({
@@ -116,6 +116,29 @@ describe("useDetailEdits", () => {
     await act(async () => request.reject(new Error("edit failed")))
     await waitFor(() => expect(result.current.editTracker.isError).toBe(true))
     expect(queryClient.getQueryData(key)).toEqual([tracker])
+  })
+
+  it("shows the saved tracker when the reply to an earlier removal arrives after the edit", async () => {
+    const hash = "c".repeat(40)
+    const edit = deferred()
+    const removal = deferred()
+    const read = deferred()
+    const { queryClient, result } = setup(vi.fn().mockReturnValueOnce(edit.promise).mockReturnValueOnce(removal.promise))
+    const saved = { ...tracker, url: "https://new.example.invalid/announce" }
+    const query = new QueryObserver(queryClient, {
+      queryKey: ["torrent-trackers", 1, hash], initialData: [tracker], staleTime: 30000,
+      queryFn: () => read.promise.then(() => [saved]),
+    })
+    onTestFinished(query.subscribe(() => {}))
+
+    act(() => result.current.editTracker.mutate({ hash, oldURL: tracker.url, newURL: saved.url }))
+    await waitFor(() => expect(query.getCurrentResult().data?.[0].url).toBe(saved.url))
+    await act(async () => result.current.removeTracker.mutate({ hash, url: saved.url }))
+    await act(async () => edit.resolve())
+    expect(query.getCurrentResult().isFetching).toBe(true)
+    await act(async () => removal.resolve())
+    await act(async () => read.resolve())
+    expect(query.getCurrentResult().data).toEqual([saved])
   })
 
   it("keeps the existing tracker when an edit to its URL is refused", async () => {

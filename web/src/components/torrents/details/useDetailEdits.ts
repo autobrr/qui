@@ -46,6 +46,7 @@ export function useDetailEdits(instanceId: number, sendBulkAction: SendBulkActio
   const filesKey = (hash: string) => ["torrent-files", instanceId, hash]
   const trackersKey = (hash: string) => ["torrent-trackers", instanceId, hash]
   const refreshFiles = (hash: string) => void queryClient.invalidateQueries({ queryKey: filesKey(hash) })
+  const refreshTrackers = (hash: string) => void queryClient.invalidateQueries({ queryKey: trackersKey(hash) })
   const refreshFilesAfterRename = (hash: string) => setTimeout(() => refreshFiles(hash), RENAME_APPLY_DELAY_MS)
   const markPending = (hash: string, indices: readonly number[], pending: boolean) => setPendingFiles(previous => {
     const files = new Set(previous.get(hash))
@@ -114,7 +115,7 @@ export function useDetailEdits(instanceId: number, sendBulkAction: SendBulkActio
       if (context) dropTorrentEdit(context.editId)
       toast.error(t("detailsPanel.toast.trackerUpdateFailed"), { description: errorText(error, t("detailsPanel.unknownError")) })
     },
-    onSettled: (_data, _error, { hash }) => void queryClient.invalidateQueries({ queryKey: trackersKey(hash) }),
+    onSettled: (_data, _error, { hash }) => refreshTrackers(hash),
   })
 
   const removeTracker = useMutation({
@@ -122,6 +123,7 @@ export function useDetailEdits(instanceId: number, sendBulkAction: SendBulkActio
       await sendBulkAction(instanceId, { hashes: [hash], action: "removeTrackers", trackerURLs: url })
       await patchCache<TorrentTracker[]>(queryClient, trackersKey(hash), trackers => trackers.filter(tracker => tracker.url !== url))
     },
+    onSuccess: (_data, { hash }) => refreshTrackers(hash),
     onError: () => toast.error(t("detailsPanel.toast.trackerRemovalFailed")),
   })
 
