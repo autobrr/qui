@@ -4,6 +4,7 @@
 package orphanscan
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -139,6 +140,49 @@ func checkDirContainsInUseFile(ctx context.Context, target string, protected *pr
 		}
 	}
 	return nil
+}
+
+func foldersIn(ctx context.Context, backend fsops.Backend, dir string) (folders, linked []*fsops.LstatInfo, err error) {
+	walkCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	entries, err := backend.WalkDir(walkCtx, dir, fsops.WalkOptions{EmitStatErrors: true})
+	if pathGone(err) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	var paths []string
+	links := make(map[string]bool)
+	for entry := range entries {
+		switch {
+		case pathGone(entry.Err):
+		case entry.Err != nil:
+			err = entry.Err
+		case entry.StatErr != nil && !pathGone(entry.StatErr):
+			err = entry.StatErr
+		case entry.IsDir, entry.IsSymlink:
+			paths = append(paths, entry.Path)
+			links[entry.Path] = entry.IsSymlink
+		}
+	}
+	if err = cmp.Or(err, ctx.Err()); err != nil {
+		return nil, nil, err
+	}
+	infos, errs := fsops.StatAll(ctx, backend, paths)
+	for i, p := range paths {
+		switch {
+		case pathGone(errs[i]):
+		case errs[i] != nil:
+			return nil, nil, errs[i]
+		case !infos[i].IsDir:
+		case links[p]:
+			linked = append(linked, infos[i])
+		default:
+			folders = append(folders, infos[i])
+		}
+	}
+	return folders, linked, nil
 }
 
 func checkEntryInUse(ctx context.Context, entry *fsops.WalkEntry, protected *protectedPaths, backend fsops.Backend) error {
@@ -424,6 +468,13 @@ func safeDeleteDirectory(ctx context.Context, target string, info *fsops.LstatIn
 	}
 	if protected.torrentFileIn(target) {
 		return deleteDispositionSkippedInUse, nil
+	}
+	held, err := protected.linkBaseDirIn(ctx, target, backend)
+	if err != nil {
+		return 0, fmt.Errorf("check directory for link base directories: %w", err)
+	}
+	if held {
+		return deleteDispositionSkippedHoldsLinkBaseDir, nil
 	}
 	if err := checkDirContainsInUseFile(ctx, target, protected, backend); err != nil {
 		if errors.Is(err, errInUseThroughAlias) {

@@ -4,7 +4,6 @@
 package orphanscan
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -36,6 +35,7 @@ func (s *Service) newLinkRowGuard(ctx context.Context, scanned *models.Instance,
 	if err != nil {
 		return &linkRowGuard{held: fmt.Sprintf("could not list the other instances, %s: %v", linkRowsKept, err)}
 	}
+	files := NewTorrentFileMap(d)
 	paths := slices.Clone(own.torrentPaths)
 	for _, inst := range peers {
 		peer, err := s.buildInstanceFileMap(ctx, inst.ID, scanned, 2*time.Minute, backend, true)
@@ -45,6 +45,7 @@ func (s *Service) newLinkRowGuard(ctx context.Context, scanned *models.Instance,
 		if held := peer.holdsLinkRows(fmt.Sprintf("instance %q", inst.Name)); held != "" {
 			return &linkRowGuard{held: held}
 		}
+		files.MergeFrom(peer.fileMap)
 		paths = append(paths, peer.torrentPaths...)
 	}
 	if held := own.holdsLinkRows("this instance"); held != "" {
@@ -54,7 +55,7 @@ func (s *Service) newLinkRowGuard(ctx context.Context, scanned *models.Instance,
 	if err != nil {
 		return &linkRowGuard{held: fmt.Sprintf("could not check which files torrents use, %s: %v. Fix access to that path or remove the torrent, then run a new scan", linkRowsKept, err)}
 	}
-	return &linkRowGuard{protected: &protectedPaths{d: d, inUse: ids}}
+	return &linkRowGuard{protected: &protectedPaths{d: d, files: files, inUse: ids}}
 }
 
 func (r *buildFileMapResult) holdsLinkRows(who string) string {
@@ -93,6 +94,9 @@ func (g *linkRowGuard) keeps(ctx context.Context, backend fsops.Backend, row *mo
 }
 
 func (g *linkRowGuard) uses(ctx context.Context, backend fsops.Backend, path string) (bool, error) {
+	if g.protected.torrentFile(path) || g.protected.torrentFileIn(path) {
+		return true, nil
+	}
 	info, err := backend.Lstat(ctx, path)
 	if err == nil && info.IsSymlink {
 		info, err = backend.Stat(ctx, path)
@@ -124,42 +128,12 @@ func (g *linkRowGuard) uses(ctx context.Context, backend fsops.Backend, path str
 }
 
 func (g *linkRowGuard) reachesFolderIn(ctx context.Context, backend fsops.Backend, dir string) (bool, error) {
-	walkCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	entries, err := backend.WalkDir(walkCtx, dir, fsops.WalkOptions{EmitStatErrors: true})
-	if pathGone(err) {
-		return false, nil
-	}
+	folders, linked, err := foldersIn(ctx, backend, dir)
 	if err != nil {
 		return false, err
 	}
-	var folders []string
-	for entry := range entries {
-		switch {
-		case pathGone(entry.Err):
-		case entry.Err != nil:
-			err = entry.Err
-		case entry.StatErr != nil && !pathGone(entry.StatErr):
-			err = entry.StatErr
-		case entry.IsDir, entry.IsSymlink:
-			folders = append(folders, entry.Path)
-		}
-	}
-	if err = cmp.Or(err, ctx.Err()); err != nil {
-		return false, err
-	}
-	infos, errs := fsops.StatAll(ctx, backend, folders)
-	for i := range folders {
-		if pathGone(errs[i]) {
-			continue
-		}
-		if errs[i] != nil {
-			return false, errs[i]
-		}
-		if !infos[i].IsDir {
-			continue
-		}
-		if reached, err := g.protected.inUse.reaches(infos[i]); reached || err != nil {
+	for _, info := range slices.Concat(folders, linked) {
+		if reached, err := g.protected.inUse.reaches(info); reached || err != nil {
 			return reached, err
 		}
 	}

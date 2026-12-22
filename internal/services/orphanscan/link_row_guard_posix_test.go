@@ -366,19 +366,6 @@ func TestLinkRowGuard_ReadsNoInstanceForADeletionWithoutLinkRows(t *testing.T) {
 	require.Nil(t, a.svc.newLinkRowGuard(t.Context(), a.instance, local.NewBackend(), &buildFileMapResult{}, rows))
 }
 
-func TestLinkBaseDirs_AnEmptyLinkBaseDirectoryReachedThroughALinkIsNotAnAbandonedFolder(t *testing.T) {
-	base := ""
-	opts := linkOptions{abandonedDirs: true, baseDirs: func(root string) string { return filepath.Join(root, "dl", "base") }}
-	a := newAliasFixture(t, opts, func(a *aliasFixture) {
-		base = filepath.Join(a.downloads, "base")
-		require.NoError(t, os.MkdirAll(base, 0o750))
-		require.NoError(t, os.Symlink(a.downloads, filepath.Join(a.root, "dl")))
-	})
-
-	a.requireKept(t, "downloads/base", "link base directory")
-	require.DirExists(t, base)
-}
-
 func TestLinkBaseDirs_DeletionKeepsADiscFolderThatHoldsALinkBaseDirectoryBelowALink(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		var movie string

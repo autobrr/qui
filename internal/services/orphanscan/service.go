@@ -997,6 +997,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 				scanWarnings = append(scanWarnings, fmt.Sprintf("No abandoned directories are listed: could not check which folders torrents use: %v", err))
 				abandoned = nil
 			default:
+				maps.Copy(reached.keys, linkBaseDirAncestorKeys(ctx, backend, instance, scope.LinkBaseDirs))
 				abandoned = dropDirsTorrentsReach(ctx, abandoned, reached, backend)
 			}
 		}
@@ -1248,7 +1249,7 @@ func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID in
 	if run.TriggeredBy != "scheduled" || settings == nil || !settings.AutoCleanupEnabled {
 		return
 	}
-	if run.LinkBaseDirFiles == run.FilesFound {
+	if run.FilesFound > 0 && run.LinkBaseDirFiles == run.FilesFound {
 		s.keepLinkBaseDirRun(ctx, instanceID, run)
 		return
 	}
@@ -1425,7 +1426,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 	})
 
 	scope := scopeFromSettings(settings).withPersistedRoots(run.ScanPaths)
-	scope.LinkBaseDirs = mergeRootLists(d, run.LinkBaseDirs, linkBaseDirs(ctx, deleteBackend, instance))
+	baseDirs := mergeRootLists(d, run.LinkBaseDirs, linkBaseDirs(ctx, deleteBackend, instance))
 	scope.AbandonedDirs = true
 	scope.TorrentPaths = true
 
@@ -1442,9 +1443,9 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		s.failRun(ctx, runID, instanceID, fmt.Sprintf("invalid ignore paths: %v", err))
 		return
 	}
-	protected.linkBaseDirs = scope.LinkBaseDirs
+	protected.linkBaseDirs = baseDirs
 	guard := s.newLinkRowGuard(ctx, instance, deleteBackend, fileMapResult, files)
-	linkBaseDirKeys := linkBaseDirAncestorKeys(ctx, deleteBackend, instance, scope.LinkBaseDirs)
+	linkBaseDirKeys := linkBaseDirAncestorKeys(ctx, deleteBackend, instance, baseDirs)
 	protected.linkBaseDirIDs = func(info *fsops.LstatInfo) bool {
 		key, ok := fsops.FileKeyOf(info.FileID, instance)
 		_, held := linkBaseDirKeys[key]
@@ -2420,6 +2421,9 @@ func (s *Service) buildFileMap(ctx context.Context, scanned *models.Instance, ba
 			continue
 		}
 
+		if !scanRootsOverlap(d, result.scanRoots, slices.Concat(otherRoots, otherResult.scanRoots, otherResult.skippedRoots)) {
+			otherResult.limitToLinkBaseDirs()
+		}
 		added := result.mergeProtection(d, otherResult)
 		log.Debug().
 			Int("instance", inst.ID).

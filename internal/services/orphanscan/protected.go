@@ -4,6 +4,7 @@
 package orphanscan
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"sync"
@@ -54,6 +55,14 @@ func (p *protectedPaths) holdsScanRoot(dir string) bool {
 func (p *protectedPaths) holdsLinkBaseDir(dir string, info *fsops.LstatInfo) bool {
 	return slices.ContainsFunc(p.linkBaseDirs, func(base string) bool { return isSameOrDescendantPath(p.d, base, dir) }) ||
 		(p.linkBaseDirIDs != nil && p.linkBaseDirIDs(info))
+}
+
+func (p *protectedPaths) linkBaseDirIn(ctx context.Context, dir string, backend fsops.Backend) (bool, error) {
+	if len(p.linkBaseDirs) == 0 || p.linkBaseDirIDs == nil {
+		return false, nil
+	}
+	folders, _, err := foldersIn(ctx, backend, dir)
+	return slices.ContainsFunc(folders, p.linkBaseDirIDs), err
 }
 
 func (p *protectedPaths) torrentFile(path string) bool {

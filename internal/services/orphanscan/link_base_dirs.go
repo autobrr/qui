@@ -91,7 +91,7 @@ func ancestorMatching(d fsops.PathDialect, path, root string) (string, bool) {
 func anyOnDisk(ctx context.Context, roots []string, backend fsops.Backend) bool {
 	return slices.ContainsFunc(roots, func(root string) bool {
 		_, err := backend.Stat(ctx, root)
-		return err == nil
+		return !pathGone(err)
 	})
 }
 
@@ -102,7 +102,7 @@ func underAnyDir(d fsops.PathDialect, path string, dirs []string) bool {
 func withoutPendingLinkBaseDirs(d fsops.PathDialect, baseRoots, metadataRoots []string) (walk, warnings []string) {
 	for _, root := range baseRoots {
 		if underAnyDir(d, root, metadataRoots) {
-			warnings = append(warnings, fmt.Sprintf("A torrent that waits for its metadata holds link base directory %s, so this scan lists nothing from it.", root))
+			warnings = append(warnings, fmt.Sprintf("A torrent whose files qBittorrent cannot list yet holds link base directory %s, so this scan lists nothing from it.", root))
 			continue
 		}
 		walk = append(walk, root)
@@ -118,6 +118,11 @@ func (p *protectedPaths) ignoring(paths []string) *protectedPaths {
 		ignoring.normIgnorePaths = append(ignoring.normIgnorePaths, fsops.NormalizePath(p.d, path))
 	}
 	return &ignoring
+}
+
+func (r *buildFileMapResult) limitToLinkBaseDirs() {
+	r.metadataRoots = slices.Concat(r.metadataRoots, r.skippedRoots)
+	r.scanRoots, r.skippedRoots, r.torrentPaths = nil, nil, nil
 }
 
 func (r *buildFileMapResult) skipLinkBaseDirsOf(d fsops.PathDialect, linkBaseDirs, peerRoots []string, warning string) {
