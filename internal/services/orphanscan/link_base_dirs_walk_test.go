@@ -37,7 +37,7 @@ func TestLinkBaseDirs_KeepTheFilesOfATorrentWithoutMetadata(t *testing.T) {
 		f.svc.WaitForRuns()
 
 		require.FileExists(t, filepath.Join(show(f.root), "e01.mkv"))
-		require.NoFileExists(t, filepath.Join(f.links, "stray.mkv"))
+		require.FileExists(t, filepath.Join(f.links, "stray.mkv"))
 	})
 }
 

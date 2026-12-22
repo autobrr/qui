@@ -4,7 +4,6 @@
 package orphanscan
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -1440,7 +1439,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		return
 	}
 	protected.linkBaseDirs = scope.LinkBaseDirs
-	guard := s.newLinkRowGuard(ctx, instance, deleteBackend, fileMapResult.mergedPeers, files)
+	guard := s.newLinkRowGuard(ctx, instance, deleteBackend, fileMapResult, files)
 	linkBaseDirKeys := linkBaseDirAncestorKeys(ctx, deleteBackend, instance, scope.LinkBaseDirs)
 	protected.linkBaseDirIDs = func(info *fsops.LstatInfo) bool {
 		key, ok := fsops.FileKeyOf(info.FileID, instance)
@@ -1536,7 +1535,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			failedDeletes++
 			continue
 		}
-		if reason := cmp.Or(fileMapResult.holdsLinkRow(d, f), guard.keeps(ctx, deleteBackend, f)); reason != "" {
+		if reason := guard.keeps(ctx, deleteBackend, f); reason != "" {
 			s.updateFileStatus(ctx, f.ID, "skipped", reason)
 			continue
 		}
@@ -1601,7 +1600,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			s.updateFileStatus(ctx, dir.ID, "skipped", "path is protected by ignore paths")
 			continue
 		}
-		if reason := cmp.Or(fileMapResult.holdsLinkRow(d, dir), guard.keeps(ctx, deleteBackend, dir)); reason != "" {
+		if reason := guard.keeps(ctx, deleteBackend, dir); reason != "" {
 			s.updateFileStatus(ctx, dir.ID, "skipped", reason)
 			continue
 		}
@@ -1633,6 +1632,8 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			s.updateFileStatus(ctx, dir.ID, "skipped", "directory no longer exists")
 		case deleteDispositionSkippedNotDirectory:
 			s.updateFileStatus(ctx, dir.ID, "skipped", "path is no longer a directory")
+		case deleteDispositionSkippedHoldsLinkBaseDir:
+			s.updateFileStatus(ctx, dir.ID, "skipped", "path now holds a link base directory")
 		case deleteDispositionSkippedDirInUseThroughAlias:
 			s.updateFileStatus(ctx, dir.ID, "skipped", "a torrent now uses this directory through another path")
 		case deleteDispositionSkippedNotEmpty:
@@ -2149,7 +2150,6 @@ type buildFileMapResult struct {
 
 	unreadableLinkBaseDirs []string
 	unreadableLinkPeers    []string
-	mergedPeers            []int
 }
 
 func (r *buildFileMapResult) mergeProtection(d fsops.PathDialect, other *buildFileMapResult) int {
@@ -2416,7 +2416,6 @@ func (s *Service) buildFileMap(ctx context.Context, scanned *models.Instance, ba
 			continue
 		}
 
-		result.mergedPeers = append(result.mergedPeers, inst.ID)
 		added := result.mergeProtection(d, otherResult)
 		log.Debug().
 			Int("instance", inst.ID).

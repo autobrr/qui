@@ -95,14 +95,8 @@ func anyOnDisk(ctx context.Context, roots []string, backend fsops.Backend) bool 
 	})
 }
 
-const unreadableLinkPeerSkip = "the other instance that shares this link base directory could not be read"
-
 func underAnyDir(d fsops.PathDialect, path string, dirs []string) bool {
 	return slices.ContainsFunc(dirs, func(dir string) bool { return isSameOrDescendantPath(d, path, dir) })
-}
-
-func holdsAnyDir(d fsops.PathDialect, path string, dirs []string) bool {
-	return slices.ContainsFunc(dirs, func(dir string) bool { return isSameOrDescendantPath(d, dir, path) })
 }
 
 func withoutPendingLinkBaseDirs(d fsops.PathDialect, baseRoots, metadataRoots []string) (walk, warnings []string) {
@@ -114,16 +108,6 @@ func withoutPendingLinkBaseDirs(d fsops.PathDialect, baseRoots, metadataRoots []
 		walk = append(walk, root)
 	}
 	return walk, warnings
-}
-
-func (r *buildFileMapResult) holdsLinkRow(d fsops.PathDialect, row *models.OrphanScanFile) string {
-	switch {
-	case row.LinkBaseDirOnly && underAnyDir(d, row.FilePath, r.unreadableLinkBaseDirs):
-		return unreadableLinkPeerSkip
-	case row.LinkBaseDirOnly && (underAnyDir(d, row.FilePath, r.metadataRoots) || holdsAnyDir(d, row.FilePath, r.metadataRoots)):
-		return "a torrent that waits for its metadata may use this path"
-	}
-	return ""
 }
 
 func (p *protectedPaths) ignoring(paths []string) *protectedPaths {

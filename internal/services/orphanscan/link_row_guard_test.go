@@ -67,7 +67,7 @@ func TestLinkBaseDirs_AnotherInstanceElsewhereLeavesTheScanPathsAlone(t *testing
 	}
 }
 
-func TestLinkBaseDirs_ConfirmTrustsTheTorrentsOfAnInstanceTheScanAlreadyRead(t *testing.T) {
+func TestLinkBaseDirs_ConfirmKeepsTheLinkRowsWhileAnInstanceTheScanReadIsChecking(t *testing.T) {
 	var linked string
 	opts := linkOptions{
 		peerSavePath: func(root string) string { return filepath.Join(root, "links", "TrackerB", "Peer") },
@@ -82,5 +82,6 @@ func TestLinkBaseDirs_ConfirmTrustsTheTorrentsOfAnInstanceTheScanAlreadyRead(t *
 	require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, f.runID))
 	f.svc.WaitForRuns()
 
-	require.NoFileExists(t, linked)
+	require.FileExists(t, linked)
+	require.Equal(t, []linkRow{{path: "links/x.mkv", only: true, status: models.OrphanScanFileStatusSkipped}}, f.rows(t))
 }
