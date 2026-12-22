@@ -124,3 +124,20 @@ func TestLinkBaseDirs_DeletionKeepsADiscFolderThatHoldsALinkBaseDirectoryThrough
 	require.FileExists(t, filepath.Join(movie, "links", "x.mkv"))
 	require.Equal(t, []linkRow{{path: "downloads/Movie", status: models.OrphanScanFileStatusSkipped}}, f.rows(t))
 }
+
+func TestLinkBaseDirs_DeletionKeepsTheFilesOfAPeerThatReachesALinkBaseDirectoryThroughALink(t *testing.T) {
+	var live string
+	opts := linkOptions{peerSavePath: func(root string) string { return filepath.Join(root, "peer") }}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		live = filepath.Join(f.links, "TrackerB", "peer.mkv")
+		writeFile(t, live)
+		require.NoError(t, os.Symlink(filepath.Join(f.links, "TrackerB"), filepath.Join(f.root, "peer")))
+	})
+	require.Equal(t, []linkRow{{path: "links/TrackerB/peer.mkv", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
+
+	require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, f.runID))
+	f.svc.WaitForRuns()
+
+	require.FileExists(t, live)
+	require.Equal(t, []linkRow{{path: "links/TrackerB/peer.mkv", only: true, status: models.OrphanScanFileStatusSkipped}}, f.rows(t))
+}

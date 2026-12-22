@@ -430,3 +430,24 @@ func TestLinkBaseDirs_AnUnreadablePeerIsCheckedLiveBeforeItsCachedRootsDecide(t 
 	require.NoFileExists(t, normal)
 	require.FileExists(t, shared)
 }
+
+func TestLinkBaseDirs_AnUnreadablePeerElsewhereLeavesOutEveryLinkBaseDirectory(t *testing.T) {
+	var normal string
+	opts := linkOptions{
+		scheduled: true, autoCleanupMaxFiles: 100,
+		peerSavePath: func(root string) string { return filepath.Join(root, "peer") },
+		peerFails:    true,
+	}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		normal = filepath.Join(f.downloads, "old.mkv")
+		writeFile(t, normal)
+		writeFile(t, filepath.Join(f.links, "x.mkv"))
+	})
+
+	run := f.run(t)
+	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
+	require.False(t, run.Partial)
+	require.Contains(t, run.ErrorMessage, errPeerFiles.Error())
+	require.NoFileExists(t, normal)
+	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted}}, f.rows(t))
+}

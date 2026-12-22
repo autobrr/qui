@@ -2392,12 +2392,14 @@ func (s *Service) buildFileMap(ctx context.Context, scanned *models.Instance, ba
 		}
 
 		walked := slices.Concat(result.scanRoots, scope.LinkBaseDirs)
+		aliasOnly := false
 		if !scanRootsOverlap(d, walked, otherRoots) || (source != "live" && !scanRootsOverlap(d, result.scanRoots, otherRoots)) {
 			confirmedRoots, err := s.buildInstanceScanRoots(ctx, d, inst.ID, 90*time.Second)
 			if err != nil {
 				return nil, fmt.Errorf("could not confirm non-overlapping scan roots for other %s (id=%d name=%q): %w", peer, inst.ID, inst.Name, err)
 			}
-			if !scanRootsOverlap(d, walked, confirmedRoots) {
+			aliasOnly = !scanRootsOverlap(d, walked, confirmedRoots)
+			if aliasOnly && len(scope.LinkBaseDirs) == 0 {
 				continue
 			}
 			otherRoots, source = confirmedRoots, "live"
@@ -2408,8 +2410,17 @@ func (s *Service) buildFileMap(ctx context.Context, scanned *models.Instance, ba
 			return nil, fmt.Errorf("overlapping %s unavailable (id=%d name=%q): %w", peer, inst.ID, inst.Name, err)
 		}
 		if err != nil {
-			result.skipLinkBaseDirsOf(d, scope.LinkBaseDirs, otherRoots,
-				fmt.Sprintf("Could not read the torrents of the other %s (id=%d name=%q), so this scan lists nothing from the link base directories it shares: %v", peer, inst.ID, inst.Name, err))
+			shared := otherRoots
+			if aliasOnly {
+				shared = scope.LinkBaseDirs
+			}
+			result.skipLinkBaseDirsOf(d, scope.LinkBaseDirs, shared,
+				fmt.Sprintf("Could not read the torrents of the other %s (id=%d name=%q), so this scan lists nothing from the link base directories where its files can be: %v", peer, inst.ID, inst.Name, err))
+			continue
+		}
+		if aliasOnly {
+			result.fileMap.MergeFrom(otherResult.fileMap)
+			result.torrentPaths = append(result.torrentPaths, otherResult.torrentPaths...)
 			continue
 		}
 
