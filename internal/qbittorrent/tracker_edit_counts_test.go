@@ -59,12 +59,15 @@ func TestRemoveTrackersSendsTheExactAddressesToQBittorrent(t *testing.T) {
 		urls    []string
 		refuse  bool
 	}{
-		"plain URLs need no version lookup": {"", false, []string{other, other + "2"}, false},
+		"ASCII URLs need no version lookup": {"", false, []string{other, other + "\x7f2"}, false},
+		"four-part release":                 {"v4.4.3.1", false, []string{escaped}, false},
+		"beta before URL decoding":          {"v5.0.0beta1", false, []string{escaped}, false},
+		"RC with URL decoding":              {"v5.3.0rc1", true, []string{escaped}, false},
 		"5.0.3 takes the URL as listed":     {"v5.0.3", false, []string{escaped}, false},
 		"5.0.4 decodes once":                {"v5.0.4", true, []string{escaped}, false},
 		"a pipe belongs to one URL":         {"v5.3.1", true, []string{other, pipe}, false},
 		"a pipe on the old API":             {"v5.0.3", false, []string{pipe}, true},
-		"unknown decoding rules":            {"unknown", false, []string{escaped}, true},
+		"unknown decoding rules":            {"v5.3.0unknown1", false, []string{escaped}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
