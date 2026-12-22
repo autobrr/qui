@@ -111,6 +111,34 @@ func TestAnOlderTrackerReadCannotUndoTheLastRemoval(t *testing.T) {
 	require.True(t, noTracker.match(&qbt.Torrent{Hash: flagsHashDown}), "the last URL was removed before the first read returned")
 }
 
+func TestAnOlderTrackerReadCannotUndoAnAddition(t *testing.T) {
+	t.Parallel()
+	const removed = "https://ok.example.invalid/announce\nhttps://second.example.invalid/announce"
+	rig := newFlagsRig(t)
+	rig.pass(t)
+	rig.sm.StopSyncsAfterWrites()
+	client, err := rig.sm.clientPool.GetClient(t.Context(), 1)
+	require.NoError(t, err)
+	var addErr error
+	serveInProcess(client.api, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v2/torrents/trackers" {
+			_, _ = w.Write([]byte("[]"))
+			addErr = rig.sm.AddTorrentTrackers(t.Context(), 1, flagsHashHealthy, "https://ok.example.invalid/new")
+			return
+		}
+		rig.srv.Config.Handler.ServeHTTP(w, r)
+	}))
+	require.NoError(t, rig.sm.RemoveTorrentTrackers(t.Context(), 1, flagsHashHealthy, removed))
+	require.NoError(t, addErr)
+	view := TorrentListView{InstanceID: 1, CacheOnly: true, SidebarCounts: true, Filters: FilterOptions{Trackers: []string{"ok.example.invalid"}}}
+	result, err := rig.sm.ListTorrents(t.Context(), view)
+	require.NoError(t, err)
+	require.Equal(t, 1, result.Total)
+	require.Equal(t, 1, result.Counts.Trackers["ok.example.invalid"])
+	require.Zero(t, result.Counts.Trackers["second.example.invalid"])
+	require.Zero(t, result.Counts.Trackers[""])
+}
+
 func TestTrackerHealthCannotReinstateARemovedDomain(t *testing.T) {
 	t.Parallel()
 	rig := newFlagsRig(t)
