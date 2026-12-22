@@ -12,7 +12,7 @@ Before you post or apply a review suggestion that changes or removes a code bran
 ## Documentation
 
 - Before you open a PR or add commits to one, review the complete PR diff for documentation needs. If the diff needs Docusaurus documentation, update `documentation/docs/` in the same PR. State in the final report whether you updated the documentation or why no update was needed.
-- When available, use the `simple-english`, `unslop`, and `stop-slop` skills for documentation prose.
+- When available, use the `unslop` and `stop-slop` skills for documentation prose.
 - Keep `README.md` concise; put feature deep-dives in `documentation/docs/`.
 - Netlify builds getqui.com from `main`, so a docs change merged to `develop` goes live with the next release, or earlier through a PR to `main` that cherry-picks the squashed commit (`main` is protected). After that PR merges, a maintainer merges `main` into `develop`.
 - A pull request writes no release notes page. `release-notes.yml` writes `documentation/blog/` from the published GitHub release, and the maintainer writes its Highlights. Text that users should read in the release notes goes in the Breaking change or Behaviour change section of the PR body.
