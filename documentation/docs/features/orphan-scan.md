@@ -107,7 +107,7 @@ qui keeps no record of the files that it linked, so it cannot tell a leftover cr
 
 A file that your other scan paths reach is handled as before, also when it is inside a link base directory. This is the case when a link base directory is inside the default save path and **Scan Default Save Path** is on.
 
-Ignore paths, the grace period, and the protection of files that other instances and a [cross-seed route](./cross-seed/hardlink-mode.md#cross-seed-instance) use apply below a link base directory as they do elsewhere. To keep your own files there out of the list, add an ignore path for their folder. qui never lists or removes a link base directory itself, also when it is empty and inside the default save path.
+Ignore paths, the grace period, and the protection of files that other instances and a [cross-seed route](./cross-seed/hardlink-mode.md#cross-seed-instance) use apply below a link base directory as they do elsewhere. To keep your own files there out of the list, add an ignore path for their folder. qui never lists or removes a link base directory itself. An empty link base directory inside the default save path was listed as an abandoned directory before, and is now never listed.
 
 A link base directory is not a scan path. A missing one is skipped without a word. If qui cannot read a link base directory completely, including the file identity of every file in it, it lists nothing from that directory and says so in the run details. Neither case fails the scan or makes it a [partial scan](#partial-scans), and qui still cleans up your other scan paths.
 
