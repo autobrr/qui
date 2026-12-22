@@ -186,6 +186,14 @@ type failingStat struct {
 	fsops.Backend
 	paths []string
 	err   error
+	lstat bool
+}
+
+func (b failingStat) Lstat(ctx context.Context, path string) (*fsops.LstatInfo, error) {
+	if b.lstat && slices.Contains(b.paths, path) {
+		return nil, b.err
+	}
+	return b.Backend.Lstat(ctx, path)
 }
 
 func (b failingStat) Stat(ctx context.Context, path string) (*fsops.LstatInfo, error) {
@@ -197,9 +205,15 @@ func (b failingStat) Stat(ctx context.Context, path string) (*fsops.LstatInfo, e
 
 func TestLinkBaseDirs_AFailedLookupOfALinkBaseDirectoryBehindALinkKeepsTheFolders(t *testing.T) {
 	for _, tc := range []struct {
-		err          error
-		linked, kept bool
-	}{{errLstat, true, true}, {errLstat, false, false}, {os.ErrPermission, true, false}, {os.ErrNotExist, true, false}} {
+		err                 error
+		linked, lstat, kept bool
+	}{
+		{errLstat, true, false, true},
+		{errLstat, false, false, false},
+		{fsops.ErrConnectionLost, true, true, true},
+		{os.ErrPermission, true, true, false},
+		{os.ErrNotExist, true, true, false},
+	} {
 		a := newAliasFixture(t, linkOptions{abandonedDirs: true}, func(a *aliasFixture) {
 			writeFile(t, filepath.Join(a.downloads, "Movie", "BDMV", "index.bdmv"))
 			require.NoError(t, os.Mkdir(filepath.Join(a.downloads, "Gone"), 0o750))
@@ -209,7 +223,7 @@ func TestLinkBaseDirs_AFailedLookupOfALinkBaseDirectoryBehindALinkKeepsTheFolder
 		})
 		base := filepath.Join(a.root, "into", "base")
 		a.instance.HardlinkBaseDir = base
-		a.svc.backendPool = fsops.NewPool(linkInstanceGetter{a.instance}, failingStat{local.NewBackend(), []string{base, filepath.Dir(base)}, tc.err})
+		a.svc.backendPool = fsops.NewPool(linkInstanceGetter{a.instance}, failingStat{local.NewBackend(), []string{base, filepath.Dir(base)}, tc.err, tc.lstat})
 
 		reasons := a.confirm(t)
 		require.Equal(t, "deleted: ", reasons["downloads/old.mkv"])

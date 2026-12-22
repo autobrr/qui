@@ -76,7 +76,8 @@ func linkBaseDirAncestorKeys(ctx context.Context, backend fsops.Backend, instanc
 			} else if key, err := fileKey(info, instance); err == nil {
 				keys[key] = struct{}{}
 			}
-			if entry, err := backend.Lstat(ctx, p); err == nil && entry.IsSymlink {
+			entry, err := backend.Lstat(ctx, p)
+			if err == nil && entry.IsSymlink || errors.Is(err, fsops.ErrConnectionLost) {
 				throughLink = true
 			}
 			if d.Dir(p) == p {
