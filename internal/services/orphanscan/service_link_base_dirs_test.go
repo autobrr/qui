@@ -58,7 +58,7 @@ func (b noIdentityBelowBackend) WalkDir(ctx context.Context, root string, opts f
 			}
 		}
 		if b.fail && root == b.dir {
-			out <- fsops.WalkEntry{LstatInfo: fsops.LstatInfo{Path: filepath.Join(root, "lost")}, Err: errLinkLost}
+			out <- fsops.WalkEntry{Path: filepath.Join(root, "lost"), Err: errLinkLost}
 		}
 	}()
 	return out, nil
