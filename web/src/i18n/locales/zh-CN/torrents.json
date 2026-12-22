@@ -1105,6 +1105,7 @@
       "peersFailed": "添加节点失败：{{error}}",
       "peerBanned": "节点封禁成功",
       "peerBanFailed": "封禁节点失败：{{error}}",
+      "trackerRemovalFailed": "移除 Tracker 失败",
       "trackerUpdateFailed": "更新 Tracker 失败",
       "deletedTorrents_other": "已删除 {{count}} 个种子",
       "deletedTorrent": "已删除种子：{{name}}",
@@ -1261,6 +1262,10 @@
   },
   "trackerContextMenu": {
     "editTrackerUrl": "编辑 Tracker URL…",
+    "remove": "移除 Tracker…",
+    "title": "从此种子中移除 Tracker？",
+    "description": "使用此 URL 的其他种子不受影响。",
+    "confirm": "移除 Tracker",
     "editUnsupported": "需要 Web API 2.2 或更高版本的 qBittorrent"
   },
   "peersTable": {

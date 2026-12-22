@@ -1179,6 +1179,7 @@
       "peersFailed": "Hinzufügen der Peers fehlgeschlagen: {{error}}",
       "peerBanned": "Peer erfolgreich gesperrt",
       "peerBanFailed": "Sperren des Peers fehlgeschlagen: {{error}}",
+      "trackerRemovalFailed": "Tracker konnte nicht entfernt werden",
       "trackerUpdateFailed": "Aktualisieren des Trackers fehlgeschlagen",
       "deletedTorrents_one": "{{count}} Torrent gelöscht",
       "deletedTorrents_other": "{{count}} Torrents gelöscht",
@@ -1343,6 +1344,10 @@
   },
   "trackerContextMenu": {
     "editTrackerUrl": "Tracker-URL bearbeiten…",
+    "remove": "Tracker entfernen…",
+    "title": "Tracker aus diesem Torrent entfernen?",
+    "description": "Andere Torrents, die diese URL verwenden, bleiben unverändert.",
+    "confirm": "Tracker entfernen",
     "editUnsupported": "Erfordert qBittorrent mit Web-API 2.2 oder neuer"
   },
   "peersTable": {

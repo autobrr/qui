@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { FilesystemCapabilities } from "@/types"
 import { api } from "@/lib/api"
@@ -68,6 +68,8 @@ import { TorrentDetailsPanel } from "./TorrentDetailsPanel"
 
 afterEach(() => {
   cleanup()
+  mocks.tab[0] = "content"
+  delete mocks.queries["torrent-trackers"]
   mocks.capabilities = mocks.empty
   vi.restoreAllMocks()
   vi.clearAllMocks()
@@ -116,5 +118,58 @@ describe("TorrentDetailsPanel file selection", () => {
     fireEvent.click(await screen.findByRole("button", { name: "detailsPanel.actions.selectNone" }))
 
     await vi.waitFor(() => expect(setPriority).toHaveBeenLastCalledWith(1, "def", [0], 0))
+  })
+})
+
+describe("TorrentDetailsPanel tracker removal", () => {
+  const hash = "a".repeat(40)
+  const url = "https://bay.example.invalid/two"
+  function renderTrackers(supported: boolean) {
+    mocks.tab[0] = "trackers"
+    mocks.capabilities = { ...mocks.empty, data: { supportsTrackerEditing: supported } }
+    mocks.queries["torrent-trackers"] = {
+      ...mocks.empty,
+      data: ["** [DHT] **", "https://bay.example.invalid/one", url].map(url => ({ url, status: 2, msg: "" })),
+    }
+    const client = new QueryClient()
+    const write = vi.spyOn(api, "bulkAction").mockResolvedValue(undefined)
+    const panel = (id: number) => (
+      <QueryClientProvider client={client}>
+        <TorrentDetailsPanel instanceId={id} torrent={{ ...torrent, hash }} layout="mobile" />
+      </QueryClientProvider>
+    )
+    const { rerender } = render(panel(1))
+    return { write, switchInstance: () => rerender(panel(2)) }
+  }
+
+  it("removes only the chosen URL on one torrent after confirmation", async () => {
+    const { write } = renderTrackers(true)
+    const row = await screen.findByText(url)
+    expect(screen.getByRole("tab", { name: /detailsPanel.tabs.trackers/ }).textContent).toContain("2")
+    fireEvent.click(row)
+    fireEvent.click(await screen.findByRole("menuitem", { name: "trackerContextMenu.remove" }))
+    const dialog = await screen.findByRole("alertdialog")
+    expect(dialog.textContent).toContain(url)
+    expect(write).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole("button", { name: "trackerContextMenu.confirm" }))
+    await vi.waitFor(() => expect(write).toHaveBeenCalledWith(1, { hashes: [hash], action: "removeTrackers", trackerURLs: url }))
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+  })
+
+  it("dismisses a removal when the same torrent opens on another instance", async () => {
+    const { write, switchInstance } = renderTrackers(true)
+    fireEvent.click(await screen.findByText(url))
+    fireEvent.click(await screen.findByRole("menuitem", { name: "trackerContextMenu.remove" }))
+    await screen.findByRole("alertdialog")
+    switchInstance()
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  it("disables removal on a Web API without tracker editing", async () => {
+    renderTrackers(false)
+    fireEvent.click(await screen.findByText(url))
+    const remove = await screen.findByRole("menuitem", { name: /trackerContextMenu.remove/ })
+    expect(remove.getAttribute("aria-disabled")).toBe("true")
   })
 })

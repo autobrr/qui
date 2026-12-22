@@ -190,12 +190,8 @@ func (sm *SyncManager) editTrackers(instanceID int, client *Client, urls Tracker
 			}
 		}
 	}
-	for _, trackerURL := range urls.Removed {
-		if domain := sm.ExtractDomainFromURL(strings.TrimSpace(trackerURL)); knownDomain(domain) {
-			for _, hash := range hashes {
-				sm.removeHashFromTrackerMapping(instanceID, hash, domain)
-			}
-		}
+	if len(urls.Removed) > 0 {
+		sm.removeHashFromAllTrackerMappings(instanceID, hashes)
 	}
 }
 

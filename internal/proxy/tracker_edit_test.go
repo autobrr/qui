@@ -227,6 +227,32 @@ func TestATrackerEditInQuiMovesTheTrackerCountsOfTheAcceptedTorrentsAtOnce(t *te
 	}
 }
 
+func TestRemovingOneTrackerURLKeepsTheTorrentUnderTheDomainUntilItsLastURLIsGone(t *testing.T) {
+	t.Parallel()
+	const domain = "tracker.example.invalid"
+	const second = "https://tracker.example.invalid/second"
+	r := newProxyRig(t)
+	a := r.perRelease(proxyHashA, "tv")
+	a.Trackers = []qbt.TorrentTracker{unregisteredTracker[0], {Url: second}, {Url: otherUnregisteredURL}}
+	r.add(a)
+	r.watchTrackerHealth(proxyHashA)
+	sm := r.handler.syncManager
+	require.Equal(t, 1, r.trackerCounts()[domain])
+
+	for i, tracker := range []string{second, unregisteredURL} {
+		require.NoError(t, sm.RemoveTorrentTrackers(t.Context(), r.instanceID, proxyHashA, tracker))
+		require.NoError(t, r.client.SyncOwner().Sync(t.Context()))
+		counts := r.trackerCounts()
+		require.Equal(t, 1-i, counts[domain])
+		require.Equal(t, 1, counts["other.example.invalid"])
+		filtered, err := sm.ListTorrents(t.Context(), qbittorrent.TorrentListView{
+			InstanceID: r.instanceID, CacheOnly: true, Filters: qbittorrent.FilterOptions{Trackers: []string{domain}},
+		})
+		require.NoError(t, err)
+		require.Equal(t, 1-i, filtered.Total)
+	}
+}
+
 func TestATrackerEditInQuiTakesTheTorrentOutOfItsOldTrackerBeforeQuiKnowsTheTrackers(t *testing.T) {
 	t.Parallel()
 	r := newProxyRigWorker(t, false)

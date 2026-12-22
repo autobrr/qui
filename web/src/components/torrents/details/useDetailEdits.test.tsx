@@ -99,4 +99,24 @@ describe("useDetailEdits", () => {
     await waitFor(() => expect(queryClient.getQueryData<TorrentTracker[]>(trackersKey)?.[0].url).toBe(tracker.url))
     expect(mocks.toast.error).toHaveBeenCalledWith("detailsPanel.toast.trackerUpdateFailed", { description: "edit failed" })
   })
+
+  it("keeps a refused tracker and drops only the accepted URL on retry", async () => {
+    const hash = "b".repeat(40)
+    const key = ["torrent-trackers", 1, hash]
+    const request = deferred()
+    const { queryClient, result } = setup(vi.fn().mockReturnValueOnce(request.promise).mockResolvedValue(undefined))
+    const other = { ...tracker, url: tracker.url + "?other" }
+    queryClient.setQueryData(key, [tracker, other])
+    const remove = () => result.current.removeTracker.mutate({ hash, url: tracker.url })
+
+    act(remove)
+    await act(async () => request.reject(new Error(tracker.url)))
+    await waitFor(() => expect(result.current.removeTracker.isError).toBe(true))
+    expect(mocks.toast.error).toHaveBeenCalledWith("detailsPanel.toast.trackerRemovalFailed")
+    expect(queryClient.getQueryData(key)).toEqual([tracker, other])
+
+    act(remove)
+    await waitFor(() => expect(queryClient.getQueryData(key)).toEqual([other]))
+    expect(queryClient.getQueryData(trackersKey)).toEqual([tracker])
+  })
 })

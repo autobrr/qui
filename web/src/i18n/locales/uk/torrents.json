@@ -1347,6 +1347,7 @@
       "peersFailed": "Не вдалося додати піри: {{error}}",
       "peerBanned": "Піра успішно заблоковано",
       "peerBanFailed": "Не вдалося заблокувати піра: {{error}}",
+      "trackerRemovalFailed": "Не вдалося вилучити трекер",
       "trackerUpdateFailed": "Не вдалося оновити трекер",
       "deletedTorrents_one": "Видалено {{count}} торент",
       "deletedTorrents_few": "Видалено {{count}} торенти",
@@ -1527,6 +1528,10 @@
   },
   "trackerContextMenu": {
     "editTrackerUrl": "Редагувати URL трекера…",
+    "remove": "Вилучити трекер…",
+    "title": "Вилучити трекер із цього торента?",
+    "description": "Інші торенти, які використовують цю URL-адресу, не зміняться.",
+    "confirm": "Вилучити трекер",
     "editUnsupported": "Потрібен qBittorrent з Web API 2.2 або новішим"
   },
   "peersTable": {

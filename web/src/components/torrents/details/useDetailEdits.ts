@@ -109,5 +109,13 @@ export function useDetailEdits(instanceId: number, sendBulkAction: SendBulkActio
     onSettled: (_data, _error, { hash }) => void queryClient.invalidateQueries({ queryKey: ["torrent-trackers", instanceId, hash] }),
   })
 
-  return { pendingFileIndices, setFilePriority, renameFile, renameFolder, editTracker }
+  const removeTracker = useMutation({
+    mutationFn: async ({ hash, url }: { hash: string; url: string }) => {
+      await sendBulkAction(instanceId, { hashes: [hash], action: "removeTrackers", trackerURLs: url })
+      await patchCache<TorrentTracker[]>(queryClient, ["torrent-trackers", instanceId, hash], trackers => trackers.filter(tracker => tracker.url !== url))
+    },
+    onError: () => toast.error(t("detailsPanel.toast.trackerRemovalFailed")),
+  })
+
+  return { pendingFileIndices, setFilePriority, renameFile, renameFolder, editTracker, removeTracker }
 }

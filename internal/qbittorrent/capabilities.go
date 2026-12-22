@@ -5,6 +5,7 @@ package qbittorrent
 
 import (
 	"context"
+	"strings"
 
 	"github.com/Masterminds/semver/v3"
 )
@@ -100,4 +101,18 @@ func (sm *SyncManager) WebAPIVersionsChanged(ctx context.Context, versions map[i
 		}
 	}
 	return false
+}
+
+var trackerRemovalDecodingSince = semver.MustParse("5.0.4")
+
+func (c *Client) decodesTrackerRemovalURLs(ctx context.Context) (bool, error) {
+	raw, err := c.api.GetAppVersionCtx(ctx)
+	if err != nil {
+		return false, err
+	}
+	version, err := semver.NewVersion(strings.TrimSpace(raw))
+	if err != nil {
+		return false, err
+	}
+	return !version.LessThan(trackerRemovalDecodingSince), nil
 }

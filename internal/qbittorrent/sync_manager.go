@@ -20,6 +20,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -4614,13 +4615,7 @@ func (sm *SyncManager) AddTorrentTrackers(ctx context.Context, instanceID int, h
 }
 
 func (sm *SyncManager) RemoveTorrentTrackers(ctx context.Context, instanceID int, hash, urls string) error {
-	change := Change{Kind: ChangeTrackerEdit, Trackers: TrackerURLs{Removed: strings.Split(urls, "\n")}}
-	return sm.editGated(ctx, instanceID, []string{hash}, "remove trackers", change, trackerEditor, func(client *Client, forwarded []string) error {
-		if err := client.api.RemoveTrackersCtx(ctx, forwarded[0], urls); err != nil {
-			return fmt.Errorf("failed to remove trackers: %w", err)
-		}
-		return nil
-	})
+	return sm.BulkRemoveTrackers(ctx, instanceID, []string{hash}, urls)
 }
 
 func (sm *SyncManager) BulkEditTrackers(ctx context.Context, instanceID int, hashes []string, oldURL, newURL string) error {
@@ -4647,10 +4642,43 @@ func (sm *SyncManager) BulkAddTrackers(ctx context.Context, instanceID int, hash
 }
 
 func (sm *SyncManager) BulkRemoveTrackers(ctx context.Context, instanceID int, hashes []string, urls string) error {
+	urls = strings.ReplaceAll(urls, "\r\n", "\n")
+	param, err := sm.trackerRemovalParam(ctx, instanceID, urls)
+	if err != nil {
+		return err
+	}
 	change := Change{Kind: ChangeTrackerEdit, Trackers: TrackerURLs{Removed: strings.Split(urls, "\n")}}
 	return sm.editEach(ctx, instanceID, hashes, "remove trackers", change, func(client *Client, hash string) error {
-		return client.api.RemoveTrackersCtx(ctx, hash, urls)
+		if err := client.api.RemoveTrackersCtx(ctx, hash, param); err != nil {
+			return hideURL(err, param)
+		}
+		return nil
 	})
+}
+
+func (sm *SyncManager) trackerRemovalParam(ctx context.Context, instanceID int, urls string) (string, error) {
+	if !strings.ContainsFunc(urls, func(r rune) bool { return r == '%' || r == '|' || r > unicode.MaxASCII }) {
+		return strings.ReplaceAll(urls, "\n", "|"), nil
+	}
+	client, err := sm.clientPool.GetClient(ctx, instanceID)
+	if err != nil {
+		return "", err
+	}
+	decodes, err := client.decodesTrackerRemovalURLs(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !decodes {
+		if strings.Contains(urls, "|") {
+			return "", errors.New("this qBittorrent version cannot remove a tracker URL containing a pipe")
+		}
+		return strings.ReplaceAll(urls, "\n", "|"), nil
+	}
+	encoded := strings.Split(urls, "\n")
+	for i, u := range encoded {
+		encoded[i] = url.PathEscape(u)
+	}
+	return strings.Join(encoded, "|"), nil
 }
 
 func (sm *SyncManager) CreateTorrent(ctx context.Context, instanceID int, params qbt.TorrentCreationParams) (*qbt.TorrentCreationTaskResponse, error) {

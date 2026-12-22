@@ -45,6 +45,18 @@ export function ContextMenuActions({ actions }: { actions: readonly RowAction[] 
   ))
 }
 
+export function DropdownMenuActions({ actions }: { actions: readonly RowAction[] }) {
+  return actions.map((action, index) => (
+    <Fragment key={action.id}>
+      {startsDangerZone(actions, index) && <DropdownMenuSeparator />}
+      <DropdownMenuItem variant={action.destructive ? "destructive" : "default"} disabled={action.disabled} onSelect={action.onSelect}>
+        <action.icon />
+        <ActionLabel action={action} />
+      </DropdownMenuItem>
+    </Fragment>
+  ))
+}
+
 export function RowActionsMenu({ actions }: { actions: readonly RowAction[] }) {
   const { t } = useTranslation("torrents")
   if (actions.length === 0) return null
@@ -62,15 +74,7 @@ export function RowActionsMenu({ actions }: { actions: readonly RowAction[] }) {
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="min-w-44">
-        {actions.map((action, index) => (
-          <Fragment key={action.id}>
-            {startsDangerZone(actions, index) && <DropdownMenuSeparator />}
-            <DropdownMenuItem variant={action.destructive ? "destructive" : "default"} disabled={action.disabled} onSelect={action.onSelect}>
-              <action.icon />
-              <ActionLabel action={action} />
-            </DropdownMenuItem>
-          </Fragment>
-        ))}
+        <DropdownMenuActions actions={actions} />
       </DropdownMenuContent>
     </DropdownMenu>
   )
