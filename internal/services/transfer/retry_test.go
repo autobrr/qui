@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/dbinterface"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
@@ -306,6 +308,42 @@ func (f failTx) BeginTx(ctx context.Context, opts *sql.TxOptions) (dbinterface.T
 		return nil, errors.New("database is locked")
 	}
 	return f.Querier.BeginTx(ctx, opts)
+}
+
+func TestCancelAtTheStartOfATransferReleasesItsTorrent(t *testing.T) {
+	r := newRig(t)
+	var armed atomic.Bool
+	hold := holdCreate{Querier: r.db, armed: &armed, held: make(chan struct{}), release: make(chan struct{})}
+	release := sync.OnceFunc(func() { close(hold.release) })
+	r.restartOn(wakeAtCommit{Querier: hold, wake: release})
+	t.Cleanup(release)
+	r.sync.SetHolds(r.store)
+	s := newShow(t, showName)
+	r.seed(s)
+
+	armed.Store(true)
+	started := make(chan error, 1)
+	go func() {
+		_, err := r.svc.Start(t.Context(), r.request(s))
+		started <- err
+	}()
+	select {
+	case <-hold.held:
+	case err := <-started:
+		t.Fatalf("Start returned before the insert committed: %v", err)
+	}
+	ids, err := r.store.IDs(t.Context(), transfer.FilterWaiting)
+	require.NoError(t, err)
+	require.Len(t, ids, 1)
+	require.NoError(t, r.svc.Cancel(t.Context(), ids[0]))
+	require.NoError(t, <-started)
+	r.svc.Wait()
+
+	record := r.get(ids[0])
+	require.Equal(t, transfer.StateCancelled, record.State)
+	require.False(t, record.FinishedAt.IsZero())
+	require.NoError(t, r.sync.DeleteTorrents(t.Context(), r.source.ID, []string{s.hash}, true, qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
+	require.False(t, r.src.Has(s.hash))
 }
 
 func TestCancelBeforeAnExportRunStartsKeepsItCancelled(t *testing.T) {

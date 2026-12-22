@@ -369,3 +369,40 @@ func TestRefreshTrackedFilesKeepsAlreadySeedingWithoutProof(t *testing.T) {
 		})
 	}
 }
+
+func TestTrackedFileNeedsWrite(t *testing.T) {
+	t.Parallel()
+
+	indexer := func(id int) *int { return &id }
+	stored := func(id int64, matchedIndexerID *int, searched []int) *models.DirScanFile {
+		return &models.DirScanFile{
+			ID:                 id,
+			DirectoryID:        1,
+			FilePath:           "/data/a.mkv",
+			FileSize:           10,
+			FileModTime:        time.Unix(1_700_000_000, 0),
+			FileID:             hardlink.UnixFileID(1, 2).Bytes(),
+			Status:             models.DirScanFileStatusNoMatch,
+			MatchedIndexerID:   matchedIndexerID,
+			SearchedIndexerIDs: searched,
+		}
+	}
+
+	tests := []struct {
+		name     string
+		existing *models.DirScanFile
+		scanned  *models.DirScanFile
+		want     bool
+	}{
+		{name: "new file", scanned: stored(0, nil, nil), want: true},
+		{name: "row from this scan that is not stored yet", existing: stored(0, nil, nil), scanned: stored(0, nil, nil), want: true},
+		{name: "unchanged row without indexers", existing: stored(5, nil, nil), scanned: stored(0, nil, nil), want: false},
+		{name: "unchanged row with indexers", existing: stored(5, indexer(3), []int{1, 2}), scanned: stored(0, indexer(3), []int{1, 2}), want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			require.Equal(t, tt.want, trackedFileNeedsWrite(tt.existing, tt.scanned))
+		})
+	}
+}

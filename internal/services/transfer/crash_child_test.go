@@ -118,7 +118,12 @@ func TestTransferCrashChild(t *testing.T) {
 	t.Cleanup(func() { closeService(t, svc) })
 	ids := make(chan int64, 1)
 	if plan.Cancel {
-		cancel := sync.OnceFunc(func() { require.NoError(t, svc.Cancel(t.Context(), <-ids)) })
+		cancel := sync.OnceFunc(func() {
+			require.NoError(t, svc.Cancel(t.Context(), <-ids))
+			if plan.At == "cancel answered" {
+				os.Exit(crashed)
+			}
+		})
 		d.onWrite = func(string) { cancel() }
 	}
 	switch {

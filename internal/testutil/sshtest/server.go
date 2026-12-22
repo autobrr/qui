@@ -92,6 +92,7 @@ type Server struct {
 	accepts        int
 	channels       int
 	keepalives     int
+	requests       int
 	inFlight       int
 	maxInFlight    int
 	holdFor        int
@@ -219,6 +220,12 @@ func (s *Server) SessionOpened() <-chan struct{} {
 	opened := make(chan struct{})
 	s.sessionWaiters = append(s.sessionWaiters, opened)
 	return opened
+}
+
+func (s *Server) SFTPRequests() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.requests
 }
 
 func (s *Server) MaxInFlight() int {
@@ -854,6 +861,7 @@ func (s *Server) read(conn *ssh.ServerConn, body []byte) {
 
 func (s *Server) requested() {
 	s.mu.Lock()
+	s.requests++
 	s.inFlight++
 	s.maxInFlight = max(s.maxInFlight, s.inFlight)
 	if s.holding && s.inFlight >= s.holdFor {

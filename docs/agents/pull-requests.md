@@ -12,7 +12,6 @@ Before you post or apply a review suggestion that changes or removes a code bran
 ## Documentation
 
 - Before you open a PR or add commits to one, review the complete PR diff for documentation needs. If the diff needs Docusaurus documentation, update `documentation/docs/` in the same PR. State in the final report whether you updated the documentation or why no update was needed.
-- When available, use the `simple-english`, `unslop`, and `stop-slop` skills for documentation prose.
 - Keep `README.md` concise; put feature deep-dives in `documentation/docs/`.
 - Netlify builds getqui.com from `main`, so a docs change merged to `develop` goes live with the next release, or earlier through a PR to `main` that cherry-picks the squashed commit (`main` is protected). After that PR merges, a maintainer merges `main` into `develop`.
 - A pull request writes no release notes page. `release-notes.yml` writes `documentation/blog/` from the published GitHub release, and the maintainer writes its Highlights. Text that users should read in the release notes goes in the Breaking change or Behaviour change section of the PR body.
@@ -35,6 +34,7 @@ When fixing a Windows CI failure, rerun the affected test on native Windows. Whe
 
 To show screenshots or recordings in a pull request:
 
-1. If brrbin is on `PATH`, run `brrbin publish --help` and follow it. If it exits with code 4, stop and ask the user to run `brrbin login`. If it exits with code 6, do step 3.
-2. If brrbin is not installed, run `gh api "orgs/autobrr/teams/brrbin/memberships/$(gh api user --jq .login)" --jq .state`. If it prints `active`, set `GOPRIVATE=github.com/autobrr/brrbin` in the environment and run `go install github.com/autobrr/brrbin@latest`, then do step 1. If Go is not installed, tell the user that brrbin needs Go, and do step 3. If the install cannot read the repo, run `gh auth setup-git` and try again. If brrbin is still not on `PATH`, tell the user to add the folder that `go env GOBIN` prints. If it prints nothing, the folder is `bin` in the first entry of `go env GOPATH`.
-3. Otherwise, save the screenshots in a folder and tell the user: "Sign in with GitHub at https://bin.getqui.com, create a Paste with the pull request URL as the issue link, and add the screenshots from `<folder>`. Only qui maintainers can read a Paste." Put the Paste link in the Screenshots section of the pull request. A Paste holds only images, so attach recordings to the pull request. If `gh api "orgs/autobrr/members/$(gh api user --jq .login)" --silent` succeeds, also tell the user: "You can publish private screenshots with brrbin if you are in the autobrr/brrbin team. Ask an org admin to add you."
+1. Turn on incognito mode (or use demo/synthetic data) before capturing, and mask passkeys, announce URLs, and API keys.
+2. Save the PR body beside the captures, reference each capture by relative path (for example `![Before: wrapped bar](./before.png)`), and pass each file with `--attach` to `gh pr create` or `gh pr edit`. `gh` uploads the assets and rewrites the links in the body.
+3. For supporting detail that would crowd the PR body (benchmark tables, multi-step walkthroughs, matrices), publish a PR artifact with `gh pr-artifact publish` and link it from the testing section.
+4. Only use a private `https://bin.getqui.com` Paste when a capture must show real unmasked torrent data for maintainers only.

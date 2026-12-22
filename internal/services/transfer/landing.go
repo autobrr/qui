@@ -20,7 +20,7 @@ type landing struct {
 
 func (j *job) landing() landing {
 	d := j.rootPaths
-	l := landing{sourceID: j.source.ID, targetID: j.target.ID, paths: d, tops: map[string]struct{}{}}
+	l := landing{sourceID: j.rec.SourceInstanceID, targetID: j.target.ID, paths: d, tops: map[string]struct{}{}}
 	for _, p := range j.parts {
 		for _, f := range p.plan {
 			if f.pad {
@@ -101,7 +101,7 @@ func (j *job) land(ctx context.Context) error {
 			waited = true
 			j.rec.State = StateWaiting
 			j.logf("Waits for Transfer %d, which writes at the same path on %s.", other, j.target.Name)
-			j.save(ctx)
+			_ = j.save(ctx)
 		}
 		select {
 		case <-ctx.Done():
@@ -111,7 +111,7 @@ func (j *job) land(ctx context.Context) error {
 	}
 	if waited {
 		j.rec.State = StateCopying
-		j.save(ctx)
+		_ = j.save(ctx)
 	}
 	return nil
 }

@@ -133,6 +133,17 @@ describe("WorkflowsOverview", () => {
     for (const value of planted) expect(dialog.textContent).not.toContain(value)
   })
 
+  it("labels planned file removal without claiming a dry run deleted files", async () => {
+    mocks.activity = [transferActivity({ action: "deleted_condition", outcome: "dry-run", details: { count: 1, filesKept: false } })]
+    mocks.run = { total: 1, items: [{ hash: "a".repeat(40), name: "Quiet Coast" }] }
+    await renderOverview()
+
+    fireEvent.click(await screen.findByText("With files"))
+    const dialog = await screen.findByRole("dialog")
+    await waitFor(() => expect(dialog.querySelector("tbody tr")?.textContent).toContain("With files"))
+    expect(screen.queryByText("Files deleted")).toBeNull()
+  })
+
   it("shows the time and the torrent count in the header of the run dialog, with no note about memory", async () => {
     mocks.activity = [transferActivity({ action: "tags_changed", details: { added: { "keep": 2 } } })]
     mocks.run = { total: 2, items: [{ hash: "aaaa1111", name: "Show.S01.1080p-GRP" }, { hash: "bbbb2222", name: "Film.2020.1080p-GRP" }] }

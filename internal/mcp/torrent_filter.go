@@ -28,13 +28,13 @@ func isTrackerHealthStatus(status torrentStatus) bool {
 var errNoTrackerHealth = errors.New("qBittorrent on this instance does not report tracker health, so qui cannot tell which torrents are unregistered, tracker_down or tracker_error; a newer qBittorrent on that instance reports it")
 
 type torrentFilter struct {
-	Text       string          `json:"text,omitempty" jsonschema:"the words of the search box of the torrent list: they match the name, the category, the tags or the hash, and a word that starts with - hides the torrents that contain it"`
+	Text       string          `json:"text,omitempty" jsonschema:"the words of the search box of the torrent list: they match the name, the category or the tags, or a whole hash, and a word that starts with - hides the torrents that contain it"`
 	Status     []torrentStatus `json:"status,omitempty" jsonschema:"torrents in any of these statuses"`
 	Categories []string        `json:"categories,omitempty" jsonschema:"torrents in any of these categories; an empty string matches the torrents with no category"`
 	Tags       []string        `json:"tags,omitempty" jsonschema:"torrents with any of these tags; an empty string matches the torrents with no tag"`
 	HideTags   []string        `json:"hide_tags,omitempty" jsonschema:"leave out the torrents with any of these tags"`
 	Trackers   []string        `json:"trackers,omitempty" jsonschema:"torrents on any of these tracker domains, as summarize_torrents names them"`
-	Expression string          `json:"expression,omitempty" jsonschema:"an Expression filter over the fields of a qBittorrent torrent, with their Go names, for example Ratio > 2 && Category == \"tv\""`
+	Expression string          `json:"expression,omitempty" jsonschema:"an Expression filter over the fields of a qBittorrent torrent, with their Go names, for example Ratio > 2 && Category == \"tv\"; it cannot read Hash, InfohashV1, InfohashV2, Comment, MagnetURI or $env, so find a torrent by its hash with text"`
 }
 
 type apiTorrentFilters struct {

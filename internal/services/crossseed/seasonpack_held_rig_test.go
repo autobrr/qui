@@ -34,8 +34,10 @@ const (
 
 type packRig struct {
 	*heldRig
-	links string
-	media string
+	crossSeedStore *models.CrossSeedStore
+	blocklist      *models.CrossSeedBlocklistStore
+	links          string
+	media          string
 }
 
 type packService struct {
@@ -80,7 +82,6 @@ func (r *packRig) held(sources ...AlternateTitleSource) packService {
 func newPackService(svc *Service, sonarr *spyARRLookupService) packService {
 	runs := &stubSeasonPackRunStore{}
 	svc.seasonPackRunStore = runs
-	svc.injection = svc
 	return packService{Service: svc, runs: runs, sonarr: sonarr}
 }
 

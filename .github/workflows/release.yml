@@ -727,7 +727,7 @@ jobs:
         id: install
         if: steps.sweep.outcome == 'success' && steps.sweep.outputs.prs != '0'
         continue-on-error: true
-        run: npm ci --ignore-scripts --no-audit --no-fund --prefix .github/scripts/triage
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix scripts/triage
 
       - name: Write and check the Breaking changes and Highlights
         id: generate
@@ -748,7 +748,7 @@ jobs:
 
           Read $NOTES_DIR/prs.md. The eligible source PR numbers for each section are $NIGHTLY_SOURCES."
           export RELEASE_NOTES_PROMPT
-          node .github/scripts/triage/run.mjs >/dev/null 2>&1
+          node scripts/triage/run.mjs >/dev/null 2>&1
           python3 -B .github/scripts/nightly.py check "$REPORT_FILE"
 
       - name: Upload the sections

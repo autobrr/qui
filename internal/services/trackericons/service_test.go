@@ -6,6 +6,7 @@ package trackericons
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"image"
 	"image/color"
 	"image/png"
@@ -232,6 +233,63 @@ func TestService_GetIcon_SuccessClearsPersistedFailure(t *testing.T) {
 	svc.failureMu.Lock()
 	require.Empty(t, svc.failures)
 	svc.failureMu.Unlock()
+}
+
+func squarePNG(t *testing.T, side int) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	require.NoError(t, png.Encode(&buf, image.NewGray(image.Rect(0, 0, side, side))))
+	return buf.Bytes()
+}
+
+func squareBMPForICO(side int) []byte {
+	const headerBytes, paletteBytes = 40, 8
+	rowBytes := (side + 31) / 32 * 4
+	bmp := make([]byte, headerBytes+paletteBytes+rowBytes*side)
+	binary.LittleEndian.PutUint32(bmp[0:], headerBytes)
+	binary.LittleEndian.PutUint32(bmp[4:], uint32(side))
+	binary.LittleEndian.PutUint32(bmp[8:], uint32(side*2))
+	binary.LittleEndian.PutUint16(bmp[12:], 1)
+	binary.LittleEndian.PutUint16(bmp[14:], 1)
+	return bmp
+}
+
+func icoListedAs16x16(picture []byte) []byte {
+	const directoryBytes = 22
+	data := []byte{0, 0, 1, 0, 1, 0, 16, 16, 0, 0, 1, 0, 32, 0}
+	data = binary.LittleEndian.AppendUint32(data, uint32(len(picture)))
+	data = binary.LittleEndian.AppendUint32(data, directoryBytes)
+	return append(data, picture...)
+}
+
+func TestService_GetIcon_LimitsSizeOfPictureInsideICO(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		picture []byte
+		wantErr error
+	}{
+		{name: "PNG at the limit", picture: squarePNG(t, 1024)},
+		{name: "PNG over the limit", picture: squarePNG(t, 1025), wantErr: ErrIconNotFound},
+		{name: "BMP at the limit", picture: squareBMPForICO(1024)},
+		{name: "BMP over the limit", picture: squareBMPForICO(1025), wantErr: ErrIconNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, err := NewService(t.TempDir(), "qui-test")
+			require.NoError(t, err)
+			svc.client.Transport = &pngTransport{png: icoListedAs16x16(tt.picture)}
+
+			path, err := svc.GetIcon(t.Context(), "tracker.example.org", "")
+			require.ErrorIs(t, err, tt.wantErr)
+			if tt.wantErr == nil {
+				require.FileExists(t, path)
+			}
+		})
+	}
 }
 
 func TestService_GetIcon_CachedIconIssuesNoRequest(t *testing.T) {

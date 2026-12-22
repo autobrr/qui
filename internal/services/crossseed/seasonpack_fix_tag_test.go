@@ -75,26 +75,26 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 			settings.settings.SkipRecheck = tt.skipRecheck
 			settings.settings.SeasonPackSkipRepackCompare = true
 			instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
+			settler := NewSettler(&settleFake{}, store)
+			adds := &adderFake{serviceSync: &seasonPackSyncManager{fakeSyncManager: sm}}
 			svc := testService(t, Parts{
+				Settler:        settler,
 				Settings:       settings,
 				Instances:      instanceStore,
-				Sync:           &seasonPackSyncManager{fakeSyncManager: sm},
+				Sync:           adds,
 				SeasonPackRuns: store,
 				BackendPool:    fsops.NewPool(instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), reflink: tt.reflink}),
 			})
-			settler := NewSettler(&settleFake{}, store)
-			svc.settler = settler
-			adds := withLinkAdder(svc)
 
 			resp, err := svc.applySeasonPack(t.Context(), seasonPackRequest{name: fix.packName, torrentData: fix.torrentData})
 			require.NoError(t, err)
-			require.Equal(t, tt.wantApplied, resp.applied, resp.reason)
+			require.Equal(t, tt.wantApplied, resp.outcome.Applied(), resp.message)
 			require.Len(t, store.runs, 1)
 			require.Contains(t, store.runs[0].Message, tt.wantMessagePart)
 			if !tt.wantApplied {
 				require.Equal(t, "skipped_recheck_fix_tag", store.runs[0].Reason)
 				require.Equal(t, "skipped", store.runs[0].Status)
-				require.Equal(t, runresult.SkippedRecheckFixTag, seasonPackRefusedStatus(resp.reason))
+				require.Equal(t, runresult.SkippedRecheckFixTag, resp.outcome.Reason())
 				require.NotContains(t, store.runs[0].Message, "incomplete")
 				require.Empty(t, adds.added)
 				return

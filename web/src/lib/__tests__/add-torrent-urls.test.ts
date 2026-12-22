@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { AddFailedError } from "@/lib/add-torrent-answer"
 import { addUrlsByIndexer } from "@/lib/add-torrent-urls"
 import type { AddTorrentResponse } from "@/types"
 import { describe, expect, it } from "vitest"
@@ -40,6 +41,43 @@ describe("addUrlsByIndexer", () => {
     expect(partial.added).toBe(1)
     expect(partial.failed).toBe(2)
     expect(partial.failedURLs).toEqual([{ url: "b", error: "indexer down" }, { url: "c", error: "indexer down" }])
+  })
+
+  it("keeps the reason of each link when every link of an indexer fails, and lists the links of every indexer when all fail", async () => {
+    const existing = { hash: "0123456789abcdef0123456789abcdef01234567", name: "Example.Movie.2024" }
+    const duplicate = { url: "a", error: `Already in qBittorrent as "${existing.name}"`, existing }
+    const refused = { url: "b", error: "qBittorrent rejected torrent URL" }
+    const add = async (request: Request): Promise<AddTorrentResponse> => {
+      if (request.indexerId === 3) return { message: "ok", added: 1, failed: 0 }
+      const failedURLs = [duplicate, refused].filter(entry => request.urls?.includes(entry.url))
+      throw new AddFailedError(`Failed to add all torrents: ${failedURLs[0].error}`, { message: "", added: 0, failed: failedURLs.length, failedURLs })
+    }
+
+    const partial = await addUrlsByIndexer(add, {}, ["a", "b", "c"], { a: 1, b: 2, c: 3 })
+    expect(partial.failedURLs).toEqual([duplicate, refused])
+
+    const error = await addUrlsByIndexer(add, {}, ["a", "b"], { a: 1, b: 2 }).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(AddFailedError)
+    if (!(error instanceof AddFailedError)) return
+    expect(error.answer.failed).toBe(2)
+    expect(error.answer.failedURLs).toEqual([duplicate, refused])
+
+    const down = async (request: Request): Promise<AddTorrentResponse> => {
+      if (request.indexerId === 2) throw new Error("indexer down")
+      return add(request)
+    }
+    const mixed = await addUrlsByIndexer(down, {}, ["a", "b"], { a: 1, b: 2 }).catch((caught: unknown) => caught)
+    expect(mixed).toBeInstanceOf(AddFailedError)
+    if (!(mixed instanceof AddFailedError)) return
+    expect(mixed.answer.failedURLs).toEqual([duplicate, { url: "b", error: "indexer down" }])
+
+    const split = async (request: Request): Promise<AddTorrentResponse> => {
+      if (request.indexerId === 3) return { message: "ok", added: 1, failed: 0 }
+      const failedURLs = [refused, { ...duplicate, url: "d" }]
+      throw new AddFailedError(`Failed to add all torrents: ${duplicate.error}`, { message: "", added: 0, failed: failedURLs.length, failedURLs })
+    }
+    const unlisted = await addUrlsByIndexer(split, {}, ["b,d", "c"], { "b,d": 1, c: 3 })
+    expect(unlisted.failedURLs).toEqual([{ url: "b,d", error: "" }])
   })
 
   it("fails when every request fails, so the dialog stays open", async () => {

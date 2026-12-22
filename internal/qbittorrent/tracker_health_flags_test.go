@@ -46,6 +46,8 @@ type flagsRig struct {
 	failFrom int
 	failSync bool
 	rid      int
+
+	refuseDelete bool
 }
 
 func newFlagsRig(t *testing.T) *flagsRig {
@@ -128,7 +130,12 @@ func newFlagsRigAt(t *testing.T, webAPI string) *flagsRig {
 				out = append(out, map[string]any{"hash": hash, "added_on": tor.addedOn, "state": tor.state, "trackers": tor.trackers})
 			}
 			_ = json.MarshalWrite(w, out)
-		case "/api/v2/torrents/editTracker", "/api/v2/torrents/addTrackers", "/api/v2/torrents/removeTrackers", "/api/v2/torrents/stop", "/api/v2/torrents/start":
+		case "/api/v2/torrents/editTracker", "/api/v2/torrents/addTrackers", "/api/v2/torrents/removeTrackers", "/api/v2/torrents/stop", "/api/v2/torrents/start",
+			"/api/v2/torrents/delete":
+			if rig.refuseDelete && r.URL.Path == "/api/v2/torrents/delete" {
+				http.Error(w, "refused", http.StatusConflict)
+				return
+			}
 			_, _ = io.WriteString(w, "Ok.")
 		case "/api/v2/torrents/reannounce":
 			rig.calls = append(rig.calls, "reannounce "+r.FormValue("hashes"))

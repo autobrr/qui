@@ -27,11 +27,12 @@ type lineQuery struct {
 	level        zerolog.Level
 	byLevel      bool
 	text         string
+	hidden       standIns
 	since, until time.Time
 }
 
-func newLineQuery(in readLogsInput) (lineQuery, error) {
-	query := lineQuery{text: strings.ToLower(in.Text)}
+func newLineQuery(in readLogsInput, hidden standIns) (lineQuery, error) {
+	query := lineQuery{text: strings.ToLower(hidden.hideText(in.Text)), hidden: hidden}
 	if in.Level != "" {
 		level, err := zerolog.ParseLevel(string(in.Level))
 		if err != nil {
@@ -75,6 +76,9 @@ func (q lineQuery) read(ctx context.Context, body io.Reader, start int64, size i
 		if err != nil && !ended {
 			return logPiece{}, err
 		}
+		if ended && line.cutShort() {
+			return logPiece{text: text.String()}, nil
+		}
 		if line.length > 0 {
 			scrubbed, keep := q.pass(line)
 			if keep && text.Len() > 0 && text.Len()+len(scrubbed) > size {
@@ -95,6 +99,10 @@ func (q lineQuery) read(ctx context.Context, body io.Reader, start int64, size i
 type logLine struct {
 	text   []byte
 	length int64
+}
+
+func (l *logLine) cutShort() bool {
+	return l.length > 0 && !bytes.HasSuffix(l.text, []byte("\n")) && !jsontext.Value(l.text).IsValid(anyJSON)
 }
 
 func (l *logLine) long() bool {
@@ -124,7 +132,7 @@ func (q lineQuery) pass(line logLine) (string, bool) {
 	if line.long() {
 		return fmt.Sprintf("[read_logs left out a line of %d bytes, longer than %d]\n", line.length, maxPieceSize), !q.filters()
 	}
-	if q.text != "" && !bytes.Contains(bytes.ToLower(line.text), []byte(q.text)) && !redact.HasSecretMarker(line.text) {
+	if q.text != "" && !redact.HasSecretMarker(line.text) && !q.holds(q.hidden.hideText(string(line.text))) {
 		return "", false
 	}
 	if q.byLevel || !q.since.IsZero() || !q.until.IsZero() {
@@ -145,11 +153,15 @@ func (q lineQuery) pass(line logLine) (string, bool) {
 			}
 		}
 	}
-	scrubbed := scrubLine(line.text)
-	if q.text != "" && !strings.Contains(strings.ToLower(scrubbed), q.text) {
+	scrubbed := q.hidden.hideText(scrubLine(line.text))
+	if q.text != "" && !q.holds(scrubbed) {
 		return "", false
 	}
 	return scrubbed, true
+}
+
+func (q lineQuery) holds(hidden string) bool {
+	return strings.Contains(strings.ToLower(hidden), q.text)
 }
 
 func scrubLine(line []byte) string {

@@ -207,7 +207,7 @@ func (s *Service) injectSelection(ctx context.Context, apply selectionApply, cac
 	payload.FindIndividualEpisodes = apply.req.FindIndividualEpisodes
 	payload.SearchDecision = cachedResult.SearchDecision.bindSource(apply.instanceID, apply.sourceID)
 
-	resp, err := s.injection.CrossSeed(ctx, payload)
+	resp, err := s.injection.inject(ctx, payload)
 	if err != nil {
 		return failedSelection(title, indexerName, err.Error())
 	}

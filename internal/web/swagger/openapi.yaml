@@ -2663,9 +2663,31 @@ paths:
                   description: Automatic torrent management
       responses:
         '201':
-          description: Torrent added successfully
+          description: At least one torrent was added. `failedFiles` and `failedURLs` list the torrents that failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddTorrentAnswer'
+        '400':
+          description: The instance ID, the form, or `indexer_id` is not valid, or the form has no torrent file and no URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '413':
           description: The form has more than 1000 parts. Send at most 1000 files and fields per request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: No torrent was added. `error` gives the last failure, and `failedFiles` and `failedURLs` list the torrents that failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddTorrentAnswer'
+        '503':
+          description: '`indexer_id` was sent, but no indexer service is available.'
           content:
             application/json:
               schema:
@@ -10445,12 +10467,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  runId:
-                    type: integer
-                    format: int64
-                    description: ID of the created scan run
+                $ref: '#/components/schemas/OrphanScanStarted'
         '403':
           description: Instance has no filesystem access, local or over SSH
         '404':
@@ -10549,11 +10566,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: "canceled"
+                $ref: '#/components/schemas/OrphanScanRunCanceled'
         '400':
           description: Run already finished
         '403':
@@ -10584,11 +10597,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: "deleting"
+                $ref: '#/components/schemas/OrphanScanDeletionStarted'
         '400':
           description: Run is not in preview_ready status
         '409':
@@ -11157,6 +11166,56 @@ paths:
           description: Service is alive
 
 
+tags:
+  - name: Authentication
+    description: User authentication and session management
+  - name: API Keys
+    description: API key management
+  - name: Notifications
+    description: Notification-related endpoints for targets and events
+  - name: ARR Integrations
+    description: Sonarr/Radarr instance management for external ID lookups
+  - name: Client API Keys
+    description: Client API key management for external applications
+  - name: External Programs
+    description: Manage and execute external applications
+  - name: Instances
+    description: qBittorrent instance management
+  - name: Torrents
+    description: Torrent operations
+  - name: Torrent Details
+    description: Individual torrent information
+  - name: Categories
+    description: Category management
+  - name: Tags
+    description: Tag management
+  - name: Cross-Seed
+    description: Cross-seeding operations for finding and adding duplicate torrents
+  - name: Dir Scan
+    description: Directory scanner operations for data-based matching and injection
+  - name: Orphan Scan
+    description: Orphan file scanning and cleanup (files on disk not associated with any torrent)
+  - name: Transfer History
+    description: The upload and download that qui recorded for each instance
+  - name: Transfers
+    description: Moves of a torrent and its files from one instance to another
+  - name: Problem Reports
+    description: Sending a description of a problem, with facts about qui, to brrbin
+  - name: Shares
+    description: Giving the files of one torrent to someone whose client qui does not manage
+  - name: Disc Scans
+    description: BDInfo scans of Blu-ray Discs (BDMV folders and .iso files) in torrents
+  - name: RSS
+    description: RSS feed and auto-download rule management
+  - name: Theme Licenses
+    description: Theme license management (optional feature)
+  - name: Themes
+    description: Sideloaded custom theme listing (premium)
+  - name: Proxy
+    description: qBittorrent-compatible proxy endpoints authenticated by client API key
+  - name: MCP
+    description: The MCP endpoint, where an MCP client reads qui with an API key
+
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -11274,6 +11333,63 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
 
   schemas:
+    AddTorrentAnswer:
+      type: object
+      required:
+        - added
+        - failed
+      properties:
+        error:
+          type: string
+          description: Sent only when no torrent was added.
+        message:
+          type: string
+          description: A summary of the add. Sent only when at least one torrent was added.
+        added:
+          type: integer
+        failed:
+          type: integer
+        failedURLs:
+          type: array
+          items:
+            type: object
+            required:
+              - url
+              - error
+            properties:
+              url:
+                type: string
+              error:
+                type: string
+              existing:
+                $ref: '#/components/schemas/AddTorrentExisting'
+        failedFiles:
+          type: array
+          items:
+            type: object
+            required:
+              - filename
+              - error
+            properties:
+              filename:
+                type: string
+              error:
+                type: string
+              existing:
+                $ref: '#/components/schemas/AddTorrentExisting'
+
+    AddTorrentExisting:
+      type: object
+      description: The torrent that qBittorrent already has. Sent only when qBittorrent refused the torrent because it has the same infohash.
+      required:
+        - hash
+        - name
+      properties:
+        hash:
+          type: string
+        name:
+          type: string
+
     ErrorResponse:
       type: object
       required:
@@ -11610,6 +11726,9 @@ components:
                 type: boolean
               isHardlinkCopy:
                 type: boolean
+              filesKept:
+                type: boolean
+                description: Whether the planned delete keeps the files. Omitted for waiting torrents and other actions.
               score:
                 type: number
               waitsUntil:
@@ -16579,80 +16698,6 @@ components:
         savePath:
           type: string
 
-    OrphanScanSettings:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        instanceId:
-          type: integer
-        enabled:
-          type: boolean
-          description: Whether scheduled orphan scanning is enabled
-        gracePeriodMinutes:
-          type: integer
-          description: Skip files modified within this many minutes
-        ignorePaths:
-          type: array
-          items:
-            type: string
-          description: Absolute paths to exclude from scanning
-        scanIntervalHours:
-          type: integer
-          description: Hours between scheduled scans
-        previewSort:
-          type: string
-          description: Sorting applied to the orphan preview list
-          enum: ["size_desc", "directory_size_desc"]
-        maxFilesPerRun:
-          type: integer
-          description: Maximum orphan entries, files and directories together, to record per run (prevents DB bloat)
-        scanDefaultSavePath:
-          type: boolean
-          description: Also scan qBittorrent's default save path, even when no torrent points into it
-        scanCategoryPaths:
-          type: boolean
-          description: Also scan every qBittorrent category destination; false when scanDefaultSavePath is false
-        deleteAbandonedDirs:
-          type: boolean
-          description: Report directories the run empties, so they can be removed with the orphan files
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-
-    OrphanScanSettingsUpdate:
-      type: object
-      properties:
-        enabled:
-          type: boolean
-        gracePeriodMinutes:
-          type: integer
-          minimum: 0
-        ignorePaths:
-          type: array
-          items:
-            type: string
-        scanIntervalHours:
-          type: integer
-          minimum: 1
-        previewSort:
-          type: string
-          enum: ["size_desc", "directory_size_desc"]
-        maxFilesPerRun:
-          type: integer
-          minimum: 1
-        scanDefaultSavePath:
-          type: boolean
-        scanCategoryPaths:
-          type: boolean
-          description: Cleared when scanDefaultSavePath is false
-        deleteAbandonedDirs:
-          type: boolean
-
     OrphanScanRun:
       type: object
       properties:
@@ -16714,31 +16759,6 @@ components:
         progress:
           $ref: '#/components/schemas/OrphanScanProgress'
 
-    OrphanScanProgress:
-      type: object
-      description: How far a scan has come. Present only while this qui process runs the scan; a run left from before a restart has none.
-      required: [stage, torrents, rootsDone, rootsTotal, filesSeen, orphansFound]
-      properties:
-        stage:
-          type: string
-          enum: [torrents, walking, checking, saving]
-          description: "`torrents` reads the torrents and their files from qBittorrent, `walking` lists the files under the scan paths, `checking` compares file identity and looks for abandoned directories, `saving` stores the preview."
-        torrents:
-          type: integer
-          description: Number of torrents read. Zero until the `torrents` stage ends.
-        rootsDone:
-          type: integer
-          description: Scan paths walked so far.
-        rootsTotal:
-          type: integer
-          description: Scan paths to walk. Zero until the `walking` stage starts.
-        filesSeen:
-          type: integer
-          format: int64
-          description: Files listed so far, directories not included.
-        orphansFound:
-          type: integer
-          description: Orphan files found in the scan paths walked so far, before the checks and before abandoned directories are added.
 
     TransferHistoryBytes:
       type: object
@@ -17010,15 +17030,6 @@ components:
           type: string
           nullable: true
 
-    OrphanScanRunWithFiles:
-      allOf:
-        - $ref: '#/components/schemas/OrphanScanRun'
-        - type: object
-          properties:
-            files:
-              type: array
-              items:
-                $ref: '#/components/schemas/OrphanScanFile'
 
     ArrInstance:
       type: object
@@ -17842,52 +17853,148 @@ components:
         add_to_top_of_queue:
           type: boolean
 
-tags:
-  - name: Authentication
-    description: User authentication and session management
-  - name: API Keys
-    description: API key management
-  - name: Notifications
-    description: Notification-related endpoints for targets and events
-  - name: ARR Integrations
-    description: Sonarr/Radarr instance management for external ID lookups
-  - name: Client API Keys
-    description: Client API key management for external applications
-  - name: External Programs
-    description: Manage and execute external applications
-  - name: Instances
-    description: qBittorrent instance management
-  - name: Torrents
-    description: Torrent operations
-  - name: Torrent Details
-    description: Individual torrent information
-  - name: Categories
-    description: Category management
-  - name: Tags
-    description: Tag management
-  - name: Cross-Seed
-    description: Cross-seeding operations for finding and adding duplicate torrents
-  - name: Dir Scan
-    description: Directory scanner operations for data-based matching and injection
-  - name: Orphan Scan
-    description: Orphan file scanning and cleanup (files on disk not associated with any torrent)
-  - name: Transfer History
-    description: The upload and download that qui recorded for each instance
-  - name: Transfers
-    description: Moves of a torrent and its files from one instance to another
-  - name: Problem Reports
-    description: Sending a description of a problem, with facts about qui, to brrbin
-  - name: Shares
-    description: Giving the files of one torrent to someone whose client qui does not manage
-  - name: Disc Scans
-    description: BDInfo scans of Blu-ray Discs (BDMV folders and .iso files) in torrents
-  - name: RSS
-    description: RSS feed and auto-download rule management
-  - name: Theme Licenses
-    description: Theme license management (optional feature)
-  - name: Themes
-    description: Sideloaded custom theme listing (premium)
-  - name: Proxy
-    description: qBittorrent-compatible proxy endpoints authenticated by client API key
-  - name: MCP
-    description: The MCP endpoint, where an MCP client reads qui with an API key
+    # The shapes below are generated from the Go types of the handlers. Edit the Go types, not this region.
+    OrphanScanDeletionStarted:
+      type: object
+      properties:
+        status:
+          type: string
+          example: deleting
+
+    OrphanScanProgress:
+      type: object
+      description: How far a scan has come. Present only while this qui process runs the scan; a run left from before a restart has none.
+      required: [stage, torrents, rootsDone, rootsTotal, filesSeen, orphansFound]
+      properties:
+        stage:
+          type: string
+          description: '`torrents` reads the torrents and their files from qBittorrent, `walking` lists the files under the scan paths, `checking` compares file identity and looks for abandoned directories, `saving` stores the preview.'
+          enum: [torrents, walking, checking, saving]
+        torrents:
+          type: integer
+          description: Number of torrents read. Zero until the `torrents` stage ends.
+        rootsDone:
+          type: integer
+          description: Scan paths walked so far.
+        rootsTotal:
+          type: integer
+          description: Scan paths to walk. Zero until the `walking` stage starts.
+        filesSeen:
+          type: integer
+          format: int64
+          description: Files listed so far, directories not included.
+        orphansFound:
+          type: integer
+          description: Orphan files found in the scan paths walked so far, before the checks and before abandoned directories are added.
+
+    OrphanScanRunCanceled:
+      type: object
+      properties:
+        status:
+          type: string
+          example: canceled
+
+    OrphanScanRunWithFiles:
+      allOf:
+        - $ref: '#/components/schemas/OrphanScanRun'
+        - type: object
+          properties:
+            files:
+              type: array
+              items:
+                $ref: '#/components/schemas/OrphanScanFile'
+
+    OrphanScanSettings:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        instanceId:
+          type: integer
+        enabled:
+          type: boolean
+          description: Whether scheduled orphan scanning is enabled
+        gracePeriodMinutes:
+          type: integer
+          description: Skip files modified within this many minutes
+        ignorePaths:
+          type: array
+          description: Absolute paths to exclude from scanning
+          items:
+            type: string
+        scanIntervalHours:
+          type: integer
+          description: Hours between scheduled scans
+        previewSort:
+          type: string
+          description: Sorting applied to the orphan preview list
+          enum: [size_desc, directory_size_desc]
+        maxFilesPerRun:
+          type: integer
+          description: Maximum orphan entries, files and directories together, to record per run (prevents DB bloat)
+        autoCleanupEnabled:
+          type: boolean
+          description: Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first.
+        autoCleanupMaxFiles:
+          type: integer
+          description: 'Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories do not count toward it.'
+        scanDefaultSavePath:
+          type: boolean
+          description: Also scan qBittorrent's default save path, even when no torrent points into it
+        scanCategoryPaths:
+          type: boolean
+          description: Also scan every qBittorrent category destination; false when scanDefaultSavePath is false
+        deleteAbandonedDirs:
+          type: boolean
+          description: Report directories the run empties, so they can be removed with the orphan files
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    OrphanScanSettingsUpdate:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        gracePeriodMinutes:
+          type: integer
+          minimum: 0
+        ignorePaths:
+          type: array
+          items:
+            type: string
+        scanIntervalHours:
+          type: integer
+          minimum: 1
+        previewSort:
+          type: string
+          enum: [size_desc, directory_size_desc]
+        maxFilesPerRun:
+          type: integer
+          minimum: 1
+        autoCleanupEnabled:
+          type: boolean
+          description: Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first.
+        autoCleanupMaxFiles:
+          type: integer
+          description: 'Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories do not count toward it.'
+          minimum: 1
+        scanDefaultSavePath:
+          type: boolean
+        scanCategoryPaths:
+          type: boolean
+          description: Cleared when scanDefaultSavePath is false
+        deleteAbandonedDirs:
+          type: boolean
+
+    OrphanScanStarted:
+      type: object
+      properties:
+        runId:
+          type: integer
+          format: int64
+          description: ID of the created scan run

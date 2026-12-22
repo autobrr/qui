@@ -211,7 +211,7 @@ func TestExecuteDeletion_FailsWhenCrossSeedInstanceBecomesUnavailable(t *testing
 	f.svc.executeScan(t.Context(), f.source.ID, runID)
 	run, err := f.store.GetRun(t.Context(), runID)
 	require.NoError(t, err)
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	files, err := f.store.GetFilesForDeletion(t.Context(), runID)
 	require.NoError(t, err)
 	require.Len(t, files, 1)
@@ -223,7 +223,7 @@ func TestExecuteDeletion_FailsWhenCrossSeedInstanceBecomesUnavailable(t *testing
 
 	run, err = f.store.GetRun(t.Context(), runID)
 	require.NoError(t, err)
-	require.Equal(t, "failed", run.Status)
+	require.Equal(t, "failed", string(run.Status))
 	require.Contains(t, run.ErrorMessage, "Cross-seed instance unavailable")
 	require.FileExists(t, stray)
 }

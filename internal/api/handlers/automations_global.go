@@ -126,6 +126,9 @@ func (h *AutomationHandler) decodeGlobalPayload(r *http.Request, stored *models.
 		log.Warn().Err(err).Msg("automations: invalid Global rule payload")
 		return nil, http.StatusBadRequest, err.Error()
 	}
+	if err := hiddenReadOf(r, payload, stored); err != nil {
+		return nil, http.StatusBadRequest, err.Error()
+	}
 	if status, msg := h.checkSelection(r, payload, models.GlobalRuleOwner(), stored, saves); status != 0 {
 		return nil, status, msg
 	}

@@ -26,6 +26,8 @@ type RuleNeeds struct {
 	SavePaths             bool
 	TrackerURLs           bool
 	TrackerEntries        bool
+	CategoryExistsIn      bool
+	CategoryContainsIn    bool
 }
 
 func needTrackerNames(n *RuleNeeds) { n.TrackerNames, n.TrackerURLs = true, true }
@@ -124,15 +126,13 @@ func NeedsFor(rules []*models.Automation) RuleNeeds {
 			}
 		}
 		needs.addSorting(rule.SortingConfig)
+		needs.addTrackers(rule)
 		if ruleUsesHardlinkSignatureGrouping(rule) {
 			needs.HardlinkSignature = true
 		}
 		if ac := rule.Conditions; ac != nil {
 			if del := ac.Delete; del != nil && del.Enabled && del.IncludeHardlinks && del.Mode == DeleteModeWithFilesIncludeCrossSeeds {
 				needs.HardlinkScope = true
-			}
-			if ruleTemplatesUseTrackerName(ac) {
-				needs.TrackerNames = true
 			}
 			if ruleTemplatesUseSavePaths(ac) {
 				needs.SavePaths = true
@@ -141,6 +141,28 @@ func NeedsFor(rules []*models.Automation) RuleNeeds {
 		}
 	}
 	return needs
+}
+
+func (n *RuleNeeds) addTrackers(rule *models.Automation) {
+	if rule.TrackerPattern != "" && rule.TrackerPattern != "*" {
+		n.TrackerURLs = true
+	}
+	ac := rule.Conditions
+	if ac == nil {
+		return
+	}
+	if ruleTemplatesUseTrackerName(ac) {
+		needTrackerNames(n)
+	}
+	for _, tag := range ac.TagActions() {
+		if tag != nil && tag.Enabled && tag.UseTrackerAsTag {
+			n.TrackerURLs = true
+			n.TrackerNames = n.TrackerNames || tag.UseDisplayName
+		}
+	}
+	if !n.TrackerURLs && ruleGroupsUseTracker(rule) {
+		n.TrackerURLs = true
+	}
 }
 
 func (n *RuleNeeds) addCrossSeedActions(ac *models.ActionConditions) {
@@ -177,6 +199,25 @@ func deleteKeepsFilesForOtherInstances(del *models.DeleteAction) bool {
 		(del.Mode == DeleteModeWithFilesPreserveCrossSeeds || del.Mode == DeleteModeWithFilesIncludeCrossSeeds)
 }
 
+type hardlinkUse struct {
+	single bool
+	cross  bool
+}
+
+func deleteUsesHardlinkData(rule *models.Automation) hardlinkUse {
+	if rule == nil || rule.Conditions == nil || rule.Conditions.Delete == nil {
+		return hardlinkUse{}
+	}
+	deleteOnly := *rule
+	deleteOnly.Enabled = true
+	deleteOnly.Conditions = &models.ActionConditions{Delete: rule.Conditions.Delete}
+	needs := NeedsFor([]*models.Automation{&deleteOnly})
+	return hardlinkUse{
+		single: rule.Conditions.Delete.IncludeHardlinks || needs.HardlinkScope || ruleUsesHardlinkSignatureGrouping(rule),
+		cross:  needs.HardlinkCrossScope,
+	}
+}
+
 func previewNeeds(rule *models.Automation) RuleNeeds {
 	enabled := *rule
 	enabled.Enabled = true
@@ -194,6 +235,15 @@ func (n *RuleNeeds) addTree(cond *RuleCondition) {
 		return
 	}
 	n.addField(cond.Field)
+	if cond.Field == FieldName {
+		switch cond.Operator {
+		case OperatorExistsIn:
+			n.CategoryExistsIn = true
+		case OperatorContainsIn:
+			n.CategoryContainsIn = true
+		default:
+		}
+	}
 	for _, child := range cond.Conditions {
 		n.addTree(child)
 	}
@@ -219,19 +269,42 @@ func (n *RuleNeeds) addSorting(config *models.SortingConfig) {
 }
 
 func ruleTemplatesUseTrackerName(ac *models.ActionConditions) bool {
-	if move := ac.Move; move != nil && move.Enabled && strings.Contains(move.Path, "Tracker") {
-		return true
-	}
-	if export := ac.ExportToInstance; export != nil && export.Enabled && strings.Contains(export.SavePath, "Tracker") {
-		return true
-	}
-	if transfer := ac.TransferToInstance; transfer != nil && transfer.Enabled && strings.Contains(transfer.SavePath, "Tracker") {
-		return true
-	}
-	for _, tag := range ac.TagActions() {
-		if tag != nil && tag.Enabled && tag.UseTrackerAsTag && tag.UseDisplayName {
-			return true
+	usesTracker := func(path string) bool {
+		if !strings.Contains(path, templateOpening) || !strings.Contains(path, "Tracker") {
+			return false
 		}
+		tmpl, err := parsePathTemplate(path)
+		if err != nil {
+			return false
+		}
+		other := []string{"Name", "Hash", "Category", "IsolationFolderName", categorySavePathVariable, defaultSavePathVariable, currentSavePathVariable}
+		return !templateShowsOnly(tmpl.Root, other)
 	}
-	return false
+	if move := ac.Move; move != nil && move.Enabled && usesTracker(move.Path) {
+		return true
+	}
+	if export := ac.ExportToInstance; export != nil && export.Enabled && usesTracker(export.SavePath) {
+		return true
+	}
+	transfer := ac.TransferToInstance
+	return transfer != nil && transfer.Enabled && usesTracker(transfer.SavePath)
+}
+
+func ruleGroupsUseTracker(rule *models.Automation) bool {
+	ac := rule.Conditions
+	usesTracker := func(id string) bool {
+		def := groupDefinition(ac.Grouping, strings.TrimSpace(id))
+		return def != nil && containsKey(def.Keys, groupKeyTrackerDomain)
+	}
+	if del := ac.Delete; del != nil && del.Enabled && usesTracker(del.GroupID) {
+		return true
+	}
+	if cat := ac.Category; cat != nil && cat.Enabled && usesTracker(cat.GroupID) {
+		return true
+	}
+	if move := ac.Move; move != nil && move.Enabled && usesTracker(move.GroupID) {
+		return true
+	}
+	usage := groupingUsageForRule(rule)
+	return usesTracker(usage.defaultGroupID(ac.Grouping)) || slices.ContainsFunc(usage.groupIDs, usesTracker)
 }

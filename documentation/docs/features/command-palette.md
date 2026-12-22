@@ -52,6 +52,8 @@ When the text has two characters or more, the palette searches one torrent list.
 
 The search matches names, categories, tags, and info hashes, the same as the search field of the torrent list. It accepts the same glob patterns, for example `*.mkv` or `*1080p*`. A word that starts with `-` or `!` hides the torrents that it matches, for example `-x265` or `-*.mkv`.
 
+A full torrent name still finds that torrent even if it contains an excluded word. The match ignores case.
+
 The filters of that list apply to the search. These are the sidebar filters and, in the table, the column filters. The palette thus finds only the torrents that the list shows for the text. If a filter is on, the row **Search torrents for "text"** shows **List filters apply**. To find a torrent that a filter hides, first [clear the filters](./torrent-management.md#clear-filters) of the list.
 
 The palette shows the six torrents that you added last. Each row shows the state, the size, and the tracker of the torrent. In the **Unified** list, the row also shows the instance. The copies of a release share one row, and a number such as **+2** shows how many other copies the row holds.

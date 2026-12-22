@@ -462,7 +462,7 @@ func (j *job) rollBack(ctx context.Context) {
 	}
 	_ = j.checkInstances(ctx)
 	j.logf("Cancelled.")
-	_ = j.cleanUp(ctx, StateCancelled)
+	j.cleanUp(ctx, StateCancelled)
 }
 
 func (j *job) cleanUpAgain(ctx context.Context) {
@@ -470,10 +470,7 @@ func (j *job) cleanUpAgain(ctx context.Context) {
 	defer cancel()
 	defer j.release()
 	_ = j.checkInstances(ctx)
-	j.cleanup(ctx)
-	if err := j.finish(ctx, j.rec.State); err == nil && j.rec.State == StateFailed {
-		j.notify(ctx, notifications.EventTransferFailed)
-	}
+	j.finishCleanup(ctx)
 }
 
 func (j *job) end(ctx context.Context, runErr error) {
@@ -498,15 +495,13 @@ func (j *job) end(ctx context.Context, runErr error) {
 		j.rec.State = StateWaiting
 		j.logf("Waits until %s is turned on again.", off.name)
 		j.giveBackSource(ctx)
-		j.save(ctx)
+		_ = j.save(ctx)
 		return
 	}
 	j.rec.FailureClass, j.rec.FailureReason = class, reason
 	if class == FailurePermanent {
 		j.logf("Failed: %s", reason)
-		if err := j.cleanUp(ctx, StateFailed); err == nil {
-			j.notify(ctx, notifications.EventTransferFailed)
-		}
+		j.cleanUp(ctx, StateFailed)
 		return
 	}
 
@@ -517,7 +512,7 @@ func (j *job) end(ctx context.Context, runErr error) {
 		j.logf("qui could not remove its helper torrents: %v", err)
 	}
 	j.giveBackSource(ctx)
-	j.save(ctx)
+	_ = j.save(ctx)
 	j.notify(ctx, notifications.EventTransferFailed)
 }
 
@@ -555,24 +550,43 @@ func (j *job) notify(ctx context.Context, eventType notifications.EventType) {
 	j.svc.deps.Notifier.Notify(ctx, event)
 }
 
-func (j *job) save(ctx context.Context) {
-	if err := j.svc.deps.Store.Save(ctx, j.rec); err != nil {
+func (j *job) save(ctx context.Context) error {
+	err := j.svc.deps.Store.Save(ctx, j.rec)
+	if err != nil {
 		log.Error().Err(err).Int64("transfer", j.rec.ID).Msg("transfer: cannot save the Transfer")
 	}
+	return err
 }
 
-func (j *job) cleanUp(ctx context.Context, state State) error {
+func (j *job) cleanUp(ctx context.Context, state State) {
 	j.rec.State = state
 	j.rec.Steps = append(j.rec.Steps, Step{Name: stepCleanUp, At: j.svc.deps.Now()})
-	j.save(ctx)
+	_ = j.save(ctx)
+	j.finishCleanup(ctx)
+}
+
+func (j *job) finishCleanup(ctx context.Context) {
 	j.cleanup(ctx)
-	return j.finish(ctx, state)
+	if j.rec.State != StateCancelled && !j.svc.commit(j.rec.ID, ErrFinished) {
+		j.rec.State = StateCancelled
+		j.logf("Cancelled.")
+	}
+	if ctx.Err() != nil {
+		j.logf("Cleanup timed out. Check both instances for files or torrents left behind.")
+	}
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	if err := j.finish(finishCtx, j.rec.State); err == nil && j.rec.State == StateFailed {
+		j.notify(finishCtx, notifications.EventTransferFailed)
+	}
 }
 
 func (j *job) finish(ctx context.Context, state State) error {
 	j.rec.State = state
 	j.rec.Steps = append(j.rec.Steps, Step{Name: string(state), At: j.svc.deps.Now()})
-	j.save(ctx)
+	if err := j.save(ctx); err != nil && state != StateDone && j.rec.Kind == KindTransfer {
+		return err
+	}
 	if err := j.svc.deps.Store.Finish(ctx, j.rec.ID, state); err != nil {
 		log.Error().Err(err).Int64("transfer", j.rec.ID).Msg("transfer: cannot finish the Transfer")
 		return err

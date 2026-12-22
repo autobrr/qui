@@ -10,8 +10,10 @@ import { cleanup, render } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const captured: Record<string, (columnId: string, filter: ColumnFilter | null) => void> = {}
+let headerRenderCount = 0
 vi.mock("@/components/torrents/DraggableTableHeader", () => ({
   DraggableTableHeader: ({ header, onFilterChange }: { header: { column: { id: string } }; onFilterChange?: (id: string, f: ColumnFilter | null) => void }) => {
+    headerRenderCount++
     if (onFilterChange) captured[header.column.id] = onFilterChange
     return <div data-testid={`hdr-${header.column.id}`} />
   },
@@ -43,7 +45,10 @@ function makeProps(over: Partial<TableColumnHeaderProps> = {}): TableColumnHeade
   }
 }
 
-beforeEach(() => { for (const k of Object.keys(captured)) delete captured[k] })
+beforeEach(() => {
+  headerRenderCount = 0
+  for (const k of Object.keys(captured)) delete captured[k]
+})
 afterEach(cleanup)
 
 describe("TableColumnHeader", () => {
@@ -83,5 +88,32 @@ describe("TableColumnHeader", () => {
     captured["name"]("name", replacement)
 
     expect(setColumnFilters).toHaveBeenCalledWith([replacement, existing[1]])
+  })
+
+  it("skips rerendering header cells when table wrapper changes with identical columns and header state", () => {
+    const columns = [{ id: "name" }, { id: "size" }]
+    const state: {
+      sorting: Array<{ id: string; desc: boolean }>
+      columnVisibility: Record<string, boolean>
+      columnOrder: string[]
+      columnSizing: Record<string, number>
+    } = { sorting: [], columnVisibility: {}, columnOrder: [], columnSizing: {} }
+    const makeTableWithState = (overrideState = state) => ({
+      ...fakeTable(["name", "size"]),
+      options: { columns, state: overrideState },
+    }) as unknown as TorrentTable
+
+    const baseProps = makeProps({ table: makeTableWithState(), isResizingColumn: false })
+    const { rerender } = render(<TableColumnHeader {...baseProps} />)
+    expect(headerRenderCount).toBe(2)
+
+    rerender(<TableColumnHeader {...baseProps} table={makeTableWithState()} />)
+    expect(headerRenderCount).toBe(2)
+
+    rerender(<TableColumnHeader {...baseProps} table={makeTableWithState({ ...state, sorting: [{ id: "name", desc: false }] })} />)
+    expect(headerRenderCount).toBe(4)
+
+    rerender(<TableColumnHeader {...baseProps} table={makeTableWithState({ ...state, sorting: [{ id: "name", desc: false }] })} isResizingColumn="name" />)
+    expect(headerRenderCount).toBe(6)
   })
 })

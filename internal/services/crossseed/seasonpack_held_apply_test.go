@@ -34,14 +34,17 @@ func (r *packRig) applying(backend fsops.Backend) *packApplyService {
 		backend = local.NewBackend()
 	}
 	spy := &spyARRLookupService{}
+	adds := &adderFake{serviceSync: r.syncs}
 	svc := testService(r.t, Parts{
-		Instances:   r.store,
-		Sync:        r.syncs,
-		Settings:    r,
-		Arr:         spy,
-		BackendPool: fsops.NewPool(r.store, backend),
+		Instances:      r.store,
+		Sync:           adds,
+		Blocklist:      r.blocklist,
+		CrossSeedStore: r.crossSeedStore,
+		Settings:       r,
+		Arr:            spy,
+		BackendPool:    fsops.NewPool(r.store, backend),
 	})
-	return &packApplyService{packService: newPackService(svc, spy), adds: withLinkAdder(svc)}
+	return &packApplyService{packService: newPackService(svc, spy), adds: adds}
 }
 
 func (r *packRig) applyingHeld(backend fsops.Backend, sources ...AlternateTitleSource) *packApplyService {
@@ -114,13 +117,11 @@ func TestSeasonPackApplyEndsAsWithTheFullScan(t *testing.T) {
 		set     func(*testing.T, *packRig, *packApplyService)
 		reason  string
 		applied bool
+		blocked bool
 	}{
 		{name: "applied", held: torrents, applied: true},
 		{name: "invalid torrent", held: torrents, torrent: undecodableTorrent(), reason: "invalid_torrent"},
-		{name: "blocked", held: torrents, reason: "blocked", set: func(t *testing.T, _ *packRig, svc *packApplyService) {
-			svc.blocklistStore = blocklistWithPack(t, pack)
-			svc.adds = withLinkAdder(svc.Service)
-		}},
+		{name: "blocked", held: torrents, reason: "blocked", blocked: true},
 		{name: "already exists", held: torrents, reason: "already_exists", set: func(_ *testing.T, _ *packRig, svc *packApplyService) {
 			svc.adds.existing = &qbt.Torrent{Hash: heldHash('9', 1)}
 		}},
@@ -142,6 +143,9 @@ func TestSeasonPackApplyEndsAsWithTheFullScan(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
 			rig := newPackRig(t, root, packLibraryOnDisk(t, root, append(packTorrents('2', packNotHeldFile, 1), tt.held...)))
+			if tt.blocked {
+				rig.blocklist = blocklistWithPack(t, pack)
+			}
 			full, held := rig.applying(tt.backend), rig.applyingHeld(tt.backend)
 			torrent := pack
 			if tt.torrent != "" {
@@ -255,6 +259,7 @@ func TestSeasonPackApplyAssemblesWhileABlockedInstanceRebuilds(t *testing.T) {
 	rig := newPackRig(t, root,
 		packLibraryOnDisk(t, root, packTorrents('4', packAliasedLocal, 1, 2, 3, 4)),
 		packLibraryOnDisk(t, root, packTorrents('2', packNotHeldFile, 1)))
+	rig.blocklist = models.NewCrossSeedBlocklistStore(rig.db)
 	held := rig.applyingHeld(nil, packAliasSource())
 	requireAlternateTitles(t, held.Service, packAliasedKey)
 	held.sonarr.err = errors.New("Sonarr does not answer")
@@ -263,10 +268,8 @@ func TestSeasonPackApplyAssemblesWhileABlockedInstanceRebuilds(t *testing.T) {
 	require.NoError(t, err)
 	meta, err := ParseTorrentMetadataWithInfo(torrentBytes)
 	require.NoError(t, err)
-	held.blocklistStore = models.NewCrossSeedBlocklistStore(rig.db)
 	_, err = held.blocklistStore.Upsert(t.Context(), 2, meta.HashV1, "", models.BlockedTorrent{})
 	require.NoError(t, err)
-	held.adds = withLinkAdder(held.Service)
 	held.heldTitles.mu.Lock()
 	held.heldTitles.instances[2].needsBuild = true
 	held.heldTitles.mu.Unlock()

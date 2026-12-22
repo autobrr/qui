@@ -6,6 +6,7 @@ package qbittorrent
 import (
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -831,11 +832,15 @@ func TestSyncManager_ValidatedTrackerMapping_DeepCopy(t *testing.T) {
 
 	domains := sm.trackerDomainsForFilter(1)
 	require.Equal(t, []string{"tracker.com"}, domains[hashA])
-	domains[hashA][0] = "modified.com"
-	delete(domains, hashA)
+	require.Equal(t, reflect.ValueOf(domains).Pointer(), reflect.ValueOf(sm.trackerDomainsForFilter(1)).Pointer(),
+		"the same generation must share one filter snapshot instead of rebuilding")
 
-	assert.Equal(t, []string{"tracker.com"}, sm.trackerDomainsForFilter(1)[hashA])
-	assert.NotContains(t, sm.getAuthoritativeDomainToHashes(1), "modified.com")
+	sm.updateTrackerMappingForEdit(1, hashA, "tracker.com", "modified.com")
+
+	assert.Equal(t, []string{"tracker.com"}, domains[hashA])
+	assert.Equal(t, []string{"modified.com"}, sm.trackerDomainsForFilter(1)[hashA])
+	assert.Contains(t, sm.getAuthoritativeDomainToHashes(1), "modified.com")
+	assert.NotContains(t, sm.getAuthoritativeDomainToHashes(1), "tracker.com")
 }
 
 func TestSyncManager_ValidatedTrackerMapping_ConcurrentAccess(t *testing.T) {

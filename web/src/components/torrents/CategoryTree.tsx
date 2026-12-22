@@ -328,9 +328,11 @@ const CategoryTreeNode = memo(({
 
 CategoryTreeNode.displayName = "CategoryTreeNode"
 
+const EMPTY_SYNTHETIC_CATEGORIES = new Set<string>()
+const EMPTY_COUNTS: Record<string, number> = {}
+
 export const CategoryTree = memo(({
   categories,
-  counts,
   useSubcategories,
   getCategoryState,
   getCheckboxState,
@@ -345,7 +347,7 @@ export const CategoryTree = memo(({
   collapsedCategories,
   onToggleCollapse,
   searchTerm = "",
-  syntheticCategories = new Set<string>(),
+  syntheticCategories = EMPTY_SYNTHETIC_CATEGORIES,
   getCategoryCount,
   getCategorySize,
   viewMode = "normal",
@@ -367,16 +369,22 @@ export const CategoryTree = memo(({
     )
   }, [categories, incognito, searchTerm])
 
-  const flatCategories = Object.entries(filteredCategories).map(([name, category]) => ({
-    name,
-    displayName: name,
-    category,
-    children: [],
-    level: 0,
-    count: counts[`category:${name}`] || 0,
-  })).sort((a, b) => a.name.localeCompare(b.name))
+  const categoryTree = useMemo(() => {
+    if (useSubcategories) {
+      return buildCategoryTree(filteredCategories, EMPTY_COUNTS)
+    }
 
-  const categoryTree = useSubcategories? buildCategoryTree(filteredCategories, counts): flatCategories
+    return Object.entries(filteredCategories)
+      .map(([name, category]) => ({
+        name,
+        displayName: name,
+        category,
+        children: [],
+        level: 0,
+        count: 0,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }, [useSubcategories, filteredCategories])
   const uncategorizedState = getCategoryState("")
   const uncategorizedCheckboxState = getCheckboxState(uncategorizedState)
   const uncategorizedCount = getCategoryCount("")

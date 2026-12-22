@@ -23,7 +23,8 @@ export const listFilterAllowlist = {
   'src/components/torrents/details/TorrentFileTable.tsx': 'The pressed column header sorts the file table.',
   'src/components/torrents/mobile-actions/MobileActionGroupList.tsx': 'The pressed pin keeps an action in the phone action tray.',
   'src/components/torrents/table/GroupCopiesToolbar.tsx': 'Group copies turns the grouping of the torrent list on and off.',
-  'src/components/torrents/TorrentTableOptimized.tsx': 'The alternative speed button turns the speed limits of the instance on and off.',
+  'src/components/torrents/table/StatusBarOverflowPopover.tsx': 'The overflow popover toggles alternative speed limits and picks the desktop view mode.',
+  'src/components/torrents/table/TorrentTableStatusBar.tsx': 'The status bar buttons toggle alternative speed limits and incognito mode.',
 }
 
 export function listFilterExemptions(bases) {

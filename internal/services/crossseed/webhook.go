@@ -58,7 +58,7 @@ func (s *Service) AutobrrApply(ctx context.Context, req *AutobrrApplyRequest) (*
 
 	var resp *CrossSeedResponse
 	if req.TorrentName == "" {
-		resp, err = s.injection.CrossSeed(ctx, crossReq)
+		resp, err = s.injection.inject(ctx, crossReq)
 		if err == nil && !resp.seasonPackTried && foundNoDirectMatch(resp) {
 			err = s.applyNamelessSeasonPack(ctx, crossReq, settings, resp)
 		}
@@ -96,7 +96,7 @@ func (s *Service) AutobrrApply(ctx context.Context, req *AutobrrApplyRequest) (*
 }
 
 func (s *Service) applyAutobrrAnnouncement(ctx context.Context, announcedName string, baseRequest *CrossSeedRequest, settings *models.CrossSeedAutomationSettings) (*CrossSeedResponse, error) {
-	torrentBytes, err := s.decodeTorrentData(baseRequest.TorrentData)
+	torrentBytes, err := decodeTorrentData(baseRequest.TorrentData)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode autobrr torrent data: %w", err)
 	}
@@ -129,6 +129,21 @@ func (s *Service) applyAutobrrAnnouncement(ctx context.Context, announcedName st
 
 func (s *Service) findAutobrrAnnouncementMatches(ctx context.Context, candidate namedRelease, actualSize int64, instances []*models.Instance, request *CrossSeedRequest, settings *models.CrossSeedAutomationSettings) []boundAnnouncementMatch {
 	aliasTitles, episodeMap := s.announceAliasTitles(ctx, candidate.rawName, DetermineContentType(candidate.release).ContentType)
+	if lookup := s.autobrrHeldLookup(ctx, candidate, actualSize, instances, aliasTitles); lookup != nil {
+		defer lookup.refreshStale()
+		for _, instance := range instances {
+			if err, ok := lookup.readErrors[instance.ID]; ok {
+				log.Warn().Err(err).Int("instanceID", instance.ID).Msg("Failed to get torrents while planning autobrr apply")
+			}
+		}
+		matches := s.findAutobrrHeldAnnouncementMatches(ctx, candidate, actualSize, instances, request, settings, aliasTitles, episodeMap, lookup)
+		if len(matches) == 0 && lookup.awaitDueSyncs(ctx) {
+			matches = s.findAutobrrHeldAnnouncementMatches(ctx, candidate, actualSize, instances, request, settings, aliasTitles, episodeMap, lookup)
+		}
+		sortBoundAnnouncementMatches(matches)
+		return matches
+	}
+
 	matches := make([]boundAnnouncementMatch, 0, len(instances))
 	for _, instance := range instances {
 		torrents, err := s.syncManager.GetCachedInstanceTorrents(ctx, instance.ID)
@@ -138,37 +153,94 @@ func (s *Service) findAutobrrAnnouncementMatches(ctx context.Context, candidate 
 		}
 		sources := s.autobrrApplySources(instance.ID, torrents, settings)
 		sourceReads := s.readLocalTorrents(ctx, instance.ID, sources)
-		for torrent := range sources {
-			sourceSize := searchSourceSize(torrent)
-			if sourceSize <= 0 {
-				continue
-			}
-			decision := s.classifyWebhookAnnouncementSource(ctx, instance.ID, torrent, candidate, actualSize, announcementMatchPolicy{
-				findIndividualEpisodes: request.FindIndividualEpisodes,
-				rescueTitleMismatches:  settings.RescueTitleMismatches && !request.SkipRecheck,
-				allowUnknownSize:       false,
-				skipRecheck:            request.SkipRecheck,
-				candidateTitles:        aliasTitles,
-				episodeMap:             episodeMap,
-				sourceReads:            sourceReads,
-			})
-			if !decision.replayable || !decision.decision.Accepted {
-				continue
-			}
-			provenance := decision.decision.provenance()
-			if request.SkipRecheck && searchDecisionRequiresVerification(provenance) {
-				continue
-			}
-			matches = append(matches, boundAnnouncementMatch{
-				instanceID:   instance.ID,
-				instanceName: instance.Name,
-				torrent:      torrent,
-				decision:     provenance.bindSource(instance.ID, parseHash(torrent.Hash)),
-			})
-		}
+		matches = s.appendAutobrrAnnouncementMatches(ctx, matches, instance, sources, sourceReads, nil, candidate, actualSize, request, settings, aliasTitles, episodeMap)
 	}
 
 	sortBoundAnnouncementMatches(matches)
+	return matches
+}
+
+func (s *Service) autobrrHeldLookup(ctx context.Context, candidate namedRelease, actualSize int64, instances []*models.Instance, aliasTitles []string) *heldLookup {
+	if len(s.matcher().titleKeys(candidate)) == 0 {
+		return nil
+	}
+	lookup := s.heldTitles.lookup(ctx, heldTitlesQuery{announced: candidate, size: actualSize, everyInstance: true}, instances)
+	lookup.addTitles(aliasTitles)
+	return lookup
+}
+
+func (s *Service) findAutobrrHeldAnnouncementMatches(
+	ctx context.Context,
+	candidate namedRelease,
+	actualSize int64,
+	instances []*models.Instance,
+	request *CrossSeedRequest,
+	settings *models.CrossSeedAutomationSettings,
+	aliasTitles []string,
+	episodeMap *models.EpisodeMap,
+	lookup *heldLookup,
+) []boundAnnouncementMatch {
+	candidates := lookup.candidates()
+	matches := make([]boundAnnouncementMatch, 0, len(candidates))
+	for _, instance := range instances {
+		found, ok := candidates[instance.ID]
+		if !ok {
+			continue
+		}
+		torrents := found.sorted()
+		if len(torrents) == 0 {
+			continue
+		}
+		sources := s.autobrrApplyFilteredTorrents(instance.ID, torrents, settings)
+		sourceReads := s.readLocalTorrents(ctx, instance.ID, sources)
+		matches = s.appendAutobrrAnnouncementMatches(ctx, matches, instance, sources, sourceReads, found.alternateTitles, candidate, actualSize, request, settings, aliasTitles, episodeMap)
+	}
+	return matches
+}
+
+func (s *Service) appendAutobrrAnnouncementMatches(
+	ctx context.Context,
+	matches []boundAnnouncementMatch,
+	instance *models.Instance,
+	sources iter.Seq[*qbt.Torrent],
+	sourceReads localReads,
+	sourceAlternates map[*qbt.Torrent][]string,
+	candidate namedRelease,
+	actualSize int64,
+	request *CrossSeedRequest,
+	settings *models.CrossSeedAutomationSettings,
+	aliasTitles []string,
+	episodeMap *models.EpisodeMap,
+) []boundAnnouncementMatch {
+	for torrent := range sources {
+		sourceSize := searchSourceSize(torrent)
+		if sourceSize <= 0 {
+			continue
+		}
+		decision := s.classifyWebhookAnnouncementSource(ctx, instance.ID, torrent, candidate, actualSize, announcementMatchPolicy{
+			findIndividualEpisodes: request.FindIndividualEpisodes,
+			rescueTitleMismatches:  settings.RescueTitleMismatches && !request.SkipRecheck,
+			allowUnknownSize:       false,
+			skipRecheck:            request.SkipRecheck,
+			candidateTitles:        aliasTitles,
+			sourceTitles:           sourceAlternates[torrent],
+			episodeMap:             episodeMap,
+			sourceReads:            sourceReads,
+		})
+		if !decision.replayable || !decision.decision.Accepted {
+			continue
+		}
+		provenance := decision.decision.provenance()
+		if request.SkipRecheck && searchDecisionRequiresVerification(provenance) {
+			continue
+		}
+		matches = append(matches, boundAnnouncementMatch{
+			instanceID:   instance.ID,
+			instanceName: instance.Name,
+			torrent:      torrent,
+			decision:     provenance.bindSource(instance.ID, parseHash(torrent.Hash)),
+		})
+	}
 	return matches
 }
 
@@ -177,6 +249,18 @@ func (s *Service) autobrrApplySources(instanceID int, torrents []qbittorrent.Cro
 	filter := defaultsFor(triggerWebhook, settings).sourceFilter
 	return func(yield func(*qbt.Torrent) bool) {
 		for torrent := range viewTorrents(torrents) {
+			if gate.check(instanceID, torrent, filter) == sourcePass && !yield(torrent) {
+				return
+			}
+		}
+	}
+}
+
+func (s *Service) autobrrApplyFilteredTorrents(instanceID int, torrents []*qbt.Torrent, settings *models.CrossSeedAutomationSettings) iter.Seq[*qbt.Torrent] {
+	gate := s.sourceGate()
+	filter := defaultsFor(triggerWebhook, settings).sourceFilter
+	return func(yield func(*qbt.Torrent) bool) {
+		for _, torrent := range torrents {
 			if gate.check(instanceID, torrent, filter) == sourcePass && !yield(torrent) {
 				return
 			}

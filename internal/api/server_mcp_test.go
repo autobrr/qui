@@ -113,6 +113,28 @@ func callTool(t *testing.T, session *mcp.ClientSession, name, arguments string) 
 	return result
 }
 
+func standInFor(t *testing.T, session *mcp.ClientSession, hash string) string {
+	t.Helper()
+	answer := structured[struct {
+		Answer struct {
+			Values []string `json:"values"`
+		} `json:"answer"`
+	}](t, callTool(t, session, "read_operation",
+		`{"operation":"POST /instances/{instanceID}/torrents/field","path":{"instanceID":1},"body":{"field":"hash","hashes":["`+hash+`"]}}`))
+	require.Len(t, answer.Answer.Values, 1, "instance 1 has no torrent %s", hash)
+	require.True(t, strings.HasPrefix(answer.Answer.Values[0], "qui-"), "%s is no stand-in", answer.Answer.Values[0])
+	return answer.Answer.Values[0]
+}
+
+func standInsFor(t *testing.T, session *mcp.ClientSession, hashes ...string) []string {
+	t.Helper()
+	standIns := make([]string, len(hashes))
+	for i, hash := range hashes {
+		standIns[i] = standInFor(t, session, hash)
+	}
+	return standIns
+}
+
 func toolText(result *mcp.CallToolResult) string {
 	var text strings.Builder
 	for _, content := range result.Content {
@@ -334,6 +356,7 @@ func TestMCPToolsGiveNoPlantedSecret(t *testing.T) {
 				for _, secret := range rig.planted {
 					assert.NotContains(t, string(answer), secret.value, "%s gives the %s", name, secret.name)
 				}
+				assertHiddenFromMCP(t, name, string(answer))
 			}
 
 			var torrent struct {
@@ -351,7 +374,7 @@ func TestMCPToolsGiveNoPlantedSecret(t *testing.T) {
 			raw, err := json.Marshal(callTool(t, session, "get_torrent", mcpToolInputs["get_torrent"]).StructuredContent)
 			require.NoError(t, err)
 			require.NoError(t, json.Unmarshal(raw, &torrent))
-			require.Equal(t, "Show", torrent.Properties.Comment)
+			require.Empty(t, torrent.Properties.Comment)
 			hidden := 0
 			for _, tracker := range torrent.Trackers {
 				if secrets.IsPseudoTrackerLabel(tracker.URL) {

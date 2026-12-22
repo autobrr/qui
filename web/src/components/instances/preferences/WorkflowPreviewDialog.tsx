@@ -33,7 +33,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { TablePlaceholder } from "@/components/kit/Placeholder"
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { DeleteWhenCell } from "./DeletePreviewCounts"
+import { DeleteFilesBadge, DeleteWhenCell } from "./DeletePreviewCounts"
 
 interface WorkflowPreviewDialogProps {
   onOpenChange: (open: boolean) => void
@@ -461,6 +461,7 @@ export function WorkflowPreviewDialog({
                           <TruncatedText className="block flex-1 min-w-0">
                             {incognito.torrentName(torrent)}
                           </TruncatedText>
+                          <DeleteFilesBadge filesKept={torrent.filesKept} />
                           {(torrent.isCrossSeed || torrent.isHardlinkCopy) && (
                             <span className={`shrink-0 text-10 px-1.5 py-0.5 rounded ${
                               torrent.isHardlinkCopy? "bg-chart-2/10": "bg-chart-4/10"

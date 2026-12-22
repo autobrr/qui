@@ -15,7 +15,6 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/go-torrent/metainfo"
 	"github.com/autobrr/rls"
-	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
@@ -31,13 +30,6 @@ type boundAnnouncementMatch struct {
 	instanceName string
 	torrent      *qbt.Torrent
 	decision     searchDecisionProvenance
-}
-
-func (s *Service) sizeMismatchLogLevel(sourceHash, matchedHash string) zerolog.Level {
-	if _, seen := s.sizeMismatchWarned.LoadOrStore(sourceHash+"|"+matchedHash, struct{}{}); seen {
-		return zerolog.TraceLevel
-	}
-	return zerolog.DebugLevel
 }
 
 func (s *Service) invokeBoundAnnouncementMatches(ctx context.Context, matches []boundAnnouncementMatch, requestBuilder func(boundAnnouncementMatch) *CrossSeedRequest) (*CrossSeedResponse, error) {
@@ -59,7 +51,7 @@ func (s *Service) invokeBoundAnnouncementMatches(ctx context.Context, matches []
 		for _, source := range matches[start:end] {
 			req := requestBuilder(source)
 
-			response, err := s.injection.CrossSeed(ctx, req)
+			response, err := s.injection.inject(ctx, req)
 			if err != nil {
 				attemptErrors = append(attemptErrors, fmt.Errorf("instance %d source %s: %w", source.instanceID, source.torrent.Hash, err))
 				continue
@@ -142,204 +134,8 @@ func sortBoundAnnouncementMatches(matches []boundAnnouncementMatch) {
 	})
 }
 
-func (s *Service) FindCandidates(ctx context.Context, req *FindCandidatesRequest) (*FindCandidatesResponse, error) {
-	return s.candidates.find(ctx, req, nil)
-}
-
 func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
-	ctx = withRouteRun(ctx)
-	if req.TorrentData == "" {
-		return nil, errors.New("torrent_data is required")
-	}
-
-	torrentBytes, err := s.decodeTorrentData(req.TorrentData)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decode torrent data: %w", err)
-	}
-
-	meta, err := ParseTorrentMetadataWithInfo(torrentBytes)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse torrent: %w", err)
-	}
-	torrentHash := primaryTorrentHash(meta)
-	sourceView := s.readApplyTarget(meta.Name, meta.Files, requestHasSearchDecision(req))
-	if req.SearchDecision.catalog() {
-		if meta.Info == nil || !meta.Info.HasV1() {
-			return nil, errors.New("file evidence requires a v1 target torrent")
-		}
-		if req.ManualTargetHash != "" {
-			return nil, errors.New("file evidence cannot be used as a manual decision")
-		}
-		if err := validateCatalogTarget(req.SearchDecision, meta.HashV1, meta.Files); err != nil {
-			return nil, err
-		}
-		sourceView, err = s.readCatalogRelease(meta.Name, meta.Files, req.SearchDecision.Catalog.Family)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	sourceRelease := sourceView.release
-
-	findReq := &FindCandidatesRequest{
-		TorrentName:            meta.Name,
-		TargetRelease:          sourceView,
-		TargetInstanceIDs:      req.TargetInstanceIDs,
-		FindIndividualEpisodes: req.FindIndividualEpisodes,
-		ManualTargetHash:       req.ManualTargetHash,
-		SearchDecision:         req.SearchDecision.clone(),
-		sourceFilter:           req.sourceFilter,
-	}
-	if req.ManualTargetHash != "" {
-		log.Info().
-			Str("torrentName", meta.Name).
-			Stringer("torrentHash", torrentHash).
-			Str("manualTargetHash", req.ManualTargetHash).
-			Msg("[CROSSSEED] Manual match: applying against user-chosen target")
-	}
-	candidatesResp, err := s.FindCandidates(ctx, findReq)
-	if sourceTurnRefusal(err) != nil {
-		return nil, err
-	}
-	if err != nil {
-		return nil, fmt.Errorf("failed to find candidates: %w", err)
-	}
-
-	isDiscLayout, discMarker := isDiscLayoutTorrent(meta.Files)
-
-	response := &CrossSeedResponse{
-		Success: false,
-		Results: make([]InstanceCrossSeedResult, 0),
-		TorrentInfo: &TorrentInfo{
-			season:     sourceView.season,
-			Name:       meta.Name,
-			Hash:       torrentHash.String(),
-			DiscLayout: isDiscLayout,
-			DiscMarker: discMarker,
-		},
-	}
-
-	if response.TorrentInfo != nil {
-		response.TorrentInfo.TotalFiles = len(meta.Files)
-		var totalSize int64
-		for _, f := range meta.Files {
-			totalSize += f.Size
-		}
-		if totalSize > 0 {
-			response.TorrentInfo.Size = totalSize
-		}
-	}
-
-	addedTo := map[int]struct{}{}
-	s.placement.sortSourceInstancesFirst(ctx, candidatesResp.Candidates)
-	for _, candidate := range candidatesResp.Candidates {
-		result := s.processCrossSeedCandidate(ctx, candidate, torrentBytes, torrentHash, meta.HashV2, meta.Name, req, sourceRelease, meta.Files, meta.Info, addedTo)
-		response.Results = append(response.Results, result)
-		if result.Success {
-			addedTo[cmp.Or(result.CrossSeedInstanceID, result.InstanceID)] = struct{}{}
-			response.Success = true
-			if candidate.titleRescue {
-				response.titleRescueUsed = true
-			}
-		}
-	}
-
-	if len(candidatesResp.Candidates) == 0 {
-		for _, instance := range candidatesResp.searched {
-			response.Results = append(response.Results, InstanceCrossSeedResult{
-				InstanceID:   instance.ID,
-				InstanceName: instance.Name,
-				Success:      false,
-				Status:       runresult.NoMatch,
-				Message:      "No matching torrents found with required files",
-			})
-		}
-	}
-
-	if !response.Success && candidatesResp.seasonPackUsableEpisodes > 0 &&
-		!requestRequiresSearchVerification(req) && !req.SearchDecision.catalog() {
-		s.maybeDivertSeasonPack(ctx, req, meta.Name, torrentHash, response)
-	}
-
-	return response, nil
-}
-
-func requestRequiresSearchVerification(req *CrossSeedRequest) bool {
-	if req == nil {
-		return false
-	}
-	return searchDecisionRequiresVerification(req.SearchDecision)
-}
-
-func requestHasSearchDecision(req *CrossSeedRequest) bool {
-	return req != nil && req.SearchDecision.admitted()
-}
-
-func (s *Service) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedRequest, torrentName string, torrentHash infohash.Hash, response *CrossSeedResponse) {
-	settings, err := s.GetAutomationSettings(ctx)
-	if err != nil || settings == nil || !settings.SeasonPackAutomationEnabled {
-		return
-	}
-	pack := s.seasonPackIdentity(torrentName, torrentHash, s.linkEligibleInstances(ctx, req.TargetInstanceIDs))
-	if req.waitsOutSeasonPackCooldown && s.seasonPackWaits(ctx, pack, response) {
-		return
-	}
-
-	response.seasonPackTried = true
-	resp, err := s.seasonPackAdd.applySeasonPack(ctx, seasonPackRequest{
-		name:        torrentName,
-		torrentData: req.TorrentData,
-		instanceIDs: req.TargetInstanceIDs,
-		indexer:     req.IndexerName,
-		autonomous:  true,
-	})
-	if err != nil {
-		log.Warn().Err(err).Str("torrentName", torrentName).Msg("Season pack diversion failed")
-		return
-	}
-	s.recordSeasonPackOutcome(ctx, pack, resp)
-	if resp == nil || !resp.applied {
-		if resp != nil {
-			log.Debug().
-				Str("torrentName", torrentName).
-				Str("reason", resp.reason).
-				Msg("Season pack diversion did not apply")
-			response.seasonPackHeldForGood = seasonPackHeldForGood(resp)
-		}
-		return
-	}
-
-	response.Success = true
-	added := s.seasonPackAddedResult(ctx, torrentName, resp)
-	for i := range response.Results {
-		if response.Results[i].InstanceID == resp.instanceID {
-			added.InstanceName = response.Results[i].InstanceName
-			response.Results[i] = added
-			return
-		}
-	}
-	if inst, instErr := s.instanceStore.Get(ctx, resp.instanceID); instErr == nil && inst != nil {
-		added.InstanceName = inst.Name
-	}
-	response.Results = append(response.Results, added)
-}
-
-func (s *Service) seasonPackAddedResult(ctx context.Context, torrentName string, result *seasonPackApplyResult) InstanceCrossSeedResult {
-	added := InstanceCrossSeedResult{
-		recheck:        result.recheck,
-		InstanceID:     result.instanceID,
-		Success:        true,
-		Status:         runresult.Added,
-		Message:        fmt.Sprintf("Season pack assembled from local episodes (%d/%d matched)", result.matched, result.total),
-		MatchedTorrent: &MatchedTorrent{Name: torrentName},
-	}
-	if result.addedInstanceID != 0 && result.addedInstanceID != result.instanceID {
-		added.CrossSeedInstanceID = result.addedInstanceID
-		if inst, instErr := s.instanceStore.Get(ctx, result.addedInstanceID); instErr == nil && inst != nil {
-			added.CrossSeedInstanceName = inst.Name
-		}
-	}
-	return added
+	return s.injection.inject(ctx, req)
 }
 
 func (s *Service) downloadTorrent(ctx context.Context, req jackett.TorrentDownloadRequest, gazelleCooldownWait time.Duration) ([]byte, error) {
@@ -383,7 +179,7 @@ func filterRecheckBlockedSource(candidate CrossSeedCandidate, req *CrossSeedRequ
 	return filtered, len(filtered.Torrents) != len(candidate.Torrents)
 }
 
-func (s *Service) processCrossSeedCandidate(
+func (s *singleAdd) process(
 	ctx context.Context,
 	candidate CrossSeedCandidate,
 	torrentBytes []byte,
@@ -412,19 +208,7 @@ func (s *Service) processCrossSeedCandidate(
 	}
 	check, refusal := s.adder.Check(ctx, receiverID, AddFacts{}, torrentHash, torrentHashV2)
 	if refusal != nil {
-		result.Status = refusal.Status
-		result.Message = refusal.Message
-		if candidate.route != nil && refusal.Message == existsInThisInstance {
-			result.Message = "Torrent already exists in Cross-seed instance " + receiverName
-		}
-		if refusal.Existing != nil {
-			result.MatchedTorrent = &MatchedTorrent{
-				Hash:     refusal.Existing.Hash,
-				Name:     refusal.Existing.Name,
-				Progress: refusal.Existing.Progress,
-				Size:     refusal.Existing.Size,
-			}
-		}
+		candidate.refuse(&result, *refusal)
 		return result
 	}
 
@@ -455,7 +239,7 @@ func (s *Service) processCrossSeedCandidate(
 	if req.SearchDecision.catalog() {
 		candidateRead.Freshness = qbittorrent.FilesFresh()
 	}
-	candidateFilesByHash := s.candidates.batchLoadCandidateFiles(ctx, candidate.InstanceID, candidate.Torrents, candidateRead)
+	candidateFilesByHash := batchLoadCandidateFiles(ctx, s.syncManager, candidate.InstanceID, candidate.Torrents, candidateRead)
 	tolerancePercent := defaultSizeMismatchTolerancePercent
 	planCandidate, verificationSourceExcluded := filterRecheckBlockedSource(candidate, req)
 	addPlan, rejectReason := s.selectBestCandidateAddPlan(ctx, planCandidate, sourceRelease, sourceFiles, candidateFilesByHash, tolerancePercent, req)
@@ -928,8 +712,7 @@ func (s *Service) processCrossSeedCandidate(
 		AfterAdd:  afterAdd,
 	})
 	if added.Outcome == AddRefused {
-		result.Status = added.Status
-		result.Message = added.Message
+		candidate.refuse(&result, added)
 		return result
 	}
 
@@ -1007,7 +790,7 @@ func matchTypePriority(matchType string) int {
 	}
 }
 
-func (s *Service) selectBestCandidateAddPlan(
+func (s *singleAdd) selectBestCandidateAddPlan(
 	ctx context.Context,
 	candidate CrossSeedCandidate,
 	sourceRelease *rls.Release,
@@ -1066,7 +849,7 @@ func (s *Service) selectBestCandidateAddPlan(
 
 		actualMatchType := "size"
 		if candidate.titleRescue {
-			if !exactUsableFilePairing(sourceFiles, files, normalizerForService(s)) {
+			if !exactUsableFilePairing(sourceFiles, files, s.matcher().normalizer()) {
 				bestRejectReason = "Title rescue requires one exact-size partner for every usable file"
 				continue
 			}
@@ -1111,19 +894,4 @@ func (s *Service) selectBestCandidateAddPlan(
 	}
 
 	return &bestPlan, bestRejectReason
-}
-
-func (s *Service) findBestCandidateMatch(
-	ctx context.Context,
-	candidate CrossSeedCandidate,
-	sourceRelease *rls.Release,
-	sourceFiles qbt.TorrentFiles,
-	filesByHash map[string]qbt.TorrentFiles,
-	tolerancePercent float64,
-) (*qbt.Torrent, qbt.TorrentFiles, string, string) {
-	plan, rejectReason := s.selectBestCandidateAddPlan(ctx, candidate, sourceRelease, sourceFiles, filesByHash, tolerancePercent, nil)
-	if plan == nil {
-		return nil, nil, "", rejectReason
-	}
-	return &plan.torrent, plan.files, plan.matchType, ""
 }

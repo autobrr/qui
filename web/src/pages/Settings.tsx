@@ -152,7 +152,7 @@ export function Settings({ search, onSearchChange, tabHref }: SettingsProps) {
 
           {activeTab === "themes" && (
             <>
-              <ThemeSelector openMenu={search.modal === "theme-menu"} onMenuOpened={() => onSearchChange({ ...search, modal: undefined })} />
+              <ThemeSelector openMenu={search.modal === "theme-menu"} onMenuClosed={() => onSearchChange({ ...search, modal: undefined })} />
               <div id="license-manager">
                 <LicenseManager
                   checkoutStatus={search.checkout}

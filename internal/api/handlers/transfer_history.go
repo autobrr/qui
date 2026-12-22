@@ -12,6 +12,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/api/middleware"
 	"github.com/autobrr/qui/internal/services/transferhistory"
 )
 
@@ -38,6 +39,8 @@ func (h *TransferHistoryHandler) Transfer(w http.ResponseWriter, r *http.Request
 		Bucket:     transferhistory.Bucket(params.Get("bucket")),
 		GroupBy:    transferhistory.Grouping(params.Get("groupBy")),
 		GroupOf:    transferhistory.Grouping(params.Get("groupOf")),
+
+		HidesHashOrder: middleware.HasNoAudience(r),
 	}
 	if params.Has("group") {
 		query.Group = new(params.Get("group"))

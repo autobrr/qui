@@ -34,10 +34,10 @@ func TestASeasonPackApplyThatDriftsStartsACooldownForRSS(t *testing.T) {
 			rig := newPackRig(t, root, packLibraryOnDisk(t, root, append(packTorrents('2', packNotHeldFile, 1), held...)))
 			rig.settings.SeasonPackAutomationEnabled = true
 			rig.settings.TargetInstanceIDs = []int{1}
-			svc := rig.applyingHeld(nil)
 			store, err := models.NewCrossSeedStore(rig.db, make([]byte, 32))
 			require.NoError(t, err)
-			svc.automationStore = store
+			rig.crossSeedStore = store
+			svc := rig.applyingHeld(nil)
 			torznab := newTorznabServer(t, 10)
 			svc.jackettService = torznab.jackett
 
@@ -86,10 +86,10 @@ func TestASeasonPackApplyHoldsATorrentForGoodOnlyWhenItsOwnNameReadsNoEpisode(t 
 			rig := newPackRig(t, root, packLibraryOnDisk(t, root, packTorrents('1', packShowEpisode, 1, 2)))
 			rig.settings.SeasonPackAutomationEnabled = true
 			rig.settings.TargetInstanceIDs = []int{1}
-			svc := rig.applyingHeld(nil)
 			store, err := models.NewCrossSeedStore(rig.db, make([]byte, 32))
 			require.NoError(t, err)
-			svc.automationStore = store
+			rig.crossSeedStore = store
+			svc := rig.applyingHeld(nil)
 			pack := tt.pack(t)
 
 			require.Equal(t, seasonPackNoEpisodeFiles, svc.apply(t, tt.submitted, pack).Message)

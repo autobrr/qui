@@ -20,4 +20,10 @@ The search splits the query on whitespace with a handwritten parser on the stand
 ## Consequences
 
 - `-x265` used to find x265 torrents, and now hides them.
-- A pasted full name with a word that starts with `-` hides that torrent. A replay on 7,127 torrents of a maintainer library found 1 such name.
+- Originally, a pasted full name with a word that started with `-` hid that torrent. A replay on 7,127 torrents of a maintainer library found 1 such name.
+
+## Amendment 2026-12-17
+
+When a user pasted a name from Statistics, a group such as `-Sora-Raws` could hide the very torrent they wanted. An exact match on the full torrent name now takes precedence over excluded terms for that row. The comparison ignores case and keeps spaces and punctuation as typed.
+
+For example, `Cloud Harbor -Sora-Raws` finds a torrent with that name and still hides `Cloud Harbor -Sora-Raws (CR)`. The same rule applies to `!`. Other torrents still follow the usual search rules, and list filters still apply.

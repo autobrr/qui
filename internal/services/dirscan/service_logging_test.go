@@ -10,6 +10,9 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/jackett"
 )
 
 func TestLogDirScanAcceptedMatch_PartialIncludesUnmatchedSamples(t *testing.T) {
@@ -50,4 +53,80 @@ func TestLogDirScanAcceptedMatch_PartialIncludesUnmatchedSamples(t *testing.T) {
 	torrentSamples, ok := entry["unmatchedTorrentSample"].([]any)
 	require.True(t, ok)
 	require.Len(t, torrentSamples, 1)
+}
+
+func TestComputeDirScanMatchSignals(t *testing.T) {
+	matcher := NewMatcher(MatchModeStrict, 0)
+	tests := []struct {
+		name         string
+		searchee     *Searchee
+		torrentFiles []TorrentFile
+		want         dirScanMatchSignals
+	}{
+		{
+			name:         "no match",
+			searchee:     &Searchee{Files: []*ScannedFile{{RelPath: "a.mkv", Size: 100}}},
+			torrentFiles: []TorrentFile{{Path: "b.mkv", Size: 200}},
+			want:         dirScanMatchSignals{},
+		},
+		{
+			name:         "size match only",
+			searchee:     &Searchee{Files: []*ScannedFile{{RelPath: "a.mkv", Size: 100}}},
+			torrentFiles: []TorrentFile{{Path: "b.mkv", Size: 100}},
+			want:         dirScanMatchSignals{HasAnySizeMatch: true},
+		},
+		{
+			name:         "name match only",
+			searchee:     &Searchee{Files: []*ScannedFile{{RelPath: "Movie.2025.mkv", Size: 100}}},
+			torrentFiles: []TorrentFile{{Path: "Movie 2025.mkv", Size: 200}},
+			want:         dirScanMatchSignals{HasAnyNameMatch: true},
+		},
+		{
+			name: "size and name on different files",
+			searchee: &Searchee{Files: []*ScannedFile{
+				{RelPath: "a.mkv", Size: 100},
+				{RelPath: "b.mkv", Size: 200},
+			}},
+			torrentFiles: []TorrentFile{
+				{Path: "a.mkv", Size: 300},
+				{Path: "c.mkv", Size: 200},
+			},
+			want: dirScanMatchSignals{HasAnySizeMatch: true, HasAnyNameMatch: true},
+		},
+		{
+			name:         "name and size on same file",
+			searchee:     &Searchee{Files: []*ScannedFile{{RelPath: "Movie.2025.mkv", Size: 100}}},
+			torrentFiles: []TorrentFile{{Path: "Movie 2025.mkv", Size: 100}},
+			want:         dirScanMatchSignals{HasAnySizeMatch: true, HasAnyNameMatch: true, HasAnyNameAndSizeMatch: true},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := computeDirScanMatchSignals(tt.searchee, &ParsedTorrent{Files: tt.torrentFiles}, matcher)
+			require.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestLogDirScanMatchRejection_RespectsDebugLevel(t *testing.T) {
+	searchee := &Searchee{Name: "Movie", Files: []*ScannedFile{{RelPath: "a.mkv", Size: 100}}}
+	parsed := &ParsedTorrent{Name: "Movie", Files: []TorrentFile{{Path: "b.mkv", Size: 100}}}
+	matcher := NewMatcher(MatchModeStrict, 0)
+	matchRes := matcher.Match(searchee, parsed.Files)
+	settings := &models.DirScanSettings{MatchMode: models.MatchModeStrict}
+	result := &jackett.SearchResult{Title: "Movie"}
+	decision := dirScanMatchDecision{Reason: "no file match"}
+
+	var disabledBuf bytes.Buffer
+	infoLogger := zerolog.New(&disabledBuf).Level(zerolog.InfoLevel)
+	logDirScanMatchRejection(&infoLogger, searchee, result, parsed, "movie", settings, matchRes, decision, matcher)
+	require.Empty(t, disabledBuf.Bytes())
+
+	var debugBuf bytes.Buffer
+	debugLogger := zerolog.New(&debugBuf).Level(zerolog.DebugLevel)
+	logDirScanMatchRejection(&debugLogger, searchee, result, parsed, "movie", settings, matchRes, decision, matcher)
+	var entry map[string]any
+	require.NoError(t, json.Unmarshal(debugBuf.Bytes(), &entry))
+	require.Equal(t, "possible rename/filename mismatch", entry["hint"])
 }

@@ -59,19 +59,19 @@ func TestApplySeasonPack_TakenFolderNameGivesTheHashedFolder(t *testing.T) {
 		baseSM := newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: torrents}, map[int]*models.Instance{inst.ID: inst})
 		baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, hashes...)
 		instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
+		adds := &adderFake{serviceSync: &seasonPackSyncManager{fakeSyncManager: baseSM}}
 		svc := testService(t, Parts{
 			Instances:      instanceStore,
-			Sync:           &seasonPackSyncManager{fakeSyncManager: baseSM},
+			Sync:           adds,
 			SeasonPackRuns: &stubSeasonPackRunStore{},
 			Settings:       defaultSettings(true, 1.0),
 			BackendPool:    fsops.NewPool(instanceStore, local.NewBackend()),
 		})
-		adds := withLinkAdder(svc)
 		result, err := svc.applySeasonPack(t.Context(), seasonPackRequest{
 			name: fix.packName, torrentData: fix.torrentData, instanceIDs: []int{inst.ID},
 		})
 		require.NoError(t, err)
-		require.True(t, result.applied, "%+v", result)
+		require.True(t, result.outcome.Applied(), "%+v", result)
 		require.Len(t, adds.added, 1)
 		return adds
 	}
@@ -131,14 +131,14 @@ func TestSeasonPackAddFailureLogsOnlyAFailedRollback(t *testing.T) {
 			baseSM := newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: torrents}, map[int]*models.Instance{inst.ID: inst})
 			baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, hashes...)
 			instanceStore := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
+			adds := &adderFake{serviceSync: &seasonPackSyncManager{fakeSyncManager: baseSM}, addErr: errors.New("add rejected")}
 			svc := testService(t, Parts{
 				Instances:      instanceStore,
-				Sync:           &seasonPackSyncManager{fakeSyncManager: baseSM},
+				Sync:           adds,
 				SeasonPackRuns: &stubSeasonPackRunStore{},
 				Settings:       defaultSettings(true, 1.0),
 				BackendPool:    fsops.NewPool(instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), removeTreeErr: tt.removeTreeErr}),
 			})
-			withLinkAdder(svc).addErr = errors.New("add rejected")
 			previousLogger := log.Logger
 			var logs bytes.Buffer
 			log.Logger = zerolog.New(&logs).Level(zerolog.WarnLevel)
@@ -149,7 +149,7 @@ func TestSeasonPackAddFailureLogsOnlyAFailedRollback(t *testing.T) {
 			})
 
 			require.NoError(t, err)
-			require.False(t, result.applied, "%+v", result)
+			require.False(t, result.outcome.Applied(), "%+v", result)
 			warned := strings.Contains(logs.String(), "season pack: failed to rollback after add failure")
 			require.Equal(t, tt.wantWarning, warned, logs.String())
 			if tt.wantWarning {

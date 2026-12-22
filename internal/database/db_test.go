@@ -176,6 +176,8 @@ func TestReadOnlyConnectionsDoNotApplyWritePragmas(t *testing.T) {
 		return nil
 	}, true))
 	require.NotContains(t, statementsRO, "PRAGMA journal_mode = WAL", "read-only connections must not attempt to set journal_mode")
+	require.Contains(t, statementsRO, "PRAGMA temp_store = MEMORY", "read-only connections must keep temp_store in memory")
+	require.Contains(t, statementsRO, "PRAGMA cache_size = -16000", "read-only connections must set cache_size")
 }
 
 func TestSQLiteConnectionHookGivesUpOnAHungPragma(t *testing.T) {
@@ -453,6 +455,14 @@ func verifyPragmas(ctx context.Context, t *testing.T, q pragmaQuerier) {
 	var busyTimeout int
 	require.NoError(t, q.QueryRowContext(ctx, "PRAGMA busy_timeout").Scan(&busyTimeout))
 	require.Equal(t, defaultBusyTimeoutMillis, busyTimeout)
+
+	var cacheSize int
+	require.NoError(t, q.QueryRowContext(ctx, "PRAGMA cache_size").Scan(&cacheSize))
+	require.Equal(t, -16000, cacheSize)
+
+	var tempStore int
+	require.NoError(t, q.QueryRowContext(ctx, "PRAGMA temp_store").Scan(&tempStore))
+	require.Equal(t, 2, tempStore)
 
 	rows, err := q.QueryContext(ctx, "PRAGMA foreign_key_check")
 	require.NoError(t, err)

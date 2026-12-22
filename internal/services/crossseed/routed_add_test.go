@@ -112,6 +112,7 @@ type routedRig struct {
 	svc       *Service
 	sync      *routedSync
 	settler   *Settler
+	settings  *models.CrossSeedAutomationSettings
 	instances *models.InstanceStore
 	routes    *models.CrossSeedRouteStore
 	source    *models.Instance
@@ -174,11 +175,14 @@ func routedParts(t *testing.T, crossSeedDown bool) (*routedRig, Parts) {
 	r.writeDownloads(r.files)
 
 	r.settler = NewSettler(&settleFake{}, nil)
+	r.settings = models.DefaultCrossSeedAutomationSettings()
+	r.settings.AutoResumeMaxDownloadMB = int(adderBudget >> 20)
 	return r, Parts{
 		Instances:       r.instances,
 		Sync:            r.sync,
 		Blocklist:       models.NewCrossSeedBlocklistStore(r.db),
 		Settler:         r.settler,
+		Settings:        fixedSettings{settings: r.settings},
 		BackendPool:     fsops.NewPool(r.instances, local.NewBackend()),
 		CrossSeedRoutes: routes,
 	}
@@ -188,7 +192,6 @@ func (r *routedRig) start(parts Parts) {
 	r.t.Helper()
 	r.svc = testService(r.t, parts)
 	r.svc.placement.visibleRetryDelay = time.Nanosecond
-	r.svc.adder = NewAdder(r.sync, r.svc.blocklistStore, r.settler, parts.CrossSeedRoutes, func(context.Context) int64 { return adderBudget }, r.svc.RunExternalProgram)
 }
 
 func (r *routedRig) updateSource(params *models.InstanceUpdateParams) {
@@ -236,7 +239,7 @@ func (r *routedRig) add(req *CrossSeedRequest, addedTo map[int]struct{}, sourceF
 	if req == nil {
 		req = &CrossSeedRequest{}
 	}
-	return r.svc.processCrossSeedCandidate(r.ctx, r.candidate(), []byte("torrent"), mustParseHash(r.t, adderV1), infohash.Hash{}, routedName,
+	return realInjection(r.svc).singleAdd.process(r.ctx, r.candidate(), []byte("torrent"), mustParseHash(r.t, adderV1), infohash.Hash{}, routedName,
 		req, r.svc.releaseCache.Parse(routedName), sourceFiles, nil, addedTo)
 }
 
@@ -613,16 +616,12 @@ func TestRoutedAddKeepsTheRecheckOfARelaxedMatch(t *testing.T) {
 }
 
 func TestRoutedAddStaysOutOfThePartialPool(t *testing.T) {
-	r := newRoutedRig(t, false)
+	r, parts := routedParts(t, false)
 	store, err := models.NewCrossSeedStore(r.db, []byte("01234567890123456789012345678901"))
 	require.NoError(t, err)
-	r.svc.partialPool = &partialPoolCoordinator{
-		instanceStore:   r.instances,
-		automationStore: store,
-		settings: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: true}, nil
-		},
-	}
+	parts.CrossSeedStore = store
+	r.settings.PooledPartialCompletionEnabled = true
+	r.start(parts)
 	sourceFiles := append(qbt.TorrentFiles{}, r.files...)
 	sourceFiles = append(sourceFiles, qbt.TorrentFile{Name: routedName + "/" + routedName + ".nfo", Size: 1})
 	require.True(t, r.svc.partialPool.joinEnabled(t.Context(), r.source, true, &CrossSeedRequest{}, false), "the pool takes an add that is not routed")
@@ -672,7 +671,7 @@ func TestRoutedAddMatchOnTheCrossSeedInstanceStaysThere(t *testing.T) {
 			candidate := r.candidate()
 			candidate.InstanceID, candidate.InstanceName = r.crossSeed.ID, r.crossSeed.Name
 
-			result := r.svc.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, adderV1), infohash.Hash{}, routedName,
+			result := realInjection(r.svc).singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, adderV1), infohash.Hash{}, routedName,
 				&CrossSeedRequest{}, r.svc.releaseCache.Parse(routedName), r.files, nil, nil)
 
 			assert.Equal(t, tt.wantStatus, result.Status.String(), result.Message)

@@ -145,7 +145,7 @@ func newOrphanOnlyFixture(t *testing.T, dbName string, opts orphanOnlyOptions, b
 
 	run, err := store.GetRun(t.Context(), runID)
 	require.NoError(t, err)
-	require.Contains(t, []string{"preview_ready", "deleting", "completed"}, run.Status, "run error: %s", run.ErrorMessage)
+	require.Contains(t, []string{"preview_ready", "deleting", "completed"}, string(run.Status), "run error: %s", run.ErrorMessage)
 
 	return &orphanOnlyFixture{
 		svc:             svc,
@@ -436,14 +436,14 @@ func TestExecuteDeletion_DirectoryWhoseFileWasKeptIsSkippedNotFailed(t *testing.
 
 	run, err := f.store.GetRun(t.Context(), f.runID)
 	require.NoError(t, err)
-	require.Equal(t, "completed", run.Status, "a skip is not a failure: %s", run.ErrorMessage)
+	require.Equal(t, "completed", string(run.Status), "a skip is not a failure: %s", run.ErrorMessage)
 	require.Empty(t, run.ErrorMessage)
 	require.Zero(t, run.FoldersDeleted)
 
 	files, err := f.store.ListFiles(t.Context(), f.runID, 100, 0, "size_desc")
 	require.NoError(t, err)
 	for _, file := range files {
-		require.Equal(t, "skipped", file.Status, "%s must be skipped, not %s: %s", file.FilePath, file.Status, file.ErrorMessage)
+		require.Equal(t, "skipped", string(file.Status), "%s must be skipped, not %s: %s", file.FilePath, file.Status, file.ErrorMessage)
 	}
 }
 
@@ -478,6 +478,37 @@ func TestExecuteScan_AutoCleanupThresholdCountsFilesNotDirectories(t *testing.T)
 	}
 	for _, dir := range dirs {
 		require.NoDirExists(t, dir)
+	}
+}
+
+func TestExecuteScan_AutoCleanupThresholdCountsTheFilesThatMaxItemsCuts(t *testing.T) {
+	tests := []struct {
+		name        string
+		threshold   int
+		wantDeleted int
+	}{
+		{name: "more files found than the threshold", threshold: 2, wantDeleted: 0},
+		{name: "as many files found as the threshold", threshold: 3, wantDeleted: 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newOrphanOnlyFixture(t, "orphanscan-threshold-cut-preview", orphanOnlyOptions{
+				scheduled:           true,
+				maxFilesPerRun:      2,
+				autoCleanupMaxFiles: tt.threshold,
+			}, func(defaultSavePath string) {
+				for _, name := range []string{"one.mkv", "two.mkv", "three.mkv"} {
+					writeFile(t, filepath.Join(defaultSavePath, name))
+				}
+			})
+			f.svc.runs.Wait()
+
+			run, err := f.store.GetRun(t.Context(), f.runID)
+			require.NoError(t, err)
+			require.True(t, run.Truncated)
+			require.Equal(t, 2, run.FilesFound)
+			require.Equal(t, tt.wantDeleted, run.FilesDeleted)
+		})
 	}
 }
 

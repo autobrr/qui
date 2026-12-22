@@ -362,7 +362,7 @@ func TestProcessCrossSeedCandidate_FileDerivedMatchedPackUsesContentPath(t *test
 		Settler: idleSettler(sync),
 	})
 	startPaused := true
-	result := service.processCrossSeedCandidate(
+	result := realInjection(service).singleAdd.process(
 		context.Background(),
 		CrossSeedCandidate{InstanceID: instanceID, InstanceName: "main", Torrents: []*qbt.Torrent{&matched}},
 		[]byte("torrent"), mustParseHash(t, incomingHash), infohash.Hash{}, episodeName,
@@ -447,7 +447,7 @@ func TestProcessCrossSeedCandidate_FileDerivedIncomingPackStillAlignsPackRoots(t
 	require.True(t, isTVSeasonPack(incomingView.release), "fixture must derive the incoming pack from its files")
 
 	startPaused := true
-	result := service.processCrossSeedCandidate(
+	result := realInjection(service).singleAdd.process(
 		context.Background(),
 		CrossSeedCandidate{InstanceID: instanceID, InstanceName: "main", Torrents: []*qbt.Torrent{&matched}},
 		[]byte("torrent"), mustParseHash(t, incomingHash), infohash.Hash{}, rawEpisode,
@@ -592,10 +592,11 @@ func TestCrossSeedAppliesSeasonFolderTorrent(t *testing.T) {
 		sourceHash = "c6d7f67e4726bc80b43cad4a471f36a8de32d456"
 		pieceSize  = 256 * 1024
 	)
-	localTorrent := createTestTorrent(t, seasonFolderName,
-		seasonFolderEpisodes("Kaiju Squad (2020) - S02E%02d - Episode (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP).mkv"), pieceSize)
+	episodes := seasonFolderEpisodes("Kaiju Squad (2020) - S02E%02d - Episode (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP).mkv")
+	localTorrent := createTestTorrent(t, seasonFolderName, episodes, pieceSize)
 	localMeta, err := ParseTorrentMetadataWithInfo(localTorrent)
 	require.NoError(t, err)
+	singleEpisode := createNamedFileTestTorrent(t, seasonFolderPack, episodes[0], localMeta.Files[0].Size)
 	localFiles := slices.Clone(localMeta.Files)
 	for i := range localFiles {
 		localFiles[i].Name = strings.Replace(localFiles[i].Name, seasonFolderName, seasonFolderPack, 1)
@@ -615,6 +616,8 @@ func TestCrossSeedAppliesSeasonFolderTorrent(t *testing.T) {
 	}{
 		{name: "files of the local show", torrentBytes: localTorrent, decision: decision, wantSuccess: true},
 		{name: "files of the local show without a search decision", torrentBytes: localTorrent, wantSuccess: true},
+		{name: "search rejects a pack listing with just one episode in the download", torrentBytes: singleEpisode, decision: decision},
+		{name: "without a search decision the season name stands", torrentBytes: singleEpisode, wantSuccess: true},
 		{
 			name: "files of another show",
 			torrentBytes: createTestTorrent(t, seasonFolderName,

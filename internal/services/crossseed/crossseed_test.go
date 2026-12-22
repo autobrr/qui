@@ -96,7 +96,6 @@ func TestParseTorrentMetadataWithInfo_SanitizesInvalidUTF8(t *testing.T) {
 }
 
 func TestDecodeTorrentData(t *testing.T) {
-	s := testService(t, Parts{})
 	testData := []byte("test torrent data")
 
 	tests := []struct {
@@ -138,7 +137,7 @@ func TestDecodeTorrentData(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := s.decodeTorrentData(tt.input)
+			got, err := decodeTorrentData(tt.input)
 			if tt.wantErr {
 				assert.Error(t, err)
 				return
@@ -196,7 +195,7 @@ func TestPartialInPackMovieCollectionIntegration(t *testing.T) {
 		"movie matched against collection should produce partial-in-pack match type")
 }
 
-func TestFindBestCandidateMatch_SingleFileSourceVsPackWithSample(t *testing.T) {
+func TestSelectBestCandidateAddPlan_SingleFileSourceVsPackWithSample(t *testing.T) {
 	t.Parallel()
 
 	svc := testService(t, Parts{})
@@ -228,18 +227,21 @@ func TestFindBestCandidateMatch_SingleFileSourceVsPackWithSample(t *testing.T) {
 		"abc123": candidateFiles,
 	}
 
-	matchedTorrent, _, matchType, _ := svc.findBestCandidateMatch(
-		context.Background(),
+	plan, _ := realInjection(svc).singleAdd.selectBestCandidateAddPlan(
+		t.Context(),
 		candidate,
 		sourceRelease,
 		sourceFiles,
 		filesByHash,
 		5.0,
+		&CrossSeedRequest{},
 	)
 
-	require.NotNil(t, matchedTorrent,
+	require.NotNil(t, plan,
 		"single-file source should match candidate pack containing same episode with extra files")
-	require.Equal(t, "partial-contains", matchType,
+	require.Equal(t, "abc123", plan.torrent.Hash)
+	require.Equal(t, candidateFiles, plan.files)
+	require.Equal(t, "partial-contains", plan.matchType,
 		"single-file source matched against pack with extras should produce partial-contains match")
 }
 
@@ -504,8 +506,6 @@ func TestCrossSeed_CategoryAndTagPreservation(t *testing.T) {
 }
 
 func TestBase64EdgeCases(t *testing.T) {
-	s := testService(t, Parts{})
-
 	tests := []struct {
 		name  string
 		input []byte
@@ -531,7 +531,7 @@ func TestBase64EdgeCases(t *testing.T) {
 			for _, e := range encodings {
 				t.Run(e.name, func(t *testing.T) {
 					encoded := e.enc.EncodeToString(tt.input)
-					decoded, err := s.decodeTorrentData(encoded)
+					decoded, err := decodeTorrentData(encoded)
 					require.NoError(t, err)
 					assert.Equal(t, tt.input, decoded)
 				})
@@ -1277,10 +1277,10 @@ func TestFindCandidates_NonTVDoesNotMatchUnrelatedTorrents(t *testing.T) {
 		Sync:      newFakeSyncManager(instance, torrents, files),
 	})
 
-	resp, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+	resp, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       "Fictional Artist - B - Hidden Tracks [2020] [WEB 320]",
 		TargetInstanceIDs: []int{instance.ID},
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Empty(t, resp.Candidates, "unrelated non-TV torrents should not be treated as matches")
 }
@@ -1299,13 +1299,13 @@ func TestFindCandidatesSkipsSeasonPackUntilFilesArrive(t *testing.T) {
 		}
 		req := &FindCandidatesRequest{TorrentName: pack.Name}
 		logbudget.AssertSilent(t, func() {
-			resp, err := svc.FindCandidates(t.Context(), req)
+			resp, err := svc.candidates.find(t.Context(), req, nil)
 			require.NoError(t, err)
 			require.Empty(t, resp.Candidates)
 		}, pack.Name)
 
 		files = qbt.TorrentFiles{{Name: "Quiet.Harbor.S02E01.mkv", Size: 1024}, {Name: "Quiet.Harbor.S02E02.mkv", Size: 1024}}
-		resp, err := svc.FindCandidates(t.Context(), req)
+		resp, err := svc.candidates.find(t.Context(), req, nil)
 		require.NoError(t, err)
 		require.Len(t, resp.Candidates, 1)
 		require.Equal(t, "partial-contains", resp.Candidates[0].MatchType)
@@ -1347,10 +1347,10 @@ func TestFindCandidates_MatchesHDR10PlusAliasAcrossNameFormats(t *testing.T) {
 		Sync:      newFakeSyncManager(instance, torrents, files),
 	})
 
-	resp, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+	resp, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       "End of Watch 2012 Hybrid 2160p UHD BluRay REMUX DV HDR10+ HEVC DTS-HD MA 5.1-FraMeSToR",
 		TargetInstanceIDs: []int{instance.ID},
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Len(t, resp.Candidates, 1)
 	require.Len(t, resp.Candidates[0].Torrents, 1)
@@ -2904,12 +2904,12 @@ func TestFindCandidatesSkipsSourceThatIsNotSettled(t *testing.T) {
 		Sync:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{"moving": {{Name: name + ".mkv", Size: size}}}),
 	})
 
-	resp, err := svc.FindCandidates(t.Context(), &FindCandidatesRequest{TorrentName: name, TargetInstanceIDs: []int{instance.ID}})
+	resp, err := svc.candidates.find(t.Context(), &FindCandidatesRequest{TorrentName: name, TargetInstanceIDs: []int{instance.ID}}, nil)
 	require.NoError(t, err)
 	require.Empty(t, resp.Candidates)
 
 	svc.syncManager.(*fakeSyncManager).all[instance.ID][0].State = qbt.TorrentStateStalledUp
-	resp, err = svc.FindCandidates(t.Context(), &FindCandidatesRequest{TorrentName: name, TargetInstanceIDs: []int{instance.ID}})
+	resp, err = svc.candidates.find(t.Context(), &FindCandidatesRequest{TorrentName: name, TargetInstanceIDs: []int{instance.ID}}, nil)
 	require.NoError(t, err)
 	require.Len(t, resp.Candidates, 1)
 }

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -149,6 +150,7 @@ func TestTransferTorrentFailsWithoutAWayBack(t *testing.T) {
 		forced         transfer.Way
 	}{
 		{name: "a source without file access", source: noAccess, target: overSFTP},
+		{name: "a target without file access", source: overSFTP, target: noAccess},
 		{name: "forced BitTorrent", source: overSFTP, target: overSFTP, forced: transfer.WayBitTorrent},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -170,6 +172,12 @@ func TestTransferTorrentFailsWithoutAWayBack(t *testing.T) {
 			r.requireNoHelpers(record)
 			require.True(t, r.seeding(r.source.ID, s.hash), "the torrent seeds on the source")
 			require.False(t, r.dst.Has(s.hash))
+
+			require.NoError(t, r.svc.Cancel(t.Context(), record.ID))
+			r.svc.Wait()
+			cancelled := r.get(record.ID)
+			require.False(t, cancelled.FinishedAt.IsZero())
+			require.Equal(t, tc.target == noAccess, strings.Contains(logOf(cancelled), "the files of the Transfer torrent stay there"))
 		})
 	}
 }
@@ -693,4 +701,69 @@ func TestTransferTorrentWaitsForARecheckOnCompletionOnTheTarget(t *testing.T) {
 
 	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 	require.Equal(t, transfer.WayBitTorrent, record.Way)
+}
+
+func TestCancelChecksRemoteTemporaryFilesByFolder(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		files        int
+		missing      bool
+		wantListing  bool
+		listingFails bool
+	}{
+		{name: "the target lists the folder", files: 32, wantListing: true},
+		{name: "the folder is missing", files: 32, missing: true},
+		{name: "one file needs no folder listing", files: 1},
+		{name: "the listing fails", files: 32, wantListing: true, listingFails: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRigOn(t, overSFTP, overSFTP)
+			r.connect()
+			r.src.Unreachable, r.dst.Unreachable = true, true
+			sizes := make([]int, tc.files)
+			for i := range sizes {
+				sizes[i] = 32 + i
+			}
+			s := newSeason(t, sizes...)
+			r.seed(s)
+			req := r.request(s)
+			req.Options.ForcedWay = transfer.WayBitTorrent
+			failed := r.run(req)
+			require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
+
+			want := map[string]string{}
+			if !tc.missing {
+				files := map[string][]byte{
+					fmt.Sprintf("%s.qui-transfer-%d.!qB", episode1, failed.ID): []byte("partial"),
+					episode1:                      []byte("theirs"),
+					episode2 + ".qui-transfer-99": []byte("another transfer"),
+				}
+				if tc.files > 1 {
+					files[fmt.Sprintf("%s.qui-link-%d", episode2, failed.ID)] = []byte("link")
+				}
+				write(t, filepath.Join(r.dstDir, showName), files)
+				want[showName+"/"+episode1] = "theirs"
+				want[showName+"/"+episode2+".qui-transfer-99"] = "another transfer"
+			}
+			var listed atomic.Bool
+			r.disk.lostAt = func(op, _ string) bool {
+				if op == "readdir" {
+					listed.Store(true)
+					return tc.listingFails
+				}
+				return false
+			}
+			before := r.dstSSH.SFTPRequests()
+			require.NoError(t, r.svc.Cancel(t.Context(), failed.ID))
+			r.svc.Wait()
+			requests := r.dstSSH.SFTPRequests() - before
+
+			require.Equal(t, want, tree(t, r.dstDir))
+			require.Equal(t, tc.wantListing, listed.Load(), "folder listing during cleanup")
+			require.False(t, r.get(failed.ID).FinishedAt.IsZero())
+			if tc.files > 1 && !tc.listingFails {
+				require.Less(t, requests, len(sizes), "cleanup should not check every possible temporary name over SFTP")
+			}
+		})
+	}
 }

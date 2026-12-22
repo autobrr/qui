@@ -101,10 +101,7 @@ func withoutAPIKeyOffHost(client *http.Client) *http.Client {
 		if !strings.EqualFold(req.URL.Hostname(), via[0].URL.Hostname()) {
 			req.Header.Del("X-Api-Key")
 		}
-		if len(via) >= 10 {
-			return errors.New("stopped after 10 redirects")
-		}
-		return nil
+		return gojackett.RedirectWithoutReferer(req, via)
 	}
 	return &guarded
 }

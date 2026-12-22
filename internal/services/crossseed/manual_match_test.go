@@ -41,7 +41,9 @@ func manualMatchServiceOn(tb testing.TB, instance *models.Instance, p Parts) *Se
 
 func manualMatchParts(instance *models.Instance, p Parts) Parts {
 	p.Instances = &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}}
-	p.Settler = idleSettler(p.Sync)
+	if p.Settler == nil {
+		p.Settler = idleSettler(p.Sync)
+	}
 	return p
 }
 
@@ -118,11 +120,11 @@ func TestFindCandidatesManualTarget(t *testing.T) {
 
 	t.Run("pinned target bypasses release matching", func(t *testing.T) {
 		svc := manualMatchTestService(t, instance, []qbt.Torrent{target}, nil)
-		resp, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+		resp, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 			TorrentName:       "Unrelated.Concert.2024.720p.WEB.x265-BBB",
 			TargetInstanceIDs: []int{instanceID},
 			ManualTargetHash:  targetHash,
-		})
+		}, nil)
 		require.NoError(t, err)
 		require.Len(t, resp.Candidates, 1)
 		require.Equal(t, "manual", resp.Candidates[0].MatchType)
@@ -132,11 +134,11 @@ func TestFindCandidatesManualTarget(t *testing.T) {
 
 	t.Run("unknown hash errors", func(t *testing.T) {
 		svc := manualMatchTestService(t, instance, []qbt.Torrent{target}, nil)
-		_, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+		_, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 			TorrentName:       "Whatever.2024.1080p.WEB.x264-GRP",
 			TargetInstanceIDs: []int{instanceID},
 			ManualTargetHash:  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-		})
+		}, nil)
 		require.ErrorContains(t, err, "not found")
 	})
 
@@ -144,20 +146,20 @@ func TestFindCandidatesManualTarget(t *testing.T) {
 		incomplete := target
 		incomplete.Progress = 0.5
 		svc := manualMatchTestService(t, instance, []qbt.Torrent{incomplete}, nil)
-		_, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+		_, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 			TorrentName:       "Whatever.2024.1080p.WEB.x264-GRP",
 			TargetInstanceIDs: []int{instanceID},
 			ManualTargetHash:  targetHash,
-		})
+		}, nil)
 		require.ErrorContains(t, err, "complete")
 	})
 
 	t.Run("requires exactly one instance", func(t *testing.T) {
 		svc := manualMatchTestService(t, instance, []qbt.Torrent{target}, nil)
-		_, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+		_, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 			TorrentName:      "Whatever.2024.1080p.WEB.x264-GRP",
 			ManualTargetHash: targetHash,
-		})
+		}, nil)
 		require.ErrorContains(t, err, "instance")
 	})
 }
@@ -602,6 +604,8 @@ func TestManualMatchPreviewShowsTheSavePathOfTheSingleAdd(t *testing.T) {
 			target := qbt.Torrent{Hash: "9999999999999999999999999999999999999999", Name: name, SavePath: downloads, Progress: 1, Size: meta.Info.TotalLength()}
 			parts := manualMatchTestParts(instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{target.Hash: meta.Files})
 			parts.BackendPool = fsops.NewPool(parts.Instances, local.NewBackend())
+			adds := &adderFake{serviceSync: parts.Sync}
+			parts.Sync = adds
 			svc := testService(t, parts)
 
 			resp, err := svc.ManualMatchProposals(t.Context(), instance.ID, torrentBytes, mustParseHash(t, target.Hash))
@@ -610,8 +614,7 @@ func TestManualMatchPreviewShowsTheSavePathOfTheSingleAdd(t *testing.T) {
 			preview := resp.Proposals[0].EffectiveSavePath
 			require.NoDirExists(t, linksParent, "the preview writes nothing")
 
-			adds := withLinkAdder(svc)
-			result := svc.processHardlinkMode(t.Context(), linkCheck(t, instance.ID, meta.HashV1.String()),
+			result := realInjection(svc).singleAdd.processHardlinkMode(t.Context(), linkCheck(t, instance.ID, meta.HashV1.String()),
 				CrossSeedCandidate{InstanceID: instance.ID, InstanceName: instance.Name},
 				torrentBytes, meta.HashV1.String(), meta.Name, &CrossSeedRequest{},
 				&target, "exact", meta.Files, meta.Files, &qbt.TorrentProperties{SavePath: downloads}, "", "")

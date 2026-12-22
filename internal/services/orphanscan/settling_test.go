@@ -570,7 +570,7 @@ func TestExecuteScan_DropsExactDuplicateRootsWithoutIdentity(t *testing.T) {
 	require.NoError(t, err)
 
 	run := f.scan(t, "manual")
-	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 	assert.Equal(t, []string{root}, run.ScanPaths)
 	assert.Equal(t, int32(1), walks.Load())
 }

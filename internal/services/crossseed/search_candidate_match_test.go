@@ -50,7 +50,7 @@ func TestFindCandidatesRelaxedSeasonReachesFileValidation(t *testing.T) {
 		Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, files),
 	})
 
-	response, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := svc.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       targetName,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision: searchDecisionProvenance{
@@ -60,7 +60,7 @@ func TestFindCandidatesRelaxedSeasonReachesFileValidation(t *testing.T) {
 			SourceHash:          mustParseHash(t, sourceHash),
 			Relaxed:             differencesOf(differenceSeason),
 		},
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1, "relaxed season pairing must survive the name-derived match gate")
 	require.Equal(t, sourceHash, response.Candidates[0].Torrents[0].Hash)
@@ -100,11 +100,11 @@ func TestFindCandidatesKeepsOneSidedChecksumWithWebRelabel(t *testing.T) {
 	require.Equal(t, sourceMismatchReason, decision.StrictMismatchReason)
 	require.Empty(t, decision.RelaxedDifferences)
 
-	response, err := service.FindCandidates(t.Context(), &FindCandidatesRequest{
+	response, err := service.candidates.find(t.Context(), &FindCandidatesRequest{
 		TorrentName:       candidateName,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1,
 		"apply must keep the web source relabel when the download carries a CRC tag")
@@ -138,14 +138,14 @@ func TestFindCandidatesSearchSourceUsesFileDerivedTVStructure(t *testing.T) {
 		}
 		service := newService(existing, files)
 
-		direct, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+		direct, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 			TorrentName:       targetName,
 			TargetInstanceIDs: []int{instanceID},
-		})
+		}, nil)
 		require.NoError(t, err)
 		require.Empty(t, direct.Candidates)
 
-		response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+		response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 			TorrentName:       targetName,
 			TargetInstanceIDs: []int{instanceID},
 			SearchDecision: searchDecisionProvenance{
@@ -154,7 +154,7 @@ func TestFindCandidatesSearchSourceUsesFileDerivedTVStructure(t *testing.T) {
 				SourceInstanceID:    instanceID,
 				SourceHash:          mustParseHash(t, sourceHash),
 			},
-		})
+		}, nil)
 		require.NoError(t, err)
 		require.Len(t, response.Candidates, 1)
 		require.Len(t, response.Candidates[0].Torrents, 1)
@@ -175,7 +175,7 @@ func TestFindCandidatesSearchSourceUsesFileDerivedTVStructure(t *testing.T) {
 		}
 		service := newService(existing, files)
 
-		response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+		response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 			TorrentName:       targetName,
 			TargetInstanceIDs: []int{instanceID},
 			SearchDecision: searchDecisionProvenance{
@@ -185,7 +185,7 @@ func TestFindCandidatesSearchSourceUsesFileDerivedTVStructure(t *testing.T) {
 				SourceHash:          mustParseHash(t, sourceHash),
 				Relaxed:             differencesOf(differenceCodec, differenceHDR),
 			},
-		})
+		}, nil)
 		require.NoError(t, err)
 		require.Len(t, response.Candidates, 1)
 		require.Equal(t, sourceHash, response.Candidates[0].Torrents[0].Hash)
@@ -202,7 +202,7 @@ func TestFindCandidatesSearchSourceUsesFileDerivedTVStructure(t *testing.T) {
 		}
 		service := newService(existing, files)
 
-		response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+		response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 			TorrentName:       "Different Show S01 JAPANESE 1080p BluRay Opus 2.0 x265-smol",
 			TargetInstanceIDs: []int{instanceID},
 			SearchDecision: searchDecisionProvenance{
@@ -212,7 +212,7 @@ func TestFindCandidatesSearchSourceUsesFileDerivedTVStructure(t *testing.T) {
 				SourceHash:          mustParseHash(t, sourceHash),
 				Relaxed:             differencesOf(differenceCodec, differenceHDR),
 			},
-		})
+		}, nil)
 		require.NoError(t, err)
 		require.Empty(t, response.Candidates)
 	})
@@ -402,11 +402,11 @@ func TestFindCandidatesKeepsSourceChecksumWithoutGroup(t *testing.T) {
 	require.Equal(t, searchCandidateClassStrict, decision.Class)
 	require.Empty(t, decision.RelaxedDifferences)
 
-	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1,
 		"a one-sided checksum is missing evidence even when neither title has a group")
@@ -444,11 +444,11 @@ func TestFindCandidatesKeepsVerdictWhenDownloadAddsGroup(t *testing.T) {
 	require.Equal(t, searchCandidateClassStrict, decision.Class)
 	require.Empty(t, decision.RelaxedDifferences)
 
-	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1)
 }
@@ -488,11 +488,11 @@ func TestFindCandidatesKeepsStrictCandidateOnlyChecksumMetadata(t *testing.T) {
 	})
 	require.True(t, decision.Accepted, decision.RejectReason)
 
-	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1,
 		"apply must preserve the bound strict search match when only the downloaded side adds metadata")
@@ -529,11 +529,11 @@ func TestFindCandidatesStrictChecksumVerdictRejectsAdvertisedGroupDrift(t *testi
 	require.True(t, decision.Accepted, decision.RejectReason)
 	require.Equal(t, searchCandidateClassStrict, decision.Class)
 
-	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Empty(t, response.Candidates,
 		"a stored checksum verdict must not authorize a downloaded group that differs from the listing")
@@ -571,11 +571,11 @@ func TestFindCandidatesChecksumVerdictRejectsNewUnrecordedDifference(t *testing.
 	require.Equal(t, searchCandidateClassStrict, decision.Class)
 	require.Empty(t, decision.RelaxedDifferences)
 
-	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Empty(t, response.Candidates, "a CRC tag on one name cannot authorize a new codec difference")
 }
@@ -642,11 +642,11 @@ func TestFindCandidatesRejectsAdvertisedCodecDrift(t *testing.T) {
 			})
 			require.True(t, decision.Accepted, decision.RejectReason)
 
-			response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+			response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 				TorrentName:       tt.downloadedName,
 				TargetInstanceIDs: []int{instanceID},
 				SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-			})
+			}, nil)
 			require.NoError(t, err)
 			require.Empty(t, response.Candidates,
 				"the downloaded torrent changed a codec the tracker had advertised")
@@ -685,11 +685,11 @@ func TestFindCandidatesAdvertisedMetadataUsesSourceAliases(t *testing.T) {
 	require.True(t, decision.Accepted, decision.RejectReason)
 	require.Equal(t, searchCandidateClassStrict, decision.Class)
 
-	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1,
 		"the downloaded source title remains valid through the cached ARR alias")
@@ -727,11 +727,11 @@ func TestFindCandidatesSourceChecksumVerdictRejectsNewUnrecordedDifference(t *te
 	require.Equal(t, searchCandidateClassStrict, decision.Class)
 	require.Empty(t, decision.RelaxedDifferences)
 
-	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Empty(t, response.Candidates, "a CRC tag on one name cannot authorize a new codec difference")
 }
@@ -767,11 +767,11 @@ func TestFindCandidatesRecordedDifferenceCannotHideNewDifference(t *testing.T) {
 	require.True(t, decision.Accepted, decision.RejectReason)
 	require.Equal(t, []string{"collection"}, decision.RelaxedDifferences)
 
-	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Empty(t, response.Candidates,
 		"a recorded collection difference cannot authorize a new codec difference")
@@ -809,11 +809,11 @@ func TestFindCandidatesLeavesOmittedListingFieldToFileCheck(t *testing.T) {
 	require.Equal(t, []string{"collection"}, decision.RelaxedDifferences,
 		"an omitted codec is not a strict rejection")
 
-	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1)
 }
@@ -860,12 +860,12 @@ func TestFindCandidatesKeepsStrictVerdictWhenDownloadNameDropsGroup(t *testing.T
 			})
 
 			decision := searchDecisionProvenance{Class: searchCandidateClassStrict, SearchCandidateName: tt.listing}
-			response, err := service.FindCandidates(t.Context(), &FindCandidatesRequest{
+			response, err := service.candidates.find(t.Context(), &FindCandidatesRequest{
 				TorrentName:       tt.download,
 				TargetRelease:     service.readApplyTarget(tt.download, files, true),
 				TargetInstanceIDs: []int{instanceID},
 				SearchDecision:    decision.bindSource(instanceID, mustParseHash(t, sourceHash)),
-			})
+			}, nil)
 			require.NoError(t, err)
 			require.Len(t, response.Candidates, 1)
 		})
@@ -964,11 +964,11 @@ func TestFindCandidatesKeepsDirectionalVariantMismatch(t *testing.T) {
 	require.True(t, decision.Accepted, decision.RejectReason)
 	require.Equal(t, []string{"variant"}, decision.RelaxedDifferences)
 
-	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+	response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
 		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1,
 		"apply must keep a recorded variant when the reverse comparison reports its other label")
@@ -1027,11 +1027,11 @@ func TestFindCandidatesKeepsOneSidedChecksumBothDirections(t *testing.T) {
 				downloadedRelease, existingRelease, existingFiles,
 			), "the fixture must pass file validation once apply keeps the stored verdict")
 
-			response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+			response, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 				TorrentName:       tt.downloadedName,
 				TargetInstanceIDs: []int{instanceID},
 				SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
-			})
+			}, nil)
 			require.NoError(t, err)
 			require.Len(t, response.Candidates, 1,
 				"apply must keep the strict verdict of a CRC tag on one name")
@@ -1968,9 +1968,9 @@ func TestFindCandidatesTitleRescueIsBoundToSearchSource(t *testing.T) {
 		}),
 	})
 
-	direct, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+	direct, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName: targetName, TargetInstanceIDs: []int{instanceID},
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Empty(t, direct.Candidates)
 
@@ -1984,7 +1984,7 @@ func TestFindCandidatesTitleRescueIsBoundToSearchSource(t *testing.T) {
 			SourceHash:          mustParseHash(t, sourceHash),
 		},
 	}
-	rescued, err := service.FindCandidates(context.Background(), request)
+	rescued, err := service.candidates.find(context.Background(), request, nil)
 	require.NoError(t, err)
 	require.Len(t, rescued.Candidates, 1)
 	require.True(t, rescued.Candidates[0].titleRescue)
@@ -1992,7 +1992,7 @@ func TestFindCandidatesTitleRescueIsBoundToSearchSource(t *testing.T) {
 	require.Equal(t, sourceHash, rescued.Candidates[0].Torrents[0].Hash)
 
 	request.SearchDecision.SourceHash = mustParseHash(t, "c0de000000000000000000000000000000000003")
-	rejected, err := service.FindCandidates(context.Background(), request)
+	rejected, err := service.candidates.find(context.Background(), request, nil)
 	require.NoError(t, err)
 	require.Empty(t, rejected.Candidates)
 }
@@ -2010,7 +2010,7 @@ func TestTitleRescueSkipRecheckStopsBeforeFileLoading(t *testing.T) {
 		Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, nil),
 	})
 
-	result := service.processCrossSeedCandidate(
+	result := realInjection(service).singleAdd.process(
 		context.Background(),
 		CrossSeedCandidate{InstanceID: instanceID, InstanceName: instance.Name, Torrents: []*qbt.Torrent{&existing}, titleRescue: true},
 		nil,
@@ -2093,14 +2093,14 @@ func TestFindCandidatesExactSizeFallbackIsScopedAndContinuesToFileValidation(t *
 		}
 	}
 
-	directResponse, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
+	directResponse, err := service.candidates.find(context.Background(), &FindCandidatesRequest{
 		TorrentName:       targetName,
 		TargetInstanceIDs: []int{instanceID},
-	})
+	}, nil)
 	require.NoError(t, err)
 	require.Empty(t, directResponse.Candidates, "direct requests must retain strict release matching")
 
-	fallbackResponse, err := service.FindCandidates(context.Background(), fallbackRequest())
+	fallbackResponse, err := service.candidates.find(context.Background(), fallbackRequest(), nil)
 	require.NoError(t, err)
 	require.Len(t, fallbackResponse.Candidates, 1)
 	require.Len(t, fallbackResponse.Candidates[0].Torrents, 1)
@@ -2117,7 +2117,7 @@ func TestFindCandidatesExactSizeFallbackIsScopedAndContinuesToFileValidation(t *
 		t.Run("retains strict "+name, func(t *testing.T) {
 			request := fallbackRequest()
 			request.TorrentName = hardMismatchTitle
-			response, findErr := service.FindCandidates(context.Background(), request)
+			response, findErr := service.candidates.find(context.Background(), request, nil)
 			require.NoError(t, findErr)
 			require.Empty(t, response.Candidates)
 		})
@@ -2135,7 +2135,7 @@ func TestFindCandidatesExactSizeFallbackIsScopedAndContinuesToFileValidation(t *
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
 		Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, incompatibleFiles),
 	})
-	incompatibleResponse, err := incompatibleService.FindCandidates(context.Background(), fallbackRequest())
+	incompatibleResponse, err := incompatibleService.candidates.find(context.Background(), fallbackRequest(), nil)
 	require.NoError(t, err)
 	require.Empty(t, incompatibleResponse.Candidates, "fallback must not bypass file-level release validation")
 }
@@ -2176,30 +2176,30 @@ func TestFindCandidatesScopesSearchSourceAliasesToSourceTorrent(t *testing.T) {
 		}
 	}
 
-	response, err := service.FindCandidates(context.Background(), request(sourceHash))
+	response, err := service.candidates.find(context.Background(), request(sourceHash), nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1)
 	require.Len(t, response.Candidates[0].Torrents, 1)
 	require.Equal(t, sourceHash, response.Candidates[0].Torrents[0].Hash)
 
-	response, err = service.FindCandidates(context.Background(), request(strings.ToUpper(sourceHash)))
+	response, err = service.candidates.find(context.Background(), request(strings.ToUpper(sourceHash)), nil)
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1)
 	require.Equal(t, sourceHash, response.Candidates[0].Torrents[0].Hash)
 
 	noAliases := request(sourceHash)
 	noAliases.SearchDecision.SourceTitles = nil
-	response, err = service.FindCandidates(context.Background(), noAliases)
+	response, err = service.candidates.find(context.Background(), noAliases, nil)
 	require.NoError(t, err)
 	require.Empty(t, response.Candidates)
 
-	response, err = service.FindCandidates(context.Background(), request("c0de000000000000000000000000000000000015"))
+	response, err = service.candidates.find(context.Background(), request("c0de000000000000000000000000000000000015"), nil)
 	require.NoError(t, err)
 	require.Empty(t, response.Candidates)
 
 	wrongInstance := request(sourceHash)
 	wrongInstance.SearchDecision.SourceInstanceID = instanceID + 1
-	response, err = service.FindCandidates(context.Background(), wrongInstance)
+	response, err = service.candidates.find(context.Background(), wrongInstance, nil)
 	require.NoError(t, err)
 	require.Empty(t, response.Candidates)
 }
@@ -2384,7 +2384,6 @@ func TestARRAliasSurvivesSearchToManualAndAutomatedApply(t *testing.T) {
 	})
 	service.asyncFilteringCache.Close()
 	service.asyncFilteringCache = filterCache
-	service.injection = service
 
 	search := func(titles []string) *TorrentSearchResponse {
 		arrLookup.result.Titles = append([]string(nil), titles...)

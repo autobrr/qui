@@ -113,6 +113,7 @@ function formatRelativeToNow(date: Date, addSuffix = true): string {
 
 const formatterCache = new Map<string, Intl.DateTimeFormat>()
 const dateAndTimeFormatterCache = new Map<string, { dateFormatter?: Intl.DateTimeFormat; timeFormatter: Intl.DateTimeFormat }>()
+const timeOnlyFormatterCache = new Map<string, Intl.DateTimeFormat>()
 const MAX_TIMESTAMP_CACHE = 4096
 let timestampCacheScope = ""
 const timestampFormatCache = new Map<number, string>()
@@ -305,6 +306,23 @@ export function formatDateOnly(timestamp: number, preferences?: DateTimePreferen
   }
 }
 
+function getTimeOnlyFormatter(preferences: DateTimePreferences, includeSeconds: boolean): Intl.DateTimeFormat {
+  const language = getCurrentLanguage()
+  const key = `${language}|${preferences.timezone ?? ""}|${preferences.timeFormat}|${includeSeconds ? "1" : "0"}`
+  let formatter = timeOnlyFormatterCache.get(key)
+  if (!formatter) {
+    formatter = getFormatter(getDisplayLocales(), {
+      timeZone: preferences.timezone,
+      hour: "2-digit",
+      minute: "2-digit",
+      ...(includeSeconds ? { second: "2-digit" as const } : {}),
+      hour12: preferences.timeFormat === "12h",
+    })
+    timeOnlyFormatterCache.set(key, formatter)
+  }
+  return formatter
+}
+
 export function formatTimeOnly(timestamp: number, preferences?: DateTimePreferences, includeSeconds = false): string {
   if (!timestamp || timestamp === 0) return getNotAvailable()
 
@@ -312,16 +330,10 @@ export function formatTimeOnly(timestamp: number, preferences?: DateTimePreferen
   const date = new Date(timestamp * 1000)
 
   try {
-    return date.toLocaleTimeString(getDisplayLocales(), {
-      timeZone: prefs.timezone,
-      hour: "2-digit",
-      minute: "2-digit",
-      ...(includeSeconds ? { second: "2-digit" } : {}),
-      hour12: prefs.timeFormat === "12h",
-    })
+    return getTimeOnlyFormatter(prefs, includeSeconds).format(date)
   } catch (error) {
     console.error("Error formatting time:", error)
-    return new Date(timestamp * 1000).toLocaleTimeString(getDisplayLocales())
+    return date.toLocaleTimeString(getDisplayLocales())
   }
 }
 

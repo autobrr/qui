@@ -8,8 +8,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/rs/zerolog/log"
-
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 )
@@ -40,20 +38,30 @@ func meets(capabilities models.FilesystemCapabilities, requires Requirement) boo
 }
 
 func ruleSkipOn(rule *models.Automation, instance *models.Instance, supports func(qbittorrent.Capability) bool) (RuleSkip, bool) {
-	if skip, ok := ruleSkipOf(rule, supports); ok || !rule.Owner.Global() {
-		return skip, ok
-	}
-	if source := rule.FreeSpaceSource; source != nil && source.Type == models.FreeSpaceSourceQbitPath && ruleUsesCondition(rule, FieldFreeSpace) && !supports(qbittorrent.CapFreeSpaceAtPath) {
-		return RuleSkip{Field: string(FieldFreeSpace), Requires: requiresFreeSpaceAtPath}, true
+	if skip, ok := versionSkipOf(rule, supports); ok {
+		return skip, true
 	}
 	return accessSkipOf(rule, instance)
 }
 
-func accessSkipOf(rule *models.Automation, instance *models.Instance) (RuleSkip, bool) {
-	var capabilities models.FilesystemCapabilities
-	if instance != nil {
-		capabilities = models.FilesystemCapabilitiesOf(instance)
+func needsAccessCheck(rule *models.Automation) bool {
+	if !rule.Owner.Global() {
+		return false
 	}
+	if del := rule.Conditions.Delete; del != nil && del.Enabled && del.IncludeHardlinks {
+		return true
+	}
+	if source := rule.FreeSpaceSource; source != nil && (source.Type == models.FreeSpaceSourcePath || source.Type == models.FreeSpaceSourceAllowance) && ruleUsesCondition(rule, FieldFreeSpace) {
+		return true
+	}
+	return slices.ContainsFunc(fileFields, func(field ConditionField) bool { return ruleUsesCondition(rule, field) })
+}
+
+func accessSkipOf(rule *models.Automation, instance *models.Instance) (RuleSkip, bool) {
+	if !rule.Owner.Global() {
+		return RuleSkip{}, false
+	}
+	capabilities := models.FilesystemCapabilitiesOf(instance)
 	for _, field := range fileFields {
 		requires := ConditionFields[field].Requires
 		if !meets(capabilities, requires) && ruleUsesCondition(rule, field) {
@@ -74,23 +82,6 @@ func accessSkipOf(rule *models.Automation, instance *models.Instance) (RuleSkip,
 		requires = requiresAllowanceAccess
 	}
 	return RuleSkip{Field: string(FieldFreeSpace), Requires: requires}, true
-}
-
-func (s *Service) ruleSkipOnInstance(ctx context.Context, instanceID int, rule *models.Automation) (RuleSkip, bool) {
-	var instance *models.Instance
-	if rule.Owner.Global() {
-		instance = s.instanceOf(ctx, instanceID)
-	}
-	return ruleSkipOn(rule, instance, s.instanceSupports(ctx, instanceID))
-}
-
-func (s *Service) instanceOf(ctx context.Context, instanceID int) *models.Instance {
-	instance, err := s.instanceStore.Get(ctx, instanceID)
-	if err != nil {
-		log.Debug().Err(err).Int("instanceID", instanceID).Msg("automations: could not read the instance to check what a Global rule needs")
-		return nil
-	}
-	return instance
 }
 
 func (s *Service) knownSupports(ctx context.Context, instanceID int) func(qbittorrent.Capability) bool {
@@ -176,12 +167,19 @@ func (s *Service) checkRules(ctx context.Context, rules []*models.Automation, ri
 }
 
 func (s *Service) leaveOutUnread(instanceID int, rules []*models.Automation, unread []skippedRule, now time.Time) []*models.Automation {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, skip := range unread {
-		s.lastRuleRun[ruleKey{instanceID, skip.rule.id}] = now
-	}
+	s.stampSkippedRules(instanceID, unread, now)
 	return slices.DeleteFunc(slices.Clone(rules), func(rule *models.Automation) bool {
 		return slices.ContainsFunc(unread, func(skip skippedRule) bool { return skip.rule.id == rule.ID })
 	})
+}
+
+func (s *Service) stampSkippedRules(instanceID int, skipped []skippedRule, now time.Time) {
+	if len(skipped) == 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, skip := range skipped {
+		s.lastRuleRun[ruleKey{instanceID, skip.rule.id}] = now
+	}
 }

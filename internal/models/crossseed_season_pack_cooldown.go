@@ -14,8 +14,9 @@ import (
 type SeasonPackCooldownScope string
 
 const (
-	SeasonPackCooldownRelease SeasonPackCooldownScope = "release"
-	SeasonPackCooldownTorrent SeasonPackCooldownScope = "torrent"
+	SeasonPackCooldownRelease     SeasonPackCooldownScope = "release"
+	SeasonPackCooldownTorrent     SeasonPackCooldownScope = "torrent"
+	SeasonPackCooldownSkipRecheck SeasonPackCooldownScope = "skip_recheck"
 )
 
 type SeasonPackCooldown struct {
@@ -46,6 +47,24 @@ func (s *CrossSeedStore) RecordSeasonPackCooldown(ctx context.Context, cooldown 
 			failed_at = excluded.failed_at
 	`, string(cooldown.Scope), cooldown.Key, cooldown.UsableEpisodes, cooldown.HeldForGood, cooldown.FailedAt); err != nil {
 		return fmt.Errorf("record season pack cooldown: %w", err)
+	}
+	return nil
+}
+
+func (s *CrossSeedStore) DeleteSeasonPackCooldowns(ctx context.Context, scope SeasonPackCooldownScope, keys []string) error {
+	if len(keys) == 0 {
+		return nil
+	}
+	args := make([]any, 0, 1+len(keys))
+	args = append(args, string(scope))
+	for _, key := range keys {
+		args = append(args, key)
+	}
+	if _, err := s.db.ExecContext(ctx, `
+		DELETE FROM cross_seed_season_pack_cooldowns
+		WHERE scope = ? AND pack_key IN (`+buildPlaceholders(len(keys))+`)
+	`, args...); err != nil {
+		return fmt.Errorf("delete season pack cooldowns: %w", err)
 	}
 	return nil
 }

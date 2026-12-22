@@ -75,7 +75,7 @@ const (
 )
 
 var readLogsTool = namedTool{
-	name:       "read_logs",
+	name:       readLogsName,
 	operations: []string{routeLogFiles, routeLogFile},
 	add: func(server *sdk.Server, c toolCaller) {
 		sdk.AddTool(server, &sdk.Tool{
@@ -120,7 +120,7 @@ func readLogPiece(ctx context.Context, c toolCaller, in readLogsInput) (readLogs
 	if err != nil {
 		return readLogsOutput{}, err
 	}
-	query, err := newLineQuery(in)
+	query, err := newLineQuery(in, c.hidden)
 	if err != nil {
 		return readLogsOutput{}, err
 	}

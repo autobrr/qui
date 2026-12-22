@@ -196,10 +196,10 @@ func TestPartialMusicCatalogPairingAndValidation(t *testing.T) {
 		tor.Size, tor.TotalSize = 150_000, 150_000
 		prov, err := svc.gazelleDecision(1, tor, localFiles, &gazellemusic.Match{Kind: gazellemusic.MatchAudio, Host: "orpheus.network", TorrentID: 1, Size: 100_000, Title: "Album"})
 		require.NoError(t, err)
-		exactPlan, reason := svc.catalogAddPlan(candidate, nil, exactIncoming, map[string]qbt.TorrentFiles{hash: localFiles}, &CrossSeedRequest{SearchDecision: prov})
+		exactPlan, reason := realInjection(svc).singleAdd.catalogAddPlan(candidate, nil, exactIncoming, map[string]qbt.TorrentFiles{hash: localFiles}, &CrossSeedRequest{SearchDecision: prov})
 		require.Empty(t, reason)
 		require.Equal(t, "exact", exactPlan.matchType)
-		renamedPlan, reason := svc.catalogAddPlan(candidate, nil, renamedIncoming, map[string]qbt.TorrentFiles{hash: localFiles}, &CrossSeedRequest{SearchDecision: prov})
+		renamedPlan, reason := realInjection(svc).singleAdd.catalogAddPlan(candidate, nil, renamedIncoming, map[string]qbt.TorrentFiles{hash: localFiles}, &CrossSeedRequest{SearchDecision: prov})
 		require.Empty(t, reason)
 		require.Equal(t, "size", renamedPlan.matchType)
 	})

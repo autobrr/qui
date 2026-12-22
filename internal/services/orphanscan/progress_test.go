@@ -50,7 +50,7 @@ func TestScanProgress_ReportsTheSavingStageWithEveryWalkedFile(t *testing.T) {
 		FilesSeen:    7,
 		OrphansFound: 6,
 	}, got.progress)
-	require.Equal(t, "preview_ready", f.run(t, runID).Status)
+	require.Equal(t, "preview_ready", string(f.run(t, runID).Status))
 
 	_, ok := f.svc.ScanProgress(runID)
 	require.False(t, ok, "a finished run has no progress")

@@ -22,6 +22,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -103,7 +104,7 @@ type ManualMatchProposalsResponse struct {
 }
 
 func (s *Service) ManualMatchProposalsFromBase64(ctx context.Context, instanceID int, torrentData string, requested infohash.Hash) (*ManualMatchProposalsResponse, error) {
-	torrentBytes, err := s.decodeTorrentData(torrentData)
+	torrentBytes, err := decodeTorrentData(torrentData)
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to decode torrent data: %w", ErrInvalidRequest, err)
 	}
@@ -134,7 +135,7 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 	pack := s.manualPackScope(instance, meta, source)
 	shortlist, requestedTorrent := s.manualShortlist(instanceID, views, requested, sourceTotal, source.release)
 
-	filesByHash := s.candidates.batchLoadCandidateFiles(ctx, instanceID, shortlist, qbittorrent.FileListRead{})
+	filesByHash := batchLoadCandidateFiles(ctx, s.syncManager, instanceID, shortlist, qbittorrent.FileListRead{})
 	trackerDomain := ParseTorrentAnnounceDomain(torrentBytes)
 
 	linkMode := instance != nil && (instance.UseReflinks || instance.UseHardlinks)
@@ -188,9 +189,11 @@ func (s *Service) manualPackScope(instance *models.Instance, meta TorrentMetadat
 	scope.packMode = isTVSeasonPack(source.release) && !source.unresolvedSeason() || scope.packEpisodeCount > 0
 	if scope.packMode {
 		scope.proposalLimit = min(manualMatchCoarseLimit, scope.packEpisodeCount+manualMatchProposalLimit)
-		scope.assemblyUnavailable = manualAssemblyUnavailableReason(instance)
+		if unavailable, refused := manualAssemblyUnavailable(instance); refused {
+			scope.assemblyUnavailable = unavailable.Code()
+		}
 		if scope.packEpisodeCount == 0 {
-			scope.assemblyUnavailable = "no_episode_files"
+			scope.assemblyUnavailable = packoutcome.ManualNoEpisodeFiles.Code()
 		}
 	}
 	return scope

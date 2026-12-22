@@ -81,6 +81,29 @@ func NewRepository(db dbinterface.Querier) *Repository {
 	return &Repository{db: db}
 }
 
+type fileBatch struct {
+	files   []CachedFile
+	scratch bool
+}
+
+func (b *fileBatch) add(file CachedFile) {
+	if len(b.files) == cap(b.files) {
+		b.scratch = true
+	}
+	b.files = append(b.files, file)
+}
+
+func (b *fileBatch) take() []CachedFile {
+	if b.scratch {
+		files := slices.Clone(b.files)
+		b.files = b.files[:0]
+		return slices.Clip(files)
+	}
+	files := slices.Clip(b.files)
+	b.files = b.files[len(b.files):]
+	return files
+}
+
 func (r *Repository) GetFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string][]CachedFile, error) {
 	cleaned := infohash.UniqueStrings(hashes)
 	if len(cleaned) == 0 {
@@ -102,11 +125,10 @@ func (r *Repository) GetFilesBatch(ctx context.Context, instanceID int, hashes [
 			return nil, err
 		}
 
+		group := fileBatch{files: make([]CachedFile, 0, len(batch)*4)}
+		var f CachedFile
+		var isSeed sql.NullInt64
 		for rows.Next() {
-			var (
-				f      CachedFile
-				isSeed sql.NullInt64
-			)
 			if err := rows.Scan(
 				&f.ID,
 				&f.InstanceID,
@@ -128,7 +150,11 @@ func (r *Repository) GetFilesBatch(ctx context.Context, instanceID int, hashes [
 
 			f.IsSeed = decodeNullableBoolFromInt(isSeed)
 
-			results[f.TorrentHash] = append(results[f.TorrentHash], f)
+			if len(group.files) > 0 && group.files[0].TorrentHash != f.TorrentHash {
+				hash := group.files[0].TorrentHash
+				results[hash] = group.take()
+			}
+			group.add(f)
 		}
 
 		if err := rows.Close(); err != nil {
@@ -136,6 +162,11 @@ func (r *Repository) GetFilesBatch(ctx context.Context, instanceID int, hashes [
 		}
 		if err := rows.Err(); err != nil {
 			return nil, err
+		}
+
+		if len(group.files) > 0 {
+			hash := group.files[0].TorrentHash
+			results[hash] = group.take()
 		}
 	}
 
@@ -157,13 +188,12 @@ func (r *Repository) getEntriesBatch(ctx context.Context, instanceID int, hashes
 			return nil, err
 		}
 
+		group := fileBatch{files: make([]CachedFile, 0, len(batch)*4)}
+		entries := make([]cacheEntryRows, 0, len(batch))
+		f := CachedFile{InstanceID: instanceID}
+		var syncedAt time.Time
+		var stored, isSeed sql.NullInt64
 		for rows.Next() {
-			var (
-				f        = CachedFile{InstanceID: instanceID}
-				syncedAt time.Time
-				stored   sql.NullInt64
-				isSeed   sql.NullInt64
-			)
 			if err := rows.Scan(
 				&f.TorrentHash,
 				&syncedAt,
@@ -183,15 +213,19 @@ func (r *Repository) getEntriesBatch(ctx context.Context, instanceID int, hashes
 			}
 			f.IsSeed = decodeNullableBoolFromInt(isSeed)
 
-			entry := results[f.TorrentHash]
-			if entry == nil {
-				entry = &cacheEntryRows{syncedAt: syncedAt}
-				if stored.Valid {
-					entry.print = &stored.Int64
+			if len(group.files) == 0 || group.files[0].TorrentHash != f.TorrentHash {
+				if len(group.files) > 0 {
+					entries[len(entries)-1].files = group.take()
 				}
-				results[f.TorrentHash] = entry
+				entry := cacheEntryRows{syncedAt: syncedAt}
+				if stored.Valid {
+					v := stored.Int64
+					entry.print = &v
+				}
+				entries = append(entries, entry)
+				results[f.TorrentHash] = &entries[len(entries)-1]
 			}
-			entry.files = append(entry.files, f)
+			group.add(f)
 		}
 
 		if err := rows.Close(); err != nil {
@@ -199,6 +233,10 @@ func (r *Repository) getEntriesBatch(ctx context.Context, instanceID int, hashes
 		}
 		if err := rows.Err(); err != nil {
 			return nil, err
+		}
+
+		if len(group.files) > 0 {
+			entries[len(entries)-1].files = group.take()
 		}
 	}
 
@@ -483,13 +521,19 @@ func encodeNullableBoolAsInt(value *bool) any {
 	return 0
 }
 
+var (
+	cachedBoolTrue  = true
+	cachedBoolFalse = false
+)
+
 func decodeNullableBoolFromInt(value sql.NullInt64) *bool {
 	if !value.Valid {
 		return nil
 	}
-
-	result := value.Int64 != 0
-	return &result
+	if value.Int64 != 0 {
+		return &cachedBoolTrue
+	}
+	return &cachedBoolFalse
 }
 
 func (r *Repository) GetSyncInfoBatch(ctx context.Context, instanceID int, hashes []string) (map[string]*SyncInfo, error) {
@@ -635,6 +679,8 @@ func (r *Repository) DeleteTorrentCache(ctx context.Context, instanceID int, has
 		return nil
 	}
 
+	slices.Sort(validHashIDs)
+	postgres := dbinterface.DialectOf(r.db) == "postgres"
 	for batch := range slices.Chunk(validHashIDs, maxBatchItems) {
 		args := make([]any, 0, len(batch)+1)
 		args = append(args, instanceID)
@@ -642,6 +688,12 @@ func (r *Repository) DeleteTorrentCache(ctx context.Context, instanceID int, has
 			args = append(args, id)
 		}
 
+		if postgres {
+			lock := fmt.Sprintf(`SELECT torrent_hash_id FROM torrent_files_sync WHERE instance_id = ? AND torrent_hash_id IN (%s) ORDER BY torrent_hash_id FOR UPDATE`, buildPlaceholders(len(batch)))
+			if _, err = tx.ExecContext(ctx, lock, args...); err != nil {
+				return fmt.Errorf("DeleteTorrentCache: failed to lock sync info: %w", err)
+			}
+		}
 		query := fmt.Sprintf(`DELETE FROM torrent_files_sync WHERE instance_id = ? AND torrent_hash_id IN (%s)`, buildPlaceholders(len(batch)))
 		if _, err = tx.ExecContext(ctx, query, args...); err != nil {
 			return fmt.Errorf("DeleteTorrentCache: failed to delete sync info: %w", err)

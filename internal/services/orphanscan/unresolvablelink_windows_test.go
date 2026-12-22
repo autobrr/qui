@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/internal/models"
 )
 
 type errnoStatBackend struct {
@@ -36,10 +37,10 @@ func TestExecuteDeletion_WindowsTorrentFileErrorCodes(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		errno      syscall.Errno
-		wantStatus string
+		wantStatus models.OrphanScanRunStatus
 	}{
-		{"cannot resolve the name", windows.ERROR_CANT_RESOLVE_FILENAME, "completed"},
-		{"cannot access the file", windows.ERROR_CANT_ACCESS_FILE, "failed"},
+		{"cannot resolve the name", windows.ERROR_CANT_RESOLVE_FILENAME, models.OrphanScanRunStatusCompleted},
+		{"cannot access the file", windows.ERROR_CANT_ACCESS_FILE, models.OrphanScanRunStatusFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var orphan, torrentFile string
@@ -58,7 +59,7 @@ func TestExecuteDeletion_WindowsTorrentFileErrorCodes(t *testing.T) {
 			run, err := f.store.GetRun(t.Context(), f.runID)
 			require.NoError(t, err)
 			require.Equal(t, tc.wantStatus, run.Status, "run error: %s", run.ErrorMessage)
-			if tc.wantStatus == "completed" {
+			if tc.wantStatus == models.OrphanScanRunStatusCompleted {
 				require.NoFileExists(t, orphan)
 			} else {
 				require.FileExists(t, orphan)

@@ -282,6 +282,10 @@ Each row has these actions:
 - **Cancel** stops the Transfer. qui removes the files that it wrote and the torrents that it added on the target, and starts the torrent on the source again. After the removal from the source starts, a cancel does not roll back.
 - **Remove** removes the row of a Transfer that ended.
 
+If the log says "Cleanup timed out", check both instances for files or torrents that qui left behind. Check that the source torrent is running if qui paused it.
+
+Before you downgrade qui, wait until **Details** shows a **Finished** time for each Transfer you cancelled. An older version can mark a cancellation as finished without cleaning up the files or restarting the source torrent.
+
 On a phone, the actions of a row are in one menu.
 
 To act on many rows at once, select the box at the start of each row. To select a range of rows, hold Shift when you select the box of the last row. The box in the header selects all the rows of the page. After you select all the rows of the page, **Select all** selects each row of the chip, also the rows on the other pages. When you confirm an action after **Select all**, qui acts on the rows that are in the chip at that time. These can include rows that an automation added after the selection.

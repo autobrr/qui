@@ -76,7 +76,7 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessRequiresLinkMode
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	result := service.processCrossSeedCandidate(
+	result := realInjection(service).singleAdd.process(
 		ctx,
 		candidate,
 		[]byte("torrent"),
@@ -152,7 +152,7 @@ func TestProcessCrossSeedCandidate_SizeFallbackExtrasRootlessRequiresLinkMode(t 
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	result := service.processCrossSeedCandidate(
+	result := realInjection(service).singleAdd.process(
 		ctx,
 		candidate,
 		[]byte("torrent"),
@@ -240,7 +240,7 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessHardlinkModeBypa
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	result := service.processCrossSeedCandidate(
+	result := realInjection(service).singleAdd.process(
 		ctx,
 		candidate,
 		[]byte("torrent"),
@@ -318,7 +318,7 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessReflinkModeBypas
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	result := service.processCrossSeedCandidate(
+	result := realInjection(service).singleAdd.process(
 		ctx,
 		candidate,
 		[]byte("torrent"),

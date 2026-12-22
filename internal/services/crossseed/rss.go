@@ -30,6 +30,7 @@ import (
 type automationSnapshots struct {
 	instances []*models.Instance
 	torrents  map[int][]*qbt.Torrent
+	index     map[int]*snapshotInstanceIndex
 }
 
 type automationContext struct {
@@ -729,7 +730,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *rssRun, s
 	var boundMatches []boundAnnouncementMatch
 	seasonPackDivertible := candidatesResp.seasonPackUsableEpisodes > 0 && settings.SeasonPackAutomationEnabled
 	if candidateCount == 0 && seasonPackDivertible {
-		if hold, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, result.Title, result.InfoHashV1, result.InfoHashV2, settings.TargetInstanceIDs)); waits {
+		if hold, waits := s.cooldowns.wait(ctx, s.listingSeasonPack(ctx, result.Title, result.InfoHashV1, result.InfoHashV2, settings.TargetInstanceIDs)); waits {
 			run.CandidatesSkipped++
 			run.Results = append(run.Results, rssResult(result, runresult.SeasonPackCooldown, ""))
 			if hold.forGood {
@@ -885,7 +886,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *rssRun, s
 		invokeErr error
 	)
 	if len(boundMatches) == 0 {
-		resp, invokeErr = s.injection.CrossSeed(ctx, s.newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer, settings))
+		resp, invokeErr = s.injection.inject(ctx, s.newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer, settings))
 		if invokeErr != nil {
 			return failRSSItem(ctx, run, result, runresult.RequestFailed, fmt.Errorf("cross-seed request: %w", invokeErr))
 		}
@@ -1029,6 +1030,7 @@ func (s *Service) buildAutomationSnapshots(ctx context.Context, targetInstanceID
 	snapshots := &automationSnapshots{
 		instances: instances,
 		torrents:  make(map[int][]*qbt.Torrent, len(instances)),
+		index:     make(map[int]*snapshotInstanceIndex, len(instances)),
 	}
 
 	var rssFilter sourceFilter
@@ -1085,6 +1087,9 @@ func (s *Service) buildAutomationSnapshots(ctx context.Context, targetInstanceID
 		}
 
 		snapshots.torrents[instanceID] = torrents
+		if torrents != nil {
+			snapshots.index[instanceID] = buildSnapshotInstanceIndex(s.matcher(), torrents)
+		}
 	}
 
 	return snapshots
@@ -1115,7 +1120,11 @@ func (s *Service) findRSSAnnouncementMatches(ctx context.Context, result jackett
 	matches := make([]boundAnnouncementMatch, 0, len(snapshots.instances))
 	for _, instance := range snapshots.instances {
 		instanceID := instance.ID
-		for _, torrent := range snapshots.torrents[instanceID] {
+		torrents := slices.Values(snapshots.torrents[instanceID])
+		if idx := snapshots.instanceIndex(instanceID); idx != nil {
+			torrents = idx.torrentsBySize(result.Size)
+		}
+		for torrent := range torrents {
 			if gate.check(instanceID, torrent, rssFilter) != sourcePass {
 				continue
 			}

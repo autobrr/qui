@@ -58,15 +58,22 @@ func TestProxyRoutesAnEncodedPathToThePlainPathHandler(t *testing.T) {
 }
 
 func (r *proxyRig) routed() func(path, body string) *httptest.ResponseRecorder {
+	send := r.routedAs()
+	return func(path, body string) *httptest.ResponseRecorder {
+		return send(http.MethodPost, path, "application/x-www-form-urlencoded", body)
+	}
+}
+
+func (r *proxyRig) routedAs() func(method, path, contentType, body string) *httptest.ResponseRecorder {
 	keys := models.NewClientAPIKeyStore(r.db)
 	key, _, err := keys.Create(r.t.Context(), "sonarr", r.instanceID)
 	require.NoError(r.t, err)
 	r.handler.clientAPIKeyStore = keys
 	router := chi.NewRouter()
 	r.handler.Routes(router)
-	return func(path, body string) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(r.t.Context(), http.MethodPost, "/proxy/"+key+"/api/v2/"+path, strings.NewReader(body))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return func(method, path, contentType, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(r.t.Context(), method, "/proxy/"+key+"/api/v2/"+path, strings.NewReader(body))
+		req.Header.Set("Content-Type", contentType)
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 		return rec

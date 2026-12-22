@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
@@ -76,7 +77,6 @@ func (*alignmentFailureSyncManager) RenameTorrentFolder(context.Context, int, st
 func TestProcessCrossSeedCandidate_AlignmentFailureBeatsLinkFallbackRecheckSuccess(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
 	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
@@ -125,20 +125,21 @@ func TestProcessCrossSeedCandidate_AlignmentFailureBeatsLinkFallbackRecheckSucce
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, torrentName, &CrossSeedRequest{}, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
-	require.False(t, result.Success)
-	require.Equal(t, runresult.AlignmentFailed, result.Status)
-	require.Contains(t, result.Message, "alignment failed")
-	require.NotNil(t, result.MatchedTorrent)
-	require.Equal(t, matchedHash, result.MatchedTorrent.Hash)
-	require.NotNil(t, sync.addedOptions)
-	require.Empty(t, sync.bulkActions, "alignment failure should not continue into recheck or resume")
+	synctest.Test(t, func(t *testing.T) {
+		result := realInjection(service).singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, torrentName, &CrossSeedRequest{}, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
+		require.False(t, result.Success)
+		require.Equal(t, runresult.AlignmentFailed, result.Status)
+		require.Contains(t, result.Message, "alignment failed")
+		require.NotNil(t, result.MatchedTorrent)
+		require.Equal(t, matchedHash, result.MatchedTorrent.Hash)
+		require.NotNil(t, sync.addedOptions)
+		require.Empty(t, sync.bulkActions, "alignment failure should not continue into recheck or resume")
+	})
 }
 
 func TestProcessCrossSeedCandidate_AlignmentFailureReturnsPauseError(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
 	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
@@ -185,13 +186,15 @@ func TestProcessCrossSeedCandidate_AlignmentFailureReturnsPauseError(t *testing.
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, torrentName, req, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
-	require.False(t, result.Success)
-	require.Equal(t, runresult.PauseFailed, result.Status)
-	require.Contains(t, result.Message, "failed to pause torrent")
-	require.Contains(t, result.Message, pauseErr.Error())
-	require.NotContains(t, result.Message, "left paused")
-	require.NotNil(t, result.MatchedTorrent)
-	require.Equal(t, matchedHash, result.MatchedTorrent.Hash)
-	require.Contains(t, sync.bulkActions, "pause:"+newHash)
+	synctest.Test(t, func(t *testing.T) {
+		result := realInjection(service).singleAdd.process(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, torrentName, req, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
+		require.False(t, result.Success)
+		require.Equal(t, runresult.PauseFailed, result.Status)
+		require.Contains(t, result.Message, "failed to pause torrent")
+		require.Contains(t, result.Message, pauseErr.Error())
+		require.NotContains(t, result.Message, "left paused")
+		require.NotNil(t, result.MatchedTorrent)
+		require.Equal(t, matchedHash, result.MatchedTorrent.Hash)
+		require.Contains(t, sync.bulkActions, "pause:"+newHash)
+	})
 }

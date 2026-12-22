@@ -288,6 +288,41 @@ describe("ThemeSelector", () => {
     }
   })
 
+  it("measures the columns again when the grid resizes", () => {
+    let tracks = "100px 100px"
+    const resizes: (() => void)[] = []
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(onResize: () => void) {
+        resizes.push(onResize)
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    })
+    const realGetComputedStyle = window.getComputedStyle.bind(window)
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = realGetComputedStyle(element, pseudo)
+      if (element.getAttribute("aria-label") !== "themes.selector.title") return style
+      return new Proxy(style, {
+        get: (target, property) => {
+          if (property === "gridTemplateColumns") return tracks
+          const value: unknown = Reflect.get(target, property)
+          return typeof value === "function" ? value.bind(target) : value
+        },
+      })
+    })
+    seedAndMarkReady({})
+    render(<ThemeSelector />)
+
+    expect(themeCards()).toHaveLength(4)
+    expect(screen.getByRole("button", { name: "themes.selector.showAll" })).toBeTruthy()
+
+    tracks = "100px 100px 100px"
+    act(() => resizes.forEach(onResize => onResize()))
+    expect(themeCards()).toHaveLength(5)
+    expect(screen.queryByRole("button", { name: "themes.selector.showAll" })).toBeNull()
+  })
+
   it("marks a theme with color variations on its tile", () => {
     render(<ThemeSelector />)
 
@@ -306,12 +341,34 @@ describe("ThemeSelector", () => {
     expect(themeHook.setVariation).toHaveBeenCalledWith("aurora")
   })
 
-  it("opens Choose menu themes once when a link asks for it", () => {
-    const opened = vi.fn()
-    render(<ThemeSelector openMenu onMenuOpened={opened} />)
+  it("opens Choose menu themes when a link asks for it, and drops the request when it closes", () => {
+    const closed = vi.fn()
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const page = (openMenu: boolean) => <QueryClientProvider client={queryClient}><TooltipProvider><ThemeSelector openMenu={openMenu} onMenuClosed={closed} /></TooltipProvider></QueryClientProvider>
+    const { rerender } = rtlRender(page(true))
 
-    expect(screen.getByRole("dialog")).toBeTruthy()
-    expect(opened).toHaveBeenCalledTimes(1)
+    const menu = screen.getByRole("dialog")
+    expect(closed).not.toHaveBeenCalled()
+    fireEvent.click(within(menu).getByRole("button", { name: "themes.menu.done" }))
+    expect(closed).toHaveBeenCalledTimes(1)
+
+    rerender(page(false))
+    expect(screen.queryByRole("dialog")).toBeNull()
+    openThemeMenu()
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "themes.menu.done" }))
+    expect(closed).toHaveBeenCalledTimes(1)
+  })
+
+  it("clears the search of Choose menu themes when the address stops asking for it", () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const page = (openMenu: boolean) => <QueryClientProvider client={queryClient}><TooltipProvider><ThemeSelector openMenu={openMenu} onMenuClosed={vi.fn()} /></TooltipProvider></QueryClientProvider>
+    const { rerender } = rtlRender(page(true))
+    fireEvent.change(within(screen.getByRole("dialog")).getByRole("searchbox"), { target: { value: "nord" } })
+
+    rerender(page(false))
+    expect(screen.queryByRole("dialog")).toBeNull()
+    const menu = openThemeMenu()
+    expect(within(menu).getByRole<HTMLInputElement>("searchbox").value).toBe("")
   })
 
   it("checks the themes that the theme menu lists", () => {

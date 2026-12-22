@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - .github/scripts/discussion-write.sh
-      - .github/scripts/triage/**
+      - scripts/triage/**
       - .github/workflows/triage-scripts.yml
 
 permissions:
@@ -25,4 +25,4 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Run the tests
-        run: node --test ".github/scripts/triage/eval/*.test.mjs"
+        run: node --test "scripts/triage/eval/*.test.mjs"
