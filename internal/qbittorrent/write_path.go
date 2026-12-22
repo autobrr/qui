@@ -144,7 +144,7 @@ func (sm *SyncManager) runWrite(ctx context.Context, instanceID int, change Chan
 	}
 	queued := folders.Queue()
 	if steps.trackers {
-		sm.editTrackers(instanceID, client, change.Trackers, torrents.hashes)
+		sm.editTrackers(ctx, instanceID, client, change.Trackers, torrents.hashes)
 	}
 	switch steps.trackerHealth {
 	case trackerHealthEdited:
@@ -164,7 +164,7 @@ func (sm *SyncManager) runWrite(ctx context.Context, instanceID int, change Chan
 	return nil
 }
 
-func (sm *SyncManager) editTrackers(instanceID int, client *Client, urls TrackerURLs, hashes []string) {
+func (sm *SyncManager) editTrackers(ctx context.Context, instanceID int, client *Client, urls TrackerURLs, hashes []string) {
 	if len(hashes) == 0 {
 		return
 	}
@@ -172,6 +172,13 @@ func (sm *SyncManager) editTrackers(instanceID int, client *Client, urls Tracker
 		client.invalidateTrackerCache(hashes...)
 	}
 	sm.recordTrackerTransition(client, urls.Old, urls.New, hashes)
+	sm.indexTrackerEditsAndAdditions(instanceID, urls, hashes)
+	if len(urls.Removed) > 0 {
+		sm.removeTrackerURLs(ctx, instanceID, client, urls.Removed, hashes)
+	}
+}
+
+func (sm *SyncManager) indexTrackerEditsAndAdditions(instanceID int, urls TrackerURLs, hashes []string) {
 	oldDomain, newDomain := sm.ExtractDomainFromURL(urls.Old), sm.ExtractDomainFromURL(urls.New)
 	if knownDomain(newDomain) {
 		trackericons.QueueFetch(newDomain, urls.New)
@@ -190,12 +197,9 @@ func (sm *SyncManager) editTrackers(instanceID int, client *Client, urls Tracker
 			}
 		}
 	}
-	if len(urls.Removed) > 0 {
-		sm.removeTrackerURLs(instanceID, client, urls.Removed, hashes)
-	}
 }
 
-func (sm *SyncManager) removeTrackerURLs(instanceID int, client *Client, removed, hashes []string) {
+func (sm *SyncManager) removeTrackerURLs(ctx context.Context, instanceID int, client *Client, removed, hashes []string) {
 	drop := make(map[string]map[string]struct{})
 	for _, url := range removed {
 		if domain := sm.ExtractDomainFromURL(url); knownDomain(domain) && drop[domain] == nil {
@@ -210,7 +214,8 @@ func (sm *SyncManager) removeTrackerURLs(instanceID int, client *Client, removed
 		}
 	}
 	for url, members := range trackers {
-		targets := drop[sm.ExtractDomainFromURL(url)]
+		domain := sm.ExtractDomainFromURL(url)
+		targets := drop[domain]
 		if len(targets) == 0 || slices.Contains(removed, url) {
 			continue
 		}
@@ -221,14 +226,32 @@ func (sm *SyncManager) removeTrackerURLs(instanceID int, client *Client, removed
 			if !slices.Contains(pending[hash], url) {
 				delete(targets, hash)
 				if len(targets) == 0 {
+					delete(drop, domain)
 					break
 				}
 			}
 		}
 	}
+	if len(hashes) == 1 && client != nil && client.api != nil && len(drop) != 0 {
+		sm.keepLiveTrackerDomains(ctx, client, hashes[0], drop)
+	}
 	for domain, targets := range drop {
 		for hash := range targets {
 			sm.removeHashFromTrackerMapping(instanceID, hash, domain)
+		}
+	}
+}
+
+func (sm *SyncManager) keepLiveTrackerDomains(ctx context.Context, client *Client, hash string, drop map[string]map[string]struct{}) {
+	rows, err := client.api.GetTorrentTrackersCtx(ctx, hash)
+	if err != nil {
+		return
+	}
+	for _, row := range rows {
+		domain := sm.ExtractDomainFromURL(row.Url)
+		if drop[domain] != nil {
+			delete(drop, domain)
+			sm.addHashToTrackerMapping(client.instanceID, hash, domain)
 		}
 	}
 }

@@ -61,6 +61,7 @@ type Client struct {
 	optimisticUpdates    *ttlcache.Cache[string, *OptimisticTorrentUpdate]
 	trackerExclusions    map[string]map[string]struct{}
 	removedTrackerURLs   map[string][]string
+	trackerRemovalAt     time.Time
 	lastServerState      *qbt.ServerState
 	appInfoCache         *AppInfo
 	appInfoFetchedAt     time.Time
@@ -335,7 +336,7 @@ func (c *Client) handleSyncUpdate(update qbt.SyncUpdate) {
 	}
 	c.prunePeerSyncManagers(update.Snapshot)
 	if syncUpdateAffectsCounts(full, prev, update.Snapshot, update.Changes) {
-		c.settleTrackerRemovals(full, prev, update.Snapshot)
+		c.settleTrackerRemovals(full, prev, update)
 		c.countsGen.Add(1)
 		c.sharedPaths.Store(nil)
 	} else {
@@ -1033,18 +1034,28 @@ func (c *Client) recordTrackerRemovals(urls, hashes []string) map[string][]strin
 		removed[hash] = append(slices.Clip(removed[hash]), urls...)
 	}
 	c.removedTrackerURLs = removed
+	c.trackerRemovalAt = time.Now()
 	c.countsGen.Add(1)
 	return removed
 }
 
-func (c *Client) settleTrackerRemovals(full bool, prev, next *qbt.SyncSnapshot) {
+func (c *Client) settleTrackerRemovals(full bool, prev *qbt.SyncSnapshot, update qbt.SyncUpdate) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if len(c.removedTrackerURLs) == 0 {
+		return
+	}
+	if c.syncManager != nil && !c.syncManager.LastSyncStart().After(c.trackerRemovalAt) {
+		c.trackerRemovalAt = time.Now()
+		return
+	}
+	next := update.Snapshot
 	if full || prev == nil || next == nil {
 		c.removedTrackerURLs = nil
 		return
 	}
 
+	fresh := update.Changes.Trackers && c.syncManager != nil
 	prevIdx, nextIdx := NewHashIndex(prev), NewHashIndex(next)
 	var pending map[string][]string
 	for rawHash, urls := range c.removedTrackerURLs {
@@ -1056,6 +1067,14 @@ func (c *Client) settleTrackerRemovals(full bool, prev, next *qbt.SyncSnapshot) 
 		after, okAfter := nextIdx.Listed(hash)
 		if !okBefore || !okAfter || before.Tracker != after.Tracker || before.TrackersCount != after.TrackersCount {
 			continue
+		}
+		if fresh {
+			urls = slices.DeleteFunc(slices.Clone(urls), func(url string) bool {
+				return slices.Contains(update.Trackers[url], rawHash)
+			})
+			if len(urls) == 0 {
+				continue
+			}
 		}
 		if pending == nil {
 			pending = make(map[string][]string)

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
@@ -40,7 +41,7 @@ func TestATrackerEditMovesTheTrackerCountsOfTheEditedTorrentsOnly(t *testing.T) 
 			mapping.DomainToHashes["old.example.invalid"] = map[string]struct{}{hashA: {}, hashB: {}}
 			sm.setValidatedTrackerMapping(1, mapping)
 
-			sm.editTrackers(1, nil, tc.urls, []string{hashA})
+			sm.editTrackers(t.Context(), 1, nil, tc.urls, []string{hashA})
 
 			counts := make(map[string]int)
 			for domain, hashes := range mapping.DomainToHashes {
@@ -59,17 +60,67 @@ func TestRemovingATrackerPreservesFiltersForOtherDomainsWithoutMainData(t *testi
 	client := &Client{instanceID: 1}
 	torrent := &qbt.Torrent{Hash: hashA, Tracker: oldURL, TrackersCount: 2}
 	sm.setValidatedTrackerMapping(1, newValidatedTrackerMapping())
-	sm.editTrackers(1, client, TrackerURLs{Added: []string{oldURL, keepURL}}, []string{hashA})
+	sm.editTrackers(t.Context(), 1, client, TrackerURLs{Added: []string{oldURL, keepURL}}, []string{hashA})
 	_, pending := client.trackerExclusionSnapshot()
 	require.Empty(t, pending, "adding trackers must not retain the torrent for removal")
 
-	sm.editTrackers(1, client, TrackerURLs{Removed: []string{oldURL}}, []string{hashA})
+	sm.editTrackers(t.Context(), 1, client, TrackerURLs{Removed: []string{oldURL}}, []string{hashA})
 	rule := sm.torrentListRuleFor(client, FilterOptions{Trackers: []string{"keep.example.invalid"}}, nil, nil, false)
 	require.True(t, rule.match(torrent))
 
-	sm.editTrackers(1, client, TrackerURLs{Removed: []string{keepURL}}, []string{hashA})
+	sm.editTrackers(t.Context(), 1, client, TrackerURLs{Removed: []string{keepURL}}, []string{hashA})
 	noTracker := sm.torrentListRuleFor(client, FilterOptions{Trackers: []string{""}}, nil, nil, false)
 	require.True(t, noTracker.match(torrent), "the primary tracker and count still describe both removed URLs")
+}
+
+func TestRemovingATrackerKeepsAnUnsyncedURLOnItsHost(t *testing.T) {
+	t.Parallel()
+	rig := newFlagsRig(t)
+	t.Cleanup(rig.sm.StopSyncsAfterWrites)
+	rig.pass(t)
+	rig.sm.removeHashFromTrackerMapping(1, flagsHashDown, "down.example.invalid")
+	rig.set(func() {
+		rig.torrents[flagsHashDown].trackers = []qbt.TorrentTracker{{Url: "https://down.example.invalid/second"}}
+	})
+	require.NoError(t, rig.sm.RemoveTorrentTrackers(t.Context(), 1, flagsHashDown, "https://down.example.invalid/announce"))
+	require.Equal(t, []string{"down.example.invalid"}, rig.sm.trackerDomainsForFilter(1)[flagsHashDown])
+}
+
+func TestTrackerHealthCannotReinstateARemovedDomain(t *testing.T) {
+	t.Parallel()
+	rig := newFlagsRig(t)
+	rig.pass(t)
+	client, err := rig.sm.clientPool.GetClient(t.Context(), 1)
+	require.NoError(t, err)
+	started := time.Now()
+	main := resolveMainData(client.SyncOwner(), mainDataReadCached)
+	snapshot := client.SyncOwner().SnapshotUnchecked()
+	rig.sm.editTrackers(t.Context(), 1, client, TrackerURLs{Removed: []string{"https://second.example.invalid/announce"}}, []string{flagsHashHealthy})
+	rig.sm.applyTrackerHealthRefreshResult(client, snapshot.Torrents(), nil, main, snapshot.Time(), started, true)
+	require.Equal(t, []string{"ok.example.invalid"}, rig.sm.trackerDomainsForFilter(1)[flagsHashHealthy])
+}
+
+func TestSyncAlreadyInFlightCannotReinstateTheLastTracker(t *testing.T) {
+	t.Parallel()
+	rig := newFlagsRig(t)
+	rig.pass(t)
+	client, err := rig.sm.clientPool.GetClient(t.Context(), 1)
+	require.NoError(t, err)
+	serveInProcess(client.api, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rig.srv.Config.Handler.ServeHTTP(w, r)
+		if r.URL.Path == "/api/v2/sync/maindata" {
+			rig.set(func() { rig.torrents[flagsHashDown].trackers = nil })
+			rig.sm.editTrackers(r.Context(), 1, client, TrackerURLs{Removed: []string{"https://down.example.invalid/announce"}}, []string{flagsHashDown})
+		}
+	}))
+	require.NoError(t, client.SyncOwner().Sync(t.Context()))
+	main := resolveMainData(client.SyncOwner(), mainDataReadCached)
+	snapshot := client.SyncOwner().SnapshotUnchecked()
+	torrents := snapshot.Torrents()
+	rig.sm.applyTrackerHealthRefreshResult(client, torrents, nil, main, snapshot.Time(), time.Now(), true)
+	counts := rig.sm.calculateCountsFromTorrentsWithTrackers(t.Context(), client, torrents, main, false, false)
+	require.Equal(t, 1, counts.Trackers[""])
+	require.NotContains(t, counts.Trackers, "down.example.invalid")
 }
 
 func TestLastTrackerStaysRemovedWhenItsMembershipSyncsBeforeTheTorrent(t *testing.T) {
@@ -79,7 +130,7 @@ func TestLastTrackerStaysRemovedWhenItsMembershipSyncsBeforeTheTorrent(t *testin
 	client := &Client{instanceID: 1}
 	source := syncsnap.NewSource()
 	client.handleSyncUpdate(source.Update(t, qbt.Torrent{Hash: hashA, Tracker: oldURL, TrackersCount: 1}))
-	sm.editTrackers(1, client, TrackerURLs{Removed: []string{oldURL}}, []string{hashA})
+	sm.editTrackers(t.Context(), 1, client, TrackerURLs{Removed: []string{oldURL}}, []string{hashA})
 
 	counts := func(update qbt.SyncUpdate) map[string]int {
 		client.handleSyncUpdate(update)

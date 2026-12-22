@@ -268,6 +268,7 @@ func TestATrackerEditInQuiTakesTheTorrentOutOfItsOldTrackerBeforeQuiKnowsTheTrac
 func TestRemovingTheLastTrackerBeforeQuiKnowsTheTrackers(t *testing.T) {
 	t.Parallel()
 	r := newProxyRigWorker(t, false)
+	r.stub.PartialUpdates = true
 	a := r.perRelease(proxyHashA, "tv")
 	a.Trackers = unregisteredTracker
 	r.add(a)
@@ -282,7 +283,6 @@ func TestRemovingTheLastTrackerBeforeQuiKnowsTheTrackers(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, 1, filtered.Total)
-	require.NoError(t, r.client.SyncOwner().Sync(t.Context()))
 	r.add(a)
-	require.Equal(t, map[string]int{"tracker.example.invalid": 1}, r.trackerCounts(), "a sync sees the URL added back")
+	require.Equal(t, map[string]int{"tracker.example.invalid": 1}, r.trackerCounts(), "the URL was restored before the first sync, so the count and primary never changed")
 }

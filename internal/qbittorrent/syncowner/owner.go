@@ -69,6 +69,12 @@ func (o *Owner) LastSyncTime() time.Time {
 	return o.sync.LastSyncTime()
 }
 
+func (o *Owner) LastSyncStart() time.Time {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.lastStart
+}
+
 func (o *Owner) LastSuccessfulSyncTime() time.Time {
 	return o.sync.LastSuccessfulSyncTime()
 }

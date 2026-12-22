@@ -651,11 +651,14 @@ func (sm *SyncManager) refreshTrackerHealthCounts(ctx context.Context, instanceI
 	sm.loadUnregisteredSince(refreshCtx, instanceID)
 	snapshot := syncManager.Snapshot()
 	torrents := snapshotTorrents(snapshot)
-	synced := snapshot != nil
+	var syncedAt time.Time
+	if snapshot != nil {
+		syncedAt = snapshot.Time()
+	}
 	mainData := resolveMainData(syncManager, mainDataReadCached)
 
 	if !client.Supports(CapTrackerHealth) {
-		if sm.storeTrackerMapping(instanceID, sm.trackerMappingFromMainData(torrents, mainData)) {
+		if sm.storeTrackerMappingForRefresh(client, sm.trackerMappingFromMainData(torrents, mainData), syncedAt) {
 			sm.notifyTrackerHealthUpdated(instanceID)
 		}
 		log.Trace().
@@ -696,14 +699,15 @@ func (sm *SyncManager) refreshTrackerHealthCounts(ctx context.Context, instanceI
 		return
 	}
 
-	changed := sm.applyTrackerHealthRefreshResult(instanceID, torrents, details, mainData, synced, started, client.Supports(CapAnnounceFlags))
+	changed := sm.applyTrackerHealthRefreshResult(client, torrents, details, mainData, syncedAt, started, client.Supports(CapAnnounceFlags))
 	sm.storeUnregisteredSince(ctx, instanceID)
 	if changed {
 		sm.notifyTrackerHealthUpdated(instanceID)
 	}
 }
 
-func (sm *SyncManager) applyTrackerHealthRefreshResult(instanceID int, torrents []*qbt.Torrent, details TrackerLookup, mainData *qbt.MainData, synced bool, started time.Time, fetchedByHash bool) bool {
+func (sm *SyncManager) applyTrackerHealthRefreshResult(client *Client, torrents []*qbt.Torrent, details TrackerLookup, mainData *qbt.MainData, syncedAt, started time.Time, fetchedByHash bool) bool {
+	instanceID := client.instanceID
 	now := sm.healthNow()
 	byHash := make(map[string]TrackerHealth)
 	unregisteredBy := make(map[string]unregisteredRow)
@@ -720,7 +724,7 @@ func (sm *SyncManager) applyTrackerHealthRefreshResult(instanceID int, torrents 
 	mapping := sm.trackerMappingFromMainData(torrents, mainData)
 
 	sm.trackerHealthMu.Lock()
-	sm.advanceUnregisteredSince(instanceID, torrents, details, byHash, synced, started, now)
+	sm.advanceUnregisteredSince(instanceID, torrents, details, byHash, !syncedAt.IsZero(), started, now)
 	state := sm.sinceFor(instanceID)
 	snapshot := newTrackerHealthSnapshot(byHash, unregisteredBy, state.times, state.loaded)
 	previous := sm.trackerHealthCache[instanceID]
@@ -733,7 +737,7 @@ func (sm *SyncManager) applyTrackerHealthRefreshResult(instanceID int, torrents 
 		trackericons.QueueFetch(domain, "")
 	}
 	domainCount := len(mapping.DomainToHashes)
-	mappingChanged := sm.storeTrackerMapping(instanceID, mapping)
+	mappingChanged := sm.storeTrackerMappingForRefresh(client, mapping, syncedAt)
 
 	elapsed := time.Since(started)
 	level := trackerHealthRefreshLevel(elapsed)
@@ -923,6 +927,15 @@ func (sm *SyncManager) trackerMappingFromMainData(torrents []*qbt.Torrent, mainD
 		}
 	}
 	return mapping
+}
+
+func (sm *SyncManager) storeTrackerMappingForRefresh(client *Client, mapping *ValidatedTrackerMapping, syncedAt time.Time) bool {
+	client.mu.RLock()
+	defer client.mu.RUnlock()
+	if client.trackerRemovalAt.After(syncedAt) {
+		return false
+	}
+	return sm.storeTrackerMapping(client.instanceID, mapping)
 }
 
 func (sm *SyncManager) storeTrackerMapping(instanceID int, mapping *ValidatedTrackerMapping) bool {
