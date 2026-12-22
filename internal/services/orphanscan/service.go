@@ -864,7 +864,8 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	}
 
 	walkRoots := pruneNestedScanRoots(ctx, scanRoots, backend)
-	baseRoots := pruneNestedScanRoots(ctx, unreachedLinkBaseDirs(d, filterCoveredScanRoots(d, scope.LinkBaseDirs, settings.IgnorePaths), walkRoots), backend)
+	readable := slices.DeleteFunc(slices.Clone(scope.LinkBaseDirs), func(dir string) bool { return slices.Contains(result.unreadableLinkBaseDirs, dir) })
+	baseRoots := pruneNestedScanRoots(ctx, unreachedLinkBaseDirs(d, filterCoveredScanRoots(d, readable, settings.IgnorePaths), walkRoots), backend)
 
 	if len(scanRoots) == 0 && !anyOnDisk(ctx, baseRoots, backend) {
 		log.Warn().Msg("orphanscan: no scan roots found")
@@ -1055,7 +1056,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	if keys.incomplete && len(allOrphans) > 0 && models.FilesystemCapabilitiesOf(instance).Identity {
 		scanWarnings = append(scanWarnings, IdentityIncompleteMessage)
 	}
-	scanWarnings = append(scanWarnings, baseWalk.warnings...)
+	scanWarnings = append(scanWarnings, slices.Concat(result.unreadableLinkPeers, baseWalk.warnings)...)
 	scanWarning := strings.Join(scanWarnings, "\n\n")
 	if partial {
 		if err := s.store.UpdateRunPartial(ctx, runID, scanWarning); err != nil {
@@ -1438,6 +1439,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		s.failRun(ctx, runID, instanceID, fmt.Sprintf("invalid ignore paths: %v", err))
 		return
 	}
+	protected.linkBaseDirs = scope.LinkBaseDirs
 
 	var filesDeleted int
 	var bytesReclaimed int64
@@ -1527,8 +1529,8 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			failedDeletes++
 			continue
 		}
-		if coversLinkBaseDir(d, f.FilePath, scope.LinkBaseDirs) {
-			s.updateFileStatus(ctx, f.ID, "skipped", "path now holds a link base directory")
+		if underAnyDir(d, f.FilePath, fileMapResult.unreadableLinkBaseDirs) {
+			s.updateFileStatus(ctx, f.ID, "skipped", unreadableLinkPeerSkip)
 			continue
 		}
 
@@ -1552,6 +1554,8 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			s.updateFileStatus(ctx, f.ID, "skipped", "file no longer exists")
 		case deleteDispositionSkippedIgnored:
 			s.updateFileStatus(ctx, f.ID, "skipped", "path is protected by ignore paths")
+		case deleteDispositionSkippedHoldsLinkBaseDir:
+			s.updateFileStatus(ctx, f.ID, "skipped", "path now holds a link base directory")
 		case deleteDispositionDeleted:
 			s.updateFileStatus(ctx, f.ID, "deleted", "")
 			filesDeleted++
@@ -1588,6 +1592,10 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		}
 		if protected.ignored(dir.FilePath) {
 			s.updateFileStatus(ctx, dir.ID, "skipped", "path is protected by ignore paths")
+			continue
+		}
+		if underAnyDir(d, dir.FilePath, fileMapResult.unreadableLinkBaseDirs) {
+			s.updateFileStatus(ctx, dir.ID, "skipped", unreadableLinkPeerSkip)
 			continue
 		}
 		normDir := fsops.NormalizePath(d, dir.FilePath)
@@ -2131,6 +2139,9 @@ type buildFileMapResult struct {
 	torrentPaths      []string
 	peerRoots         []string
 	transferFolders   []string
+
+	unreadableLinkBaseDirs []string
+	unreadableLinkPeers    []string
 }
 
 func (r *buildFileMapResult) mergeProtection(d fsops.PathDialect, other *buildFileMapResult) int {
@@ -2384,11 +2395,17 @@ func (s *Service) buildFileMap(ctx context.Context, scanned *models.Instance, ba
 			if !scanRootsOverlap(d, walked, confirmedRoots) {
 				continue
 			}
+			otherRoots = confirmedRoots
 		}
 
 		otherResult, err := s.buildInstanceFileMap(ctx, inst.ID, scanned, 2*time.Minute, backend, scope.TorrentPaths)
-		if err != nil {
+		if err != nil && scanRootsOverlap(d, result.scanRoots, otherRoots) {
 			return nil, fmt.Errorf("overlapping %s unavailable (id=%d name=%q): %w", peer, inst.ID, inst.Name, err)
+		}
+		if err != nil {
+			result.skipLinkBaseDirsOf(d, scope.LinkBaseDirs, otherRoots,
+				fmt.Sprintf("Could not read the torrents of the other %s (id=%d name=%q), so this scan lists nothing from the link base directories it shares: %v", peer, inst.ID, inst.Name, err))
+			continue
 		}
 
 		added := result.mergeProtection(d, otherResult)

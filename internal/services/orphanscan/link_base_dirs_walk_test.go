@@ -159,3 +159,55 @@ func TestDedupeOrphans_KeepsTheScanPathRowOfAKey(t *testing.T) {
 		})
 	}
 }
+
+func TestLinkBaseDirs_AnUnreadablePeerOfOnlyALinkBaseDirectoryKeepsTheScanPathCleanup(t *testing.T) {
+	var normal, shared string
+	build := func(f *linkFixture) {
+		normal = filepath.Join(f.downloads, "old.mkv")
+		shared = filepath.Join(f.links, "TrackerB", "x.mkv")
+		writeFile(t, normal)
+		writeFile(t, shared)
+		require.NoError(t, os.MkdirAll(filepath.Join(f.links, "TrackerB", "Gone"), 0o750))
+	}
+	inLinks := func(root string) string { return filepath.Join(root, "links", "TrackerB", "Peer") }
+
+	t.Run("at the scan", func(t *testing.T) {
+		f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 100, peerSavePath: inLinks, peerFails: true}, build)
+
+		run := f.run(t)
+		require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
+		require.False(t, run.Partial)
+		require.Contains(t, run.ErrorMessage, errPeerFiles.Error())
+		require.NoFileExists(t, normal)
+		require.FileExists(t, shared)
+		require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted}}, f.rows(t))
+	})
+
+	t.Run("at the deletion", func(t *testing.T) {
+		f := newLinkFixture(t, linkOptions{peerSavePath: inLinks, abandonedDirs: true}, build)
+		require.Len(t, f.rows(t), 3)
+
+		f.peerFails = true
+		require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, f.runID))
+		f.svc.WaitForRuns()
+
+		require.NoFileExists(t, normal)
+		require.FileExists(t, shared)
+		require.Equal(t, []linkRow{
+			{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted},
+			{path: "links/TrackerB/Gone", only: true, status: models.OrphanScanFileStatusSkipped},
+			{path: "links/TrackerB/x.mkv", only: true, status: models.OrphanScanFileStatusSkipped},
+		}, f.rows(t))
+		require.DirExists(t, filepath.Join(f.links, "TrackerB", "Gone"))
+	})
+
+	t.Run("a peer of a scan path", func(t *testing.T) {
+		inDownloads := func(root string) string { return filepath.Join(root, "downloads", "peer") }
+		f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 100, peerSavePath: inDownloads, peerFails: true}, build)
+
+		run := f.run(t)
+		require.Equal(t, models.OrphanScanRunStatusFailed, run.Status)
+		require.Contains(t, run.ErrorMessage, errPeerFiles.Error())
+		require.FileExists(t, normal)
+	})
+}

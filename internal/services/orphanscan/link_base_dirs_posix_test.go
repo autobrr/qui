@@ -19,9 +19,11 @@ func TestLinkBaseDirs_AnUnreadableDirectoryIsAWarningNotAPartialScan(t *testing.
 	for _, tc := range []struct {
 		name       string
 		unreadable func(links string) string
+		mode       os.FileMode
 	}{
-		{"the link base directory", func(links string) string { return links }},
-		{"a folder below it", func(links string) string { return filepath.Join(links, "TrackerA") }},
+		{"the link base directory", func(links string) string { return links }, 0},
+		{"a folder below it", func(links string) string { return filepath.Join(links, "TrackerA") }, 0},
+		{"a folder whose files cannot be looked up", func(links string) string { return filepath.Join(links, "TrackerA") }, 0o400},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var normal, linked, locked string
@@ -32,9 +34,9 @@ func TestLinkBaseDirs_AnUnreadableDirectoryIsAWarningNotAPartialScan(t *testing.
 				writeFile(t, linked)
 				writeFile(t, filepath.Join(f.links, "TrackerA", "y.mkv"))
 				locked = tc.unreadable(f.links)
-				require.NoError(t, os.Chmod(locked, 0))
+				require.NoError(t, os.Chmod(locked, tc.mode))
 				t.Cleanup(func() { _ = os.Chmod(locked, 0o750) })
-				if _, err := os.ReadDir(locked); err == nil {
+				if _, err := os.Lstat(filepath.Join(f.links, "TrackerA", "y.mkv")); err == nil {
 					t.Skip("this user reads a folder without read permission")
 				}
 			})

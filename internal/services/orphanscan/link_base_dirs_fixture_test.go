@@ -64,7 +64,10 @@ func (b noIdentityBelowBackend) WalkDir(ctx context.Context, root string, opts f
 	return out, nil
 }
 
-var errLinkLost = errors.New("connection to the server was lost")
+var (
+	errLinkLost  = errors.New("connection to the server was lost")
+	errPeerFiles = errors.New("the file lists of the other instance are unavailable")
+)
 
 type linkOptions struct {
 	baseDirs            func(root string) string
@@ -87,10 +90,12 @@ type linkOptions struct {
 	noTorrents          bool
 	noDefaultSavePath   bool
 	failSQL             string
+	peerFails           bool
 }
 
 type linkFixture struct {
 	svc       *Service
+	peerFails bool
 	extra     []qbt.Torrent
 	progress  ScanProgress
 	instance  *models.Instance
@@ -164,6 +169,9 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 		return torrents, nil
 	}
 	stubSync(f.svc).getTorrentFilesBatch = func(_ context.Context, instanceID int, _ []string) (map[string]qbt.TorrentFiles, error) {
+		if instanceID == 2 && f.peerFails {
+			return nil, errPeerFiles
+		}
 		if instanceID == 2 {
 			return map[string]qbt.TorrentFiles{hPeer: {{Name: "peer.mkv", Size: 1}}}, nil
 		}
@@ -192,6 +200,7 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 		DeleteAbandonedDirs: opts.abandonedDirs,
 	})
 	require.NoError(t, err)
+	f.peerFails = opts.peerFails
 	if opts.magnetIn != nil {
 		f.extra = []qbt.Torrent{magnet(opts.magnetIn(root))}
 	}

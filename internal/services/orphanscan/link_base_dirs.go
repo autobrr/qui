@@ -69,8 +69,19 @@ func anyOnDisk(ctx context.Context, roots []string, backend fsops.Backend) bool 
 	})
 }
 
-func coversLinkBaseDir(d fsops.PathDialect, path string, linkBaseDirs []string) bool {
-	return slices.ContainsFunc(linkBaseDirs, func(dir string) bool { return isSameOrDescendantPath(d, dir, path) })
+const unreadableLinkPeerSkip = "the other instance that shares this link base directory could not be read"
+
+func underAnyDir(d fsops.PathDialect, path string, dirs []string) bool {
+	return slices.ContainsFunc(dirs, func(dir string) bool { return isSameOrDescendantPath(d, path, dir) })
+}
+
+func (r *buildFileMapResult) skipLinkBaseDirsOf(d fsops.PathDialect, linkBaseDirs, peerRoots []string, warning string) {
+	for _, dir := range linkBaseDirs {
+		if scanRootsOverlap(d, []string{dir}, peerRoots) && !slices.Contains(r.unreadableLinkBaseDirs, dir) {
+			r.unreadableLinkBaseDirs = append(r.unreadableLinkBaseDirs, dir)
+		}
+	}
+	r.unreadableLinkPeers = append(r.unreadableLinkPeers, warning)
 }
 
 func (p *protectedPaths) skippingRootsBelow(root string, walkRoots []string) *protectedPaths {

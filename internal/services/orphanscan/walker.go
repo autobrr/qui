@@ -525,6 +525,9 @@ func (w *scanWalker) visitFile(entry fsops.WalkEntry) (keepWalking bool) {
 		return true
 	}
 	if entry.StatErr != nil {
+		if !errors.Is(entry.StatErr, fs.ErrNotExist) {
+			w.keys.gaps++
+		}
 		return true
 	}
 	ref := -1
