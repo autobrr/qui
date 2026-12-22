@@ -111,6 +111,10 @@ Ignore paths, the grace period, and the protection of files that other instances
 
 A link base directory is not a scan path. A scan still runs when no scan path is left, for example after you remove the last torrent, as long as a link base directory exists on disk. A missing one is skipped without a word. If qui cannot read a link base directory completely, including the file identity of every file in it, it lists nothing from that directory and says so in the run details. Neither case fails the scan or makes it a [partial scan](#partial-scans), and qui still cleans up your other scan paths.
 
+Another active instance whose torrents live below a link base directory protects them there, as described in [How it works](#how-it-works). If that instance shares only a link base directory with the scan, and qui cannot read its torrent files, qui lists nothing from that link base directory and says so in the run details. The scan does not fail, and your other scan paths are cleaned up as before. If that instance also shares a scan path, the scan fails as it always did. A deletion that finds that instance unreadable skips the rows in the link base directory it shares, and deletes the rest.
+
+On a [remote instance](./ssh-access.md) that qui reaches over SFTP only, qui cannot read file identity. It lists the files in a link base directory without that check, as it lists the files of your scan paths. Such a scan can be previewed and exported, but not deleted.
+
 ## Abandoned directories
 
 Moves and deletions leave empty directories behind. qui removes the leftover folders of the deletes and moves it makes or proxies itself (see [Deleting and moving torrents](./torrent-management.md#deleting-and-moving-torrents)). Deletes made in the qBittorrent WebUI, by qBittorrent's share limits, or by a client that bypasses the proxy still leave them. Orphan scan reports files, so an empty directory is never flagged, and the tree fills up with them over time.
