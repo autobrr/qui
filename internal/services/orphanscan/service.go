@@ -910,7 +910,9 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	anyRootScanned := false
 	keys := newFileKeys()
 	pendingRoots := slices.Concat(result.metadataRoots, result.linkPeers.pendingRoots)
-	baseRoots, pendingWarnings := withoutPendingLinkBaseDirs(d, baseRoots, pendingRoots)
+	baseRoots, linkWarnings := withoutHeldLinkBaseDirs(d, baseRoots, pendingRoots, "A torrent whose files qBittorrent cannot list yet")
+	baseRoots, transferWarnings := withoutHeldLinkBaseDirs(d, baseRoots, slices.Concat(result.transferFolders, result.linkPeers.transferFolders), "The folder of a running Transfer")
+	linkWarnings = append(linkWarnings, transferWarnings...)
 	progress.startWalk(result.torrentCount, len(walkRoots)+len(baseRoots), keys)
 
 	for _, root := range walkRoots {
@@ -989,7 +991,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	}
 
 	if scope.AbandonedDirs && filesFound <= maxFiles {
-		abandoned := abandonedDirCandidates(ctx, sortDeepestFirst(orphanOnlyDirs), allOrphans, slices.Concat(scanRoots, scope.LinkBaseDirs), result.categoryPaths, protected, gracePeriod, backend)
+		abandoned := abandonedDirCandidates(ctx, sortDeepestFirst(orphanOnlyDirs), allOrphans, scanRoots, result.categoryPaths, protected, gracePeriod, backend)
 		if len(abandoned) > 0 && models.FilesystemCapabilitiesOf(instance).Identity {
 			reached, err := collectInUseIDs(ctx, backend, instance, reachedDirs(d, result, keys.fileDirs), true)
 			switch {
@@ -1002,7 +1004,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 				if countScanPathRows(abandoned) > 0 {
 					scanWarnings = append(scanWarnings, warning)
 				} else {
-					pendingWarnings = append(pendingWarnings, warning)
+					linkWarnings = append(linkWarnings, warning)
 				}
 				abandoned = nil
 			default:
@@ -1011,6 +1013,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 				abandoned = dropDirsTorrentsReach(ctx, abandoned, reached, backend)
 			}
 		}
+		abandoned = dropFoldersThatHold(d, abandoned, scope.LinkBaseDirs)
 		log.Info().Int("abandonedDirs", len(abandoned)).Msg("orphanscan: collected abandoned directories")
 		allOrphans = dedupeOrphans(d, append(allOrphans, abandoned...))
 	}
@@ -1030,7 +1033,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	}
 
 	if cause, _ := result.unlistedFiles(); cause != "" && countScanPathRows(allOrphans) < len(allOrphans) {
-		pendingWarnings = append(pendingWarnings, fmt.Sprintf("While this instance or one that shares its folders has %s, a deletion keeps the rows from link base directories.", cause))
+		linkWarnings = append(linkWarnings, fmt.Sprintf("While this instance or one that shares its folders has %s, a deletion keeps the rows from link base directories.", cause))
 	}
 
 	var bytesFound int64
@@ -1072,7 +1075,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	if keys.incomplete && len(allOrphans) > 0 && models.FilesystemCapabilitiesOf(instance).Identity {
 		scanWarnings = append(scanWarnings, IdentityIncompleteMessage)
 	}
-	scanWarnings = append(scanWarnings, slices.Concat(result.unreadableLinkPeers, pendingWarnings, baseWalk.warnings)...)
+	scanWarnings = append(scanWarnings, slices.Concat(result.unreadableLinkPeers, linkWarnings, baseWalk.warnings)...)
 	scanWarning := strings.Join(scanWarnings, "\n\n")
 	if partial {
 		if err := s.store.UpdateRunPartial(ctx, runID, scanWarning); err != nil {
@@ -1456,7 +1459,6 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 	}
 	protected.linkBaseDirs = baseDirs
 	guard := s.newLinkRowGuard(ctx, instance, deleteBackend, fileMapResult, files)
-	fileEntries, dirEntries = s.skipHeldLinkRows(ctx, guard, fileEntries), s.skipHeldLinkRows(ctx, guard, dirEntries)
 	linkBaseDirKeys, err := linkBaseDirAncestorKeys(ctx, deleteBackend, instance, baseDirs)
 	protected.linkBaseDirErr = err
 	protected.linkBaseDirIDs = func(info *fsops.LstatInfo) bool {
@@ -1489,6 +1491,11 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		}
 	}
 
+	fileEntries, dirEntries = s.skipHeldLinkRows(ctx, guard, fileEntries), s.skipHeldLinkRows(ctx, guard, dirEntries)
+	if len(files) > 0 && len(fileEntries)+len(dirEntries) == 0 && checkSSH() {
+		s.failRun(ctx, runID, instanceID, FilesystemModeChangedMessage)
+		return
+	}
 	if len(fileEntries) > 0 || len(dirEntries) > 0 {
 		var files []string
 		if len(fileEntries) > 0 {

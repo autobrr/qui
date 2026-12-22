@@ -60,28 +60,34 @@ func walkEnters(ctx context.Context, d fsops.PathDialect, dir, ancestor string, 
 	return isCoveredByWalk(dir, chain, cache)
 }
 
-func linkBaseDirAncestorKeys(ctx context.Context, backend fsops.Backend, instance *models.Instance, dirs []string) (keys map[fsops.FileKey]struct{}, failed error) {
+func linkBaseDirAncestorKeys(ctx context.Context, backend fsops.Backend, instance *models.Instance, dirs []string) (map[fsops.FileKey]struct{}, error) {
 	d := backend.Paths()
-	keys = make(map[fsops.FileKey]struct{})
+	keys := make(map[fsops.FileKey]struct{})
+	var lookupErr error
 	for _, dir := range dirs {
+		var failed error
+		throughLink := false
 		for p := d.Clean(dir); ; p = d.Dir(p) {
 			info, err := backend.Stat(ctx, p)
-			if err == nil {
-				var key fsops.FileKey
-				key, err = fileKey(info, instance)
-				if err == nil {
-					keys[key] = struct{}{}
+			if err != nil {
+				if !pathGone(err) && !errors.Is(err, fs.ErrPermission) {
+					failed = err
 				}
+			} else if key, err := fileKey(info, instance); err == nil {
+				keys[key] = struct{}{}
 			}
-			if err != nil && !pathGone(err) && !errors.Is(err, fs.ErrPermission) {
-				failed = err
+			if entry, err := backend.Lstat(ctx, p); err == nil && entry.IsSymlink {
+				throughLink = true
 			}
 			if d.Dir(p) == p {
 				break
 			}
 		}
+		if throughLink && failed != nil {
+			lookupErr = failed
+		}
 	}
-	return keys, failed
+	return keys, lookupErr
 }
 
 func ancestorMatching(d fsops.PathDialect, path, root string) (string, bool) {
@@ -107,15 +113,21 @@ func underAnyDir(d fsops.PathDialect, path string, dirs []string) bool {
 	return slices.ContainsFunc(dirs, func(dir string) bool { return isSameOrDescendantPath(d, path, dir) })
 }
 
-func withoutPendingLinkBaseDirs(d fsops.PathDialect, baseRoots, metadataRoots []string) (walk, warnings []string) {
+func withoutHeldLinkBaseDirs(d fsops.PathDialect, baseRoots, held []string, holder string) (walk, warnings []string) {
 	for _, root := range baseRoots {
-		if underAnyDir(d, root, metadataRoots) {
-			warnings = append(warnings, fmt.Sprintf("A torrent whose files qBittorrent cannot list yet holds link base directory %s, so this scan lists nothing from it.", root))
+		if underAnyDir(d, root, held) {
+			warnings = append(warnings, fmt.Sprintf("%s holds link base directory %s, so this scan lists nothing from it.", holder, root))
 			continue
 		}
 		walk = append(walk, root)
 	}
 	return walk, warnings
+}
+
+func dropFoldersThatHold(d fsops.PathDialect, folders []OrphanFile, linkBaseDirs []string) []OrphanFile {
+	return slices.DeleteFunc(folders, func(folder OrphanFile) bool {
+		return slices.ContainsFunc(linkBaseDirs, func(dir string) bool { return isSameOrDescendantPath(d, dir, folder.Path) })
+	})
 }
 
 func (p *protectedPaths) ignoring(paths []string) *protectedPaths {

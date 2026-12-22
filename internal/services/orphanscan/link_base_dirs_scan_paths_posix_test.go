@@ -195,25 +195,73 @@ func (b failingStat) Stat(ctx context.Context, path string) (*fsops.LstatInfo, e
 	return b.Backend.Stat(ctx, path)
 }
 
-func TestLinkBaseDirs_ALinkBaseDirectoryItCannotLookUpKeepsTheFolders(t *testing.T) {
-	for _, err := range []error{errLstat, os.ErrPermission, os.ErrNotExist} {
+func TestLinkBaseDirs_AFailedLookupOfALinkBaseDirectoryBehindALinkKeepsTheFolders(t *testing.T) {
+	for _, tc := range []struct {
+		err          error
+		linked, kept bool
+	}{{errLstat, true, true}, {errLstat, false, false}, {os.ErrPermission, true, false}, {os.ErrNotExist, true, false}} {
 		a := newAliasFixture(t, linkOptions{abandonedDirs: true}, func(a *aliasFixture) {
 			writeFile(t, filepath.Join(a.downloads, "Movie", "BDMV", "index.bdmv"))
 			require.NoError(t, os.Mkdir(filepath.Join(a.downloads, "Gone"), 0o750))
+			if tc.linked {
+				require.NoError(t, os.Symlink(a.links, filepath.Join(a.root, "into")))
+			}
 		})
 		base := filepath.Join(a.root, "into", "base")
 		a.instance.HardlinkBaseDir = base
-		a.svc.backendPool = fsops.NewPool(linkInstanceGetter{a.instance}, failingStat{local.NewBackend(), []string{base, filepath.Dir(base)}, err})
+		a.svc.backendPool = fsops.NewPool(linkInstanceGetter{a.instance}, failingStat{local.NewBackend(), []string{base, filepath.Dir(base)}, tc.err})
 
 		reasons := a.confirm(t)
 		require.Equal(t, "deleted: ", reasons["downloads/old.mkv"])
 		for _, folder := range []string{"downloads/Movie", "downloads/Gone"} {
-			if err == errLstat {
-				require.Contains(t, reasons[folder], errLstat.Error())
+			if tc.kept {
+				require.Contains(t, reasons[folder], tc.err.Error())
 				continue
 			}
 			require.Equal(t, "deleted: ", reasons[folder])
 		}
+	}
+}
+
+func TestLinkBaseDirs_AnEmptyLinkBaseDirectoryLeavesAPartialScanPartial(t *testing.T) {
+	opts := linkOptions{
+		scheduled: true, autoCleanupMaxFiles: 100, abandonedDirs: true,
+		baseDirs: func(root string) string { return filepath.Join(root, "downloads", "outer", "base") },
+	}
+	a := newAliasFixture(t, opts, func(a *aliasFixture) {
+		require.NoError(t, os.MkdirAll(filepath.Join(a.downloads, "outer", "base"), 0o750))
+		deny(t, ownTorrentThroughAPrivateFolder(t, a))
+	})
+
+	require.True(t, a.run(t).Partial)
+	require.FileExists(t, filepath.Join(a.downloads, "old.mkv"))
+}
+
+func TestLinkBaseDirs_AFolderThatHoldsAnEmptyLinkBaseDirectoryIsNotAnAbandonedFolder(t *testing.T) {
+	opts := linkOptions{abandonedDirs: true, baseDirs: func(root string) string { return filepath.Join(root, "downloads", "outer", "base") }}
+	a := newAliasFixture(t, opts, func(a *aliasFixture) {
+		require.NoError(t, os.MkdirAll(filepath.Join(a.downloads, "outer", "base"), 0o750))
+		require.NoError(t, os.MkdirAll(filepath.Join(a.downloads, "Gone"), 0o750))
+	})
+
+	require.Equal(t, []linkRow{
+		{path: "downloads/Gone", status: models.OrphanScanFileStatusPending},
+		{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending},
+	}, a.rows(t))
+}
+
+func TestLinkBaseDirs_TheScanSaysThatATransferHoldsALinkBaseDirectory(t *testing.T) {
+	for _, id := range []int{1, 2} {
+		opts := linkOptions{beforeScan: func(f *linkFixture) { f.svc.SetTransfers(runningTransfer{id, f.links}) }}
+		a := newAliasFixture(t, opts, func(a *aliasFixture) {
+			writeFile(t, a.link("Peer", "peer.mkv"))
+			writeFile(t, a.link("x.mkv"))
+			a.add(2, hPeer, a.link("Peer"), qbt.TorrentStatePausedUp, "peer.mkv")
+		})
+
+		require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending}}, a.rows(t))
+		require.Contains(t, a.run(t).ErrorMessage, "The folder of a running Transfer holds link base directory "+a.links)
+		require.False(t, a.run(t).Partial)
 	}
 }
 

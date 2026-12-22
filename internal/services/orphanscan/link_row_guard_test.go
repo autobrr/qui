@@ -4,10 +4,12 @@
 package orphanscan
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
@@ -84,4 +86,29 @@ func TestLinkBaseDirs_ConfirmKeepsTheLinkRowsWhileAnInstanceTheScanReadIsCheckin
 
 	require.FileExists(t, linked)
 	require.Equal(t, []linkRow{{path: "links/x.mkv", only: true, status: models.OrphanScanFileStatusSkipped}}, f.rows(t))
+}
+
+func TestLinkRowGuard_AnSSHChangeFailsADeletionWhoseRowsAllStay(t *testing.T) {
+	f := newModeFixture(t, "orphanscan-link-rows-ssh-change", models.FilesystemModeRemote, nil)
+	f.setTier(models.SSHTierExec)
+	links := t.TempDir()
+	writeFile(t, filepath.Join(links, "x.mkv"))
+	require.NoError(t, os.Remove(f.orphan))
+	f.instance.inst.HardlinkBaseDir = links
+	list := stubSync(f.svc).getAllTorrents
+	stubSync(f.svc).getAllTorrents = func(ctx context.Context, id int) ([]qbt.Torrent, error) {
+		torrents, err := list(ctx, id)
+		return append(torrents, magnet(filepath.Join(t.TempDir(), "elsewhere"))), err
+	}
+	run := f.scan(t, "manual")
+	require.Equal(t, models.OrphanScanRunStatusPreviewReady, run.Status, run.ErrorMessage)
+	require.Equal(t, 1, run.LinkBaseDirFiles)
+
+	replacePinOnFileMap(t, f)
+	f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
+
+	failed := f.run(t, run.ID)
+	require.Equal(t, models.OrphanScanRunStatusFailed, failed.Status)
+	require.Equal(t, FilesystemModeChangedMessage, failed.ErrorMessage)
+	require.FileExists(t, filepath.Join(links, "x.mkv"))
 }
