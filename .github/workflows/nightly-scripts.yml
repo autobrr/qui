@@ -5,7 +5,7 @@ on:
     paths:
       - .github/scripts/nightly.py
       - .github/scripts/test_nightly.py
-      - .github/scripts/triage/run.mjs
+      - scripts/triage/run.mjs
       - .github/scripts/check_pr_body.py
       - .github/release-notes/nightly-brief.md
       - .github/workflows/release.yml

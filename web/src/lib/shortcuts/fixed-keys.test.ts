@@ -68,7 +68,7 @@ describe("findFixedKey", () => {
       ],
     },
     {
-      listener: "SelectAllHotkey",
+      listener: "useSelectAllHotkey",
       fixed: [
         { press: mustRead({ key: "a", code: "KeyA", ctrlKey: true }, "other"), id: "select-all", name: "Ctrl/Cmd+A", action: "Selects all" },
         { press: mustRead({ key: "a", code: "KeyA", metaKey: true }, "mac"), id: "select-all", name: "Ctrl/Cmd+A", action: "Selects all" },

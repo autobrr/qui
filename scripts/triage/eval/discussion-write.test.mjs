@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const scripts = {
-  real: join(here, "../../discussion-write.sh"),
+  real: join(here, "../../../.github/scripts/discussion-write.sh"),
   "stand-in": join(here, "discussion-write.sh"),
 };
 
