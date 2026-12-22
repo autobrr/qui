@@ -1207,8 +1207,11 @@ func dedupeOrphans(d fsops.PathDialect, allOrphans []OrphanFile) []OrphanFile {
 	for _, o := range allOrphans {
 		key := fsops.NormalizePath(d, o.Path)
 		existing, ok := byPath[key]
-		if !ok {
+		if !ok || existing.LinkBaseDirOnly && !o.LinkBaseDirOnly {
 			byPath[key] = o
+			continue
+		}
+		if o.LinkBaseDirOnly != existing.LinkBaseDirOnly {
 			continue
 		}
 		if o.Size > existing.Size {

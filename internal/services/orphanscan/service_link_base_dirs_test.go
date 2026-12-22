@@ -445,3 +445,33 @@ func TestLinkBaseDirs_DeletionKeepsAFolderThatBecameALinkBaseDirectory(t *testin
 	require.DirExists(t, later)
 	require.Equal(t, []linkRow{{path: "downloads/later", status: models.OrphanScanFileStatusSkipped}}, f.rows(t))
 }
+
+func TestLinkBaseDirs_ACaseVariantSiblingNeverReplacesAScanPathRow(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		abandonedDirs bool
+		linked        string
+		scanned       string
+		gone          string
+	}{
+		{"a file", false, "Downloads/x.mkv", "downloads/x.mkv", "downloads/x.mkv"},
+		{"an abandoned folder", true, "Downloads/sub/x.mkv", "downloads/sub/old.mkv", "downloads/sub"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, abandonedDirs: tc.abandonedDirs, baseDirs: func(root string) string { return root }}
+			f := newLinkFixture(t, opts, func(f *linkFixture) {
+				writeFile(t, filepath.Join(f.root, filepath.FromSlash(tc.linked)))
+				writeFile(t, filepath.Join(f.root, filepath.FromSlash(tc.scanned)))
+			})
+			if _, err := os.Stat(filepath.Join(f.root, "DOWNLOADS")); err == nil {
+				t.Skip("this filesystem folds the case of names, so the sibling is the scan path itself")
+			}
+
+			run := f.run(t)
+			require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
+			require.FileExists(t, filepath.Join(f.root, filepath.FromSlash(tc.linked)))
+			require.NoFileExists(t, filepath.Join(f.root, filepath.FromSlash(tc.scanned)))
+			require.NoDirExists(t, filepath.Join(f.root, filepath.FromSlash(tc.gone)))
+		})
+	}
+}
