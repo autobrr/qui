@@ -75,11 +75,11 @@ func (s *seasonPackCooldowns) wait(ctx context.Context, pack seasonPackIdentity)
 	if cooldown, found := s.get(ctx, models.SeasonPackCooldownTorrent, pack.hash.String()); found &&
 		(cooldown.HeldForGood || now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait))) {
 		hold, waits = seasonPackHold{scope: cooldown.Scope, forGood: cooldown.HeldForGood, until: cooldown.FailedAt.Add(seasonPackCooldownWait)}, true
-	} else if cooldown, found := s.get(ctx, models.SeasonPackCooldownRelease, pack.release); found &&
-		now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait)) && s.candidates.heldUsableEpisodes(ctx, pack.name, pack.eligible) <= cooldown.UsableEpisodes {
-		hold, waits = seasonPackHold{scope: cooldown.Scope, until: cooldown.FailedAt.Add(seasonPackCooldownWait)}, true
 	} else if free, until, held := s.skipRecheckHolds(ctx, pack, now); held && len(free) == 0 {
 		hold, waits = seasonPackHold{scope: models.SeasonPackCooldownSkipRecheck, until: until}, true
+	} else if cooldown, found := s.get(ctx, models.SeasonPackCooldownRelease, pack.release); found &&
+		now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait)) && s.candidates.heldUsableEpisodes(ctx, pack.name, free) <= cooldown.UsableEpisodes {
+		hold, waits = seasonPackHold{scope: cooldown.Scope, until: cooldown.FailedAt.Add(seasonPackCooldownWait)}, true
 	} else if held {
 		hold.addTo = free
 	}

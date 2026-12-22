@@ -6,6 +6,7 @@ package crossseed
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -110,6 +111,68 @@ func TestASkipRecheckHoldEndsWhenTheRefusingInstanceHoldsMoreEpisodes(t *testing
 	r.hold("Harbor.Lights.S02E04.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E05.1080p.WEB.DDP5.1.H264-LUMA")
 	r.sourceSearch(t, triggerSeededSearch, cooldownPack, pack)
 	require.Equal(t, 2, r.tries(), "new episodes on the refusing instance end its hold")
+}
+
+func TestRSS_ASecondInstanceWithTooFewEpisodesWaitsWhileSkipRecheckHoldsTheFirst(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name         string
+		change       func(r *cooldownRig, second *models.Instance)
+		wantTargeted []int
+	}{
+		{name: "the pack waits while nothing changes"},
+		{name: "a new episode on the second instance ends the wait while the first still holds more", change: func(r *cooldownRig, second *models.Instance) {
+			r.holdOn(second, "Harbor.Lights.S02E07.1080p.WEB.DDP5.1.H264-LUMA")
+		}, wantTargeted: []int{2}},
+		{name: "a new episode on the first instance brings it back into the add", change: func(r *cooldownRig, _ *models.Instance) {
+			r.hold("Harbor.Lights.S02E06.1080p.WEB.DDP5.1.H264-LUMA")
+		}, wantTargeted: []int{1, 2}},
+		{name: "turning Skip recheck off brings the first instance back into the add", change: func(r *cooldownRig, _ *models.Instance) {
+			r.settings.SkipRecheck = false
+		}, wantTargeted: []int{1, 2}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			r := newCooldownRig(t)
+			r.settings.SkipRecheck = true
+			r.hold("Harbor.Lights.S02E04.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E05.1080p.WEB.DDP5.1.H264-LUMA")
+			second := r.addInstance(2)
+			r.holdOn(second, "Amber.Quay.S01E01.1080p.WEB.H264-GRP9")
+			r.settings.TargetInstanceIDs = []int{r.instance.ID, second.ID}
+			r.add.script = func(_ context.Context, req seasonPackRequest) (*seasonPackApplyResult, error) {
+				if slices.Contains(req.instanceIDs, r.instance.ID) {
+					return &seasonPackApplyResult{outcome: packoutcome.NeedsRecheck, instanceID: r.instance.ID}, nil
+				}
+				return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes, instanceID: second.ID}, nil
+			}
+			pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+
+			r.rss(t, cooldownPack, pack, "")
+			r.rss(t, cooldownPack, pack, "")
+			want := [][]int{{r.instance.ID, second.ID}, {second.ID}}
+			require.Equal(t, want, r.targeted(), "the first RSS run is refused, and the second leaves the held instance out")
+
+			if tt.change != nil {
+				tt.change(r, second)
+			}
+			out := r.rss(t, cooldownPack, pack, "")
+			if tt.wantTargeted == nil {
+				require.Equal(t, want, r.targeted(), "the third RSS run does not ask the season pack add again")
+				requireWaitedOut(t, out, cooldownPack)
+				return
+			}
+			require.Equal(t, append(want, tt.wantTargeted), r.targeted())
+		})
+	}
+}
+
+func (r *cooldownRig) targeted() [][]int {
+	var targeted [][]int
+	for _, req := range r.add.Requests() {
+		targeted = append(targeted, req.instanceIDs)
+	}
+	return targeted
 }
 
 func (r *cooldownRig) addInstance(id int) *models.Instance {
