@@ -62,6 +62,7 @@ type folderView interface {
 	ownRows(ctx context.Context, instanceID int, hashes []string) (map[string]*qbt.Torrent, error)
 	InstanceFolders(ctx context.Context, d fsops.PathDialect, instanceID int) (InstanceFolders, error)
 	hintRefresh(instanceID int)
+	requestUpdate(instanceID int)
 	lastSync(ctx context.Context, instanceID int) (time.Time, error)
 }
 
@@ -392,7 +393,7 @@ func (c *FolderCleanup) checkInstance(ctx context.Context, instanceID int, items
 		expired, waiting, asked = c.splitRemote(items, now)
 		if len(expired) == 0 {
 			if asked {
-				c.view.hintRefresh(instanceID)
+				c.view.requestUpdate(instanceID)
 			}
 			return items
 		}
@@ -401,7 +402,7 @@ func (c *FolderCleanup) checkInstance(ctx context.Context, instanceID int, items
 
 	ready, retry, askedNow := c.sortItems(ctx, backend, instanceID, items, now, lead)
 	if asked || askedNow {
-		c.view.hintRefresh(instanceID)
+		c.view.requestUpdate(instanceID)
 	}
 	retry = append(retry, waiting...)
 	if len(ready) == 0 {

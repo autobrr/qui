@@ -179,6 +179,50 @@ func TestQuietStreamKeepsTheListAndSpeedsCurrent(t *testing.T) {
 	})
 }
 
+func TestOnlyARequestedUpdateReadsPastAQuietStream(t *testing.T) {
+	api := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
+	client := &Client{api: api, instanceID: 1, appInfoCache: &AppInfo{}}
+	client.updateHealthStatus(true)
+	opts := qbt.DefaultSyncOptions()
+	opts.OnSyncUpdate = client.handleSyncUpdate
+	client.syncManager = syncowner.New(api, opts)
+	sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
+
+	synctest.Test(t, func(t *testing.T) {
+		defer client.syncManager.Close()
+		client.appInfoFetchedAt = time.Now()
+		serveInProcess(api, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/api/v2/sync/maindata" {
+				http.NotFound(w, r)
+				return
+			}
+			_, _ = io.WriteString(w, `{"rid":1,"full_update":true}`)
+		}))
+		disconnect := qbtstub.ServeQuietStream(api.GetHTTPClient(), `{"rid":1,"full_update":true}`)
+		defer disconnect()
+		require.NoError(t, client.StartSyncManager(t.Context()))
+		time.Sleep(time.Minute)
+		streamed := client.GetLastSyncUpdate()
+
+		sm.HintMainDataRefresh(1, "test")
+		time.Sleep(time.Second)
+		synctest.Wait()
+		require.Equal(t, streamed, client.GetLastSyncUpdate(), "a hint leaves the stream alone")
+		require.True(t, client.syncManager.Streaming())
+
+		asked := time.Now()
+		sm.requestUpdate(1)
+		sm.HintMainDataRefresh(1, "test")
+		time.Sleep(time.Second)
+		synctest.Wait()
+		require.True(t, client.GetLastSyncUpdate().After(asked), "a later hint must not cancel the request")
+
+		time.Sleep(5 * time.Second)
+		synctest.Wait()
+		require.True(t, client.syncManager.Streaming(), "the stream comes back after the read")
+	})
+}
+
 func TestTrackerMappingFromMainData(t *testing.T) {
 	t.Parallel()
 
