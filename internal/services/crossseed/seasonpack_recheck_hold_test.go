@@ -150,26 +150,27 @@ func TestRSS_ASecondInstanceWithTooFewEpisodesWaitsWhileSkipRecheckHoldsTheFirst
 
 			r.rss(t, cooldownPack, pack, "")
 			r.rss(t, cooldownPack, pack, "")
-			want := [][]int{{r.instance.ID, second.ID}, {second.ID}}
-			require.Equal(t, want, r.targeted(), "the first RSS run is refused, and the second leaves the held instance out")
+			require.Equal(t, [][]int{{r.instance.ID, second.ID}, {second.ID}}, r.targeted(), "the first RSS run is refused, and the second leaves the held instance out")
 
 			if tt.change != nil {
 				tt.change(r, second)
 			}
 			out := r.rss(t, cooldownPack, pack, "")
 			if tt.wantTargeted == nil {
-				require.Equal(t, want, r.targeted(), "the third RSS run does not ask the season pack add again")
+				require.Len(t, r.targeted(), 2, "the third RSS run does not ask the season pack add again")
 				requireWaitedOut(t, out, cooldownPack)
 				return
 			}
-			require.Equal(t, append(want, tt.wantTargeted), r.targeted())
+			require.Len(t, r.targeted(), 3, "the third RSS run asks the season pack add again")
+			require.Equal(t, tt.wantTargeted, r.targeted()[2])
 		})
 	}
 }
 
 func (r *cooldownRig) targeted() [][]int {
-	var targeted [][]int
-	for _, req := range r.add.Requests() {
+	requests := r.add.Requests()
+	targeted := make([][]int, 0, len(requests))
+	for _, req := range requests {
 		targeted = append(targeted, req.instanceIDs)
 	}
 	return targeted
