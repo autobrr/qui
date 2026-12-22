@@ -91,6 +91,9 @@ type linkOptions struct {
 	noDefaultSavePath   bool
 	failSQL             string
 	peerFails           bool
+	peerTorrentsFail    bool
+	peerTorrentsFailOne bool
+	peerLastRunPaths    func(root string) []string
 }
 
 type linkFixture struct {
@@ -155,7 +158,15 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 		return stubHealthChecker{healthy: true, lastSync: time.Now().Add(-time.Minute)}, nil
 	}
 	stubSync(f.svc).listInstances = func(context.Context) ([]*models.Instance, error) { return instances, nil }
+	peerFailures := 0
+	if opts.peerTorrentsFailOne {
+		peerFailures = 1
+	}
 	stubSync(f.svc).getAllTorrents = func(_ context.Context, instanceID int) ([]qbt.Torrent, error) {
+		if instanceID == 2 && (opts.peerTorrentsFail || peerFailures > 0) {
+			peerFailures--
+			return nil, errPeerFiles
+		}
 		if instanceID == 2 {
 			return []qbt.Torrent{{Hash: hPeer, SavePath: opts.peerSavePath(root), State: qbt.TorrentStatePausedUp}}, nil
 		}
@@ -175,7 +186,7 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 		if instanceID == 2 {
 			return map[string]qbt.TorrentFiles{hPeer: {{Name: "peer.mkv", Size: 1}}}, nil
 		}
-		return map[string]qbt.TorrentFiles{hOwned: {{Name: "owned.mkv", Size: 1}}, hPending: {{Name: "gone.mkv", Size: 1}}}, nil
+		return map[string]qbt.TorrentFiles{hOwned: {{Name: "owned.mkv", Size: 1}}, hPending: {{Name: "gone.mkv", Size: 1}}, hPlain: {{Name: "kept.mkv", Size: 1}}}, nil
 	}
 	stubSync(f.svc).folders(qbittorrent.InstanceFolders{DefaultSavePath: f.downloads})
 
@@ -201,6 +212,9 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 	})
 	require.NoError(t, err)
 	f.peerFails = opts.peerFails
+	if opts.peerLastRunPaths != nil {
+		f.svc.lastRuns = peerLastRun{paths: opts.peerLastRunPaths(root)}
+	}
 	if opts.magnetIn != nil {
 		f.extra = []qbt.Torrent{magnet(opts.magnetIn(root))}
 	}
@@ -265,4 +279,13 @@ func writeSized(t *testing.T, path string, size int) {
 
 func magnet(savePath string) qbt.Torrent {
 	return qbt.Torrent{Hash: hMagnet, SavePath: savePath, HasMetadata: new(false), State: qbt.TorrentStateMetaDl}
+}
+
+type peerLastRun struct{ paths []string }
+
+func (p peerLastRun) GetLastCompletedRun(_ context.Context, instanceID int) (*models.OrphanScanRun, error) {
+	if instanceID != 2 {
+		return nil, nil
+	}
+	return &models.OrphanScanRun{InstanceID: 2, ScanPaths: p.paths}, nil
 }

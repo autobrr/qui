@@ -211,3 +211,110 @@ func TestLinkBaseDirs_AnUnreadablePeerOfOnlyALinkBaseDirectoryKeepsTheScanPathCl
 		require.FileExists(t, normal)
 	})
 }
+
+func TestLinkBaseDirs_AnUnreadablePeerOfOnlyALinkBaseDirectoryNeedsItsLiveRoots(t *testing.T) {
+	var normal, shared string
+	build := func(f *linkFixture) {
+		normal = filepath.Join(f.downloads, "old.mkv")
+		shared = filepath.Join(f.links, "TrackerB", "x.mkv")
+		writeFile(t, normal)
+		writeFile(t, shared)
+	}
+	for _, tc := range []struct {
+		name   string
+		opts   linkOptions
+		status models.OrphanScanRunStatus
+	}{
+		{"roots from its last run", linkOptions{
+			peerSavePath: func(root string) string { return filepath.Join(root, "downloads") }, peerTorrentsFail: true, peerFails: true,
+			peerLastRunPaths: func(root string) []string { return []string{filepath.Join(root, "links", "TrackerB")} },
+		}, models.OrphanScanRunStatusFailed},
+		{"no roots at all", linkOptions{
+			peerSavePath: func(root string) string { return filepath.Join(root, "downloads") }, peerTorrentsFail: true, peerFails: true,
+		}, models.OrphanScanRunStatusFailed},
+		{"live roots that differ from its last run", linkOptions{
+			peerSavePath: func(root string) string { return filepath.Join(root, "links", "TrackerB", "Peer") }, peerTorrentsFailOne: true, peerFails: true,
+			peerLastRunPaths: func(root string) []string { return []string{filepath.Join(root, "elsewhere")} },
+		}, models.OrphanScanRunStatusCompleted},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.opts.scheduled, tc.opts.autoCleanupMaxFiles = true, 100
+			f := newLinkFixture(t, tc.opts, build)
+
+			run := f.run(t)
+			require.Equal(t, tc.status, run.Status, run.ErrorMessage)
+			require.FileExists(t, shared)
+			if tc.status == models.OrphanScanRunStatusFailed {
+				require.FileExists(t, normal)
+				return
+			}
+			require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted}}, f.rows(t))
+		})
+	}
+}
+
+func TestLinkBaseDirs_AnUnreadablePeerDropsOnlyTheLinkBaseDirectoryItShares(t *testing.T) {
+	opts := linkOptions{
+		baseDirs:     func(root string) string { return filepath.Join(root, "links") + "," + filepath.Join(root, "links2") },
+		peerSavePath: func(root string) string { return filepath.Join(root, "links", "TrackerB", "Peer") },
+		peerFails:    true,
+	}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		writeFile(t, filepath.Join(f.links, "TrackerB", "x.mkv"))
+		writeFile(t, filepath.Join(f.root, "links2", "y.mkv"))
+	})
+
+	require.Equal(t, []linkRow{{path: "links2/y.mkv", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
+}
+
+func TestLinkBaseDirs_ATorrentWithoutMetadataNearAScanPathOrAboveALinkBaseDirectory(t *testing.T) {
+	t.Run("its folder holds a scan path", func(t *testing.T) {
+		pending := func(root string) string { return filepath.Join(root, "links", "A") }
+		f := newLinkFixture(t, linkOptions{magnetIn: pending}, func(f *linkFixture) {
+			writeFile(t, filepath.Join(f.links, "A", "other.mkv"))
+			writeFile(t, filepath.Join(f.links, "A", "B", "kept.mkv"))
+			writeFile(t, filepath.Join(f.links, "A", "B", "stray.mkv"))
+		})
+		f.extra = append(f.extra, qbt.Torrent{Hash: hPlain, SavePath: filepath.Join(f.links, "A", "B"), State: qbt.TorrentStatePausedUp})
+		f.runID = f.scan(t, false)
+
+		require.Equal(t, []linkRow{{path: "links/A/B/stray.mkv", status: models.OrphanScanFileStatusPending}}, f.rows(t))
+	})
+
+	t.Run("its folder holds the link base directory", func(t *testing.T) {
+		f := newLinkFixture(t, linkOptions{abandonedDirs: true}, func(f *linkFixture) {
+			writeFile(t, filepath.Join(f.downloads, "old.mkv"))
+			writeFile(t, filepath.Join(f.links, "x.mkv"))
+			require.NoError(t, os.MkdirAll(filepath.Join(f.links, "Gone"), 0o750))
+		})
+		require.Len(t, f.rows(t), 3)
+
+		f.extra = []qbt.Torrent{magnet(f.root)}
+		require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, f.runID))
+		f.svc.WaitForRuns()
+		require.FileExists(t, filepath.Join(f.links, "x.mkv"))
+		require.DirExists(t, filepath.Join(f.links, "Gone"))
+		require.NoFileExists(t, filepath.Join(f.downloads, "old.mkv"))
+
+		f.runID = f.scan(t, false)
+		require.Equal(t, []linkRow{}, f.rows(t))
+	})
+}
+
+func TestLinkBaseDirs_CaseVariantsMergeOnlyWhenTheyAreOneDirectory(t *testing.T) {
+	for _, folded := range []bool{false, true} {
+		backend := newFolderOnlyBackend(fsops.SlashPaths, folded)
+		instance := &models.Instance{HasLocalFilesystemAccess: true, HardlinkBaseDir: "/data/links,/data/Links"}
+
+		dirs := linkBaseDirs(t.Context(), backend, instance)
+		unreached := unreachedLinkBaseDirs(t.Context(), []string{"/data/Downloads/links"}, []string{"/data/downloads"}, backend, instance)
+
+		if folded {
+			require.Equal(t, []string{"/data/links"}, dirs)
+			require.Empty(t, unreached)
+			continue
+		}
+		require.Equal(t, []string{"/data/links", "/data/Links"}, dirs)
+		require.Equal(t, []string{"/data/Downloads/links"}, unreached)
+	}
+}

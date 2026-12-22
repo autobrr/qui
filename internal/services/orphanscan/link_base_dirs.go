@@ -16,50 +16,43 @@ import (
 	"github.com/autobrr/qui/internal/services/linktree"
 )
 
-func linkBaseDirs(d fsops.PathDialect, instance *models.Instance) []string {
-	seen := make(map[string]struct{})
+func linkBaseDirs(ctx context.Context, backend fsops.Backend, instance *models.Instance) []string {
+	d := backend.Paths()
 	var dirs []string
 	for _, dir := range linktree.ParseBaseDirs(instance.HardlinkBaseDir) {
 		dir = d.Clean(dir)
-		if !d.IsAbs(dir) || isAbsoluteFilesystemRoot(d, dir) {
-			continue
+		if d.IsAbs(dir) && !isAbsoluteFilesystemRoot(d, dir) {
+			dirs = append(dirs, dir)
 		}
-		if _, dup := seen[dir]; dup {
-			continue
-		}
-		seen[dir] = struct{}{}
-		dirs = append(dirs, dir)
 	}
-	return dirs
+	return dedupeCaseVariantRoots(ctx, dirs, backend, instance)
 }
 
-func unreachedLinkBaseDirs(d fsops.PathDialect, baseDirs, walkRoots []string) []string {
+func unreachedLinkBaseDirs(ctx context.Context, baseDirs, walkRoots []string, backend fsops.Backend, instance *models.Instance) []string {
+	d := backend.Paths()
 	var unreached []string
 	for _, dir := range baseDirs {
-		if !slices.ContainsFunc(walkRoots, func(root string) bool { return isSameOrBelowExactly(d, dir, root) }) {
+		reached := slices.ContainsFunc(walkRoots, func(root string) bool {
+			ancestor, ok := ancestorMatching(d, dir, root)
+			return ok && isSameRoot(ctx, ancestor, root, backend, instance)
+		})
+		if !reached {
 			unreached = append(unreached, dir)
 		}
 	}
 	return unreached
 }
 
-func isSameOrBelowExactly(d fsops.PathDialect, path, base string) bool {
-	path, base = d.Clean(path), d.Clean(base)
-	return path == base || isPathUnderNormalized(d, path, base)
-}
-
-func linkBaseDirMetadataRoots(d fsops.PathDialect, metadataRoots, linkBaseDirs, scanRoots []string) []string {
-	var roots []string
-	for _, root := range metadataRoots {
-		inLinkBaseDir := slices.ContainsFunc(linkBaseDirs, func(dir string) bool { return isSameOrDescendantPath(d, root, dir) })
-		nearScanPath := slices.ContainsFunc(scanRoots, func(scan string) bool {
-			return isSameOrDescendantPath(d, root, scan) || isSameOrDescendantPath(d, scan, root)
-		})
-		if inLinkBaseDir && !nearScanPath {
-			roots = append(roots, d.Clean(root))
+func ancestorMatching(d fsops.PathDialect, path, root string) (string, bool) {
+	key := fsops.NormalizePath(d, root)
+	for p := d.Clean(path); ; p = d.Dir(p) {
+		if fsops.NormalizePath(d, p) == key {
+			return p, true
+		}
+		if d.Dir(p) == p {
+			return "", false
 		}
 	}
-	return roots
 }
 
 func anyOnDisk(ctx context.Context, roots []string, backend fsops.Backend) bool {
@@ -73,6 +66,26 @@ const unreadableLinkPeerSkip = "the other instance that shares this link base di
 
 func underAnyDir(d fsops.PathDialect, path string, dirs []string) bool {
 	return slices.ContainsFunc(dirs, func(dir string) bool { return isSameOrDescendantPath(d, path, dir) })
+}
+
+func (r *buildFileMapResult) holdsLinkRow(d fsops.PathDialect, row *models.OrphanScanFile) string {
+	switch {
+	case underAnyDir(d, row.FilePath, r.unreadableLinkBaseDirs):
+		return unreadableLinkPeerSkip
+	case row.LinkBaseDirOnly && underAnyDir(d, row.FilePath, r.metadataRoots):
+		return "a torrent that waits for its metadata may use this path"
+	}
+	return ""
+}
+
+func (p *protectedPaths) ignoring(paths []string) *protectedPaths {
+	ignoring := *p
+	ignoring.ignorePaths = slices.Concat(p.ignorePaths, paths)
+	ignoring.normIgnorePaths = slices.Clone(p.normIgnorePaths)
+	for _, path := range paths {
+		ignoring.normIgnorePaths = append(ignoring.normIgnorePaths, fsops.NormalizePath(p.d, path))
+	}
+	return &ignoring
 }
 
 func (r *buildFileMapResult) skipLinkBaseDirsOf(d fsops.PathDialect, linkBaseDirs, peerRoots []string, warning string) {
@@ -133,11 +146,13 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 			for i := range orphans {
 				orphans[i].LinkBaseDirOnly = true
 			}
-			for i := range dirs {
-				dirs[i].linkBaseDirOnly = true
+			for _, dir := range dirs {
+				if !protected.ignored(dir.Path) {
+					dir.linkBaseDirOnly = true
+					walk.dirs = append(walk.dirs, dir)
+				}
 			}
 			walk.orphans = append(walk.orphans, orphans...)
-			walk.dirs = append(walk.dirs, dirs...)
 		}
 		progress.rootDone(found + len(walk.orphans))
 	}

@@ -824,7 +824,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	d := backend.Paths()
 
 	scope := scopeFromSettings(settings)
-	scope.LinkBaseDirs = linkBaseDirs(d, instance)
+	scope.LinkBaseDirs = linkBaseDirs(ctx, backend, instance)
 	result, err := s.buildFileMap(ctx, instance, backend, scope)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -865,7 +865,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 
 	walkRoots := pruneNestedScanRoots(ctx, scanRoots, backend)
 	readable := slices.DeleteFunc(slices.Clone(scope.LinkBaseDirs), func(dir string) bool { return slices.Contains(result.unreadableLinkBaseDirs, dir) })
-	baseRoots := pruneNestedScanRoots(ctx, unreachedLinkBaseDirs(d, filterCoveredScanRoots(d, readable, settings.IgnorePaths), walkRoots), backend)
+	baseRoots := pruneNestedScanRoots(ctx, unreachedLinkBaseDirs(ctx, filterCoveredScanRoots(d, readable, settings.IgnorePaths), walkRoots, backend, instance), backend)
 
 	if len(scanRoots) == 0 && !anyOnDisk(ctx, baseRoots, backend) {
 		log.Warn().Msg("orphanscan: no scan roots found")
@@ -881,8 +881,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		return
 	}
 
-	allIgnorePaths := append(scanIgnorePaths(ctx, settings.IgnorePaths, scanRoots, result, backend, instance),
-		linkBaseDirMetadataRoots(d, result.metadataRoots, scope.LinkBaseDirs, scanRoots)...)
+	allIgnorePaths := scanIgnorePaths(ctx, settings.IgnorePaths, scanRoots, result, backend, instance)
 
 	protected, err := newProtectedPaths(d, allIgnorePaths, tfm)
 	if err != nil {
@@ -945,7 +944,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		progress.rootDone(len(allOrphans))
 	}
 
-	baseWalk, err := walkLinkBaseDirs(ctx, baseRoots, walkRoots, protected, gracePeriod, backend, instance, scope.AbandonedDirs, keys, progress, len(allOrphans))
+	baseWalk, err := walkLinkBaseDirs(ctx, baseRoots, walkRoots, protected.ignoring(result.metadataRoots), gracePeriod, backend, instance, scope.AbandonedDirs, keys, progress, len(allOrphans))
 	if err != nil {
 		s.markCanceled(ctx, instanceID, runID)
 		return
@@ -1421,7 +1420,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 	})
 
 	scope := scopeFromSettings(settings).withPersistedRoots(run.ScanPaths)
-	scope.LinkBaseDirs = mergeRootLists(d, run.LinkBaseDirs, linkBaseDirs(d, instance))
+	scope.LinkBaseDirs = mergeRootLists(d, run.LinkBaseDirs, linkBaseDirs(ctx, deleteBackend, instance))
 	scope.AbandonedDirs = true
 	scope.TorrentPaths = true
 
@@ -1432,8 +1431,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		return
 	}
 
-	rawIgnorePaths := append(scanIgnorePaths(ctx, configuredIgnorePaths, run.ScanPaths, fileMapResult, deleteBackend, instance),
-		linkBaseDirMetadataRoots(d, fileMapResult.metadataRoots, scope.LinkBaseDirs, run.ScanPaths)...)
+	rawIgnorePaths := scanIgnorePaths(ctx, configuredIgnorePaths, run.ScanPaths, fileMapResult, deleteBackend, instance)
 	protected, err := newProtectedPaths(d, rawIgnorePaths, fileMapResult.fileMap)
 	if err != nil {
 		s.failRun(ctx, runID, instanceID, fmt.Sprintf("invalid ignore paths: %v", err))
@@ -1529,8 +1527,8 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			failedDeletes++
 			continue
 		}
-		if underAnyDir(d, f.FilePath, fileMapResult.unreadableLinkBaseDirs) {
-			s.updateFileStatus(ctx, f.ID, "skipped", unreadableLinkPeerSkip)
+		if reason := fileMapResult.holdsLinkRow(d, f); reason != "" {
+			s.updateFileStatus(ctx, f.ID, "skipped", reason)
 			continue
 		}
 
@@ -1594,8 +1592,8 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			s.updateFileStatus(ctx, dir.ID, "skipped", "path is protected by ignore paths")
 			continue
 		}
-		if underAnyDir(d, dir.FilePath, fileMapResult.unreadableLinkBaseDirs) {
-			s.updateFileStatus(ctx, dir.ID, "skipped", unreadableLinkPeerSkip)
+		if reason := fileMapResult.holdsLinkRow(d, dir); reason != "" {
+			s.updateFileStatus(ctx, dir.ID, "skipped", reason)
 			continue
 		}
 		normDir := fsops.NormalizePath(d, dir.FilePath)
@@ -2395,11 +2393,11 @@ func (s *Service) buildFileMap(ctx context.Context, scanned *models.Instance, ba
 			if !scanRootsOverlap(d, walked, confirmedRoots) {
 				continue
 			}
-			otherRoots = confirmedRoots
+			otherRoots, source = confirmedRoots, "live"
 		}
 
 		otherResult, err := s.buildInstanceFileMap(ctx, inst.ID, scanned, 2*time.Minute, backend, scope.TorrentPaths)
-		if err != nil && scanRootsOverlap(d, result.scanRoots, otherRoots) {
+		if err != nil && (source != "live" || scanRootsOverlap(d, result.scanRoots, otherRoots)) {
 			return nil, fmt.Errorf("overlapping %s unavailable (id=%d name=%q): %w", peer, inst.ID, inst.Name, err)
 		}
 		if err != nil {
