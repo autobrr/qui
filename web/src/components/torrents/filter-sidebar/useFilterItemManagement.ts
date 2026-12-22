@@ -148,9 +148,9 @@ export function useFilterItemManagement({
       }
 
       setTrackerURLs(
-        Array.from(counts.entries())
-          .sort(([a], [b]) => a.localeCompare(b))
-          .map(([url, count]) => ({ url, count: partialFailure ? undefined : count }))
+        Array.from(counts.keys())
+          .sort()
+          .map((url) => ({ url, count: partialFailure ? undefined : counts.get(url) }))
       )
     } catch (error) {
       if (run !== trackerURLScanRun.current) return
