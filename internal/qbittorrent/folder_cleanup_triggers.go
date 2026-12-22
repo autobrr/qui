@@ -305,7 +305,6 @@ func (sm *SyncManager) hintRefresh(instanceID int) {
 	sm.HintMainDataRefresh(instanceID, "folder_cleanup")
 }
 
-// requestUpdate reads past a live stream. A stream with nothing to report never moves lastSync.
 func (sm *SyncManager) requestUpdate(instanceID int) {
 	sm.syncDebounceMu.Lock()
 	if sm.updateRequested == nil {
