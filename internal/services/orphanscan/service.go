@@ -1017,8 +1017,8 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		allOrphans = allOrphans[:maxFiles]
 	}
 
-	if held := result.holdsLinkRows("this instance or one that shares its folders"); held != "" && countScanPathRows(allOrphans) < len(allOrphans) {
-		pendingWarnings = append(pendingWarnings, "If you delete now: "+held+".")
+	if cause, _ := result.unlistedFiles(); cause != "" && countScanPathRows(allOrphans) < len(allOrphans) {
+		pendingWarnings = append(pendingWarnings, fmt.Sprintf("While this instance or one that shares its folders has %s, a deletion keeps the rows from link base directories.", cause))
 	}
 
 	var bytesFound int64

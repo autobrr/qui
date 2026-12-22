@@ -153,7 +153,7 @@ func TestLinkRowGuard_KeepsEveryLinkRowWhileATorrentHasNoFileList(t *testing.T) 
 }
 
 func TestLinkRowGuard_KeepsEveryLinkRowWhileATransferRuns(t *testing.T) {
-	for id, reason := range map[int]string{1: "this instance runs a Transfer", 2: `instance "peer" runs a Transfer`} {
+	for id, reason := range map[int]string{1: "this instance has a running Transfer", 2: `instance "peer" has a running Transfer`} {
 		a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) { writeFile(t, a.link("T", "x.mkv")) })
 		a.svc.SetTransfers(runningTransfer{id, a.alias("T")})
 
@@ -263,7 +263,7 @@ func TestLinkRowGuard_KeepsALinkOnThePathOfATorrent(t *testing.T) {
 	}{
 		{"a disc folder that became a link", linkRowInUse, "alias", "Movie/BDMV/STREAM/00001.m2ts", false, true},
 		{"a disc folder that became a link, file missing", linkRowInUse, "alias", "Movie/BDMV/STREAM/2.m2ts", false, true},
-		{"a disc folder that became a dangling link", "could not check whether a torrent uses this path", "alias", "Movie/BDMV/STREAM/00001.m2ts", false, false},
+		{"a disc folder that became a dangling link", errDanglingLink.Error(), "alias", "Movie/BDMV/STREAM/00001.m2ts", false, false},
 		{"a link in a disc folder", linkRowInUse, "alias", "Movie/extras/x.mkv", true, true},
 		{"a link in a disc folder, reached through another link", linkRowInUse, "hop", "x.mkv", true, true},
 		{"a link in a disc folder, file missing", linkRowInUse, "hop", "gone.mkv", true, true},
@@ -308,12 +308,22 @@ func TestLinkRowGuard_TheScanSaysThatADeletionKeepsTheLinkRows(t *testing.T) {
 		run := a.run(t)
 		require.False(t, run.Partial)
 		if withRows {
-			require.Contains(t, run.ErrorMessage, "If you delete now: ")
+			require.Contains(t, run.ErrorMessage, "a deletion keeps the rows from link base directories")
 			require.Contains(t, run.ErrorMessage, filepath.Join(a.root, "elsewhere"))
 			continue
 		}
 		require.Empty(t, run.ErrorMessage)
 	}
+}
+
+func TestLinkRowGuard_TheScanNamesARunningTransfer(t *testing.T) {
+	a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) { writeFile(t, a.link("T", "x.mkv")) })
+	a.confirm(t)
+	writeFile(t, a.link("T", "x.mkv"))
+	a.svc.SetTransfers(runningTransfer{1, filepath.Join(a.root, "elsewhere")})
+	a.runID = a.scan(t, false)
+
+	require.Contains(t, a.run(t).ErrorMessage, "has a running Transfer, a deletion keeps the rows")
 }
 
 func TestLinkRowGuard_ARowItCannotLookUpStays(t *testing.T) {

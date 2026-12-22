@@ -20,6 +20,8 @@ const (
 	linkRowsKept = "so rows from link base directories are kept"
 )
 
+var errDanglingLink = errors.New("this is a link and its target is missing. Remove it yourself if no torrent needs it")
+
 type linkRowGuard struct {
 	held      string
 	protected *protectedPaths
@@ -56,13 +58,21 @@ func (s *Service) newLinkRowGuard(ctx context.Context, scanned *models.Instance,
 }
 
 func (r *buildFileMapResult) holdsLinkRows(who string) string {
+	cause, wait := r.unlistedFiles()
+	if cause == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s has %s, %s. %s, then run a new scan", who, cause, linkRowsKept, wait)
+}
+
+func (r *buildFileMapResult) unlistedFiles() (cause, wait string) {
 	if pending := slices.Concat(r.metadataRoots, r.skippedRoots); len(pending) > 0 {
-		return fmt.Sprintf("%s has a torrent in %s whose files qBittorrent cannot list yet, %s. Wait until it lists them or remove the torrent, then run a new scan", who, pending[0], linkRowsKept)
+		return fmt.Sprintf("a torrent in %s whose files qBittorrent cannot list yet", pending[0]), "Wait until it lists them or remove the torrent"
 	}
 	if len(r.transferFolders) > 0 {
-		return fmt.Sprintf("%s runs a Transfer, %s. Wait until it is done, then run a new scan", who, linkRowsKept)
+		return "a running Transfer", "Wait until it is done"
 	}
-	return ""
+	return "", ""
 }
 
 func (g *linkRowGuard) keeps(ctx context.Context, backend fsops.Backend, row *models.OrphanScanFile) string {
@@ -85,7 +95,11 @@ func (g *linkRowGuard) keeps(ctx context.Context, backend fsops.Backend, row *mo
 func (g *linkRowGuard) uses(ctx context.Context, backend fsops.Backend, path string) (bool, error) {
 	info, err := backend.Lstat(ctx, path)
 	if err == nil && info.IsSymlink {
-		if info, err = backend.Stat(ctx, path); err != nil {
+		info, err = backend.Stat(ctx, path)
+		if pathGone(err) {
+			return false, errDanglingLink
+		}
+		if err != nil {
 			return false, err
 		}
 		return g.protected.inUse.reaches(info)
