@@ -5,8 +5,10 @@ package crossseed
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +16,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/packoutcome"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestASkipRecheckRefusalHoldsThePackOnTheInstanceThatRefused(t *testing.T) {
@@ -168,6 +171,47 @@ func TestRSS_AnInstanceThatReturnsAndFailsIsTriedOnce(t *testing.T) {
 	require.Len(t, r.targeted(), 3, "the first instance is back in the add")
 	requireWaitedOut(t, r.rss(t, cooldownPack, pack, ""), cooldownPack)
 	require.Len(t, r.targeted(), 3, "the release cooldown covers the first instance after it failed too")
+}
+
+func TestRSS_AFailedAutobrrApplyLeavesTheSkipRecheckHold(t *testing.T) {
+	t.Parallel()
+	r, second, pack := newRigHeldOnTheFirstOfTwo(t)
+	r.add.script = func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
+		return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes, instanceID: second.ID}, nil
+	}
+	_, err := r.svc.AutobrrApply(t.Context(), &AutobrrApplyRequest{TorrentData: base64.StdEncoding.EncodeToString(pack), InstanceIDs: r.settings.TargetInstanceIDs})
+	require.NoError(t, err)
+	require.Len(t, r.targeted(), 3, "autobrr's apply does not wait")
+
+	r.holdOn(second, "Harbor.Lights.S02E07.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E08.1080p.WEB.DDP5.1.H264-LUMA",
+		"Harbor.Lights.S02E09.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E10.1080p.WEB.DDP5.1.H264-LUMA")
+	r.rss(t, cooldownPack, pack, "")
+	require.Len(t, r.targeted(), 4, "more episodes on the second instance end the release cooldown")
+	require.Equal(t, []int{2}, r.targeted()[3], "Skip recheck still holds the first instance")
+}
+
+func TestRSS_WarnsAndRetriesWhenEndingTheSkipRecheckHoldFails(t *testing.T) {
+	r, second, pack := newRigHeldOnTheFirstOfTwo(t)
+	r.settings.SkipRecheck = false
+	r.add.script = func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
+		return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes, instanceID: second.ID}, nil
+	}
+	_, err := r.db.ExecContext(t.Context(), `CREATE TRIGGER refuse_delete BEFORE DELETE ON cross_seed_season_pack_cooldowns
+		BEGIN SELECT RAISE(ABORT, 'cooldown delete refused'); END`)
+	require.NoError(t, err)
+
+	attempt := func() logbudget.Lines {
+		return logbudget.CountWhere(t, func(line string) bool {
+			return strings.Contains(line, `"level":"warn"`) && strings.Contains(line, cooldownPack) && strings.Contains(line, "cooldown delete refused")
+		}, func() { r.rss(t, cooldownPack, pack, "") })
+	}
+	require.NotEmpty(t, attempt(), "the warning names the pack and the failed delete")
+
+	_, err = r.db.ExecContext(t.Context(), "DROP TRIGGER refuse_delete")
+	require.NoError(t, err)
+	r.rss(t, cooldownPack, pack, "")
+	require.Len(t, r.targeted(), 4, "the hold that did not end lets the next RSS run try again")
+	requireWaitedOut(t, r.rss(t, cooldownPack, pack, ""), cooldownPack)
 }
 
 func newRigHeldOnTheFirstOfTwo(t *testing.T, secondHolds ...string) (r *cooldownRig, second *models.Instance, pack []byte) {

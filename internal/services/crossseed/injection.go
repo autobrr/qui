@@ -176,8 +176,9 @@ func (s *injection) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedReq
 		return
 	}
 	pack := s.seasonPackIdentity(torrentName, torrentHash, s.linkEligibleInstances(ctx, req.TargetInstanceIDs))
+	pack.waits = req.waitsOutSeasonPackCooldown
 	instanceIDs := req.TargetInstanceIDs
-	if req.waitsOutSeasonPackCooldown {
+	if pack.waits {
 		addTo, skipped := s.cooldowns.skip(ctx, pack, response)
 		if skipped {
 			return

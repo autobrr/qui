@@ -31,6 +31,7 @@ type seasonPackIdentity struct {
 	release  string
 	hash     infohash.Hash
 	eligible []*models.Instance
+	waits    bool
 }
 
 type seasonPackHold struct {
@@ -150,7 +151,9 @@ func (s *seasonPackCooldowns) record(ctx context.Context, pack seasonPackIdentit
 	switch cooldown.Scope {
 	case models.SeasonPackCooldownRelease:
 		cooldown.UsableEpisodes = s.candidates.heldUsableEpisodes(ctx, pack.name, pack.eligible)
-		s.endSkipRecheckHolds(ctx, pack)
+		if pack.waits {
+			s.endSkipRecheckHolds(ctx, pack)
+		}
 	case models.SeasonPackCooldownSkipRecheck:
 		if refused := findInstance(pack.eligible, result.instanceID); refused != nil {
 			cooldown.UsableEpisodes = s.candidates.heldUsableEpisodes(ctx, pack.name, []*models.Instance{refused})
