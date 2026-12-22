@@ -13,6 +13,7 @@ import (
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/notifications"
 )
 
 func TestLinkBaseDirs_KeepTheFilesOfATorrentWithoutMetadata(t *testing.T) {
@@ -403,7 +404,8 @@ func TestLinkBaseDirs_AnUnreadablePeerKeepsTheCleanupOfAScanPathInsideALinkBaseD
 }
 
 func TestLinkBaseDirs_KeepingTheRowsFailsTheRunWhenItCannotComplete(t *testing.T) {
-	opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, failSQL: `
+	events := make(chan notifications.Event, 10)
+	opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, events: events, failSQL: `
 		CREATE TRIGGER reject_completion BEFORE UPDATE OF status ON orphan_scan_runs
 		WHEN NEW.status = 'completed'
 		BEGIN SELECT RAISE(ABORT, 'completion write failed'); END`}
@@ -414,6 +416,10 @@ func TestLinkBaseDirs_KeepingTheRowsFailsTheRunWhenItCannotComplete(t *testing.T
 	run := f.run(t)
 	require.Equal(t, models.OrphanScanRunStatusFailed, run.Status)
 	require.Contains(t, run.ErrorMessage, "completion write failed")
+	close(events)
+	for event := range events {
+		require.NotEqual(t, notifications.EventOrphanScanCompleted, event.Type)
+	}
 }
 
 func TestLinkBaseDirs_AnUnreadablePeerIsCheckedLiveBeforeItsCachedRootsDecide(t *testing.T) {
