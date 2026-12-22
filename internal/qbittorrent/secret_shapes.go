@@ -14,8 +14,8 @@ import (
 type ActiveTrackers map[string]string
 
 type TrackerURLCount struct {
-	URL   string `json:"url"`
-	Count int    `json:"count"`
+	URL   string `json:"url" api:"required" incognito:"tracker"`
+	Count int    `json:"count" api:"required"`
 }
 
 var (

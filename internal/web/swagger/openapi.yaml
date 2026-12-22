@@ -4407,15 +4407,7 @@ paths:
               schema:
                 type: array
                 items:
-                  type: object
-                  required:
-                    - url
-                    - count
-                  properties:
-                    url:
-                      type: string
-                    count:
-                      type: integer
+                  $ref: '#/components/schemas/TrackerURLCount'
         '400':
           description: Invalid instance ID or missing domain parameter
         '500':
@@ -18034,3 +18026,12 @@ components:
           type: integer
           format: int64
           description: ID of the created scan run
+
+    TrackerURLCount:
+      type: object
+      required: [url, count]
+      properties:
+        url:
+          type: string
+        count:
+          type: integer

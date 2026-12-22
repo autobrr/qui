@@ -27,6 +27,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/api/middleware"
+	"github.com/autobrr/qui/internal/api/shape"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
@@ -1677,7 +1678,7 @@ func (h *TorrentsHandler) GetActiveTrackers(w http.ResponseWriter, r *http.Reque
 	RespondJSON(w, r, http.StatusOK, trackers)
 }
 
-func (h *TorrentsHandler) GetTrackerURLs(w http.ResponseWriter, r *http.Request) {
+func (h *TorrentsHandler) GetTrackerURLs(w http.ResponseWriter, r *http.Request, entry shape.IO[shape.None, []qbittorrent.TrackerURLCount]) {
 	instanceID, err := strconv.Atoi(chi.URLParam(r, "instanceID"))
 	if err != nil {
 		RespondError(w, http.StatusBadRequest, "Invalid instance ID")
@@ -1700,7 +1701,7 @@ func (h *TorrentsHandler) GetTrackerURLs(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	RespondJSON(w, r, http.StatusOK, urls)
+	entry.Respond(w, r, http.StatusOK, urls)
 }
 
 func (h *TorrentsHandler) CreateTags(w http.ResponseWriter, r *http.Request) {
