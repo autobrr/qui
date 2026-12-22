@@ -11,6 +11,8 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/testutil/syncsnap"
 )
 
 func TestATrackerEditMovesTheTrackerCountsOfTheEditedTorrentsOnly(t *testing.T) {
@@ -67,6 +69,28 @@ func TestRemovingATrackerPreservesFiltersForOtherDomainsWithoutMainData(t *testi
 	sm.editTrackers(1, client, TrackerURLs{Removed: []string{keepURL}}, []string{hashA})
 	noTracker := sm.torrentListRuleFor(client, FilterOptions{Trackers: []string{""}}, nil, nil, false)
 	require.True(t, noTracker.match(torrent), "the primary tracker and count still describe both removed URLs")
+}
+
+func TestLastTrackerStaysRemovedWhenItsMembershipSyncsBeforeTheTorrent(t *testing.T) {
+	t.Parallel()
+	const oldURL = "https://old.example.invalid/announce"
+	sm := NewSyncManager(nil, nil)
+	client := &Client{instanceID: 1}
+	source := syncsnap.NewSource()
+	client.handleSyncUpdate(source.Update(t, qbt.Torrent{Hash: hashA, Tracker: oldURL, TrackersCount: 1}))
+	sm.editTrackers(1, client, TrackerURLs{Removed: []string{oldURL}}, []string{hashA})
+
+	counts := func(update qbt.SyncUpdate) map[string]int {
+		client.handleSyncUpdate(update)
+		main := &qbt.MainData{Trackers: update.Trackers}
+		return sm.calculateCountsFromTorrentsWithTrackers(t.Context(), client, update.Snapshot.Torrents(), main, false, false).Trackers
+	}
+	membership := source.Partial(t, `{"rid":2,"trackers":{"`+oldURL+`":["`+hashB+`"]}}`)
+	require.Equal(t, map[string]int{"": 1}, counts(membership))
+	summary := source.Partial(t, `{"rid":3,"torrents":{"`+hashA+`":{"tracker":"","trackers_count":0}}}`)
+	require.Equal(t, map[string]int{"": 1}, counts(summary))
+	restored := source.Partial(t, `{"rid":4,"trackers":{"`+oldURL+`":["`+hashA+`","`+hashB+`"]}}`)
+	require.Equal(t, map[string]int{"old.example.invalid": 1}, counts(restored))
 }
 
 func TestRemoveTrackersSendsTheExactAddressesToQBittorrent(t *testing.T) {

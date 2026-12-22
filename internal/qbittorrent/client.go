@@ -329,17 +329,13 @@ func (c *Client) carrySharedPaths(prev, next *qbt.SyncSnapshot, changes qbt.Main
 
 func (c *Client) handleSyncUpdate(update qbt.SyncUpdate) {
 	full := c.fullUpdate.Swap(false)
-	if full || update.Changes.Trackers {
-		c.mu.Lock()
-		c.removedTrackerURLs = nil
-		c.mu.Unlock()
-	}
 	prev := c.fullList.Load()
 	if len(update.Changes.TorrentsLeftOut) == 0 {
 		c.fullList.Store(update.Snapshot)
 	}
 	c.prunePeerSyncManagers(update.Snapshot)
 	if syncUpdateAffectsCounts(full, prev, update.Snapshot, update.Changes) {
+		c.settleTrackerRemovals(full, prev, update.Snapshot)
 		c.countsGen.Add(1)
 		c.sharedPaths.Store(nil)
 	} else {
@@ -1039,6 +1035,31 @@ func (c *Client) recordTrackerRemovals(urls, hashes []string) map[string][]strin
 	c.removedTrackerURLs = removed
 	c.countsGen.Add(1)
 	return removed
+}
+
+func (c *Client) settleTrackerRemovals(full bool, prev, next *qbt.SyncSnapshot) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if full || prev == nil || next == nil {
+		c.removedTrackerURLs = nil
+		return
+	}
+
+	// qBittorrent can send tracker membership before the torrent's primary
+	// tracker and count. Until those catch up, the fallback still needs the edit.
+	var pending map[string][]string
+	for hash, urls := range c.removedTrackerURLs {
+		before, was := prev.Torrent(hash)
+		after, ok := next.Torrent(hash)
+		if !was || !ok || before.Tracker != after.Tracker || before.TrackersCount != after.TrackersCount {
+			continue
+		}
+		if pending == nil {
+			pending = make(map[string][]string)
+		}
+		pending[hash] = urls
+	}
+	c.removedTrackerURLs = pending
 }
 
 func (c *Client) addTrackerExclusions(domain string, hashes []string) {
