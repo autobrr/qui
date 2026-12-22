@@ -153,7 +153,7 @@ type fileKeys struct {
 	relinked    map[fsops.FileKey]struct{}
 	refs        []aliasRef
 	incomplete  bool
-	denied      int
+	gaps        int
 	fileDirs    map[string]struct{}
 	walked      atomic.Int64
 	found       atomic.Int64
@@ -209,6 +209,7 @@ func (k *fileKeys) of(entry fsops.WalkEntry, instance *models.Instance) (fsops.F
 	key, ok := fsops.FileKeyOf(entry.FileID, instance)
 	if !ok {
 		k.incomplete = true
+		k.gaps++
 	}
 	return key, ok
 }
@@ -492,7 +493,7 @@ func skipWalkError(entry fsops.WalkEntry, root string, keys *fileKeys) bool {
 	if errors.Is(entry.Err, fs.ErrPermission) && entry.Path != root &&
 		!errors.Is(entry.Err, fsops.ErrConnectionLost) {
 		keys.incomplete = true
-		keys.denied++
+		keys.gaps++
 		return true
 	}
 	return errors.Is(entry.Err, fs.ErrNotExist) && entry.Path != root

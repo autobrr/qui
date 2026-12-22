@@ -20,12 +20,42 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/testutil/testdb"
+	"github.com/autobrr/qui/pkg/hardlink"
 )
 
 type linkInstanceGetter struct{ instance *models.Instance }
 
 func (g linkInstanceGetter) Get(context.Context, int) (*models.Instance, error) {
 	return g.instance, nil
+}
+
+type noIdentityBelowBackend struct {
+	fsops.Backend
+	dir string
+}
+
+func (b noIdentityBelowBackend) WalkDir(ctx context.Context, root string, opts fsops.WalkOptions) (<-chan fsops.WalkEntry, error) {
+	in, err := b.Backend.WalkDir(ctx, root, opts)
+	if err != nil {
+		return nil, err
+	}
+	out := make(chan fsops.WalkEntry)
+	go func() {
+		defer close(out)
+		for e := range in {
+			if !e.IsDir && strings.HasPrefix(e.Path, b.dir+string(filepath.Separator)) {
+				e.FileID = hardlink.FileID{}
+			}
+			select {
+			case out <- e:
+			case <-ctx.Done():
+				for range in {
+				}
+				return
+			}
+		}
+	}()
+	return out, nil
 }
 
 type linkOptions struct {
@@ -40,7 +70,8 @@ type linkOptions struct {
 	ignorePaths         func(root string) []string
 	peerSavePath        func(root string) string
 	aliases             func(root string) []string
-	noIdentity          bool
+	noIdentityBelow     func(root string) string
+	missingSavePath     bool
 }
 
 type linkFixture struct {
@@ -85,8 +116,8 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 	if opts.aliases != nil {
 		backend = &aliasWalkBackend{Backend: backend, ids: sameFile(opts.aliases(root)...)}
 	}
-	if opts.noIdentity {
-		backend = noIdentityBackend{backend}
+	if opts.noIdentityBelow != nil {
+		backend = noIdentityBelowBackend{Backend: backend, dir: opts.noIdentityBelow(root)}
 	}
 	f.svc = NewService(DefaultConfig(), nil, f.store, nil, nil, fsops.NewPool(linkInstanceGetter{instance}, backend))
 	stubSync(f.svc).getClient = func(context.Context, int) (healthChecker, error) {
@@ -97,13 +128,17 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 		if instanceID == 2 {
 			return []qbt.Torrent{{Hash: hPeer, SavePath: opts.peerSavePath(root), State: qbt.TorrentStatePausedUp}}, nil
 		}
-		return []qbt.Torrent{{Hash: hOwned, SavePath: torrentSavePath, State: qbt.TorrentStatePausedUp}}, nil
+		torrents := []qbt.Torrent{{Hash: hOwned, SavePath: torrentSavePath, State: qbt.TorrentStatePausedUp}}
+		if opts.missingSavePath {
+			torrents = append(torrents, qbt.Torrent{Hash: hPending, SavePath: filepath.Join(root, "gone"), State: qbt.TorrentStatePausedUp})
+		}
+		return torrents, nil
 	}
 	stubSync(f.svc).getTorrentFilesBatch = func(_ context.Context, instanceID int, _ []string) (map[string]qbt.TorrentFiles, error) {
 		if instanceID == 2 {
 			return map[string]qbt.TorrentFiles{hPeer: {{Name: "peer.mkv", Size: 1}}}, nil
 		}
-		return map[string]qbt.TorrentFiles{hOwned: {{Name: "owned.mkv", Size: 1}}}, nil
+		return map[string]qbt.TorrentFiles{hOwned: {{Name: "owned.mkv", Size: 1}}, hPending: {{Name: "gone.mkv", Size: 1}}}, nil
 	}
 	stubSync(f.svc).folders(qbittorrent.InstanceFolders{DefaultSavePath: f.downloads})
 
@@ -216,15 +251,15 @@ func TestLinkBaseDirs_AutoCleanupDeletesTheScanPathOrphansAndKeepsTheRest(t *tes
 
 func TestLinkBaseDirs_ScheduledRunWithOnlyLinkBaseDirOrphansCompletes(t *testing.T) {
 	for _, tc := range []struct {
-		name       string
-		noIdentity bool
+		name    string
+		partial bool
 	}{
-		{"with file identity", false},
-		{"without file identity", true},
+		{"a complete scan", false},
+		{"a partial scan", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var own, leftover string
-			f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 100, noIdentity: tc.noIdentity}, func(f *linkFixture) {
+			f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 100, missingSavePath: tc.partial}, func(f *linkFixture) {
 				own = filepath.Join(f.links, "my-notes.txt")
 				leftover = filepath.Join(f.links, "TrackerA", "Show.S01E01.mkv", "Show.S01E01.mkv")
 				writeFile(t, own)
@@ -233,6 +268,7 @@ func TestLinkBaseDirs_ScheduledRunWithOnlyLinkBaseDirOrphansCompletes(t *testing
 
 			run := f.run(t)
 			require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
+			require.Equal(t, tc.partial, run.Partial)
 			require.Equal(t, 2, run.FilesKept)
 			require.Zero(t, run.FilesDeleted)
 			require.FileExists(t, own)
@@ -274,7 +310,7 @@ func TestLinkBaseDirs_ManualConfirmDeletesTheMarkedRows(t *testing.T) {
 	require.NoFileExists(t, linked)
 }
 
-func TestLinkBaseDirs_InsideTheDefaultSavePathKeepsTodaysBehaviour(t *testing.T) {
+func TestLinkBaseDirs_InsideTheDefaultSavePathKeepsTheScanPathBehaviour(t *testing.T) {
 	var orphan string
 	opts := linkOptions{
 		scheduled: true, autoCleanupMaxFiles: 100, abandonedDirs: true,
@@ -420,7 +456,7 @@ func TestLinkBaseDirs_DoNotCountTowardTheAutoCleanupThreshold(t *testing.T) {
 	require.Equal(t, 3, run.FilesKept)
 }
 
-func TestLinkBaseDirs_AMissingDirectoryIsANoteNotAPartialScan(t *testing.T) {
+func TestLinkBaseDirs_AMissingDirectoryIsNotAPartialScan(t *testing.T) {
 	opts := linkOptions{
 		scheduled: true, autoCleanupMaxFiles: 100,
 		baseDirs: func(root string) string { return filepath.Join(root, "missing") + "," + filepath.Join(root, "links") },
@@ -436,8 +472,52 @@ func TestLinkBaseDirs_AMissingDirectoryIsANoteNotAPartialScan(t *testing.T) {
 	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
 	require.False(t, run.Partial)
 	require.Empty(t, run.ErrorMessage)
-	require.Contains(t, run.LinkBaseDirNote, filepath.Join(f.root, "missing"))
 	require.Equal(t, 1, run.FilesDeleted)
 	require.Equal(t, 1, run.FilesKept)
 	require.NoFileExists(t, normal)
+}
+
+func TestLinkBaseDirs_AutoCleanupKeepsACaseVariantSiblingOfAScanPath(t *testing.T) {
+	var sibling, normal string
+	opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, baseDirs: func(root string) string { return root }}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		sibling = filepath.Join(f.root, "Downloads", "x.mkv")
+		normal = filepath.Join(f.downloads, "old.mkv")
+		writeFile(t, sibling)
+		writeFile(t, normal)
+	})
+	if _, err := os.Stat(filepath.Join(f.root, "DOWNLOADS", "x.mkv")); err == nil {
+		t.Skip("this filesystem folds the case of names, so the sibling is the scan path itself")
+	}
+
+	run := f.run(t)
+	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
+	require.Equal(t, 1, run.FilesDeleted)
+	require.Equal(t, 1, run.FilesKept)
+	require.NoFileExists(t, normal)
+	require.FileExists(t, sibling)
+}
+
+func TestLinkBaseDirs_AMissingFileIdentityKeepsTheScanPathCleanup(t *testing.T) {
+	var normal, linked string
+	opts := linkOptions{
+		scheduled: true, autoCleanupMaxFiles: 100,
+		noIdentityBelow: func(root string) string { return filepath.Join(root, "links") },
+	}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		normal = filepath.Join(f.downloads, "old.mkv")
+		linked = filepath.Join(f.links, "a.mkv")
+		writeFile(t, normal)
+		writeFile(t, linked)
+	})
+
+	run := f.run(t)
+	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
+	require.False(t, run.Partial)
+	require.True(t, run.IdentityComplete)
+	require.Contains(t, run.ErrorMessage, f.links)
+	require.Equal(t, 1, run.FilesDeleted)
+	require.NoFileExists(t, normal)
+	require.FileExists(t, linked)
+	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted}}, f.rows(t))
 }

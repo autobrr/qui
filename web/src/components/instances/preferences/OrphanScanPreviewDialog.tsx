@@ -185,7 +185,7 @@ export function OrphanScanPreviewDialog({
       <div className="shrink-0 pb-3 text-sm text-muted-foreground">
         {t("preferences.orphanScanPreview.itemsCount", { count: run.filesFound, size: formatBytes(totalSize) })}
         {run.truncated && t("preferences.orphanScanPreview.truncated")}
-        {run.linkBaseDirFiles > 0 && (
+        {(run.linkBaseDirFiles ?? 0) > 0 && (
           <p className="mt-1">{t("preferences.orphanScanPreview.linkBaseDirCount", { count: run.linkBaseDirFiles })}</p>
         )}
       </div>
@@ -194,13 +194,6 @@ export function OrphanScanPreviewDialog({
         <div role="alert" className="mb-3 shrink-0 max-h-40 overflow-auto rounded-md border border-warning/20 bg-warning/10 p-3 text-sm text-warning">
           {run.partial && <p className="mb-1 font-medium">{t("preferences.orphanScanOverview.statusPartial")}</p>}
           <p className="whitespace-pre-wrap break-all">{incognito.reason(run.errorMessage)}</p>
-        </div>
-      )}
-
-      {run.linkBaseDirNote && (
-        <div className="mb-3 shrink-0 max-h-40 overflow-auto rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
-          <p className="mb-1 font-medium">{t("preferences.orphanScanOverview.linkBaseDirNote")}</p>
-          <p className="whitespace-pre-wrap break-all">{incognito.reason(run.linkBaseDirNote)}</p>
         </div>
       )}
 

@@ -564,12 +564,17 @@ func TestOrphanScanReadsIntegerBooleanColumns(t *testing.T) {
 			identity_complete INTEGER NOT NULL DEFAULT 0,
 			filesystem_endpoint TEXT NOT NULL DEFAULT '',
 			link_base_dirs TEXT NOT NULL DEFAULT '',
-			link_base_dir_note TEXT NOT NULL DEFAULT '',
-			link_base_dir_files INTEGER NOT NULL DEFAULT 0,
 			files_kept INTEGER NOT NULL DEFAULT 0,
 			error_message TEXT,
 			started_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			completed_at TIMESTAMP
+		)
+	`)
+	mustExec(t, db, `
+		CREATE TABLE orphan_scan_files (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			run_id INTEGER NOT NULL,
+			link_base_dir_only INTEGER NOT NULL DEFAULT 0
 		)
 	`)
 	mustExec(t, db, `

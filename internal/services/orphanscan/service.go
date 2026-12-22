@@ -949,7 +949,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	}
 	allOrphans = append(allOrphans, baseWalk.orphans...)
 	orphanOnlyDirs = append(orphanOnlyDirs, baseWalk.dirs...)
-	if err := s.store.UpdateRunLinkBaseDirs(ctx, runID, baseRoots, strings.Join(baseWalk.notes, "\n")); err != nil {
+	if err := s.store.UpdateRunLinkBaseDirs(ctx, runID, baseRoots); err != nil {
 		log.Error().Err(err).Msg("orphanscan: failed to update link base directories")
 	}
 
@@ -970,12 +970,8 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	}
 
 	progress.setStage(ScanStageChecking)
-	allOrphans = dedupeOrphans(d, allOrphans)
-	if len(baseRoots) > 0 {
-		markLinkBaseDirOnly(d, walkRoots, allOrphans)
-	}
-	allOrphans = dropAliasOrphans(ctx, backend, instance, allOrphans, keys)
-	filesFound := countTodayRows(allOrphans)
+	allOrphans = dropAliasOrphans(ctx, backend, instance, dedupeOrphans(d, allOrphans), keys)
+	filesFound := countScanPathRows(allOrphans)
 	if err := s.store.UpdateRunIdentityComplete(ctx, runID, !keys.incomplete); err != nil {
 		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to record file identity")
 	}
@@ -1001,9 +997,6 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 			}
 		}
 		log.Info().Int("abandonedDirs", len(abandoned)).Msg("orphanscan: collected abandoned directories")
-		if len(baseRoots) > 0 {
-			markLinkBaseDirOnly(d, walkRoots, abandoned)
-		}
 		allOrphans = dedupeOrphans(d, append(allOrphans, abandoned...))
 	}
 
@@ -1059,6 +1052,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	if keys.incomplete && len(allOrphans) > 0 && models.FilesystemCapabilitiesOf(instance).Identity {
 		scanWarnings = append(scanWarnings, IdentityIncompleteMessage)
 	}
+	scanWarnings = append(scanWarnings, baseWalk.warnings...)
 	scanWarning := strings.Join(scanWarnings, "\n\n")
 	if partial {
 		if err := s.store.UpdateRunPartial(ctx, runID, scanWarning); err != nil {
@@ -1223,6 +1217,7 @@ func dedupeOrphans(d fsops.PathDialect, allOrphans []OrphanFile) []OrphanFile {
 		if o.ModifiedAt.After(existing.ModifiedAt) {
 			existing.ModifiedAt = o.ModifiedAt
 		}
+		existing.LinkBaseDirOnly = existing.LinkBaseDirOnly && o.LinkBaseDirOnly
 		byPath[key] = existing
 	}
 
@@ -1240,14 +1235,14 @@ func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID in
 		return
 	}
 
-	if run.TriggeredBy != "scheduled" {
+	if run.TriggeredBy != "scheduled" || settings == nil || !settings.AutoCleanupEnabled {
+		return
+	}
+	if run.LinkBaseDirFiles == run.FilesFound {
+		s.keepLinkBaseDirRun(ctx, instanceID, run)
 		return
 	}
 	if run.Partial {
-		return
-	}
-
-	if settings == nil || !settings.AutoCleanupEnabled {
 		return
 	}
 
@@ -1261,11 +1256,6 @@ func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID in
 			Int("filesFound", filesFound).
 			Int("threshold", maxFiles).
 			Msg("orphanscan: skipping auto-cleanup (file count exceeds threshold)")
-		return
-	}
-
-	if run.LinkBaseDirFiles == run.FilesFound {
-		s.keepLinkBaseDirRun(ctx, instanceID, run)
 		return
 	}
 
@@ -1326,6 +1316,7 @@ func (s *Service) keepLinkBaseDirRun(ctx context.Context, instanceID int, run *m
 		Type:                 notifications.EventOrphanScanCompleted,
 		InstanceID:           instanceID,
 		OrphanScanRunID:      run.ID,
+		OrphanScanPartial:    run.Partial,
 		OrphanScanFilesFound: run.FilesFound,
 		ErrorMessage:         run.ErrorMessage,
 		StartedAt:            startedAt,

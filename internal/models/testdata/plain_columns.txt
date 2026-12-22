@@ -529,8 +529,6 @@ orphan_scan_runs.folders_deleted
 orphan_scan_runs.id
 orphan_scan_runs.identity_complete
 orphan_scan_runs.instance_id
-orphan_scan_runs.link_base_dir_files
-orphan_scan_runs.link_base_dir_note
 orphan_scan_runs.link_base_dirs
 orphan_scan_runs.partial
 orphan_scan_runs.scan_paths

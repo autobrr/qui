@@ -55,14 +55,7 @@ func (p *protectedPaths) skippingRootsBelow(root string, walkRoots []string) *pr
 	return &skipping
 }
 
-func markLinkBaseDirOnly(d fsops.PathDialect, walkRoots []string, rows []OrphanFile) {
-	reached := newScanRootMatcher(d, walkRoots)
-	for i := range rows {
-		rows[i].LinkBaseDirOnly = reached.find(rows[i].Path) == ""
-	}
-}
-
-func countTodayRows(rows []OrphanFile) int {
+func countScanPathRows(rows []OrphanFile) int {
 	n := 0
 	for i := range rows {
 		if !rows[i].LinkBaseDirOnly {
@@ -73,9 +66,9 @@ func countTodayRows(rows []OrphanFile) int {
 }
 
 type linkBaseDirWalk struct {
-	orphans []OrphanFile
-	dirs    []AbandonedDir
-	notes   []string
+	orphans  []OrphanFile
+	dirs     []AbandonedDir
+	warnings []string
 }
 
 func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protected *protectedPaths, gracePeriod time.Duration,
@@ -83,21 +76,26 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 ) (linkBaseDirWalk, error) {
 	var walk linkBaseDirWalk
 	for _, root := range baseRoots {
-		denied, incomplete := keys.denied, keys.incomplete
+		gaps, incomplete := keys.gaps, keys.incomplete
 		orphans, dirs, err := walkForScope(ctx, root, protected.skippingRootsBelow(root, walkRoots), gracePeriod, backend, instance, collectDirs, keys)
 		switch {
 		case ctx.Err() != nil:
 			return walk, ctx.Err()
 		case isMissingRoot(err):
-			walk.notes = append(walk.notes, fmt.Sprintf("Link base directory %s does not exist, so the scan did not look in it.", root))
 		case err != nil:
 			log.Warn().Err(err).Str("root", root).Msg("orphanscan: cannot read link base directory")
 			keys.incomplete = incomplete
-			walk.notes = append(walk.notes, fmt.Sprintf("Could not read link base directory %s, so the scan lists nothing from it: %v", root, err))
-		case keys.denied > denied:
+			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read link base directory %s, so this scan lists nothing from it: %v", root, err))
+		case keys.gaps > gaps:
 			keys.incomplete = incomplete
-			walk.notes = append(walk.notes, fmt.Sprintf("Could not read every folder in link base directory %s, so the scan lists nothing from it.", root))
+			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read every file in link base directory %s, so this scan lists nothing from it.", root))
 		default:
+			for i := range orphans {
+				orphans[i].LinkBaseDirOnly = true
+			}
+			for i := range dirs {
+				dirs[i].linkBaseDirOnly = true
+			}
 			walk.orphans = append(walk.orphans, orphans...)
 			walk.dirs = append(walk.dirs, dirs...)
 		}

@@ -15,7 +15,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 )
 
-func TestLinkBaseDirs_AnUnreadableDirectoryIsANoteNotAPartialScan(t *testing.T) {
+func TestLinkBaseDirs_AnUnreadableDirectoryIsAWarningNotAPartialScan(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		unreadable func(links string) string
@@ -43,8 +43,7 @@ func TestLinkBaseDirs_AnUnreadableDirectoryIsANoteNotAPartialScan(t *testing.T) 
 			require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
 			require.False(t, run.Partial)
 			require.True(t, run.IdentityComplete)
-			require.Empty(t, run.ErrorMessage)
-			require.Contains(t, run.LinkBaseDirNote, f.links)
+			require.Contains(t, run.ErrorMessage, f.links)
 			require.Equal(t, 1, run.FilesDeleted)
 			require.Zero(t, run.FilesKept)
 			require.NoFileExists(t, normal)

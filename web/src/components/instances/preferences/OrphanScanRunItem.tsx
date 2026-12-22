@@ -58,8 +58,7 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
   const statusBadge = getOrphanScanStatusBadge(run, t)
   const hasError = !!run.errorMessage
   const hasScanPaths = run.scanPathCount > 0
-  const linkBaseDirNote = run.linkBaseDirNote ?? ""
-  const hasDetails = hasError || hasScanPaths || linkBaseDirNote !== ""
+  const hasDetails = hasError || hasScanPaths
   const [opened, setOpened] = useState(false)
   const pathsQuery = useOrphanScanRunPaths(run.instanceId, run.id, opened && hasScanPaths)
   const pathsBox = pathsQuery.data
@@ -140,14 +139,6 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
             )}>
               <CopyButton value={run.errorMessage ?? ""} label={t("preferences.orphanScanOverview.errorMessage")} className="absolute top-1 right-1 h-7 w-7 opacity-60 hover:opacity-100" />
               {incognito.reason(run.errorMessage ?? "")}
-            </div>
-          )}
-          {linkBaseDirNote !== "" && (
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">{t("preferences.orphanScanOverview.linkBaseDirNote")}</p>
-              <div className="p-3 rounded-md border bg-muted/40 text-xs font-mono whitespace-pre-wrap break-all">
-                {incognito.reason(linkBaseDirNote)}
-              </div>
             </div>
           )}
           {hasScanPaths && (

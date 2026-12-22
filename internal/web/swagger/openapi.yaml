@@ -16753,13 +16753,10 @@ components:
           description: Link base directories of the instance that the run walked besides its scan paths. Only the response for one run includes this field; the runs list leaves it out.
         linkBaseDirFiles:
           type: integer
-          description: Number of entries in filesFound that only a link base directory brought into the scan. Automatic cleanup never deletes them.
+          description: Number of entries in filesFound that only a link base directory brought into the scan. Automatic cleanup never deletes them. Only the response for one run includes this field; the runs list leaves it out.
         filesKept:
           type: integer
           description: Number of entries that automatic cleanup kept for review, because only a link base directory brought them into the scan
-        linkBaseDirNote:
-          type: string
-          description: Link base directories that the run could not read. The run lists nothing from them, and they do not make it a partial scan.
         errorMessage:
           type: string
           nullable: true

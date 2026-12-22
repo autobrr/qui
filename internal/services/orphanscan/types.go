@@ -79,9 +79,10 @@ type OrphanFile struct {
 }
 
 type AbandonedDir struct {
-	Path        string
-	ModTime     time.Time
-	directFiles int
+	Path            string
+	ModTime         time.Time
+	directFiles     int
+	linkBaseDirOnly bool
 }
 
 type Settings struct {

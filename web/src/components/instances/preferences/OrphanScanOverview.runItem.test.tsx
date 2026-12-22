@@ -53,7 +53,6 @@ function makeRun(overrides: Partial<OrphanScanRun> = {}): OrphanScanRun {
     completedAt: "2026-01-01T00:00:00Z",
     filesystemMode: "local",
     identityComplete: true,
-    linkBaseDirFiles: 0,
     filesKept: 0,
     ...overrides,
   }
@@ -169,16 +168,6 @@ describe("OrphanScanRunItem", () => {
 
     for (const fragment of want) expect(container.textContent).toContain(`preferences.orphanScanOverview.${fragment}`)
     for (const fragment of omit) expect(container.textContent).not.toContain(`preferences.orphanScanOverview.${fragment}`)
-  })
-
-  it("expands a run whose only detail is a note about the link base directories", () => {
-    const note = "Link base directory /data/links does not exist, so the scan did not look in it."
-    const { container } = render(<OrphanScanRunItem run={makeRun({ linkBaseDirNote: note })} />)
-
-    fireEvent.click(container.querySelector("button")!)
-
-    expect(container.textContent).toContain("preferences.orphanScanOverview.linkBaseDirNote")
-    expect(container.textContent).toContain(note)
   })
 
   it.each([
