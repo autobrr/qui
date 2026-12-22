@@ -412,3 +412,20 @@ func TestLinkRowGuard_DeletesAHardlinkOfAFileATorrentUsesElsewhere(t *testing.T)
 	require.Equal(t, "deleted: ", a.confirm(t)["links/T/x.mkv"])
 	require.FileExists(t, seed)
 }
+
+func TestLinkRowGuard_ReadsAnotherInstanceWithADeadline(t *testing.T) {
+	a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) { writeFile(t, a.link("T", "x.mkv")) })
+	rows, err := a.store.GetFilesForDeletion(t.Context(), a.runID)
+	require.NoError(t, err)
+	var deadlines int
+	stubSync(a.svc).getAllTorrents = func(ctx context.Context, _ int) ([]qbt.Torrent, error) {
+		if _, ok := ctx.Deadline(); ok {
+			deadlines++
+		}
+		return nil, ctx.Err()
+	}
+
+	guard := a.svc.newLinkRowGuard(t.Context(), a.instance, local.NewBackend(), &buildFileMapResult{}, rows)
+	require.Empty(t, guard.held)
+	require.Equal(t, 2, deadlines)
+}
