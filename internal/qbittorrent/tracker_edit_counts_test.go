@@ -59,8 +59,9 @@ func TestRemovingATrackerPreservesFiltersForOtherDomainsWithoutMainData(t *testi
 	client := &Client{instanceID: 1}
 	torrent := &qbt.Torrent{Hash: hashA, Tracker: oldURL, TrackersCount: 2}
 	sm.setValidatedTrackerMapping(1, newValidatedTrackerMapping())
-	sm.addHashToTrackerMapping(1, hashA, "old.example.invalid")
-	sm.addHashToTrackerMapping(1, hashA, "keep.example.invalid")
+	sm.editTrackers(1, client, TrackerURLs{Added: []string{oldURL, keepURL}}, []string{hashA})
+	_, pending := client.trackerExclusionSnapshot()
+	require.Empty(t, pending, "adding trackers must not retain the torrent for removal")
 
 	sm.editTrackers(1, client, TrackerURLs{Removed: []string{oldURL}}, []string{hashA})
 	rule := sm.torrentListRuleFor(client, FilterOptions{Trackers: []string{"keep.example.invalid"}}, nil, nil, false)
@@ -85,11 +86,13 @@ func TestLastTrackerStaysRemovedWhenItsMembershipSyncsBeforeTheTorrent(t *testin
 		main := &qbt.MainData{Trackers: update.Trackers}
 		return sm.calculateCountsFromTorrentsWithTrackers(t.Context(), client, update.Snapshot.Torrents(), main, false, false).Trackers
 	}
-	membership := source.Partial(t, `{"rid":2,"trackers":{"`+oldURL+`":["`+hashB+`"]}}`)
+	stale := source.Partial(t, `{"rid":2,"trackers":{"`+oldURL+`":["`+hashA+`","`+hashB+`"]}}`)
+	require.Equal(t, map[string]int{"": 1}, counts(stale))
+	membership := source.Partial(t, `{"rid":3,"trackers":{"`+oldURL+`":["`+hashB+`"]}}`)
 	require.Equal(t, map[string]int{"": 1}, counts(membership))
-	summary := source.Partial(t, `{"rid":3,"torrents":{"`+hashA+`":{"tracker":"","trackers_count":0}}}`)
+	summary := source.Partial(t, `{"rid":4,"torrents":{"`+hashA+`":{"tracker":"","trackers_count":0}}}`)
 	require.Equal(t, map[string]int{"": 1}, counts(summary))
-	restored := source.Partial(t, `{"rid":4,"trackers":{"`+oldURL+`":["`+hashA+`","`+hashB+`"]}}`)
+	restored := source.Partial(t, `{"rid":5,"trackers":{"`+oldURL+`":["`+hashA+`","`+hashB+`"]}}`)
 	require.Equal(t, map[string]int{"old.example.invalid": 1}, counts(restored))
 }
 
