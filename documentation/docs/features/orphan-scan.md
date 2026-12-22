@@ -100,16 +100,16 @@ In [hardlink or reflink mode](./cross-seed/hardlink-mode.md), qui builds the fil
 
 qui keeps no record of the files that it linked, so it cannot tell a leftover cross-seed from a file that you put there yourself. For this reason the files that only a link base directory brings into the scan are handled with more care:
 
-- The preview marks each of them with **Link base directory**, and says how many there are. The CSV export has a **Link base directory only** column. **Delete** removes them with the rest of the list, so review them first.
-- Auto-cleanup never deletes them. A scheduled run deletes the other orphans as before, keeps these for review, and then completes. The run details show how many it kept. A scheduled run that finds only such files completes too, so it never blocks the next scan.
+- The preview marks each of them with **Link base directory only**, and says how many there are. The CSV export has a **Link base directory only** column. **Delete** removes them with the rest of the list, so review them first.
+- Auto-cleanup never deletes them. A scheduled run deletes the other orphans as before, keeps these for review, and then completes. The run details show how many it kept. A scheduled run that finds only such files completes too, also when it is a partial scan, so it never blocks the next scan.
 - They do not count toward **Max files threshold**.
 - **Max items per run** drops them first, so they never push an orphan from your other scan paths out of the list.
 
 A file that your other scan paths reach is handled as before, also when it is inside a link base directory. This is the case when a link base directory is inside the default save path and **Scan Default Save Path** is on.
 
-Ignore paths, the grace period, and the protection of files that other instances and a [cross-seed route](./cross-seed/hardlink-mode.md#cross-seed-instance) use apply below a link base directory as they do elsewhere. To keep your own files there out of the list, add an ignore path for their folder. qui never lists or removes the link base directory itself.
+Ignore paths, the grace period, and the protection of files that other instances and a [cross-seed route](./cross-seed/hardlink-mode.md#cross-seed-instance) use apply below a link base directory as they do elsewhere. To keep your own files there out of the list, add an ignore path for their folder. qui never lists or removes a link base directory itself, also when it is empty and inside the default save path.
 
-A link base directory that is missing, or that qui cannot read completely, does not fail the scan and does not make it a [partial scan](#partial-scans). qui lists nothing from that directory, says so in the run details, and still cleans up your other scan paths.
+A link base directory is not a scan path. A missing one is skipped without a word. If qui cannot read a link base directory completely, including the file identity of every file in it, it lists nothing from that directory and says so in the run details. Neither case fails the scan or makes it a [partial scan](#partial-scans), and qui still cleans up your other scan paths.
 
 ## Abandoned directories
 
