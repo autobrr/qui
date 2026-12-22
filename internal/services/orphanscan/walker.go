@@ -209,7 +209,9 @@ func (k *fileKeys) of(entry fsops.WalkEntry, instance *models.Instance) (fsops.F
 	key, ok := fsops.FileKeyOf(entry.FileID, instance)
 	if !ok {
 		k.incomplete = true
-		k.gaps++
+		if instance == nil || models.FilesystemCapabilitiesOf(instance).Identity {
+			k.gaps++
+		}
 	}
 	return key, ok
 }

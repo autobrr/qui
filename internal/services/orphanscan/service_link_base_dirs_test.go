@@ -5,6 +5,7 @@ package orphanscan
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,6 +20,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/hardlink"
 )
@@ -31,7 +33,8 @@ func (g linkInstanceGetter) Get(context.Context, int) (*models.Instance, error) 
 
 type noIdentityBelowBackend struct {
 	fsops.Backend
-	dir string
+	dir  string
+	fail bool
 }
 
 func (b noIdentityBelowBackend) WalkDir(ctx context.Context, root string, opts fsops.WalkOptions) (<-chan fsops.WalkEntry, error) {
@@ -54,9 +57,14 @@ func (b noIdentityBelowBackend) WalkDir(ctx context.Context, root string, opts f
 				return
 			}
 		}
+		if b.fail && root == b.dir {
+			out <- fsops.WalkEntry{LstatInfo: fsops.LstatInfo{Path: filepath.Join(root, "lost")}, Err: errLinkLost}
+		}
 	}()
 	return out, nil
 }
+
+var errLinkLost = errors.New("connection to the server was lost")
 
 type linkOptions struct {
 	baseDirs            func(root string) string
@@ -71,11 +79,14 @@ type linkOptions struct {
 	peerSavePath        func(root string) string
 	aliases             func(root string) []string
 	noIdentityBelow     func(root string) string
+	failBelow           func(root string) string
 	missingSavePath     bool
+	events              chan notifications.Event
 }
 
 type linkFixture struct {
 	svc       *Service
+	instance  *models.Instance
 	store     *models.OrphanScanStore
 	runID     int64
 	root      string
@@ -101,6 +112,7 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 		UseHardlinks: !opts.reflinks && !opts.linkModeOff, UseReflinks: opts.reflinks && !opts.linkModeOff,
 		HardlinkBaseDir: baseDirs,
 	}
+	f.instance = instance
 	instances := []*models.Instance{instance}
 	if opts.peerSavePath != nil {
 		instances = append(instances, &models.Instance{ID: 2, Name: "peer", IsActive: true, HasLocalFilesystemAccess: true})
@@ -119,7 +131,14 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 	if opts.noIdentityBelow != nil {
 		backend = noIdentityBelowBackend{Backend: backend, dir: opts.noIdentityBelow(root)}
 	}
-	f.svc = NewService(DefaultConfig(), nil, f.store, nil, nil, fsops.NewPool(linkInstanceGetter{instance}, backend))
+	if opts.failBelow != nil {
+		backend = noIdentityBelowBackend{Backend: backend, dir: opts.failBelow(root), fail: true}
+	}
+	var notifier notifications.Notifier
+	if opts.events != nil {
+		notifier = scanNotifier{events: opts.events}
+	}
+	f.svc = NewService(DefaultConfig(), nil, f.store, nil, notifier, fsops.NewPool(linkInstanceGetter{instance}, backend))
 	stubSync(f.svc).getClient = func(context.Context, int) (healthChecker, error) {
 		return stubHealthChecker{healthy: true, lastSync: time.Now().Add(-time.Minute)}, nil
 	}
@@ -259,7 +278,8 @@ func TestLinkBaseDirs_ScheduledRunWithOnlyLinkBaseDirOrphansCompletes(t *testing
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var own, leftover string
-			f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 100, missingSavePath: tc.partial}, func(f *linkFixture) {
+			events := make(chan notifications.Event, 10)
+			f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 100, missingSavePath: tc.partial, events: events}, func(f *linkFixture) {
 				own = filepath.Join(f.links, "my-notes.txt")
 				leftover = filepath.Join(f.links, "TrackerA", "Show.S01E01.mkv", "Show.S01E01.mkv")
 				writeFile(t, own)
@@ -277,6 +297,14 @@ func TestLinkBaseDirs_ScheduledRunWithOnlyLinkBaseDirOrphansCompletes(t *testing
 				{path: "links/TrackerA/Show.S01E01.mkv/Show.S01E01.mkv", only: true, status: models.OrphanScanFileStatusKept},
 				{path: "links/my-notes.txt", only: true, status: models.OrphanScanFileStatusKept},
 			}, f.rows(t))
+
+			close(events)
+			sent := 0
+			for event := range events {
+				require.Equal(t, notifications.EventOrphanScanCompleted, event.Type)
+				sent++
+			}
+			require.Equal(t, 1, sent)
 
 			_, err := f.store.CreateRunIfNoActive(t.Context(), 1, "scheduled")
 			require.NoError(t, err)
@@ -331,17 +359,6 @@ func TestLinkBaseDirs_InsideTheDefaultSavePathKeepsTheScanPathBehaviour(t *testi
 	require.Zero(t, run.FilesKept)
 	require.NoFileExists(t, orphan)
 	require.DirExists(t, filepath.Join(f.downloads, "links"))
-}
-
-func TestLinkBaseDirs_NeverListsTheLinkBaseDirectory(t *testing.T) {
-	f := newLinkFixture(t, linkOptions{abandonedDirs: true}, func(f *linkFixture) {
-		require.NoError(t, os.MkdirAll(filepath.Join(f.links, "TrackerA", "Gone"), 0o750))
-	})
-
-	require.Equal(t, []linkRow{
-		{path: "links/TrackerA", only: true, status: models.OrphanScanFileStatusPending},
-		{path: "links/TrackerA/Gone", only: true, status: models.OrphanScanFileStatusPending},
-	}, f.rows(t))
 }
 
 func TestLinkBaseDirs_EveryConfiguredDirectoryInEveryLinkMode(t *testing.T) {
@@ -520,4 +537,128 @@ func TestLinkBaseDirs_AMissingFileIdentityKeepsTheScanPathCleanup(t *testing.T) 
 	require.NoFileExists(t, normal)
 	require.FileExists(t, linked)
 	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted}}, f.rows(t))
+}
+
+func TestLinkBaseDirs_ListedWithoutFileIdentityAndNeverAutoDeleted(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		scanOrphan bool
+		status     models.OrphanScanRunStatus
+	}{
+		{"beside an orphan of a scan path", true, models.OrphanScanRunStatusPreviewReady},
+		{"alone", false, models.OrphanScanRunStatusCompleted},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newModeFixture(t, "orphanscan-link-base-dirs-sftp", models.FilesystemModeRemote, nil)
+			links := t.TempDir()
+			linked := filepath.Join(links, "TrackerA", "x.mkv")
+			writeFile(t, linked)
+			if !tc.scanOrphan {
+				require.NoError(t, os.Remove(f.orphan))
+			}
+			f.instance.mu.Lock()
+			f.instance.inst.HardlinkBaseDir = links
+			f.instance.mu.Unlock()
+
+			run := f.scan(t, "scheduled")
+			f.svc.WaitForRuns()
+			run = f.run(t, run.ID)
+
+			require.Equal(t, tc.status, run.Status, run.ErrorMessage)
+			require.False(t, run.IdentityComplete)
+			files, err := f.store.ListFiles(t.Context(), run.ID, 10, 0, "size_desc")
+			require.NoError(t, err)
+			only := map[string]bool{}
+			for _, file := range files {
+				only[file.FilePath] = file.LinkBaseDirOnly
+			}
+			want := map[string]bool{linked: true}
+			if tc.scanOrphan {
+				want[f.orphan] = false
+			}
+			require.Equal(t, want, only)
+			require.Zero(t, f.removes.Load())
+			require.FileExists(t, linked)
+			if tc.scanOrphan {
+				require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID), fsops.ErrNotCapable)
+			}
+		})
+	}
+}
+
+func TestLinkBaseDirs_AWalkThatFailsAfterAGapKeepsTheScanPathCleanup(t *testing.T) {
+	var normal string
+	opts := linkOptions{
+		scheduled: true, autoCleanupMaxFiles: 100,
+		failBelow: func(root string) string { return filepath.Join(root, "links") },
+	}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		normal = filepath.Join(f.downloads, "old.mkv")
+		writeFile(t, normal)
+		writeFile(t, filepath.Join(f.links, "a.mkv"))
+	})
+
+	run := f.run(t)
+	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
+	require.True(t, run.IdentityComplete)
+	require.False(t, run.Partial)
+	require.Contains(t, run.ErrorMessage, errLinkLost.Error())
+	require.NoFileExists(t, normal)
+	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted}}, f.rows(t))
+}
+
+func TestLinkBaseDirs_AutoCleanupKeepsTheEmptyFoldersOfALinkBaseDirectory(t *testing.T) {
+	var normal, gone string
+	f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 100, abandonedDirs: true}, func(f *linkFixture) {
+		normal = filepath.Join(f.downloads, "old.mkv")
+		gone = filepath.Join(f.links, "TrackerA", "Gone")
+		writeFile(t, normal)
+		require.NoError(t, os.MkdirAll(gone, 0o750))
+	})
+
+	run := f.run(t)
+	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
+	require.Equal(t, []linkRow{
+		{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted},
+		{path: "links/TrackerA", only: true, status: models.OrphanScanFileStatusKept},
+		{path: "links/TrackerA/Gone", only: true, status: models.OrphanScanFileStatusKept},
+	}, f.rows(t))
+	require.NoFileExists(t, normal)
+	require.DirExists(t, gone)
+}
+
+func TestLinkBaseDirs_ADiscFolderHoldingALinkBaseDirectoryIsNotOneRow(t *testing.T) {
+	var linked string
+	opts := linkOptions{
+		scheduled: true, autoCleanupMaxFiles: 100,
+		baseDirs: func(root string) string { return filepath.Join(root, "downloads", "Movie", "links") },
+	}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		writeFile(t, filepath.Join(f.downloads, "Movie", "BDMV", "STREAM", "00001.m2ts"))
+		linked = filepath.Join(f.downloads, "Movie", "links", "x.mkv")
+		writeFile(t, linked)
+	})
+
+	run := f.run(t)
+	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
+	require.DirExists(t, filepath.Join(f.downloads, "Movie", "links"))
+	for _, row := range f.rows(t) {
+		require.NotEqual(t, "downloads/Movie", row.path)
+	}
+}
+
+func TestLinkBaseDirs_DeletionKeepsAFolderThatBecameALinkBaseDirectory(t *testing.T) {
+	var later string
+	f := newLinkFixture(t, linkOptions{abandonedDirs: true}, func(f *linkFixture) {
+		later = filepath.Join(f.downloads, "later")
+		require.NoError(t, os.MkdirAll(later, 0o750))
+	})
+	require.Equal(t, []linkRow{{path: "downloads/later", status: models.OrphanScanFileStatusPending}}, f.rows(t))
+
+	f.instance.HardlinkBaseDir = later
+	require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, f.runID))
+	f.svc.WaitForRuns()
+
+	require.DirExists(t, later)
+	require.Equal(t, []linkRow{{path: "downloads/later", status: models.OrphanScanFileStatusSkipped}}, f.rows(t))
 }

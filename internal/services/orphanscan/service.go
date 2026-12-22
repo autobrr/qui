@@ -1217,7 +1217,6 @@ func dedupeOrphans(d fsops.PathDialect, allOrphans []OrphanFile) []OrphanFile {
 		if o.ModifiedAt.After(existing.ModifiedAt) {
 			existing.ModifiedAt = o.ModifiedAt
 		}
-		existing.LinkBaseDirOnly = existing.LinkBaseDirOnly && o.LinkBaseDirOnly
 		byPath[key] = existing
 	}
 
@@ -1311,12 +1310,14 @@ func (s *Service) keepLinkBaseDirRun(ctx context.Context, instanceID int, run *m
 	}
 	s.emitRun(instanceID, run.ID)
 	log.Info().Int64("run", run.ID).Int("kept", run.FilesFound).Msg("orphanscan: auto-cleanup kept the files of the link base directories for review")
+	if run.Partial {
+		return
+	}
 	startedAt, completedAt := s.getRunTimes(ctx, run.ID)
 	s.notify(ctx, notifications.Event{
 		Type:                 notifications.EventOrphanScanCompleted,
 		InstanceID:           instanceID,
 		OrphanScanRunID:      run.ID,
-		OrphanScanPartial:    run.Partial,
 		OrphanScanFilesFound: run.FilesFound,
 		ErrorMessage:         run.ErrorMessage,
 		StartedAt:            startedAt,
