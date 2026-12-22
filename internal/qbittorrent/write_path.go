@@ -232,8 +232,8 @@ func (sm *SyncManager) removeTrackerURLs(ctx context.Context, instanceID int, cl
 			}
 		}
 	}
-	if len(hashes) == 1 && client != nil && client.api != nil && len(drop) != 0 {
-		sm.keepLiveTrackerDomains(ctx, client, hashes[0], drop)
+	if len(hashes) == 1 && client != nil && sm.clientPool != nil && len(drop) != 0 {
+		sm.keepLiveTrackerDomains(ctx, instanceID, hashes[0], drop)
 	}
 	for domain, targets := range drop {
 		for hash := range targets {
@@ -242,8 +242,10 @@ func (sm *SyncManager) removeTrackerURLs(ctx context.Context, instanceID int, cl
 	}
 }
 
-func (sm *SyncManager) keepLiveTrackerDomains(ctx context.Context, client *Client, hash string, drop map[string]map[string]struct{}) {
-	rows, err := client.api.GetTorrentTrackersCtx(ctx, hash)
+func (sm *SyncManager) keepLiveTrackerDomains(ctx context.Context, instanceID int, hash string, drop map[string]map[string]struct{}) {
+	readCtx, cancel := context.WithTimeout(ctx, bulkActionSyncRetryTimeout)
+	defer cancel()
+	rows, err := sm.GetTorrentTrackers(readCtx, instanceID, hash)
 	if err != nil {
 		return
 	}
@@ -251,7 +253,7 @@ func (sm *SyncManager) keepLiveTrackerDomains(ctx context.Context, client *Clien
 		domain := sm.ExtractDomainFromURL(row.Url)
 		if drop[domain] != nil {
 			delete(drop, domain)
-			sm.addHashToTrackerMapping(client.instanceID, hash, domain)
+			sm.addHashToTrackerMapping(instanceID, hash, domain)
 		}
 	}
 }
