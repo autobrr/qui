@@ -68,11 +68,26 @@ func underAnyDir(d fsops.PathDialect, path string, dirs []string) bool {
 	return slices.ContainsFunc(dirs, func(dir string) bool { return isSameOrDescendantPath(d, path, dir) })
 }
 
+func holdsAnyDir(d fsops.PathDialect, path string, dirs []string) bool {
+	return slices.ContainsFunc(dirs, func(dir string) bool { return isSameOrDescendantPath(d, dir, path) })
+}
+
+func withoutPendingLinkBaseDirs(d fsops.PathDialect, baseRoots, metadataRoots []string) (walk, warnings []string) {
+	for _, root := range baseRoots {
+		if underAnyDir(d, root, metadataRoots) {
+			warnings = append(warnings, fmt.Sprintf("A torrent that waits for its metadata holds link base directory %s, so this scan lists nothing from it.", root))
+			continue
+		}
+		walk = append(walk, root)
+	}
+	return walk, warnings
+}
+
 func (r *buildFileMapResult) holdsLinkRow(d fsops.PathDialect, row *models.OrphanScanFile) string {
 	switch {
 	case underAnyDir(d, row.FilePath, r.unreadableLinkBaseDirs):
 		return unreadableLinkPeerSkip
-	case row.LinkBaseDirOnly && underAnyDir(d, row.FilePath, r.metadataRoots):
+	case row.LinkBaseDirOnly && (underAnyDir(d, row.FilePath, r.metadataRoots) || holdsAnyDir(d, row.FilePath, r.metadataRoots)):
 		return "a torrent that waits for its metadata may use this path"
 	}
 	return ""

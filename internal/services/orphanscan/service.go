@@ -909,6 +909,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	var orphanOnlyDirs []AbandonedDir
 	anyRootScanned := false
 	keys := newFileKeys()
+	baseRoots, pendingWarnings := withoutPendingLinkBaseDirs(d, baseRoots, result.metadataRoots)
 	progress.startWalk(result.torrentCount, len(walkRoots)+len(baseRoots), keys)
 
 	for _, root := range walkRoots {
@@ -1055,7 +1056,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	if keys.incomplete && len(allOrphans) > 0 && models.FilesystemCapabilitiesOf(instance).Identity {
 		scanWarnings = append(scanWarnings, IdentityIncompleteMessage)
 	}
-	scanWarnings = append(scanWarnings, slices.Concat(result.unreadableLinkPeers, baseWalk.warnings)...)
+	scanWarnings = append(scanWarnings, slices.Concat(result.unreadableLinkPeers, pendingWarnings, baseWalk.warnings)...)
 	scanWarning := strings.Join(scanWarnings, "\n\n")
 	if partial {
 		if err := s.store.UpdateRunPartial(ctx, runID, scanWarning); err != nil {

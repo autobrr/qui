@@ -298,6 +298,9 @@ func TestLinkBaseDirs_ATorrentWithoutMetadataNearAScanPathOrAboveALinkBaseDirect
 
 		f.runID = f.scan(t, false)
 		require.Equal(t, []linkRow{}, f.rows(t))
+		run := f.run(t)
+		require.False(t, run.Partial)
+		require.Contains(t, run.ErrorMessage, "A torrent that waits for its metadata holds link base directory "+f.links)
 	})
 }
 
@@ -317,4 +320,32 @@ func TestLinkBaseDirs_CaseVariantsMergeOnlyWhenTheyAreOneDirectory(t *testing.T)
 		require.Equal(t, []string{"/data/links", "/data/Links"}, dirs)
 		require.Equal(t, []string{"/data/Downloads/links"}, unreached)
 	}
+}
+
+func TestLinkBaseDirs_DeletionKeepsADiscFolderThatHoldsAFolderOfATorrentWithoutMetadata(t *testing.T) {
+	var movie string
+	f := newLinkFixture(t, linkOptions{}, func(f *linkFixture) {
+		movie = filepath.Join(f.links, "Movie")
+		writeFile(t, filepath.Join(movie, "BDMV", "index.bdmv"))
+		writeFile(t, filepath.Join(movie, "BDMV", "STREAM", "00001.m2ts"))
+	})
+	require.Equal(t, []linkRow{{path: "links/Movie", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
+
+	f.extra = []qbt.Torrent{magnet(filepath.Join(movie, "Extras"))}
+	require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, f.runID))
+	f.svc.WaitForRuns()
+
+	require.DirExists(t, movie)
+	require.Equal(t, []linkRow{{path: "links/Movie", only: true, status: models.OrphanScanFileStatusSkipped}}, f.rows(t))
+}
+
+func TestLinkBaseDirs_WalksOnlyTheAbsoluteConfiguredDirectories(t *testing.T) {
+	f := newLinkFixture(t, linkOptions{baseDirs: func(root string) string {
+		return "relative/links," + string(filepath.Separator) + "," + filepath.Join(root, "links")
+	}}, func(f *linkFixture) {
+		writeFile(t, filepath.Join(f.links, "a.mkv"))
+	})
+
+	require.Equal(t, []string{f.links}, f.run(t).LinkBaseDirs)
+	require.Equal(t, []linkRow{{path: "links/a.mkv", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
 }

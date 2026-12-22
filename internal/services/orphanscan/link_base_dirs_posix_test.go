@@ -55,3 +55,22 @@ func TestLinkBaseDirs_AnUnreadableDirectoryIsAWarningNotAPartialScan(t *testing.
 		})
 	}
 }
+
+func TestLinkBaseDirs_DoesNotEnterTheFolderOfATorrentWithoutMetadata(t *testing.T) {
+	var locked string
+	opts := linkOptions{magnetIn: func(root string) string { return filepath.Join(root, "links", "A") }}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		writeFile(t, filepath.Join(f.links, "x.mkv"))
+		locked = filepath.Join(f.links, "A", "locked")
+		writeFile(t, filepath.Join(locked, "y.mkv"))
+		require.NoError(t, os.Chmod(locked, 0))
+		t.Cleanup(func() { _ = os.Chmod(locked, 0o750) })
+		if _, err := os.ReadDir(locked); err == nil {
+			t.Skip("this user reads a folder without read permission")
+		}
+	})
+
+	run := f.run(t)
+	require.NotContains(t, run.ErrorMessage, f.links)
+	require.Equal(t, []linkRow{{path: "links/x.mkv", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
+}
