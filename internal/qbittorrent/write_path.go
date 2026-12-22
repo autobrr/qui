@@ -191,7 +191,42 @@ func (sm *SyncManager) editTrackers(instanceID int, client *Client, urls Tracker
 		}
 	}
 	if len(urls.Removed) > 0 {
-		sm.removeHashFromAllTrackerMappings(instanceID, hashes)
+		sm.removeTrackerURLs(instanceID, client, urls.Removed, hashes)
+	}
+}
+
+func (sm *SyncManager) removeTrackerURLs(instanceID int, client *Client, removed, hashes []string) {
+	drop := make(map[string]map[string]struct{})
+	for _, url := range removed {
+		if domain := sm.ExtractDomainFromURL(url); knownDomain(domain) && drop[domain] == nil {
+			drop[domain] = setOf(hashes)
+		}
+	}
+	var pending, trackers map[string][]string
+	if client != nil {
+		pending = client.recordTrackerRemovals(removed, hashes)
+		if owner := client.SyncOwner(); owner != nil {
+			trackers = owner.GetTrackersUnchecked()
+		}
+	}
+	for url, members := range trackers {
+		targets := drop[sm.ExtractDomainFromURL(url)]
+		if len(targets) == 0 || slices.Contains(removed, url) {
+			continue
+		}
+		for _, hash := range members {
+			if !slices.Contains(pending[hash], url) {
+				delete(targets, hash)
+				if len(targets) == 0 {
+					break
+				}
+			}
+		}
+	}
+	for domain, targets := range drop {
+		for hash := range targets {
+			sm.removeHashFromTrackerMapping(instanceID, hash, domain)
+		}
 	}
 }
 

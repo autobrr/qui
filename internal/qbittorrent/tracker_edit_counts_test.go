@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 )
 
@@ -46,6 +47,26 @@ func TestATrackerEditMovesTheTrackerCountsOfTheEditedTorrentsOnly(t *testing.T) 
 			require.Equal(t, tc.want, counts, "a write with no live client still moves the counts of the torrents it names")
 		})
 	}
+}
+
+func TestRemovingATrackerPreservesFiltersForOtherDomainsWithoutMainData(t *testing.T) {
+	t.Parallel()
+	const oldURL = "https://old.example.invalid/announce"
+	const keepURL = "https://keep.example.invalid/announce"
+	sm := NewSyncManager(nil, nil)
+	client := &Client{instanceID: 1}
+	torrent := &qbt.Torrent{Hash: hashA, Tracker: oldURL, TrackersCount: 2}
+	sm.setValidatedTrackerMapping(1, newValidatedTrackerMapping())
+	sm.addHashToTrackerMapping(1, hashA, "old.example.invalid")
+	sm.addHashToTrackerMapping(1, hashA, "keep.example.invalid")
+
+	sm.editTrackers(1, client, TrackerURLs{Removed: []string{oldURL}}, []string{hashA})
+	rule := sm.torrentListRuleFor(client, FilterOptions{Trackers: []string{"keep.example.invalid"}}, nil, nil, false)
+	require.True(t, rule.match(torrent))
+
+	sm.editTrackers(1, client, TrackerURLs{Removed: []string{keepURL}}, []string{hashA})
+	noTracker := sm.torrentListRuleFor(client, FilterOptions{Trackers: []string{""}}, nil, nil, false)
+	require.True(t, noTracker.match(torrent), "the primary tracker and count still describe both removed URLs")
 }
 
 func TestRemoveTrackersSendsTheExactAddressesToQBittorrent(t *testing.T) {

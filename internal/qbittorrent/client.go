@@ -60,6 +60,7 @@ type Client struct {
 	peerSyncManager      map[infohash.Hash]*peerSyncEntry
 	optimisticUpdates    *ttlcache.Cache[string, *OptimisticTorrentUpdate]
 	trackerExclusions    map[string]map[string]struct{}
+	removedTrackerURLs   map[string][]string
 	lastServerState      *qbt.ServerState
 	appInfoCache         *AppInfo
 	appInfoFetchedAt     time.Time
@@ -328,6 +329,11 @@ func (c *Client) carrySharedPaths(prev, next *qbt.SyncSnapshot, changes qbt.Main
 
 func (c *Client) handleSyncUpdate(update qbt.SyncUpdate) {
 	full := c.fullUpdate.Swap(false)
+	if full || update.Changes.Trackers {
+		c.mu.Lock()
+		c.removedTrackerURLs = nil
+		c.mu.Unlock()
+	}
 	prev := c.fullList.Load()
 	if len(update.Changes.TorrentsLeftOut) == 0 {
 		c.fullList.Store(update.Snapshot)
@@ -1020,6 +1026,21 @@ func (c *Client) applyOptimisticCacheUpdate(hashes []infohash.Hash, action strin
 	log.Debug().Int("instanceID", c.instanceID).Str("action", action).Int("hashCount", len(hashes)).Msg("Completed optimistic cache update")
 }
 
+func (c *Client) recordTrackerRemovals(urls, hashes []string) map[string][]string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	removed := maps.Clone(c.removedTrackerURLs)
+	if removed == nil {
+		removed = make(map[string][]string, len(hashes))
+	}
+	for _, hash := range hashes {
+		removed[hash] = append(slices.Clip(removed[hash]), urls...)
+	}
+	c.removedTrackerURLs = removed
+	c.countsGen.Add(1)
+	return removed
+}
+
 func (c *Client) addTrackerExclusions(domain string, hashes []string) {
 	if domain == "" || len(hashes) == 0 {
 		return
@@ -1071,23 +1092,19 @@ func (c *Client) removeTrackerExclusions(domain string, hashes []string) {
 	}
 }
 
-func (c *Client) getTrackerExclusionsCopy() map[string]map[string]struct{} {
+func (c *Client) trackerExclusionSnapshot() (map[string]map[string]struct{}, map[string][]string) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
 	if len(c.trackerExclusions) == 0 {
-		return nil
+		return nil, c.removedTrackerURLs
 	}
 
 	copyMap := make(map[string]map[string]struct{}, len(c.trackerExclusions))
 	for domain, hashes := range c.trackerExclusions {
-		inner := make(map[string]struct{}, len(hashes))
-		for hash := range hashes {
-			inner[hash] = struct{}{}
-		}
-		copyMap[domain] = inner
+		copyMap[domain] = maps.Clone(hashes)
 	}
-	return copyMap
+	return copyMap, c.removedTrackerURLs
 }
 
 func (c *Client) clearTrackerExclusions(domains []string) {

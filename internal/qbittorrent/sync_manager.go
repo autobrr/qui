@@ -3104,7 +3104,7 @@ func (sm *SyncManager) torrentListRuleFor(client *Client, filters FilterOptions,
 func (sm *SyncManager) trackerSources(client *Client, mainData *qbt.MainData) trackerSources {
 	src := trackerSources{mainData: mainData, extractDomain: sm.ExtractDomainFromURL}
 	if client != nil {
-		src.exclusions = client.getTrackerExclusionsCopy()
+		src.exclusions, src.removedURLs = client.trackerExclusionSnapshot()
 	}
 	return src
 }

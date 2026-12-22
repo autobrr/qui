@@ -100,6 +100,37 @@ describe("useDetailEdits", () => {
     expect(mocks.toast.error).toHaveBeenCalledWith("detailsPanel.toast.trackerUpdateFailed", { description: "edit failed" })
   })
 
+  it("rolls a failed edit back without restoring a tracker removed in the meantime", async () => {
+    const hash = "a".repeat(40)
+    const key = ["torrent-trackers", 1, hash]
+    const request = deferred()
+    const { queryClient, result } = setup(vi.fn().mockReturnValueOnce(request.promise).mockResolvedValue(undefined))
+    const other = { ...tracker, url: tracker.url + "?other" }
+    queryClient.setQueryData(key, [other, tracker])
+
+    act(() => result.current.editTracker.mutate({ hash, oldURL: tracker.url, newURL: "https://new.invalid/announce" }))
+    await waitFor(() => expect(result.current.editTracker.isPending).toBe(true))
+    await act(async () => result.current.removeTracker.mutateAsync({ hash, url: other.url }))
+    expect(queryClient.getQueryData(key)).toHaveLength(1)
+
+    await act(async () => request.reject(new Error("edit failed")))
+    await waitFor(() => expect(result.current.editTracker.isError).toBe(true))
+    expect(queryClient.getQueryData(key)).toEqual([tracker])
+  })
+
+  it("keeps the existing tracker when an edit to its URL is refused", async () => {
+    const hash = "a".repeat(40)
+    const key = ["torrent-trackers", 1, hash]
+    const { queryClient, result } = setup(vi.fn().mockRejectedValue(new Error("duplicate")))
+    const other = { ...tracker, url: tracker.url + "?other" }
+    queryClient.setQueryData(key, [tracker, other])
+
+    act(() => result.current.editTracker.mutate({ hash, oldURL: tracker.url, newURL: other.url }))
+
+    await waitFor(() => expect(result.current.editTracker.isError).toBe(true))
+    expect(queryClient.getQueryData(key)).toEqual([tracker, other])
+  })
+
   it("keeps a refused tracker and drops only the accepted URL on retry", async () => {
     const hash = "b".repeat(40)
     const key = ["torrent-trackers", 1, hash]

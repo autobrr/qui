@@ -44,6 +44,7 @@ export function useDetailEdits(instanceId: number, sendBulkAction: SendBulkActio
   const queryClient = useQueryClient()
   const [pendingFiles, setPendingFiles] = useState<ReadonlyMap<string, ReadonlySet<number>>>(() => new Map())
   const filesKey = (hash: string) => ["torrent-files", instanceId, hash]
+  const trackersKey = (hash: string) => ["torrent-trackers", instanceId, hash]
   const refreshFiles = (hash: string) => void queryClient.invalidateQueries({ queryKey: filesKey(hash) })
   const refreshFilesAfterRename = (hash: string) => setTimeout(() => refreshFiles(hash), RENAME_APPLY_DELAY_MS)
   const markPending = (hash: string, indices: readonly number[], pending: boolean) => setPendingFiles(previous => {
@@ -92,27 +93,34 @@ export function useDetailEdits(instanceId: number, sendBulkAction: SendBulkActio
     onSettled: (_data, _error, { hash }) => refreshFilesAfterRename(hash),
   })
 
-  const editTracker = useMutation<void, unknown, TrackerEdit, { rollback: Rollback; editId: number }>({
+  const editTracker = useMutation<void, unknown, TrackerEdit, { previous?: TorrentTracker; editId: number }>({
     mutationFn: async ({ hash, oldURL, newURL }) => {
       await sendBulkAction(instanceId, { hashes: [hash], action: "editTrackers", trackerOldURL: oldURL, trackerNewURL: newURL })
     },
-    onMutate: async ({ hash, oldURL, newURL }) => ({
-      editId: beginTorrentEdit([{ instanceId, hash }], { kind: "patch", patch: row => row.tracker === oldURL ? { tracker: newURL } : {} }),
-      rollback: await patchCache<TorrentTracker[]>(queryClient, ["torrent-trackers", instanceId, hash], trackers => withEditedTracker(trackers, oldURL, newURL)),
-    }),
+    onMutate: async ({ hash, oldURL, newURL }) => {
+      const editId = beginTorrentEdit([{ instanceId, hash }], { kind: "patch", patch: row => row.tracker === oldURL ? { tracker: newURL } : {} })
+      let previous: TorrentTracker | undefined
+      await patchCache<TorrentTracker[]>(queryClient, trackersKey(hash), trackers => {
+        if (trackers.some(tracker => tracker.url === newURL)) return trackers
+        previous = trackers.find(tracker => tracker.url === oldURL)
+        return withEditedTracker(trackers, oldURL, newURL)
+      })
+      return { editId, previous }
+    },
     onSuccess: (_data, _variables, context) => settleTorrentEdit(context.editId),
-    onError: (error, _variables, context) => {
-      context?.rollback()
+    onError: (error, { hash, newURL }, context) => {
+      const previous = context?.previous
+      if (previous) queryClient.setQueryData<TorrentTracker[]>(trackersKey(hash), trackers => trackers?.map(tracker => tracker.url === newURL ? previous : tracker))
       if (context) dropTorrentEdit(context.editId)
       toast.error(t("detailsPanel.toast.trackerUpdateFailed"), { description: errorText(error, t("detailsPanel.unknownError")) })
     },
-    onSettled: (_data, _error, { hash }) => void queryClient.invalidateQueries({ queryKey: ["torrent-trackers", instanceId, hash] }),
+    onSettled: (_data, _error, { hash }) => void queryClient.invalidateQueries({ queryKey: trackersKey(hash) }),
   })
 
   const removeTracker = useMutation({
     mutationFn: async ({ hash, url }: { hash: string; url: string }) => {
       await sendBulkAction(instanceId, { hashes: [hash], action: "removeTrackers", trackerURLs: url })
-      await patchCache<TorrentTracker[]>(queryClient, ["torrent-trackers", instanceId, hash], trackers => trackers.filter(tracker => tracker.url !== url))
+      await patchCache<TorrentTracker[]>(queryClient, trackersKey(hash), trackers => trackers.filter(tracker => tracker.url !== url))
     },
     onError: () => toast.error(t("detailsPanel.toast.trackerRemovalFailed")),
   })
