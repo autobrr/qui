@@ -36,9 +36,10 @@ func newAliasFixture(t *testing.T, opts linkOptions, build func(a *aliasFixture)
 	opts.peerSavePath = func(string) string { return "" }
 	opts.postBuild = func(f *linkFixture) {
 		sync := stubSync(f.svc)
-		instances := []*models.Instance{f.instance}
-		for id, name := range map[int]string{2: "peer", 3: "third"} {
-			instances = append(instances, &models.Instance{ID: id, Name: name, IsActive: true, HasLocalFilesystemAccess: true})
+		instances := []*models.Instance{
+			f.instance,
+			{ID: 2, Name: "peer", IsActive: true, HasLocalFilesystemAccess: true},
+			{ID: 3, Name: "third", IsActive: true, HasLocalFilesystemAccess: true},
 		}
 		sync.listInstances = func(context.Context) ([]*models.Instance, error) { return instances, a.listErr }
 		sync.getAllTorrents = func(_ context.Context, id int) ([]qbt.Torrent, error) { return a.torrents[id], nil }
