@@ -5,17 +5,17 @@
 
 import { useEffect } from "react"
 
-interface SelectAllHotkeyProps {
+interface UseSelectAllHotkeyParams {
   onSelectAll: () => void
   enabled?: boolean
   isMac?: boolean
 }
 
-export function SelectAllHotkey({
+export function useSelectAllHotkey({
   onSelectAll,
   enabled = true,
   isMac,
-}: SelectAllHotkeyProps) {
+}: UseSelectAllHotkeyParams) {
   useEffect(() => {
     if (!enabled) {
       return
@@ -69,6 +69,4 @@ export function SelectAllHotkey({
       window.removeEventListener("keydown", handleSelectAllHotkey)
     }
   }, [onSelectAll, enabled, isMac])
-
-  return null
 }

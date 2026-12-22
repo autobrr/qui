@@ -89,7 +89,7 @@ import {
   X
 } from "lucide-react"
 import { AddTorrentDialog, type AddTorrentDropPayload } from "./AddTorrentDialog"
-import { SelectAllHotkey } from "./SelectAllHotkey"
+import { useSelectAllHotkey } from "./useSelectAllHotkey"
 import { TorrentDropZone } from "./TorrentDropZone"
 import { TableColumnHeader } from "./table/TableColumnHeader"
 import { TorrentTableSkeleton } from "./table/TorrentTableSkeleton"
@@ -635,6 +635,11 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     sortedTorrents,
     selectAll,
   })
+  useSelectAllHotkey({
+    onSelectAll: selectAllWithShortcut,
+    isMac,
+    enabled: !isReadOnly && sortedTorrents.length > 0,
+  })
 
   const handleDropPayload = useCallback((payload: AddTorrentDropPayload) => {
     setDropPayload(payload)
@@ -748,11 +753,6 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
 
   return (
     <>
-      <SelectAllHotkey
-        onSelectAll={selectAllWithShortcut}
-        isMac={isMac}
-        enabled={!isReadOnly && sortedTorrents.length > 0}
-      />
       <div className="relative h-full flex flex-col">
         <div className="flex flex-col gap-2 flex-shrink-0">
           <div className="flex items-center gap-1 sm:gap-2">
