@@ -155,6 +155,7 @@ func (s *seasonPackCooldowns) record(ctx context.Context, pack seasonPackIdentit
 			s.endSkipRecheckHolds(ctx, pack)
 		}
 	case models.SeasonPackCooldownSkipRecheck:
+		s.end(ctx, pack, models.SeasonPackCooldownRelease, pack.release)
 		if refused := findInstance(pack.eligible, result.instanceID); refused != nil {
 			cooldown.UsableEpisodes = s.candidates.heldUsableEpisodes(ctx, pack.name, []*models.Instance{refused})
 		}
@@ -171,8 +172,12 @@ func (s *seasonPackCooldowns) endSkipRecheckHolds(ctx context.Context, pack seas
 	for _, instance := range pack.eligible {
 		keys = append(keys, skipRecheckHoldKey(instance.ID, pack.release))
 	}
-	if err := s.store.DeleteSeasonPackCooldowns(ctx, models.SeasonPackCooldownSkipRecheck, keys); err != nil {
-		log.Warn().Err(err).Str("torrentName", pack.name).Msg("season pack: Skip recheck holds not ended")
+	s.end(ctx, pack, models.SeasonPackCooldownSkipRecheck, keys...)
+}
+
+func (s *seasonPackCooldowns) end(ctx context.Context, pack seasonPackIdentity, scope models.SeasonPackCooldownScope, keys ...string) {
+	if err := s.store.DeleteSeasonPackCooldowns(ctx, scope, keys); err != nil {
+		log.Warn().Err(err).Str("torrentName", pack.name).Str("scope", string(scope)).Msg("season pack: cooldowns not ended")
 	}
 }
 

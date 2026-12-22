@@ -214,6 +214,35 @@ func TestRSS_WarnsAndRetriesWhenEndingTheSkipRecheckHoldFails(t *testing.T) {
 	requireWaitedOut(t, r.rss(t, cooldownPack, pack, ""), cooldownPack)
 }
 
+func TestRSS_ASkipRecheckRefusalEndsAnEarlierReleaseCooldown(t *testing.T) {
+	t.Parallel()
+	r := newCooldownRig(t)
+	r.settings.SkipRecheck = true
+	r.hold("Harbor.Lights.S02E04.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E05.1080p.WEB.DDP5.1.H264-LUMA")
+	second := r.addInstance(2)
+	r.settings.TargetInstanceIDs = []int{r.instance.ID, second.ID}
+	pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+	r.rss(t, cooldownPack, pack, "")
+	r.failOnSecondAndRefuseOnFirst(second)
+
+	r.hold("Harbor.Lights.S02E06.1080p.WEB.DDP5.1.H264-LUMA")
+	r.rss(t, cooldownPack, pack, "")
+	r.rss(t, cooldownPack, pack, "")
+	r.holdOn(second, "Harbor.Lights.S02E07.1080p.WEB.DDP5.1.H264-LUMA")
+	r.rss(t, cooldownPack, pack, "")
+	require.Equal(t, [][]int{{1, 2}, {1, 2}, {2}, {2}}, r.targeted(), "the count of the first instance does not hide the new episode on the second")
+	requireWaitedOut(t, r.rss(t, cooldownPack, pack, ""), cooldownPack)
+}
+
+func (r *cooldownRig) failOnSecondAndRefuseOnFirst(second *models.Instance) {
+	r.add.script = func(_ context.Context, req seasonPackRequest) (*seasonPackApplyResult, error) {
+		if slices.Contains(req.instanceIDs, r.instance.ID) {
+			return &seasonPackApplyResult{outcome: packoutcome.NeedsRecheck, instanceID: r.instance.ID}, nil
+		}
+		return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes, instanceID: second.ID}, nil
+	}
+}
+
 func newRigHeldOnTheFirstOfTwo(t *testing.T, secondHolds ...string) (r *cooldownRig, second *models.Instance, pack []byte) {
 	t.Helper()
 	r = newCooldownRig(t)
@@ -222,12 +251,7 @@ func newRigHeldOnTheFirstOfTwo(t *testing.T, secondHolds ...string) (r *cooldown
 	second = r.addInstance(2)
 	r.holdOn(second, append([]string{"Amber.Quay.S01E01.1080p.WEB.H264-GRP9"}, secondHolds...)...)
 	r.settings.TargetInstanceIDs = []int{r.instance.ID, second.ID}
-	r.add.script = func(_ context.Context, req seasonPackRequest) (*seasonPackApplyResult, error) {
-		if slices.Contains(req.instanceIDs, r.instance.ID) {
-			return &seasonPackApplyResult{outcome: packoutcome.NeedsRecheck, instanceID: r.instance.ID}, nil
-		}
-		return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes, instanceID: second.ID}, nil
-	}
+	r.failOnSecondAndRefuseOnFirst(second)
 	pack = cooldownPackTorrent(t, cooldownPack, cooldownPiece)
 
 	r.rss(t, cooldownPack, pack, "")
