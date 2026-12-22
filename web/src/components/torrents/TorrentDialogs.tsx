@@ -1337,7 +1337,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
                 onChange={(e) => setOldURLDraft(e.target.value)}
                 readOnly={urls.length === 1}
                 placeholder={urls.length === 0 ? t("dialogs.editTracker.currentUrlPlaceholder", { tracker: shownTracker }) : ""}
-                className="font-mono text-sm"
+                className={cn("font-mono text-sm", urls.length === 1 && "bg-muted text-muted-foreground dark:bg-muted")}
               />
               {urls.length === 0 && (
                 <p className="text-xs text-muted-foreground">
