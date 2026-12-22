@@ -305,6 +305,16 @@ func (sm *SyncManager) hintRefresh(instanceID int) {
 	sm.HintMainDataRefresh(instanceID, "folder_cleanup")
 }
 
+func (sm *SyncManager) requestUpdate(instanceID int) {
+	sm.syncDebounceMu.Lock()
+	if sm.updateRequested == nil {
+		sm.updateRequested = make(map[int]bool)
+	}
+	sm.updateRequested[instanceID] = true
+	sm.syncDebounceMu.Unlock()
+	sm.hintRefresh(instanceID)
+}
+
 func (sm *SyncManager) lastSync(ctx context.Context, instanceID int) (time.Time, error) {
 	client, _, err := sm.syncedMainData(ctx, instanceID)
 	if err != nil {

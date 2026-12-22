@@ -32,7 +32,7 @@ import (
 
 type healthChecker interface {
 	IsHealthy() bool
-	GetLastSyncUpdate() time.Time
+	SnapshotFreshThrough() time.Time
 }
 
 type syncReader interface {
@@ -1697,7 +1697,7 @@ func checkReadinessGates(client healthChecker) error {
 		return errors.New("qBittorrent client is unhealthy")
 	}
 
-	lastSync := client.GetLastSyncUpdate()
+	lastSync := client.SnapshotFreshThrough()
 	if lastSync.IsZero() {
 		return errors.New("instance not ready: waiting for first sync")
 	}

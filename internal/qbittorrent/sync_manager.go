@@ -363,6 +363,7 @@ type SyncManager struct {
 	debouncedSyncs        sync.WaitGroup
 	debounceStopped       bool
 	syncDebounceSince     map[int]time.Time
+	updateRequested       map[int]bool
 	syncDebounceDelay     time.Duration
 	syncDebounceMinJitter time.Duration
 
@@ -1488,11 +1489,8 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 	var serverState *qbt.ServerState
 	var appInfo *AppInfo
 
-	if syncManager != nil {
-		cacheMetadata = NewCacheMetadata(syncManager.LastSuccessfulSyncTime(), time.Now())
-	}
-
 	if client != nil {
+		cacheMetadata = NewCacheMetadata(client.SnapshotFreshThrough(), time.Now())
 		if cached := client.GetCachedServerState(); cached != nil {
 			serverState = cached
 		}
@@ -3246,13 +3244,15 @@ func (sm *SyncManager) scheduleSync(instanceID int, client *Client, operation st
 		if sm.debouncedSyncTimers[instanceID] == self {
 			delete(sm.syncDebounceSince, instanceID)
 		}
+		requested := sm.updateRequested[instanceID]
+		delete(sm.updateRequested, instanceID)
 		sm.syncDebounceMu.Unlock()
-		sm.runDebouncedSync(instanceID, client, operation, self)
+		sm.runDebouncedSync(instanceID, client, operation, self, requested)
 	})
 	sm.debouncedSyncTimers[instanceID] = timer
 }
 
-func (sm *SyncManager) runDebouncedSync(instanceID int, client *Client, operation string, timer *time.Timer) {
+func (sm *SyncManager) runDebouncedSync(instanceID int, client *Client, operation string, timer *time.Timer, requested bool) {
 	defer sm.clearDebouncedSyncTimer(instanceID, timer)
 
 	ctx := context.Background()
@@ -3271,7 +3271,7 @@ func (sm *SyncManager) runDebouncedSync(instanceID int, client *Client, operatio
 		}
 	}
 
-	if syncManager := c.SyncOwner(); syncManager != nil {
+	if syncManager := c.SyncOwner(); syncManager != nil && (requested || !syncManager.Streaming()) {
 		jitter := sm.syncDebounceMinJitter
 		if jitter <= 0 {
 			jitter = 10 * time.Millisecond

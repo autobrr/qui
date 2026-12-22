@@ -233,7 +233,7 @@ func (h *InstancesHandler) GetTransferInfo(w http.ResponseWriter, r *http.Reques
 	}
 
 	if syncManager := client.SyncOwner(); syncManager != nil {
-		if err := syncManager.Sync(ctx); err != nil {
+		if err := syncManager.Poll(ctx); err != nil {
 			log.Debug().Err(err).Int("instanceID", instanceID).Msg("Failed to sync before reading server state; serving cached state")
 		}
 

@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
 type closeRig struct {
@@ -27,10 +28,8 @@ type closeRig struct {
 	release chan struct{}
 }
 
-func newCloseRig(t *testing.T) *closeRig {
-	t.Helper()
-	r := &closeRig{}
-	api := newInProcessQbtClient(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+func (r *closeRig) api() *qbt.Client {
+	return newInProcessQbtClient(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		switch req.URL.Path {
 		case "/api/v2/sync/maindata":
 			r.syncs.Add(1)
@@ -46,6 +45,12 @@ func newCloseRig(t *testing.T) *closeRig {
 			http.NotFound(w, req)
 		}
 	}))
+}
+
+func newCloseRig(t *testing.T) *closeRig {
+	t.Helper()
+	r := &closeRig{}
+	api := r.api()
 	pool, err := NewClientPool(nil, nil, time.Minute)
 	require.NoError(t, err)
 	r.pool, r.sm = pool, NewSyncManager(pool, nil)
@@ -80,8 +85,85 @@ func TestClosingThePoolCancelsTheSyncsThatWait(t *testing.T) {
 	})
 }
 
+func TestRemovingAClientDuringItsFirstPoll(t *testing.T) {
+	server := qbtstub.New(t, t.TempDir())
+	pool := setupTestPool(t)
+	defer pool.Close()
+	pool.clientTimeout = time.Second
+	sm := NewSyncManager(pool, nil)
+	ctx := t.Context()
+	instance, err := pool.instanceStore.Create(ctx, "source", server.URL, "", "", nil, nil, false, nil)
+	require.NoError(t, err)
+	server.OnSync = func() { pool.RemoveClient(instance.ID) }
+
+	client, err := pool.GetClient(ctx, instance.ID)
+	require.NoError(t, err)
+	require.NotNil(t, client.SyncOwner().SnapshotUnchecked(), "the caller lost its first read when the client was removed")
+	_, err = pool.GetClientOffline(ctx, instance.ID)
+	require.ErrorIs(t, err, ErrClientNotFound)
+	sm.trackerHealthMu.RLock()
+	_, refreshing := sm.trackerHealthCancel[instance.ID]
+	sm.trackerHealthMu.RUnlock()
+	require.False(t, refreshing, "started a health loop for a removed client")
+}
+
+func TestRemovingAClientDuringASync(t *testing.T) {
+	r := &closeRig{}
+	api := r.api()
+	owner := syncowner.New(api, qbt.DefaultSyncOptions())
+	synctest.Test(t, func(t *testing.T) {
+		pool, err := NewClientPool(nil, nil, time.Minute)
+		require.NoError(t, err)
+		pool.mu.Lock()
+		pool.clients[1] = &Client{api: api, syncManager: owner}
+		pool.mu.Unlock()
+		r.holdSyncs(true)
+		running := make(chan error, 1)
+		go func() { running <- owner.Sync(t.Context()) }()
+		<-r.started
+		owner.SyncAfterAdd()
+		queued := make(chan error, 1)
+		go func() { queued <- owner.SyncNext(t.Context()) }()
+		synctest.Wait()
+
+		removed := make(chan struct{})
+		go func() {
+			pool.RemoveClient(1)
+			close(removed)
+		}()
+		synctest.Wait()
+		select {
+		case <-removed:
+		default:
+			close(r.release)
+			<-removed
+			require.NoError(t, pool.Close())
+			t.Fatal("removal waited for the sync that triggered it")
+		}
+		require.ErrorIs(t, owner.Sync(t.Context()), context.Canceled)
+		require.ErrorIs(t, <-queued, context.Canceled)
+
+		closed := make(chan error, 1)
+		go func() { closed <- pool.Close() }()
+		synctest.Wait()
+		select {
+		case err := <-closed:
+			close(r.release)
+			t.Fatalf("the pool closed before the removed client's sync finished, returning %v", err)
+		default:
+		}
+		close(r.release)
+		require.NoError(t, <-running)
+		require.NoError(t, <-closed)
+		require.EqualValues(t, 1, r.syncs.Load())
+	})
+}
+
 func TestClosingThePoolWaitsForARunningSync(t *testing.T) {
 	for name, start := range map[string]func(r *closeRig){
+		"a background refresh of a stale snapshot": func(r *closeRig) {
+			r.client.SyncOwner().RefreshStale()
+		},
 		"a sync of a client in the pool": func(r *closeRig) {
 			go func() { _ = r.client.SyncOwner().Sync(context.Background()) }()
 		},
@@ -113,4 +195,32 @@ func TestClosingThePoolWaitsForARunningSync(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestRemovalWaitsForListenersAlreadyHandlingAnUpdate(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client := &Client{instanceID: 1}
+		pool := &ClientPool{clients: map[int]*Client{1: client}, creationLocks: make(map[int]instanceLock)}
+		first := &recordingSyncEventSink{updates: make(chan struct{})}
+		second := &recordingSyncEventSink{}
+		pool.AddSyncEventSink(first)
+		pool.AddSyncEventSink(second)
+
+		go client.dispatchSyncUpdate(qbt.SyncUpdate{})
+		synctest.Wait()
+		var removed atomic.Bool
+		go func() {
+			pool.RemoveClient(1)
+			removed.Store(true)
+		}()
+		synctest.Wait()
+		early := removed.Load()
+		<-first.updates
+		synctest.Wait()
+
+		require.False(t, early, "a replacement can start while the second listener still has the old update pending")
+		require.True(t, removed.Load())
+		client.dispatchSyncError(context.DeadlineExceeded)
+		require.Equal(t, []string{"update:1"}, second.events)
+	})
 }

@@ -652,6 +652,8 @@ func newScanTestService(t *testing.T, version string, torrents map[string]qbt.To
 		switch r.URL.Path {
 		case "/api/v2/app/webapiVersion":
 			_, _ = w.Write([]byte(version))
+		case "/api/v2/sync/events":
+			http.NotFound(w, r)
 		case "/api/v2/sync/maindata":
 			_, _ = w.Write(mainData)
 		case "/api/v2/torrents/info":

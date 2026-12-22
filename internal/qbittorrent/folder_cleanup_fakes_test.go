@@ -57,6 +57,7 @@ type fakeView struct {
 	synced      time.Time
 	onSync      []qbt.Torrent
 	syncFails   bool
+	quietStream bool
 	lastSyncErr error
 }
 
@@ -98,7 +99,18 @@ func (v *fakeView) InstanceFolders(context.Context, fsops.PathDialect, int) (Ins
 	return v.folders, v.foldersErr
 }
 
-func (v *fakeView) hintRefresh(int) {
+func (v *fakeView) hintRefresh(instanceID int) {
+	v.mu.Lock()
+	quiet := v.quietStream
+	v.mu.Unlock()
+	if quiet {
+		v.refreshes.Add(1)
+		return
+	}
+	v.requestUpdate(instanceID)
+}
+
+func (v *fakeView) requestUpdate(int) {
 	v.refreshes.Add(1)
 	time.AfterFunc(fakeSyncDelay, func() {
 		v.mu.Lock()

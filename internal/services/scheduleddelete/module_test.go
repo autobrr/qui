@@ -5,9 +5,15 @@ package scheduleddelete_test
 
 import (
 	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
@@ -232,4 +238,69 @@ func TestScheduledDeleteRowsFollowEachChangeAndAnnounceIt(t *testing.T) {
 	module.HandleTorrentsRemoved(instance.ID, []string{hashB})
 	require.Nil(t, module.ScheduledDeletes(instance.ID))
 	require.Len(t, changed, 4, "a torrent removed in qBittorrent announces the change too")
+}
+
+func TestRemovedStreamLeavesTheReplacementScheduleAlone(t *testing.T) {
+	db := testdb.NewMigratedSQLite(t, "scheduled-deletes-stream")
+	instances, err := models.NewInstanceStore(db, make([]byte, 32))
+	require.NoError(t, err)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/app/webapiVersion", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("2.11.4"))
+	})
+	var started atomic.Bool
+	mux.HandleFunc("GET /api/v2/sync/events", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		if !started.Swap(true) {
+			_, _ = fmt.Fprintf(w, "event: maindata\nid: 1\ndata: "+`{"rid":1,"full_update":true,"torrents":{"%s":{"name":"track","added_on":100,"amount_left":100,"state":"downloading"}}}`+"\n\n", hashA)
+			_, _ = fmt.Fprintf(w, "event: maindata\nid: 2\ndata: "+`{"rid":2,"torrents":{"%s":{"amount_left":0,"completion_on":1700000000,"state":"uploading"}}}`+"\n\n", hashA)
+		} else {
+			_, _ = fmt.Fprintf(w, "event: maindata\nid: 1\ndata: "+`{"rid":1,"full_update":true,"torrents":{"%s":{"name":"track","added_on":200}}}`+"\n\n", hashA)
+		}
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	instance, err := instances.Create(ctx, "stream", server.URL, "", "", nil, nil, false, nil)
+	require.NoError(t, err)
+	pool, err := qbittorrent.NewClientPool(instances, models.NewInstanceErrorStore(db), time.Second)
+	require.NoError(t, err)
+	defer pool.Close()
+	module, err := scheduleddelete.New(ctx, db, models.NewCrossSeedBlocklistStore(db))
+	require.NoError(t, err)
+	pool.AddSyncEventSink(module)
+	completing := make(chan struct{})
+	hold, release := context.WithCancel(ctx)
+	defer release()
+	pool.SetTorrentCompletionHandler(func(context.Context, int, qbt.Torrent) {
+		close(completing)
+		<-hold.Done()
+	}, nil)
+	old, err := pool.GetClient(ctx, instance.ID)
+	require.NoError(t, err)
+	select {
+	case <-completing:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	terms, err := scheduleddelete.NewTerms(new(int64(60)), nil, false, false)
+	require.NoError(t, err)
+	require.NoError(t, module.Schedule(ctx, instance.ID, []scheduleddelete.Torrent{{Hash: hashA, AddedOn: 100}}, terms))
+	pool.RemoveClient(instance.ID)
+	_, err = pool.GetClient(ctx, instance.ID)
+	require.NoError(t, err)
+	require.Empty(t, module.List(instance.ID), "the replacement reports a different torrent")
+	again := scheduleddelete.Torrent{Hash: hashA, AddedOn: 200}
+	require.NoError(t, module.Schedule(ctx, instance.ID, []scheduleddelete.Torrent{again}, terms))
+	release()
+	old.SyncOwner().Wait()
+
+	reloaded, err := scheduleddelete.New(ctx, db, models.NewCrossSeedBlocklistStore(db))
+	require.NoError(t, err)
+	schedule, ok := reloaded.Lookup(instance.ID, hashA)
+	require.True(t, ok, "the old stream dropped the replacement's scheduled delete")
+	require.Equal(t, again, schedule.Torrent)
 }

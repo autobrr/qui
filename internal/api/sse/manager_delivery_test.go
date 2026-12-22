@@ -25,10 +25,12 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 type fakeSyncProvider struct {
-	mu sync.Mutex
+	owner *syncowner.Owner
+	mu    sync.Mutex
 
 	torrentsResponse      *qbittorrent.TorrentResponse
 	torrentsErr           error
@@ -87,6 +89,9 @@ func (f *fakeSyncProvider) ListTorrents(_ context.Context, view qbittorrent.Torr
 }
 
 func (f *fakeSyncProvider) GetSyncOwner(_ context.Context, _ int) (*syncowner.Owner, error) {
+	if f.owner != nil {
+		return f.owner, nil
+	}
 	return nil, errors.New("sync manager unavailable in test")
 }
 
@@ -1003,4 +1008,63 @@ func TestServerStateTickRefreshesCacheMetadata(t *testing.T) {
 	require.NotNil(t, updatePayload.Data.CacheMetadata)
 	require.Equal(t, "fresh", updatePayload.Data.CacheMetadata.Source)
 	require.False(t, updatePayload.Data.CacheMetadata.IsStale)
+}
+
+func TestServeForwardsStreamUpdatesAcrossBrowserRefreshes(t *testing.T) {
+	store := newTestInstanceStore(t)
+	provider := &fakeSyncProvider{torrentsResponse: cannedResponse()}
+	manager := NewStreamManager(nil, provider, provider, store)
+	t.Cleanup(func() { _ = manager.Shutdown(context.Background()) })
+	instanceID := seedActiveInstance(t, manager)
+
+	next := make(chan struct{})
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v2/sync/events" {
+			t.Errorf("unexpected poll during streaming: %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "event: maindata\nid: 1\ndata: {\"rid\":1,\"full_update\":true}\n\n")
+		w.(http.Flusher).Flush()
+		select {
+		case <-r.Context().Done():
+			return
+		case <-next:
+		}
+		_, _ = io.WriteString(w, "event: maindata\nid: 2\ndata: {\"rid\":2,\"server_state\":{\"dl_info_speed\":9876}}\n\n")
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	t.Cleanup(upstream.Close)
+	client := qbt.NewClient(qbt.Config{Host: upstream.URL, APIKey: "test"})
+	options := qbt.DefaultSyncOptions()
+	options.OnSyncUpdate = func(update qbt.SyncUpdate) {
+		manager.HandleSyncUpdate(instanceID, update)
+	}
+	provider.owner = syncowner.New(client, options)
+	t.Cleanup(provider.owner.Close)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	require.NoError(t, provider.owner.Start(ctx, instanceID))
+
+	subscribed := watchSubscriptions(manager)
+	srv := startStreamServer(t, manager)
+	reader, _ := connectStream(t, srv, streamPayload(instanceID, "stream-source"))
+	reader.waitForEvent(t, streamEventInit, 5*time.Second)
+	receive(t, subscribed, "the session to subscribe")
+	pollFailures := func() int {
+		lines := logbudget.Count(t, func() { manager.forceSync(ctx, instanceID) })
+		return lines.Message("Failed to force sync during SSE loop")
+	}
+	require.Zero(t, pollFailures(), "a healthy stream should not report a failed refresh")
+	require.True(t, provider.owner.Streaming())
+	close(next)
+	frame := reader.waitForTick(t, 5*time.Second)
+	got := decodeStreamPayloadData(t, frame.data)
+	require.Equal(t, streamEventDelta, got.Type)
+	require.NotNil(t, got.Data.ServerState)
+	require.EqualValues(t, 9876, got.Data.ServerState.DlInfoSpeed)
+	provider.owner.Close()
+	require.Equal(t, 1, pollFailures(), "a refresh after shutdown reports the cancelled poll")
 }

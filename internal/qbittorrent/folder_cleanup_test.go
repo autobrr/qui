@@ -1030,6 +1030,19 @@ func TestFolderCleanupCleansAtTheDeadline(t *testing.T) {
 		})
 	})
 
+	t.Run("a stream with nothing to report", func(t *testing.T) {
+		eachBackend(t, func(t *testing.T, e *cleanupEnv) {
+			e.tree("torrents/tv/Rel-GRP/Extras/", "torrents/tv/Rel-GRP/Sub/", userFile)
+			e.view.mu.Lock()
+			e.view.quietStream = true
+			e.view.mu.Unlock()
+			e.run(e.noRoot("torrents/tv/Rel-GRP", files...))
+			time.Sleep(e.fc.deadline)
+			synctest.Wait()
+			e.requireTree([]string{userFile}, []string{"torrents/tv/Rel-GRP/Extras"})
+		})
+	})
+
 	t.Run("the sync request does not wait for other cleans", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			e := newCleanupEnv(t, slashBackend)

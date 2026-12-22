@@ -2000,7 +2000,7 @@ func (m *StreamManager) forceSync(parent context.Context, instanceID int) {
 		return
 	}
 
-	if err := syncMgr.Sync(ctx); err != nil {
+	if err := syncMgr.Poll(ctx); err != nil {
 		event := log.Warn()
 		if isContextStopped(err) {
 			event = log.Debug()
