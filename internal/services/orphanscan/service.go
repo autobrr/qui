@@ -4,6 +4,7 @@
 package orphanscan
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -1439,6 +1440,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		return
 	}
 	protected.linkBaseDirs = scope.LinkBaseDirs
+	guard := s.newLinkRowGuard(ctx, instance, deleteBackend, fileMapResult.mergedPeers, files)
 	linkBaseDirKeys := linkBaseDirAncestorKeys(ctx, deleteBackend, instance, scope.LinkBaseDirs)
 	protected.linkBaseDirIDs = func(info *fsops.LstatInfo) bool {
 		key, ok := fsops.FileKeyOf(info.FileID, instance)
@@ -1534,7 +1536,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			failedDeletes++
 			continue
 		}
-		if reason := fileMapResult.holdsLinkRow(d, f); reason != "" {
+		if reason := cmp.Or(fileMapResult.holdsLinkRow(d, f), guard.keeps(ctx, deleteBackend, f)); reason != "" {
 			s.updateFileStatus(ctx, f.ID, "skipped", reason)
 			continue
 		}
@@ -1599,7 +1601,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			s.updateFileStatus(ctx, dir.ID, "skipped", "path is protected by ignore paths")
 			continue
 		}
-		if reason := fileMapResult.holdsLinkRow(d, dir); reason != "" {
+		if reason := cmp.Or(fileMapResult.holdsLinkRow(d, dir), guard.keeps(ctx, deleteBackend, dir)); reason != "" {
 			s.updateFileStatus(ctx, dir.ID, "skipped", reason)
 			continue
 		}
@@ -2147,6 +2149,7 @@ type buildFileMapResult struct {
 
 	unreadableLinkBaseDirs []string
 	unreadableLinkPeers    []string
+	mergedPeers            []int
 }
 
 func (r *buildFileMapResult) mergeProtection(d fsops.PathDialect, other *buildFileMapResult) int {
@@ -2392,14 +2395,12 @@ func (s *Service) buildFileMap(ctx context.Context, scanned *models.Instance, ba
 		}
 
 		walked := slices.Concat(result.scanRoots, scope.LinkBaseDirs)
-		aliasOnly := false
 		if !scanRootsOverlap(d, walked, otherRoots) || (source != "live" && !scanRootsOverlap(d, result.scanRoots, otherRoots)) {
 			confirmedRoots, err := s.buildInstanceScanRoots(ctx, d, inst.ID, 90*time.Second)
 			if err != nil {
 				return nil, fmt.Errorf("could not confirm non-overlapping scan roots for other %s (id=%d name=%q): %w", peer, inst.ID, inst.Name, err)
 			}
-			aliasOnly = !scanRootsOverlap(d, walked, confirmedRoots)
-			if aliasOnly && len(scope.LinkBaseDirs) == 0 {
+			if !scanRootsOverlap(d, walked, confirmedRoots) {
 				continue
 			}
 			otherRoots, source = confirmedRoots, "live"
@@ -2410,20 +2411,12 @@ func (s *Service) buildFileMap(ctx context.Context, scanned *models.Instance, ba
 			return nil, fmt.Errorf("overlapping %s unavailable (id=%d name=%q): %w", peer, inst.ID, inst.Name, err)
 		}
 		if err != nil {
-			shared := otherRoots
-			if aliasOnly {
-				shared = scope.LinkBaseDirs
-			}
-			result.skipLinkBaseDirsOf(d, scope.LinkBaseDirs, shared,
-				fmt.Sprintf("Could not read the torrents of the other %s (id=%d name=%q), so this scan lists nothing from the link base directories where its files can be: %v", peer, inst.ID, inst.Name, err))
-			continue
-		}
-		if aliasOnly {
-			result.fileMap.MergeFrom(otherResult.fileMap)
-			result.torrentPaths = append(result.torrentPaths, otherResult.torrentPaths...)
+			result.skipLinkBaseDirsOf(d, scope.LinkBaseDirs, otherRoots,
+				fmt.Sprintf("Could not read the torrents of the other %s (id=%d name=%q), so this scan lists nothing from the link base directories it shares: %v", peer, inst.ID, inst.Name, err))
 			continue
 		}
 
+		result.mergedPeers = append(result.mergedPeers, inst.ID)
 		added := result.mergeProtection(d, otherResult)
 		log.Debug().
 			Int("instance", inst.ID).

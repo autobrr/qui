@@ -373,13 +373,15 @@ func TestLinkBaseDirs_ConfirmDeletesTheRowsOfAScanWithOnlyLinkBaseDirectories(t 
 func TestLinkBaseDirs_AnUnreadablePeerKeepsTheCleanupOfAScanPathInsideALinkBaseDirectory(t *testing.T) {
 	for _, scheduled := range []bool{true, false} {
 		t.Run(map[bool]string{true: "scheduled", false: "manual"}[scheduled], func(t *testing.T) {
-			var old string
+			var old, gone string
 			opts := linkOptions{
 				peerSavePath: func(root string) string { return filepath.Join(root, "links", "TrackerB", "Peer") },
-				peerFails:    true, scheduled: scheduled, autoCleanupMaxFiles: 100,
+				peerFails:    true, scheduled: scheduled, autoCleanupMaxFiles: 100, abandonedDirs: true,
 			}
 			f := newLinkFixture(t, opts, func(f *linkFixture) {
 				old = filepath.Join(f.links, "TrackerA", "old.mkv")
+				gone = filepath.Join(f.links, "TrackerA", "Gone")
+				require.NoError(t, os.MkdirAll(gone, 0o750))
 				writeFile(t, old)
 				writeFile(t, filepath.Join(f.links, "TrackerA", "kept.mkv"))
 				f.extra = []qbt.Torrent{{Hash: hPlain, SavePath: filepath.Join(f.links, "TrackerA"), State: qbt.TorrentStatePausedUp}}
@@ -391,7 +393,11 @@ func TestLinkBaseDirs_AnUnreadablePeerKeepsTheCleanupOfAScanPathInsideALinkBaseD
 
 			require.Equal(t, models.OrphanScanRunStatusCompleted, f.run(t).Status, f.run(t).ErrorMessage)
 			require.NoFileExists(t, old)
-			require.Equal(t, []linkRow{{path: "links/TrackerA/old.mkv", status: models.OrphanScanFileStatusDeleted}}, f.rows(t))
+			require.NoDirExists(t, gone)
+			require.Equal(t, []linkRow{
+				{path: "links/TrackerA/Gone", status: models.OrphanScanFileStatusDeleted},
+				{path: "links/TrackerA/old.mkv", status: models.OrphanScanFileStatusDeleted},
+			}, f.rows(t))
 		})
 	}
 }
@@ -429,25 +435,4 @@ func TestLinkBaseDirs_AnUnreadablePeerIsCheckedLiveBeforeItsCachedRootsDecide(t 
 	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
 	require.NoFileExists(t, normal)
 	require.FileExists(t, shared)
-}
-
-func TestLinkBaseDirs_AnUnreadablePeerElsewhereLeavesOutEveryLinkBaseDirectory(t *testing.T) {
-	var normal string
-	opts := linkOptions{
-		scheduled: true, autoCleanupMaxFiles: 100,
-		peerSavePath: func(root string) string { return filepath.Join(root, "peer") },
-		peerFails:    true,
-	}
-	f := newLinkFixture(t, opts, func(f *linkFixture) {
-		normal = filepath.Join(f.downloads, "old.mkv")
-		writeFile(t, normal)
-		writeFile(t, filepath.Join(f.links, "x.mkv"))
-	})
-
-	run := f.run(t)
-	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
-	require.False(t, run.Partial)
-	require.Contains(t, run.ErrorMessage, errPeerFiles.Error())
-	require.NoFileExists(t, normal)
-	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted}}, f.rows(t))
 }

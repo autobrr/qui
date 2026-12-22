@@ -94,6 +94,9 @@ type linkOptions struct {
 	peerTorrentsFail    bool
 	peerTorrentsFailOne bool
 	peerLastRunPaths    func(root string) []string
+	peerChecking        bool
+	peerMagnet          bool
+	postBuild           func(f *linkFixture)
 }
 
 type linkFixture struct {
@@ -167,6 +170,12 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 			peerFailures--
 			return nil, errPeerFiles
 		}
+		if instanceID == 2 && opts.peerChecking {
+			return []qbt.Torrent{{Hash: hPeer, SavePath: opts.peerSavePath(root), State: qbt.TorrentStateCheckingUp}}, nil
+		}
+		if instanceID == 2 && opts.peerMagnet {
+			return []qbt.Torrent{magnetOf(hPeer, opts.peerSavePath(root))}, nil
+		}
 		if instanceID == 2 {
 			return []qbt.Torrent{{Hash: hPeer, SavePath: opts.peerSavePath(root), State: qbt.TorrentStatePausedUp}}, nil
 		}
@@ -182,6 +191,9 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 	stubSync(f.svc).getTorrentFilesBatch = func(_ context.Context, instanceID int, _ []string) (map[string]qbt.TorrentFiles, error) {
 		if instanceID == 2 && f.peerFails {
 			return nil, errPeerFiles
+		}
+		if instanceID == 2 && (opts.peerChecking || opts.peerMagnet) {
+			return map[string]qbt.TorrentFiles{}, nil
 		}
 		if instanceID == 2 {
 			return map[string]qbt.TorrentFiles{hPeer: {{Name: "peer.mkv", Size: 1}}}, nil
@@ -220,6 +232,9 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 	}
 	if opts.checkingIn != nil {
 		f.extra = []qbt.Torrent{{Hash: hChecking, SavePath: opts.checkingIn(root), State: qbt.TorrentStateCheckingUp}}
+	}
+	if opts.postBuild != nil {
+		opts.postBuild(f)
 	}
 	if opts.failSQL != "" {
 		_, err = db.ExecContext(t.Context(), opts.failSQL)
@@ -278,7 +293,11 @@ func writeSized(t *testing.T, path string, size int) {
 }
 
 func magnet(savePath string) qbt.Torrent {
-	return qbt.Torrent{Hash: hMagnet, SavePath: savePath, HasMetadata: new(false), State: qbt.TorrentStateMetaDl}
+	return magnetOf(hMagnet, savePath)
+}
+
+func magnetOf(hash, savePath string) qbt.Torrent {
+	return qbt.Torrent{Hash: hash, SavePath: savePath, HasMetadata: new(false), State: qbt.TorrentStateMetaDl}
 }
 
 type peerLastRun struct{ paths []string }

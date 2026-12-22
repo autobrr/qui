@@ -44,14 +44,18 @@ func unreachedLinkBaseDirs(ctx context.Context, baseDirs, walkRoots []string, ba
 }
 
 func walkEnters(ctx context.Context, d fsops.PathDialect, dir, ancestor string, backend fsops.Backend) bool {
-	for p := d.Clean(dir); ; p = d.Dir(p) {
-		if info, err := backend.Lstat(ctx, p); err == nil && info.IsSymlink {
-			return false
-		}
-		if p == ancestor || d.Dir(p) == p {
-			return true
-		}
+	dir = d.Clean(dir)
+	var chain []string
+	for p := dir; p != ancestor && d.Dir(p) != p; {
+		p = d.Dir(p)
+		chain = append(chain, p)
 	}
+	cache := make(map[string]cachedLstat, len(chain)+1)
+	for _, p := range append(chain, dir) {
+		info, err := backend.Lstat(ctx, p)
+		cache[p] = cachedLstat{info: info, err: err}
+	}
+	return isCoveredByWalk(dir, chain, cache)
 }
 
 func linkBaseDirAncestorKeys(ctx context.Context, backend fsops.Backend, instance *models.Instance, dirs []string) map[fsops.FileKey]struct{} {

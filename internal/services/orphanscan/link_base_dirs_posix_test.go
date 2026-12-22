@@ -141,3 +141,112 @@ func TestLinkBaseDirs_DeletionKeepsTheFilesOfAPeerThatReachesALinkBaseDirectoryT
 	require.FileExists(t, live)
 	require.Equal(t, []linkRow{{path: "links/TrackerB/peer.mkv", only: true, status: models.OrphanScanFileStatusSkipped}}, f.rows(t))
 }
+
+func TestLinkBaseDirs_ConfirmKeepsAFileThatAnotherInstanceWithoutFileListsReachesThroughALink(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		checking bool
+		magnet   bool
+	}{{"checking", true, false}, {"waiting for metadata", false, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			var live string
+			opts := linkOptions{
+				peerSavePath: func(root string) string { return filepath.Join(root, "peer") },
+				peerChecking: tc.checking, peerMagnet: tc.magnet,
+			}
+			f := newLinkFixture(t, opts, func(f *linkFixture) {
+				live = filepath.Join(f.links, "TrackerB", "peer.mkv")
+				writeFile(t, live)
+				require.NoError(t, os.Symlink(filepath.Join(f.links, "TrackerB"), filepath.Join(f.root, "peer")))
+			})
+			require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, f.runID))
+			f.svc.WaitForRuns()
+
+			require.FileExists(t, live)
+			require.Equal(t, []linkRow{{path: "links/TrackerB/peer.mkv", only: true, status: models.OrphanScanFileStatusSkipped}}, f.rows(t))
+		})
+	}
+}
+
+func TestLinkBaseDirs_ScanPathRowsIgnoreAnUnsearchableInstanceElsewhere(t *testing.T) {
+	for _, linkOff := range []bool{true, false} {
+		t.Run(map[bool]string{true: "no link base directory", false: "a link base directory"}[linkOff], func(t *testing.T) {
+			var locked, old, gone string
+			opts := linkOptions{
+				abandonedDirs: true,
+				peerSavePath:  func(root string) string { return filepath.Join(root, "locked", "peer") },
+				postBuild:     func(*linkFixture) { require.NoError(t, os.Chmod(locked, 0)) },
+			}
+			if linkOff {
+				opts.baseDirs = func(string) string { return "" }
+			}
+			f := newLinkFixture(t, opts, func(f *linkFixture) {
+				locked = filepath.Join(f.root, "locked")
+				old = filepath.Join(f.downloads, "old.mkv")
+				gone = filepath.Join(f.downloads, "Gone")
+				writeFile(t, old)
+				writeFile(t, filepath.Join(locked, "peer", "peer.mkv"))
+				require.NoError(t, os.MkdirAll(gone, 0o750))
+				t.Cleanup(func() { _ = os.Chmod(locked, 0o750) })
+			})
+			require.Contains(t, f.rows(t), linkRow{path: "downloads/Gone", status: models.OrphanScanFileStatusPending})
+			require.False(t, f.run(t).Partial)
+
+			require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, f.runID))
+			f.svc.WaitForRuns()
+			require.NoFileExists(t, old)
+			require.NoDirExists(t, gone)
+		})
+	}
+}
+
+func TestLinkBaseDirs_WalksALinkBaseDirectoryBelowAFolderItCannotLookUp(t *testing.T) {
+	var locked string
+	opts := linkOptions{
+		baseDirs:  func(root string) string { return filepath.Join(root, "downloads", "locked", "sub", "links") },
+		postBuild: func(*linkFixture) { require.NoError(t, os.Chmod(locked, 0)) },
+	}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		locked = filepath.Join(f.downloads, "locked")
+		writeFile(t, filepath.Join(locked, "sub", "links", "x.mkv"))
+		t.Cleanup(func() { _ = os.Chmod(locked, 0o750) })
+	})
+	if _, err := os.ReadDir(locked); err == nil {
+		t.Skip("this user reads a folder without permission")
+	}
+
+	require.Contains(t, f.run(t).ErrorMessage, filepath.Join(locked, "sub", "links"))
+}
+
+func TestLinkBaseDirs_ALinkAboveTheScanPathDoesNotMakeTheLinkBaseDirectoryUnreached(t *testing.T) {
+	opts := linkOptions{
+		noTorrents: true, noDefaultSavePath: true,
+		baseDirs: func(root string) string { return filepath.Join(root, "alias", "data", "links") },
+	}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		writeFile(t, filepath.Join(f.root, "real", "data", "links", "x.mkv"))
+		require.NoError(t, os.Symlink(filepath.Join(f.root, "real"), filepath.Join(f.root, "alias")))
+		f.extra = []qbt.Torrent{{Hash: hPlain, SavePath: filepath.Join(f.root, "alias", "data"), State: qbt.TorrentStatePausedUp}}
+	})
+
+	require.Equal(t, []linkRow{{path: "alias/data/links/x.mkv", status: models.OrphanScanFileStatusPending}}, f.rows(t))
+}
+
+func TestLinkBaseDirs_ConfirmKeepsADiscFolderThatAnotherInstanceReachesThroughALink(t *testing.T) {
+	var movie string
+	opts := linkOptions{peerSavePath: func(root string) string { return filepath.Join(root, "peer") }}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		movie = filepath.Join(f.links, "Movie")
+		writeFile(t, filepath.Join(movie, "BDMV", "index.bdmv"))
+		writeFile(t, filepath.Join(movie, "BDMV", "STREAM", "00001.m2ts"))
+		writeFile(t, filepath.Join(movie, "peer.mkv"))
+		require.NoError(t, os.Symlink(movie, filepath.Join(f.root, "peer")))
+	})
+	require.Equal(t, []linkRow{{path: "links/Movie", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
+
+	require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, f.runID))
+	f.svc.WaitForRuns()
+
+	require.DirExists(t, movie)
+	require.Equal(t, []linkRow{{path: "links/Movie", only: true, status: models.OrphanScanFileStatusSkipped}}, f.rows(t))
+}
