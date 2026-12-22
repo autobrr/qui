@@ -1045,8 +1045,6 @@ func (c *Client) settleTrackerRemovals(full bool, prev, next *qbt.SyncSnapshot) 
 		return
 	}
 
-	// qBittorrent can send tracker membership before the torrent's primary
-	// tracker and count. Until those catch up, the fallback still needs the edit.
 	prevIdx, nextIdx := NewHashIndex(prev), NewHashIndex(next)
 	var pending map[string][]string
 	for rawHash, urls := range c.removedTrackerURLs {
