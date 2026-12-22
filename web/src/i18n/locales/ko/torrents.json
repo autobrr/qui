@@ -1105,6 +1105,7 @@
       "peersFailed": "피어를 추가하지 못했습니다: {{error}}",
       "peerBanned": "피어가 차단되었습니다",
       "peerBanFailed": "피어를 차단하지 못했습니다: {{error}}",
+      "trackerRemovalFailed": "트래커를 제거하지 못했습니다",
       "trackerUpdateFailed": "트래커를 업데이트하지 못했습니다",
       "deletedTorrents_other": "토렌트 {{count}}개를 삭제했습니다",
       "deletedTorrent": "토렌트를 삭제했습니다: {{name}}",
@@ -1261,6 +1262,10 @@
   },
   "trackerContextMenu": {
     "editTrackerUrl": "트래커 URL 편집…",
+    "remove": "트래커 제거…",
+    "title": "이 토렌트에서 트래커를 제거할까요?",
+    "description": "이 URL을 사용하는 다른 토렌트에는 영향을 주지 않습니다.",
+    "confirm": "트래커 제거",
     "editUnsupported": "Web API 2.2 이상을 지원하는 qBittorrent가 필요합니다"
   },
   "peersTable": {

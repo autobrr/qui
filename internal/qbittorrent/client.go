@@ -60,6 +60,8 @@ type Client struct {
 	peerSyncManager      map[infohash.Hash]*peerSyncEntry
 	optimisticUpdates    *ttlcache.Cache[string, *OptimisticTorrentUpdate]
 	trackerExclusions    map[string]map[string]struct{}
+	removedTrackerURLs   map[string][]string
+	trackerRemovalAt     time.Time
 	lastServerState      *qbt.ServerState
 	appInfoCache         *AppInfo
 	appInfoFetchedAt     time.Time
@@ -334,6 +336,7 @@ func (c *Client) handleSyncUpdate(update qbt.SyncUpdate) {
 	}
 	c.prunePeerSyncManagers(update.Snapshot)
 	if syncUpdateAffectsCounts(full, prev, update.Snapshot, update.Changes) {
+		c.settleTrackerRemovals(full, prev, update)
 		c.countsGen.Add(1)
 		c.sharedPaths.Store(nil)
 	} else {
@@ -1020,6 +1023,67 @@ func (c *Client) applyOptimisticCacheUpdate(hashes []infohash.Hash, action strin
 	log.Debug().Int("instanceID", c.instanceID).Str("action", action).Int("hashCount", len(hashes)).Msg("Completed optimistic cache update")
 }
 
+func (c *Client) recordTrackerRemovals(urls, hashes []string) map[string][]string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	removed := maps.Clone(c.removedTrackerURLs)
+	if removed == nil {
+		removed = make(map[string][]string, len(hashes))
+	}
+	for _, hash := range hashes {
+		removed[hash] = append(slices.Clip(removed[hash]), urls...)
+	}
+	c.removedTrackerURLs = removed
+	c.trackerRemovalAt = time.Now()
+	c.countsGen.Add(1)
+	return removed
+}
+
+func (c *Client) settleTrackerRemovals(full bool, prev *qbt.SyncSnapshot, update qbt.SyncUpdate) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.removedTrackerURLs) == 0 {
+		return
+	}
+	if c.syncManager != nil && !c.syncManager.LastSyncStart().After(c.trackerRemovalAt) {
+		c.trackerRemovalAt = time.Now()
+		return
+	}
+	next := update.Snapshot
+	if full || prev == nil || next == nil {
+		c.removedTrackerURLs = nil
+		return
+	}
+
+	fresh := update.Changes.Trackers && c.syncManager != nil
+	prevIdx, nextIdx := NewHashIndex(prev), NewHashIndex(next)
+	var pending map[string][]string
+	for rawHash, urls := range c.removedTrackerURLs {
+		hash, err := infohash.Parse(rawHash)
+		if err != nil {
+			continue
+		}
+		before, okBefore := prevIdx.Listed(hash)
+		after, okAfter := nextIdx.Listed(hash)
+		if !okBefore || !okAfter || before.Tracker != after.Tracker || before.TrackersCount != after.TrackersCount {
+			continue
+		}
+		if fresh {
+			urls = slices.DeleteFunc(slices.Clone(urls), func(url string) bool {
+				return slices.Contains(update.Trackers[url], rawHash)
+			})
+			if len(urls) == 0 {
+				continue
+			}
+		}
+		if pending == nil {
+			pending = make(map[string][]string)
+		}
+		pending[rawHash] = urls
+	}
+	c.removedTrackerURLs = pending
+}
+
 func (c *Client) addTrackerExclusions(domain string, hashes []string) {
 	if domain == "" || len(hashes) == 0 {
 		return
@@ -1071,23 +1135,19 @@ func (c *Client) removeTrackerExclusions(domain string, hashes []string) {
 	}
 }
 
-func (c *Client) getTrackerExclusionsCopy() map[string]map[string]struct{} {
+func (c *Client) trackerExclusionSnapshot() (map[string]map[string]struct{}, map[string][]string) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
 	if len(c.trackerExclusions) == 0 {
-		return nil
+		return nil, c.removedTrackerURLs
 	}
 
 	copyMap := make(map[string]map[string]struct{}, len(c.trackerExclusions))
 	for domain, hashes := range c.trackerExclusions {
-		inner := make(map[string]struct{}, len(hashes))
-		for hash := range hashes {
-			inner[hash] = struct{}{}
-		}
-		copyMap[domain] = inner
+		copyMap[domain] = maps.Clone(hashes)
 	}
-	return copyMap
+	return copyMap, c.removedTrackerURLs
 }
 
 func (c *Client) clearTrackerExclusions(domains []string) {

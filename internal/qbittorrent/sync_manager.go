@@ -20,6 +20,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -329,6 +330,10 @@ func (s *TrackerHealthSnapshot) writeCounts(status map[string]int) {
 	}
 }
 
+type trackerMembership struct {
+	hash, domain string
+}
+
 type ValidatedTrackerMapping struct {
 	HashToDomains  map[string]map[string]struct{}
 	DomainToHashes map[string]map[string]struct{}
@@ -339,6 +344,9 @@ type ValidatedTrackerMapping struct {
 
 	filterSnapshot    map[string][]string
 	filterSnapshotGen uint64
+
+	nextCheck uint64
+	checks    map[trackerMembership]uint64
 }
 
 type TrackerCustomizationLister interface {
@@ -650,11 +658,14 @@ func (sm *SyncManager) refreshTrackerHealthCounts(ctx context.Context, instanceI
 	sm.loadUnregisteredSince(refreshCtx, instanceID)
 	snapshot := syncManager.Snapshot()
 	torrents := snapshotTorrents(snapshot)
-	synced := snapshot != nil
+	var syncedAt time.Time
+	if snapshot != nil {
+		syncedAt = snapshot.Time()
+	}
 	mainData := resolveMainData(syncManager, mainDataReadCached)
 
 	if !client.Supports(CapTrackerHealth) {
-		if sm.storeTrackerMapping(instanceID, sm.trackerMappingFromMainData(torrents, mainData)) {
+		if sm.storeTrackerMappingForRefresh(client, sm.trackerMappingFromMainData(torrents, mainData), syncedAt) {
 			sm.notifyTrackerHealthUpdated(instanceID)
 		}
 		log.Trace().
@@ -695,14 +706,15 @@ func (sm *SyncManager) refreshTrackerHealthCounts(ctx context.Context, instanceI
 		return
 	}
 
-	changed := sm.applyTrackerHealthRefreshResult(instanceID, torrents, details, mainData, synced, started, client.Supports(CapAnnounceFlags))
+	changed := sm.applyTrackerHealthRefreshResult(client, torrents, details, mainData, syncedAt, started, client.Supports(CapAnnounceFlags))
 	sm.storeUnregisteredSince(ctx, instanceID)
 	if changed {
 		sm.notifyTrackerHealthUpdated(instanceID)
 	}
 }
 
-func (sm *SyncManager) applyTrackerHealthRefreshResult(instanceID int, torrents []*qbt.Torrent, details TrackerLookup, mainData *qbt.MainData, synced bool, started time.Time, fetchedByHash bool) bool {
+func (sm *SyncManager) applyTrackerHealthRefreshResult(client *Client, torrents []*qbt.Torrent, details TrackerLookup, mainData *qbt.MainData, syncedAt, started time.Time, fetchedByHash bool) bool {
+	instanceID := client.instanceID
 	now := sm.healthNow()
 	byHash := make(map[string]TrackerHealth)
 	unregisteredBy := make(map[string]unregisteredRow)
@@ -719,7 +731,7 @@ func (sm *SyncManager) applyTrackerHealthRefreshResult(instanceID int, torrents 
 	mapping := sm.trackerMappingFromMainData(torrents, mainData)
 
 	sm.trackerHealthMu.Lock()
-	sm.advanceUnregisteredSince(instanceID, torrents, details, byHash, synced, started, now)
+	sm.advanceUnregisteredSince(instanceID, torrents, details, byHash, !syncedAt.IsZero(), started, now)
 	state := sm.sinceFor(instanceID)
 	snapshot := newTrackerHealthSnapshot(byHash, unregisteredBy, state.times, state.loaded)
 	previous := sm.trackerHealthCache[instanceID]
@@ -732,7 +744,7 @@ func (sm *SyncManager) applyTrackerHealthRefreshResult(instanceID int, torrents 
 		trackericons.QueueFetch(domain, "")
 	}
 	domainCount := len(mapping.DomainToHashes)
-	mappingChanged := sm.storeTrackerMapping(instanceID, mapping)
+	mappingChanged := sm.storeTrackerMappingForRefresh(client, mapping, syncedAt)
 
 	elapsed := time.Since(started)
 	level := trackerHealthRefreshLevel(elapsed)
@@ -924,6 +936,15 @@ func (sm *SyncManager) trackerMappingFromMainData(torrents []*qbt.Torrent, mainD
 	return mapping
 }
 
+func (sm *SyncManager) storeTrackerMappingForRefresh(client *Client, mapping *ValidatedTrackerMapping, syncedAt time.Time) bool {
+	client.mu.RLock()
+	defer client.mu.RUnlock()
+	if client.trackerRemovalAt.After(syncedAt) {
+		return false
+	}
+	return sm.storeTrackerMapping(client.instanceID, mapping)
+}
+
 func (sm *SyncManager) storeTrackerMapping(instanceID int, mapping *ValidatedTrackerMapping) bool {
 	sm.validatedTrackerMu.RLock()
 	stored := sm.validatedTrackerMapping[instanceID]
@@ -946,81 +967,48 @@ func (sm *SyncManager) updateTrackerMappingForEdit(instanceID int, hash, oldDoma
 		return
 	}
 
-	if oldDomain != "" && oldDomain != "Unknown" {
-		if hashes, ok := mapping.DomainToHashes[oldDomain]; ok {
-			delete(hashes, hash)
-			if len(hashes) == 0 {
-				delete(mapping.DomainToHashes, oldDomain)
-			}
-		}
-		if domains, ok := mapping.HashToDomains[hash]; ok {
-			delete(domains, oldDomain)
-		}
+	if knownDomain(oldDomain) && oldDomain != newDomain {
+		mapping.remove(hash, oldDomain)
 	}
-
-	if newDomain != "" && newDomain != "Unknown" {
-		if mapping.DomainToHashes[newDomain] == nil {
-			mapping.DomainToHashes[newDomain] = make(map[string]struct{})
-		}
-		mapping.DomainToHashes[newDomain][hash] = struct{}{}
-
-		if mapping.HashToDomains[hash] == nil {
-			mapping.HashToDomains[hash] = make(map[string]struct{})
-		}
-		mapping.HashToDomains[hash][newDomain] = struct{}{}
+	if knownDomain(newDomain) {
+		mapping.add(hash, newDomain)
 	}
 }
 
 func (sm *SyncManager) addHashToTrackerMapping(instanceID int, hash, domain string) {
-	if domain == "" || domain == "Unknown" {
-		return
-	}
-
-	sm.validatedTrackerMu.Lock()
-	defer sm.validatedTrackerMu.Unlock()
-
-	sm.trackerMappingGen.Add(1)
-	mapping := sm.validatedTrackerMapping[instanceID]
-	if mapping == nil {
-		return
-	}
-
-	if mapping.DomainToHashes[domain] == nil {
-		mapping.DomainToHashes[domain] = make(map[string]struct{})
-	}
-	mapping.DomainToHashes[domain][hash] = struct{}{}
-
-	if mapping.HashToDomains[hash] == nil {
-		mapping.HashToDomains[hash] = make(map[string]struct{})
-	}
-	mapping.HashToDomains[hash][domain] = struct{}{}
+	sm.updateTrackerMappingForEdit(instanceID, hash, "", domain)
 }
 
 func (sm *SyncManager) removeHashFromTrackerMapping(instanceID int, hash, domain string) {
-	if domain == "" || domain == "Unknown" {
-		return
+	sm.updateTrackerMappingForEdit(instanceID, hash, domain, "")
+}
+
+func (m *ValidatedTrackerMapping) add(hash, domain string) {
+	delete(m.checks, trackerMembership{hash, domain})
+	if m.DomainToHashes[domain] == nil {
+		m.DomainToHashes[domain] = make(map[string]struct{})
 	}
+	m.DomainToHashes[domain][hash] = struct{}{}
 
-	sm.validatedTrackerMu.Lock()
-	defer sm.validatedTrackerMu.Unlock()
-
-	sm.trackerMappingGen.Add(1)
-	mapping := sm.validatedTrackerMapping[instanceID]
-	if mapping == nil {
-		return
+	if m.HashToDomains[hash] == nil {
+		m.HashToDomains[hash] = make(map[string]struct{})
 	}
+	m.HashToDomains[hash][domain] = struct{}{}
+}
 
-	if hashes, ok := mapping.DomainToHashes[domain]; ok {
+func (m *ValidatedTrackerMapping) remove(hash, domain string) {
+	delete(m.checks, trackerMembership{hash, domain})
+	if hashes, ok := m.DomainToHashes[domain]; ok {
 		delete(hashes, hash)
 		if len(hashes) == 0 {
-			delete(mapping.DomainToHashes, domain)
+			delete(m.DomainToHashes, domain)
 		}
 	}
 
-	if domains, ok := mapping.HashToDomains[hash]; ok {
+	if domains, ok := m.HashToDomains[hash]; ok {
 		delete(domains, domain)
 		if len(domains) == 0 {
-			delete(mapping.HashToDomains, hash)
+			delete(m.HashToDomains, hash)
 		}
 	}
 }
@@ -1036,16 +1024,9 @@ func (sm *SyncManager) removeHashFromAllTrackerMappings(instanceID int, hashes [
 	}
 
 	for _, hash := range hashes {
-		if domains, ok := mapping.HashToDomains[hash]; ok {
-			for domain := range domains {
-				if domainHashes, exists := mapping.DomainToHashes[domain]; exists {
-					delete(domainHashes, hash)
-					if len(domainHashes) == 0 {
-						delete(mapping.DomainToHashes, domain)
-					}
-				}
-			}
-			delete(mapping.HashToDomains, hash)
+		maps.DeleteFunc(mapping.checks, func(key trackerMembership, _ uint64) bool { return key.hash == hash })
+		for domain := range mapping.HashToDomains[hash] {
+			mapping.remove(hash, domain)
 		}
 	}
 }
@@ -3103,7 +3084,7 @@ func (sm *SyncManager) torrentListRuleFor(client *Client, filters FilterOptions,
 func (sm *SyncManager) trackerSources(client *Client, mainData *qbt.MainData) trackerSources {
 	src := trackerSources{mainData: mainData, extractDomain: sm.ExtractDomainFromURL}
 	if client != nil {
-		src.exclusions = client.getTrackerExclusionsCopy()
+		src.exclusions, src.removedURLs = client.trackerExclusionSnapshot()
 	}
 	return src
 }
@@ -4614,13 +4595,7 @@ func (sm *SyncManager) AddTorrentTrackers(ctx context.Context, instanceID int, h
 }
 
 func (sm *SyncManager) RemoveTorrentTrackers(ctx context.Context, instanceID int, hash, urls string) error {
-	change := Change{Kind: ChangeTrackerEdit, Trackers: TrackerURLs{Removed: strings.Split(urls, "\n")}}
-	return sm.editGated(ctx, instanceID, []string{hash}, "remove trackers", change, trackerEditor, func(client *Client, forwarded []string) error {
-		if err := client.api.RemoveTrackersCtx(ctx, forwarded[0], urls); err != nil {
-			return fmt.Errorf("failed to remove trackers: %w", err)
-		}
-		return nil
-	})
+	return sm.BulkRemoveTrackers(ctx, instanceID, []string{hash}, urls)
 }
 
 func (sm *SyncManager) BulkEditTrackers(ctx context.Context, instanceID int, hashes []string, oldURL, newURL string) error {
@@ -4647,10 +4622,43 @@ func (sm *SyncManager) BulkAddTrackers(ctx context.Context, instanceID int, hash
 }
 
 func (sm *SyncManager) BulkRemoveTrackers(ctx context.Context, instanceID int, hashes []string, urls string) error {
+	urls = strings.ReplaceAll(urls, "\r\n", "\n")
+	param, err := sm.trackerRemovalParam(ctx, instanceID, urls)
+	if err != nil {
+		return err
+	}
 	change := Change{Kind: ChangeTrackerEdit, Trackers: TrackerURLs{Removed: strings.Split(urls, "\n")}}
 	return sm.editEach(ctx, instanceID, hashes, "remove trackers", change, func(client *Client, hash string) error {
-		return client.api.RemoveTrackersCtx(ctx, hash, urls)
+		if err := client.api.RemoveTrackersCtx(ctx, hash, param); err != nil {
+			return hideURL(err, param)
+		}
+		return nil
 	})
+}
+
+func (sm *SyncManager) trackerRemovalParam(ctx context.Context, instanceID int, urls string) (string, error) {
+	if !strings.ContainsFunc(urls, func(r rune) bool { return r == '%' || r == '|' || r > unicode.MaxASCII }) {
+		return strings.ReplaceAll(urls, "\n", "|"), nil
+	}
+	client, err := sm.clientPool.GetClient(ctx, instanceID)
+	if err != nil {
+		return "", err
+	}
+	decodes, err := client.decodesTrackerRemovalURLs(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !decodes {
+		if strings.Contains(urls, "|") {
+			return "", errors.New("this qBittorrent version cannot remove a tracker URL containing a pipe")
+		}
+		return strings.ReplaceAll(urls, "\n", "|"), nil
+	}
+	encoded := strings.Split(urls, "\n")
+	for i, u := range encoded {
+		encoded[i] = url.PathEscape(u)
+	}
+	return strings.Join(encoded, "|"), nil
 }
 
 func (sm *SyncManager) CreateTorrent(ctx context.Context, instanceID int, params qbt.TorrentCreationParams) (*qbt.TorrentCreationTaskResponse, error) {

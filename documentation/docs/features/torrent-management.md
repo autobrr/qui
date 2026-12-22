@@ -148,6 +148,12 @@ The menu entry is gray when the instance is read-only or qBittorrent is older th
 If an automation removes unregistered torrents, disable it before you change the URL. Until the tracker accepts the new passkey, qBittorrent can report every torrent of that tracker as unregistered. A rule with the default [Unregistered wait](./automations.md#unregistered-wait) holds these deletes for 2 days. A rule with a wait of 0 or a rule on the raw tracker message removes all of them on its next run, and a manual delete removes them at once. The delete dialog warns when the selection holds torrents that qui first saw as unregistered less than 2 days ago, but it does not stop the delete. Enable the automation again when the torrents show a working tracker status.
 :::
 
+## Remove a tracker from one torrent
+
+Open **View Details** on the torrent and select **Trackers**. Right-click the tracker or open its **…** menu. On a phone, tap the tracker. Choose **Remove Tracker…**, check the URL, then select **Remove tracker**.
+
+qBittorrent removes only the URL you chose. The torrent keeps its other URLs, even those on the same host. Other torrents keep all their URLs. This requires qBittorrent 4.1.5 or newer.
+
 ## Saved filter views
 
 The **Views** section in the filter sidebar saves the current filter selection as a named view.

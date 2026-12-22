@@ -34,7 +34,7 @@ import { themeArea } from "@/lib/theme-areas"
 import { resolveTorrentHashes } from "@/lib/torrent-utils"
 import { formatReannounceIn } from "@/lib/torrent-state-utils"
 import { breakableName, cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
-import type { SortedPeer, Torrent, TorrentFile, TorrentTracker } from "@/types"
+import type { SortedPeer, Torrent, TorrentFile } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Ban, ChevronRight, Copy, FolderTree, Info, Link2, Loader2, RadioTower, Trash2, UserPlus, Users, X } from "lucide-react"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -45,6 +45,7 @@ import { LoadFailed } from "./details/LoadFailed"
 import { MobileGeneralTab } from "./details/MobileGeneralTab"
 import { matchKey } from "./details/optimistic-edits"
 import { TabCount, TrackerHealthMark } from "./details/TabHints"
+import { PSEUDO_TRACKER, type TrackerAction } from "./details/tracker-row-actions"
 import { useDeleteFromDetails } from "./details/useDeleteFromDetails"
 import { useDetailEdits, type SendBulkAction } from "./details/useDetailEdits"
 import { CrossSeedTable, GeneralTabHorizontal, PeersTable, TorrentFileTable, TrackersTable, WebSeedsTable } from "./details"
@@ -126,8 +127,9 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
   const [deleteCurrentFiles, setDeleteCurrentFiles] = useState(false)
   const currentTorrents = useMemo(() => torrent ? [torrent] : [], [torrent])
   const unregisteredWarning = useUnregisteredDeleteWarning({ open: showDeleteCurrentDialog, instanceId, torrents: currentTorrents })
-  const [showEditTrackerDialog, setShowEditTrackerDialog] = useState(false)
-  const [trackerToEdit, setTrackerToEdit] = useState<TorrentTracker | null>(null)
+  const [trackerAction, setTrackerAction] = useState<TrackerAction | null>(null)
+  const trackerToEdit = trackerAction?.kind === "edit" ? trackerAction.tracker : null
+  const trackerToRemove = trackerAction?.kind === "remove" ? trackerAction.tracker : null
   const supportsTrackerEditing = capabilities?.supportsTrackerEditing ?? false
   useEffect(() => {
     setIsReady(false)
@@ -137,7 +139,8 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
 
   useEffect(() => {
     setSelectedCrossSeedTorrents(new Set())
-  }, [torrent?.hash])
+    setTrackerAction(null)
+  }, [instanceId, torrent?.hash])
 
   const handleTabChange = useCallback((value: string) => {
     const nextTab = isTabValue(value) ? value : DEFAULT_TAB
@@ -183,6 +186,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
 
   const trackersTab = useTorrentDetailTab(instanceId, readyHash, "trackers", torrent?.hash ?? null)
   const { data: trackers, isLoading: loadingTrackers } = trackersTab
+  const trackerCount = useMemo(() => trackers?.filter(tracker => !PSEUDO_TRACKER.test(tracker.url)).length, [trackers])
 
   const liveTorrent = general.data?.row ?? null
   const displayTorrent = useMemo(() => {
@@ -380,15 +384,9 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
 
   const handleEditTrackerConfirm = useCallback((oldURL: string, newURL: string) => {
     if (!torrent) return
-    setShowEditTrackerDialog(false)
-    setTrackerToEdit(null)
+    setTrackerAction(null)
     editTracker({ hash: torrent.hash, oldURL, newURL })
   }, [editTracker, torrent])
-
-  const handleEditTrackerClick = useCallback((tracker: TorrentTracker) => {
-    setTrackerToEdit(tracker)
-    setShowEditTrackerDialog(true)
-  }, [])
 
   const getTrackerDomain = useCallback((url: string): string => {
     try {
@@ -741,14 +739,28 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
       />
 
       <EditTrackerDialog
-        open={showEditTrackerDialog}
-        onOpenChange={setShowEditTrackerDialog}
+        open={!!trackerToEdit}
+        onOpenChange={open => { if (!open) setTrackerAction(null) }}
         instanceId={instanceId}
         tracker={trackerToEdit ? getTrackerDomain(trackerToEdit.url) : ""}
         trackerURLs={trackerToEdit ? [trackerToEdit.url] : []}
         selectedHashes={torrent ? [torrent.hash] : []}
         onConfirm={handleEditTrackerConfirm}
       />
+
+      {trackerToRemove && (
+        <ConfirmDialog
+          open
+          onOpenChange={open => { if (!open) setTrackerAction(current => current === trackerAction ? null : current) }}
+          title={t("trackerContextMenu.title")}
+          description={t("trackerContextMenu.description")}
+          confirmLabel={t("trackerContextMenu.confirm")}
+          confirmDisabled={!supportsTrackerEditing}
+          onConfirm={() => edits.removeTracker.mutateAsync({ hash: torrent.hash, url: trackerToRemove.url })}
+        >
+          <p className="break-all font-mono text-xs">{incognito.tracker(trackerToRemove.url)}</p>
+        </ConfirmDialog>
+      )}
 
       <TorrentFileMediaInfoDialog
         open={showMediaInfoDialog}
@@ -767,7 +779,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
   )
 
   const tabCounts = {
-    trackers: displayTorrent.trackers_count,
+    trackers: trackerCount ?? displayTorrent.trackers_count,
     peers: peerCount,
     webseeds: webseedsData?.length,
     content: files?.length,
@@ -815,13 +827,13 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
           <TabsContent value="trackers" className={MOBILE_SECTION}>
             <MobilePane
               header={trackers && trackers.length > 0 && (
-                <MobileSectionTitle title={t("detailsPanel.sections.activeTrackers")} summary={t("detailsPanel.counts.trackers", { count: trackers.length })} />
+                <MobileSectionTitle title={t("detailsPanel.sections.activeTrackers")} summary={t("detailsPanel.counts.trackers", { count: tabCounts.trackers })} />
               )}
             >
               {trackers && trackers.length > 0 ? (
                 <MobileTrackerList
                   trackers={trackers}
-                  onEditTracker={handleEditTrackerClick}
+                  onTrackerAction={setTrackerAction}
                   supportsTrackerEditing={supportsTrackerEditing}
                 />
               ) : loadingTrackers ? spinner : trackersTab.error ? <LoadFailed onRetry={trackersTab.retry} /> : empty(t("trackersTable.noTrackersFound"))}
@@ -1124,7 +1136,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
               <TrackersTable
                 trackers={trackers}
                 loading={loadingTrackers}
-                onEditTracker={handleEditTrackerClick}
+                onTrackerAction={setTrackerAction}
                 supportsTrackerEditing={supportsTrackerEditing}
               />
             )}
