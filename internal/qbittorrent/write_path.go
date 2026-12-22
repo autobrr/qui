@@ -215,6 +215,9 @@ func (sm *SyncManager) removeTrackerURLs(instanceID int, client *Client, removed
 			continue
 		}
 		for _, hash := range members {
+			if len(hashes) == 1 && hash != hashes[0] {
+				continue
+			}
 			if !slices.Contains(pending[hash], url) {
 				delete(targets, hash)
 				if len(targets) == 0 {
