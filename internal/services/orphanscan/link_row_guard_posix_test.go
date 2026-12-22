@@ -458,8 +458,8 @@ func (b *faultyFolderWalk) Stat(ctx context.Context, path string) (*fsops.LstatI
 }
 
 func TestLinkRowGuard_ADiscFolderItCannotCheckStays(t *testing.T) {
-	folder := fsops.WalkEntry{LstatInfo: fsops.LstatInfo{IsDir: true}}
-	link := fsops.WalkEntry{LstatInfo: fsops.LstatInfo{IsSymlink: true}}
+	folder := fsops.WalkEntry{IsDir: true}
+	link := fsops.WalkEntry{IsSymlink: true}
 	for name, tc := range map[string]struct {
 		fault faultyFolderWalk
 		kept  bool
