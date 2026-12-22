@@ -350,3 +350,22 @@ func TestLinkBaseDirs_WalksOnlyTheAbsoluteConfiguredDirectories(t *testing.T) {
 	require.Equal(t, []string{f.links}, f.run(t).LinkBaseDirs)
 	require.Equal(t, []linkRow{{path: "links/a.mkv", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
 }
+
+func TestLinkBaseDirs_ConfirmDeletesTheRowsOfAScanWithOnlyLinkBaseDirectories(t *testing.T) {
+	var linked string
+	f := newLinkFixture(t, linkOptions{noTorrents: true, noDefaultSavePath: true}, func(f *linkFixture) {
+		linked = filepath.Join(f.links, "TrackerA", "x.mkv")
+		writeFile(t, linked)
+	})
+	require.Empty(t, f.run(t).ScanPaths)
+	require.Equal(t, []linkRow{{path: "links/TrackerA/x.mkv", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
+
+	require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, f.runID))
+	f.svc.WaitForRuns()
+
+	run := f.run(t)
+	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
+	require.Equal(t, 1, run.FilesDeleted)
+	require.NoFileExists(t, linked)
+	require.DirExists(t, f.links)
+}
