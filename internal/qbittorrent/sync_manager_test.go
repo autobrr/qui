@@ -3978,6 +3978,7 @@ func TestGetTrackerURLs(t *testing.T) {
 	)
 
 	var syncCount atomic.Int32
+	var syncFails atomic.Bool
 	var trackersPayload atomic.Value
 	trackersPayload.Store(map[string][]string{
 		"https://tracker.example.invalid/announce?passkey=b": {hashOne, hashTwo},
@@ -3989,6 +3990,10 @@ func TestGetTrackerURLs(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v2/sync/maindata" {
 			http.NotFound(w, r)
+			return
+		}
+		if syncFails.Load() {
+			_, _ = w.Write([]byte("no JSON"))
 			return
 		}
 		n := syncCount.Add(1)
@@ -4024,6 +4029,12 @@ func TestGetTrackerURLs(t *testing.T) {
 		"https://tracker.example.invalid/announce?passkey=b": {hashOne, hashTwo},
 	})
 	sm.NoteWrite(1)
+
+	syncFails.Store(true)
+	stale, err := sm.GetTrackerURLs(t.Context(), 1, "tracker.example.invalid")
+	require.Error(t, err)
+	require.Empty(t, stale, "a failed sync after a write must not answer with the URLs from before it")
+	syncFails.Store(false)
 
 	gotAfterWrite, err := sm.GetTrackerURLs(t.Context(), 1, "tracker.example.invalid")
 	require.NoError(t, err)
