@@ -341,10 +341,8 @@ If no --config-dir is specified, uses the OS-specific default location:
 			}
 
 			dbPath := cfg.GetDatabasePath()
-			if strings.EqualFold(strings.TrimSpace(cfg.Config.DatabaseEngine), "sqlite") {
-				if _, err := os.Stat(dbPath); os.IsNotExist(err) {
-					return fmt.Errorf("database not found at %s. Create a user first with 'create-user' command", dbPath)
-				}
+			if err := requireSQLiteFile(cfg.Config.DatabaseEngine, dbPath); err != nil {
+				return err
 			}
 
 			db, copied, err := database.OpenFromConfig(cfg.Config, dbPath, buildinfo.Version)
@@ -373,24 +371,14 @@ If no --config-dir is specified, uses the OS-specific default location:
 
 			ctx := context.Background()
 			userStore := models.NewUserStore(db)
-			user, err := userStore.GetByUsername(ctx, username)
+			user, err := findUser(ctx, userStore, username)
 			if err != nil {
-				if errors.Is(err, models.ErrUserNotFound) {
-					return fmt.Errorf("username '%s' not found", username)
-				}
-				return fmt.Errorf("failed to verify username: %w", err)
+				return err
 			}
 
-			if newPassword == "" {
-				var err error
-				newPassword, err = readPassword("Enter new password: ")
-				if err != nil {
-					return err
-				}
-			}
-
-			if len(newPassword) < 8 {
-				return errors.New("password must be at least 8 characters long")
+			newPassword, err = resolveNewPassword(newPassword)
+			if err != nil {
+				return err
 			}
 
 			hashedPassword, err := auth.HashPassword(newPassword)
@@ -418,6 +406,42 @@ If no --config-dir is specified, uses the OS-specific default location:
 		"new password (will prompt if not provided)")
 
 	return command
+}
+
+func requireSQLiteFile(engine, dbPath string) error {
+	if !strings.EqualFold(strings.TrimSpace(engine), "sqlite") {
+		return nil
+	}
+	if _, err := os.Stat(dbPath); os.IsNotExist(err) {
+		return fmt.Errorf("database not found at %s. Create a user first with 'create-user' command", dbPath)
+	}
+	return nil
+}
+
+func findUser(ctx context.Context, userStore *models.UserStore, username string) (*models.User, error) {
+	user, err := userStore.GetByUsername(ctx, username)
+	if err != nil {
+		if errors.Is(err, models.ErrUserNotFound) {
+			return nil, fmt.Errorf("username '%s' not found", username)
+		}
+		return nil, fmt.Errorf("failed to verify username: %w", err)
+	}
+	return user, nil
+}
+
+func resolveNewPassword(password string) (string, error) {
+	if password == "" {
+		var err error
+		password, err = readPassword("Enter new password: ")
+		if err != nil {
+			return "", err
+		}
+	}
+
+	if len(password) < 8 {
+		return "", errors.New("password must be at least 8 characters long")
+	}
+	return password, nil
 }
 
 func RunUpdateCommand() *cobra.Command {
@@ -529,7 +553,7 @@ func NewApplication(configDir, dataDir, logPath string, pprofFlag bool) *Applica
 	}
 }
 
-func (app *Application) runServer() {
+func (app *Application) loadConfig() *config.AppConfig {
 	cfg, err := config.New(app.configDir, buildinfo.Version)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to initialize configuration")
@@ -555,30 +579,32 @@ func (app *Application) runServer() {
 		log.Warn().Err(err).Str("logPath", cfg.Config.LogPath).Msg("Failed to apply log configuration, continuing with the previous log settings")
 	}
 
-	log.Info().Str("version", buildinfo.Version).Msg("Starting qui")
+	return cfg
+}
 
+func validateAccessConfig(conf *domain.Config) {
 	switch {
-	case cfg.Config.IsAuthDisabled():
-		if err := cfg.Config.ValidateAuthDisabledConfig(); err != nil {
+	case conf.IsAuthDisabled():
+		if err := conf.ValidateAuthDisabledConfig(); err != nil {
 			log.Fatal().Err(err).Msg("Authentication is disabled but authDisabledAllowedCIDRs is invalid or empty")
 		}
-		log.Warn().Strs("authDisabledAllowedCIDRs", cfg.Config.AuthDisabledAllowedCIDRs).Msg("Authentication is disabled via QUI__AUTH_DISABLED. Access is restricted to authDisabledAllowedCIDRs. Make sure qui is behind a reverse proxy with its own authentication.")
-	case cfg.Config.AuthDisabled != cfg.Config.IAcknowledgeThisIsABadIdea:
+		log.Warn().Strs("authDisabledAllowedCIDRs", conf.AuthDisabledAllowedCIDRs).Msg("Authentication is disabled via QUI__AUTH_DISABLED. Access is restricted to authDisabledAllowedCIDRs. Make sure qui is behind a reverse proxy with its own authentication.")
+	case conf.AuthDisabled != conf.IAcknowledgeThisIsABadIdea:
 		log.Warn().Msg("Only one of QUI__AUTH_DISABLED and QUI__I_ACKNOWLEDGE_THIS_IS_A_BAD_IDEA is set. Authentication remains enabled. Set both to disable authentication.")
 	}
-	if cfg.Config.IsAuthDisabled() && len(cfg.Config.AllowedHosts) == 0 {
+	if conf.IsAuthDisabled() && len(conf.AllowedHosts) == 0 {
 		log.Warn().Msg("allowedHosts is not configured, so qui accepts requests for any hostname while authentication is disabled. Set allowedHosts to block DNS rebinding.")
 	}
 
-	if err := cfg.Config.NormalizeCORSAllowedOrigins(); err != nil {
+	if err := conf.NormalizeCORSAllowedOrigins(); err != nil {
 		log.Fatal().Err(err).Msg("Invalid corsAllowedOrigins configuration")
 	}
-	if err := cfg.Config.ValidateOIDCAllowedUser(); err != nil {
+	if err := conf.ValidateOIDCAllowedUser(); err != nil {
 		log.Fatal().Err(err).Msg("Invalid OIDC allowed user configuration")
 	}
-	config.WarnIfOIDCAllowedUserUnset(cfg.Config)
-	experimentalFeatures := experimental.New(cfg.Config.ExperimentalFeatures)
+}
 
+func newTrackerIconService(cfg *config.AppConfig) *trackericons.Service {
 	trackerIconService, err := trackericons.NewService(cfg.GetDataDir(), buildinfo.UserAgent)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to prepare tracker icon cache")
@@ -588,22 +614,19 @@ func (app *Application) runServer() {
 		log.Info().Msg("Tracker icon remote fetching disabled by configuration")
 	}
 	trackericons.SetGlobal(trackerIconService)
+	return trackerIconService
+}
 
+func newPeerClientIconService(cfg *config.AppConfig) *peerclienticons.Service {
 	peerClientIconService, err := peerclienticons.NewService(cfg.GetDataDir(), buildinfo.UserAgent, peerclienticons.Icons)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to prepare peer client icon cache")
 	}
 	peerClientIconService.SetFetchEnabled(cfg.Config.TrackerIconsFetchEnabled)
+	return peerClientIconService
+}
 
-	if themesDir, err := cfg.EnsureCustomThemesDir(); err != nil {
-		log.Warn().Err(err).Str("dir", themesDir).Msg("Failed to create custom themes directory")
-	}
-	cfg.RegisterReloadListener(func(conf *domain.Config) {
-		trackericons.SetFetchEnabled(conf.TrackerIconsFetchEnabled)
-		peerClientIconService.SetFetchEnabled(conf.TrackerIconsFetchEnabled)
-		log.Debug().Bool("enabled", conf.TrackerIconsFetchEnabled).Msg("Tracker icon fetch setting updated")
-	})
-
+func newDodoClient() *dodo.Client {
 	dodoEnv := os.Getenv("DODO_PAYMENTS_ENVIRONMENT")
 	if dodoEnv == "" {
 		dodoEnv = os.Getenv("DODO_ENVIRONMENT")
@@ -616,6 +639,114 @@ func (app *Application) runServer() {
 		Str("environment", dodoEnv).
 		Str("base_url", dodoClient.BaseURL()).
 		Msg("Initialized Dodo Payments client")
+	return dodoClient
+}
+
+func loadSearchCacheTTL(ctx context.Context, searchCache *models.TorznabSearchCacheStore) time.Duration {
+	cacheSettings, err := searchCache.GetSettings(ctx)
+	if err != nil {
+		log.Warn().Err(err).Msg("Using default torznab search cache TTL (failed to load settings)")
+		return jackett.DefaultSearchCacheTTL
+	}
+	if cacheSettings == nil || cacheSettings.TTLMinutes <= 0 {
+		return jackett.DefaultSearchCacheTTL
+	}
+
+	cacheTTL := max(time.Duration(cacheSettings.TTLMinutes)*time.Minute, jackett.MinSearchCacheTTL)
+	if rebased, err := searchCache.RebaseTTL(ctx, int(cacheTTL/time.Minute)); err != nil {
+		log.Warn().Err(err).Msg("Failed to rebase torznab search cache TTL to persisted settings")
+	} else if rebased > 0 {
+		log.Info().
+			Int64("updatedRows", rebased).
+			Float64("ttlHours", cacheTTL.Hours()).
+			Msg("Rebased torznab search cache entries to persisted TTL")
+	}
+	return cacheTTL
+}
+
+func connectInstancesOnStart(instanceStore *models.InstanceStore, clientPool *qbittorrent.ClientPool) {
+	listCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	instances, err := instanceStore.List(listCtx)
+	cancel()
+
+	if err != nil {
+		log.Error().Err(err).Msg("Failed to get instances for startup connection")
+		return
+	}
+
+	for _, instance := range instances {
+		if !instance.IsActive {
+			log.Debug().
+				Int("instanceID", instance.ID).
+				Str("instanceName", instance.Name).
+				Msg("Skipping startup connection for disabled instance")
+			continue
+		}
+
+		go func(instanceID int) {
+			connCtx, connCancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer connCancel()
+
+			if _, err := clientPool.GetClient(connCtx, instanceID); err != nil {
+				log.Debug().Err(err).Int("instanceID", instanceID).Msg("Failed to connect to instance on startup")
+			}
+		}(instance.ID)
+	}
+}
+
+func serveHTTP(httpServer *api.Server, serverReady chan<- struct{}, errorChannel chan<- error) {
+	if err := httpServer.ListenAndServeReady(serverReady); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		errorChannel <- err
+	}
+}
+
+func startPprofServer(pprofAddr string) {
+	if pprofAddr == "" {
+		pprofAddr = "127.0.0.1:6060"
+	}
+	pprofServer := &http.Server{
+		Addr:              pprofAddr,
+		ReadHeaderTimeout: 15 * time.Second,
+	}
+	go func() {
+		log.Info().Str("addr", pprofAddr).Msg("Starting pprof server")
+		log.Info().Msgf("Access profiling at: http://%s/debug/pprof/", pprofAddr)
+		if err := pprofServer.ListenAndServe(); err != nil {
+			log.Error().Err(err).Str("addr", pprofAddr).Msg("Profiling server failed")
+		}
+	}()
+}
+
+func waitForPartialPool(ctx context.Context, partialPoolDone <-chan struct{}) {
+	select {
+	case <-partialPoolDone:
+	case <-ctx.Done():
+		log.Error().Msg("timed out waiting for partial completion coordinator shutdown")
+	}
+}
+
+func (app *Application) runServer() {
+	cfg := app.loadConfig()
+
+	log.Info().Str("version", buildinfo.Version).Msg("Starting qui")
+
+	validateAccessConfig(cfg.Config)
+	config.WarnIfOIDCAllowedUserUnset(cfg.Config)
+	experimentalFeatures := experimental.New(cfg.Config.ExperimentalFeatures)
+
+	trackerIconService := newTrackerIconService(cfg)
+	peerClientIconService := newPeerClientIconService(cfg)
+
+	if themesDir, err := cfg.EnsureCustomThemesDir(); err != nil {
+		log.Warn().Err(err).Str("dir", themesDir).Msg("Failed to create custom themes directory")
+	}
+	cfg.RegisterReloadListener(func(conf *domain.Config) {
+		trackericons.SetFetchEnabled(conf.TrackerIconsFetchEnabled)
+		peerClientIconService.SetFetchEnabled(conf.TrackerIconsFetchEnabled)
+		log.Debug().Bool("enabled", conf.TrackerIconsFetchEnabled).Msg("Tracker icon fetch setting updated")
+	})
+
+	dodoClient := newDodoClient()
 
 	db, preMigrationCopy, err := database.OpenFromConfig(cfg.Config, cfg.GetDatabasePath(), buildinfo.Version)
 	if err != nil {
@@ -724,21 +855,7 @@ func (app *Application) runServer() {
 
 	torznabTorrentCache := models.NewTorznabTorrentCacheStore(db)
 	torznabSearchCache := models.NewTorznabSearchCacheStore(db)
-	cacheTTL := jackett.DefaultSearchCacheTTL
-	if cacheSettings, err := torznabSearchCache.GetSettings(context.Background()); err != nil {
-		log.Warn().Err(err).Msg("Using default torznab search cache TTL (failed to load settings)")
-	} else if cacheSettings != nil && cacheSettings.TTLMinutes > 0 {
-		cacheTTL = max(time.Duration(cacheSettings.TTLMinutes)*time.Minute, jackett.MinSearchCacheTTL)
-
-		if rebased, err := torznabSearchCache.RebaseTTL(context.Background(), int(cacheTTL/time.Minute)); err != nil {
-			log.Warn().Err(err).Msg("Failed to rebase torznab search cache TTL to persisted settings")
-		} else if rebased > 0 {
-			log.Info().
-				Int64("updatedRows", rebased).
-				Float64("ttlHours", cacheTTL.Hours()).
-				Msg("Rebased torznab search cache entries to persisted TTL")
-		}
-	}
+	cacheTTL := loadSearchCacheTTL(context.Background(), torznabSearchCache)
 	jackettService := jackett.NewService(
 		torznabIndexerStore,
 		jackett.WithTorrentCache(torznabTorrentCache),
@@ -945,35 +1062,7 @@ func (app *Application) runServer() {
 	defer cancelUpdate()
 	updateService.Start(updateCtx)
 
-	go func() {
-		listCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		instances, err := instanceStore.List(listCtx)
-		cancel()
-
-		if err != nil {
-			log.Error().Err(err).Msg("Failed to get instances for startup connection")
-			return
-		}
-
-		for _, instance := range instances {
-			if !instance.IsActive {
-				log.Debug().
-					Int("instanceID", instance.ID).
-					Str("instanceName", instance.Name).
-					Msg("Skipping startup connection for disabled instance")
-				continue
-			}
-
-			go func(instanceID int) {
-				connCtx, connCancel := context.WithTimeout(context.Background(), 60*time.Second)
-				defer connCancel()
-
-				if _, err := clientPool.GetClient(connCtx, instanceID); err != nil {
-					log.Debug().Err(err).Int("instanceID", instanceID).Msg("Failed to connect to instance on startup")
-				}
-			}(instance.ID)
-		}
-	}()
+	go connectInstancesOnStart(instanceStore, clientPool)
 
 	sessionManager := scs.New()
 	sessionManager.Store = sqlite3store.New(db)
@@ -1103,11 +1192,7 @@ func (app *Application) runServer() {
 
 	errorChannel := make(chan error)
 	serverReady := make(chan struct{}, 1)
-	go func() {
-		if err := httpServer.ListenAndServeReady(serverReady); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errorChannel <- err
-		}
-	}()
+	go serveHTTP(httpServer, serverReady, errorChannel)
 
 	select {
 	case <-serverReady:
@@ -1141,21 +1226,7 @@ func (app *Application) runServer() {
 	}
 
 	if cfg.Config.PprofEnabled {
-		pprofAddr := cfg.Config.PprofAddr
-		if pprofAddr == "" {
-			pprofAddr = "127.0.0.1:6060"
-		}
-		pprofServer := &http.Server{
-			Addr:              pprofAddr,
-			ReadHeaderTimeout: 15 * time.Second,
-		}
-		go func() {
-			log.Info().Str("addr", pprofAddr).Msg("Starting pprof server")
-			log.Info().Msgf("Access profiling at: http://%s/debug/pprof/", pprofAddr)
-			if err := pprofServer.ListenAndServe(); err != nil {
-				log.Error().Err(err).Str("addr", pprofAddr).Msg("Profiling server failed")
-			}
-		}()
+		startPprofServer(cfg.Config.PprofAddr)
 	}
 
 	sigCh := make(chan os.Signal, 1)
@@ -1166,11 +1237,7 @@ func (app *Application) runServer() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		partialPoolCancel()
-		select {
-		case <-partialPoolDone:
-		case <-ctx.Done():
-			log.Error().Msg("timed out waiting for partial completion coordinator shutdown")
-		}
+		waitForPartialPool(ctx, partialPoolDone)
 
 		if err := transferHistoryAdapter.Shutdown(ctx); err != nil {
 			log.Error().Err(err).Msg("failed to write the transfer history at shutdown")
