@@ -402,7 +402,7 @@ func safeDeleteTarget(ctx context.Context, scanRoot, target string, protected *p
 	if !info.IsDir {
 		return safeDeleteFileWithInfo(ctx, target, info, protected, backend)
 	}
-	return safeDeleteDirectory(ctx, target, protected, backend)
+	return safeDeleteDirectory(ctx, target, info, protected, backend)
 }
 
 func safeDeleteSymlink(ctx context.Context, target string, protected *protectedPaths, backend fsops.Backend) (deleteDisposition, error) {
@@ -418,8 +418,8 @@ func safeDeleteSymlink(ctx context.Context, target string, protected *protectedP
 	return deleteDispositionDeleted, nil
 }
 
-func safeDeleteDirectory(ctx context.Context, target string, protected *protectedPaths, backend fsops.Backend) (deleteDisposition, error) {
-	if protected.holdsLinkBaseDir(target) {
+func safeDeleteDirectory(ctx context.Context, target string, info *fsops.LstatInfo, protected *protectedPaths, backend fsops.Backend) (deleteDisposition, error) {
+	if protected.holdsLinkBaseDir(target, info) {
 		return deleteDispositionSkippedHoldsLinkBaseDir, nil
 	}
 	if protected.torrentFileIn(target) {

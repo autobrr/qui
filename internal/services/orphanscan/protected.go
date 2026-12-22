@@ -19,6 +19,7 @@ type protectedPaths struct {
 	scanRoots       []string
 	inUse           *inUseIDs
 	linkBaseDirs    []string
+	linkBaseDirIDs  func(info *fsops.LstatInfo) bool
 }
 
 func newProtectedPaths(d fsops.PathDialect, ignorePaths []string, files *TorrentFileMap) (*protectedPaths, error) {
@@ -50,8 +51,9 @@ func (p *protectedPaths) holdsScanRoot(dir string) bool {
 	return false
 }
 
-func (p *protectedPaths) holdsLinkBaseDir(dir string) bool {
-	return slices.ContainsFunc(p.linkBaseDirs, func(base string) bool { return isSameOrDescendantPath(p.d, base, dir) })
+func (p *protectedPaths) holdsLinkBaseDir(dir string, info *fsops.LstatInfo) bool {
+	return slices.ContainsFunc(p.linkBaseDirs, func(base string) bool { return isSameOrDescendantPath(p.d, base, dir) }) ||
+		(p.linkBaseDirIDs != nil && p.linkBaseDirIDs(info))
 }
 
 func (p *protectedPaths) torrentFile(path string) bool {

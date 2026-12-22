@@ -34,13 +34,42 @@ func unreachedLinkBaseDirs(ctx context.Context, baseDirs, walkRoots []string, ba
 	for _, dir := range baseDirs {
 		reached := slices.ContainsFunc(walkRoots, func(root string) bool {
 			ancestor, ok := ancestorMatching(d, dir, root)
-			return ok && isSameRoot(ctx, ancestor, root, backend, instance)
+			return ok && isSameRoot(ctx, ancestor, root, backend, instance) && walkEnters(ctx, d, dir, ancestor, backend)
 		})
 		if !reached {
 			unreached = append(unreached, dir)
 		}
 	}
 	return unreached
+}
+
+func walkEnters(ctx context.Context, d fsops.PathDialect, dir, ancestor string, backend fsops.Backend) bool {
+	for p := d.Clean(dir); ; p = d.Dir(p) {
+		if info, err := backend.Lstat(ctx, p); err == nil && info.IsSymlink {
+			return false
+		}
+		if p == ancestor || d.Dir(p) == p {
+			return true
+		}
+	}
+}
+
+func linkBaseDirAncestorKeys(ctx context.Context, backend fsops.Backend, instance *models.Instance, dirs []string) map[fsops.FileKey]struct{} {
+	d := backend.Paths()
+	keys := make(map[fsops.FileKey]struct{})
+	for _, dir := range dirs {
+		for p := d.Clean(dir); ; p = d.Dir(p) {
+			if info, err := backend.Stat(ctx, p); err == nil && info.FileIDErr == nil {
+				if key, ok := fsops.FileKeyOf(info.FileID, instance); ok {
+					keys[key] = struct{}{}
+				}
+			}
+			if d.Dir(p) == p {
+				break
+			}
+		}
+	}
+	return keys
 }
 
 func ancestorMatching(d fsops.PathDialect, path, root string) (string, bool) {
@@ -85,7 +114,7 @@ func withoutPendingLinkBaseDirs(d fsops.PathDialect, baseRoots, metadataRoots []
 
 func (r *buildFileMapResult) holdsLinkRow(d fsops.PathDialect, row *models.OrphanScanFile) string {
 	switch {
-	case underAnyDir(d, row.FilePath, r.unreadableLinkBaseDirs):
+	case row.LinkBaseDirOnly && underAnyDir(d, row.FilePath, r.unreadableLinkBaseDirs):
 		return unreadableLinkPeerSkip
 	case row.LinkBaseDirOnly && (underAnyDir(d, row.FilePath, r.metadataRoots) || holdsAnyDir(d, row.FilePath, r.metadataRoots)):
 		return "a torrent that waits for its metadata may use this path"

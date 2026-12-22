@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	qbt "github.com/autobrr/go-qbittorrent"
+
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
@@ -73,4 +75,52 @@ func TestLinkBaseDirs_DoesNotEnterTheFolderOfATorrentWithoutMetadata(t *testing.
 	run := f.run(t)
 	require.NotContains(t, run.ErrorMessage, f.links)
 	require.Equal(t, []linkRow{{path: "links/x.mkv", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
+}
+
+func TestLinkBaseDirs_WalksALinkBaseDirectoryThatAScanPathReachesOnlyThroughALink(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		save string
+		link string
+	}{
+		{"the scan path is the link", "sym", "sym"},
+		{"a link inside the scan path", "data", "data/sym"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := linkOptions{
+				noTorrents: true, noDefaultSavePath: true,
+				baseDirs: func(root string) string { return filepath.Join(root, filepath.FromSlash(tc.link), "links") },
+			}
+			f := newLinkFixture(t, opts, func(f *linkFixture) {
+				real := filepath.Join(f.root, "real")
+				writeFile(t, filepath.Join(real, "links", "x.mkv"))
+				link := filepath.Join(f.root, filepath.FromSlash(tc.link))
+				require.NoError(t, os.MkdirAll(filepath.Dir(link), 0o750))
+				require.NoError(t, os.Symlink(real, link))
+				f.extra = []qbt.Torrent{{Hash: hPlain, SavePath: filepath.Join(f.root, filepath.FromSlash(tc.save)), State: qbt.TorrentStatePausedUp}}
+			})
+
+			require.Equal(t, []linkRow{{path: tc.link + "/links/x.mkv", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
+		})
+	}
+}
+
+func TestLinkBaseDirs_DeletionKeepsADiscFolderThatHoldsALinkBaseDirectoryThroughALink(t *testing.T) {
+	var movie string
+	f := newLinkFixture(t, linkOptions{}, func(f *linkFixture) {
+		movie = filepath.Join(f.downloads, "Movie")
+		writeFile(t, filepath.Join(movie, "BDMV", "index.bdmv"))
+		writeFile(t, filepath.Join(movie, "BDMV", "STREAM", "00001.m2ts"))
+	})
+	require.Equal(t, []linkRow{{path: "downloads/Movie", status: models.OrphanScanFileStatusPending}}, f.rows(t))
+
+	writeFile(t, filepath.Join(movie, "links", "x.mkv"))
+	alias := filepath.Join(f.root, "alias")
+	require.NoError(t, os.Symlink(f.downloads, alias))
+	f.instance.HardlinkBaseDir = filepath.Join(alias, "Movie", "links")
+	require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, f.runID))
+	f.svc.WaitForRuns()
+
+	require.FileExists(t, filepath.Join(movie, "links", "x.mkv"))
+	require.Equal(t, []linkRow{{path: "downloads/Movie", status: models.OrphanScanFileStatusSkipped}}, f.rows(t))
 }

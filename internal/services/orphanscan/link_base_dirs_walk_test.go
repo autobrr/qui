@@ -369,3 +369,64 @@ func TestLinkBaseDirs_ConfirmDeletesTheRowsOfAScanWithOnlyLinkBaseDirectories(t 
 	require.NoFileExists(t, linked)
 	require.DirExists(t, f.links)
 }
+
+func TestLinkBaseDirs_AnUnreadablePeerKeepsTheCleanupOfAScanPathInsideALinkBaseDirectory(t *testing.T) {
+	for _, scheduled := range []bool{true, false} {
+		t.Run(map[bool]string{true: "scheduled", false: "manual"}[scheduled], func(t *testing.T) {
+			var old string
+			opts := linkOptions{
+				peerSavePath: func(root string) string { return filepath.Join(root, "links", "TrackerB", "Peer") },
+				peerFails:    true, scheduled: scheduled, autoCleanupMaxFiles: 100,
+			}
+			f := newLinkFixture(t, opts, func(f *linkFixture) {
+				old = filepath.Join(f.links, "TrackerA", "old.mkv")
+				writeFile(t, old)
+				writeFile(t, filepath.Join(f.links, "TrackerA", "kept.mkv"))
+				f.extra = []qbt.Torrent{{Hash: hPlain, SavePath: filepath.Join(f.links, "TrackerA"), State: qbt.TorrentStatePausedUp}}
+			})
+			if !scheduled {
+				require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, f.runID))
+				f.svc.WaitForRuns()
+			}
+
+			require.Equal(t, models.OrphanScanRunStatusCompleted, f.run(t).Status, f.run(t).ErrorMessage)
+			require.NoFileExists(t, old)
+			require.Equal(t, []linkRow{{path: "links/TrackerA/old.mkv", status: models.OrphanScanFileStatusDeleted}}, f.rows(t))
+		})
+	}
+}
+
+func TestLinkBaseDirs_KeepingTheRowsFailsTheRunWhenItCannotComplete(t *testing.T) {
+	opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, failSQL: `
+		CREATE TRIGGER reject_completion BEFORE UPDATE OF status ON orphan_scan_runs
+		WHEN NEW.status = 'completed'
+		BEGIN SELECT RAISE(ABORT, 'completion write failed'); END`}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		writeFile(t, filepath.Join(f.links, "x.mkv"))
+	})
+
+	run := f.run(t)
+	require.Equal(t, models.OrphanScanRunStatusFailed, run.Status)
+	require.Contains(t, run.ErrorMessage, "completion write failed")
+}
+
+func TestLinkBaseDirs_AnUnreadablePeerIsCheckedLiveBeforeItsCachedRootsDecide(t *testing.T) {
+	var normal, shared string
+	opts := linkOptions{
+		scheduled: true, autoCleanupMaxFiles: 100,
+		peerSavePath:        func(root string) string { return filepath.Join(root, "links", "TrackerB", "Peer") },
+		peerTorrentsFailOne: true, peerFails: true,
+		peerLastRunPaths:    func(root string) []string { return []string{filepath.Join(root, "links", "TrackerB")} },
+	}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		normal = filepath.Join(f.downloads, "old.mkv")
+		shared = filepath.Join(f.links, "TrackerB", "x.mkv")
+		writeFile(t, normal)
+		writeFile(t, shared)
+	})
+
+	run := f.run(t)
+	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
+	require.NoFileExists(t, normal)
+	require.FileExists(t, shared)
+}

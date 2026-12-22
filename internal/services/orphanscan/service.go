@@ -1312,7 +1312,7 @@ func (s *Service) keepLinkBaseDirRun(ctx context.Context, instanceID int, run *m
 		return
 	}
 	if err := s.store.UpdateRunCompleted(ctx, run.ID, 0, 0, 0, run.ErrorMessage); err != nil {
-		log.Error().Err(err).Int64("run", run.ID).Msg("orphanscan: failed to update run completed")
+		s.failRun(ctx, run.ID, instanceID, fmt.Sprintf("failed to complete the run after keeping the files of the link base directories: %v", err))
 		return
 	}
 	s.emitRun(instanceID, run.ID)
@@ -1439,6 +1439,12 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		return
 	}
 	protected.linkBaseDirs = scope.LinkBaseDirs
+	linkBaseDirKeys := linkBaseDirAncestorKeys(ctx, deleteBackend, instance, scope.LinkBaseDirs)
+	protected.linkBaseDirIDs = func(info *fsops.LstatInfo) bool {
+		key, ok := fsops.FileKeyOf(info.FileID, instance)
+		_, held := linkBaseDirKeys[key]
+		return ok && held
+	}
 
 	var filesDeleted int
 	var bytesReclaimed int64
@@ -2386,7 +2392,7 @@ func (s *Service) buildFileMap(ctx context.Context, scanned *models.Instance, ba
 		}
 
 		walked := slices.Concat(result.scanRoots, scope.LinkBaseDirs)
-		if !scanRootsOverlap(d, walked, otherRoots) {
+		if !scanRootsOverlap(d, walked, otherRoots) || (source != "live" && !scanRootsOverlap(d, result.scanRoots, otherRoots)) {
 			confirmedRoots, err := s.buildInstanceScanRoots(ctx, d, inst.ID, 90*time.Second)
 			if err != nil {
 				return nil, fmt.Errorf("could not confirm non-overlapping scan roots for other %s (id=%d name=%q): %w", peer, inst.ID, inst.Name, err)
