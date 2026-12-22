@@ -1,0 +1,260 @@
+// Copyright (c) 2025-2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+//go:build !windows
+
+package orphanscan
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/internal/fsops/local"
+	"github.com/autobrr/qui/internal/models"
+)
+
+func deny(t *testing.T, dir string) {
+	t.Helper()
+	require.NoError(t, os.Chmod(dir, 0))
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o750) })
+	if _, err := os.ReadDir(dir); err == nil {
+		t.Skip("this user reads a folder without permission")
+	}
+}
+
+func ownTorrentThroughAPrivateFolder(t *testing.T, a *aliasFixture) string {
+	t.Helper()
+	private := filepath.Join(a.root, "private")
+	writeFile(t, filepath.Join(private, "in", "a.mkv"))
+	require.NoError(t, os.Symlink(filepath.Join(private, "in"), filepath.Join(a.downloads, "mydata", "T")))
+	a.add(1, hPlain, filepath.Join(a.downloads, "mydata"), qbt.TorrentStatePausedUp, "T/a.mkv")
+	return private
+}
+
+func TestLinkBaseDirs_AutoCleanupOfTheScanPathsIgnoresTheLinkBaseDirectories(t *testing.T) {
+	ignoreLinks := func(root string) []string { return []string{filepath.Join(root, "links")} }
+	for name, tc := range map[string]struct {
+		opts     linkOptions
+		transfer func(a *aliasFixture) string
+		build    func(t *testing.T, a *aliasFixture)
+	}{
+		"a Transfer of another instance into a folder with a private folder": {
+			transfer: func(a *aliasFixture) string { return a.link("Peer") },
+			build: func(t *testing.T, a *aliasFixture) {
+				require.NoError(t, os.MkdirAll(a.link("Peer", "private"), 0o750))
+				deny(t, a.link("Peer", "private"))
+			},
+		},
+		"a Transfer of another instance into a scan path": {
+			transfer: func(a *aliasFixture) string { return a.downloads },
+			build:    func(*testing.T, *aliasFixture) {},
+		},
+		"an ignored link base directory with a private folder": {
+			opts: linkOptions{ignorePaths: ignoreLinks},
+			build: func(t *testing.T, a *aliasFixture) {
+				require.NoError(t, os.Mkdir(a.link("private"), 0o750))
+				deny(t, a.link("private"))
+			},
+		},
+		"another instance goes through a link to a private folder": {
+			build: func(t *testing.T, a *aliasFixture) {
+				store := filepath.Join(a.root, "store")
+				writeFile(t, filepath.Join(store, "other.mkv"))
+				writeFile(t, filepath.Join(a.downloads, "Peer", "shared.mkv"))
+				require.NoError(t, os.Symlink(store, a.link("store")))
+				deny(t, store)
+				a.add(2, hPeerOwned, filepath.Join(a.downloads, "Peer"), qbt.TorrentStatePausedUp, "shared.mkv")
+				a.add(2, hOther, a.link("store"), qbt.TorrentStatePausedUp, "other.mkv")
+			},
+		},
+		"an empty folder below a link base directory and a private path of an own torrent": {
+			opts: linkOptions{abandonedDirs: true},
+			build: func(t *testing.T, a *aliasFixture) {
+				require.NoError(t, os.Mkdir(a.link("Gone"), 0o750))
+				deny(t, ownTorrentThroughAPrivateFolder(t, a))
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tc.opts.scheduled, tc.opts.autoCleanupMaxFiles = true, 100
+			tc.opts.beforeScan = func(f *linkFixture) {
+				if tc.transfer != nil {
+					f.svc.SetTransfers(runningTransfer{2, tc.transfer(&aliasFixture{linkFixture: f})})
+				}
+			}
+			a := newAliasFixture(t, tc.opts, func(a *aliasFixture) {
+				writeFile(t, a.link("Peer", "peer.mkv"))
+				a.add(2, hPeer, a.link("Peer"), qbt.TorrentStatePausedUp, "peer.mkv")
+				tc.build(t, a)
+			})
+
+			run := a.run(t)
+			require.False(t, run.Partial, run.ErrorMessage)
+			require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
+			require.NoFileExists(t, filepath.Join(a.downloads, "old.mkv"))
+			require.FileExists(t, a.link("Peer", "peer.mkv"))
+		})
+	}
+}
+
+func TestLinkBaseDirs_APathDeniedAfterTheScanKeepsOnlyTheLinkRows(t *testing.T) {
+	private := ""
+	a := newAliasFixture(t, linkOptions{abandonedDirs: true}, func(a *aliasFixture) {
+		require.NoError(t, os.Mkdir(a.link("Gone"), 0o750))
+		private = ownTorrentThroughAPrivateFolder(t, a)
+	})
+	deny(t, private)
+
+	a.requireKept(t, "links/Gone", "could not check which files torrents use")
+	require.DirExists(t, a.link("Gone"))
+}
+
+func TestLinkBaseDirs_ALinkBaseDirectoryInADiscFolderDoesNotSplitIt(t *testing.T) {
+	opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, baseDirs: func(root string) string {
+		return filepath.Join(root, "downloads", "Movie", "BDMV", "links")
+	}}
+	a := newAliasFixture(t, opts, func(a *aliasFixture) {
+		writeFile(t, filepath.Join(a.downloads, "Movie", "BDMV", "index.bdmv"))
+		writeFile(t, filepath.Join(a.downloads, "Movie", "BDMV", "STREAM", "00001.m2ts"))
+		a.add(1, hPlain, a.downloads, qbt.TorrentStatePausedUp, "Movie/BDMV/index.bdmv")
+	})
+
+	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted}}, a.rows(t))
+	require.FileExists(t, filepath.Join(a.downloads, "Movie", "BDMV", "STREAM", "00001.m2ts"))
+}
+
+func TestLinkBaseDirs_AFileThatAScanPathAlsoListsHasOneRow(t *testing.T) {
+	opts := linkOptions{abandonedDirs: true, baseDirs: func(root string) string { return filepath.Join(root, "dl", "links") }}
+	a := newAliasFixture(t, opts, func(a *aliasFixture) {
+		kept := filepath.Join(a.downloads, "links", "kept.mkv")
+		writeFile(t, kept)
+		require.NoError(t, os.Link(kept, filepath.Join(a.root, "library.mkv")))
+		require.NoError(t, os.Mkdir(filepath.Join(a.downloads, "links", "Gone"), 0o750))
+		require.NoError(t, os.Symlink(a.downloads, filepath.Join(a.root, "dl")))
+	})
+
+	require.Equal(t, []linkRow{
+		{path: "downloads/links/Gone", status: models.OrphanScanFileStatusPending},
+		{path: "downloads/links/kept.mkv", status: models.OrphanScanFileStatusPending},
+		{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending},
+	}, a.rows(t))
+}
+
+func TestLinkBaseDirs_TwoLinksOfOneFileInDifferentFoldersKeepTheirRows(t *testing.T) {
+	a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
+		require.NoError(t, os.Link(filepath.Join(a.downloads, "old.mkv"), a.link("old.mkv")))
+	})
+
+	require.Equal(t, []linkRow{
+		{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending},
+		{path: "links/old.mkv", only: true, status: models.OrphanScanFileStatusPending},
+	}, a.rows(t))
+}
+
+func TestLinkBaseDirs_AFailedWriteAboutLinkRowsFailsOnlyARunThatHasThem(t *testing.T) {
+	for name, sql := range map[string]string{
+		"the directories": `CREATE TRIGGER reject BEFORE UPDATE OF link_base_dirs ON orphan_scan_runs
+			BEGIN SELECT RAISE(ABORT, 'write failed'); END`,
+		"the kept rows": `CREATE TRIGGER reject BEFORE UPDATE OF files_kept ON orphan_scan_runs
+			BEGIN SELECT RAISE(ABORT, 'write failed'); END`,
+	} {
+		for _, withRows := range []bool{true, false} {
+			f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 100, failSQL: sql}, func(f *linkFixture) {
+				writeFile(t, filepath.Join(f.downloads, "old.mkv"))
+				if withRows {
+					writeFile(t, filepath.Join(f.links, "x.mkv"))
+				}
+			})
+			if withRows {
+				require.Equal(t, models.OrphanScanRunStatusFailed, f.run(t).Status, name)
+				continue
+			}
+			require.Equal(t, models.OrphanScanRunStatusCompleted, f.run(t).Status, name)
+			require.NoFileExists(t, filepath.Join(f.downloads, "old.mkv"), name)
+		}
+	}
+}
+
+type failingStat struct {
+	fsops.Backend
+	paths []string
+	err   error
+}
+
+func (b failingStat) Stat(ctx context.Context, path string) (*fsops.LstatInfo, error) {
+	if slices.Contains(b.paths, path) {
+		return nil, b.err
+	}
+	return b.Backend.Stat(ctx, path)
+}
+
+func TestLinkBaseDirs_ALinkBaseDirectoryItCannotLookUpKeepsTheFolders(t *testing.T) {
+	for _, err := range []error{errLstat, os.ErrPermission, os.ErrNotExist} {
+		a := newAliasFixture(t, linkOptions{abandonedDirs: true}, func(a *aliasFixture) {
+			writeFile(t, filepath.Join(a.downloads, "Movie", "BDMV", "index.bdmv"))
+			require.NoError(t, os.Mkdir(filepath.Join(a.downloads, "Gone"), 0o750))
+		})
+		base := filepath.Join(a.root, "into", "base")
+		a.instance.HardlinkBaseDir = base
+		a.svc.backendPool = fsops.NewPool(linkInstanceGetter{a.instance}, failingStat{local.NewBackend(), []string{base, filepath.Dir(base)}, err})
+
+		reasons := a.confirm(t)
+		require.Equal(t, "deleted: ", reasons["downloads/old.mkv"])
+		for _, folder := range []string{"downloads/Movie", "downloads/Gone"} {
+			if err == errLstat {
+				require.Contains(t, reasons[folder], errLstat.Error())
+				continue
+			}
+			require.Equal(t, "deleted: ", reasons[folder])
+		}
+	}
+}
+
+func TestLinkBaseDirs_AnInstanceThatSharesAScanPathStillProtectsItsOtherPaths(t *testing.T) {
+	a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
+		writeFile(t, filepath.Join(a.downloads, "store", "x.mkv"))
+		require.NoError(t, os.Symlink(filepath.Join(a.downloads, "store"), filepath.Join(a.root, "alt")))
+		a.add(2, hPeer, filepath.Join(a.root, "alt"), qbt.TorrentStatePausedUp, "x.mkv")
+		a.add(2, hPeerOwned, filepath.Join(a.downloads, "Movie"), qbt.TorrentStateMetaDl)
+	})
+
+	a.requireKept(t, "downloads/store/x.mkv", "through another path")
+}
+
+func TestLinkBaseDirs_AnInstanceThatStartsToUseAScanPathDuringTheReadProtectsIt(t *testing.T) {
+	for _, state := range []qbt.TorrentState{qbt.TorrentStatePausedUp, qbt.TorrentStateCheckingUp} {
+		opts := linkOptions{beforeScan: func(f *linkFixture) {
+			list, reads := stubSync(f.svc).getAllTorrents, 0
+			stubSync(f.svc).getAllTorrents = func(ctx context.Context, id int) ([]qbt.Torrent, error) {
+				torrents, err := list(ctx, id)
+				if id != 2 {
+					return torrents, err
+				}
+				if reads++; reads == 1 {
+					return torrents[:1], err
+				}
+				return torrents, err
+			}
+		}}
+		a := newAliasFixture(t, opts, func(a *aliasFixture) {
+			writeFile(t, a.link("Peer", "peer.mkv"))
+			writeFile(t, filepath.Join(a.downloads, "late", "x.mkv"))
+			a.add(2, hPeer, a.link("Peer"), qbt.TorrentStatePausedUp, "peer.mkv")
+			if state == qbt.TorrentStateCheckingUp {
+				a.add(2, hPeerOwned, filepath.Join(a.downloads, "late"), state)
+				return
+			}
+			a.add(2, hPeerOwned, filepath.Join(a.downloads, "late"), state, "x.mkv")
+		})
+
+		require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending}}, a.rows(t))
+		require.Equal(t, state == qbt.TorrentStateCheckingUp, a.run(t).Partial)
+	}
+}

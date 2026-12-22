@@ -21,6 +21,7 @@ type protectedPaths struct {
 	inUse           *inUseIDs
 	linkBaseDirs    []string
 	linkBaseDirIDs  func(info *fsops.LstatInfo) bool
+	linkBaseDirErr  error
 }
 
 func newProtectedPaths(d fsops.PathDialect, ignorePaths []string, files *TorrentFileMap) (*protectedPaths, error) {

@@ -19,7 +19,10 @@ const (
 	linkRowsKept = "so rows from link base directories are kept"
 )
 
-var errDanglingLink = errors.New("this is a link and its target is missing. Remove it yourself if no torrent needs it")
+var (
+	errRowIsLink = errors.New("it became a symbolic link after the scan. Remove it yourself if no torrent needs it")
+	errHoldsLink = errors.New("it holds a symbolic link that a torrent may go through. Remove it yourself if no torrent needs it")
+)
 
 type linkRowGuard struct {
 	held      string
@@ -67,10 +70,10 @@ func (r *buildFileMapResult) holdsLinkRows(who string) string {
 }
 
 func (r *buildFileMapResult) unlistedFiles() (cause, wait string) {
-	if pending := slices.Concat(r.metadataRoots, r.skippedRoots); len(pending) > 0 {
+	if pending := slices.Concat(r.metadataRoots, r.skippedRoots, r.linkPeers.pendingRoots); len(pending) > 0 {
 		return fmt.Sprintf("a torrent in %s whose files qBittorrent cannot list yet", pending[0]), "Wait until it lists them or remove the torrent"
 	}
-	if len(r.transferFolders) > 0 {
+	if len(r.transferFolders)+len(r.linkPeers.transferFolders) > 0 {
 		return "a running Transfer", "Wait until it is done"
 	}
 	return "", ""
@@ -98,21 +101,14 @@ func (g *linkRowGuard) uses(ctx context.Context, backend fsops.Backend, path str
 		return true, nil
 	}
 	info, err := backend.Lstat(ctx, path)
-	if err == nil && info.IsSymlink {
-		info, err = backend.Stat(ctx, path)
-		if pathGone(err) {
-			return false, errDanglingLink
-		}
-		if err != nil {
-			return false, err
-		}
-		return g.protected.inUse.reaches(info)
-	}
 	if pathGone(err) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
+	}
+	if info.IsSymlink {
+		return false, errRowIsLink
 	}
 	if !info.IsDir {
 		return g.protected.inUse.holds(ctx, backend, info)
@@ -128,14 +124,29 @@ func (g *linkRowGuard) uses(ctx context.Context, backend fsops.Backend, path str
 }
 
 func (g *linkRowGuard) reachesFolderIn(ctx context.Context, backend fsops.Backend, dir string) (bool, error) {
-	folders, linked, err := foldersIn(ctx, backend, dir)
+	folders, hasLink, err := foldersIn(ctx, backend, dir)
 	if err != nil {
 		return false, err
 	}
-	for _, info := range slices.Concat(folders, linked) {
+	for _, info := range folders {
 		if reached, err := g.protected.inUse.reaches(info); reached || err != nil {
 			return reached, err
 		}
 	}
+	if hasLink {
+		return false, errHoldsLink
+	}
 	return false, nil
+}
+
+func (s *Service) skipHeldLinkRows(ctx context.Context, guard *linkRowGuard, rows []*models.OrphanScanFile) []*models.OrphanScanFile {
+	if guard == nil || guard.held == "" {
+		return rows
+	}
+	return slices.DeleteFunc(rows, func(row *models.OrphanScanFile) bool {
+		if row.LinkBaseDirOnly {
+			s.updateFileStatus(ctx, row.ID, "skipped", guard.held)
+		}
+		return row.LinkBaseDirOnly
+	})
 }

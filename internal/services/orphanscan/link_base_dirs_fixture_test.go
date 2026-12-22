@@ -97,6 +97,7 @@ type linkOptions struct {
 	peerChecking        bool
 	peerMagnet          bool
 	postBuild           func(f *linkFixture)
+	beforeScan          func(f *linkFixture)
 }
 
 type linkFixture struct {
@@ -235,6 +236,9 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 	}
 	if opts.postBuild != nil {
 		opts.postBuild(f)
+	}
+	if opts.beforeScan != nil {
+		opts.beforeScan(f)
 	}
 	if opts.failSQL != "" {
 		_, err = db.ExecContext(t.Context(), opts.failSQL)

@@ -68,16 +68,15 @@ func (b *faultyFolderWalk) WalkDir(ctx context.Context, root string, opts fsops.
 	return entries, nil
 }
 
-func (b *faultyFolderWalk) Stat(ctx context.Context, path string) (*fsops.LstatInfo, error) {
+func (b *faultyFolderWalk) Lstat(ctx context.Context, path string) (*fsops.LstatInfo, error) {
 	if filepath.Base(path) == "ghost" && (b.statErr != nil || b.info != nil) {
 		return b.info, b.statErr
 	}
-	return b.Backend.Stat(ctx, path)
+	return b.Backend.Lstat(ctx, path)
 }
 
 func TestLinkRowGuard_ADiscFolderItCannotCheckStays(t *testing.T) {
 	folder := fsops.WalkEntry{IsDir: true}
-	link := fsops.WalkEntry{IsSymlink: true}
 	for name, tc := range map[string]struct {
 		fault faultyFolderWalk
 		kept  bool
@@ -92,7 +91,6 @@ func TestLinkRowGuard_ADiscFolderItCannotCheckStays(t *testing.T) {
 		"inner folder is gone":       {faultyFolderWalk{entry: folder}, false},
 		"inner folder lookup fails":  {faultyFolderWalk{entry: folder, statErr: errLstat}, true},
 		"inner folder without an ID": {faultyFolderWalk{entry: folder, info: &fsops.LstatInfo{IsDir: true, FileIDErr: errLstat}}, true},
-		"link to a file":             {faultyFolderWalk{entry: link, info: &fsops.LstatInfo{FileIDErr: errLstat}}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) { writeFile(t, a.link("Movie", "BDMV", "index.bdmv")) })

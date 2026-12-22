@@ -218,20 +218,17 @@ func TestLinkRowGuard_DeletesADiscFolderNoTorrentUses(t *testing.T) {
 	require.NoDirExists(t, a.link("Movie"))
 }
 
-func TestLinkRowGuard_ARowThatBecameASymbolicLink(t *testing.T) {
-	for _, used := range []bool{true, false} {
+func TestLinkRowGuard_ARowThatBecameASymbolicLinkStays(t *testing.T) {
+	for _, onDisk := range []bool{true, false} {
 		a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) { writeFile(t, a.link("T", "x.mkv")) })
 		target := filepath.Join(a.root, "store", "x.mkv")
-		writeFile(t, target)
+		if onDisk {
+			writeFile(t, target)
+		}
 		require.NoError(t, os.Remove(a.link("T", "x.mkv")))
 		require.NoError(t, os.Symlink(target, a.link("T", "x.mkv")))
-		if used {
-			a.add(2, hPeer, a.alias("T"), qbt.TorrentStatePausedUp, "x.mkv")
-			a.requireKept(t, "links/T/x.mkv", linkRowInUse)
-			continue
-		}
-		require.Equal(t, "deleted: ", a.confirm(t)["links/T/x.mkv"])
-		require.FileExists(t, target)
+
+		a.requireKept(t, "links/T/x.mkv", errRowIsLink.Error())
 	}
 }
 
@@ -244,12 +241,13 @@ func TestLinkRowGuard_KeepsALinkOnThePathOfATorrent(t *testing.T) {
 		name, reason, savePath, file string
 		inDisc, onDisk               bool
 	}{
-		{"a disc folder that became a link", linkRowInUse, "alias", "Movie/BDMV/STREAM/00001.m2ts", false, true},
-		{"a disc folder that became a link, file missing", linkRowInUse, "alias", "Movie/BDMV/STREAM/2.m2ts", false, true},
-		{"a disc folder that became a dangling link", errDanglingLink.Error(), "alias", "Movie/BDMV/STREAM/00001.m2ts", false, false},
+		{"a disc folder that became a link", errRowIsLink.Error(), "alias", "Movie/BDMV/STREAM/00001.m2ts", false, true},
+		{"a disc folder that became a link, file missing", errRowIsLink.Error(), "alias", "Movie/BDMV/STREAM/2.m2ts", false, true},
+		{"a disc folder that became a dangling link", errRowIsLink.Error(), "alias", "Movie/BDMV/STREAM/00001.m2ts", false, false},
 		{"a link in a disc folder", linkRowInUse, "alias", "Movie/extras/x.mkv", true, true},
-		{"a link in a disc folder, reached through another link", linkRowInUse, "hop", "x.mkv", true, true},
-		{"a link in a disc folder, file missing", linkRowInUse, "hop", "gone.mkv", true, true},
+		{"a link in a disc folder, reached through another link", errHoldsLink.Error(), "hop", "x.mkv", true, true},
+		{"a link in a disc folder, reached below the link through another link", errHoldsLink.Error(), "below", "x.mkv", true, true},
+		{"a link in a disc folder, file missing", errHoldsLink.Error(), "hop", "gone.mkv", true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var link, store string
@@ -263,6 +261,7 @@ func TestLinkRowGuard_KeepsALinkOnThePathOfATorrent(t *testing.T) {
 					require.NoError(t, os.Symlink(store, link))
 				}
 				require.NoError(t, os.Symlink(link, filepath.Join(a.root, "hop")))
+				require.NoError(t, os.Symlink(filepath.Join(link, "sub"), filepath.Join(a.root, "below")))
 			})
 			if !tc.inDisc {
 				require.NoError(t, os.Rename(link, store))

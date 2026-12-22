@@ -67,11 +67,12 @@ func TestLinkBaseDirs_DeletionKeepsADiscFolderItCannotCheckForALinkBaseDirectory
 		movie = filepath.Join(a.downloads, "Movie")
 		writeFile(t, filepath.Join(movie, "BDMV", "index.bdmv"))
 	})
-	a.svc.backendPool = fsops.NewPool(linkInstanceGetter{a.instance}, &faultyFolderWalk{Backend: local.NewBackend(), dir: movie, startErr: errLstat})
+	a.svc.backendPool = fsops.NewPool(linkInstanceGetter{a.instance}, &faultyFolderWalk{Backend: local.NewBackend(), dir: movie, startErr: fsops.ErrConnectionLost})
 
 	reasons := a.confirm(t)
 	require.Contains(t, reasons["downloads/Movie"], "failed: ")
-	require.Contains(t, reasons["downloads/Movie"], errLstat.Error())
+	require.Contains(t, reasons["downloads/Movie"], fsops.ErrConnectionLost.Error())
+	require.Contains(t, a.run(t).ErrorMessage, "the connection to the remote instance was lost")
 	require.DirExists(t, movie)
 }
 
@@ -102,6 +103,12 @@ func TestLinkBaseDirs_AnInstanceThatSharesOnlyALinkBaseDirectoryLeavesTheScanPat
 		},
 		"a torrent without a file list": func(_ *testing.T, a *aliasFixture) {
 			a.add(2, hPeer, a.link("TrackerB"), qbt.TorrentStateCheckingUp)
+		},
+		"a torrent without a file list in a folder qui may not look up": func(t *testing.T, a *aliasFixture) {
+			a.add(2, hPeer, lock(t, a), qbt.TorrentStateCheckingUp)
+		},
+		"a magnet in a folder qui may not look up": func(t *testing.T, a *aliasFixture) {
+			a.add(2, hPeer, lock(t, a), qbt.TorrentStateMetaDl)
 		},
 		"a folder behind a link": func(t *testing.T, a *aliasFixture) {
 			store := filepath.Join(a.root, "store")
@@ -140,16 +147,30 @@ func TestLinkBaseDirs_AnInstanceThatSharesOnlyALinkBaseDirectoryLeavesTheScanPat
 }
 
 func TestLinkBaseDirs_AScanDoesNotListTheFilesBelowATorrentWithoutAFileListOfAnotherInstance(t *testing.T) {
-	a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
-		writeFile(t, a.link("TrackerB", "checked.mkv"))
-		writeFile(t, a.link("stray.mkv"))
-		a.add(2, hPeer, a.link("TrackerB"), qbt.TorrentStateCheckingUp)
-	})
+	for _, state := range []qbt.TorrentState{qbt.TorrentStateCheckingUp, qbt.TorrentStateMetaDl} {
+		a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
+			writeFile(t, a.link("TrackerB", "checked.mkv"))
+			writeFile(t, a.link("stray.mkv"))
+			a.add(2, hPeer, a.link("TrackerB"), state)
+		})
 
-	require.Equal(t, []linkRow{
-		{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending},
-		{path: "links/stray.mkv", only: true, status: models.OrphanScanFileStatusPending},
-	}, a.rows(t))
+		require.Equal(t, []linkRow{
+			{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending},
+			{path: "links/stray.mkv", only: true, status: models.OrphanScanFileStatusPending},
+		}, a.rows(t))
+	}
+}
+
+func TestLinkBaseDirs_DeletionKeepsADiscFolderThatHoldsALinkBaseDirectoryOfTheScan(t *testing.T) {
+	a := newAliasFixture(t, linkOptions{baseDirs: func(root string) string { return filepath.Join(root, "into", "base") }}, func(a *aliasFixture) {
+		disc := filepath.Join(a.downloads, "Movie", "BDMV")
+		writeFile(t, filepath.Join(disc, "index.bdmv"))
+		require.NoError(t, os.Mkdir(filepath.Join(disc, "base"), 0o750))
+		require.NoError(t, os.Symlink(disc, filepath.Join(a.root, "into")))
+	})
+	a.instance.HardlinkBaseDir = a.links
+
+	a.requireKept(t, "downloads/Movie", "link base directory")
 }
 
 func TestLinkRowGuard_KeepsAFileThatAnotherInstanceNamesInAnotherUnicodeForm(t *testing.T) {
@@ -157,6 +178,13 @@ func TestLinkRowGuard_KeepsAFileThatAnotherInstanceNamesInAnotherUnicodeForm(t *
 	a.add(2, hPeer, a.link("T"), qbt.TorrentStatePausedUp, "Caf\u00e9.mkv")
 
 	a.requireKept(t, "links/T/Cafe\u0301.mkv", linkRowInUse)
+}
+
+func TestLinkRowGuard_KeepsAFolderThatAnotherInstanceNamesInAnotherUnicodeForm(t *testing.T) {
+	a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) { writeFile(t, a.link("Cafe\u0301", "BDMV", "index.bdmv")) })
+	a.add(2, hPeer, a.links, qbt.TorrentStatePausedUp, "Caf\u00e9/BDMV/00001.m2ts")
+
+	a.requireKept(t, "links/Cafe\u0301", linkRowInUse)
 }
 
 func TestLinkBaseDirs_AScheduledRunCleansUpWhenItCannotSaveItsCounts(t *testing.T) {

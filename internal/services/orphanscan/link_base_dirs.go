@@ -5,7 +5,9 @@ package orphanscan
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"time"
 
@@ -58,22 +60,28 @@ func walkEnters(ctx context.Context, d fsops.PathDialect, dir, ancestor string, 
 	return isCoveredByWalk(dir, chain, cache)
 }
 
-func linkBaseDirAncestorKeys(ctx context.Context, backend fsops.Backend, instance *models.Instance, dirs []string) map[fsops.FileKey]struct{} {
+func linkBaseDirAncestorKeys(ctx context.Context, backend fsops.Backend, instance *models.Instance, dirs []string) (keys map[fsops.FileKey]struct{}, failed error) {
 	d := backend.Paths()
-	keys := make(map[fsops.FileKey]struct{})
+	keys = make(map[fsops.FileKey]struct{})
 	for _, dir := range dirs {
 		for p := d.Clean(dir); ; p = d.Dir(p) {
-			if info, err := backend.Stat(ctx, p); err == nil && info.FileIDErr == nil {
-				if key, ok := fsops.FileKeyOf(info.FileID, instance); ok {
+			info, err := backend.Stat(ctx, p)
+			if err == nil {
+				var key fsops.FileKey
+				key, err = fileKey(info, instance)
+				if err == nil {
 					keys[key] = struct{}{}
 				}
+			}
+			if err != nil && !pathGone(err) && !errors.Is(err, fs.ErrPermission) {
+				failed = err
 			}
 			if d.Dir(p) == p {
 				break
 			}
 		}
 	}
-	return keys
+	return keys, failed
 }
 
 func ancestorMatching(d fsops.PathDialect, path, root string) (string, bool) {
@@ -120,9 +128,29 @@ func (p *protectedPaths) ignoring(paths []string) *protectedPaths {
 	return &ignoring
 }
 
-func (r *buildFileMapResult) limitToLinkBaseDirs() {
-	r.metadataRoots = slices.Concat(r.metadataRoots, r.skippedRoots)
-	r.scanRoots, r.skippedRoots, r.torrentPaths = nil, nil, nil
+type linkPeerProtection struct {
+	files           *TorrentFileMap
+	pendingRoots    []string
+	transferFolders []string
+}
+
+func (l *linkPeerProtection) merge(d fsops.PathDialect, peer *buildFileMapResult) {
+	if l.files == nil {
+		l.files = NewTorrentFileMap(d)
+	}
+	l.files.MergeFrom(peer.fileMap)
+	l.pendingRoots = mergeRootLists(d, l.pendingRoots, peer.metadataRoots, peer.skippedRoots)
+	l.transferFolders = mergeRootLists(d, l.transferFolders, peer.transferFolders)
+}
+
+func (p *protectedPaths) withLinkPeers(result *buildFileMapResult) *protectedPaths {
+	linked := p.ignoring(slices.Concat(result.metadataRoots, result.linkPeers.pendingRoots, result.linkPeers.transferFolders))
+	if result.linkPeers.files != nil {
+		linked.files = NewTorrentFileMap(p.d)
+		linked.files.MergeFrom(p.files)
+		linked.files.MergeFrom(result.linkPeers.files)
+	}
+	return linked
 }
 
 func (r *buildFileMapResult) skipLinkBaseDirsOf(d fsops.PathDialect, linkBaseDirs, peerRoots []string, warning string) {
@@ -143,6 +171,33 @@ func (p *protectedPaths) skippingRootsBelow(root string, walkRoots []string) *pr
 		}
 	}
 	return &skipping
+}
+
+func dropLinkRowsOfScanPathEntries(ctx context.Context, backend fsops.Backend, instance *models.Instance, rows []OrphanFile) []OrphanFile {
+	if n := countScanPathRows(rows); n == 0 || n == len(rows) {
+		return rows
+	}
+	d := backend.Paths()
+	dirs := make([]string, len(rows))
+	for i := range rows {
+		dirs[i] = d.Dir(rows[i].Path)
+	}
+	ids := readDirIDs(ctx, backend, instance, dirs)
+	type entry struct {
+		dir  fsops.FileKey
+		name string
+	}
+	scanned := make(map[entry]struct{})
+	for i := range rows {
+		if id, ok := ids[d.Dir(rows[i].Path)]; ok && !rows[i].LinkBaseDirOnly {
+			scanned[entry{id, d.Base(rows[i].Path)}] = struct{}{}
+		}
+	}
+	return slices.DeleteFunc(rows, func(row OrphanFile) bool {
+		id, ok := ids[d.Dir(row.Path)]
+		_, both := scanned[entry{id, d.Base(row.Path)}]
+		return ok && both && row.LinkBaseDirOnly
+	})
 }
 
 func countScanPathRows(rows []OrphanFile) int {

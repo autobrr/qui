@@ -402,7 +402,7 @@ func TestLinkBaseDirs_AutoCleanupKeepsTheEmptyFoldersOfALinkBaseDirectory(t *tes
 	require.DirExists(t, gone)
 }
 
-func TestLinkBaseDirs_ADiscFolderHoldingALinkBaseDirectoryIsNotOneRow(t *testing.T) {
+func TestLinkBaseDirs_ADiscFolderHoldingALinkBaseDirectoryStaysWhole(t *testing.T) {
 	var linked string
 	opts := linkOptions{
 		scheduled: true, autoCleanupMaxFiles: 100,
@@ -417,9 +417,9 @@ func TestLinkBaseDirs_ADiscFolderHoldingALinkBaseDirectoryIsNotOneRow(t *testing
 	run := f.run(t)
 	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
 	require.DirExists(t, filepath.Join(f.downloads, "Movie", "links"))
-	for _, row := range f.rows(t) {
-		require.NotEqual(t, "downloads/Movie", row.path)
-	}
+	require.FileExists(t, linked)
+	require.FileExists(t, filepath.Join(f.downloads, "Movie", "BDMV", "STREAM", "00001.m2ts"))
+	require.Contains(t, f.rows(t), linkRow{path: "downloads/Movie", status: models.OrphanScanFileStatusSkipped})
 }
 
 func TestLinkBaseDirs_DeletionKeepsAFolderThatBecameALinkBaseDirectory(t *testing.T) {

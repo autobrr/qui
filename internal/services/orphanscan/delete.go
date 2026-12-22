@@ -142,18 +142,17 @@ func checkDirContainsInUseFile(ctx context.Context, target string, protected *pr
 	return nil
 }
 
-func foldersIn(ctx context.Context, backend fsops.Backend, dir string) (folders, linked []*fsops.LstatInfo, err error) {
+func foldersIn(ctx context.Context, backend fsops.Backend, dir string) (folders []*fsops.LstatInfo, hasLink bool, err error) {
 	walkCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	entries, err := backend.WalkDir(walkCtx, dir, fsops.WalkOptions{EmitStatErrors: true})
 	if pathGone(err) {
-		return nil, nil, nil
+		return nil, false, nil
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, false, err
 	}
 	var paths []string
-	links := make(map[string]bool)
 	for entry := range entries {
 		switch {
 		case pathGone(entry.Err):
@@ -161,28 +160,25 @@ func foldersIn(ctx context.Context, backend fsops.Backend, dir string) (folders,
 			err = entry.Err
 		case entry.StatErr != nil && !pathGone(entry.StatErr):
 			err = entry.StatErr
-		case entry.IsDir, entry.IsSymlink:
+		case entry.IsDir:
 			paths = append(paths, entry.Path)
-			links[entry.Path] = entry.IsSymlink
+		case entry.IsSymlink:
+			hasLink = true
 		}
 	}
 	if err = cmp.Or(err, ctx.Err()); err != nil {
-		return nil, nil, err
+		return nil, false, err
 	}
-	infos, errs := fsops.StatAll(ctx, backend, paths)
-	for i, p := range paths {
-		switch {
-		case pathGone(errs[i]):
-		case errs[i] != nil:
-			return nil, nil, errs[i]
-		case !infos[i].IsDir:
-		case links[p]:
-			linked = append(linked, infos[i])
-		default:
+	infos, errs := fsops.LstatAll(ctx, backend, paths)
+	for i := range paths {
+		if errs[i] != nil && !pathGone(errs[i]) {
+			return nil, false, errs[i]
+		}
+		if errs[i] == nil {
 			folders = append(folders, infos[i])
 		}
 	}
-	return folders, linked, nil
+	return folders, hasLink, nil
 }
 
 func checkEntryInUse(ctx context.Context, entry *fsops.WalkEntry, protected *protectedPaths, backend fsops.Backend) error {
@@ -466,6 +462,9 @@ func safeDeleteDirectory(ctx context.Context, target string, info *fsops.LstatIn
 	if protected.holdsLinkBaseDir(target, info) {
 		return deleteDispositionSkippedHoldsLinkBaseDir, nil
 	}
+	if protected.linkBaseDirErr != nil {
+		return 0, fmt.Errorf("look up the link base directories: %w", protected.linkBaseDirErr)
+	}
 	if protected.torrentFileIn(target) {
 		return deleteDispositionSkippedInUse, nil
 	}
@@ -512,6 +511,9 @@ func safeDeleteEmptyDir(ctx context.Context, scanRoot, target string, protected 
 	}
 	if protected.holdsLinkBaseDir(target, info) {
 		return deleteDispositionSkippedHoldsLinkBaseDir, nil
+	}
+	if protected.linkBaseDirErr != nil {
+		return 0, fmt.Errorf("look up the link base directories: %w", protected.linkBaseDirErr)
 	}
 	reached, err := protected.inUse.reaches(info)
 	if err != nil {
