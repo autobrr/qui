@@ -8,6 +8,7 @@ package orphanscan
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -152,7 +153,7 @@ func TestLinkRowGuard_KeepsEveryLinkRowWhileATorrentHasNoFileList(t *testing.T) 
 }
 
 func TestLinkRowGuard_KeepsEveryLinkRowWhileATransferRuns(t *testing.T) {
-	for id, reason := range map[int]string{1: "this instance has", 2: `instance "peer" has`} {
+	for id, reason := range map[int]string{1: "this instance runs a Transfer", 2: `instance "peer" runs a Transfer`} {
 		a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) { writeFile(t, a.link("T", "x.mkv")) })
 		a.svc.SetTransfers(runningTransfer{id, a.alias("T")})
 
@@ -182,7 +183,7 @@ func TestLinkRowGuard_KeepsAFileThatOneOfSeveralInstancesUses(t *testing.T) {
 
 func TestLinkRowGuard_KeepsAFolderATorrentReachesButHasNotFilled(t *testing.T) {
 	for _, id := range []int{1, 2} {
-		t.Run("a disc folder with an incomplete file", func(t *testing.T) {
+		t.Run(fmt.Sprintf("instance %d, a disc folder with an incomplete file", id), func(t *testing.T) {
 			part := ""
 			a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
 				part = a.link("Movie", "BDMV", "STREAM", "00001.m2ts.!qB")
@@ -195,7 +196,7 @@ func TestLinkRowGuard_KeepsAFolderATorrentReachesButHasNotFilled(t *testing.T) {
 			require.FileExists(t, part)
 		})
 
-		t.Run("a folder deep in a disc folder", func(t *testing.T) {
+		t.Run(fmt.Sprintf("instance %d, a folder deep in a disc folder", id), func(t *testing.T) {
 			part := ""
 			a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
 				part = a.link("Movie", "BDMV", "STREAM", "00001.m2ts.!qB")
@@ -209,7 +210,7 @@ func TestLinkRowGuard_KeepsAFolderATorrentReachesButHasNotFilled(t *testing.T) {
 			require.FileExists(t, part)
 		})
 
-		t.Run("an abandoned folder", func(t *testing.T) {
+		t.Run(fmt.Sprintf("instance %d, an abandoned folder", id), func(t *testing.T) {
 			a := newAliasFixture(t, linkOptions{abandonedDirs: true}, func(a *aliasFixture) {
 				require.NoError(t, os.MkdirAll(a.link("TrackerB"), 0o750))
 				require.NoError(t, os.MkdirAll(a.link("Gone"), 0o750))
@@ -248,6 +249,70 @@ func TestLinkRowGuard_ARowThatBecameASymbolicLink(t *testing.T) {
 		}
 		require.Equal(t, "deleted: ", a.confirm(t)["links/T/x.mkv"])
 		require.FileExists(t, target)
+	}
+}
+
+func TestLinkRowGuard_KeepsALinkOnThePathOfATorrent(t *testing.T) {
+	movie := func(t *testing.T, a *aliasFixture) {
+		writeFile(t, a.link("Movie", "BDMV", "index.bdmv"))
+		writeFile(t, a.link("Movie", "BDMV", "STREAM", "00001.m2ts"))
+	}
+	for _, tc := range []struct {
+		name, reason, savePath, file string
+		inDisc, onDisk               bool
+	}{
+		{"a disc folder that became a link", linkRowInUse, "alias", "Movie/BDMV/STREAM/00001.m2ts", false, true},
+		{"a disc folder that became a link, file missing", linkRowInUse, "alias", "Movie/BDMV/STREAM/2.m2ts", false, true},
+		{"a disc folder that became a dangling link", "could not check whether a torrent uses this path", "alias", "Movie/BDMV/STREAM/00001.m2ts", false, false},
+		{"a link in a disc folder", linkRowInUse, "alias", "Movie/extras/x.mkv", true, true},
+		{"a link in a disc folder, reached through another link", linkRowInUse, "hop", "x.mkv", true, true},
+		{"a link in a disc folder, file missing", linkRowInUse, "hop", "gone.mkv", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var link, store string
+			a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
+				movie(t, a)
+				store = filepath.Join(a.root, "store")
+				link = a.link("Movie")
+				if tc.inDisc {
+					link = a.link("Movie", "extras")
+					writeFile(t, filepath.Join(store, "x.mkv"))
+					require.NoError(t, os.Symlink(store, link))
+				}
+				require.NoError(t, os.Symlink(link, filepath.Join(a.root, "hop")))
+			})
+			if !tc.inDisc {
+				require.NoError(t, os.Rename(link, store))
+				require.NoError(t, os.Symlink(store, link))
+			}
+			if !tc.onDisk {
+				require.NoError(t, os.RemoveAll(store))
+			}
+			a.add(2, hPeer, filepath.Join(a.root, tc.savePath), qbt.TorrentStatePausedUp, tc.file)
+
+			a.requireKept(t, "links/Movie", tc.reason)
+			_, err := os.Lstat(link)
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestLinkRowGuard_TheScanSaysThatADeletionKeepsTheLinkRows(t *testing.T) {
+	for _, withRows := range []bool{true, false} {
+		a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
+			if withRows {
+				writeFile(t, a.link("T", "x.mkv"))
+			}
+			a.add(1, hPeer, filepath.Join(a.root, "elsewhere"), qbt.TorrentStateMetaDl)
+		})
+		run := a.run(t)
+		require.False(t, run.Partial)
+		if withRows {
+			require.Contains(t, run.ErrorMessage, "If you delete now: ")
+			require.Contains(t, run.ErrorMessage, filepath.Join(a.root, "elsewhere"))
+			continue
+		}
+		require.Empty(t, run.ErrorMessage)
 	}
 }
 

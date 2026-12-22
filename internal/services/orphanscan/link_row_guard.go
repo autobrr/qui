@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"time"
 
@@ -17,9 +16,8 @@ import (
 )
 
 const (
-	linkRowInUse     = "a torrent uses this path or something in it, possibly under another name"
-	linkRowsKept     = "so rows from link base directories are kept"
-	linkRowsUnlisted = "has a torrent or a Transfer whose files qui cannot list yet, " + linkRowsKept + ". Wait for it or remove it, then run a new scan"
+	linkRowInUse = "a torrent uses this path or something in it, possibly through another path"
+	linkRowsKept = "so rows from link base directories are kept"
 )
 
 type linkRowGuard struct {
@@ -36,38 +34,35 @@ func (s *Service) newLinkRowGuard(ctx context.Context, scanned *models.Instance,
 	if err != nil {
 		return &linkRowGuard{held: fmt.Sprintf("could not list the other instances, %s: %v", linkRowsKept, err)}
 	}
-	files := NewTorrentFileMap(d)
-	files.MergeFrom(own.fileMap)
 	paths := slices.Clone(own.torrentPaths)
 	for _, inst := range peers {
 		peer, err := s.buildInstanceFileMap(ctx, inst.ID, scanned, 2*time.Minute, backend, true)
 		if err != nil {
-			return &linkRowGuard{held: fmt.Sprintf("could not read the torrents of instance %q, %s: %v", inst.Name, linkRowsKept, err)}
+			return &linkRowGuard{held: fmt.Sprintf("could not read the torrents of instance %q, %s: %v. Check that instance, then run a new scan", inst.Name, linkRowsKept, err)}
 		}
-		if peer.hasUnlistedFiles() {
-			return &linkRowGuard{held: fmt.Sprintf("instance %q %s", inst.Name, linkRowsUnlisted)}
+		if held := peer.holdsLinkRows(fmt.Sprintf("instance %q", inst.Name)); held != "" {
+			return &linkRowGuard{held: held}
 		}
-		files.MergeFrom(peer.fileMap)
 		paths = append(paths, peer.torrentPaths...)
 	}
-	if own.hasUnlistedFiles() {
-		return &linkRowGuard{held: "this instance " + linkRowsUnlisted}
+	if held := own.holdsLinkRows("this instance"); held != "" {
+		return &linkRowGuard{held: held}
 	}
-	ids, err := collectInUseIDs(ctx, backend, scanned, paths, true)
-	if err == nil {
-		var dirs *inUseIDs
-		if dirs, err = collectInUseIDs(ctx, backend, scanned, torrentDirs(d, paths, ids.fileDirs), true); err == nil {
-			maps.Copy(ids.keys, dirs.keys)
-		}
-	}
+	ids, err := collectInUseIDs(ctx, backend, scanned, slices.Concat(paths, torrentDirs(d, paths, nil)), true)
 	if err != nil {
-		return &linkRowGuard{held: fmt.Sprintf("could not check which files torrents use, %s: %v", linkRowsKept, err)}
+		return &linkRowGuard{held: fmt.Sprintf("could not check which files torrents use, %s: %v. Fix access to that path or remove the torrent, then run a new scan", linkRowsKept, err)}
 	}
-	return &linkRowGuard{protected: &protectedPaths{d: d, files: files, inUse: ids}}
+	return &linkRowGuard{protected: &protectedPaths{d: d, inUse: ids}}
 }
 
-func (r *buildFileMapResult) hasUnlistedFiles() bool {
-	return len(r.skippedRoots) > 0 || len(r.metadataRoots) > 0 || len(r.transferFolders) > 0
+func (r *buildFileMapResult) holdsLinkRows(who string) string {
+	if pending := slices.Concat(r.metadataRoots, r.skippedRoots); len(pending) > 0 {
+		return fmt.Sprintf("%s has a torrent in %s whose files qBittorrent cannot list yet, %s. Wait until it lists them or remove the torrent, then run a new scan", who, pending[0], linkRowsKept)
+	}
+	if len(r.transferFolders) > 0 {
+		return fmt.Sprintf("%s runs a Transfer, %s. Wait until it is done, then run a new scan", who, linkRowsKept)
+	}
+	return ""
 }
 
 func (g *linkRowGuard) keeps(ctx context.Context, backend fsops.Backend, row *models.OrphanScanFile) string {
@@ -90,10 +85,10 @@ func (g *linkRowGuard) keeps(ctx context.Context, backend fsops.Backend, row *mo
 func (g *linkRowGuard) uses(ctx context.Context, backend fsops.Backend, path string) (bool, error) {
 	info, err := backend.Lstat(ctx, path)
 	if err == nil && info.IsSymlink {
-		info, err = backend.Stat(ctx, path)
-		if err == nil {
-			return g.protected.inUse.reaches(info)
+		if info, err = backend.Stat(ctx, path); err != nil {
+			return false, err
 		}
+		return g.protected.inUse.reaches(info)
 	}
 	if pathGone(err) {
 		return false, nil
@@ -132,20 +127,23 @@ func (g *linkRowGuard) reachesFolderIn(ctx context.Context, backend fsops.Backen
 			err = entry.Err
 		case entry.StatErr != nil && !pathGone(entry.StatErr):
 			err = entry.StatErr
-		case entry.IsDir:
+		case entry.IsDir, entry.IsSymlink:
 			folders = append(folders, entry.Path)
 		}
 	}
 	if err = cmp.Or(err, ctx.Err()); err != nil {
 		return false, err
 	}
-	infos, errs := fsops.LstatAll(ctx, backend, folders)
+	infos, errs := fsops.StatAll(ctx, backend, folders)
 	for i := range folders {
 		if pathGone(errs[i]) {
 			continue
 		}
 		if errs[i] != nil {
 			return false, errs[i]
+		}
+		if !infos[i].IsDir {
+			continue
 		}
 		if reached, err := g.protected.inUse.reaches(infos[i]); reached || err != nil {
 			return reached, err

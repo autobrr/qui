@@ -73,7 +73,7 @@ func TestLinkBaseDirs_DoesNotEnterTheFolderOfATorrentWithoutMetadata(t *testing.
 	})
 
 	run := f.run(t)
-	require.NotContains(t, run.ErrorMessage, f.links)
+	require.NotContains(t, run.ErrorMessage, "Could not read")
 	require.Equal(t, []linkRow{{path: "links/x.mkv", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
 }
 

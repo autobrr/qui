@@ -116,10 +116,10 @@ Another active instance whose torrents live below a link base directory protects
 A torrent can also reach a link base directory under a different name, through a bind mount or a symbolic link. The scan does not see that for the torrents of another instance, so qui checks again when you confirm a deletion that holds rows from a link base directory. It reads the torrents and their file lists from every other active instance that shares the filesystem, and compares file identity. This check affects only the rows from a link base directory. The deletion treats the rows from your scan paths as before.
 
 - qui keeps a row if a torrent uses its file, or uses a file or folder in it. qui also keeps a row that it could not check.
-- qui keeps every link base directory row of the deletion if it can list the torrents of one of these instances but not their files, or if it is not allowed to look up a path that a torrent uses.
-- qui keeps every link base directory row of the deletion while the scanned instance or one of the others has a torrent whose files qBittorrent cannot list yet, for example a magnet link that waits for its metadata, or while a [Transfer](./transfers.md) runs there. The details of each row name the reason. Wait until the torrent or the Transfer is done, or remove it, then run a new scan.
+- qui keeps every link base directory row of the deletion if it can list the torrents of an instance that shares no scan path but not their files, or if it is not allowed to look up a path that a torrent uses.
+- qui keeps every link base directory row of the deletion while the scanned instance or one of the others has a torrent whose files qBittorrent cannot list yet, for example a magnet link that waits for its metadata, or while a [Transfer](./transfers.md) runs there. The details of each row name the reason. The scan already says so when it knows of such a torrent or Transfer. Wait until the torrent or the Transfer is done, or remove it, then run a new scan.
 
-If qui cannot reach one of these instances at all, the deletion fails and deletes nothing, as it always did.
+If qui cannot reach one of these instances at all, or cannot read the torrent files of one that shares a scan path, the deletion fails and deletes nothing, as it always did.
 
 On a [remote instance](./ssh-access.md) that qui reaches over SFTP only, qui cannot read file identity. It lists the files in a link base directory without that check, as it lists the files of your scan paths. Such a scan can be previewed and exported, but not deleted.
 

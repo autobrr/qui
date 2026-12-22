@@ -1017,6 +1017,10 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		allOrphans = allOrphans[:maxFiles]
 	}
 
+	if held := result.holdsLinkRows("this instance or one that shares its folders"); held != "" && countScanPathRows(allOrphans) < len(allOrphans) {
+		pendingWarnings = append(pendingWarnings, "If you delete now: "+held+".")
+	}
+
 	var bytesFound int64
 	for _, o := range allOrphans {
 		bytesFound += o.Size
@@ -1574,7 +1578,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 
 	var foldersDeleted int
 
-	normScanRoots := normalizePathSet(d, slices.Concat(fileMapResult.scanRoots, scope.LinkBaseDirs))
+	normScanRoots := normalizePathSet(d, fileMapResult.scanRoots)
 	normCategoryPaths := normalizePaths(d, fileMapResult.categoryPaths)
 
 	if sshChanged {
