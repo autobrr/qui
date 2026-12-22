@@ -92,11 +92,11 @@ func TestLinkBaseDirs_WalksALinkBaseDirectoryThatAScanPathReachesOnlyThroughALin
 				baseDirs: func(root string) string { return filepath.Join(root, filepath.FromSlash(tc.link), "links") },
 			}
 			f := newLinkFixture(t, opts, func(f *linkFixture) {
-				real := filepath.Join(f.root, "real")
-				writeFile(t, filepath.Join(real, "links", "x.mkv"))
+				target := filepath.Join(f.root, "real")
+				writeFile(t, filepath.Join(target, "links", "x.mkv"))
 				link := filepath.Join(f.root, filepath.FromSlash(tc.link))
 				require.NoError(t, os.MkdirAll(filepath.Dir(link), 0o750))
-				require.NoError(t, os.Symlink(real, link))
+				require.NoError(t, os.Symlink(target, link))
 				f.extra = []qbt.Torrent{{Hash: hPlain, SavePath: filepath.Join(f.root, filepath.FromSlash(tc.save)), State: qbt.TorrentStatePausedUp}}
 			})
 

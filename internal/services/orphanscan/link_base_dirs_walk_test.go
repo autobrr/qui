@@ -416,7 +416,7 @@ func TestLinkBaseDirs_AnUnreadablePeerIsCheckedLiveBeforeItsCachedRootsDecide(t 
 		scheduled: true, autoCleanupMaxFiles: 100,
 		peerSavePath:        func(root string) string { return filepath.Join(root, "links", "TrackerB", "Peer") },
 		peerTorrentsFailOne: true, peerFails: true,
-		peerLastRunPaths:    func(root string) []string { return []string{filepath.Join(root, "links", "TrackerB")} },
+		peerLastRunPaths: func(root string) []string { return []string{filepath.Join(root, "links", "TrackerB")} },
 	}
 	f := newLinkFixture(t, opts, func(f *linkFixture) {
 		normal = filepath.Join(f.downloads, "old.mkv")
