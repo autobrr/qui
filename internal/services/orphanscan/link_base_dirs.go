@@ -24,11 +24,10 @@ func linkBaseDirs(d fsops.PathDialect, instance *models.Instance) []string {
 		if !d.IsAbs(dir) || isAbsoluteFilesystemRoot(d, dir) {
 			continue
 		}
-		key := fsops.NormalizePath(d, dir)
-		if _, dup := seen[key]; dup {
+		if _, dup := seen[dir]; dup {
 			continue
 		}
-		seen[key] = struct{}{}
+		seen[dir] = struct{}{}
 		dirs = append(dirs, dir)
 	}
 	return dirs
@@ -37,11 +36,41 @@ func linkBaseDirs(d fsops.PathDialect, instance *models.Instance) []string {
 func unreachedLinkBaseDirs(d fsops.PathDialect, baseDirs, walkRoots []string) []string {
 	var unreached []string
 	for _, dir := range baseDirs {
-		if !slices.ContainsFunc(walkRoots, func(root string) bool { return isSameOrDescendantPath(d, dir, root) }) {
+		if !slices.ContainsFunc(walkRoots, func(root string) bool { return isSameOrBelowExactly(d, dir, root) }) {
 			unreached = append(unreached, dir)
 		}
 	}
 	return unreached
+}
+
+func isSameOrBelowExactly(d fsops.PathDialect, path, base string) bool {
+	path, base = d.Clean(path), d.Clean(base)
+	return path == base || isPathUnderNormalized(d, path, base)
+}
+
+func linkBaseDirMetadataRoots(d fsops.PathDialect, metadataRoots, linkBaseDirs, scanRoots []string) []string {
+	var roots []string
+	for _, root := range metadataRoots {
+		inLinkBaseDir := slices.ContainsFunc(linkBaseDirs, func(dir string) bool { return isSameOrDescendantPath(d, root, dir) })
+		nearScanPath := slices.ContainsFunc(scanRoots, func(scan string) bool {
+			return isSameOrDescendantPath(d, root, scan) || isSameOrDescendantPath(d, scan, root)
+		})
+		if inLinkBaseDir && !nearScanPath {
+			roots = append(roots, d.Clean(root))
+		}
+	}
+	return roots
+}
+
+func anyOnDisk(ctx context.Context, roots []string, backend fsops.Backend) bool {
+	return slices.ContainsFunc(roots, func(root string) bool {
+		_, err := backend.Stat(ctx, root)
+		return err == nil
+	})
+}
+
+func coversLinkBaseDir(d fsops.PathDialect, path string, linkBaseDirs []string) bool {
+	return slices.ContainsFunc(linkBaseDirs, func(dir string) bool { return isSameOrDescendantPath(d, dir, path) })
 }
 
 func (p *protectedPaths) skippingRootsBelow(root string, walkRoots []string) *protectedPaths {

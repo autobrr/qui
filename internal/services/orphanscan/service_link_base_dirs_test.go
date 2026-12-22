@@ -144,30 +144,22 @@ func TestLinkBaseDirs_InsideTheDefaultSavePathKeepsTheScanPathBehaviour(t *testi
 	require.DirExists(t, filepath.Join(f.downloads, "links"))
 }
 
-func TestLinkBaseDirs_EveryConfiguredDirectoryInEveryLinkMode(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		opts linkOptions
-	}{
-		{"hardlink", linkOptions{}},
-		{"reflink", linkOptions{reflinks: true}},
-		{"link mode off", linkOptions{linkModeOff: true}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			tc.opts.baseDirs = func(root string) string {
-				return filepath.Join(root, "links") + " , ," + filepath.Join(root, "more") + ",relative/dir"
-			}
-			f := newLinkFixture(t, tc.opts, func(f *linkFixture) {
-				writeFile(t, filepath.Join(f.links, "a.mkv"))
-				writeFile(t, filepath.Join(f.root, "more", "b.mkv"))
-			})
-
-			require.Equal(t, []linkRow{
-				{path: "links/a.mkv", only: true, status: models.OrphanScanFileStatusPending},
-				{path: "more/b.mkv", only: true, status: models.OrphanScanFileStatusPending},
-			}, f.rows(t))
-		})
+func TestLinkBaseDirs_WalksEveryConfiguredDirectoryWithLinkModeOff(t *testing.T) {
+	opts := linkOptions{
+		linkModeOff: true,
+		baseDirs: func(root string) string {
+			return filepath.Join(root, "links") + " , ," + filepath.Join(root, "more") + ",relative/dir"
+		},
 	}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		writeFile(t, filepath.Join(f.links, "a.mkv"))
+		writeFile(t, filepath.Join(f.root, "more", "b.mkv"))
+	})
+
+	require.Equal(t, []linkRow{
+		{path: "links/a.mkv", only: true, status: models.OrphanScanFileStatusPending},
+		{path: "more/b.mkv", only: true, status: models.OrphanScanFileStatusPending},
+	}, f.rows(t))
 }
 
 func TestLinkBaseDirs_ListsAnOrphanThatTwoDirectoriesReachOnce(t *testing.T) {

@@ -863,7 +863,10 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		log.Error().Err(err).Msg("orphanscan: failed to update scan paths")
 	}
 
-	if len(scanRoots) == 0 {
+	walkRoots := pruneNestedScanRoots(ctx, scanRoots, backend)
+	baseRoots := pruneNestedScanRoots(ctx, unreachedLinkBaseDirs(d, filterCoveredScanRoots(d, scope.LinkBaseDirs, settings.IgnorePaths), walkRoots), backend)
+
+	if len(scanRoots) == 0 && !anyOnDisk(ctx, baseRoots, backend) {
 		log.Warn().Msg("orphanscan: no scan roots found")
 		if rootsBeforeIgnore > 0 {
 			s.failRun(ctx, runID, instanceID, "no scan roots left: ignore paths cover every scan path")
@@ -877,7 +880,8 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		return
 	}
 
-	allIgnorePaths := scanIgnorePaths(ctx, settings.IgnorePaths, scanRoots, result, backend, instance)
+	allIgnorePaths := append(scanIgnorePaths(ctx, settings.IgnorePaths, scanRoots, result, backend, instance),
+		linkBaseDirMetadataRoots(d, result.metadataRoots, scope.LinkBaseDirs, scanRoots)...)
 
 	protected, err := newProtectedPaths(d, allIgnorePaths, tfm)
 	if err != nil {
@@ -889,8 +893,6 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		return
 	}
 	protected.setScanRoots(slices.Concat(scanRoots, scope.LinkBaseDirs))
-	walkRoots := pruneNestedScanRoots(ctx, scanRoots, backend)
-	baseRoots := pruneNestedScanRoots(ctx, unreachedLinkBaseDirs(d, filterCoveredScanRoots(d, scope.LinkBaseDirs, settings.IgnorePaths), walkRoots), backend)
 	inUseRoots = pruneNestedScanRoots(ctx, mergeRootLists(d, inUseRoots, protected.ignoredTorrentDirs(),
 		linkedPeerRoots(ctx, result.peerRoots, scanRoots, slices.Concat(walkRoots, baseRoots), backend)), backend)
 
@@ -950,7 +952,8 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	allOrphans = append(allOrphans, baseWalk.orphans...)
 	orphanOnlyDirs = append(orphanOnlyDirs, baseWalk.dirs...)
 	if err := s.store.UpdateRunLinkBaseDirs(ctx, runID, baseRoots); err != nil {
-		log.Error().Err(err).Msg("orphanscan: failed to update link base directories")
+		s.failRun(ctx, runID, instanceID, fmt.Sprintf("failed to save the link base directories: %v", err))
+		return
 	}
 
 	for _, root := range inUseRoots {
@@ -1035,7 +1038,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	}
 
 	inaccessible := slices.Concat(walkErrors, missingRoots)
-	if !anyRootScanned && (len(inaccessible) > 0 || len(scanWarnings) > 0) {
+	if !anyRootScanned && len(walkRoots) > 0 && (len(inaccessible) > 0 || len(scanWarnings) > 0) {
 		errMsg := "No scan paths completed:\n" + strings.Join(slices.Concat(inaccessible, scanWarnings), "\n\n")
 		s.failRun(ctx, runID, instanceID, errMsg)
 		return
@@ -1428,7 +1431,8 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		return
 	}
 
-	rawIgnorePaths := scanIgnorePaths(ctx, configuredIgnorePaths, run.ScanPaths, fileMapResult, deleteBackend, instance)
+	rawIgnorePaths := append(scanIgnorePaths(ctx, configuredIgnorePaths, run.ScanPaths, fileMapResult, deleteBackend, instance),
+		linkBaseDirMetadataRoots(d, fileMapResult.metadataRoots, scope.LinkBaseDirs, run.ScanPaths)...)
 	protected, err := newProtectedPaths(d, rawIgnorePaths, fileMapResult.fileMap)
 	if err != nil {
 		s.failRun(ctx, runID, instanceID, fmt.Sprintf("invalid ignore paths: %v", err))
@@ -1521,6 +1525,10 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		if scanRoot == "" {
 			s.updateFileStatus(ctx, f.ID, "failed", "no matching scan root")
 			failedDeletes++
+			continue
+		}
+		if coversLinkBaseDir(d, f.FilePath, scope.LinkBaseDirs) {
+			s.updateFileStatus(ctx, f.ID, "skipped", "path now holds a link base directory")
 			continue
 		}
 

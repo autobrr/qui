@@ -82,10 +82,17 @@ type linkOptions struct {
 	failBelow           func(root string) string
 	missingSavePath     bool
 	events              chan notifications.Event
+	magnetIn            func(root string) string
+	checkingIn          func(root string) string
+	noTorrents          bool
+	noDefaultSavePath   bool
+	failSQL             string
 }
 
 type linkFixture struct {
 	svc       *Service
+	extra     []qbt.Torrent
+	progress  ScanProgress
 	instance  *models.Instance
 	store     *models.OrphanScanStore
 	runID     int64
@@ -147,7 +154,10 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 		if instanceID == 2 {
 			return []qbt.Torrent{{Hash: hPeer, SavePath: opts.peerSavePath(root), State: qbt.TorrentStatePausedUp}}, nil
 		}
-		torrents := []qbt.Torrent{{Hash: hOwned, SavePath: torrentSavePath, State: qbt.TorrentStatePausedUp}}
+		torrents := slices.Clone(f.extra)
+		if !opts.noTorrents {
+			torrents = append(torrents, qbt.Torrent{Hash: hOwned, SavePath: torrentSavePath, State: qbt.TorrentStatePausedUp})
+		}
 		if opts.missingSavePath {
 			torrents = append(torrents, qbt.Torrent{Hash: hPending, SavePath: filepath.Join(root, "gone"), State: qbt.TorrentStatePausedUp})
 		}
@@ -178,10 +188,20 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 		MaxFilesPerRun:      maxFiles,
 		AutoCleanupEnabled:  opts.autoCleanupMaxFiles > 0,
 		AutoCleanupMaxFiles: opts.autoCleanupMaxFiles,
-		ScanDefaultSavePath: true,
+		ScanDefaultSavePath: !opts.noDefaultSavePath,
 		DeleteAbandonedDirs: opts.abandonedDirs,
 	})
 	require.NoError(t, err)
+	if opts.magnetIn != nil {
+		f.extra = []qbt.Torrent{magnet(opts.magnetIn(root))}
+	}
+	if opts.checkingIn != nil {
+		f.extra = []qbt.Torrent{{Hash: hChecking, SavePath: opts.checkingIn(root), State: qbt.TorrentStateCheckingUp}}
+	}
+	if opts.failSQL != "" {
+		_, err = db.ExecContext(t.Context(), opts.failSQL)
+		require.NoError(t, err)
+	}
 
 	f.runID = f.scan(t, opts.scheduled)
 	return f
@@ -195,6 +215,7 @@ func (f *linkFixture) scan(t *testing.T, scheduled bool) int64 {
 	}
 	runID, err := f.store.CreateRunIfNoActive(t.Context(), 1, trigger)
 	require.NoError(t, err)
+	f.svc.beforePreviewReady = func() { f.progress, _ = f.svc.ScanProgress(runID) }
 	f.svc.executeScan(context.Background(), 1, runID)
 	f.svc.WaitForRuns()
 	return runID
@@ -231,4 +252,8 @@ func writeSized(t *testing.T, path string, size int) {
 	t.Helper()
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
 	require.NoError(t, os.WriteFile(path, make([]byte, size), 0o600))
+}
+
+func magnet(savePath string) qbt.Torrent {
+	return qbt.Torrent{Hash: hMagnet, SavePath: savePath, HasMetadata: new(false), State: qbt.TorrentStateMetaDl}
 }
