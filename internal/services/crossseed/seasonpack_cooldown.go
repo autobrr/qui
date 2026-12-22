@@ -75,13 +75,14 @@ func (s *seasonPackCooldowns) wait(ctx context.Context, pack seasonPackIdentity)
 	if cooldown, found := s.get(ctx, models.SeasonPackCooldownTorrent, pack.hash.String()); found &&
 		(cooldown.HeldForGood || now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait))) {
 		hold, waits = seasonPackHold{scope: cooldown.Scope, forGood: cooldown.HeldForGood, until: cooldown.FailedAt.Add(seasonPackCooldownWait)}, true
-	} else if free, until, held := s.skipRecheckHolds(ctx, pack, now); held && len(free) == 0 {
-		hold, waits = seasonPackHold{scope: models.SeasonPackCooldownSkipRecheck, until: until}, true
+	} else if skipRecheck := s.skipRecheckHolds(ctx, pack, now); skipRecheck.held && len(skipRecheck.free) == 0 {
+		hold, waits = seasonPackHold{scope: models.SeasonPackCooldownSkipRecheck, until: skipRecheck.until}, true
 	} else if cooldown, found := s.get(ctx, models.SeasonPackCooldownRelease, pack.release); found &&
-		now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait)) && s.candidates.heldUsableEpisodes(ctx, pack.name, free) <= cooldown.UsableEpisodes {
+		now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait)) && !skipRecheck.returned &&
+		s.candidates.heldUsableEpisodes(ctx, pack.name, skipRecheck.free) <= cooldown.UsableEpisodes {
 		hold, waits = seasonPackHold{scope: cooldown.Scope, until: cooldown.FailedAt.Add(seasonPackCooldownWait)}, true
-	} else if held {
-		hold.addTo = free
+	} else if skipRecheck.held {
+		hold.addTo = skipRecheck.free
 	}
 	if waits {
 		event := log.Trace().Str("torrentName", pack.name).Str("scope", string(hold.scope))
@@ -94,18 +95,27 @@ func (s *seasonPackCooldowns) wait(ctx context.Context, pack seasonPackIdentity)
 	return hold, waits
 }
 
-func (s *seasonPackCooldowns) skipRecheckHolds(ctx context.Context, pack seasonPackIdentity, now time.Time) (free []*models.Instance, until time.Time, held bool) {
+type skipRecheckState struct {
+	free     []*models.Instance
+	until    time.Time
+	held     bool
+	returned bool
+}
+
+func (s *seasonPackCooldowns) skipRecheckHolds(ctx context.Context, pack seasonPackIdentity, now time.Time) skipRecheckState {
+	var state skipRecheckState
 	for _, instance := range pack.eligible {
 		cooldown, found := s.get(ctx, models.SeasonPackCooldownSkipRecheck, skipRecheckHoldKey(instance.ID, pack.release))
 		ends := cooldown.FailedAt.Add(seasonPackCooldownWait)
 		if found && now.Before(ends) && s.skipRecheckOn(ctx) &&
 			s.candidates.heldUsableEpisodes(ctx, pack.name, []*models.Instance{instance}) <= cooldown.UsableEpisodes {
-			held, until = true, ends
+			state.held, state.until = true, ends
 			continue
 		}
-		free = append(free, instance)
+		state.free = append(state.free, instance)
+		state.returned = state.returned || found
 	}
-	return free, until, held
+	return state
 }
 
 func (s *seasonPackCooldowns) skipRecheckOn(ctx context.Context) bool {
@@ -140,6 +150,7 @@ func (s *seasonPackCooldowns) record(ctx context.Context, pack seasonPackIdentit
 	switch cooldown.Scope {
 	case models.SeasonPackCooldownRelease:
 		cooldown.UsableEpisodes = s.candidates.heldUsableEpisodes(ctx, pack.name, pack.eligible)
+		s.endSkipRecheckHolds(ctx, pack)
 	case models.SeasonPackCooldownSkipRecheck:
 		if refused := findInstance(pack.eligible, result.instanceID); refused != nil {
 			cooldown.UsableEpisodes = s.candidates.heldUsableEpisodes(ctx, pack.name, []*models.Instance{refused})
@@ -149,6 +160,16 @@ func (s *seasonPackCooldowns) record(ctx context.Context, pack seasonPackIdentit
 	cooldown.FailedAt = time.Now().UTC()
 	if err := s.store.RecordSeasonPackCooldown(ctx, cooldown, cooldown.FailedAt.Add(-seasonPackCooldownWait)); err != nil {
 		log.Warn().Err(err).Str("torrentName", pack.name).Str("reason", result.outcome.Code()).Msg("season pack: cooldown not recorded")
+	}
+}
+
+func (s *seasonPackCooldowns) endSkipRecheckHolds(ctx context.Context, pack seasonPackIdentity) {
+	keys := make([]string, 0, len(pack.eligible))
+	for _, instance := range pack.eligible {
+		keys = append(keys, skipRecheckHoldKey(instance.ID, pack.release))
+	}
+	if err := s.store.DeleteSeasonPackCooldowns(ctx, models.SeasonPackCooldownSkipRecheck, keys); err != nil {
+		log.Warn().Err(err).Str("torrentName", pack.name).Msg("season pack: Skip recheck holds not ended")
 	}
 }
 

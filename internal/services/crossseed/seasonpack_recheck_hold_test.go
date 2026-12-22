@@ -115,43 +115,32 @@ func TestASkipRecheckHoldEndsWhenTheRefusingInstanceHoldsMoreEpisodes(t *testing
 
 func TestRSS_ASecondInstanceWithTooFewEpisodesWaitsWhileSkipRecheckHoldsTheFirst(t *testing.T) {
 	t.Parallel()
+	threeEpisodes := []string{"Harbor.Lights.S02E06.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E07.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E08.1080p.WEB.DDP5.1.H264-LUMA"}
+	fiveEpisodes := append(slices.Clone(threeEpisodes), "Harbor.Lights.S02E09.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E10.1080p.WEB.DDP5.1.H264-LUMA")
+	turnSkipRecheckOff := func(r *cooldownRig, _ *models.Instance) { r.settings.SkipRecheck = false }
+	holdMoreOnFirst := func(r *cooldownRig, _ *models.Instance) {
+		r.hold("Harbor.Lights.S02E06.1080p.WEB.DDP5.1.H264-LUMA")
+	}
 	tests := []struct {
 		name         string
+		secondHolds  []string
 		change       func(r *cooldownRig, second *models.Instance)
 		wantTargeted []int
 	}{
 		{name: "the pack waits while nothing changes"},
+		{name: "the pack waits while the second counts as many episodes as the first", secondHolds: threeEpisodes},
 		{name: "a new episode on the second instance ends the wait while the first still holds more", change: func(r *cooldownRig, second *models.Instance) {
 			r.holdOn(second, "Harbor.Lights.S02E07.1080p.WEB.DDP5.1.H264-LUMA")
 		}, wantTargeted: []int{2}},
-		{name: "a new episode on the first instance brings it back into the add", change: func(r *cooldownRig, _ *models.Instance) {
-			r.hold("Harbor.Lights.S02E06.1080p.WEB.DDP5.1.H264-LUMA")
-		}, wantTargeted: []int{1, 2}},
-		{name: "turning Skip recheck off brings the first instance back into the add", change: func(r *cooldownRig, _ *models.Instance) {
-			r.settings.SkipRecheck = false
-		}, wantTargeted: []int{1, 2}},
+		{name: "a new episode on the first instance brings it back into the add", change: holdMoreOnFirst, wantTargeted: []int{1, 2}},
+		{name: "a new episode on the first instance brings it back when the second counts more", secondHolds: fiveEpisodes, change: holdMoreOnFirst, wantTargeted: []int{1, 2}},
+		{name: "turning Skip recheck off brings the first instance back into the add", change: turnSkipRecheckOff, wantTargeted: []int{1, 2}},
+		{name: "turning Skip recheck off brings the first instance back when the second counts as many", secondHolds: threeEpisodes, change: turnSkipRecheckOff, wantTargeted: []int{1, 2}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			r := newCooldownRig(t)
-			r.settings.SkipRecheck = true
-			r.hold("Harbor.Lights.S02E04.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E05.1080p.WEB.DDP5.1.H264-LUMA")
-			second := r.addInstance(2)
-			r.holdOn(second, "Amber.Quay.S01E01.1080p.WEB.H264-GRP9")
-			r.settings.TargetInstanceIDs = []int{r.instance.ID, second.ID}
-			r.add.script = func(_ context.Context, req seasonPackRequest) (*seasonPackApplyResult, error) {
-				if slices.Contains(req.instanceIDs, r.instance.ID) {
-					return &seasonPackApplyResult{outcome: packoutcome.NeedsRecheck, instanceID: r.instance.ID}, nil
-				}
-				return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes, instanceID: second.ID}, nil
-			}
-			pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
-
-			r.rss(t, cooldownPack, pack, "")
-			r.rss(t, cooldownPack, pack, "")
-			require.Equal(t, [][]int{{r.instance.ID, second.ID}, {second.ID}}, r.targeted(), "the first RSS run is refused, and the second leaves the held instance out")
-
+			r, second, pack := newRigHeldOnTheFirstOfTwo(t, tt.secondHolds...)
 			if tt.change != nil {
 				tt.change(r, second)
 			}
@@ -165,6 +154,42 @@ func TestRSS_ASecondInstanceWithTooFewEpisodesWaitsWhileSkipRecheckHoldsTheFirst
 			require.Equal(t, tt.wantTargeted, r.targeted()[2])
 		})
 	}
+}
+
+func TestRSS_AnInstanceThatReturnsAndFailsIsTriedOnce(t *testing.T) {
+	t.Parallel()
+	r, second, pack := newRigHeldOnTheFirstOfTwo(t)
+	r.settings.SkipRecheck = false
+	r.add.script = func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
+		return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes, instanceID: second.ID}, nil
+	}
+
+	r.rss(t, cooldownPack, pack, "")
+	require.Len(t, r.targeted(), 3, "the first instance is back in the add")
+	requireWaitedOut(t, r.rss(t, cooldownPack, pack, ""), cooldownPack)
+	require.Len(t, r.targeted(), 3, "the release cooldown covers the first instance after it failed too")
+}
+
+func newRigHeldOnTheFirstOfTwo(t *testing.T, secondHolds ...string) (r *cooldownRig, second *models.Instance, pack []byte) {
+	t.Helper()
+	r = newCooldownRig(t)
+	r.settings.SkipRecheck = true
+	r.hold("Harbor.Lights.S02E04.1080p.WEB.DDP5.1.H264-LUMA", "Harbor.Lights.S02E05.1080p.WEB.DDP5.1.H264-LUMA")
+	second = r.addInstance(2)
+	r.holdOn(second, append([]string{"Amber.Quay.S01E01.1080p.WEB.H264-GRP9"}, secondHolds...)...)
+	r.settings.TargetInstanceIDs = []int{r.instance.ID, second.ID}
+	r.add.script = func(_ context.Context, req seasonPackRequest) (*seasonPackApplyResult, error) {
+		if slices.Contains(req.instanceIDs, r.instance.ID) {
+			return &seasonPackApplyResult{outcome: packoutcome.NeedsRecheck, instanceID: r.instance.ID}, nil
+		}
+		return &seasonPackApplyResult{outcome: packoutcome.TooFewUsableEpisodes, instanceID: second.ID}, nil
+	}
+	pack = cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+
+	r.rss(t, cooldownPack, pack, "")
+	r.rss(t, cooldownPack, pack, "")
+	require.Equal(t, [][]int{{r.instance.ID, second.ID}, {second.ID}}, r.targeted(), "the first RSS run is refused, and the second leaves the held instance out")
+	return r, second, pack
 }
 
 func (r *cooldownRig) targeted() [][]int {
