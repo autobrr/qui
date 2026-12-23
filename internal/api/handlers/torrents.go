@@ -27,6 +27,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/api/middleware"
+	"github.com/autobrr/qui/internal/api/shape"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
@@ -1675,6 +1676,32 @@ func (h *TorrentsHandler) GetActiveTrackers(w http.ResponseWriter, r *http.Reque
 	}
 
 	RespondJSON(w, r, http.StatusOK, trackers)
+}
+
+func (h *TorrentsHandler) GetTrackerURLs(w http.ResponseWriter, r *http.Request, entry shape.IO[shape.None, []qbittorrent.TrackerURLCount]) {
+	instanceID, err := strconv.Atoi(chi.URLParam(r, "instanceID"))
+	if err != nil {
+		RespondError(w, http.StatusBadRequest, "Invalid instance ID")
+		return
+	}
+
+	domain := strings.TrimSpace(r.URL.Query().Get("domain"))
+	if domain == "" {
+		RespondError(w, http.StatusBadRequest, "Tracker domain is required")
+		return
+	}
+
+	urls, err := h.syncManager.GetTrackerURLs(r.Context(), instanceID, domain)
+	if err != nil {
+		if respondIfInstanceDisabled(w, err, instanceID, "torrents:getTrackerURLs") {
+			return
+		}
+		log.Error().Err(err).Int("instanceID", instanceID).Str("domain", domain).Msg("Failed to get tracker URLs")
+		RespondError(w, http.StatusInternalServerError, "Failed to get tracker URLs")
+		return
+	}
+
+	entry.Respond(w, r, http.StatusOK, urls)
 }
 
 func (h *TorrentsHandler) CreateTags(w http.ResponseWriter, r *http.Request) {

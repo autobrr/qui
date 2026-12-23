@@ -368,7 +368,6 @@
       "multipleUrlsHelp": "發現多個 Tracker URL，請選擇要更新的那個。",
       "currentUrlPlaceholder": "例如 http://{{tracker}}:6969/announce",
       "currentUrlNoDetectedHelp": "輸入完整的 Tracker URL，包括 announce 路徑",
-      "currentUrlDetectedHelp": "已根據檢測到的 URL 預填。如有需要請編輯（例如不同的協議）。",
       "newUrl": "新的完整 Tracker URL",
       "newUrlPlaceholder": "例如 http://{{tracker}}:6969/announce?passkey=new_key",
       "newUrlHelp": "輸入新的完整 URL（通常帶有更新後的 passkey）",
@@ -381,7 +380,6 @@
       "confirm": "更新 Tracker",
       "confirmCount_one": "更新 {{count}} 個種子",
       "confirmCount_other": "更新 {{count}} 個種子",
-      "scanningProgress": "正在檢查種子：{{done}} / {{total}}…",
       "convertingProgress": "正在轉換 {{done}} / {{total}}…"
     },
     "shareLimit": {

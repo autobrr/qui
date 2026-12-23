@@ -4392,6 +4392,58 @@ func (sm *SyncManager) GetActiveTrackers(ctx context.Context, instanceID int) (A
 	return trackerMap, nil
 }
 
+func (sm *SyncManager) GetTrackerURLs(ctx context.Context, instanceID int, domain string) ([]TrackerURLCount, error) {
+	_, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return nil, err
+	}
+
+	normalizedDomain := strings.ToLower(strings.TrimSpace(domain))
+	if normalizedDomain == "" {
+		return []TrackerURLCount{}, nil
+	}
+
+	if syncManager.LastSuccessfulSyncStart().IsZero() {
+		if err := syncManager.Sync(ctx); err != nil {
+			return nil, fmt.Errorf("first sync: %w", err)
+		}
+	}
+	if syncManager.LastSuccessfulSyncStart().Before(sm.lastWriteAt(instanceID)) {
+		if err := syncManager.SyncNext(ctx); err != nil {
+			return nil, fmt.Errorf("sync after the last write: %w", err)
+		}
+	}
+
+	trackers := syncManager.GetTrackers()
+	if len(trackers) == 0 {
+		return []TrackerURLCount{}, nil
+	}
+
+	counts := make(map[string]int)
+	for trackerURL, hashes := range trackers {
+		if len(hashes) == 0 {
+			continue
+		}
+		if strings.ToLower(sm.ExtractDomainFromURL(trackerURL)) != normalizedDomain {
+			continue
+		}
+		trimmed := strings.TrimSpace(trackerURL)
+		if trimmed == "" {
+			continue
+		}
+		counts[trimmed] += len(hashes)
+	}
+
+	result := make([]TrackerURLCount, 0, len(counts))
+	for trackerURL, count := range counts {
+		result = append(result, TrackerURLCount{URL: trackerURL, Count: count})
+	}
+	slices.SortFunc(result, func(a, b TrackerURLCount) int {
+		return strings.Compare(a.URL, b.URL)
+	})
+	return result, nil
+}
+
 func (sm *SyncManager) SetTorrentShareLimit(ctx context.Context, instanceID int, hashes []string, ratioLimit float64, seedingTimeLimit, inactiveSeedingTimeLimit int64, shareLimitAction, shareLimitsMode string) error {
 	return sm.editTorrents(ctx, instanceID, hashes, "set share limits", func(client *Client, hashes []string) error {
 		if err := client.EnsureCapabilities(ctx); err != nil {

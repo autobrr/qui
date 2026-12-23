@@ -224,6 +224,7 @@ func TestReadKeyGetsNoTrackerPasskey(t *testing.T) {
 		{"torrent trackers, passkey in the path", http.MethodGet, fmt.Sprintf("/api/instances/%d/torrents/%s/trackers", id, stubHashA), "", []string{pathPasskey}, []string{pathOrigin, "** [DHT] **"}},
 		{"torrent trackers, passkey in the query", http.MethodGet, fmt.Sprintf("/api/instances/%d/torrents/%s/trackers", id, stubHashB), "", []string{queryPasskey}, []string{queryOrigin, "** [DHT] **"}},
 		{"instance trackers", http.MethodGet, fmt.Sprintf("/api/instances/%d/trackers", id), "", both, bothOrigins},
+		{"instance tracker urls", http.MethodGet, fmt.Sprintf("/api/instances/%d/trackers/urls?domain=tracker.example.invalid", id), "", []string{pathPasskey}, []string{pathOrigin}},
 		{"torrent list", http.MethodGet, fmt.Sprintf("/api/instances/%d/torrents", id), "", both, bothOrigins},
 		{"cross-instance list", http.MethodGet, fmt.Sprintf("/api/torrents/cross-instance?instanceIds=%d", id), "", both, bothOrigins},
 		{"local matches, passkey in the query", http.MethodGet, fmt.Sprintf("/api/cross-seed/torrents/%d/%s/local-matches", id, stubHashA), "", []string{queryPasskey}, []string{queryOrigin}},

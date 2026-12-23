@@ -493,7 +493,6 @@
       "multipleUrlsHelp": "Nalezeno několik URL trackerů. Vyberte ten, který chcete aktualizovat.",
       "currentUrlPlaceholder": "např., http://{{tracker}}:6969/announce",
       "currentUrlNoDetectedHelp": "Zadejte plnou URL trackeru včetně announce cesty",
-      "currentUrlDetectedHelp": "Předvyplněno z detekované URL. Upravte, pokud je to potřeba (např. jiné schéma).",
       "newUrl": "Nová plná URL trackeru",
       "newUrlPlaceholder": "např. http://{{tracker}}:6969/announce?passkey=new_key",
       "newUrlHelp": "Zadejte novou plnou URL (obvykle s aktualizovaným passkey)",
@@ -508,7 +507,6 @@
       "confirmCount_few": "Aktualizovat {{count}} torrenty",
       "confirmCount_many": "Aktualizovat {{count}} torrentu",
       "confirmCount_other": "Aktualizovat {{count}} torrentů",
-      "scanningProgress": "Kontrola torrentů: {{done}} z {{total}}…",
       "convertingProgress": "Konvertování {{done}} z {{total}}…"
     },
     "shareLimit": {
