@@ -40,8 +40,9 @@ func runDeleteKeptFilesOfEarlierRuns(t *testing.T, newDB func(testing.TB, string
 		require.NoError(t, store.UpdateRunCompleted(ctx, runID, 0, 0, 0, ""))
 		return runID
 	}
-	var ids []int
-	for _, name := range []string{"scanned", "other"} {
+	names := []string{"scanned", "other"}
+	ids := make([]int, 0, len(names))
+	for _, name := range names {
 		instance, err := instances.Create(ctx, name, "http://example.invalid", "user", "pass", nil, nil, false, nil)
 		require.NoError(t, err)
 		ids = append(ids, instance.ID)
