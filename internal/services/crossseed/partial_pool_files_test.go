@@ -118,14 +118,14 @@ func TestBuildPartialPoolFileDescriptorsDropsDuplicateAndMismatchedV2Evidence(t 
 func TestBuildPartialPoolFileDescriptorsRefusesTwoFilesWithOneRepairedName(t *testing.T) {
 	t.Parallel()
 
-	for name, second := range map[string]string{
-		"two repaired names":          "Lecci\xf3n 2.mp4",
-		"a repaired and a valid name": "Lecci_.mp4",
+	for name, paths := range map[string][2]string{
+		"a repaired name before a valid name": {"Lecci\xf3n 1.mp4", "Lecci_.mp4"},
+		"a valid name before a repaired name": {"Lecci_.mp4", "Lecci\xf3n 1.mp4"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := buildPartialPoolFileDescriptors(&metainfo.Info{Name: "Course", PieceLength: 16384, Files: []metainfo.FileInfo{
-				{Path: []string{"Lecci\xf3n 1.mp4"}, Length: 500},
-				{Path: []string{second}, Length: 700},
+				{Path: []string{paths[0]}, Length: 500},
+				{Path: []string{paths[1]}, Length: 700},
 			}})
 			require.ErrorIs(t, err, linktree.ErrSharedPath)
 		})

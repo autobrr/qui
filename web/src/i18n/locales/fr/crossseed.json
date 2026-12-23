@@ -849,6 +849,7 @@
       "skippedRecheckFixTag": "Requiert une revérification : tag de correctif différent",
       "unsafePieces": "Des fichiers en plus partagent des pièces",
       "contentMismatch": "Le contenu diffère",
+      "pathConflict": "Les chemins des fichiers sont en conflit",
       "seasonPackCooldown": "Attend le délai du pack de saison",
       "wouldAdd": "Serait ajouté",
       "noInstance": "Aucune instance ne peut le prendre",

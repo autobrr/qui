@@ -905,6 +905,7 @@
       "skippedRecheck": "Přeskočeno - vyžaduje znovu kontrolu",
       "skippedRecheckFixTag": "Přeskočeno - liší se opravný tag, vyžaduje znovu kontrolu",
       "skippedUnsafePieces": "Přeskočeno - nebezpečné části",
+      "skippedPathConflict": "Přeskočeno - konflikt cest",
       "requiresHardlinkReflink": "Přeskočeno - vyžaduje hardlink/reflink režim",
       "error": "Chyba",
       "queued": "V frontě",

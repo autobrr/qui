@@ -823,6 +823,7 @@
       "skippedRecheck": "Ignoré - revérification requise",
       "skippedRecheckFixTag": "Ignoré - tag de correctif différent, revérification requise",
       "skippedUnsafePieces": "Ignoré - pièces non sécurisées",
+      "skippedPathConflict": "Ignoré - conflit de chemins",
       "requiresHardlinkReflink": "Ignoré - Nécessite le mode Hardlink/Reflink",
       "error": "Erreur",
       "queued": "En attente",

@@ -1058,7 +1058,7 @@ func TestProcessHardlinkMode_SkipsALinkAtThePathOfAMissingFile(t *testing.T) {
 	)
 
 	require.True(t, result.Used, "the add must not fall back to regular mode")
-	require.Equal(t, runresult.Rejected, result.Result.Status)
+	require.Equal(t, runresult.PathConflict, result.Result.Status)
 	require.Contains(t, result.Result.Message, "Course/Lecci_.mp4")
 	require.Nil(t, sync.addedOptions)
 }

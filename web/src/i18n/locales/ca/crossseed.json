@@ -849,6 +849,7 @@
       "skippedRecheckFixTag": "Cal una reverificació: l'etiqueta de correcció no coincideix",
       "unsafePieces": "Els fitxers extra comparteixen peces",
       "contentMismatch": "El contingut és diferent",
+      "pathConflict": "Els camins dels fitxers entren en conflicte",
       "seasonPackCooldown": "Espera la pausa del paquet de temporada",
       "wouldAdd": "S'afegiria",
       "noInstance": "Cap instància el pot acceptar",
