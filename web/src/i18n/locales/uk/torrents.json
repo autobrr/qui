@@ -551,7 +551,6 @@
       "multipleUrlsHelp": "Знайдено декілька URL-адрес трекера. Виберіть ту, яку потрібно оновити.",
       "currentUrlPlaceholder": "наприклад, http://{{tracker}}:6969/announce",
       "currentUrlNoDetectedHelp": "Введіть повний URL трекера, включаючи шлях оголошення",
-      "currentUrlDetectedHelp": "Попередньо заповнюється з виявленого URL. Відредагуйте, якщо потрібно (наприклад, інша схема).",
       "newUrl": "Новий повний URL трекера",
       "newUrlPlaceholder": "наприклад, http://{{tracker}}:6969/announce?passkey=new_key",
       "newUrlHelp": "Введіть новий повний URL (зазвичай з оновленим паролем)",
@@ -566,7 +565,6 @@
       "confirmCount_few": "Оновити {{count}} торенти",
       "confirmCount_many": "Оновити {{count}} торентів",
       "confirmCount_other": "Оновити {{count}} торента",
-      "scanningProgress": "Перевірка торентів: {{done}} з {{total}}…",
       "convertingProgress": "Перетворення {{done}} з {{total}}…"
     },
     "shareLimit": {
@@ -1347,6 +1345,7 @@
       "peersFailed": "Не вдалося додати піри: {{error}}",
       "peerBanned": "Піра успішно заблоковано",
       "peerBanFailed": "Не вдалося заблокувати піра: {{error}}",
+      "trackerRemovalFailed": "Не вдалося вилучити трекер",
       "trackerUpdateFailed": "Не вдалося оновити трекер",
       "deletedTorrents_one": "Видалено {{count}} торент",
       "deletedTorrents_few": "Видалено {{count}} торенти",
@@ -1527,6 +1526,10 @@
   },
   "trackerContextMenu": {
     "editTrackerUrl": "Редагувати URL трекера…",
+    "remove": "Вилучити трекер…",
+    "title": "Вилучити трекер із цього торента?",
+    "description": "Інші торенти, які використовують цю URL-адресу, не зміняться.",
+    "confirm": "Вилучити трекер",
     "editUnsupported": "Потрібен qBittorrent з Web API 2.2 або новішим"
   },
   "peersTable": {

@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { render, cleanup } from "@testing-library/react"
+import { renderHook, cleanup } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { SelectAllHotkey } from "./SelectAllHotkey"
+import { useSelectAllHotkey } from "./useSelectAllHotkey"
 
-describe("SelectAllHotkey", () => {
+describe("useSelectAllHotkey", () => {
   afterEach(cleanup)
 
   it.each([
@@ -20,7 +20,7 @@ describe("SelectAllHotkey", () => {
     { name: "plain A without modifier", isMac: true, init: { key: "a" }, fires: false },
   ])("$name fires=$fires", ({ isMac, init, fires }) => {
     const onSelectAll = vi.fn()
-    render(<SelectAllHotkey onSelectAll={onSelectAll} isMac={isMac} />)
+    renderHook(() => useSelectAllHotkey({ onSelectAll, isMac }))
 
     const event = new KeyboardEvent("keydown", { cancelable: true, ...init })
     window.dispatchEvent(event)

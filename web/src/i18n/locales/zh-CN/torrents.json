@@ -368,7 +368,6 @@
       "multipleUrlsHelp": "发现多个 Tracker URL，请选择要更新的那个。",
       "currentUrlPlaceholder": "例如 http://{{tracker}}:6969/announce",
       "currentUrlNoDetectedHelp": "输入完整的 Tracker URL，包括 announce 路径",
-      "currentUrlDetectedHelp": "已根据检测到的 URL 预填。如有需要请编辑（例如不同的协议）。",
       "newUrl": "新的完整 Tracker URL",
       "newUrlPlaceholder": "例如 http://{{tracker}}:6969/announce?passkey=new_key",
       "newUrlHelp": "输入新的完整 URL（通常带有更新后的 passkey）",
@@ -381,7 +380,6 @@
       "confirm": "更新 Tracker",
       "confirmCount_one": "更新 {{count}} 个种子",
       "confirmCount_other": "更新 {{count}} 个种子",
-      "scanningProgress": "正在检查种子：{{done}} / {{total}}…",
       "convertingProgress": "正在转换 {{done}} / {{total}}…"
     },
     "shareLimit": {
@@ -1105,6 +1103,7 @@
       "peersFailed": "添加节点失败：{{error}}",
       "peerBanned": "节点封禁成功",
       "peerBanFailed": "封禁节点失败：{{error}}",
+      "trackerRemovalFailed": "移除 Tracker 失败",
       "trackerUpdateFailed": "更新 Tracker 失败",
       "deletedTorrents_other": "已删除 {{count}} 个种子",
       "deletedTorrent": "已删除种子：{{name}}",
@@ -1261,6 +1260,10 @@
   },
   "trackerContextMenu": {
     "editTrackerUrl": "编辑 Tracker URL…",
+    "remove": "移除 Tracker…",
+    "title": "从此种子中移除 Tracker？",
+    "description": "使用此 URL 的其他种子不受影响。",
+    "confirm": "移除 Tracker",
     "editUnsupported": "需要 Web API 2.2 或更高版本的 qBittorrent"
   },
   "peersTable": {

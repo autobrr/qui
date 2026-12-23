@@ -30,3 +30,15 @@ func TestPageCarriesTheVersionAndCommitOfItsBuild(t *testing.T) {
 
 	require.Contains(t, page.Body.String(), `<head><script>window.__QUI_BASE_URL__="/";window.__QUI_VERSION__="1.15.0";window.__QUI_COMMIT__="4f1c2ab9";</script></head>`)
 }
+
+func TestManifestLinkKeepsItsCredentialsUnderABaseURL(t *testing.T) {
+	router := chi.NewRouter()
+	NewHandler("1.15.0", "/qui/", fstest.MapFS{
+		"index.html": {Data: []byte(`<html><head><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"></head><body></body></html>`)},
+	}).RegisterRoutes(router)
+
+	page := httptest.NewRecorder()
+	router.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/dashboard", nil))
+
+	require.Contains(t, page.Body.String(), `<link rel="manifest" href="/qui/manifest.webmanifest" crossorigin="use-credentials">`)
+}

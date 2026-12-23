@@ -149,6 +149,32 @@ func BuildPlan(
 }
 
 func MatchFiles(candidateFiles []TorrentFile, existingFiles []ExistingFile) ([]ExistingFile, error) {
+	existingBySize := groupExistingBySize(existingFiles)
+
+	matched := make([]ExistingFile, 0, len(candidateFiles))
+	for _, cf := range candidateFiles {
+		bucket := existingBySize[cf.Size]
+		if len(bucket) == 0 {
+			return nil, &LinkPlanError{Kind: LinkPlanErrorNoMatchingFile, File: cf.Path}
+		}
+
+		available := unusedEntries(bucket)
+		if len(available) == 0 {
+			return nil, &LinkPlanError{Kind: LinkPlanErrorNoAvailableFile, File: cf.Path}
+		}
+
+		match := pickEntry(available, cf.Path)
+		if match == nil {
+			return nil, &LinkPlanError{Kind: LinkPlanErrorCouldNotMatch, File: cf.Path}
+		}
+
+		match.used = true
+		matched = append(matched, ExistingFile{AbsPath: match.file.AbsPath, RelPath: cf.Path, Size: cf.Size})
+	}
+	return matched, nil
+}
+
+func groupExistingBySize(existingFiles []ExistingFile) map[int64][]*existingEntry {
 	existingBySize := make(map[int64][]*existingEntry)
 	for i := range existingFiles {
 		ef := &existingFiles[i]
@@ -159,73 +185,54 @@ func MatchFiles(candidateFiles []TorrentFile, existingFiles []ExistingFile) ([]E
 		}
 		existingBySize[ef.Size] = append(existingBySize[ef.Size], entry)
 	}
+	return existingBySize
+}
 
-	matched := make([]ExistingFile, 0, len(candidateFiles))
-	for _, cf := range candidateFiles {
-		bucket := existingBySize[cf.Size]
-		if len(bucket) == 0 {
-			return nil, &LinkPlanError{Kind: LinkPlanErrorNoMatchingFile, File: cf.Path}
+func unusedEntries(bucket []*existingEntry) []*existingEntry {
+	var available []*existingEntry
+	for _, entry := range bucket {
+		if !entry.used {
+			available = append(available, entry)
 		}
-
-		candidateBase := strings.ToLower(fileBaseName(cf.Path))
-		candidateNorm := normalizeFileKey(cf.Path)
-
-		var available []*existingEntry
-		for _, entry := range bucket {
-			if !entry.used {
-				available = append(available, entry)
-			}
-		}
-
-		if len(available) == 0 {
-			return nil, &LinkPlanError{Kind: LinkPlanErrorNoAvailableFile, File: cf.Path}
-		}
-
-		var match *existingEntry
-
-		for _, entry := range available {
-			if entry.file.RelPath == cf.Path {
-				match = entry
-				break
-			}
-		}
-
-		if match == nil {
-			var candidates []*existingEntry
-			for _, entry := range available {
-				if entry.base == candidateBase {
-					candidates = append(candidates, entry)
-				}
-			}
-			if len(candidates) == 1 {
-				match = candidates[0]
-			}
-		}
-
-		if match == nil {
-			var candidates []*existingEntry
-			for _, entry := range available {
-				if entry.normalized == candidateNorm {
-					candidates = append(candidates, entry)
-				}
-			}
-			if len(candidates) == 1 {
-				match = candidates[0]
-			}
-		}
-
-		if match == nil && len(available) == 1 {
-			match = available[0]
-		}
-
-		if match == nil {
-			return nil, &LinkPlanError{Kind: LinkPlanErrorCouldNotMatch, File: cf.Path}
-		}
-
-		match.used = true
-		matched = append(matched, ExistingFile{AbsPath: match.file.AbsPath, RelPath: cf.Path, Size: cf.Size})
 	}
-	return matched, nil
+	return available
+}
+
+func pickEntry(available []*existingEntry, candidatePath string) *existingEntry {
+	for _, entry := range available {
+		if entry.file.RelPath == candidatePath {
+			return entry
+		}
+	}
+
+	candidateBase := strings.ToLower(fileBaseName(candidatePath))
+	if match := soleEntry(available, func(e *existingEntry) bool { return e.base == candidateBase }); match != nil {
+		return match
+	}
+
+	candidateNorm := normalizeFileKey(candidatePath)
+	if match := soleEntry(available, func(e *existingEntry) bool { return e.normalized == candidateNorm }); match != nil {
+		return match
+	}
+
+	if len(available) == 1 {
+		return available[0]
+	}
+	return nil
+}
+
+func soleEntry(entries []*existingEntry, matches func(*existingEntry) bool) *existingEntry {
+	var sole *existingEntry
+	for _, entry := range entries {
+		if !matches(entry) {
+			continue
+		}
+		if sole != nil {
+			return nil
+		}
+		sole = entry
+	}
+	return sole
 }
 
 func BuildSingleFilePlan(d PathDialect, rootDir, relativePath, sourcePath string) (*TreePlan, error) {

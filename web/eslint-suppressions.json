@@ -1025,19 +1025,6 @@
       "count": 4
     }
   },
-  "src/components/torrents/SelectAllHotkey.tsx": {
-    "qui/no-direct-effect": {
-      "count": 1
-    },
-    "qui/no-key-listener": {
-      "count": 1
-    }
-  },
-  "src/components/torrents/TagCategoryManagement.tsx": {
-    "qui/no-direct-effect": {
-      "count": 1
-    }
-  },
   "src/components/torrents/TorrentCardsMobile.test.tsx": {
     "qui/fixture-hash": {
       "count": 8
@@ -1132,11 +1119,8 @@
     "qui/button-icon-size": {
       "count": 1
     },
-    "qui/disable-reason": {
-      "count": 1
-    },
     "qui/no-direct-effect": {
-      "count": 6
+      "count": 4
     },
     "shadcn/no-restyle": {
       "count": 2
@@ -1367,6 +1351,11 @@
   },
   "src/components/torrents/torrentLimitDialogHelpers.ts": {
     "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "src/components/torrents/useSelectAllHotkey.ts": {
+    "qui/no-key-listener": {
       "count": 1
     }
   },

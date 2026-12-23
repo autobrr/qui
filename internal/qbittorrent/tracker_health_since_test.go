@@ -282,7 +282,7 @@ func TestUnregisteredSinceRestartsWhenQuiStopsTheTorrent(t *testing.T) {
 	rig.requireNoSince(t, "a stop through qui removes the time at once")
 	require.Equal(t, TrackerHealthUnregistered, rig.health(t)[flagsHashDown], "a stop keeps the verdict until the next pass")
 
-	rig.sm.applyTrackerHealthRefreshResult(1, torrents, details, nil, true, started, true)
+	rig.sm.applyTrackerHealthRefreshResult(client, torrents, details, nil, started, started, true)
 	rig.requireNoSince(t, "a pass that started before the stop does not bring the time back")
 
 	rig.now = rig.now.Add(time.Minute)
@@ -363,7 +363,9 @@ func TestUnregisteredSinceKeepsRowsBeforeTheFirstSync(t *testing.T) {
 	rig.store.rows = map[string]time.Time{flagsHashDown: old}
 	rig.sm.loadUnregisteredSince(t.Context(), 1)
 
-	rig.sm.applyTrackerHealthRefreshResult(1, nil, nil, nil, false, rig.now, true)
+	client, err := rig.sm.clientPool.GetClient(t.Context(), 1)
+	require.NoError(t, err)
+	rig.sm.applyTrackerHealthRefreshResult(client, nil, nil, nil, time.Time{}, rig.now, true)
 	rig.sm.storeUnregisteredSince(t.Context(), 1)
 	require.Equal(t, map[string]time.Time{flagsHashDown: old}, rig.store.stored(), "a pass before the first sync removes no row")
 
@@ -371,7 +373,7 @@ func TestUnregisteredSinceKeepsRowsBeforeTheFirstSync(t *testing.T) {
 	rig.sm.refreshTrackerHealthCounts(t.Context(), 1)
 	require.Equal(t, map[string]time.Time{flagsHashDown: old}, rig.store.stored(), "a refresh while the first sync fails removes no row")
 
-	rig.sm.applyTrackerHealthRefreshResult(1, nil, nil, nil, true, rig.now, true)
+	rig.sm.applyTrackerHealthRefreshResult(client, nil, nil, nil, rig.now, rig.now, true)
 	rig.sm.storeUnregisteredSince(t.Context(), 1)
 	require.Empty(t, rig.store.stored(), "a completed sync without the torrent removes its row")
 }
@@ -392,11 +394,11 @@ func TestUnregisteredSinceIgnoresAnEditBeforeAPassThatStartedEarlier(t *testing.
 	var details TrackerLookup
 	rig.set(func() { details = TrackerLookup{flagsHashDown: rig.torrents[flagsHashDown].trackers} })
 
-	rig.sm.applyTrackerHealthRefreshResult(1, torrents, details, nil, true, started, true)
+	rig.sm.applyTrackerHealthRefreshResult(client, torrents, details, nil, started, started, true)
 	_, ok := rig.since(t)
 	require.False(t, ok, "a pass that started before the edit does not bring the time back")
 
-	rig.sm.applyTrackerHealthRefreshResult(1, torrents, details, nil, true, rig.now.Add(time.Second), true)
+	rig.sm.applyTrackerHealthRefreshResult(client, torrents, details, nil, rig.now, rig.now.Add(time.Second), true)
 	_, ok = rig.since(t)
 	require.True(t, ok, "a pass that started after the edit starts the time")
 }
