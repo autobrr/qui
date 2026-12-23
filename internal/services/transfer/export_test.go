@@ -350,12 +350,12 @@ func TestExportResumesAfterACrash(t *testing.T) {
 			})
 			runCrashChild(t, crash{DB: r.dbPath, Export: &req, At: tc.at}, child, tc.killAtAdd)
 			if tc.recheckFails {
-				r.dst.OnWrite = func(endpoint string) {
+				r.dst.SetOnWrite(func(endpoint string) {
 					r.dst.Reject = 0
 					if endpoint == "torrents/recheck" {
 						r.dst.Reject = http.StatusInternalServerError
 					}
-				}
+				})
 			}
 
 			r.restart()

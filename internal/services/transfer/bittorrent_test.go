@@ -370,11 +370,11 @@ func TestTransferTorrentReadsTheFreeSpaceInQBittorrent(t *testing.T) {
 				r.dst.SetDefaultSavePath(tc.defaultSavePath)
 			}
 			if tc.placed != "" {
-				r.dst.OnWrite = func(endpoint string) {
+				r.dst.SetOnWrite(func(endpoint string) {
 					if endpoint == "torrents/add" {
 						r.dst.Reject = http.StatusConflict
 					}
-				}
+				})
 			}
 
 			record := r.run(req)
@@ -669,11 +669,11 @@ func TestTransferTorrentPlacesAGroupBelowAWindowsSavePath(t *testing.T) {
 	r.connect()
 	r.dst.FreeSpace = 140
 	r.dst.WebAPIVersion = "2.15.2"
-	r.dst.OnWrite = func(endpoint string) {
+	r.dst.SetOnWrite(func(endpoint string) {
 		if endpoint == "torrents/add" {
 			r.dst.Reject = http.StatusConflict
 		}
-	}
+	})
 	s := newShow(t, showName)
 	r.seed(s)
 	r.seedEpisode(s)

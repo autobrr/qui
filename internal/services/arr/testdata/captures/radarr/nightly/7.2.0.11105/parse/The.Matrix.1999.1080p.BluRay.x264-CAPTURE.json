@@ -47,7 +47,7 @@
     "secondaryYearSourceId": 0,
     "sortTitle": "matrix",
     "status": "released",
-    "overview": "Set in the 22nd century, The Matrix tells the story of a computer hacker who joins a group of underground insurgents fighting the vast and powerful computers who now rule the earth.",
+    "overview": "The Matrix tells the story of a computer hacker who joins a group of underground insurgents fighting the vast and powerful computers who now rule the earth.",
     "inCinemas": "1999-03-31T00:00:00Z",
     "physicalRelease": "1999-11-25T00:00:00Z",
     "digitalRelease": "2001-03-19T00:00:00Z",
@@ -60,6 +60,10 @@
       {
         "coverType": "fanart",
         "remoteUrl": "https://image.tmdb.org/t/p/original/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "remoteUrl": "https://image.tmdb.org/t/p/w500/xslT5YyQOaqcVKAZxcoq2YbcbEf.svg"
       }
     ],
     "website": "http://www.warnerbros.com/matrix",
@@ -86,7 +90,6 @@
     "keywords": [
       "allegory",
       "artificial intelligence (a.i.)",
-      "bold",
       "chosen one",
       "christ allegory",
       "christ figure",
@@ -102,19 +105,20 @@
       "philosophy",
       "prophecy",
       "saving the world",
-      "simulated reality "
+      "simulated reality ",
+      "wonder"
     ],
     "tags": [],
     "added": "2000-01-01T00:00:00Z",
     "ratings": {
       "imdb": {
-        "votes": 2294151,
+        "votes": 2300263,
         "value": 8.7,
         "type": "user"
       },
       "tmdb": {
-        "votes": 29267,
-        "value": 8.263,
+        "votes": 29538,
+        "value": 8.267,
         "type": "user"
       },
       "metacritic": {
@@ -137,7 +141,7 @@
       "title": "The Matrix Collection",
       "tmdbId": 2344
     },
-    "popularity": 38.3428,
+    "popularity": 49.7522,
     "id": 1
   },
   "languages": [

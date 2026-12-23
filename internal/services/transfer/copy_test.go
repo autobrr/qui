@@ -107,7 +107,7 @@ func TestTransferCopiesManySmallFilesAtOnce(t *testing.T) {
 	require.Equal(t, allPieces((total+packPiece-1)/packPiece), record.Members[0].ProvenPieces)
 	require.Equal(t, 4, readers(r.ssh.ReadRanges()))
 	require.GreaterOrEqual(t, r.ssh.MaxInFlight(), 64, "many files are read at once")
-	require.LessOrEqual(t, r.ssh.MaxInFlight(), 128, "at most 128 files are read at once")
+	require.LessOrEqual(t, r.ssh.MaxOpensAndReadsInFlight(), 128, "at most 128 files are read at once")
 }
 
 func TestTransferPushKeepsWritesInFlight(t *testing.T) {

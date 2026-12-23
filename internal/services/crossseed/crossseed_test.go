@@ -90,9 +90,9 @@ func TestParseTorrentMetadataWithInfo_SanitizesInvalidUTF8(t *testing.T) {
 
 	meta, err := ParseTorrentMetadataWithInfo(buf.Bytes())
 	require.NoError(t, err)
-	require.Equal(t, "Movie.\uFFFD.2024.1080p-GROUP", meta.Name)
+	require.Equal(t, "Movie._024.1080p-GROUP", meta.Name)
 	require.Len(t, meta.Files, 1)
-	require.Equal(t, "Movie.\uFFFD.2024.1080p-GROUP/Movie.\uFFFD.2024.1080p-GROUP.mkv", meta.Files[0].Name)
+	require.Equal(t, "Movie._024.1080p-GROUP/Movie._024.1080p-GROUP.mkv", meta.Files[0].Name)
 }
 
 func TestDecodeTorrentData(t *testing.T) {

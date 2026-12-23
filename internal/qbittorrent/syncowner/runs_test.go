@@ -172,6 +172,21 @@ func TestOwnerPendingSyncIsARunningOrDueSync(t *testing.T) {
 	}
 }
 
+func TestOwnerNamesTheStartOfTheLastSyncThatSucceeded(t *testing.T) {
+	ownerBubble(t, func(t *testing.T, owner *syncowner.Owner, qb *syncRequests) {
+		qb.takes = 300 * time.Millisecond
+		pass(time.Second)
+		require.NoError(t, owner.Sync(t.Context()))
+		succeeded := qb.started.Add(time.Second)
+		require.Equal(t, succeeded, owner.LastSuccessfulSyncStart())
+
+		qb.fails = true
+		pass(time.Second)
+		require.Error(t, owner.Sync(t.Context()))
+		require.Equal(t, succeeded, owner.LastSuccessfulSyncStart(), "a failed sync reads nothing newer")
+	})
+}
+
 func TestOwnerReadWaitsOneRequestTimeoutForTheFirstSync(t *testing.T) {
 	ownerBubble(t, func(t *testing.T, owner *syncowner.Owner, qb *syncRequests) {
 		qb.takes = 5 * time.Minute

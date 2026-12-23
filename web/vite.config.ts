@@ -98,6 +98,7 @@ export default defineConfig(({ mode }) => {
       mode: "development",
       registerType: "autoUpdate",
       injectRegister: null,
+      useCredentials: true,
       minify: false,
       devOptions: {
         enabled: false,

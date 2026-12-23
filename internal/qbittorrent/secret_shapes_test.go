@@ -5,6 +5,7 @@ package qbittorrent
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -70,6 +71,17 @@ func TestTrackerShapesGiveTheHiddenFormOfToday(t *testing.T) {
 		},
 		{"nil active tracker map", ActiveTrackers(nil), ActiveTrackers(nil)},
 		{
+			"tracker url counts",
+			[]TrackerURLCount{
+				{URL: shapeTestTracker, Count: 5},
+				{URL: shapeTestSecond, Count: 2},
+			},
+			[]TrackerURLCount{
+				{URL: shapeTestOrigin, Count: 5},
+				{URL: "udp://second.example.invalid:1337", Count: 2},
+			},
+		},
+		{
 			"creation task",
 			qbt.TorrentCreationTask{TaskID: "task", SourcePath: "/data/Show.S01", Comment: "Show", Trackers: []string{shapeTestTracker, shapeTestSecond}, URLSeeds: []string{shapeTestSeed}},
 			qbt.TorrentCreationTask{TaskID: "task", SourcePath: "/data/Show.S01", Comment: "Show", Trackers: []string{shapeTestOrigin, "udp://second.example.invalid:1337"}, URLSeeds: []string{"https://seed.example.invalid"}},
@@ -84,6 +96,21 @@ func TestTrackerShapesGiveTheHiddenFormOfToday(t *testing.T) {
 			require.JSONEq(t, fullJSON, encodingJSON(t, tc.full), "the encoder changes its source")
 		})
 	}
+}
+
+func TestHiddenTrackerURLsComeInAnOrderThatTheirPathsDoNotSet(t *testing.T) {
+	t.Parallel()
+	const origin, other = "https://tracker.example.invalid", "https://tracker.example.invalid:8443"
+	want := encodingJSON(t, []TrackerURLCount{{URL: origin, Count: 2}, {URL: origin, Count: 5}, {URL: other, Count: 1}})
+	for _, paths := range [][2]string{{"/a/announce", "/b/announce"}, {"/b/announce", "/a/announce"}} {
+		urls := []TrackerURLCount{{URL: origin + paths[0], Count: 2}, {URL: origin + paths[1], Count: 5}, {URL: other + "/c/announce", Count: 1}}
+		slices.SortFunc(urls, func(a, b TrackerURLCount) int { return strings.Compare(a.URL, b.URL) })
+		full := encodingJSON(t, urls)
+		require.JSONEq(t, want, encodeFor(t, secrets.Audience{}, urls))
+		require.JSONEq(t, full, encodeFor(t, secrets.Full(), urls), "the editor keeps the order by address")
+		require.JSONEq(t, full, encodingJSON(t, urls), "the encoder changes its source")
+	}
+	require.JSONEq(t, "[]", encodeFor(t, secrets.Audience{}, []TrackerURLCount{}))
 }
 
 func TestTorrentListResponseHidesItsRowsOnce(t *testing.T) {

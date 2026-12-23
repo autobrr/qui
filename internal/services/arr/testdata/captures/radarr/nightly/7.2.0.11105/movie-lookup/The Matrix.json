@@ -80,6 +80,11 @@
         "coverType": "fanart",
         "url": "/MediaCover/1/fanart.jpg?h=b5e2693ff477100dabb9",
         "remoteUrl": "https://image.tmdb.org/t/p/original/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCover/1/clearlogo.png?h=1cc54199d8337072ad03",
+        "remoteUrl": "https://image.tmdb.org/t/p/w500/xslT5YyQOaqcVKAZxcoq2YbcbEf.svg"
       }
     ],
     "website": "http://www.warnerbros.com/matrix",
@@ -108,7 +113,6 @@
     "keywords": [
       "allegory",
       "artificial intelligence (a.i.)",
-      "bold",
       "chosen one",
       "christ allegory",
       "christ figure",
@@ -124,19 +128,20 @@
       "philosophy",
       "prophecy",
       "saving the world",
-      "simulated reality "
+      "simulated reality ",
+      "wonder"
     ],
     "tags": [],
     "added": "2000-01-01T00:00:00Z",
     "ratings": {
       "imdb": {
-        "votes": 2294151,
+        "votes": 2300263,
         "value": 8.7,
         "type": "user"
       },
       "tmdb": {
-        "votes": 29267,
-        "value": 8.263,
+        "votes": 29538,
+        "value": 8.267,
         "type": "user"
       },
       "metacritic": {
@@ -159,7 +164,7 @@
       "title": "The Matrix Collection",
       "tmdbId": 2344
     },
-    "popularity": 38.3428,
+    "popularity": 49.7522,
     "id": 1
   },
   {
@@ -170,11 +175,6 @@
       "name": "English"
     },
     "alternateTitles": [
-      {
-        "sourceType": "tmdb",
-        "movieMetadataId": 0,
-        "title": "The Matrix 2"
-      },
       {
         "sourceType": "tmdb",
         "movieMetadataId": 0,
@@ -219,6 +219,11 @@
         "sourceType": "tmdb",
         "movieMetadataId": 0,
         "title": "廿二世紀殺人網絡2：決戰未來"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Matrix 2"
       }
     ],
     "secondaryYearSourceId": 0,
@@ -239,6 +244,11 @@
         "coverType": "fanart",
         "url": "/MediaCoverProxy/a1af350b473f2558866e3b9df5b134c828a9a05e6d69b4d31db05b2d1dc86e5c/ihOJcrorpDQtHTzIOrobbOhpJsj.jpg",
         "remoteUrl": "https://image.tmdb.org/t/p/original/ihOJcrorpDQtHTzIOrobbOhpJsj.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCoverProxy/9aec591bf9a4032c743053092b6a66b499708eff984457a4a459125708f32f86/77AxkB2i2L9cI87LFGP0PncDN6j.png",
+        "remoteUrl": "https://image.tmdb.org/t/p/w500/77AxkB2i2L9cI87LFGP0PncDN6j.png"
       }
     ],
     "website": "https://www.warnerbros.com/movies/matrix-reloaded",
@@ -311,13 +321,13 @@
     "added": "0001-01-01T00:00:00Z",
     "ratings": {
       "imdb": {
-        "votes": 680631,
+        "votes": 681214,
         "value": 7.2,
         "type": "user"
       },
       "tmdb": {
-        "votes": 12642,
-        "value": 7.088,
+        "votes": 12683,
+        "value": 7.09,
         "type": "user"
       },
       "metacritic": {
@@ -340,7 +350,7 @@
       "title": "The Matrix Collection",
       "tmdbId": 2344
     },
-    "popularity": 17.1854
+    "popularity": 15.1612
   },
   {
     "title": "The Matrix Resurrections",
@@ -475,7 +485,7 @@
     "remotePoster": "https://image.tmdb.org/t/p/original/8c4a8kE7PizaGQQnditMmI1xbRp.jpg",
     "year": 2021,
     "youTubeTrailerId": "nNpvWBuTfrc",
-    "studio": "Warner Bros. Pictures",
+    "studio": "",
     "qualityProfileId": 0,
     "movieFileId": 0,
     "monitored": false,
@@ -557,11 +567,6 @@
       {
         "sourceType": "tmdb",
         "movieMetadataId": 0,
-        "title": "The Matrix 3"
-      },
-      {
-        "sourceType": "tmdb",
-        "movieMetadataId": 0,
         "title": "The Matrix Revolutions: The IMAX Experience"
       },
       {
@@ -633,6 +638,11 @@
         "coverType": "fanart",
         "url": "/MediaCoverProxy/143f2d4991f42b014bcd5c53089d1b9dab18483c7f193143a7e333cc6ed2ca66/533xAMhhVyjTy8hwMUFEt5TuDfR.jpg",
         "remoteUrl": "https://image.tmdb.org/t/p/original/533xAMhhVyjTy8hwMUFEt5TuDfR.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCoverProxy/1d33e9d2816b82b8d6184889a6be0212950c1bf5e4bbe2f99bfec37109548eb0/4rDr2YbPGhNDRd6qfL6fjhOIQJJ.png",
+        "remoteUrl": "https://image.tmdb.org/t/p/w500/4rDr2YbPGhNDRd6qfL6fjhOIQJJ.png"
       }
     ],
     "website": "",
@@ -708,13 +718,13 @@
     "added": "0001-01-01T00:00:00Z",
     "ratings": {
       "imdb": {
-        "votes": 583366,
+        "votes": 583837,
         "value": 6.8,
         "type": "user"
       },
       "tmdb": {
-        "votes": 11431,
-        "value": 6.765,
+        "votes": 11453,
+        "value": 6.8,
         "type": "user"
       },
       "metacritic": {
@@ -737,7 +747,7 @@
       "title": "The Matrix Collection",
       "tmdbId": 2344
     },
-    "popularity": 12.8607
+    "popularity": 10.947
   },
   {
     "title": "The Matrix Revisited",
@@ -805,7 +815,7 @@
     "remotePoster": "https://image.tmdb.org/t/p/original/fNG2JOskhQnttmAaj2knM5h59Io.jpg",
     "year": 2001,
     "youTubeTrailerId": "52GlGQkt3NM",
-    "studio": "Warner Bros. Pictures",
+    "studio": "",
     "qualityProfileId": 0,
     "movieFileId": 0,
     "monitored": false,
@@ -883,7 +893,7 @@
     "remotePoster": "https://image.tmdb.org/t/p/original/m2yIfRJYwpCgHON1Ig1pNKMWTxp.jpg",
     "year": 1999,
     "youTubeTrailerId": "",
-    "studio": "Eric Matthies Productions",
+    "studio": "",
     "qualityProfileId": 0,
     "movieFileId": 0,
     "monitored": false,
@@ -946,7 +956,7 @@
     "remotePoster": "https://image.tmdb.org/t/p/original/gRni1Q651AZPnLqZczmahiIxG0s.jpg",
     "year": 2004,
     "youTubeTrailerId": "",
-    "studio": "Warner Bros. Pictures",
+    "studio": "",
     "qualityProfileId": 0,
     "movieFileId": 0,
     "monitored": false,
@@ -1016,7 +1026,7 @@
     "remotePoster": "https://image.tmdb.org/t/p/original/53McB8R9RUBxfINRxWaPwUMtL5Q.jpg",
     "year": 2023,
     "youTubeTrailerId": "",
-    "studio": "Bellota Films",
+    "studio": "",
     "qualityProfileId": 0,
     "movieFileId": 0,
     "monitored": false,
@@ -1240,7 +1250,7 @@
         "type": "user"
       }
     },
-    "popularity": 0.471
+    "popularity": 0.1184
   },
   {
     "title": "The Matrix Reloaded Revisited",
@@ -1294,7 +1304,7 @@
     "added": "0001-01-01T00:00:00Z",
     "ratings": {
       "imdb": {
-        "votes": 486,
+        "votes": 487,
         "value": 7.7,
         "type": "user"
       },
@@ -1309,7 +1319,7 @@
         "type": "user"
       }
     },
-    "popularity": 0.7316
+    "popularity": 0.6686
   },
   {
     "title": "The Matrix Revolutions Revisited",
@@ -1440,7 +1450,7 @@
         "type": "user"
       }
     },
-    "popularity": 1.2383
+    "popularity": 0.8855
   },
   {
     "title": "A Glitch in the Matrix",
@@ -1479,7 +1489,7 @@
     "remotePoster": "https://image.tmdb.org/t/p/original/bn0BLVadmvzq6MmJ0n97MLxGpNQ.jpg",
     "year": 2021,
     "youTubeTrailerId": "au8eT79WUJ0",
-    "studio": "Campfire Studios",
+    "studio": "",
     "qualityProfileId": 0,
     "movieFileId": 0,
     "monitored": false,
@@ -1571,7 +1581,7 @@
         "type": "user"
       }
     },
-    "popularity": 0.1041
+    "popularity": 0.1985
   },
   {
     "title": "The Religion Matrix",
@@ -1598,7 +1608,7 @@
     "remotePoster": "https://image.tmdb.org/t/p/original/leFJDPvLoJKuzWY8iXFgHuyazgN.jpg",
     "year": 2021,
     "youTubeTrailerId": "",
-    "studio": "FilmHub",
+    "studio": "",
     "qualityProfileId": 0,
     "movieFileId": 0,
     "monitored": false,
@@ -1799,6 +1809,6 @@
         "type": "user"
       }
     },
-    "popularity": 0
+    "popularity": 0.1209
   }
 ]

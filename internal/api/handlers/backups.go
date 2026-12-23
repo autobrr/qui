@@ -115,7 +115,6 @@ func copyStreamToFile(src io.Reader, destPath string) error {
 		return fmt.Errorf("create directory: %w", err)
 	}
 
-	//nolint:gosec // G703: destPath is built from safeArchiveEntryPath output joined onto a temp dir, and O_EXCL refuses an existing file
 	f, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return fmt.Errorf("create file: %w", err)
@@ -561,73 +560,136 @@ func extractZipToDisk(archivePath string) (*ExtractedArchive, error) {
 		return nil, fmt.Errorf("open zip: %w", err)
 	}
 
-	tempDir, err := os.MkdirTemp("", "qui-extract-*")
+	extraction, err := newArchiveExtraction()
 	if err != nil {
-		return nil, fmt.Errorf("create temp dir: %w", err)
+		return nil, err
 	}
-
-	result := &ExtractedArchive{
-		TempDir:      tempDir,
-		TorrentPaths: make(map[string]string),
-	}
-
-	cleanup := func() { os.RemoveAll(tempDir) }
-
-	claimed := make(map[string]string)
 
 	for _, file := range reader.File {
 		if file.FileInfo().IsDir() {
 			continue
 		}
-
-		name := file.Name
-		baseName := archiveEntryBaseName(name)
-
-		if baseName == "manifest.json" {
-			if result.ManifestPath != "" {
-				cleanup()
-				return nil, errors.New("archive carries more than one manifest.json")
-			}
-			destPath := filepath.Join(tempDir, "manifest.json")
-			if err := extractZipFileToDisk(file, destPath); err != nil {
-				cleanup()
-				return nil, fmt.Errorf("extract manifest: %w", err)
-			}
-			result.ManifestPath = destPath
-		} else if strings.HasSuffix(baseName, ".torrent") {
-			safePath := safeArchiveEntryPath(name)
-			if safePath == "" {
-				log.Warn().Str("entry", name).Msg("Skipping archive entry that resolves outside the extraction directory")
-				continue
-			}
-			destPath := filepath.Join(tempDir, "torrents", safePath)
-			claim := strings.ToLower(destPath)
-			if previous, ok := claimed[claim]; ok {
-				cleanup()
-				return nil, fmt.Errorf("archive entries %q and %q extract to the same path", previous, name)
-			}
-			claimed[claim] = name
-			if err := os.MkdirAll(filepath.Dir(destPath), 0o755); err != nil {
-				cleanup()
-				return nil, fmt.Errorf("create dir: %w", err)
-			}
-			if err := extractZipFileToDisk(file, destPath); err != nil {
-				cleanup()
-				if errors.Is(err, fs.ErrExist) {
-					return nil, fmt.Errorf("archive entry %q extracts onto a path another entry already wrote", name)
-				}
-				return nil, fmt.Errorf("extract %s: %w", name, err)
-			}
-			result.TorrentPaths[name] = destPath
+		if err := extraction.extractZipEntry(file); err != nil {
+			extraction.cleanup()
+			return nil, err
 		}
 	}
 
-	if result.ManifestPath == "" {
-		cleanup()
-		return nil, errors.New("manifest.json not found in archive")
+	return extraction.finish()
+}
+
+type archiveExtraction struct {
+	result  *ExtractedArchive
+	claimed map[string]string
+}
+
+func newArchiveExtraction() (*archiveExtraction, error) {
+	tempDir, err := os.MkdirTemp("", "qui-extract-*")
+	if err != nil {
+		return nil, fmt.Errorf("create temp dir: %w", err)
 	}
 
-	return result, nil
+	return &archiveExtraction{
+		result: &ExtractedArchive{
+			TempDir:      tempDir,
+			TorrentPaths: make(map[string]string),
+		},
+		claimed: make(map[string]string),
+	}, nil
+}
+
+func (x *archiveExtraction) cleanup() {
+	os.RemoveAll(x.result.TempDir)
+}
+
+func (x *archiveExtraction) finish() (*ExtractedArchive, error) {
+	if x.result.ManifestPath == "" {
+		x.cleanup()
+		return nil, errors.New("manifest.json not found in archive")
+	}
+	return x.result, nil
+}
+
+func (x *archiveExtraction) extractManifest(write func(destPath string) error) error {
+	if x.result.ManifestPath != "" {
+		return errors.New("archive carries more than one manifest.json")
+	}
+	destPath := filepath.Join(x.result.TempDir, "manifest.json")
+	if err := write(destPath); err != nil {
+		return fmt.Errorf("extract manifest: %w", err)
+	}
+	x.result.ManifestPath = destPath
+	return nil
+}
+
+func (x *archiveExtraction) claimTorrentPath(name string) (string, error) {
+	safePath := safeArchiveEntryPath(name)
+	if safePath == "" {
+		log.Warn().Str("entry", name).Msg("Skipping archive entry that resolves outside the extraction directory")
+		return "", nil
+	}
+	destPath := filepath.Join(x.result.TempDir, "torrents", safePath)
+	claim := strings.ToLower(destPath)
+	if previous, ok := x.claimed[claim]; ok {
+		return "", fmt.Errorf("archive entries %q and %q extract to the same path", previous, name)
+	}
+	x.claimed[claim] = name
+	return destPath, nil
+}
+
+func (x *archiveExtraction) extractTorrent(name, destPath string, write func(destPath string) error) error {
+	if err := write(destPath); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("archive entry %q extracts onto a path another entry already wrote", name)
+		}
+		return fmt.Errorf("extract %s: %w", name, err)
+	}
+	x.result.TorrentPaths[name] = destPath
+	return nil
+}
+
+func (x *archiveExtraction) extractZipEntry(file *zip.File) error {
+	write := func(destPath string) error { return extractZipFileToDisk(file, destPath) }
+
+	baseName := archiveEntryBaseName(file.Name)
+	if baseName == "manifest.json" {
+		return x.extractManifest(write)
+	}
+	if !strings.HasSuffix(baseName, ".torrent") {
+		return nil
+	}
+
+	destPath, err := x.claimTorrentPath(file.Name)
+	if err != nil || destPath == "" {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(destPath), 0o755); err != nil {
+		return fmt.Errorf("create dir: %w", err)
+	}
+	return x.extractTorrent(file.Name, destPath, write)
+}
+
+func (x *archiveExtraction) extractTarEntry(name string, src io.Reader) error {
+	write := func(destPath string) error { return copyStreamToFile(src, destPath) }
+
+	baseName := archiveEntryBaseName(name)
+	if baseName == "manifest.json" {
+		return x.extractManifest(write)
+	}
+	if !strings.HasSuffix(baseName, ".torrent") {
+		_, _ = io.Copy(io.Discard, src)
+		return nil
+	}
+
+	destPath, err := x.claimTorrentPath(name)
+	if err != nil {
+		return err
+	}
+	if destPath == "" {
+		_, _ = io.Copy(io.Discard, src)
+		return nil
+	}
+	return x.extractTorrent(name, destPath, write)
 }
 
 func extractZipFileToDisk(zf *zip.File, destPath string) error {
@@ -641,7 +703,6 @@ func extractZipFileToDisk(zf *zip.File, destPath string) error {
 		return err
 	}
 
-	//nolint:gosec // G703: destPath is built from safeArchiveEntryPath output joined onto a temp dir, and O_EXCL refuses an existing file
 	destFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
@@ -721,19 +782,10 @@ func extractTarXzToDisk(archivePath string) (*ExtractedArchive, error) {
 }
 
 func extractTarReaderToDisk(r io.Reader) (*ExtractedArchive, error) {
-	tempDir, err := os.MkdirTemp("", "qui-extract-*")
+	extraction, err := newArchiveExtraction()
 	if err != nil {
-		return nil, fmt.Errorf("create temp dir: %w", err)
+		return nil, err
 	}
-
-	result := &ExtractedArchive{
-		TempDir:      tempDir,
-		TorrentPaths: make(map[string]string),
-	}
-
-	cleanup := func() { os.RemoveAll(tempDir) }
-
-	claimed := make(map[string]string)
 
 	tarReader := tar.NewReader(r)
 	for {
@@ -742,61 +794,20 @@ func extractTarReaderToDisk(r io.Reader) (*ExtractedArchive, error) {
 			break
 		}
 		if err != nil {
-			cleanup()
+			extraction.cleanup()
 			return nil, fmt.Errorf("read tar: %w", err)
 		}
 
 		if header.Typeflag != tar.TypeReg {
 			continue
 		}
-
-		name := header.Name
-		baseName := archiveEntryBaseName(name)
-
-		if baseName == "manifest.json" {
-			if result.ManifestPath != "" {
-				cleanup()
-				return nil, errors.New("archive carries more than one manifest.json")
-			}
-			destPath := filepath.Join(tempDir, "manifest.json")
-			if err := copyStreamToFile(tarReader, destPath); err != nil {
-				cleanup()
-				return nil, fmt.Errorf("extract manifest: %w", err)
-			}
-			result.ManifestPath = destPath
-		} else if strings.HasSuffix(baseName, ".torrent") {
-			safePath := safeArchiveEntryPath(name)
-			if safePath == "" {
-				log.Warn().Str("entry", name).Msg("Skipping archive entry that resolves outside the extraction directory")
-				_, _ = io.Copy(io.Discard, tarReader) //nolint:gosec // G110: the archive is one the authenticated user uploaded to restore their own backup
-				continue
-			}
-			destPath := filepath.Join(tempDir, "torrents", safePath)
-			claim := strings.ToLower(destPath)
-			if previous, ok := claimed[claim]; ok {
-				cleanup()
-				return nil, fmt.Errorf("archive entries %q and %q extract to the same path", previous, name)
-			}
-			claimed[claim] = name
-			if err := copyStreamToFile(tarReader, destPath); err != nil {
-				cleanup()
-				if errors.Is(err, fs.ErrExist) {
-					return nil, fmt.Errorf("archive entry %q extracts onto a path another entry already wrote", name)
-				}
-				return nil, fmt.Errorf("extract %s: %w", name, err)
-			}
-			result.TorrentPaths[name] = destPath
-		} else {
-			_, _ = io.Copy(io.Discard, tarReader) //nolint:gosec // G110: the archive is one the authenticated user uploaded to restore their own backup
+		if err := extraction.extractTarEntry(header.Name, tarReader); err != nil {
+			extraction.cleanup()
+			return nil, err
 		}
 	}
 
-	if result.ManifestPath == "" {
-		cleanup()
-		return nil, errors.New("manifest.json not found in archive")
-	}
-
-	return result, nil
+	return extraction.finish()
 }
 
 func (h *BackupsHandler) DownloadTorrentBlob(w http.ResponseWriter, r *http.Request) {

@@ -293,7 +293,7 @@ func TestCalculateCountsFromTorrentsWithTrackersClearsAllExcludedValidatedDomain
 	counts := sm.calculateCountsFromTorrentsWithTrackers(context.Background(), client, torrentRefs(torrents), nil, false, false)
 
 	require.NotContains(t, counts.Trackers, "stale.example")
-	require.Nil(t, client.getTrackerExclusionsCopy())
+	require.Nil(t, sm.trackerSources(client, nil).exclusions)
 
 	filtered := listRows(sm, client, torrents, FilterOptions{Trackers: []string{"stale.example"}}, nil, false, nil)
 	require.Empty(t, filtered)
@@ -330,7 +330,7 @@ func TestCalculateCountsFromTorrentsWithTrackersPreservesPartiallyLiveValidatedD
 	counts := sm.calculateCountsFromTorrentsWithTrackers(context.Background(), client, torrentRefs(torrents), nil, false, false)
 
 	require.Equal(t, 1, counts.Trackers["tracker.example"])
-	exclusions := client.getTrackerExclusionsCopy()
+	exclusions := sm.trackerSources(client, nil).exclusions
 	require.Contains(t, exclusions, "tracker.example")
 	require.Contains(t, exclusions["tracker.example"], "hash-a")
 }
@@ -364,7 +364,7 @@ func TestCalculateCountsFromTorrentsWithTrackersPreservesValidatedCountsWithoutE
 	counts := sm.calculateCountsFromTorrentsWithTrackers(context.Background(), client, torrentRefs(torrents), nil, false, false)
 
 	require.Equal(t, 2, counts.Trackers["tracker.example"])
-	require.Nil(t, client.getTrackerExclusionsCopy())
+	require.Nil(t, sm.trackerSources(client, nil).exclusions)
 }
 
 func TestCalculateCountsFromTorrentsWithTrackersClearsAllExcludedFallbackDomain(t *testing.T) {
@@ -389,7 +389,7 @@ func TestCalculateCountsFromTorrentsWithTrackersClearsAllExcludedFallbackDomain(
 	counts := sm.calculateCountsFromTorrentsWithTrackers(context.Background(), client, torrentRefs(torrents), mainData, false, false)
 
 	require.NotContains(t, counts.Trackers, "stale.example")
-	require.Nil(t, client.getTrackerExclusionsCopy())
+	require.Nil(t, sm.trackerSources(client, nil).exclusions)
 
 	filtered := listRows(sm, client, torrents, FilterOptions{Trackers: []string{"stale.example"}}, mainData, false, nil)
 	require.Empty(t, filtered)
@@ -3965,4 +3965,111 @@ func TestSetRSSRuleMirrorsTorrentParamsOntoLegacyFields(t *testing.T) {
 			require.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestGetTrackerURLs(t *testing.T) {
+	t.Parallel()
+
+	const (
+		hashOne   = "1111111111111111111111111111111111111111"
+		hashTwo   = "2222222222222222222222222222222222222222"
+		hashThree = "3333333333333333333333333333333333333333"
+		hashFour  = "4444444444444444444444444444444444444444"
+	)
+
+	var syncCount atomic.Int32
+	var syncFails atomic.Bool
+	var trackersPayload atomic.Value
+	trackersPayload.Store(map[string][]string{
+		"https://tracker.example.invalid/announce?passkey=b": {hashOne, hashTwo},
+		"http://tracker.example.invalid/announce?passkey=a":  {hashThree},
+		"https://tracker.example.invalid/announce?passkey=c": {},
+		"https://other.example.invalid/announce":             {hashFour},
+	})
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v2/sync/maindata" {
+			http.NotFound(w, r)
+			return
+		}
+		if syncFails.Load() {
+			_, _ = w.Write([]byte("no JSON"))
+			return
+		}
+		n := syncCount.Add(1)
+		resp := qbt.MainData{
+			Rid:        int64(n),
+			FullUpdate: true,
+			Trackers:   trackersPayload.Load().(map[string][]string),
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err := jsonv2.MarshalWrite(w, resp); err != nil {
+			t.Errorf("marshal maindata response: %v", err)
+		}
+	}))
+	defer srv.Close()
+
+	apiClient := qbt.NewClient(qbt.Config{Host: srv.URL, APIKey: "test-key"})
+	owner := syncowner.New(apiClient, qbt.DefaultSyncOptions())
+	require.NoError(t, owner.Sync(t.Context()))
+
+	client := &Client{instanceID: 1, api: apiClient, syncManager: owner, isHealthy: true}
+	sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
+
+	got, err := sm.GetTrackerURLs(t.Context(), 1, "TRACKER.EXAMPLE.INVALID")
+	require.NoError(t, err)
+	require.Equal(t, []TrackerURLCount{
+		{URL: "http://tracker.example.invalid/announce?passkey=a", Count: 1},
+		{URL: "https://tracker.example.invalid/announce?passkey=b", Count: 2},
+	}, got)
+	require.Equal(t, int32(1), syncCount.Load(), "read without a recent write must use cached trackers")
+
+	trackersPayload.Store(map[string][]string{
+		"https://tracker.example.invalid/announce?passkey=a": {hashThree},
+		"https://tracker.example.invalid/announce?passkey=b": {hashOne, hashTwo},
+	})
+	sm.NoteWrite(1)
+
+	syncFails.Store(true)
+	stale, err := sm.GetTrackerURLs(t.Context(), 1, "tracker.example.invalid")
+	require.Error(t, err)
+	require.Empty(t, stale, "a failed sync after a write must not answer with the URLs from before it")
+	syncFails.Store(false)
+
+	gotAfterWrite, err := sm.GetTrackerURLs(t.Context(), 1, "tracker.example.invalid")
+	require.NoError(t, err)
+	require.Equal(t, []TrackerURLCount{
+		{URL: "https://tracker.example.invalid/announce?passkey=a", Count: 1},
+		{URL: "https://tracker.example.invalid/announce?passkey=b", Count: 2},
+	}, gotAfterWrite)
+	require.Equal(t, int32(2), syncCount.Load(), "read after a write must sync before reading trackers")
+}
+
+func TestGetTrackerURLsWaitsForTheFirstSyncThatSucceeds(t *testing.T) {
+	t.Parallel()
+
+	var syncFails atomic.Bool
+	syncFails.Store(true)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if syncFails.Load() {
+			_, _ = w.Write([]byte("no JSON"))
+			return
+		}
+		_, _ = w.Write([]byte(`{"rid":1,"full_update":true}`))
+	}))
+	defer srv.Close()
+
+	apiClient := qbt.NewClient(qbt.Config{Host: srv.URL, APIKey: "test-key"})
+	owner := syncowner.New(apiClient, qbt.DefaultSyncOptions())
+	require.Error(t, owner.Sync(t.Context()))
+	client := &Client{instanceID: 1, api: apiClient, syncManager: owner, isHealthy: true}
+	sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
+
+	_, err := sm.GetTrackerURLs(t.Context(), 1, "tracker.example.invalid")
+	require.Error(t, err, "no sync has read the trackers yet, so an empty list is not an answer")
+
+	syncFails.Store(false)
+	urls, err := sm.GetTrackerURLs(t.Context(), 1, "tracker.example.invalid")
+	require.NoError(t, err)
+	require.Equal(t, []TrackerURLCount{}, urls)
 }

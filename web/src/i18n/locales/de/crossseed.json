@@ -849,6 +849,7 @@
       "skippedRecheckFixTag": "Braucht eine Neuprüfung: Fix-Tag weicht ab",
       "unsafePieces": "Zusätzliche Dateien teilen Pieces",
       "contentMismatch": "Inhalt weicht ab",
+      "pathConflict": "Dateipfade kollidieren",
       "seasonPackCooldown": "Wartet auf Staffelpaket-Abklingzeit",
       "wouldAdd": "Würde hinzufügen",
       "noInstance": "Keine Instanz kann ihn aufnehmen",

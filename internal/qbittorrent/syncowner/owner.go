@@ -24,13 +24,14 @@ type Owner struct {
 	background    context.Context
 	leftOutAt     atomic.Uint64
 
-	mu         sync.Mutex
-	running    *syncRun
-	next       *syncRun
-	nextCtx    context.Context
-	due        *dueRun
-	lastStart  time.Time
-	addShownAt time.Time
+	mu                  sync.Mutex
+	running             *syncRun
+	next                *syncRun
+	nextCtx             context.Context
+	due                 *dueRun
+	lastStart           time.Time
+	lastSuccessfulStart time.Time
+	addShownAt          time.Time
 }
 
 func New(client *qbt.Client, options qbt.SyncOptions) *Owner {
@@ -69,8 +70,20 @@ func (o *Owner) LastSyncTime() time.Time {
 	return o.sync.LastSyncTime()
 }
 
+func (o *Owner) LastSyncStart() time.Time {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.lastStart
+}
+
 func (o *Owner) LastSuccessfulSyncTime() time.Time {
 	return o.sync.LastSuccessfulSyncTime()
+}
+
+func (o *Owner) LastSuccessfulSyncStart() time.Time {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.lastSuccessfulStart
 }
 
 func (o *Owner) GetServerStateUnchecked() qbt.ServerState {

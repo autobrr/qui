@@ -112,6 +112,28 @@ func TestChangePasswordCommandUpdatesStoredHash(t *testing.T) {
 	assert.Contains(t, userAfter.PasswordHash, "$argon2id$")
 }
 
+func TestChangePasswordCommandKeepsShortPasswordFlag(t *testing.T) {
+	configDir := t.TempDir()
+	prepareConfigDir(t, configDir)
+	mustRunUserCommand(t, RunCreateUserCommand(),
+		"--config-dir", configDir,
+		"--username", "testuser",
+		"--password", "initialpass123",
+	)
+
+	cmd := RunChangePasswordCommand()
+	_, err := runUserCommand(cmd,
+		"--config-dir", configDir,
+		"--username", "testuser",
+		"--new-password", "seven77",
+	)
+	require.EqualError(t, err, "password must be at least 8 characters long")
+
+	password, err := cmd.Flags().GetString("new-password")
+	require.NoError(t, err)
+	assert.Equal(t, "seven77", password)
+}
+
 func prepareConfigDir(t *testing.T, dir string) {
 	t.Helper()
 	require.NoError(t, os.MkdirAll(dir, 0o755))

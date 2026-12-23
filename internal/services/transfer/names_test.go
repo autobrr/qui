@@ -94,11 +94,11 @@ func TestTransferFailsWhenTheCheckAfterTheRenameFails(t *testing.T) {
 	data := numbered("E01", 40)
 	hash := r.seedOneFile(data, "", episode)
 	require.NoError(t, r.sync.RenameTorrentFile(t.Context(), r.source.ID, hash, episode, "Pilot.mkv", qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
-	r.dst.OnWrite = func(endpoint string) {
+	r.dst.SetOnWrite(func(endpoint string) {
 		if endpoint == "torrents/recheck" {
 			require.NoError(t, os.WriteFile(filepath.Join(r.dstDir, "Pilot.mkv"), numbered("XXX", 40), 0o600))
 		}
-	}
+	})
 
 	record := r.run(transfer.Request{SourceInstanceID: r.source.ID, Hash: hash, TargetInstanceID: r.target.ID})
 
@@ -171,14 +171,15 @@ func TestRetryChecksATorrentThatAnEarlierRunRenamed(t *testing.T) {
 	r.connect()
 	data := numbered("E01", 40)
 	hash := r.seedMovedFolder(data)
-	r.dst.OnWrite = func(endpoint string) {
+	r.dst.SetOnWrite(func(endpoint string) {
 		if endpoint == "torrents/recheck" {
 			r.dst.Reject = http.StatusInternalServerError
 		}
-	}
+	})
 	failed := r.run(transfer.Request{SourceInstanceID: r.source.ID, Hash: hash, TargetInstanceID: r.target.ID})
 	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
-	r.dst.OnWrite, r.dst.Reject = nil, 0
+	r.dst.SetOnWrite(nil)
+	r.dst.Reject = 0
 
 	_, err := r.svc.Retry(t.Context(), failed.ID)
 	require.NoError(t, err)

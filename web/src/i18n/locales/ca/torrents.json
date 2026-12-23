@@ -319,6 +319,10 @@
   },
   "trackerContextMenu": {
     "editTrackerUrl": "Edita l'URL del tracker…",
+    "remove": "Elimina el tracker…",
+    "title": "Vols eliminar el tracker d’aquest torrent?",
+    "description": "Els altres torrents que fan servir aquest URL no canviaran.",
+    "confirm": "Elimina el tracker",
     "editUnsupported": "Cal qBittorrent amb Web API 2.2 o posterior"
   },
   "peersTable": {
@@ -1177,6 +1181,7 @@
       "peersFailed": "No s'han pogut afegir els parells: {{error}}",
       "peerBanned": "S'ha expulsat el parell correctament",
       "peerBanFailed": "No s'ha pogut expulsar el parell: {{error}}",
+      "trackerRemovalFailed": "No s’ha pogut eliminar el tracker",
       "trackerUpdateFailed": "No s'ha pogut actualitzar el tracker",
       "deletedTorrents_one": "S'ha eliminat {{count}} torrent",
       "deletedTorrents_other": "S'han eliminat {{count}} torrents",
@@ -1455,7 +1460,6 @@
       "multipleUrlsHelp": "S'han trobat diversos URL de tracker. Selecciona el que vulguis actualitzar.",
       "currentUrlPlaceholder": "p. ex., http://{{tracker}}:6969/announce",
       "currentUrlNoDetectedHelp": "Introdueix l'URL complet del tracker, inclòs el camí d'anunci",
-      "currentUrlDetectedHelp": "S'ha emplenat a partir de l'URL detectat. Edita'l si cal (p. ex., un esquema diferent).",
       "newUrl": "URL complet nou del tracker",
       "newUrlPlaceholder": "p. ex., http://{{tracker}}:6969/announce?passkey=new_key",
       "newUrlHelp": "Introdueix l'URL complet nou (normalment amb la passkey actualitzada)",
@@ -1468,7 +1472,6 @@
       "confirm": "Actualitza el tracker",
       "confirmCount_one": "Actualitza {{count}} torrent",
       "confirmCount_other": "Actualitza {{count}} torrents",
-      "scanningProgress": "S'estan comprovant els torrents: {{done}} de {{total}}…",
       "convertingProgress": "S'està convertint {{done}} de {{total}}…"
     },
     "shareLimit": {
@@ -1639,6 +1642,7 @@
       "skippedRecheck": "Omès: cal tornar-ho a comprovar",
       "skippedRecheckFixTag": "Omès: l'etiqueta de correcció no coincideix, cal tornar-ho a comprovar",
       "skippedUnsafePieces": "Omès: peces insegures",
+      "skippedPathConflict": "Omès: conflicte de camins",
       "requiresHardlinkReflink": "Omès: cal el mode hardlink/reflink",
       "error": "Error",
       "queued": "A la cua",
