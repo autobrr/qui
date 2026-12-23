@@ -81,19 +81,6 @@ func TestLinkPeers_AScanSaysThatAPendingTorrentHoldsALinkBaseDirectory(t *testin
 	require.Contains(t, a.run(t).ErrorMessage, "holds link base directory "+base(a.root))
 }
 
-func TestLinkBaseDirs_AFailedWriteOfTheDirectoriesFailsARunWithLinkFolders(t *testing.T) {
-	for _, files := range []bool{false, true} {
-		f := newLinkFixture(t, linkOptions{abandonedDirs: true, failSQL: `CREATE TRIGGER reject BEFORE UPDATE OF link_base_dirs ON orphan_scan_runs
-			BEGIN SELECT RAISE(ABORT, 'write failed'); END`}, func(f *linkFixture) {
-			require.NoError(t, os.MkdirAll(filepath.Join(f.links, "Gone"), 0o750))
-			if files {
-				writeFile(t, filepath.Join(f.links, "x.mkv"))
-			}
-		})
-		require.Equal(t, models.OrphanScanRunStatusFailed, f.run(t).Status)
-	}
-}
-
 func TestLinkBaseDirs_AFailedFolderCheckIsPartialOnlyWithAScanPathFolder(t *testing.T) {
 	for _, parent := range []string{"downloads", "links"} {
 		a := newAliasFixture(t, linkOptions{abandonedDirs: true}, func(a *aliasFixture) {

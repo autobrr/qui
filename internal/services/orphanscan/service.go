@@ -948,20 +948,22 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		progress.rootDone(len(allOrphans))
 	}
 
+	listed := len(keys.refs)
 	baseWalk, err := walkLinkBaseDirs(ctx, baseRoots, walkRoots, protected.withLinkPeers(result), gracePeriod, backend, instance, scope.AbandonedDirs, keys, progress, len(allOrphans))
 	if err != nil {
 		s.markCanceled(ctx, instanceID, runID)
 		return
 	}
+	if err := s.store.UpdateRunLinkBaseDirs(ctx, runID, baseWalk.present); err != nil {
+		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to save the link base directories, listing nothing from them")
+		if len(baseWalk.orphans)+len(baseWalk.dirs) > 0 {
+			linkWarnings = append(linkWarnings, fmt.Sprintf("Could not save the link base directories of this scan, so it lists nothing from them: %v", err))
+		}
+		keys.unlist(listed)
+		baseWalk.orphans, baseWalk.dirs = nil, nil
+	}
 	allOrphans = append(allOrphans, baseWalk.orphans...)
 	orphanOnlyDirs = append(orphanOnlyDirs, baseWalk.dirs...)
-	if err := s.store.UpdateRunLinkBaseDirs(ctx, runID, baseWalk.present); err != nil {
-		if len(baseWalk.orphans)+len(baseWalk.dirs) > 0 {
-			s.failRun(ctx, runID, instanceID, fmt.Sprintf("failed to save the link base directories: %v", err))
-			return
-		}
-		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to save the link base directories, none has a row")
-	}
 
 	for _, root := range inUseRoots {
 		if err := recordInUse(ctx, root, protected, backend, instance, keys); err != nil {

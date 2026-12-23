@@ -242,7 +242,7 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 ) (linkBaseDirWalk, error) {
 	var walk linkBaseDirWalk
 	for _, root := range baseRoots {
-		incomplete := keys.incomplete
+		incomplete, listed := keys.incomplete, len(keys.refs)
 		keys.gaps = 0
 		orphans, dirs, err := walkForScope(ctx, root, protected.skippingRootsBelow(root, walkRoots), gracePeriod, backend, instance, collectDirs, keys)
 		switch {
@@ -255,9 +255,11 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 		case err != nil:
 			log.Warn().Err(err).Str("root", root).Msg("orphanscan: cannot read link base directory")
 			keys.incomplete = incomplete
+			keys.unlist(listed)
 			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read link base directory %s, so this scan lists nothing from it: %v", root, err))
 		case keys.gaps > 0:
 			keys.incomplete = incomplete
+			keys.unlist(listed)
 			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read every file in link base directory %s, so this scan lists nothing from it. The first path is %s.", root, keys.firstGap))
 		default:
 			for i := range orphans {

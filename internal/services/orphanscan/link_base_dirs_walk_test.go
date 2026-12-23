@@ -42,19 +42,6 @@ func TestLinkBaseDirs_KeepTheFilesOfATorrentWithoutMetadata(t *testing.T) {
 	})
 }
 
-func TestLinkBaseDirs_FailsTheRunWhenItCannotSaveTheLinkBaseDirectories(t *testing.T) {
-	opts := linkOptions{failSQL: `
-		CREATE TRIGGER reject_link_base_dirs BEFORE UPDATE OF link_base_dirs ON orphan_scan_runs
-		BEGIN SELECT RAISE(ABORT, 'link base dirs write failed'); END`}
-	f := newLinkFixture(t, opts, func(f *linkFixture) {
-		writeFile(t, filepath.Join(f.links, "a.mkv"))
-	})
-
-	run := f.run(t)
-	require.Equal(t, models.OrphanScanRunStatusFailed, run.Status)
-	require.Contains(t, run.ErrorMessage, "link base dirs write failed")
-}
-
 func TestLinkBaseDirs_DeletionKeepsADiscFolderThatNowHoldsALinkBaseDirectory(t *testing.T) {
 	var movie string
 	f := newLinkFixture(t, linkOptions{}, func(f *linkFixture) {

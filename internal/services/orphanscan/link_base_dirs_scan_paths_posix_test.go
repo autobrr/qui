@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -158,27 +159,67 @@ func TestLinkBaseDirs_TwoLinksOfOneFileInDifferentFoldersKeepTheirRows(t *testin
 	}, a.rows(t))
 }
 
-func TestLinkBaseDirs_AFailedWriteAboutLinkRowsFailsOnlyARunThatHasThem(t *testing.T) {
-	for name, sql := range map[string]string{
-		"the directories": `CREATE TRIGGER reject BEFORE UPDATE OF link_base_dirs ON orphan_scan_runs
-			BEGIN SELECT RAISE(ABORT, 'write failed'); END`,
-		"the kept rows": `CREATE TRIGGER reject BEFORE UPDATE OF files_kept ON orphan_scan_runs
-			BEGIN SELECT RAISE(ABORT, 'write failed'); END`,
-	} {
-		for _, withRows := range []bool{true, false} {
-			f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 100, failSQL: sql}, func(f *linkFixture) {
-				writeFile(t, filepath.Join(f.downloads, "old.mkv"))
-				if withRows {
-					writeFile(t, filepath.Join(f.links, "x.mkv"))
-				}
-			})
+func TestLinkBaseDirs_AFailedWriteOfTheKeptRowsFailsOnlyARunThatHasThem(t *testing.T) {
+	for _, withRows := range []bool{true, false} {
+		opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, failSQL: `CREATE TRIGGER reject BEFORE UPDATE OF files_kept ON orphan_scan_runs
+			BEGIN SELECT RAISE(ABORT, 'write failed'); END`}
+		f := newLinkFixture(t, opts, func(f *linkFixture) {
+			writeFile(t, filepath.Join(f.downloads, "old.mkv"))
 			if withRows {
-				require.Equal(t, models.OrphanScanRunStatusFailed, f.run(t).Status, name)
-				continue
+				writeFile(t, filepath.Join(f.links, "x.mkv"))
 			}
-			require.Equal(t, models.OrphanScanRunStatusCompleted, f.run(t).Status, name)
-			require.NoFileExists(t, filepath.Join(f.downloads, "old.mkv"), name)
+		})
+		if withRows {
+			require.Equal(t, models.OrphanScanRunStatusFailed, f.run(t).Status)
+			continue
 		}
+		require.Equal(t, models.OrphanScanRunStatusCompleted, f.run(t).Status)
+		require.NoFileExists(t, filepath.Join(f.downloads, "old.mkv"))
+	}
+}
+
+func TestLinkBaseDirs_AFailedWriteOfTheDirectoriesLeavesOutOnlyTheirRows(t *testing.T) {
+	for _, linked := range []string{"x.mkv", "Gone/", ""} {
+		opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, abandonedDirs: true, failSQL: `CREATE TRIGGER reject BEFORE UPDATE OF link_base_dirs ON orphan_scan_runs
+			BEGIN SELECT RAISE(ABORT, 'write failed'); END`}
+		f := newLinkFixture(t, opts, func(f *linkFixture) {
+			writeFile(t, filepath.Join(f.downloads, "old.mkv"))
+			switch linked {
+			case "x.mkv":
+				writeFile(t, filepath.Join(f.links, linked))
+			case "Gone/":
+				require.NoError(t, os.MkdirAll(filepath.Join(f.links, linked), 0o750))
+			}
+		})
+		run := f.run(t)
+		require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, linked)
+		require.False(t, run.Partial, linked)
+		require.Equal(t, linked != "", strings.Contains(run.ErrorMessage, "lists nothing from them: "), linked)
+		require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted}}, f.rows(t), linked)
+	}
+}
+
+func TestLinkBaseDirs_AWalkWithoutAResultLeavesTheScanPathRowsAlone(t *testing.T) {
+	for name, tc := range map[string]struct {
+		opts linkOptions
+		deny bool
+	}{
+		"an unreadable folder in it": {deny: true},
+		"a failed write": {opts: linkOptions{failSQL: `CREATE TRIGGER reject BEFORE UPDATE OF link_base_dirs ON orphan_scan_runs
+			BEGIN SELECT RAISE(ABORT, 'write failed'); END`}},
+	} {
+		tc.opts.baseDirs = func(root string) string { return filepath.Join(root, "downloads", "Movie", "BDMV", "in", "base") }
+		f := newLinkFixture(t, tc.opts, func(f *linkFixture) {
+			disc := filepath.Join(f.downloads, "Movie", "BDMV")
+			writeFile(t, filepath.Join(disc, "STREAM", "base", "00001.m2ts"))
+			require.NoError(t, os.Symlink(filepath.Join(disc, "STREAM"), filepath.Join(disc, "in")))
+			if tc.deny {
+				private := filepath.Join(disc, "STREAM", "base", "private")
+				require.NoError(t, os.Mkdir(private, 0o750))
+				deny(t, private)
+			}
+		})
+		require.Equal(t, []linkRow{{path: "downloads/Movie", status: models.OrphanScanFileStatusPending}}, f.rows(t), name)
 	}
 }
 

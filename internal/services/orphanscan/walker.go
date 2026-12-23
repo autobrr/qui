@@ -206,6 +206,12 @@ func (k *fileKeys) chain(chains map[fsops.FileKey]int, key fsops.FileKey, path s
 	return len(k.refs) - 1
 }
 
+func (k *fileKeys) unlist(from int) {
+	for i := from; i < len(k.refs); i++ {
+		k.refs[i].size = -1
+	}
+}
+
 func (k *fileKeys) addGap(path string) {
 	if k.gaps == 0 {
 		k.firstGap = path

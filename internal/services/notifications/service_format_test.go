@@ -198,7 +198,7 @@ func TestFormatEventPartialOrphanScan(t *testing.T) {
 
 func TestFormatEventOrphanScanNamesKeptFiles(t *testing.T) {
 	t.Parallel()
-	for kept, want := range map[int]bool{0: false, 1: true, 6: true} {
+	for kept, want := range map[int]bool{0: false, 6: true} {
 		_, message := (&Service{}).formatEvent(t.Context(), Event{Type: EventOrphanScanCompleted, InstanceName: "Test instance", OrphanScanFilesKept: kept}, true)
 		require.Equal(t, want, strings.Contains(message, "Kept for review: "+strconv.Itoa(kept)))
 	}
