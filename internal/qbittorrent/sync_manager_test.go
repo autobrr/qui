@@ -4044,3 +4044,63 @@ func TestGetTrackerURLs(t *testing.T) {
 	}, gotAfterWrite)
 	require.Equal(t, int32(2), syncCount.Load(), "read after a write must sync before reading trackers")
 }
+
+func TestGetTrackerURLsWaitsForTheFirstSyncThatSucceeds(t *testing.T) {
+	t.Parallel()
+
+	var syncFails atomic.Bool
+	syncFails.Store(true)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if syncFails.Load() {
+			_, _ = w.Write([]byte("no JSON"))
+			return
+		}
+		_, _ = w.Write([]byte(`{"rid":1,"full_update":true}`))
+	}))
+	defer srv.Close()
+
+	apiClient := qbt.NewClient(qbt.Config{Host: srv.URL, APIKey: "test-key"})
+	owner := syncowner.New(apiClient, qbt.DefaultSyncOptions())
+	require.Error(t, owner.Sync(t.Context()))
+	client := &Client{instanceID: 1, api: apiClient, syncManager: owner, isHealthy: true}
+	sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
+
+	_, err := sm.GetTrackerURLs(t.Context(), 1, "tracker.example.invalid")
+	require.Error(t, err, "no sync has read the trackers yet, so an empty list is not an answer")
+
+	syncFails.Store(false)
+	urls, err := sm.GetTrackerURLs(t.Context(), 1, "tracker.example.invalid")
+	require.NoError(t, err)
+	require.Equal(t, []TrackerURLCount{}, urls)
+}
+
+func TestGetTrackerURLsCountsTheTorrentsThatAnEditSelects(t *testing.T) {
+	t.Parallel()
+
+	const (
+		domain   = "tracker.example.invalid"
+		leftURL  = "https://tracker.example.invalid/x/announce"
+		movedURL = "https://moved.example.invalid/announce"
+		bothURL  = "https://tracker.example.invalid/y/announce"
+		aloneURL = "https://tracker.example.invalid/z/announce"
+	)
+	moved, stays := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	client := newRuleTestClient(t, 1, map[string]any{
+		"trackers": map[string]any{movedURL: []string{moved}, bothURL: []string{moved, stays}, aloneURL: []string{moved}},
+		"torrents": map[string]any{
+			moved: map[string]any{"name": "A", "state": "stalledUP", "tracker": movedURL, "trackers_count": 3},
+			stays: map[string]any{"name": "B", "state": "stalledUP", "tracker": bothURL, "trackers_count": 1},
+		},
+	})
+	sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
+	sm.recordTrackerTransition(client, leftURL, movedURL, []string{moved})
+
+	selected, err := sm.ListTorrents(t.Context(), TorrentListView{InstanceID: 1, Filters: FilterOptions{Trackers: []string{domain}}})
+	require.NoError(t, err)
+	require.Len(t, selected.Torrents, 1)
+	require.Equal(t, stays, selected.Torrents[0].Hash)
+
+	urls, err := sm.GetTrackerURLs(t.Context(), 1, domain)
+	require.NoError(t, err)
+	require.Equal(t, []TrackerURLCount{{URL: bothURL, Count: len(selected.Torrents)}}, urls)
+}

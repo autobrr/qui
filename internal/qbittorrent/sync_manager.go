@@ -4393,7 +4393,7 @@ func (sm *SyncManager) GetActiveTrackers(ctx context.Context, instanceID int) (A
 }
 
 func (sm *SyncManager) GetTrackerURLs(ctx context.Context, instanceID int, domain string) ([]TrackerURLCount, error) {
-	_, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
+	client, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return nil, err
 	}
@@ -4403,7 +4403,12 @@ func (sm *SyncManager) GetTrackerURLs(ctx context.Context, instanceID int, domai
 		return []TrackerURLCount{}, nil
 	}
 
-	if lastWrite := sm.lastWriteAt(instanceID); !lastWrite.IsZero() && syncManager.LastSuccessfulSyncStart().Before(lastWrite) {
+	if syncManager.LastSuccessfulSyncStart().IsZero() {
+		if err := syncManager.Sync(ctx); err != nil {
+			return nil, fmt.Errorf("first sync: %w", err)
+		}
+	}
+	if syncManager.LastSuccessfulSyncStart().Before(sm.lastWriteAt(instanceID)) {
 		if err := syncManager.SyncNext(ctx); err != nil {
 			return nil, fmt.Errorf("sync after the last write: %w", err)
 		}
@@ -4414,11 +4419,9 @@ func (sm *SyncManager) GetTrackerURLs(ctx context.Context, instanceID int, domai
 		return []TrackerURLCount{}, nil
 	}
 
+	sources := sm.trackerSources(client, nil)
 	counts := make(map[string]int)
 	for trackerURL, hashes := range trackers {
-		if len(hashes) == 0 {
-			continue
-		}
 		if strings.ToLower(sm.ExtractDomainFromURL(trackerURL)) != normalizedDomain {
 			continue
 		}
@@ -4426,7 +4429,11 @@ func (sm *SyncManager) GetTrackerURLs(ctx context.Context, instanceID int, domai
 		if trimmed == "" {
 			continue
 		}
-		counts[trimmed] += len(hashes)
+		for _, hash := range hashes {
+			if !sources.excluded(normalizedDomain, hash) {
+				counts[trimmed]++
+			}
+		}
 	}
 
 	result := make([]TrackerURLCount, 0, len(counts))

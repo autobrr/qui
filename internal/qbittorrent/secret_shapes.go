@@ -4,7 +4,9 @@
 package qbittorrent
 
 import (
+	"cmp"
 	"slices"
+	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 
@@ -63,9 +65,15 @@ var (
 		return hidden
 	})
 
-	trackerURLCountShape = secrets.NewShape(secrets.TrackerPasskey, func(entry TrackerURLCount) TrackerURLCount {
-		entry.URL = secrets.Origin(entry.URL)
-		return entry
+	trackerURLCountsShape = secrets.NewShape(secrets.TrackerPasskey, func(entries []TrackerURLCount) []TrackerURLCount {
+		hidden := slices.Clone(entries)
+		for i := range hidden {
+			hidden[i].URL = secrets.Origin(hidden[i].URL)
+		}
+		slices.SortFunc(hidden, func(a, b TrackerURLCount) int {
+			return cmp.Or(strings.Compare(a.URL, b.URL), cmp.Compare(a.Count, b.Count))
+		})
+		return hidden
 	})
 
 	torrentMagnetResponseShape = secrets.NewShape(secrets.TrackerPasskey, func(r TorrentMagnetResponse) TorrentMagnetResponse {
@@ -92,7 +100,7 @@ var (
 )
 
 func SecretShapes() []secrets.AnyShape {
-	return []secrets.AnyShape{trackersShape, webSeedShape, creationTaskShape, activeTrackersShape, trackerURLCountShape, torrentShape, torrentViewShape, crossInstanceTorrentViewShape, torrentResponseShape, torrentMagnetResponseShape, rssItemsShape, rssRuleShape, rssMatchingArticlesShape}
+	return []secrets.AnyShape{trackersShape, webSeedShape, creationTaskShape, activeTrackersShape, trackerURLCountsShape, torrentShape, torrentViewShape, crossInstanceTorrentViewShape, torrentResponseShape, torrentMagnetResponseShape, rssItemsShape, rssRuleShape, rssMatchingArticlesShape}
 }
 
 func (r *TorrentResponse) hideRowsFor(a secrets.Audience) {
