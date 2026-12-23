@@ -135,18 +135,27 @@ When filters or a search hide every torrent, the empty list shows one button tha
 Use this when a tracker resets your passkey or changes its announce address.
 
 1. In the **Trackers** section of the filter sidebar, open the context menu on the tracker.
-2. Click **Edit tracker URL**. If the entry groups more than one domain, select the domain.
-3. Check **Current Full Tracker URL**. qui fills it in from your torrents. If your torrents use more than one URL for this tracker, select the one to replace. If the field is empty, enter the complete current URL yourself.
+2. Click **Edit tracker URL…**. If the entry groups more than one domain, select the domain.
+3. Check **Current Full Tracker URL**. If qui finds one URL, the field is read-only. If it finds several, select the one to replace. If it finds none, enter the complete current URL.
 4. Enter the complete new URL, with the new passkey, in **New Full Tracker URL**.
-5. Click **Update Tracker**.
+5. Click the update button. Its label includes the torrent count, for example **Update 12 torrents**. If the count is unavailable, it reads **Update Tracker**.
 
-qui replaces the URL on every torrent of the instance that has exactly the current URL. To change the URL of one torrent only, open the **Trackers** tab in its details panel and open the context menu on the tracker. If the tracker has `http://` URLs, the dialog also shows **Convert all HTTP to HTTPS**, which changes them to `https://`.
+qui replaces only exact matches for the current URL. To change the URL of one torrent only, open the **Trackers** tab in its details panel and open the context menu on the tracker.
 
 The menu entry is gray when the instance is read-only or qBittorrent is older than 4.1.5.
 
 :::warning
 If an automation removes unregistered torrents, disable it before you change the URL. Until the tracker accepts the new passkey, qBittorrent can report every torrent of that tracker as unregistered. A rule with the default [Unregistered wait](./automations.md#unregistered-wait) holds these deletes for 2 days. A rule with a wait of 0 or a rule on the raw tracker message removes all of them on its next run, and a manual delete removes them at once. The delete dialog warns when the selection holds torrents that qui first saw as unregistered less than 2 days ago, but it does not stop the delete. Enable the automation again when the torrents show a working tracker status.
 :::
+
+## Move a tracker from HTTP to HTTPS
+
+1. In the filter sidebar, right-click the tracker under **Trackers** and choose **Edit tracker URL…**. Select the domain if prompted.
+2. The dialog lists all URLs your torrents use for that domain. If any use HTTP, click **Convert all HTTP to HTTPS**. The button shows progress by URL, for example **Converting 2 of 3…**.
+
+If qui finds an HTTPS URL with the same hostname and path, it uses that URL's port. Otherwise, it drops the HTTP port and uses the default HTTPS port.
+
+A torrent that already has both versions of a URL keeps both. If the button is disabled in All Instances because qui couldn't load one instance's URLs, reopen the dialog to try again.
 
 ## Remove a tracker from one torrent
 
