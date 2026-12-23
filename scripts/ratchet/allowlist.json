@@ -102,7 +102,6 @@
     "internal/api/handlers/version.go": 3
   },
   "gocognit": {
-    "internal/api/handlers/backups.go": 2,
     "internal/api/handlers/crossseed.go": 2,
     "internal/api/handlers/jackett.go": 2,
     "internal/api/handlers/torrents.go": 2,
