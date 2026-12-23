@@ -4,7 +4,6 @@
 package orphanscan
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -12,6 +11,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/internal/testutil"
 )
 
 func TestLinkBaseDirs_TheRunSaysWhyADeletionKeptTheLinkRows(t *testing.T) {
@@ -36,9 +36,7 @@ func TestLinkBaseDirs_TheRunSaysWhyADeletionKeptTheLinkRows(t *testing.T) {
 func TestLinkBaseDirs_TheScanSaysThatALinkBaseDirectoryIsALink(t *testing.T) {
 	f := newLinkFixture(t, linkOptions{baseDirs: func(root string) string { return filepath.Join(root, "linked") }}, func(f *linkFixture) {
 		writeFile(t, filepath.Join(f.links, "x.mkv"))
-		if err := os.Symlink(f.links, filepath.Join(f.root, "linked")); err != nil {
-			t.Skip("this system makes no symbolic link: ", err)
-		}
+		testutil.SymlinkOrSkip(t, f.links, filepath.Join(f.root, "linked"))
 	})
 
 	run := f.run(t)
