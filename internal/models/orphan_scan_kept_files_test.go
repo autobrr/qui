@@ -87,4 +87,10 @@ func TestOrphanScanStore_KeepLinkBaseDirOnlyFilesKeepsNothingWhenTheCountsFail(t
 	require.NoError(t, err)
 	require.Len(t, files, 1)
 	require.Equal(t, models.OrphanScanFileStatusPending, files[0].Status)
+
+	_, err = db.ExecContext(ctx, `DROP TRIGGER reject`)
+	require.NoError(t, err)
+	found, kept, err := store.KeepLinkBaseDirOnlyFiles(ctx, runID)
+	require.NoError(t, err)
+	require.Equal(t, []int{1, 1}, []int{found, kept})
 }

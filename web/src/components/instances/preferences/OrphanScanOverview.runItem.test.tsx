@@ -139,13 +139,25 @@ describe("OrphanScanRunItem", () => {
     await waitFor(() => expect(container.textContent).toContain("/data/links"))
   })
 
+  it("shows each run its own paths when several runs are open", async () => {
+    getOrphanScanRun.mockImplementation(async (instanceId: number, runId: number) => ({ scanPaths: [`/instance-${instanceId}/run-${runId}`] }))
+    const runs = [makeRun({ id: 1, instanceId: 3, scanPathCount: 1 }), makeRun({ id: 2, instanceId: 3, scanPathCount: 1 })]
+    const { container } = render(<>{runs.map((run) => <OrphanScanRunItem key={run.id} run={run} />)}</>)
+
+    for (const button of container.querySelectorAll("button")) fireEvent.click(button)
+
+    await waitFor(() => expect(container.textContent).toContain("/instance-3/run-1"))
+    await waitFor(() => expect(container.textContent).toContain("/instance-3/run-2"))
+  })
+
   it("shows an error line when the scan paths fail to load", async () => {
     getOrphanScanRun.mockRejectedValue(new Error("boom"))
-    const { container } = render(<OrphanScanRunItem run={makeRun({ scanPathCount: 2 })} />)
+    const { container } = render(<OrphanScanRunItem run={makeRun({ scanPathCount: 2, linkBaseDirCount: 1 })} />)
 
     fireEvent.click(container.querySelector("button")!)
 
-    await waitFor(() => expect(container.textContent).toContain("preferences.orphanScanOverview.scanPathsLoadFailed"))
+    expect(container.textContent).not.toContain("preferences.orphanScanOverview.scanPathsLoadFailed")
+    await waitFor(() => expect(container.textContent?.split("preferences.orphanScanOverview.scanPathsLoadFailed")).toHaveLength(3))
     expect(container.textContent).toContain("preferences.orphanScanOverview.scannedPaths:2")
     expect(container.textContent).not.toContain("preferences.orphanScanOverview.scanPathsLoading")
     expect(copyButton(container)).toBeNull()
@@ -177,6 +189,8 @@ describe("OrphanScanRunItem", () => {
     expect(container.textContent).not.toContain("preferences.orphanScanOverview.statusClean")
     fireEvent.click(container.querySelector("button")!)
     expect(container.textContent).toContain(warning)
+    expect(container.textContent).not.toContain("preferences.orphanScanOverview.linkBaseDirsTotal")
+    expect(getOrphanScanRun).not.toHaveBeenCalled()
   })
 
   it.each([
