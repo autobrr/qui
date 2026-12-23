@@ -80,6 +80,11 @@
       "coverType": "fanart",
       "url": "/MediaCover/1/fanart.jpg?h=b5e2693ff477100dabb9",
       "remoteUrl": "https://image.tmdb.org/t/p/original/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+    },
+    {
+      "coverType": "clearlogo",
+      "url": "/MediaCover/1/clearlogo.png?h=1cc54199d8337072ad03",
+      "remoteUrl": "https://image.tmdb.org/t/p/w500/xslT5YyQOaqcVKAZxcoq2YbcbEf.svg"
     }
   ],
   "website": "http://www.warnerbros.com/matrix",
@@ -108,7 +113,6 @@
   "keywords": [
     "allegory",
     "artificial intelligence (a.i.)",
-    "bold",
     "chosen one",
     "christ allegory",
     "christ figure",
@@ -124,19 +128,20 @@
     "philosophy",
     "prophecy",
     "saving the world",
-    "simulated reality "
+    "simulated reality ",
+    "wonder"
   ],
   "tags": [],
   "added": "2000-01-01T00:00:00Z",
   "ratings": {
     "imdb": {
-      "votes": 2294151,
+      "votes": 2300263,
       "value": 8.7,
       "type": "user"
     },
     "tmdb": {
-      "votes": 29267,
-      "value": 8.263,
+      "votes": 29538,
+      "value": 8.267,
       "type": "user"
     },
     "metacritic": {
@@ -159,7 +164,7 @@
     "title": "The Matrix Collection",
     "tmdbId": 2344
   },
-  "popularity": 38.3428,
+  "popularity": 49.7522,
   "statistics": {
     "movieFileCount": 0,
     "sizeOnDisk": 0,
