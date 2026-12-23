@@ -72,7 +72,7 @@ func TestLinkBaseDirs_AScheduledRunStoresAndReportsOnlyItsOwnKeptRows(t *testing
 }
 
 func TestLinkBaseDirs_APartialRunWithOnlyLinkRowsReportsThemOnce(t *testing.T) {
-	for _, failSQL := range []string{"", `CREATE TRIGGER reject BEFORE UPDATE OF files_found ON orphan_scan_runs
+	for _, failSQL := range []string{"", `CREATE TRIGGER reject BEFORE UPDATE OF files_found ON orphan_scan_runs WHEN NEW.files_kept = 0
 		BEGIN SELECT RAISE(ABORT, 'write failed'); END`} {
 		events := make(chan notifications.Event, 10)
 		opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, events: events, missingSavePath: true, failSQL: failSQL}
@@ -85,6 +85,7 @@ func TestLinkBaseDirs_APartialRunWithOnlyLinkRowsReportsThemOnce(t *testing.T) {
 		event := <-events
 		require.True(t, event.OrphanScanPartial)
 		require.Equal(t, 1, event.OrphanScanFilesFound)
+		require.Equal(t, 1, run.FilesFound)
 		require.Equal(t, 1, event.OrphanScanFilesKept)
 		require.Equal(t, run.ErrorMessage, event.ErrorMessage)
 	}

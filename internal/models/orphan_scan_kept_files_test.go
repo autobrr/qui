@@ -36,7 +36,9 @@ func runDeleteKeptFilesOfEarlierRuns(t *testing.T, newDB func(testing.TB, string
 			{FilePath: "/data/links/x.mkv", Status: models.OrphanScanFileStatusPending, LinkBaseDirOnly: true},
 			{FilePath: "/data/downloads/old.mkv", Status: models.OrphanScanFileStatusPending},
 		}))
-		require.NoError(t, store.KeepLinkBaseDirOnlyFiles(ctx, runID))
+		found, kept, err := store.KeepLinkBaseDirOnlyFiles(ctx, runID)
+		require.NoError(t, err)
+		require.Equal(t, []int{2, 1}, []int{found, kept})
 		require.NoError(t, store.UpdateRunCompleted(ctx, runID, 0, 0, 0, ""))
 		return runID
 	}
@@ -58,5 +60,6 @@ func runDeleteKeptFilesOfEarlierRuns(t *testing.T, newDB func(testing.TB, string
 		run, err := store.GetRun(ctx, runID)
 		require.NoError(t, err)
 		require.Equal(t, 1, run.FilesKept)
+		require.Equal(t, 2, run.FilesFound)
 	}
 }

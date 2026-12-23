@@ -1032,7 +1032,7 @@
       "autoDeleteWarningPaths": "Verifique seus caminhos na <span class=\"font-medium\">Lista de Ignorados</span>.",
       "autoDeleteAcknowledge": "Revisei minhas configurações e entendo que arquivos e diretórios serão excluídos permanentemente",
       "maxFilesThreshold": "Limite Máximo para Auto-Limpeza",
-      "maxFilesThresholdTooltip": "Se encontrar mais arquivos que o definido aqui, o modo automático aborta a limpeza. Diretórios não contam para esse limite, nem arquivos que estão só em um diretório base para links.",
+      "maxFilesThresholdTooltip": "Se encontrar mais arquivos que o definido aqui, o modo automático aborta a limpeza. Diretórios não contam para esse limite, nem arquivos que a verificação encontra só por meio de um diretório base para links.",
       "files": "arquivos",
       "scanScope": "Escopo da varredura",
       "scanDefaultSavePathLabel": "Varrer o caminho de salvamento padrão",

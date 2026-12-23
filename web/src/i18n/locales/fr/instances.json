@@ -1026,7 +1026,7 @@
       "autoDeleteWarningPaths": "Assurez-vous que vos <span class=\"font-medium\">chemins ignorés</span> soient corrects ou utilisez le mode hardlink.",
       "autoDeleteAcknowledge": "J'ai vérifié mes paramètres et compris que les fichiers et les dossiers seront supprimés définitivement",
       "maxFilesThreshold": "Seuil maximum de fichiers",
-      "maxFilesThresholdTooltip": "Limite de sécurité pour éviter la suppression automatique lors d'anomalies. Les dossiers ne comptent pas dans ce seuil, ni les fichiers qui se trouvent seulement dans un répertoire de base pour les liens.",
+      "maxFilesThresholdTooltip": "Limite de sécurité pour éviter la suppression automatique lors d'anomalies. Les dossiers ne comptent pas dans ce seuil, ni les fichiers que l'analyse ne trouve que par un répertoire de base pour les liens.",
       "files": "fichiers",
       "scanScope": "Portée de l'analyse",
       "scanDefaultSavePathLabel": "Analyser le dossier de sauvegarde par défaut",

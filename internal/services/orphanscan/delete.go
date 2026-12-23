@@ -35,6 +35,7 @@ const (
 	deleteDispositionSkippedNotDirectory
 	deleteDispositionSkippedDirInUseThroughAlias
 	deleteDispositionSkippedHoldsLinkBaseDir
+	deleteDispositionSkippedLinkBaseDirsChanged
 )
 
 func withinScanRoot(d fsops.PathDialect, scanRoot, target string) error {
@@ -485,6 +486,9 @@ func safeDeleteDirectory(ctx context.Context, target string, info *fsops.LstatIn
 		return 0, fmt.Errorf("check directory contents: %w", err)
 	}
 
+	if changed, err := protected.baseDirsChanged(ctx); changed || err != nil {
+		return deleteDispositionSkippedLinkBaseDirsChanged, err
+	}
 	if err := backend.Remove(ctx, target, fsops.RemoveOptions{Recursive: true}); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return deleteDispositionSkippedMissing, nil
@@ -534,6 +538,9 @@ func safeDeleteEmptyDir(ctx context.Context, scanRoot, target string, protected 
 		return deleteDispositionSkippedNotEmpty, nil
 	}
 
+	if changed, err := protected.baseDirsChanged(ctx); changed || err != nil {
+		return deleteDispositionSkippedLinkBaseDirsChanged, err
+	}
 	err = backend.Remove(ctx, target, fsops.RemoveOptions{})
 	if errors.Is(err, fs.ErrNotExist) {
 		return deleteDispositionSkippedMissing, nil

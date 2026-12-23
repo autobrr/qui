@@ -23,6 +23,8 @@ type protectedPaths struct {
 	linkBaseDirs    []string
 	linkBaseDirIDs  func(info *fsops.LstatInfo) bool
 	linkBaseDirErr  error
+
+	linkBaseDirsChanged func(ctx context.Context) (bool, error)
 }
 
 func newProtectedPaths(d fsops.PathDialect, ignorePaths []string, files *TorrentFileMap) (*protectedPaths, error) {
@@ -71,6 +73,13 @@ func (p *protectedPaths) linkBaseDirIn(ctx context.Context, dir string, backend 
 		err = cmp.Or(err, folder.FileIDErr)
 	}
 	return false, err
+}
+
+func (p *protectedPaths) baseDirsChanged(ctx context.Context) (bool, error) {
+	if p.linkBaseDirsChanged == nil {
+		return false, nil
+	}
+	return p.linkBaseDirsChanged(ctx)
 }
 
 func (p *protectedPaths) torrentFile(path string) bool {

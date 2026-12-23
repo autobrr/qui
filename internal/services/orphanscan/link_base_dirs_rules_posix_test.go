@@ -13,6 +13,7 @@ import (
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/fsops"
@@ -150,10 +151,19 @@ func TestLinkRowGuard_AHelperTorrentDoesNotProtectAScanPath(t *testing.T) {
 	}
 }
 
-func TestLinkBaseDirs_ARunThatIsNoLongerReadyKeepsNothing(t *testing.T) {
-	f := newLinkFixture(t, linkOptions{}, func(f *linkFixture) { writeFile(t, filepath.Join(f.links, "x.mkv")) })
-	require.NoError(t, f.svc.CancelRun(t.Context(), f.runID))
-	f.svc.keepLinkBaseDirRun(t.Context(), 1, f.run(t))
+func TestLinkBaseDirs_AScheduledRunThatIsCanceledKeepsNothing(t *testing.T) {
+	f := newLinkFixture(t, linkOptions{autoCleanupMaxFiles: 100}, func(*linkFixture) {})
+	writeFile(t, filepath.Join(f.links, "x.mkv"))
+	f.svc.beforePreviewReady = func() {
+		run, err := f.store.GetMostRecentActiveRun(t.Context(), 1)
+		if assert.NoError(t, err) {
+			assert.NoError(t, f.svc.CancelRun(t.Context(), run.ID))
+		}
+	}
+	var err error
+	f.runID, err = f.svc.TriggerScan(t.Context(), 1, "scheduled")
+	require.NoError(t, err)
+	f.svc.WaitForRuns()
 	require.Equal(t, models.OrphanScanRunStatusCanceled, f.run(t).Status)
 	require.Equal(t, []linkRow{{path: "links/x.mkv", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
 }

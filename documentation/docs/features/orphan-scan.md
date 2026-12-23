@@ -111,7 +111,7 @@ Ignore paths, the grace period, and the protection of files that other instances
 
 The same goes for a torrent that is checking or moving and has no file list yet, when it belongs to another instance that shares only a link base directory.
 
-To keep your own files below a link base directory out of the list, add an ignore path for their folder. qui never lists or removes a link base directory itself. A scan can list a Blu-ray or DVD folder that holds one, and the deletion keeps that folder. An empty link base directory inside the default save path was listed as an abandoned directory before, and is now never listed.
+To keep your own files below a link base directory out of the list, add an ignore path for their folder. qui never lists or removes a link base directory itself. A scan can list a Blu-ray or DVD folder that holds one, and the deletion keeps that folder. If you change the link base directories of the instance while a deletion runs, qui keeps the folders that it has not deleted yet. An empty link base directory inside the default save path was listed as an abandoned directory before, and is now never listed.
 
 A link base directory is not a scan path. A scan still runs when no scan path is left, for example after you remove the last torrent, as long as a link base directory exists on disk. A missing one is skipped without a word. If qui cannot read a link base directory completely, including the file identity of every file in it, it lists nothing from that directory and says so in the run details. Neither case fails the scan or makes it a [partial scan](#partial-scans), and qui still cleans up your other scan paths.
 

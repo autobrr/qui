@@ -568,19 +568,22 @@ func (s *OrphanScanStore) UpdateRunFoundStats(ctx context.Context, runID int64, 
 	return err
 }
 
-func (s *OrphanScanStore) KeepLinkBaseDirOnlyFiles(ctx context.Context, runID int64) error {
+func (s *OrphanScanStore) KeepLinkBaseDirOnlyFiles(ctx context.Context, runID int64) (found, kept int, err error) {
 	if _, err := s.db.ExecContext(ctx, `
 		UPDATE orphan_scan_files SET status = 'kept'
 		WHERE run_id = ? AND status = 'pending' AND link_base_dir_only = 1
 	`, runID); err != nil {
-		return err
+		return 0, 0, err
 	}
-	_, err := s.db.ExecContext(ctx, `
-		UPDATE orphan_scan_runs
-		SET files_kept = (SELECT COUNT(*) FROM orphan_scan_files WHERE run_id = ? AND status = 'kept')
-		WHERE id = ?
-	`, runID, runID)
-	return err
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*), COUNT(CASE WHEN status = 'kept' THEN 1 END) FROM orphan_scan_files WHERE run_id = ?
+	`, runID).Scan(&found, &kept); err != nil {
+		return 0, 0, err
+	}
+	_, err = s.db.ExecContext(ctx, `
+		UPDATE orphan_scan_runs SET files_found = ?, files_kept = ? WHERE id = ?
+	`, found, kept, runID)
+	return found, kept, err
 }
 
 func (s *OrphanScanStore) DeleteKeptFilesOfEarlierRuns(ctx context.Context, runID int64) error {

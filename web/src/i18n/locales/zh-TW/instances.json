@@ -990,7 +990,7 @@
       "autoDeleteWarningPaths": "請確保您的<span class=\"font-medium\">忽略路徑</span>已正確配置，或使用硬連結/引用連結模式進行目錄掃描。",
       "autoDeleteAcknowledge": "我已審查設定並理解檔案和目錄將被永久刪除",
       "maxFilesThreshold": "最大檔案閾值",
-      "maxFilesThresholdTooltip": "安全限制：如果掃描發現的檔案數超過此閾值，將跳過自動清理並要求人工審核。目錄以及僅位於連結基礎目錄中的檔案不計入此閾值。這可以捕獲忽略路徑配置錯誤等異常情況。",
+      "maxFilesThresholdTooltip": "安全限制：如果掃描發現的檔案數超過此閾值，將跳過自動清理並要求人工審核。目錄以及掃描僅透過連結基礎目錄找到的檔案不計入此閾值。這可以捕獲忽略路徑配置錯誤等異常情況。",
       "files": "個檔案",
       "scanScope": "掃描範圍",
       "scanDefaultSavePathLabel": "掃描預設儲存路徑",

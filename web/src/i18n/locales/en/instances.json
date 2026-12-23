@@ -1032,7 +1032,7 @@
       "autoDeleteWarningPaths": "Ensure your <span class=\"font-medium\">Ignore Paths</span> are correctly configured or use hardlink/reflink mode for dir scan.",
       "autoDeleteAcknowledge": "I have reviewed my settings and understand files and directories will be permanently deleted",
       "maxFilesThreshold": "Max Files Threshold",
-      "maxFilesThresholdTooltip": "Safety limit: if a scan finds more files than this threshold, it will skip auto-cleanup and require manual review. Directories do not count toward it, nor do files that are only in a link base directory. This catches anomalies like misconfigured ignore paths.",
+      "maxFilesThresholdTooltip": "Safety limit: if a scan finds more files than this threshold, it will skip auto-cleanup and require manual review. Directories do not count toward it, nor do files that the scan finds only through a link base directory. This catches anomalies like misconfigured ignore paths.",
       "files": "files",
       "scanScope": "Scan Scope",
       "scanDefaultSavePathLabel": "Scan Default Save Path",

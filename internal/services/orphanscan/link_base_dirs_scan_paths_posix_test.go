@@ -361,10 +361,12 @@ func TestLinkBaseDirs_AScheduledRunWithOnlyLinkRowsEndsAfterAFailedWrite(t *test
 		sql    string
 		status models.OrphanScanRunStatus
 	}{
-		"the counts": {`CREATE TRIGGER reject BEFORE UPDATE OF files_found ON orphan_scan_runs
+		"the first counts": {`CREATE TRIGGER reject BEFORE UPDATE OF files_found ON orphan_scan_runs WHEN NEW.files_kept = 0
 			BEGIN SELECT RAISE(ABORT, 'write failed'); END`, models.OrphanScanRunStatusCompleted},
-		"the start": {`CREATE TRIGGER reject BEFORE UPDATE OF status ON orphan_scan_runs WHEN NEW.status = 'deleting'
+		"every count": {`CREATE TRIGGER reject BEFORE UPDATE OF files_found ON orphan_scan_runs
 			BEGIN SELECT RAISE(ABORT, 'write failed'); END`, models.OrphanScanRunStatusFailed},
+		"the preview": {`CREATE TRIGGER reject BEFORE UPDATE OF status ON orphan_scan_runs WHEN NEW.status IN ('preview_ready', 'deleting')
+			BEGIN SELECT RAISE(ABORT, 'write failed'); END`, models.OrphanScanRunStatusCompleted},
 	} {
 		for _, partial := range []bool{true, false} {
 			f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 100, missingSavePath: partial, failSQL: tc.sql}, func(f *linkFixture) {
@@ -376,6 +378,7 @@ func TestLinkBaseDirs_AScheduledRunWithOnlyLinkRowsEndsAfterAFailedWrite(t *test
 			require.FileExists(t, filepath.Join(f.links, "x.mkv"))
 			if tc.status == models.OrphanScanRunStatusCompleted {
 				require.Equal(t, partial, run.Partial)
+				require.Equal(t, []int{1, 1}, []int{run.FilesFound, run.FilesKept})
 				require.Equal(t, []linkRow{{path: "links/x.mkv", only: true, status: models.OrphanScanFileStatusKept}}, f.rows(t))
 			}
 		}

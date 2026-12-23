@@ -1148,11 +1148,27 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	if s.beforePreviewReady != nil {
 		s.beforePreviewReady()
 	}
+	var kept *models.OrphanScanRun
+	if settings.AutoCleanupEnabled && countScanPathRows(allOrphans) == 0 {
+		run, err := s.store.GetRun(ctx, runID)
+		if err != nil || run == nil {
+			s.failRun(ctx, runID, instanceID, "failed to get run details")
+			return
+		}
+		if run.TriggeredBy == "scheduled" {
+			kept = run
+		}
+	}
 	sshMu.Lock()
 	if mode == models.FilesystemModeRemote && s.sshChangeCount(instanceID) != sshChanges {
 		sshMu.Unlock()
 		log.Info().Int64("run", runID).Msg("orphanscan: failing scan, SSH settings changed while it ran")
 		s.failRun(ctx, runID, instanceID, ScanModeChangedMessage)
+		return
+	}
+	if kept != nil {
+		sshMu.Unlock()
+		s.keepLinkBaseDirRun(ctx, instanceID, kept)
 		return
 	}
 	err = s.store.UpdateRunStatus(ctx, runID, "preview_ready")
@@ -1168,9 +1184,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	s.emitRun(instanceID, runID)
 
 	log.Info().Int64("run", runID).Int("files", len(allOrphans)).Msg("orphanscan: preview ready")
-	onlyLinkRows := countScanPathRows(allOrphans) == 0
-	keptOnly := s.maybeAutoCleanup(ctx, instanceID, runID, settings, filesFound, onlyLinkRows)
-	if partial && !keptOnly {
+	if partial {
 		startedAt, _ := s.getRunTimes(ctx, runID)
 		s.notify(ctx, notifications.Event{
 			Type:                 notifications.EventOrphanScanCompleted,
@@ -1183,6 +1197,8 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 			CompletedAt:          new(time.Now()),
 		})
 	}
+
+	s.maybeAutoCleanup(ctx, instanceID, runID, settings, filesFound)
 }
 
 func truncationLess(d fsops.PathDialect, previewSort string) func(a, b OrphanFile) bool {
@@ -1253,22 +1269,22 @@ func dedupeOrphans(d fsops.PathDialect, allOrphans []OrphanFile) []OrphanFile {
 	return out
 }
 
-func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID int64, settings *models.OrphanScanSettings, filesFound int, onlyLinkRows bool) (keptOnly bool) {
+func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID int64, settings *models.OrphanScanSettings, filesFound int) {
 	run, err := s.store.GetRun(ctx, runID)
 	if err != nil || run == nil {
 		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to get run for auto-cleanup check")
-		return false
+		return
 	}
 
-	if run.TriggeredBy != "scheduled" || settings == nil || !settings.AutoCleanupEnabled {
-		return false
-	}
-	if onlyLinkRows {
-		s.keepLinkBaseDirRun(ctx, instanceID, run)
-		return true
+	if run.TriggeredBy != "scheduled" {
+		return
 	}
 	if run.Partial {
-		return false
+		return
+	}
+
+	if settings == nil || !settings.AutoCleanupEnabled {
+		return
 	}
 
 	maxFiles := settings.AutoCleanupMaxFiles
@@ -1281,7 +1297,7 @@ func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID in
 			Int("filesFound", filesFound).
 			Int("threshold", maxFiles).
 			Msg("orphanscan: skipping auto-cleanup (file count exceeds threshold)")
-		return false
+		return
 	}
 
 	log.Info().
@@ -1300,7 +1316,7 @@ func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID in
 				StartedAt:       startedAt,
 				CompletedAt:     completedAt,
 			})
-			return false
+			return
 		}
 		if errors.Is(err, fsops.ErrNotCapable) {
 			log.Info().Err(err).Int64("run", runID).Msg("orphanscan: skipping auto-cleanup, this filesystem access cannot delete")
@@ -1311,38 +1327,30 @@ func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID in
 			warning := strings.TrimSpace(run.ErrorMessage + "\n\n" + reason)
 			if warnErr := s.store.UpdateRunWarning(ctx, runID, warning); warnErr != nil {
 				log.Error().Err(warnErr).Int64("run", runID).Msg("orphanscan: failed to record the skipped auto-cleanup")
-				return false
+				return
 			}
 			s.emitRun(instanceID, runID)
-			return false
+			return
 		}
 		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: auto-cleanup failed to start deletion")
 	}
-	return false
 }
 
-func (s *Service) markLinkRowsKept(ctx context.Context, run *models.OrphanScanRun) error {
-	if err := s.store.KeepLinkBaseDirOnlyFiles(ctx, run.ID); err != nil {
-		return err
+func (s *Service) markLinkRowsKept(ctx context.Context, run *models.OrphanScanRun) (err error) {
+	run.FilesFound, run.FilesKept, err = s.store.KeepLinkBaseDirOnlyFiles(ctx, run.ID)
+	return err
+}
+
+func (s *Service) deleteEarlierKeptFiles(ctx context.Context, run *models.OrphanScanRun) {
+	if run.FilesKept == 0 {
+		return
 	}
-	run.FilesKept = run.LinkBaseDirFiles
-	run.FilesFound = max(run.FilesFound, run.FilesKept)
 	if err := s.store.DeleteKeptFilesOfEarlierRuns(ctx, run.ID); err != nil {
 		log.Warn().Err(err).Int64("run", run.ID).Msg("orphanscan: could not remove the kept files of earlier runs")
 	}
-	return nil
 }
 
 func (s *Service) keepLinkBaseDirRun(ctx context.Context, instanceID int, run *models.OrphanScanRun) {
-	started, err := s.store.StartRunDeletion(ctx, run.ID)
-	if err != nil {
-		s.failRun(ctx, run.ID, instanceID, fmt.Sprintf("failed to start keeping the files of the link base directories: %v", err))
-		return
-	}
-	if !started {
-		log.Info().Int64("run", run.ID).Msg("orphanscan: run is no longer ready for review, keeping nothing")
-		return
-	}
 	if err := s.markLinkRowsKept(ctx, run); err != nil {
 		s.failRun(ctx, run.ID, instanceID, fmt.Sprintf("failed to keep the files of the link base directories: %v", err))
 		return
@@ -1351,6 +1359,7 @@ func (s *Service) keepLinkBaseDirRun(ctx context.Context, instanceID int, run *m
 		s.failRun(ctx, run.ID, instanceID, fmt.Sprintf("failed to complete the run after keeping the files of the link base directories: %v", err))
 		return
 	}
+	s.deleteEarlierKeptFiles(ctx, run)
 	s.emitRun(instanceID, run.ID)
 	log.Info().Int64("run", run.ID).Int("kept", run.FilesFound).Msg("orphanscan: auto-cleanup kept the files of the link base directories for review")
 	startedAt, completedAt := s.getRunTimes(ctx, run.ID)
@@ -1413,6 +1422,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		s.failRun(ctx, runID, instanceID, fmt.Sprintf("failed to get backend: %v", err))
 		return
 	}
+	configuredBaseDirs := instance.HardlinkBaseDir
 	mode := models.FilesystemAccessMode(instance)
 	if mode != run.FilesystemMode {
 		logModeChanged(runID, run.FilesystemMode, mode)
@@ -1474,6 +1484,13 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		return
 	}
 	protected.linkBaseDirs = baseDirs
+	protected.linkBaseDirsChanged = func(ctx context.Context) (bool, error) {
+		current, err := s.instances.Get(ctx, instanceID)
+		if err != nil {
+			return false, fmt.Errorf("reload the link base directories: %w", err)
+		}
+		return current.HardlinkBaseDir != configuredBaseDirs, nil
+	}
 	guard := s.newLinkRowGuard(ctx, instance, deleteBackend, fileMapResult, files)
 	linkBaseDirKeys, err := linkBaseDirAncestorKeys(ctx, deleteBackend, instance, baseDirs)
 	protected.linkBaseDirErr = err
@@ -1604,6 +1621,8 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			s.updateFileStatus(ctx, f.ID, "skipped", "path is protected by ignore paths")
 		case deleteDispositionSkippedHoldsLinkBaseDir:
 			s.updateFileStatus(ctx, f.ID, "skipped", "path is or holds a link base directory")
+		case deleteDispositionSkippedLinkBaseDirsChanged:
+			s.updateFileStatus(ctx, f.ID, "skipped", "the link base directories changed during the deletion, run a new scan")
 		case deleteDispositionDeleted:
 			s.updateFileStatus(ctx, f.ID, "deleted", "")
 			filesDeleted++
@@ -1676,6 +1695,8 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			s.updateFileStatus(ctx, dir.ID, "skipped", "path is no longer a directory")
 		case deleteDispositionSkippedHoldsLinkBaseDir:
 			s.updateFileStatus(ctx, dir.ID, "skipped", "path is or holds a link base directory")
+		case deleteDispositionSkippedLinkBaseDirsChanged:
+			s.updateFileStatus(ctx, dir.ID, "skipped", "the link base directories changed during the deletion, run a new scan")
 		case deleteDispositionSkippedDirInUseThroughAlias:
 			s.updateFileStatus(ctx, dir.ID, "skipped", "a torrent now uses this directory through another path")
 		case deleteDispositionSkippedNotEmpty:
@@ -1741,6 +1762,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		log.Error().Err(err).Msg("orphanscan: failed to update run completed")
 		return
 	}
+	s.deleteEarlierKeptFiles(ctx, run)
 	s.emitRun(instanceID, runID)
 
 	startedAt, completedAt := s.getRunTimes(ctx, runID)
