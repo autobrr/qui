@@ -105,10 +105,10 @@ func ancestorMatching(d fsops.PathDialect, path, root string) (string, bool) {
 	}
 }
 
-func anyOnDisk(ctx context.Context, roots []string, backend fsops.Backend) bool {
-	return slices.ContainsFunc(roots, func(root string) bool {
-		_, err := backend.Stat(ctx, root)
-		return !pathGone(err)
+func onDisk(ctx context.Context, dirs []string, backend fsops.Backend) []string {
+	return slices.DeleteFunc(slices.Clone(dirs), func(dir string) bool {
+		_, err := backend.Stat(ctx, dir)
+		return pathGone(err)
 	})
 }
 
@@ -226,7 +226,6 @@ func countScanPathRows(rows []OrphanFile) int {
 }
 
 type linkBaseDirWalk struct {
-	present  []string
 	orphans  []OrphanFile
 	dirs     []AbandonedDir
 	warnings []string
@@ -242,7 +241,7 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 ) (linkBaseDirWalk, error) {
 	var walk linkBaseDirWalk
 	for _, root := range baseRoots {
-		incomplete, listed := keys.incomplete, len(keys.refs)
+		incomplete, before := keys.incomplete, len(keys.refs)
 		keys.gaps = 0
 		orphans, dirs, err := walkForScope(ctx, root, protected.skippingRootsBelow(root, walkRoots), gracePeriod, backend, instance, collectDirs, keys)
 		switch {
@@ -255,11 +254,11 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 		case err != nil:
 			log.Warn().Err(err).Str("root", root).Msg("orphanscan: cannot read link base directory")
 			keys.incomplete = incomplete
-			keys.unlist(listed)
+			keys.forgetOthers(before)
 			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read link base directory %s, so this scan lists nothing from it: %v", root, err))
 		case keys.gaps > 0:
 			keys.incomplete = incomplete
-			keys.unlist(listed)
+			keys.forgetOthers(before)
 			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read every file in link base directory %s, so this scan lists nothing from it. The first path is %s.", root, keys.firstGap))
 		default:
 			for i := range orphans {
@@ -272,9 +271,6 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 				}
 			}
 			walk.orphans = append(walk.orphans, orphans...)
-		}
-		if !isMissingRoot(err) {
-			walk.present = append(walk.present, root)
 		}
 		progress.rootDone(found + len(walk.orphans))
 	}

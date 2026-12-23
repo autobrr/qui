@@ -46,7 +46,7 @@ func (b noIdentityBelowBackend) WalkDir(ctx context.Context, root string, opts f
 	go func() {
 		defer close(out)
 		for e := range in {
-			if !e.IsDir && strings.HasPrefix(e.Path, b.dir+string(filepath.Separator)) {
+			if !b.fail && !e.IsDir && strings.HasPrefix(e.Path, b.dir+string(filepath.Separator)) {
 				e.FileID = hardlink.FileID{}
 			}
 			select {

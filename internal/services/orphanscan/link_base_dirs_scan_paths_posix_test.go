@@ -178,48 +178,63 @@ func TestLinkBaseDirs_AFailedWriteOfTheKeptRowsFailsOnlyARunThatHasThem(t *testi
 	}
 }
 
-func TestLinkBaseDirs_AFailedWriteOfTheDirectoriesLeavesOutOnlyTheirRows(t *testing.T) {
-	for _, linked := range []string{"x.mkv", "Gone/", ""} {
+func TestLinkBaseDirs_AFailedWriteOfTheDirectoriesLeavesOutTheirRowsAndDiscFolders(t *testing.T) {
+	deleted := func(path string) linkRow {
+		return linkRow{path: "downloads/" + path, status: models.OrphanScanFileStatusDeleted}
+	}
+	for _, exists := range []bool{true, false} {
 		opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, abandonedDirs: true, failSQL: `CREATE TRIGGER reject BEFORE UPDATE OF link_base_dirs ON orphan_scan_runs
 			BEGIN SELECT RAISE(ABORT, 'write failed'); END`}
 		f := newLinkFixture(t, opts, func(f *linkFixture) {
 			writeFile(t, filepath.Join(f.downloads, "old.mkv"))
-			switch linked {
-			case "x.mkv":
-				writeFile(t, filepath.Join(f.links, linked))
-			case "Gone/":
-				require.NoError(t, os.MkdirAll(filepath.Join(f.links, linked), 0o750))
+			writeFile(t, filepath.Join(f.downloads, "Movie", "BDMV", "index.bdmv"))
+			if exists {
+				writeFile(t, filepath.Join(f.links, "x.mkv"))
+				require.NoError(t, os.Mkdir(filepath.Join(f.links, "Gone"), 0o750))
 			}
 		})
 		run := f.run(t)
-		require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, linked)
-		require.False(t, run.Partial, linked)
-		require.Equal(t, linked != "", strings.Contains(run.ErrorMessage, "lists nothing from them: "), linked)
-		require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted}}, f.rows(t), linked)
+		require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status)
+		require.False(t, run.Partial)
+		require.Equal(t, exists, strings.Contains(run.ErrorMessage, "lists nothing from them and no disc folders: "))
+		want := []linkRow{deleted("old.mkv")}
+		if !exists {
+			want = []linkRow{deleted("Movie"), deleted("old.mkv")}
+		}
+		require.Equal(t, want, f.rows(t))
 	}
 }
 
 func TestLinkBaseDirs_AWalkWithoutAResultLeavesTheScanPathRowsAlone(t *testing.T) {
-	for name, tc := range map[string]struct {
-		opts linkOptions
-		deny bool
-	}{
-		"an unreadable folder in it": {deny: true},
-		"a failed write": {opts: linkOptions{failSQL: `CREATE TRIGGER reject BEFORE UPDATE OF link_base_dirs ON orphan_scan_runs
-			BEGIN SELECT RAISE(ABORT, 'write failed'); END`}},
-	} {
-		tc.opts.baseDirs = func(root string) string { return filepath.Join(root, "downloads", "Movie", "BDMV", "in", "base") }
-		f := newLinkFixture(t, tc.opts, func(f *linkFixture) {
-			disc := filepath.Join(f.downloads, "Movie", "BDMV")
-			writeFile(t, filepath.Join(disc, "STREAM", "base", "00001.m2ts"))
-			require.NoError(t, os.Symlink(filepath.Join(disc, "STREAM"), filepath.Join(disc, "in")))
-			if tc.deny {
-				private := filepath.Join(disc, "STREAM", "base", "private")
-				require.NoError(t, os.Mkdir(private, 0o750))
-				deny(t, private)
+	base := func(root string) string { return filepath.Join(root, "downloads", "Movie", "BDMV", "in", "base") }
+	for _, tc := range []struct{ target, file string }{{"downloads/Movie/BDMV/STREAM", "00001.m2ts"}, {"elsewhere", "kept.mkv"}} {
+		for _, lost := range []bool{true, false} {
+			opts := linkOptions{baseDirs: base, aliases: func(root string) []string {
+				return []string{filepath.Join(root, "downloads", "z1.mkv"), filepath.Join(root, "downloads", "z2.mkv")}
+			}}
+			if lost {
+				opts.failBelow = base
 			}
-		})
-		require.Equal(t, []linkRow{{path: "downloads/Movie", status: models.OrphanScanFileStatusPending}}, f.rows(t), name)
+			f := newLinkFixture(t, opts, func(f *linkFixture) {
+				target := filepath.Join(f.root, tc.target)
+				for _, path := range []string{filepath.Join(target, "base", tc.file), filepath.Join(f.downloads, "z1.mkv"), filepath.Join(f.downloads, "z2.mkv"), filepath.Join(f.downloads, "Movie", "BDMV", "index.bdmv")} {
+					writeFile(t, path)
+				}
+				require.NoError(t, os.Symlink(target, filepath.Join(f.downloads, "Movie", "BDMV", "in")))
+				if tc.target == "elsewhere" {
+					f.extra = []qbt.Torrent{{Hash: hPlain, SavePath: filepath.Join(target, "base"), State: qbt.TorrentStatePausedUp}}
+				}
+				if !lost {
+					private := filepath.Join(target, "base", "private")
+					require.NoError(t, os.Mkdir(private, 0o750))
+					deny(t, private)
+				}
+			})
+			require.Equal(t, []linkRow{
+				{path: "downloads/Movie", status: models.OrphanScanFileStatusPending},
+				{path: "downloads/z1.mkv", status: models.OrphanScanFileStatusPending},
+			}, f.rows(t), "%s, lost %v", tc.target, lost)
+		}
 	}
 }
 

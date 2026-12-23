@@ -75,7 +75,8 @@ type OrphanFile struct {
 	IsAbandonedDir  bool
 	LinkBaseDirOnly bool
 
-	files int
+	files    int
+	isFolder bool
 }
 
 type AbandonedDir struct {

@@ -206,9 +206,18 @@ func (k *fileKeys) chain(chains map[fsops.FileKey]int, key fsops.FileKey, path s
 	return len(k.refs) - 1
 }
 
-func (k *fileKeys) unlist(from int) {
-	for i := from; i < len(k.refs); i++ {
-		k.refs[i].size = -1
+func (k *fileKeys) forgetOthers(from int) {
+	for _, chains := range []map[fsops.FileKey]int{k.others, k.linked} {
+		for key, head := range chains {
+			for head >= from {
+				head = k.refs[head].prev
+			}
+			if head < 0 {
+				delete(chains, key)
+			} else {
+				chains[key] = head
+			}
+		}
 	}
 }
 
@@ -583,7 +592,7 @@ func (w *scanWalker) addOrphan(entry fsops.WalkEntry, unitPath string, ref int) 
 			w.truncated = true
 			return false
 		}
-		existing = &OrphanFile{Path: unitPath, Status: FileStatusPending}
+		existing = &OrphanFile{Path: unitPath, Status: FileStatusPending, isFolder: unitPath != entry.Path}
 		w.orphanUnits[unitPath] = existing
 		w.keys.found.Add(1)
 	}

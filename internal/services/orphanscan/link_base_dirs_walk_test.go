@@ -289,7 +289,6 @@ func TestLinkBaseDirs_ATorrentWithoutMetadataNearAScanPathOrAboveALinkBaseDirect
 		run := f.run(t)
 		require.False(t, run.Partial)
 		require.Contains(t, run.ErrorMessage, "A torrent whose files qBittorrent cannot list yet holds link base directory "+f.links)
-		require.NotContains(t, run.LinkBaseDirs, f.links)
 	})
 }
 

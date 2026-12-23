@@ -138,7 +138,7 @@ func TestLinkBaseDirs_InsideTheDefaultSavePathKeepsTheScanPathBehaviour(t *testi
 		{path: "downloads/links/TrackerA", status: models.OrphanScanFileStatusDeleted},
 		{path: "downloads/links/TrackerA/x.mkv", status: models.OrphanScanFileStatusDeleted},
 	}, f.rows(t))
-	require.Empty(t, run.LinkBaseDirs)
+	require.Equal(t, []string{filepath.Join(f.downloads, "links")}, run.LinkBaseDirs)
 	require.Zero(t, run.FilesKept)
 	require.NoFileExists(t, orphan)
 	require.DirExists(t, filepath.Join(f.downloads, "links"))
@@ -365,7 +365,8 @@ func TestLinkBaseDirs_AWalkThatFailsAfterAGapKeepsTheScanPathCleanup(t *testing.
 	var normal string
 	opts := linkOptions{
 		scheduled: true, autoCleanupMaxFiles: 100,
-		failBelow: func(root string) string { return filepath.Join(root, "links") },
+		failBelow:       func(root string) string { return filepath.Join(root, "links") },
+		noIdentityBelow: func(root string) string { return filepath.Join(root, "links") },
 	}
 	f := newLinkFixture(t, opts, func(f *linkFixture) {
 		normal = filepath.Join(f.downloads, "old.mkv")

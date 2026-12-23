@@ -867,7 +867,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	readable := slices.DeleteFunc(slices.Clone(scope.LinkBaseDirs), func(dir string) bool { return slices.Contains(result.unreadableLinkBaseDirs, dir) })
 	baseRoots := pruneNestedScanRoots(ctx, unreachedLinkBaseDirs(ctx, filterCoveredScanRoots(d, readable, settings.IgnorePaths), walkRoots, backend, instance), backend)
 
-	if len(scanRoots) == 0 && !anyOnDisk(ctx, baseRoots, backend) {
+	if len(scanRoots) == 0 && len(onDisk(ctx, baseRoots, backend)) == 0 {
 		log.Warn().Msg("orphanscan: no scan roots found")
 		if rootsBeforeIgnore > 0 {
 			s.failRun(ctx, runID, instanceID, "no scan roots left: ignore paths cover every scan path")
@@ -913,6 +913,14 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	baseRoots, linkWarnings := withoutHeldLinkBaseDirs(d, baseRoots, pendingRoots, "A torrent whose files qBittorrent cannot list yet")
 	baseRoots, transferWarnings := withoutHeldLinkBaseDirs(d, baseRoots, slices.Concat(result.transferFolders, result.linkPeers.transferFolders), "The folder of a running Transfer")
 	linkWarnings = append(linkWarnings, transferWarnings...)
+	baseDirsSaved := true
+	if baseDirs := onDisk(ctx, scope.LinkBaseDirs, backend); len(baseDirs) > 0 {
+		if err := s.store.UpdateRunLinkBaseDirs(ctx, runID, baseDirs); err != nil {
+			log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to save the link base directories")
+			linkWarnings = append(linkWarnings, fmt.Sprintf("Could not save the link base directories of this scan, so it lists nothing from them and no disc folders: %v", err))
+			baseRoots, baseDirsSaved = nil, false
+		}
+	}
 	progress.startWalk(result.torrentCount, len(walkRoots)+len(baseRoots), keys)
 
 	for _, root := range walkRoots {
@@ -948,19 +956,13 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		progress.rootDone(len(allOrphans))
 	}
 
-	listed := len(keys.refs)
+	if !baseDirsSaved {
+		allOrphans = slices.DeleteFunc(allOrphans, func(o OrphanFile) bool { return o.isFolder })
+	}
 	baseWalk, err := walkLinkBaseDirs(ctx, baseRoots, walkRoots, protected.withLinkPeers(result), gracePeriod, backend, instance, scope.AbandonedDirs, keys, progress, len(allOrphans))
 	if err != nil {
 		s.markCanceled(ctx, instanceID, runID)
 		return
-	}
-	if err := s.store.UpdateRunLinkBaseDirs(ctx, runID, baseWalk.present); err != nil {
-		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to save the link base directories, listing nothing from them")
-		if len(baseWalk.orphans)+len(baseWalk.dirs) > 0 {
-			linkWarnings = append(linkWarnings, fmt.Sprintf("Could not save the link base directories of this scan, so it lists nothing from them: %v", err))
-		}
-		keys.unlist(listed)
-		baseWalk.orphans, baseWalk.dirs = nil, nil
 	}
 	allOrphans = append(allOrphans, baseWalk.orphans...)
 	orphanOnlyDirs = append(orphanOnlyDirs, baseWalk.dirs...)

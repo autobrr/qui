@@ -157,7 +157,7 @@ func TestLinkBaseDirs_AScanDoesNotListTheFilesBelowATorrentWithoutAFileListOfAno
 }
 
 func TestLinkBaseDirs_DeletionKeepsADiscFolderThatHoldsALinkBaseDirectoryOfTheScan(t *testing.T) {
-	for _, base := range []string{"into/base", "downloads/Movie/BDMV/linked"} {
+	for _, base := range []string{"into/base", "downloads/Movie/BDMV/linked", "downloads/Movie/BDMV/base"} {
 		a := newAliasFixture(t, linkOptions{baseDirs: func(root string) string { return filepath.Join(root, base) }}, func(a *aliasFixture) {
 			disc := filepath.Join(a.downloads, "Movie", "BDMV")
 			writeFile(t, filepath.Join(disc, "index.bdmv"))
