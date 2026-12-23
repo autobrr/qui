@@ -466,6 +466,32 @@ func TestHasUnsafeUnmaterializedSourcePieces(t *testing.T) {
 	}
 }
 
+func TestHasUnsafeUnmaterializedPieces_TwoFilesWithOneRepairedName(t *testing.T) {
+	info := metainfo.Info{Name: "test-root", PieceLength: 16, Files: []metainfo.FileInfo{
+		{Path: []string{"Lecci\xf3n 1.mp4"}, Length: 11},
+		{Path: []string{"Lecci\xf3n 2.mp4"}, Length: 53},
+		{Path: []string{"Outro.mp4"}, Length: 32},
+	}}
+	source, err := BuildTorrentFilesFromInfo(info.Name, info)
+	require.NoError(t, err)
+	require.Equal(t, source[0].Name, source[1].Name)
+
+	tests := map[string]struct {
+		local qbt.TorrentFiles
+		pairs []catalogFilePair
+	}{
+		"matched by name":    {local: qbt.TorrentFiles{{Name: "test-root/Lección 2.mp4", Size: 53}, {Name: "test-root/Outro.mp4", Size: 32}}},
+		"matched by catalog": {pairs: []catalogFilePair{{sourceIndex: 1, sourcePath: source[1].Name, candidateIndex: 2}}},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			unsafe, result := hasUnsafeUnmaterializedPieces(&info, source, tt.local, tt.pairs)
+			require.True(t, unsafe, result.Reason)
+			require.Len(t, result.UnsafeBoundaries, 1)
+		})
+	}
+}
+
 func TestDifferentPieceLengthsAffectSafety(t *testing.T) {
 	files := []TorrentFileForBoundaryCheck{
 		{Path: "content.mkv", Size: 1000, IsContent: true},
@@ -536,6 +562,6 @@ func TestBuildFilesForBoundaryCheck_MatchesQbtFileNames(t *testing.T) {
 	for i := range qbtFiles {
 		require.Equal(t, qbtFiles[i].Name, boundaryFiles[i].Path)
 	}
-	require.Equal(t, "Movie.�.2024/sub�/file.mkv", boundaryFiles[0].Path)
-	require.Equal(t, "Movie.�.2024/_/extra.nfo", boundaryFiles[1].Path)
+	require.Equal(t, "Movie._024/sub__/file.mkv", boundaryFiles[0].Path)
+	require.Equal(t, "Movie._024/_/extra.nfo", boundaryFiles[1].Path)
 }

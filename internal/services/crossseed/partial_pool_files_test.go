@@ -16,6 +16,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/linktree"
 	"github.com/autobrr/qui/pkg/hardlinktree"
 )
 
@@ -43,7 +44,7 @@ func TestBuildPartialPoolFileDescriptorsJoinsV2RootsByPath(t *testing.T) {
 	descriptors, err := buildPartialPoolFileDescriptors(info)
 	require.NoError(t, err)
 	require.Len(t, descriptors, 2)
-	require.Equal(t, "Synthetic.Release/sub\uFFFD/B.mkv", descriptors[0].RelativePath)
+	require.Equal(t, "Synthetic.Release/sub__/B.mkv", descriptors[0].RelativePath)
 	require.Equal(t, strings.Repeat("62", 32), descriptors[0].PiecesRoot)
 	require.Equal(t, "Synthetic.Release/A.mkv", descriptors[1].RelativePath)
 	require.Equal(t, strings.Repeat("61", 32), descriptors[1].PiecesRoot)
@@ -61,8 +62,8 @@ func TestBuildPartialPoolFileDescriptorsSingleFileSanitizesUTF8(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []partialPoolFileDescriptor{{
 		Index:            0,
-		RelativePath:     "Synthetic\uFFFD.flac",
-		RootStrippedPath: "Synthetic\uFFFD.flac",
+		RelativePath:     "Synthetic__.flac",
+		RootStrippedPath: "Synthetic__.flac",
 		SizeBytes:        1,
 	}}, descriptors)
 }
@@ -111,6 +112,23 @@ func TestBuildPartialPoolFileDescriptorsDropsDuplicateAndMismatchedV2Evidence(t 
 	require.Len(t, descriptors, 3)
 	for _, descriptor := range descriptors {
 		require.Empty(t, descriptor.PiecesRoot)
+	}
+}
+
+func TestBuildPartialPoolFileDescriptorsRefusesTwoFilesWithOneRepairedName(t *testing.T) {
+	t.Parallel()
+
+	for name, second := range map[string]string{
+		"two repaired names":          "Lecci\xf3n 2.mp4",
+		"a repaired and a valid name": "Lecci_.mp4",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := buildPartialPoolFileDescriptors(&metainfo.Info{Name: "Course", PieceLength: 16384, Files: []metainfo.FileInfo{
+				{Path: []string{"Lecci\xf3n 1.mp4"}, Length: 500},
+				{Path: []string{second}, Length: 700},
+			}})
+			require.ErrorIs(t, err, linktree.ErrSharedPath)
+		})
 	}
 }
 

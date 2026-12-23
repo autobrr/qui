@@ -229,6 +229,71 @@ func TestHashedIsolationFolder(t *testing.T) {
 	}
 }
 
+func libtorrentUTF8Repair(name string) string {
+	var out []byte
+	for i := 0; i < len(name); {
+		lead := name[i]
+		length := 0
+		for bit := byte(0x80); bit >= 0x04 && lead&bit != 0; bit >>= 1 {
+			length++
+		}
+		switch {
+		case length == 0:
+			out = append(out, lead)
+			i++
+			continue
+		case length == 1 || length == 6:
+			out = append(out, '_')
+			i++
+			continue
+		case length > len(name)-i:
+			return string(append(out, '_'))
+		}
+		point := int(lead & (0xff >> (length + 1)))
+		valid := length <= 4
+		for _, next := range []byte(name[i+1 : i+length]) {
+			valid = valid && next&0xc0 == 0x80
+			point = point<<6 | int(next&0x3f)
+		}
+		lowest := [...]int{2: 0x80, 3: 0x800, 4: 0x10000, 5: 0}[length]
+		if !valid || point < lowest || point > 0x10ffff || point >= 0xd800 && point <= 0xdfff {
+			out = append(out, '_')
+		} else {
+			out = append(out, name[i:i+length]...)
+		}
+		i += length
+	}
+	return string(out)
+}
+
+func TestTorrentPathName_InvalidUTF8(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{"Latin-1 byte takes the bytes that its length announces", "Pifar\xe9ly", "Pifar_"},
+		{"Latin-1 byte inside a word", "Fran\xe7ois", "Fran_s"},
+		{"sequence cut off at the end", "Movie\xe2\x80", "Movie_"},
+		{"stray continuation bytes", "a\x80\xbfb", "a__b"},
+		{"bytes that start no sequence", "\xff\xfe", "__"},
+		{"overlong form", "a\xc0\xafb", "a_b"},
+		{"surrogate", "a\xed\xa0\x80b", "a_b"},
+		{"five-byte prefix", "a\xf8\x88\x80\x80\x80b", "a_b"},
+		{"six-byte prefix", "a\xfc\x80b", "a__b"},
+		{"directional character after the replaced bytes", "\xe7ab\u200ec", "_c"},
+		{"replacement character in valid text", "a\ufffdb", "a\ufffdb"},
+		{"replacement character beside an invalid byte", "a\ufffd\xff", "a\ufffd_"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := TorrentPathName(tt.input); got != tt.want {
+				t.Errorf("TorrentPathName(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+}
+
 func FuzzTorrentFilePathMatchesReference(f *testing.F) {
 	for _, seed := range [][3]string{
 		{"Album", "Disc 1", "01 - Track.flac"},
@@ -237,6 +302,7 @@ func FuzzTorrentFilePathMatchesReference(f *testing.F) {
 		{"Movie.\xe1\xff.2024", "sub\xff\xfe\u200e", "file.mkv"},
 		{"", "\u200e", "track.flac"},
 		{"\u202a\u202b\u202c\u202d", "\xe2\x80", "\xe2"},
+		{"Fran\xe7ois", "\xe1\u200e", "\xfb\u202e.flac"},
 	} {
 		f.Add(seed[0], seed[1], seed[2])
 	}
@@ -248,7 +314,7 @@ func FuzzTorrentFilePathMatchesReference(f *testing.F) {
 			default:
 				return r
 			}
-		}, strings.ToValidUTF8(name, "\ufffd"))
+		}, libtorrentUTF8Repair(name))
 	}
 	f.Fuzz(func(t *testing.T, root, dir, file string) {
 		if got, want := TorrentPathName(root), filter(root); got != want {
