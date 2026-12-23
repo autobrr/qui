@@ -290,7 +290,7 @@ func (s *singleAdd) processLinkMode(
 	if treeErr, failed := errors.AsType[*linktree.Error](err); failed {
 		if errors.Is(treeErr.Err, linktree.ErrSharedPath) {
 			logLinkError(zerolog.InfoLevel, err, planFailed)
-			return failure(runresult.Rejected, fmt.Sprintf("Skipped %s mode: %v", mode.name, treeErr.Err))
+			return failure(runresult.PathConflict, fmt.Sprintf("Skipped %s mode: %v", mode.name, treeErr.Err))
 		}
 		message := fmt.Sprintf("Failed to create %s tree: %v", mode.name, treeErr.Err)
 		handle, level, what := handleCreateError, zerolog.ErrorLevel, "failed to create link tree, aborting"

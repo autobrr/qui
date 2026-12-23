@@ -756,6 +756,7 @@
       "skippedRecheck": "已跳過 - 需要重新檢查",
       "skippedRecheckFixTag": "已跳過 - 修復標籤不同，需要重新檢查",
       "skippedUnsafePieces": "已跳過 - 不安全的分塊",
+      "skippedPathConflict": "已跳過 - 路徑衝突",
       "requiresHardlinkReflink": "已跳過 - 需要硬連結/引用連結模式",
       "error": "錯誤",
       "queued": "排隊中",

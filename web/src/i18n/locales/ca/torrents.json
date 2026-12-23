@@ -1642,6 +1642,7 @@
       "skippedRecheck": "Omès: cal tornar-ho a comprovar",
       "skippedRecheckFixTag": "Omès: l'etiqueta de correcció no coincideix, cal tornar-ho a comprovar",
       "skippedUnsafePieces": "Omès: peces insegures",
+      "skippedPathConflict": "Omès: conflicte de camins",
       "requiresHardlinkReflink": "Omès: cal el mode hardlink/reflink",
       "error": "Error",
       "queued": "A la cua",

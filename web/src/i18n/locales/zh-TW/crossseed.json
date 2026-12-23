@@ -841,6 +841,7 @@
       "skippedRecheckFixTag": "需要重新檢查：修復標籤不同",
       "unsafePieces": "額外檔案共用區塊",
       "contentMismatch": "內容不同",
+      "pathConflict": "檔案路徑衝突",
       "seasonPackCooldown": "等待季度包冷卻",
       "wouldAdd": "實際執行時會新增",
       "noInstance": "沒有實例可以接收",

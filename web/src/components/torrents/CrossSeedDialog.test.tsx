@@ -541,6 +541,14 @@ describe("CrossSeedDialog routed adds", () => {
     expect(getByText("crossseed:route.foundOnRoutedTo")).toBeTruthy()
   })
 
+  it("names a path conflict as its own status", () => {
+    const { getByText } = render(
+      <CrossSeedDialog {...baseProps} hasSearched results={appliedRow} applyOutcomes={applyOutcomesFor({ ...notRouted, success: false, status: "path_conflict", class: "skipped" })} />
+    )
+
+    expect(getByText("crossSeedDialog.status.skippedPathConflict")).toBeTruthy()
+  })
+
   it.each([
     ["the Cross-seed instance of a routed result", routed, 2, "seeds"],
     ["the instance of a result that is not routed", notRouted, 1, "lib"],

@@ -867,6 +867,7 @@
       "skippedRecheckFixTag": "Vyžaduje překontrolování: liší se opravný tag",
       "unsafePieces": "Další soubory sdílejí části",
       "contentMismatch": "Obsah se liší",
+      "pathConflict": "Cesty souborů kolidují",
       "seasonPackCooldown": "Čeká na prodlevu sezónního balíčku",
       "wouldAdd": "Bylo by přidáno",
       "noInstance": "Žádná instance ho nemůže přijmout",

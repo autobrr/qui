@@ -849,6 +849,7 @@
       "skippedRecheckFixTag": "Needs a recheck: fix tag differs",
       "unsafePieces": "Extra files share pieces",
       "contentMismatch": "Content differs",
+      "pathConflict": "File paths conflict",
       "seasonPackCooldown": "Waits for season pack cooldown",
       "wouldAdd": "Would add",
       "noInstance": "No instance could take it",

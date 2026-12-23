@@ -27,6 +27,7 @@ const reasonKeys = {
   skipped_recheck_fix_tag: "crossseed:runResult.reasons.skippedRecheckFixTag",
   skipped_unsafe_pieces: "crossseed:runResult.reasons.unsafePieces",
   content_mismatch: "crossseed:runResult.reasons.contentMismatch",
+  path_conflict: "crossseed:runResult.reasons.pathConflict",
   season_pack_cooldown: "crossseed:runResult.reasons.seasonPackCooldown",
   would_add: "crossseed:runResult.reasons.wouldAdd",
   no_instance: "crossseed:runResult.reasons.noInstance",
