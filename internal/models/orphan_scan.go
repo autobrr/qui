@@ -54,7 +54,7 @@ type OrphanScanRun struct {
 	FilesystemMode     FilesystemMode      "json:\"filesystemMode\" api:\"enum\" desc:\"How qui reached the instance's files when this run scanned them. Deletion is refused for runs whose mode no longer matches the instance, for runs without `identityComplete`, or for `remote` runs whose SSH endpoint changed since the scan.\""
 	IdentityComplete   bool                `json:"identityComplete" desc:"True when the scan read a file identity for every regular file it listed or protected. A run can be deleted only when it is true, since without identity a second path to a torrent's file looks like an orphan."`
 	LinkBaseDirs       []string            `json:"linkBaseDirs,omitzero" desc:"Link base directories of the instance that the run walked besides its scan paths. Only the response for one run includes this field; the runs list leaves it out."`
-	LinkBaseDirFiles   int                 `json:"linkBaseDirFiles,omitzero" desc:"Number of entries in filesFound that only a link base directory brought into the scan. Automatic cleanup never deletes them. Only the response for one run includes this field; the runs list leaves it out."`
+	LinkBaseDirFiles   int                 `json:"linkBaseDirFiles,omitzero" desc:"Number of entries in filesFound that only a link base directory brought into the scan. Automatic cleanup never deletes them. It is missing for an earlier run whose kept entries qui no longer stores. Only the response for one run includes this field; the runs list leaves it out."`
 	FilesKept          int                 `json:"filesKept" desc:"Number of entries that automatic cleanup kept for review, because only a link base directory brought them into the scan"`
 	FilesystemEndpoint string              `json:"-"`
 }

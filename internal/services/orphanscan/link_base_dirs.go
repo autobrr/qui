@@ -249,10 +249,10 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read link base directory %s, so this scan lists nothing from it: %v", root, err))
 		case keys.gaps > 0:
 			keys.incomplete = incomplete
-			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read every file in link base directory %s, so this scan lists nothing from it. The first one is %s.", root, keys.firstGap))
+			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read every file in link base directory %s, so this scan lists nothing from it. The first path is %s.", root, keys.firstGap))
 		default:
 			if entry, err := backend.Lstat(ctx, root); err == nil && entry.IsSymlink {
-				walk.warnings = append(walk.warnings, fmt.Sprintf("Link base directory %s is a symbolic link, so this scan lists nothing from it. Set the folder that it points to instead.", root))
+				walk.warnings = append(walk.warnings, fmt.Sprintf("Link base directory %s is a symbolic link, so this scan does not walk it. Set the folder that it points to instead.", root))
 			}
 			for i := range orphans {
 				orphans[i].LinkBaseDirOnly = true

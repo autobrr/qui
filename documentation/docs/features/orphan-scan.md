@@ -96,7 +96,7 @@ These paths come from qBittorrent, so they are paths as qBittorrent sees them. I
 
 ## Link base directories
 
-In [hardlink or reflink mode](./cross-seed/hardlink-mode.md), qui builds the files of a cross-seed below a link base directory of the instance, for example `/data/links/TrackerA/Some.Show.S01E01.mkv/`. When the torrent is gone and its files stay, often no scan path reaches that folder. Each scan therefore also walks every link base directory that the instance has configured. This holds for each directory in the comma-separated list, and also when link mode is now off but the directory is still configured. There is no setting for it. If a link base directory is itself a symbolic link, qui lists nothing from it and says so in the run details. Set the folder that the link points to instead.
+In [hardlink or reflink mode](./cross-seed/hardlink-mode.md), qui builds the files of a cross-seed below a link base directory of the instance, for example `/data/links/TrackerA/Some.Show.S01E01.mkv/`. When the torrent is gone and its files stay, often no scan path reaches that folder. Each scan therefore also walks every link base directory that the instance has configured. This holds for each directory in the comma-separated list, and also when link mode is now off but the directory is still configured. There is no setting for it. If a link base directory is itself a symbolic link, qui does not walk it and says so in the run details. Set the folder that the link points to instead.
 
 qui keeps no record of the files that it linked, so it cannot tell a leftover cross-seed from a file that you put there yourself. For this reason the files that only a link base directory brings into the scan are handled with more care:
 

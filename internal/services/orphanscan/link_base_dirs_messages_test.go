@@ -63,6 +63,7 @@ func TestLinkBaseDirs_AScheduledRunStoresAndReportsOnlyItsOwnKeptRows(t *testing
 		earlier, err := f.store.ListFiles(t.Context(), first, 10, 0, "")
 		require.NoError(t, err)
 		require.Empty(t, earlier)
+		require.Len(t, events, 2)
 		for _, id := range []int64{first, f.runID} {
 			run, err := f.store.GetRun(t.Context(), id)
 			require.NoError(t, err)
@@ -70,4 +71,20 @@ func TestLinkBaseDirs_AScheduledRunStoresAndReportsOnlyItsOwnKeptRows(t *testing
 			require.Equal(t, 1, (<-events).OrphanScanFilesKept)
 		}
 	}
+}
+
+func TestLinkBaseDirs_APartialRunWithOnlyLinkRowsReportsThemOnce(t *testing.T) {
+	events := make(chan notifications.Event, 10)
+	opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, events: events, missingSavePath: true}
+	f := newLinkFixture(t, opts, func(f *linkFixture) { writeFile(t, filepath.Join(f.links, "x.mkv")) })
+
+	run := f.run(t)
+	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status)
+	require.True(t, run.Partial)
+	require.Len(t, events, 1)
+	event := <-events
+	require.True(t, event.OrphanScanPartial)
+	require.Equal(t, 1, event.OrphanScanFilesFound)
+	require.Equal(t, 1, event.OrphanScanFilesKept)
+	require.Equal(t, run.ErrorMessage, event.ErrorMessage)
 }

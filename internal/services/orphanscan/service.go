@@ -1168,7 +1168,9 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	s.emitRun(instanceID, runID)
 
 	log.Info().Int64("run", runID).Int("files", len(allOrphans)).Msg("orphanscan: preview ready")
-	if partial {
+	onlyLinkRows := len(allOrphans) > 0 && countScanPathRows(allOrphans) == 0
+	keptOnly := s.maybeAutoCleanup(ctx, instanceID, runID, settings, filesFound, onlyLinkRows)
+	if partial && !keptOnly {
 		startedAt, _ := s.getRunTimes(ctx, runID)
 		s.notify(ctx, notifications.Event{
 			Type:                 notifications.EventOrphanScanCompleted,
@@ -1181,8 +1183,6 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 			CompletedAt:          new(time.Now()),
 		})
 	}
-
-	s.maybeAutoCleanup(ctx, instanceID, runID, settings, filesFound, len(allOrphans) > 0 && countScanPathRows(allOrphans) == 0)
 }
 
 func truncationLess(d fsops.PathDialect, previewSort string) func(a, b OrphanFile) bool {
@@ -1253,22 +1253,22 @@ func dedupeOrphans(d fsops.PathDialect, allOrphans []OrphanFile) []OrphanFile {
 	return out
 }
 
-func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID int64, settings *models.OrphanScanSettings, filesFound int, onlyLinkRows bool) {
+func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID int64, settings *models.OrphanScanSettings, filesFound int, onlyLinkRows bool) (keptOnly bool) {
 	run, err := s.store.GetRun(ctx, runID)
 	if err != nil || run == nil {
 		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to get run for auto-cleanup check")
-		return
+		return false
 	}
 
 	if run.TriggeredBy != "scheduled" || settings == nil || !settings.AutoCleanupEnabled {
-		return
+		return false
 	}
 	if onlyLinkRows {
 		s.keepLinkBaseDirRun(ctx, instanceID, run)
-		return
+		return true
 	}
 	if run.Partial {
-		return
+		return false
 	}
 
 	maxFiles := settings.AutoCleanupMaxFiles
@@ -1281,7 +1281,7 @@ func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID in
 			Int("filesFound", filesFound).
 			Int("threshold", maxFiles).
 			Msg("orphanscan: skipping auto-cleanup (file count exceeds threshold)")
-		return
+		return false
 	}
 
 	log.Info().
@@ -1300,7 +1300,7 @@ func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID in
 				StartedAt:       startedAt,
 				CompletedAt:     completedAt,
 			})
-			return
+			return false
 		}
 		if errors.Is(err, fsops.ErrNotCapable) {
 			log.Info().Err(err).Int64("run", runID).Msg("orphanscan: skipping auto-cleanup, this filesystem access cannot delete")
@@ -1311,16 +1311,17 @@ func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID in
 			warning := strings.TrimSpace(run.ErrorMessage + "\n\n" + reason)
 			if warnErr := s.store.UpdateRunWarning(ctx, runID, warning); warnErr != nil {
 				log.Error().Err(warnErr).Int64("run", runID).Msg("orphanscan: failed to record the skipped auto-cleanup")
-				return
+				return false
 			}
 			s.emitRun(instanceID, runID)
-			return
+			return false
 		}
 		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: auto-cleanup failed to start deletion")
 	}
+	return false
 }
 
-func (s *Service) keepLinkRows(ctx context.Context, run *models.OrphanScanRun) error {
+func (s *Service) markLinkRowsKept(ctx context.Context, run *models.OrphanScanRun) error {
 	if err := s.store.KeepLinkBaseDirOnlyFiles(ctx, run.ID); err != nil {
 		return err
 	}
@@ -1341,7 +1342,7 @@ func (s *Service) keepLinkBaseDirRun(ctx context.Context, instanceID int, run *m
 		log.Info().Int64("run", run.ID).Msg("orphanscan: run is no longer ready for review, keeping nothing")
 		return
 	}
-	if err := s.keepLinkRows(ctx, run); err != nil {
+	if err := s.markLinkRowsKept(ctx, run); err != nil {
 		s.failRun(ctx, run.ID, instanceID, fmt.Sprintf("failed to keep the files of the link base directories: %v", err))
 		return
 	}
@@ -1351,14 +1352,12 @@ func (s *Service) keepLinkBaseDirRun(ctx context.Context, instanceID int, run *m
 	}
 	s.emitRun(instanceID, run.ID)
 	log.Info().Int64("run", run.ID).Int("kept", run.FilesFound).Msg("orphanscan: auto-cleanup kept the files of the link base directories for review")
-	if run.Partial {
-		return
-	}
 	startedAt, completedAt := s.getRunTimes(ctx, run.ID)
 	s.notify(ctx, notifications.Event{
 		Type:                 notifications.EventOrphanScanCompleted,
 		InstanceID:           instanceID,
 		OrphanScanRunID:      run.ID,
+		OrphanScanPartial:    run.Partial,
 		OrphanScanFilesFound: run.FilesFound,
 		OrphanScanFilesKept:  run.FilesKept,
 		ErrorMessage:         run.ErrorMessage,
@@ -1393,7 +1392,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		return
 	}
 	if rows == keepLinkBaseDirRows && run.LinkBaseDirFiles > 0 {
-		if err := s.keepLinkRows(ctx, run); err != nil {
+		if err := s.markLinkRowsKept(ctx, run); err != nil {
 			s.failRun(ctx, runID, instanceID, fmt.Sprintf("failed to keep the files of the link base directories: %v", err))
 			return
 		}
