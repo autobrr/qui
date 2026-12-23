@@ -90,11 +90,7 @@ func TestLinkBaseDirs_AnInstanceThatSharesOnlyALinkBaseDirectoryLeavesTheScanPat
 	lock := func(t *testing.T, a *aliasFixture) string {
 		locked := a.link("TrackerB", "locked")
 		writeFile(t, filepath.Join(locked, "peer", "peer.mkv"))
-		require.NoError(t, os.Chmod(locked, 0))
-		t.Cleanup(func() { _ = os.Chmod(locked, 0o750) })
-		if _, err := os.ReadDir(locked); err == nil {
-			t.Skip("this user reads a folder without permission")
-		}
+		deny(t, locked)
 		return filepath.Join(locked, "peer")
 	}
 	for name, add := range map[string]func(t *testing.T, a *aliasFixture){
@@ -114,8 +110,7 @@ func TestLinkBaseDirs_AnInstanceThatSharesOnlyALinkBaseDirectoryLeavesTheScanPat
 			store := filepath.Join(a.root, "store")
 			writeFile(t, filepath.Join(store, "locked", "peer.mkv"))
 			require.NoError(t, os.Symlink(store, a.link("store")))
-			require.NoError(t, os.Chmod(filepath.Join(store, "locked"), 0))
-			t.Cleanup(func() { _ = os.Chmod(filepath.Join(store, "locked"), 0o750) })
+			deny(t, filepath.Join(store, "locked"))
 			a.add(2, hPeer, a.link("store"), qbt.TorrentStatePausedUp, "locked/peer.mkv")
 		},
 	} {
@@ -203,11 +198,7 @@ func TestLinkBaseDirs_ALinkBaseDirectoryItCannotLookUpIsNotMissing(t *testing.T)
 	f := newLinkFixture(t, linkOptions{noTorrents: true, noDefaultSavePath: true, baseDirs: base}, func(f *linkFixture) {
 		writeFile(t, filepath.Join(base(f.root), "x.mkv"))
 		locked := filepath.Join(f.root, "locked")
-		require.NoError(t, os.Chmod(locked, 0))
-		t.Cleanup(func() { _ = os.Chmod(locked, 0o750) })
-		if _, err := os.ReadDir(locked); err == nil {
-			t.Skip("this user reads a folder without permission")
-		}
+		deny(t, locked)
 	})
 
 	run := f.run(t)

@@ -73,6 +73,8 @@ func linkBaseDirAncestorKeys(ctx context.Context, backend fsops.Backend, instanc
 				if !pathGone(err) && !errors.Is(err, fs.ErrPermission) {
 					failed = err
 				}
+			} else if info.FileIDErr != nil {
+				failed = info.FileIDErr
 			} else if key, err := fileKey(info, instance); err == nil {
 				keys[key] = struct{}{}
 			}

@@ -320,3 +320,77 @@ func TestLinkBaseDirs_AnInstanceThatStartsToUseAScanPathDuringTheReadProtectsIt(
 		require.Equal(t, state == qbt.TorrentStateCheckingUp, a.run(t).Partial)
 	}
 }
+
+type noIdentity struct {
+	fsops.Backend
+	path string
+}
+
+func (b noIdentity) Stat(ctx context.Context, path string) (*fsops.LstatInfo, error) {
+	info, err := b.Backend.Stat(ctx, path)
+	return b.without(info, path), err
+}
+
+func (b noIdentity) Lstat(ctx context.Context, path string) (*fsops.LstatInfo, error) {
+	info, err := b.Backend.Lstat(ctx, path)
+	return b.without(info, path), err
+}
+
+func (b noIdentity) without(info *fsops.LstatInfo, path string) *fsops.LstatInfo {
+	if info == nil || path != b.path {
+		return info
+	}
+	unknown := *info
+	unknown.FileIDErr = errLstat
+	return &unknown
+}
+
+func TestLinkBaseDirs_AFolderWithoutAnIdentityKeepsTheDiscFolder(t *testing.T) {
+	for name, path := range map[string]func(a *aliasFixture) string{
+		"the link base directory":      func(a *aliasFixture) string { return filepath.Join(a.root, "into", "base") },
+		"a folder in the disc folder":  func(a *aliasFixture) string { return filepath.Join(a.downloads, "Movie", "BDMV", "other") },
+		"the folder of that directory": func(a *aliasFixture) string { return filepath.Join(a.root, "into") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
+				writeFile(t, filepath.Join(a.downloads, "Movie", "BDMV", "index.bdmv"))
+				require.NoError(t, os.Mkdir(filepath.Join(a.downloads, "Movie", "BDMV", "other"), 0o750))
+				require.NoError(t, os.MkdirAll(a.link("store", "base"), 0o750))
+				require.NoError(t, os.Symlink(a.link("store"), filepath.Join(a.root, "into")))
+			})
+			a.instance.HardlinkBaseDir = filepath.Join(a.root, "into", "base")
+			a.svc.backendPool = fsops.NewPool(linkInstanceGetter{a.instance}, noIdentity{local.NewBackend(), path(a)})
+
+			reasons := a.confirm(t)
+			require.Contains(t, reasons["downloads/Movie"], errLstat.Error())
+			require.Equal(t, "deleted: ", reasons["downloads/old.mkv"])
+			require.DirExists(t, filepath.Join(a.downloads, "Movie"))
+		})
+	}
+}
+
+func TestLinkBaseDirs_AScheduledRunWithOnlyLinkRowsEndsAfterAFailedWrite(t *testing.T) {
+	for name, tc := range map[string]struct {
+		sql    string
+		status models.OrphanScanRunStatus
+	}{
+		"the counts": {`CREATE TRIGGER reject BEFORE UPDATE OF files_found ON orphan_scan_runs
+			BEGIN SELECT RAISE(ABORT, 'write failed'); END`, models.OrphanScanRunStatusCompleted},
+		"the start": {`CREATE TRIGGER reject BEFORE UPDATE OF status ON orphan_scan_runs WHEN NEW.status = 'deleting'
+			BEGIN SELECT RAISE(ABORT, 'write failed'); END`, models.OrphanScanRunStatusFailed},
+	} {
+		for _, partial := range []bool{true, false} {
+			f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 100, missingSavePath: partial, failSQL: tc.sql}, func(f *linkFixture) {
+				writeFile(t, filepath.Join(f.links, "x.mkv"))
+			})
+
+			run := f.run(t)
+			require.Equal(t, tc.status, run.Status, "%s, partial %v: %s", name, partial, run.ErrorMessage)
+			require.FileExists(t, filepath.Join(f.links, "x.mkv"))
+			if tc.status == models.OrphanScanRunStatusCompleted {
+				require.Equal(t, partial, run.Partial)
+				require.Equal(t, []linkRow{{path: "links/x.mkv", only: true, status: models.OrphanScanFileStatusKept}}, f.rows(t))
+			}
+		}
+	}
+}

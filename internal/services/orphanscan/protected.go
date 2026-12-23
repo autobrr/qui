@@ -4,6 +4,7 @@
 package orphanscan
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -63,7 +64,13 @@ func (p *protectedPaths) linkBaseDirIn(ctx context.Context, dir string, backend 
 		return false, nil
 	}
 	folders, _, err := foldersIn(ctx, backend, dir)
-	return slices.ContainsFunc(folders, p.linkBaseDirIDs), err
+	for _, folder := range folders {
+		if p.linkBaseDirIDs(folder) {
+			return true, nil
+		}
+		err = cmp.Or(err, folder.FileIDErr)
+	}
+	return false, err
 }
 
 func (p *protectedPaths) torrentFile(path string) bool {

@@ -112,3 +112,44 @@ func TestLinkRowGuard_AnSSHChangeFailsADeletionWhoseRowsAllStay(t *testing.T) {
 	require.Equal(t, FilesystemModeChangedMessage, failed.ErrorMessage)
 	require.FileExists(t, filepath.Join(links, "x.mkv"))
 }
+
+func TestLinkRowGuard_AnSSHChangeSkipsTheRowsThatDoNotStay(t *testing.T) {
+	f := newModeFixture(t, "orphanscan-link-rows-ssh-change-skip", models.FilesystemModeRemote, nil)
+	f.setTier(models.SSHTierExec)
+	require.NoError(t, os.Mkdir(filepath.Join(filepath.Dir(f.orphan), "Gone"), 0o750))
+	settings, err := f.store.GetSettings(t.Context(), 1)
+	require.NoError(t, err)
+	settings.DeleteAbandonedDirs = true
+	_, err = f.store.UpsertSettings(t.Context(), settings)
+	require.NoError(t, err)
+	run := f.scan(t, "manual")
+	rows, err := f.store.GetFilesForDeletion(t.Context(), run.ID)
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+
+	replacePinOnFileMap(t, f)
+	f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
+
+	require.Equal(t, models.OrphanScanRunStatusFailed, f.run(t, run.ID).Status)
+	rows, err = f.store.ListFiles(t.Context(), run.ID, 100, 0, "")
+	require.NoError(t, err)
+	for _, row := range rows {
+		require.Equal(t, models.OrphanScanFileStatusSkipped, row.Status)
+	}
+}
+
+func TestLinkRowGuard_ADeletionWithoutRowsDoesNotAskAboutTheSSHSettings(t *testing.T) {
+	f := newModeFixture(t, "orphanscan-no-rows-ssh-change", models.FilesystemModeRemote, nil)
+	f.setTier(models.SSHTierExec)
+	run := f.scan(t, "manual")
+	rows, err := f.store.GetFilesForDeletion(t.Context(), run.ID)
+	require.NoError(t, err)
+	for _, row := range rows {
+		require.NoError(t, f.store.UpdateFileStatus(t.Context(), row.ID, "skipped", ""))
+	}
+
+	replacePinOnFileMap(t, f)
+	f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
+
+	require.Equal(t, models.OrphanScanRunStatusCompleted, f.run(t, run.ID).Status)
+}

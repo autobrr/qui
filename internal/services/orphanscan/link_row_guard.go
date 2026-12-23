@@ -40,16 +40,20 @@ func (s *Service) newLinkRowGuard(ctx context.Context, scanned *models.Instance,
 	}
 	files := NewTorrentFileMap(d)
 	paths := slices.Clone(own.torrentPaths)
-	for _, inst := range peers {
-		peer, err := s.buildInstanceFileMap(ctx, inst.ID, scanned, 2*time.Minute, backend, true)
+	for _, inst := range append(peers, scanned) {
+		read, err := s.buildInstanceFileMap(ctx, inst.ID, scanned, 5*time.Minute, backend, fileMapRead{paths: true, helperTorrents: true})
 		if err != nil {
 			return &linkRowGuard{held: fmt.Sprintf("could not read the torrents of instance %q, %s: %v. Check that instance, then run a new scan", inst.Name, linkRowsKept, err)}
 		}
-		if held := peer.holdsLinkRows(fmt.Sprintf("instance %q", inst.Name)); held != "" {
+		who := fmt.Sprintf("instance %q", inst.Name)
+		if inst.ID == scanned.ID {
+			who = "this instance"
+		}
+		if held := read.holdsLinkRows(who); held != "" {
 			return &linkRowGuard{held: held}
 		}
-		files.MergeFrom(peer.fileMap)
-		paths = append(paths, peer.torrentPaths...)
+		files.MergeFrom(read.fileMap)
+		paths = append(paths, read.torrentPaths...)
 	}
 	if held := own.holdsLinkRows("this instance"); held != "" {
 		return &linkRowGuard{held: held}

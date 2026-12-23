@@ -1182,7 +1182,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		})
 	}
 
-	s.maybeAutoCleanup(ctx, instanceID, runID, settings, filesFound)
+	s.maybeAutoCleanup(ctx, instanceID, runID, settings, filesFound, len(allOrphans) > 0 && countScanPathRows(allOrphans) == 0)
 }
 
 func truncationLess(d fsops.PathDialect, previewSort string) func(a, b OrphanFile) bool {
@@ -1253,7 +1253,7 @@ func dedupeOrphans(d fsops.PathDialect, allOrphans []OrphanFile) []OrphanFile {
 	return out
 }
 
-func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID int64, settings *models.OrphanScanSettings, filesFound int) {
+func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID int64, settings *models.OrphanScanSettings, filesFound int, onlyLinkRows bool) {
 	run, err := s.store.GetRun(ctx, runID)
 	if err != nil || run == nil {
 		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to get run for auto-cleanup check")
@@ -1263,7 +1263,7 @@ func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID in
 	if run.TriggeredBy != "scheduled" || settings == nil || !settings.AutoCleanupEnabled {
 		return
 	}
-	if run.FilesFound > 0 && run.LinkBaseDirFiles == run.FilesFound {
+	if onlyLinkRows {
 		s.keepLinkBaseDirRun(ctx, instanceID, run)
 		return
 	}
@@ -1322,8 +1322,12 @@ func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID in
 
 func (s *Service) keepLinkBaseDirRun(ctx context.Context, instanceID int, run *models.OrphanScanRun) {
 	started, err := s.store.StartRunDeletion(ctx, run.ID)
-	if err != nil || !started {
-		log.Info().Err(err).Int64("run", run.ID).Msg("orphanscan: run is no longer ready for review, keeping nothing")
+	if err != nil {
+		s.failRun(ctx, run.ID, instanceID, fmt.Sprintf("failed to start keeping the files of the link base directories: %v", err))
+		return
+	}
+	if !started {
+		log.Info().Int64("run", run.ID).Msg("orphanscan: run is no longer ready for review, keeping nothing")
 		return
 	}
 	if err := s.store.KeepLinkBaseDirOnlyFiles(ctx, run.ID); err != nil {
@@ -2346,7 +2350,12 @@ func (s *Service) instanceScanRootsForOverlap(ctx context.Context, d fsops.PathD
 	return lastRun.ScanPaths, "last_completed_run", nil
 }
 
-func (s *Service) buildInstanceFileMap(ctx context.Context, instanceID int, scanned *models.Instance, timeout time.Duration, backend fsops.Backend, wantPaths bool) (*buildFileMapResult, error) {
+type fileMapRead struct {
+	paths          bool
+	helperTorrents bool
+}
+
+func (s *Service) buildInstanceFileMap(ctx context.Context, instanceID int, scanned *models.Instance, timeout time.Duration, backend fsops.Backend, read fileMapRead) (*buildFileMapResult, error) {
 	if timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, timeout)
@@ -2365,7 +2374,7 @@ func (s *Service) buildInstanceFileMap(ctx context.Context, instanceID int, scan
 	if err != nil {
 		return nil, err
 	}
-	torrents, err := s.sync.GetTorrentRefsFresh(ctx, instanceID, qbittorrent.TorrentRefFilter{})
+	torrents, err := s.sync.GetTorrentRefsFresh(ctx, instanceID, qbittorrent.TorrentRefFilter{WithHelperTorrents: read.helperTorrents})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
 	}
@@ -2375,7 +2384,7 @@ func (s *Service) buildInstanceFileMap(ctx context.Context, instanceID int, scan
 		return nil, fmt.Errorf("failed to get torrent files: %w", err)
 	}
 
-	result, err := buildFileMapFromTorrents(backend.Paths(), torrents, filesByHash, wantPaths)
+	result, err := buildFileMapFromTorrents(backend.Paths(), torrents, filesByHash, read.paths)
 	if err != nil {
 		return nil, err
 	}
@@ -2389,7 +2398,7 @@ func (s *Service) buildInstanceFileMap(ctx context.Context, instanceID int, scan
 func (s *Service) buildFileMap(ctx context.Context, scanned *models.Instance, backend fsops.Backend, scope scanScope) (*buildFileMapResult, error) {
 	instanceID := scanned.ID
 	d := backend.Paths()
-	result, err := s.buildInstanceFileMap(ctx, instanceID, scanned, 5*time.Minute, backend, scope.TorrentPaths)
+	result, err := s.buildInstanceFileMap(ctx, instanceID, scanned, 5*time.Minute, backend, fileMapRead{paths: scope.TorrentPaths})
 	if err != nil {
 		return nil, err
 	}
@@ -2432,7 +2441,7 @@ func (s *Service) buildFileMap(ctx context.Context, scanned *models.Instance, ba
 			otherRoots, source = confirmedRoots, "live"
 		}
 
-		otherResult, err := s.buildInstanceFileMap(ctx, inst.ID, scanned, 2*time.Minute, backend, scope.TorrentPaths)
+		otherResult, err := s.buildInstanceFileMap(ctx, inst.ID, scanned, 2*time.Minute, backend, fileMapRead{paths: scope.TorrentPaths})
 		if err != nil && (source != "live" || scanRootsOverlap(d, result.scanRoots, otherRoots)) {
 			return nil, fmt.Errorf("overlapping %s unavailable (id=%d name=%q): %w", peer, inst.ID, inst.Name, err)
 		}

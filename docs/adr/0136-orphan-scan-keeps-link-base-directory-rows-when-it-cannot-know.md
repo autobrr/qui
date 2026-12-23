@@ -7,7 +7,7 @@ date: 2026-12-22
 
 Orphan scan lists files in a Link base directory that no torrent uses (#5500). A torrent can reach such a file under a different path, through a bind mount or a symbolic link. The scan compares path text between instances, so it does not see a torrent of another instance that does this.
 
-A deletion that holds rows from a Link base directory reads the torrents of the scanned instance and of every other active instance on the same filesystem, and compares file identity. It keeps a row that a torrent uses, a row that it could not check, a row that became a symbolic link, and a folder that holds one. It keeps all of these rows while one of the instances has a torrent without a file list, runs a Transfer, has a torrent path that qui may not look up, or does not give qui its torrent files. In each of these cases a torrent can use a listed file, and qui cannot tell which one.
+A deletion that holds rows from a Link base directory reads the torrents of the scanned instance and of every other active instance on the same filesystem, Helper torrents included, and compares file identity. It keeps a row that a torrent uses, a row that it could not check, a row that became a symbolic link, and a folder that holds one. It keeps all of these rows while one of the instances has a torrent without a file list, runs a Transfer, has a torrent path that qui may not look up, or does not give qui its torrent files. In each of these cases a torrent can use a listed file, and qui cannot tell which one.
 
 The rule does not apply to rows that a Scan path finds. Orphan scan already deleted those before it listed Link base directories, and a stricter rule for them is a separate decision.
 
@@ -20,5 +20,5 @@ The rule does not apply to rows that a Scan path finds. Orphan scan already dele
 ## Consequences
 
 - A magnet that never gets its metadata, on any of these instances, keeps the Link base directory rows until the user removes it. The rows from Scan paths are still deleted.
-- An instance that shares only a Link base directory with the scanned one never makes orphan scan delete more from Scan paths or stop their cleanup. Orphan scan can keep a file there that the instance uses under another path.
+- An instance that shares only a Link base directory with the scanned one never makes orphan scan delete more from Scan paths. It does not stop their cleanup either, as long as qui can reach it. When qui cannot, the scan and the deletion fail, as before. Orphan scan can keep a file there that the instance uses under another path.
 - A deletion that holds such rows reads the file lists of every one of these instances.

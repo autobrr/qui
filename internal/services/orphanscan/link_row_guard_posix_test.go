@@ -399,7 +399,7 @@ func TestLinkRowGuard_DeletesAHardlinkOfAFileATorrentUsesElsewhere(t *testing.T)
 	require.FileExists(t, seed)
 }
 
-func TestLinkRowGuard_ReadsAnotherInstanceWithADeadline(t *testing.T) {
+func TestLinkRowGuard_ReadsEachInstanceWithADeadline(t *testing.T) {
 	a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) { writeFile(t, a.link("T", "x.mkv")) })
 	rows, err := a.store.GetFilesForDeletion(t.Context(), a.runID)
 	require.NoError(t, err)
@@ -413,5 +413,33 @@ func TestLinkRowGuard_ReadsAnotherInstanceWithADeadline(t *testing.T) {
 
 	guard := a.svc.newLinkRowGuard(t.Context(), a.instance, local.NewBackend(), &buildFileMapResult{}, rows)
 	require.Empty(t, guard.held)
-	require.Equal(t, 2, deadlines)
+	require.Equal(t, 3, deadlines)
+}
+
+func TestLinkRowGuard_KeepsAFileThatAHelperTorrentUses(t *testing.T) {
+	for _, id := range []int{1, 2} {
+		for _, below := range []func(a *aliasFixture) string{
+			func(a *aliasFixture) string { return a.link("T") },
+			func(a *aliasFixture) string { return a.alias("T") },
+		} {
+			a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
+				writeFile(t, a.link("T", "x.mkv"))
+				writeFile(t, a.link("T", "stray.mkv"))
+			})
+			stubSync(a.svc).helpers = map[string]bool{hHelper: true}
+			a.add(id, hHelper, below(a), qbt.TorrentStatePausedUp, "x.mkv")
+
+			a.requireKept(t, "links/T/x.mkv", "")
+			require.FileExists(t, a.link("T", "x.mkv"))
+			require.NoFileExists(t, a.link("T", "stray.mkv"))
+		}
+	}
+}
+
+func TestLinkRowGuard_AHelperTorrentDoesNotProtectAScanPath(t *testing.T) {
+	a := newAliasFixture(t, linkOptions{}, func(*aliasFixture) {})
+	stubSync(a.svc).helpers = map[string]bool{hHelper: true}
+	a.add(1, hHelper, a.downloads, qbt.TorrentStatePausedUp, "old.mkv")
+
+	require.Equal(t, "deleted: ", a.confirm(t)["downloads/old.mkv"])
 }

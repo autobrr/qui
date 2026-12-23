@@ -854,7 +854,7 @@ func TestMaybeAutoCleanup_ModeChangedNotifies(t *testing.T) {
 	require.NoError(t, err)
 
 	f.instance.set(models.FilesystemModeLocal)
-	f.svc.maybeAutoCleanup(t.Context(), 1, run.ID, settings, 1)
+	f.svc.maybeAutoCleanup(t.Context(), 1, run.ID, settings, 1, false)
 
 	require.Equal(t, "failed", string(f.run(t, run.ID).Status))
 	f.requireNothingDeleted(t)
@@ -882,7 +882,7 @@ func TestMaybeAutoCleanup_ModeChangedOnACanceledRunDoesNotNotify(t *testing.T) {
 		inst, _ := f.instance.Get(ctx, 1)
 		return []*models.Instance{inst}, nil
 	}
-	f.svc.maybeAutoCleanup(t.Context(), 1, run.ID, settings, 1)
+	f.svc.maybeAutoCleanup(t.Context(), 1, run.ID, settings, 1, false)
 
 	require.Equal(t, "canceled", string(f.run(t, run.ID).Status))
 	f.requireNothingDeleted(t)
