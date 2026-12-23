@@ -4393,7 +4393,7 @@ func (sm *SyncManager) GetActiveTrackers(ctx context.Context, instanceID int) (A
 }
 
 func (sm *SyncManager) GetTrackerURLs(ctx context.Context, instanceID int, domain string) ([]TrackerURLCount, error) {
-	client, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
+	_, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return nil, err
 	}
@@ -4419,9 +4419,11 @@ func (sm *SyncManager) GetTrackerURLs(ctx context.Context, instanceID int, domai
 		return []TrackerURLCount{}, nil
 	}
 
-	sources := sm.trackerSources(client, nil)
 	counts := make(map[string]int)
 	for trackerURL, hashes := range trackers {
+		if len(hashes) == 0 {
+			continue
+		}
 		if strings.ToLower(sm.ExtractDomainFromURL(trackerURL)) != normalizedDomain {
 			continue
 		}
@@ -4429,11 +4431,7 @@ func (sm *SyncManager) GetTrackerURLs(ctx context.Context, instanceID int, domai
 		if trimmed == "" {
 			continue
 		}
-		for _, hash := range hashes {
-			if !sources.excluded(normalizedDomain, hash) {
-				counts[trimmed]++
-			}
-		}
+		counts[trimmed] += len(hashes)
 	}
 
 	result := make([]TrackerURLCount, 0, len(counts))

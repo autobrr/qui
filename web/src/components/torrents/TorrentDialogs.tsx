@@ -1191,12 +1191,12 @@ function isHttpsVersionOf(candidateURL: string, url: string): boolean {
   }
 }
 
-function resolveDetectedTrackerURL(urls: readonly string[], selected: string | null): string {
+function resolveOldTrackerURL(urls: readonly string[], draft: string | null): string {
   if (urls.length === 1) return urls[0]
-  if (selected !== null) {
-    if (selected === "" || urls.includes(selected)) return selected
-    if (selected.startsWith("http://")) {
-      const httpsMatch = urls.find((url) => isHttpsVersionOf(url, selected))
+  if (draft !== null) {
+    if (urls.length === 0 || draft === "" || urls.includes(draft)) return draft
+    if (draft.startsWith("http://")) {
+      const httpsMatch = urls.find((url) => isHttpsVersionOf(url, draft))
       if (httpsMatch) return httpsMatch
     }
   }
@@ -1247,23 +1247,20 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
   const shownTracker = incognito.tracker(tracker)
   const urls = trackerURLs.map((entry) => entry.url)
   const maskOldURL = incognito.on && urls.length === 1
-  const [selectedURL, setSelectedURL] = useState<string | null>(null)
-  const [typedOldURL, setTypedOldURL] = useState("")
+  const [oldURLDraft, setOldURLDraft] = useState<string | null>(null)
   const [newURL, setNewURL] = useState("")
   const [wasOpen, setWasOpen] = useState(open)
   const cancelRef = useRef<HTMLButtonElement>(null)
 
   if (open !== wasOpen) {
     setWasOpen(open)
-    setSelectedURL(null)
-    setTypedOldURL("")
+    setOldURLDraft(null)
     setNewURL("")
   }
 
-  const hasDetectedURL = urls.length > 0
-  const oldURL = hasDetectedURL ? resolveDetectedTrackerURL(urls, selectedURL) : typedOldURL
-  if (open && selectedURL === null && hasDetectedURL) {
-    setSelectedURL(oldURL)
+  const oldURL = resolveOldTrackerURL(urls, oldURLDraft)
+  if (open && oldURLDraft === null && oldURL !== "") {
+    setOldURLDraft(oldURL)
   }
 
   const handleConfirm = useCallback((): void => {
@@ -1320,7 +1317,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
                 id="oldURL"
                 className="w-full px-3 py-2 text-sm font-mono border rounded-md bg-background"
                 value={oldURL}
-                onChange={(e) => setSelectedURL(e.target.value)}
+                onChange={(e) => setOldURLDraft(e.target.value)}
               >
                 <option value="">{t("dialogs.editTracker.selectTrackerUrl")}</option>
                 {urls.map((url) => (
@@ -1338,7 +1335,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
               <Input
                 id="oldURL"
                 value={maskOldURL ? incognito.tracker(oldURL) : oldURL}
-                onChange={(e) => setTypedOldURL(e.target.value)}
+                onChange={(e) => setOldURLDraft(e.target.value)}
                 readOnly={urls.length === 1}
                 placeholder={urls.length === 0 ? t("dialogs.editTracker.currentUrlPlaceholder", { tracker: shownTracker }) : ""}
                 className={cn("font-mono text-sm", urls.length === 1 && "bg-muted text-muted-foreground dark:bg-muted")}

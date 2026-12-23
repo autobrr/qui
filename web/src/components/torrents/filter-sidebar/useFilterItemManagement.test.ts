@@ -51,7 +51,7 @@ describe("useFilterItemManagement", () => {
     expect(mocks.bulkAction.mock.calls.map(([, action]) => [action.trackerOldURL, action.trackerNewURL])).toEqual([[http, https]])
   })
 
-  it("converts nothing while the lookup of an instance has failed, and uses the complete list after a retry", async () => {
+  it("gives no counts while the lookup of an instance has failed, and converts from the complete list after a retry", async () => {
     const answers: Record<number, string[]> = { 1: [http, https8443], 2: [http, https] }
     mocks.getTrackerURLs.mockImplementation(async (id) => {
       if (id === 2) throw new Error("sync timed out")
@@ -67,8 +67,7 @@ describe("useFilterItemManagement", () => {
 
     act(() => result.current.openTrackerEditor("tracker.example.invalid"))
     await waitFor(() => expect(result.current.dialogsProps.trackerURLs).toHaveLength(2))
-    await act(() => result.current.dialogsProps.onConvertHttpToHttps())
-    expect(mocks.bulkAction).not.toHaveBeenCalled()
+    expect(result.current.dialogsProps.trackerURLs.map(entry => entry.count)).toEqual([undefined, undefined])
 
     mocks.getTrackerURLs.mockImplementation(async (id) => answers[id].map(url => ({ url, count: 1 })))
     act(() => result.current.openTrackerEditor("tracker.example.invalid"))

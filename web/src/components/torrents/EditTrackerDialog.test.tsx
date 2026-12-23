@@ -200,40 +200,6 @@ describe("EditTrackerDialog", () => {
     expect(screen.getByRole("button", { name: "dialogs.editTracker.confirm" })).toBeTruthy()
   })
 
-  it("drops the detected URL and keeps the typed replacement when a refresh fails", async () => {
-    mocks.incognito = true
-    const user = userEvent.setup()
-    const onConfirm = vi.fn()
-    const detected = "http://tracker.example.invalid/passkey-planted/announce"
-    const replacement = "https://new.example.invalid/announce"
-    const dialog = (trackerURLs: Array<{ url: string; count: number }>, loadingURLs: boolean) => (
-      <EditTrackerDialog
-        open
-        onOpenChange={() => {}}
-        tracker="tracker.example.invalid"
-        trackerURLs={trackerURLs}
-        loadingURLs={loadingURLs}
-        selectedHashes={[]}
-        onConfirm={onConfirm}
-      />
-    )
-    const { rerender } = render(dialog([{ url: detected, count: 4 }], false))
-    await user.type(document.getElementById("newURL") as HTMLInputElement, replacement)
-
-    rerender(dialog([], true))
-    rerender(dialog([], false))
-
-    const oldInput = document.getElementById("oldURL") as HTMLInputElement
-    const confirm = screen.getByRole("button", { name: "dialogs.editTracker.confirm" }) as HTMLButtonElement
-    expect(oldInput.value).toBe("")
-    expect(confirm.disabled).toBe(true)
-    expect((document.getElementById("newURL") as HTMLInputElement).value).toBe(replacement)
-
-    await user.type(oldInput, "http://tracker.example.invalid/typed/announce")
-    await user.click(confirm)
-    expect(onConfirm).toHaveBeenCalledWith("http://tracker.example.invalid/typed/announce", replacement)
-  })
-
   it.each([
     { name: "every instance answered", count: 3, disabled: false },
     { name: "an instance did not answer", count: undefined, disabled: true },

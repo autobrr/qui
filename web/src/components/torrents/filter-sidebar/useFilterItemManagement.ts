@@ -201,8 +201,6 @@ export function useFilterItemManagement({
     const allURLs = trackerURLs.map((entry) => entry.url)
     const httpUrls = allURLs.filter((url) => url.startsWith("http://"))
     if (httpUrls.length === 0) return
-    const isIncompleteList = trackerURLs.some((entry) => entry.count === undefined)
-    if (isIncompleteList) return
 
     if (!trackerToEdit) {
       toast.error(t("filterSidebar.toast.noTrackerSelected"))

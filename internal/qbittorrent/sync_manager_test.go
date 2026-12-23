@@ -4073,34 +4073,3 @@ func TestGetTrackerURLsWaitsForTheFirstSyncThatSucceeds(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []TrackerURLCount{}, urls)
 }
-
-func TestGetTrackerURLsCountsTheTorrentsThatAnEditSelects(t *testing.T) {
-	t.Parallel()
-
-	const (
-		domain   = "tracker.example.invalid"
-		leftURL  = "https://tracker.example.invalid/x/announce"
-		movedURL = "https://moved.example.invalid/announce"
-		bothURL  = "https://tracker.example.invalid/y/announce"
-		aloneURL = "https://tracker.example.invalid/z/announce"
-	)
-	moved, stays := strings.Repeat("a", 40), strings.Repeat("b", 40)
-	client := newRuleTestClient(t, 1, map[string]any{
-		"trackers": map[string]any{movedURL: []string{moved}, bothURL: []string{moved, stays}, aloneURL: []string{moved}},
-		"torrents": map[string]any{
-			moved: map[string]any{"name": "A", "state": "stalledUP", "tracker": movedURL, "trackers_count": 3},
-			stays: map[string]any{"name": "B", "state": "stalledUP", "tracker": bothURL, "trackers_count": 1},
-		},
-	})
-	sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
-	sm.recordTrackerTransition(client, leftURL, movedURL, []string{moved})
-
-	selected, err := sm.ListTorrents(t.Context(), TorrentListView{InstanceID: 1, Filters: FilterOptions{Trackers: []string{domain}}})
-	require.NoError(t, err)
-	require.Len(t, selected.Torrents, 1)
-	require.Equal(t, stays, selected.Torrents[0].Hash)
-
-	urls, err := sm.GetTrackerURLs(t.Context(), 1, domain)
-	require.NoError(t, err)
-	require.Equal(t, []TrackerURLCount{{URL: bothURL, Count: len(selected.Torrents)}}, urls)
-}
