@@ -231,6 +231,11 @@ type linkBaseDirWalk struct {
 	warnings []string
 }
 
+func isLink(ctx context.Context, backend fsops.Backend, path string) bool {
+	info, err := backend.Lstat(ctx, path)
+	return err == nil && info.IsSymlink
+}
+
 func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protected *protectedPaths, gracePeriod time.Duration,
 	backend fsops.Backend, instance *models.Instance, collectDirs bool, keys *fileKeys, progress *scanProgress, found int,
 ) (linkBaseDirWalk, error) {
@@ -243,6 +248,9 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 		case ctx.Err() != nil:
 			return walk, ctx.Err()
 		case isMissingRoot(err):
+		case isLink(ctx, backend, root):
+			keys.incomplete = incomplete
+			walk.warnings = append(walk.warnings, fmt.Sprintf("Link base directory %s is a symbolic link, so this scan does not walk it. Set the folder that it points to instead.", root))
 		case err != nil:
 			log.Warn().Err(err).Str("root", root).Msg("orphanscan: cannot read link base directory")
 			keys.incomplete = incomplete
@@ -251,9 +259,6 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 			keys.incomplete = incomplete
 			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read every file in link base directory %s, so this scan lists nothing from it. The first path is %s.", root, keys.firstGap))
 		default:
-			if entry, err := backend.Lstat(ctx, root); err == nil && entry.IsSymlink {
-				walk.warnings = append(walk.warnings, fmt.Sprintf("Link base directory %s is a symbolic link, so this scan does not walk it. Set the folder that it points to instead.", root))
-			}
 			for i := range orphans {
 				orphans[i].LinkBaseDirOnly = true
 			}

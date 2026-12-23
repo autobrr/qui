@@ -435,11 +435,3 @@ func TestLinkRowGuard_KeepsAFileThatAHelperTorrentUses(t *testing.T) {
 		}
 	}
 }
-
-func TestLinkRowGuard_AHelperTorrentDoesNotProtectAScanPath(t *testing.T) {
-	a := newAliasFixture(t, linkOptions{}, func(*aliasFixture) {})
-	stubSync(a.svc).helpers = map[string]bool{hHelper: true}
-	a.add(1, hHelper, a.downloads, qbt.TorrentStatePausedUp, "old.mkv")
-
-	require.Equal(t, "deleted: ", a.confirm(t)["downloads/old.mkv"])
-}

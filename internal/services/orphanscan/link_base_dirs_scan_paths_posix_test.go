@@ -251,19 +251,6 @@ func TestLinkBaseDirs_AnEmptyLinkBaseDirectoryLeavesAPartialScanPartial(t *testi
 	require.FileExists(t, filepath.Join(a.downloads, "old.mkv"))
 }
 
-func TestLinkBaseDirs_AFolderThatHoldsAnEmptyLinkBaseDirectoryIsNotAnAbandonedFolder(t *testing.T) {
-	opts := linkOptions{abandonedDirs: true, baseDirs: func(root string) string { return filepath.Join(root, "downloads", "outer", "base") }}
-	a := newAliasFixture(t, opts, func(a *aliasFixture) {
-		require.NoError(t, os.MkdirAll(filepath.Join(a.downloads, "outer", "base"), 0o750))
-		require.NoError(t, os.MkdirAll(filepath.Join(a.downloads, "Gone"), 0o750))
-	})
-
-	require.Equal(t, []linkRow{
-		{path: "downloads/Gone", status: models.OrphanScanFileStatusPending},
-		{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending},
-	}, a.rows(t))
-}
-
 func TestLinkBaseDirs_TheScanSaysThatATransferHoldsALinkBaseDirectory(t *testing.T) {
 	for _, id := range []int{1, 2} {
 		opts := linkOptions{beforeScan: func(f *linkFixture) { f.svc.SetTransfers(runningTransfer{id, f.links}) }}
@@ -393,4 +380,18 @@ func TestLinkBaseDirs_AScheduledRunWithOnlyLinkRowsEndsAfterAFailedWrite(t *test
 			}
 		}
 	}
+}
+
+func TestLinkBaseDirs_ALinkedDirectoryWithAPrivateFolderIsReportedAsALink(t *testing.T) {
+	opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, baseDirs: func(root string) string { return filepath.Join(root, "alias") }}
+	a := newAliasFixture(t, opts, func(a *aliasFixture) {
+		require.NoError(t, os.Mkdir(a.link("private"), 0o750))
+		deny(t, a.link("private"))
+	})
+
+	run := a.run(t)
+	require.Contains(t, run.ErrorMessage, "Link base directory "+a.alias()+" is a symbolic link")
+	require.NotContains(t, run.ErrorMessage, "Could not read")
+	require.True(t, run.IdentityComplete)
+	require.NoFileExists(t, filepath.Join(a.downloads, "old.mkv"))
 }

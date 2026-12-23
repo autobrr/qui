@@ -1168,7 +1168,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	s.emitRun(instanceID, runID)
 
 	log.Info().Int64("run", runID).Int("files", len(allOrphans)).Msg("orphanscan: preview ready")
-	onlyLinkRows := len(allOrphans) > 0 && countScanPathRows(allOrphans) == 0
+	onlyLinkRows := countScanPathRows(allOrphans) == 0
 	keptOnly := s.maybeAutoCleanup(ctx, instanceID, runID, settings, filesFound, onlyLinkRows)
 	if partial && !keptOnly {
 		startedAt, _ := s.getRunTimes(ctx, runID)
@@ -1326,6 +1326,7 @@ func (s *Service) markLinkRowsKept(ctx context.Context, run *models.OrphanScanRu
 		return err
 	}
 	run.FilesKept = run.LinkBaseDirFiles
+	run.FilesFound = max(run.FilesFound, run.FilesKept)
 	if err := s.store.DeleteKeptFilesOfEarlierRuns(ctx, run.ID); err != nil {
 		log.Warn().Err(err).Int64("run", run.ID).Msg("orphanscan: could not remove the kept files of earlier runs")
 	}
