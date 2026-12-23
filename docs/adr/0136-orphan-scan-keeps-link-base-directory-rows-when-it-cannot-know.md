@@ -20,5 +20,5 @@ The rule does not apply to rows that a Scan path finds. Orphan scan already dele
 ## Consequences
 
 - A magnet that never gets its metadata, on any of these instances, keeps the Link base directory rows until the user removes it. The rows from Scan paths are still deleted.
-- An instance that shares only a Link base directory with the scanned one never makes orphan scan delete more from Scan paths. It does not stop their cleanup either, as long as qui can reach it. When qui cannot, the scan and the deletion fail, as before. Orphan scan can keep a file there that the instance uses under another path.
+- An instance that shares only a Link base directory with the scanned one never makes orphan scan delete more from Scan paths. It does not stop their cleanup either, as long as qui can reach it. When qui cannot, the scan and the deletion fail, as before. Orphan scan can keep a file on a Scan path that the instance uses under another path.
 - A deletion that holds such rows reads the file lists of every one of these instances.

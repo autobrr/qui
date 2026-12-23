@@ -1032,7 +1032,7 @@
       "autoDeleteWarningPaths": "Assicurati che i tuoi <span class=\"font-medium\">percorsi da ignorare</span> siano configurati correttamente oppure usa la modalità hardlink/reflink per la scansione delle cartelle.",
       "autoDeleteAcknowledge": "Ho rivisto le mie impostazioni e ho compreso che i file e le cartelle verranno eliminati in modo permanente",
       "maxFilesThreshold": "Soglia massima di file",
-      "maxFilesThresholdTooltip": "Limite di sicurezza: se una scansione trova più file di questa soglia, salterà la pulizia automatica e richiederà una revisione manuale. Le cartelle non vengono conteggiate. In questo modo vengono rilevate anomalie come percorsi da ignorare configurati male.",
+      "maxFilesThresholdTooltip": "Limite di sicurezza: se una scansione trova più file di questa soglia, salterà la pulizia automatica e richiederà una revisione manuale. Le cartelle non vengono conteggiate, e nemmeno i file che sono solo in una directory di base per i collegamenti. In questo modo vengono rilevate anomalie come percorsi da ignorare configurati male.",
       "files": "file",
       "scanScope": "Ambito della scansione",
       "scanDefaultSavePathLabel": "Scansiona il percorso di salvataggio predefinito",

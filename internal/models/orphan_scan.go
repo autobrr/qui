@@ -583,6 +583,18 @@ func (s *OrphanScanStore) KeepLinkBaseDirOnlyFiles(ctx context.Context, runID in
 	return err
 }
 
+func (s *OrphanScanStore) DeleteKeptFilesOfEarlierRuns(ctx context.Context, runID int64) error {
+	_, err := s.db.ExecContext(ctx, `
+		DELETE FROM orphan_scan_files
+		WHERE status = 'kept' AND run_id IN (
+			SELECT earlier.id FROM orphan_scan_runs earlier
+			JOIN orphan_scan_runs latest ON latest.instance_id = earlier.instance_id
+			WHERE latest.id = ? AND earlier.id < latest.id
+		)
+	`, runID)
+	return err
+}
+
 func (s *OrphanScanStore) UpdateRunCompleted(ctx context.Context, runID int64, filesDeleted, foldersDeleted int, bytesReclaimed int64, warningMessage string) error {
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE orphan_scan_runs

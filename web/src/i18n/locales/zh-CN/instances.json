@@ -990,7 +990,7 @@
       "autoDeleteWarningPaths": "请确保你的<span class=\"font-medium\">忽略路径</span>已正确配置，或使用硬链接/引用链接模式进行目录扫描。",
       "autoDeleteAcknowledge": "我已审查设置并理解文件和目录将被永久删除",
       "maxFilesThreshold": "最大文件阈值",
-      "maxFilesThresholdTooltip": "安全限制：如果扫描发现的文件数超过此阈值，将跳过自动清理并要求人工审核。目录不计入此阈值。这可以捕获忽略路径配置错误等异常情况。",
+      "maxFilesThresholdTooltip": "安全限制：如果扫描发现的文件数超过此阈值，将跳过自动清理并要求人工审核。目录以及仅位于链接基础目录中的文件不计入此阈值。这可以捕获忽略路径配置错误等异常情况。",
       "files": "个文件",
       "scanScope": "扫描范围",
       "scanDefaultSavePathLabel": "扫描默认保存路径",

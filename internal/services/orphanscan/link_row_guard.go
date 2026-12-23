@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/autobrr/qui/internal/fsops"
@@ -41,13 +42,13 @@ func (s *Service) newLinkRowGuard(ctx context.Context, scanned *models.Instance,
 	files := NewTorrentFileMap(d)
 	paths := slices.Clone(own.torrentPaths)
 	for _, inst := range append(peers, scanned) {
-		read, err := s.buildInstanceFileMap(ctx, inst.ID, scanned, 5*time.Minute, backend, fileMapRead{paths: true, helperTorrents: true})
-		if err != nil {
-			return &linkRowGuard{held: fmt.Sprintf("could not read the torrents of instance %q, %s: %v. Check that instance, then run a new scan", inst.Name, linkRowsKept, err)}
-		}
-		who := fmt.Sprintf("instance %q", inst.Name)
+		who, timeout := fmt.Sprintf("instance %q", inst.Name), 2*time.Minute
 		if inst.ID == scanned.ID {
-			who = "this instance"
+			who, timeout = "this instance", 5*time.Minute
+		}
+		read, err := s.buildInstanceFileMap(ctx, inst.ID, scanned, timeout, backend, fileMapRead{paths: true, helperTorrents: true})
+		if err != nil {
+			return &linkRowGuard{held: fmt.Sprintf("could not read the torrents of %s, %s: %v. Check that instance, then run a new scan", who, linkRowsKept, err)}
 		}
 		if held := read.holdsLinkRows(who); held != "" {
 			return &linkRowGuard{held: held}
@@ -81,6 +82,13 @@ func (r *buildFileMapResult) unlistedFiles() (cause, wait string) {
 		return "a running Transfer", "Wait until it is done"
 	}
 	return "", ""
+}
+
+func (g *linkRowGuard) runMessage() string {
+	if g == nil || g.held == "" {
+		return ""
+	}
+	return strings.ToUpper(g.held[:1]) + g.held[1:] + "."
 }
 
 func (g *linkRowGuard) keeps(ctx context.Context, backend fsops.Backend, row *models.OrphanScanFile) string {

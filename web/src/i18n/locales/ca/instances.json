@@ -1747,7 +1747,7 @@
       "autoDeleteWarningPaths": "Assegura't que els <span class=\"font-medium\">camins ignorats</span> estiguin ben configurats, o fes servir el mode hardlink/reflink per a l'exploració de directoris.",
       "autoDeleteAcknowledge": "He revisat la meva configuració i entenc que els fitxers i els directoris s'eliminaran de manera permanent",
       "maxFilesThreshold": "Llindar de màxim de fitxers",
-      "maxFilesThresholdTooltip": "Límit de seguretat: si una exploració troba més fitxers que aquest llindar, ometrà la neteja automàtica i demanarà una revisió manual. Els directoris no hi compten. Això detecta anomalies com ara camins ignorats mal configurats.",
+      "maxFilesThresholdTooltip": "Límit de seguretat: si una exploració troba més fitxers que aquest llindar, ometrà la neteja automàtica i demanarà una revisió manual. Els directoris no hi compten, ni tampoc els fitxers que només són en un directori base d'enllaços. Això detecta anomalies com ara camins ignorats mal configurats.",
       "files": "fitxers",
       "scanScope": "Abast de l'exploració",
       "scanDefaultSavePathLabel": "Explora el camí de desada predeterminat",

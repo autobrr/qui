@@ -1013,7 +1013,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 				abandoned = dropDirsTorrentsReach(ctx, abandoned, reached, backend)
 			}
 		}
-		abandoned = dropFoldersThatHold(d, abandoned, scope.LinkBaseDirs)
+		abandoned = dropFoldersHoldingLinkBaseDirs(d, abandoned, scope.LinkBaseDirs)
 		log.Info().Int("abandonedDirs", len(abandoned)).Msg("orphanscan: collected abandoned directories")
 		allOrphans = dedupeOrphans(d, append(allOrphans, abandoned...))
 	}
@@ -1320,6 +1320,17 @@ func (s *Service) maybeAutoCleanup(ctx context.Context, instanceID int, runID in
 	}
 }
 
+func (s *Service) keepLinkRows(ctx context.Context, run *models.OrphanScanRun) error {
+	if err := s.store.KeepLinkBaseDirOnlyFiles(ctx, run.ID); err != nil {
+		return err
+	}
+	run.FilesKept = run.LinkBaseDirFiles
+	if err := s.store.DeleteKeptFilesOfEarlierRuns(ctx, run.ID); err != nil {
+		log.Warn().Err(err).Int64("run", run.ID).Msg("orphanscan: could not remove the kept files of earlier runs")
+	}
+	return nil
+}
+
 func (s *Service) keepLinkBaseDirRun(ctx context.Context, instanceID int, run *models.OrphanScanRun) {
 	started, err := s.store.StartRunDeletion(ctx, run.ID)
 	if err != nil {
@@ -1330,7 +1341,7 @@ func (s *Service) keepLinkBaseDirRun(ctx context.Context, instanceID int, run *m
 		log.Info().Int64("run", run.ID).Msg("orphanscan: run is no longer ready for review, keeping nothing")
 		return
 	}
-	if err := s.store.KeepLinkBaseDirOnlyFiles(ctx, run.ID); err != nil {
+	if err := s.keepLinkRows(ctx, run); err != nil {
 		s.failRun(ctx, run.ID, instanceID, fmt.Sprintf("failed to keep the files of the link base directories: %v", err))
 		return
 	}
@@ -1349,6 +1360,7 @@ func (s *Service) keepLinkBaseDirRun(ctx context.Context, instanceID int, run *m
 		InstanceID:           instanceID,
 		OrphanScanRunID:      run.ID,
 		OrphanScanFilesFound: run.FilesFound,
+		OrphanScanFilesKept:  run.FilesKept,
 		ErrorMessage:         run.ErrorMessage,
 		StartedAt:            startedAt,
 		CompletedAt:          completedAt,
@@ -1381,7 +1393,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		return
 	}
 	if rows == keepLinkBaseDirRows && run.LinkBaseDirFiles > 0 {
-		if err := s.store.KeepLinkBaseDirOnlyFiles(ctx, runID); err != nil {
+		if err := s.keepLinkRows(ctx, run); err != nil {
 			s.failRun(ctx, runID, instanceID, fmt.Sprintf("failed to keep the files of the link base directories: %v", err))
 			return
 		}
@@ -1496,6 +1508,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 	}
 
 	fileEntries, dirEntries = s.skipHeldLinkRows(ctx, guard, fileEntries), s.skipHeldLinkRows(ctx, guard, dirEntries)
+	run.ErrorMessage = strings.TrimSpace(run.ErrorMessage + "\n\n" + guard.runMessage())
 	if len(files) > 0 && len(fileEntries)+len(dirEntries) == 0 && checkSSH() {
 		s.failRun(ctx, runID, instanceID, FilesystemModeChangedMessage)
 		return
@@ -1738,6 +1751,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		OrphanScanPartial:        run.Partial,
 		OrphanScanFilesFound:     run.FilesFound,
 		ErrorMessage:             warningMessage,
+		OrphanScanFilesKept:      run.FilesKept,
 		OrphanScanFilesDeleted:   filesDeleted,
 		OrphanScanFoldersDeleted: foldersDeleted,
 		StartedAt:                startedAt,

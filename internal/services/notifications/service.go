@@ -70,6 +70,7 @@ type Event struct {
 	OrphanScanRunID          int64
 	OrphanScanPartial        bool
 	OrphanScanFilesFound     int
+	OrphanScanFilesKept      int
 	OrphanScanFilesDeleted   int
 	OrphanScanFoldersDeleted int
 	ErrorMessage             string
@@ -402,6 +403,9 @@ func (s *Service) formatEvent(ctx context.Context, event Event, humanReadableMet
 			formatLine("Run", strconv.FormatInt(event.OrphanScanRunID, 10)),
 			formatLine("Files deleted", strconv.Itoa(event.OrphanScanFilesDeleted)),
 			formatLine("Directories deleted", strconv.Itoa(event.OrphanScanFoldersDeleted)),
+		}
+		if event.OrphanScanFilesKept > 0 {
+			lines = append(lines, formatLine("Kept for review", strconv.Itoa(event.OrphanScanFilesKept)))
 		}
 		if event.OrphanScanPartial {
 			lines = append(lines, formatLine("Orphans found", strconv.Itoa(event.OrphanScanFilesFound)))

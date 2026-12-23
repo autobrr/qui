@@ -1032,7 +1032,7 @@
       "autoDeleteWarningPaths": "Stelle sicher, dass deine <span class=\"font-medium\">Ignore-Pfade</span> korrekt konfiguriert sind, oder nutze den hardlink/reflink-Modus für den Dir-Scan.",
       "autoDeleteAcknowledge": "Ich habe meine Einstellungen geprüft und verstehe, dass Dateien und Verzeichnisse dauerhaft gelöscht werden",
       "maxFilesThreshold": "Schwellwert für max. Dateien",
-      "maxFilesThresholdTooltip": "Sicherheitslimit: Findet ein Scan mehr Dateien als dieser Schwellwert, überspringt er das Auto-Cleanup und erfordert eine manuelle Prüfung. Verzeichnisse zählen nicht mit. Das fängt Anomalien wie falsch konfigurierte Ignore-Pfade ab.",
+      "maxFilesThresholdTooltip": "Sicherheitslimit: Findet ein Scan mehr Dateien als dieser Schwellwert, überspringt er das Auto-Cleanup und erfordert eine manuelle Prüfung. Verzeichnisse zählen nicht mit, ebenso wenig Dateien, die nur in einem Basisverzeichnis für Links liegen. Das fängt Anomalien wie falsch konfigurierte Ignore-Pfade ab.",
       "files": "Dateien",
       "scanScope": "Scan-Umfang",
       "scanDefaultSavePathLabel": "Standard-Speicherpfad scannen",

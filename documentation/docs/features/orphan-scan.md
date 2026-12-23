@@ -96,12 +96,12 @@ These paths come from qBittorrent, so they are paths as qBittorrent sees them. I
 
 ## Link base directories
 
-In [hardlink or reflink mode](./cross-seed/hardlink-mode.md), qui builds the files of a cross-seed below a link base directory of the instance, for example `/data/links/TrackerA/Some.Show.S01E01.mkv/`. When the torrent is gone and its files stay, often no scan path reaches that folder. Each scan therefore also walks every link base directory that the instance has configured. This holds for each directory in the comma-separated list, and also when link mode is now off but the directory is still configured. There is no setting for it.
+In [hardlink or reflink mode](./cross-seed/hardlink-mode.md), qui builds the files of a cross-seed below a link base directory of the instance, for example `/data/links/TrackerA/Some.Show.S01E01.mkv/`. When the torrent is gone and its files stay, often no scan path reaches that folder. Each scan therefore also walks every link base directory that the instance has configured. This holds for each directory in the comma-separated list, and also when link mode is now off but the directory is still configured. There is no setting for it. If a link base directory is itself a symbolic link, qui lists nothing from it and says so in the run details. Set the folder that the link points to instead.
 
 qui keeps no record of the files that it linked, so it cannot tell a leftover cross-seed from a file that you put there yourself. For this reason the files that only a link base directory brings into the scan are handled with more care:
 
 - The preview marks each of them with **Link base directory only**, and says how many there are. The CSV export has a **Link base directory only** column. **Delete** removes them with the rest of the list, so review them first.
-- Auto-cleanup never deletes them. A scheduled run deletes the other orphans as before, keeps these for review, and then completes. The run details show how many it kept. A scheduled run that finds only such files completes too, also when it is a partial scan, so it never blocks the next scan.
+- Auto-cleanup never deletes them. A scheduled run deletes the other orphans as before, keeps these for review, and then completes. The run details and the notification show how many it kept. qui stores the list of these files only for the latest such run. A scheduled run that finds only such files completes too, also when it is a partial scan, so it never blocks the next scan.
 - They do not count toward **Max files threshold**.
 - **Max items per run** drops them first, so they never push an orphan from your other scan paths out of the list.
 
@@ -121,7 +121,7 @@ A torrent can also reach a link base directory under a different name, through a
 
 - qui keeps a row if a torrent uses its file, or uses a file or folder in it. qui also keeps a row that it could not check, and a row that is now a symbolic link. A folder that holds a symbolic link stays too, because a torrent can go through that link. If no torrent needs such a link, remove it yourself.
 - qui keeps every link base directory row of the deletion if it can list the torrents, but not the torrent files, of an instance that shares no scan path with the scan, or if it is not allowed to look up a path that a torrent uses. If the deletion also holds an abandoned folder from your scan paths, and qui is not allowed to look up a folder on a torrent path of the scanned instance or of one that shares a scan path, the whole deletion stops instead, see [How it works](#how-it-works).
-- qui keeps every link base directory row of the deletion while the scanned instance or one of the others has a torrent whose files qBittorrent cannot list yet, for example a magnet link that waits for its metadata, or while a [Transfer](./transfers.md) runs there. The details of each row name the reason. The scan already warns about it when it knows of such a torrent or Transfer. Wait until the torrent or the Transfer is done, or remove it, then run a new scan.
+- qui keeps every link base directory row of the deletion while the scanned instance or one of the others has a torrent whose files qBittorrent cannot list yet, for example a magnet link that waits for its metadata, or while a [Transfer](./transfers.md) runs there. The run details name the reason. The scan already warns about it when it knows of such a torrent or Transfer. Wait until the torrent or the Transfer is done, or remove it, then run a new scan.
 
 If qui cannot reach one of these instances at all, or cannot read the torrent files of one that shares a scan path, the deletion fails and deletes nothing, as it always did.
 

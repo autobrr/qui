@@ -345,7 +345,7 @@ func (b noIdentity) without(info *fsops.LstatInfo, path string) *fsops.LstatInfo
 	return &unknown
 }
 
-func TestLinkBaseDirs_AFolderWithoutAnIdentityKeepsTheDiscFolder(t *testing.T) {
+func TestLinkBaseDirs_AFolderWhoseIdentityCannotBeReadKeepsTheDiscFolder(t *testing.T) {
 	for name, path := range map[string]func(a *aliasFixture) string{
 		"the link base directory":      func(a *aliasFixture) string { return filepath.Join(a.root, "into", "base") },
 		"a folder in the disc folder":  func(a *aliasFixture) string { return filepath.Join(a.downloads, "Movie", "BDMV", "other") },

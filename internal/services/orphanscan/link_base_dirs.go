@@ -79,7 +79,7 @@ func linkBaseDirAncestorKeys(ctx context.Context, backend fsops.Backend, instanc
 				keys[key] = struct{}{}
 			}
 			entry, err := backend.Lstat(ctx, p)
-			if err == nil && entry.IsSymlink || errors.Is(err, fsops.ErrConnectionLost) {
+			if (err == nil && entry.IsSymlink) || errors.Is(err, fsops.ErrConnectionLost) {
 				throughLink = true
 			}
 			if d.Dir(p) == p {
@@ -127,7 +127,7 @@ func withoutHeldLinkBaseDirs(d fsops.PathDialect, baseRoots, held []string, hold
 	return walk, warnings
 }
 
-func dropFoldersThatHold(d fsops.PathDialect, folders []OrphanFile, linkBaseDirs []string) []OrphanFile {
+func dropFoldersHoldingLinkBaseDirs(d fsops.PathDialect, folders []OrphanFile, linkBaseDirs []string) []OrphanFile {
 	return slices.DeleteFunc(folders, func(folder OrphanFile) bool {
 		return slices.ContainsFunc(linkBaseDirs, func(dir string) bool { return isSameOrDescendantPath(d, dir, folder.Path) })
 	})
@@ -236,7 +236,8 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 ) (linkBaseDirWalk, error) {
 	var walk linkBaseDirWalk
 	for _, root := range baseRoots {
-		gaps, incomplete := keys.gaps, keys.incomplete
+		incomplete := keys.incomplete
+		keys.gaps = 0
 		orphans, dirs, err := walkForScope(ctx, root, protected.skippingRootsBelow(root, walkRoots), gracePeriod, backend, instance, collectDirs, keys)
 		switch {
 		case ctx.Err() != nil:
@@ -246,10 +247,13 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 			log.Warn().Err(err).Str("root", root).Msg("orphanscan: cannot read link base directory")
 			keys.incomplete = incomplete
 			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read link base directory %s, so this scan lists nothing from it: %v", root, err))
-		case keys.gaps > gaps:
+		case keys.gaps > 0:
 			keys.incomplete = incomplete
-			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read every file in link base directory %s, so this scan lists nothing from it.", root))
+			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read every file in link base directory %s, so this scan lists nothing from it. The first one is %s.", root, keys.firstGap))
 		default:
+			if entry, err := backend.Lstat(ctx, root); err == nil && entry.IsSymlink {
+				walk.warnings = append(walk.warnings, fmt.Sprintf("Link base directory %s is a symbolic link, so this scan lists nothing from it. Set the folder that it points to instead.", root))
+			}
 			for i := range orphans {
 				orphans[i].LinkBaseDirOnly = true
 			}

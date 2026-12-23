@@ -154,6 +154,7 @@ type fileKeys struct {
 	refs        []aliasRef
 	incomplete  bool
 	gaps        int
+	firstGap    string
 	fileDirs    map[string]struct{}
 	walked      atomic.Int64
 	found       atomic.Int64
@@ -205,12 +206,19 @@ func (k *fileKeys) chain(chains map[fsops.FileKey]int, key fsops.FileKey, path s
 	return len(k.refs) - 1
 }
 
+func (k *fileKeys) addGap(path string) {
+	if k.gaps == 0 {
+		k.firstGap = path
+	}
+	k.gaps++
+}
+
 func (k *fileKeys) of(entry fsops.WalkEntry, instance *models.Instance) (fsops.FileKey, bool) {
 	key, ok := fsops.FileKeyOf(entry.FileID, instance)
 	if !ok {
 		k.incomplete = true
 		if instance == nil || models.FilesystemCapabilitiesOf(instance).Identity {
-			k.gaps++
+			k.addGap(entry.Path)
 		}
 	}
 	return key, ok
@@ -495,7 +503,7 @@ func skipWalkError(entry fsops.WalkEntry, root string, keys *fileKeys) bool {
 	if errors.Is(entry.Err, fs.ErrPermission) && entry.Path != root &&
 		!errors.Is(entry.Err, fsops.ErrConnectionLost) {
 		keys.incomplete = true
-		keys.gaps++
+		keys.addGap(entry.Path)
 		return true
 	}
 	return errors.Is(entry.Err, fs.ErrNotExist) && entry.Path != root
@@ -526,7 +534,7 @@ func (w *scanWalker) visitFile(entry fsops.WalkEntry) (keepWalking bool) {
 	}
 	if entry.StatErr != nil {
 		if !errors.Is(entry.StatErr, fs.ErrNotExist) {
-			w.keys.gaps++
+			w.keys.addGap(path)
 		}
 		return true
 	}

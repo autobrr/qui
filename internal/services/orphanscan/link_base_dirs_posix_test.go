@@ -48,6 +48,9 @@ func TestLinkBaseDirs_AnUnreadableDirectoryIsAWarningNotAPartialScan(t *testing.
 			require.False(t, run.Partial)
 			require.True(t, run.IdentityComplete)
 			require.Contains(t, run.ErrorMessage, f.links)
+			if locked != f.links {
+				require.Contains(t, run.ErrorMessage, "The first one is "+locked)
+			}
 			require.Equal(t, 1, run.FilesDeleted)
 			require.Zero(t, run.FilesKept)
 			require.NoFileExists(t, normal)
