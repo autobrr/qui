@@ -1510,13 +1510,13 @@ func TestTransferKeepsSourceFiles(t *testing.T) {
 		s := newShow(t, showName)
 		r.seed(s)
 		refused := false
-		r.src.OnWrite = func(endpoint string) {
+		r.src.SetOnWrite(func(endpoint string) {
 			r.src.Reject = 0
 			if endpoint == "torrents/delete" && !refused {
 				refused = true
 				r.src.Reject = http.StatusInternalServerError
 			}
-		}
+		})
 		record := r.run(r.request(s))
 		require.Equal(t, transfer.FailureTemporary, record.FailureClass, record.FailureReason)
 		r.sshInstance("second client", qbtstub.New(t, r.srcPath()).URL)

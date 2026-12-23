@@ -174,11 +174,11 @@ func TestCancelTakesTheTorrentOfAnExportRunOffTheTarget(t *testing.T) {
 			close(polled)
 		}
 	}
-	r.dst.OnWrite = func(endpoint string) {
+	r.dst.SetOnWrite(func(endpoint string) {
 		if endpoint == "torrents/delete" {
 			stopped.Store(true)
 		}
-	}
+	})
 
 	id, done, err := r.svc.Export(t.Context(), r.exportRequest(s))
 	require.NoError(t, err)
