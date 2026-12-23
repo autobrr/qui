@@ -376,8 +376,7 @@ If no --config-dir is specified, uses the OS-specific default location:
 				return err
 			}
 
-			newPassword, err = resolveNewPassword(newPassword)
-			if err != nil {
+			if err := resolveNewPassword(&newPassword); err != nil {
 				return err
 			}
 
@@ -429,19 +428,19 @@ func findUser(ctx context.Context, userStore *models.UserStore, username string)
 	return user, nil
 }
 
-func resolveNewPassword(password string) (string, error) {
-	if password == "" {
+func resolveNewPassword(password *string) error {
+	if *password == "" {
 		var err error
-		password, err = readPassword("Enter new password: ")
+		*password, err = readPassword("Enter new password: ")
 		if err != nil {
-			return "", err
+			return err
 		}
 	}
 
-	if len(password) < 8 {
-		return "", errors.New("password must be at least 8 characters long")
+	if len(*password) < 8 {
+		return errors.New("password must be at least 8 characters long")
 	}
-	return password, nil
+	return nil
 }
 
 func RunUpdateCommand() *cobra.Command {
