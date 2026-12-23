@@ -16779,6 +16779,9 @@ components:
           items:
             type: string
           description: Link base directories of the instance that the run walked besides its scan paths. Only the response for one run includes this field; the runs list leaves it out.
+        linkBaseDirCount:
+          type: integer
+          description: Number of entries in linkBaseDirs.
         linkBaseDirFiles:
           type: integer
           description: Number of entries in filesFound that only a link base directory brought into the scan. Automatic cleanup never deletes them. It is missing for an earlier run whose kept entries qui no longer stores. Only the response for one run includes this field; the runs list leaves it out.

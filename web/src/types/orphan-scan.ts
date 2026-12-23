@@ -72,6 +72,7 @@ export interface OrphanScanRun {
   filesystemMode: FilesystemMode
   identityComplete: boolean
   linkBaseDirs?: string[]
+  linkBaseDirCount: number
   linkBaseDirFiles?: number
   filesKept: number
   progress?: OrphanScanProgress

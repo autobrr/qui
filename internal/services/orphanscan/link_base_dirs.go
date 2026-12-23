@@ -226,6 +226,7 @@ func countScanPathRows(rows []OrphanFile) int {
 }
 
 type linkBaseDirWalk struct {
+	walked   []string
 	orphans  []OrphanFile
 	dirs     []AbandonedDir
 	warnings []string
@@ -256,9 +257,11 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 			keys.incomplete = incomplete
 			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read link base directory %s, so this scan lists nothing from it: %v", root, err))
 		case keys.gaps > 0:
+			walk.walked = append(walk.walked, root)
 			keys.incomplete = incomplete
 			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read every file in link base directory %s, so this scan lists nothing from it. The first path is %s.", root, keys.firstGap))
 		default:
+			walk.walked = append(walk.walked, root)
 			for i := range orphans {
 				orphans[i].LinkBaseDirOnly = true
 			}

@@ -856,6 +856,8 @@
       "viewPreview": "查看预览",
       "recentScans": "近期扫描",
       "scannedPaths": "选定的扫描路径（{{total}}）",
+      "walkedLinkBaseDirs": "已扫描的链接基础目录（{{total}}）",
+      "linkBaseDirs": "链接基础目录",
       "scanPathsLoading": "正在加载扫描路径…",
       "scanPathsLoadFailed": "无法加载扫描路径",
       "runsLoadFailed": "无法加载扫描",

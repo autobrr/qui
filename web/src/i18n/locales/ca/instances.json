@@ -1603,6 +1603,8 @@
       "viewPreview": "Mostra la previsualització",
       "recentScans": "Exploracions recents",
       "scannedPaths": "Camins d'exploració seleccionats ({{total}})",
+      "walkedLinkBaseDirs": "Directoris base d'enllaços explorats ({{total}})",
+      "linkBaseDirs": "Directoris base d'enllaços",
       "scanPathsLoading": "Carregant els camins d'exploració...",
       "scanPathsLoadFailed": "No s'han pogut carregar els camins d'exploració",
       "runsLoadFailed": "No s'han pogut carregar les exploracions",

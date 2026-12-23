@@ -63,3 +63,28 @@ func runDeleteKeptFilesOfEarlierRuns(t *testing.T, newDB func(testing.TB, string
 		require.Equal(t, 2, run.FilesFound)
 	}
 }
+
+func TestOrphanScanStore_KeepLinkBaseDirOnlyFilesKeepsNothingWhenTheCountsFail(t *testing.T) {
+	ctx := t.Context()
+	db := testdb.NewMigratedSQLite(t, "orphan-kept-files-atomic")
+	instances, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
+	require.NoError(t, err)
+	instance, err := instances.Create(ctx, "test", "http://example.invalid", "user", "pass", nil, nil, false, nil)
+	require.NoError(t, err)
+	store := models.NewOrphanScanStore(db)
+	runID, err := store.CreateRunIfNoActive(ctx, instance.ID, "scheduled")
+	require.NoError(t, err)
+	require.NoError(t, store.InsertFiles(ctx, runID, []models.OrphanScanFile{
+		{FilePath: "/data/links/x.mkv", Status: models.OrphanScanFileStatusPending, LinkBaseDirOnly: true},
+	}))
+	_, err = db.ExecContext(ctx, `CREATE TRIGGER reject BEFORE UPDATE OF files_kept ON orphan_scan_runs
+		BEGIN SELECT RAISE(ABORT, 'write failed'); END`)
+	require.NoError(t, err)
+
+	_, _, err = store.KeepLinkBaseDirOnlyFiles(ctx, runID)
+	require.ErrorContains(t, err, "write failed")
+	files, err := store.ListFiles(ctx, runID, 10, 0, "")
+	require.NoError(t, err)
+	require.Len(t, files, 1)
+	require.Equal(t, models.OrphanScanFileStatusPending, files[0].Status)
+}

@@ -52,20 +52,37 @@ function RunProgress({ run }: { run: OrphanScanRun }) {
   return null
 }
 
+function RunPaths({ title, copyLabel, paths, failed }: { title: string; copyLabel: string; paths?: string[]; failed: boolean }) {
+  const { t } = useTranslation("instances")
+  const incognito = useIncognito()
+  const box = paths
+    ? { className: "font-mono", text: paths.map(incognito.savePath).join("\n") }
+    : failed
+      ? { className: "text-destructive", text: t("preferences.orphanScanOverview.scanPathsLoadFailed") }
+      : { className: "text-muted-foreground", text: t("preferences.orphanScanOverview.scanPathsLoading") }
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-medium text-muted-foreground">{title}</p>
+        {paths && <CopyButton value={paths.join("\n")} label={copyLabel} className="h-7 w-7 opacity-60 hover:opacity-100" />}
+      </div>
+      <div className={cn("p-3 rounded-md border bg-muted/40 text-xs whitespace-pre-wrap break-all max-h-48 overflow-y-auto", box.className)}>
+        {box.text}
+      </div>
+    </div>
+  )
+}
+
 export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
   const { t } = useTranslation("instances")
   const incognito = useIncognito()
   const statusBadge = getOrphanScanStatusBadge(run, t)
   const hasError = !!run.errorMessage
   const hasScanPaths = run.scanPathCount > 0
-  const hasDetails = hasError || hasScanPaths
+  const hasLinkBaseDirs = run.linkBaseDirCount > 0
+  const hasDetails = hasError || hasScanPaths || hasLinkBaseDirs
   const [opened, setOpened] = useState(false)
-  const pathsQuery = useOrphanScanRunPaths(run.instanceId, run.id, opened && hasScanPaths)
-  const pathsBox = pathsQuery.data
-    ? { className: "font-mono", text: pathsQuery.data.map(incognito.savePath).join("\n") }
-    : pathsQuery.isError
-      ? { className: "text-destructive", text: t("preferences.orphanScanOverview.scanPathsLoadFailed") }
-      : { className: "text-muted-foreground", text: t("preferences.orphanScanOverview.scanPathsLoading") }
+  const pathsQuery = useOrphanScanRunPaths(run, opened && (hasScanPaths || hasLinkBaseDirs))
 
   const hasWarning = run.status === "completed" && hasError && !run.partial
   const kept = run.status === "completed" && run.filesKept > 0
@@ -142,19 +159,20 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
             </div>
           )}
           {hasScanPaths && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {t("preferences.orphanScanOverview.scannedPaths", { total: run.scanPathCount })}
-                </p>
-                {pathsQuery.data && (
-                  <CopyButton value={pathsQuery.data.join("\n")} label={t("preferences.orphanScanOverview.scanPaths")} className="h-7 w-7 opacity-60 hover:opacity-100" />
-                )}
-              </div>
-              <div className={cn("p-3 rounded-md border bg-muted/40 text-xs whitespace-pre-wrap break-all max-h-48 overflow-y-auto", pathsBox.className)}>
-                {pathsBox.text}
-              </div>
-            </div>
+            <RunPaths
+              title={t("preferences.orphanScanOverview.scannedPaths", { total: run.scanPathCount })}
+              copyLabel={t("preferences.orphanScanOverview.scanPaths")}
+              paths={pathsQuery.data?.scanPaths}
+              failed={pathsQuery.isError}
+            />
+          )}
+          {hasLinkBaseDirs && (
+            <RunPaths
+              title={t("preferences.orphanScanOverview.walkedLinkBaseDirs", { total: run.linkBaseDirCount })}
+              copyLabel={t("preferences.orphanScanOverview.linkBaseDirs")}
+              paths={pathsQuery.data?.linkBaseDirs}
+              failed={pathsQuery.isError}
+            />
           )}
         </div>
       </CollapsibleContent>

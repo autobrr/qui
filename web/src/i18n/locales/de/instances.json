@@ -892,6 +892,8 @@
       "viewPreview": "Vorschau anzeigen",
       "recentScans": "Letzte Scans",
       "scannedPaths": "Ausgewählte Scan-Pfade ({{total}})",
+      "walkedLinkBaseDirs": "Durchsuchte Basisverzeichnisse für Links ({{total}})",
+      "linkBaseDirs": "Basisverzeichnisse für Links",
       "scanPathsLoading": "Scan-Pfade werden geladen...",
       "scanPathsLoadFailed": "Scan-Pfade konnten nicht geladen werden",
       "runsLoadFailed": "Scans konnten nicht geladen werden",

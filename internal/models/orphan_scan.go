@@ -54,6 +54,7 @@ type OrphanScanRun struct {
 	FilesystemMode     FilesystemMode      "json:\"filesystemMode\" api:\"enum\" desc:\"How qui reached the instance's files when this run scanned them. Deletion is refused for runs whose mode no longer matches the instance, for runs without `identityComplete`, or for `remote` runs whose SSH endpoint changed since the scan.\""
 	IdentityComplete   bool                `json:"identityComplete" desc:"True when the scan read a file identity for every regular file it listed or protected. A run can be deleted only when it is true, since without identity a second path to a torrent's file looks like an orphan."`
 	LinkBaseDirs       []string            `json:"linkBaseDirs,omitzero" desc:"Link base directories of the instance that the run walked besides its scan paths. Only the response for one run includes this field; the runs list leaves it out."`
+	LinkBaseDirCount   int                 `json:"linkBaseDirCount" desc:"Number of entries in linkBaseDirs."`
 	LinkBaseDirFiles   int                 `json:"linkBaseDirFiles,omitzero" desc:"Number of entries in filesFound that only a link base directory brought into the scan. Automatic cleanup never deletes them. It is missing for an earlier run whose kept entries qui no longer stores. Only the response for one run includes this field; the runs list leaves it out."`
 	FilesKept          int                 `json:"filesKept" desc:"Number of entries that automatic cleanup kept for review, because only a link base directory brought them into the scan"`
 	FilesystemEndpoint string              `json:"-"`
@@ -295,6 +296,7 @@ func (s *OrphanScanStore) scanRun(row *sql.Row) (*OrphanScanRun, error) {
 			return nil, fmt.Errorf("unmarshal link base directories: %w", err)
 		}
 	}
+	run.LinkBaseDirCount = len(run.LinkBaseDirs)
 	run.ScanPathCount = len(run.ScanPaths)
 	finalizeRun(&run, errorMessage, completedAt)
 
@@ -337,6 +339,7 @@ func (s *OrphanScanStore) scanRunsFromRows(rows *sql.Rows) ([]*OrphanScanRun, er
 			&run.IdentityComplete,
 			&run.FilesystemEndpoint,
 			&run.FilesKept,
+			&run.LinkBaseDirCount,
 		); err != nil {
 			return nil, err
 		}
@@ -388,16 +391,18 @@ func (s *OrphanScanStore) listRunsActive(ctx context.Context, instanceID int) ([
 }
 
 func (s *OrphanScanStore) listRunsSelect() string {
-	scanPathCount := `COALESCE(json_array_length(NULLIF(scan_paths, '')), 0)`
-	if dbinterface.DialectOf(s.db) == "postgres" {
-		scanPathCount = `CASE WHEN json_typeof(NULLIF(scan_paths, '')::json) = 'array'
-		     THEN json_array_length(NULLIF(scan_paths, '')::json) ELSE 0 END`
+	count := func(column string) string {
+		if dbinterface.DialectOf(s.db) == "postgres" {
+			return `CASE WHEN json_typeof(NULLIF(` + column + `, '')::json) = 'array'
+			     THEN json_array_length(NULLIF(` + column + `, '')::json) ELSE 0 END`
+		}
+		return `COALESCE(json_array_length(NULLIF(` + column + `, '')), 0)`
 	}
 	return `
-		SELECT id, instance_id, status, triggered_by, ` + scanPathCount + `, files_found,
+		SELECT id, instance_id, status, triggered_by, ` + count("scan_paths") + `, files_found,
 		       files_deleted, folders_deleted, bytes_reclaimed, truncated,
 		       error_message, started_at, completed_at, partial, filesystem_mode,
-		       identity_complete, filesystem_endpoint, files_kept
+		       identity_complete, filesystem_endpoint, files_kept, ` + count("link_base_dirs") + `
 		FROM orphan_scan_runs`
 }
 
@@ -569,21 +574,29 @@ func (s *OrphanScanStore) UpdateRunFoundStats(ctx context.Context, runID int64, 
 }
 
 func (s *OrphanScanStore) KeepLinkBaseDirOnlyFiles(ctx context.Context, runID int64) (found, kept int, err error) {
-	if _, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, 0, fmt.Errorf("begin keeping link base directory files: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, `
 		UPDATE orphan_scan_files SET status = 'kept'
 		WHERE run_id = ? AND status = 'pending' AND link_base_dir_only = 1
 	`, runID); err != nil {
 		return 0, 0, err
 	}
-	if err := s.db.QueryRowContext(ctx, `
+	if err := tx.QueryRowContext(ctx, `
 		SELECT COUNT(*), COUNT(CASE WHEN status = 'kept' THEN 1 END) FROM orphan_scan_files WHERE run_id = ?
 	`, runID).Scan(&found, &kept); err != nil {
 		return 0, 0, err
 	}
-	_, err = s.db.ExecContext(ctx, `
+	if _, err := tx.ExecContext(ctx, `
 		UPDATE orphan_scan_runs SET files_found = ?, files_kept = ? WHERE id = ?
-	`, found, kept, runID)
-	return found, kept, err
+	`, found, kept, runID); err != nil {
+		return 0, 0, err
+	}
+	return found, kept, tx.Commit()
 }
 
 func (s *OrphanScanStore) DeleteKeptFilesOfEarlierRuns(ctx context.Context, runID int64) error {

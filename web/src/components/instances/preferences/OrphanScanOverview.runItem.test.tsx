@@ -53,6 +53,7 @@ function makeRun(overrides: Partial<OrphanScanRun> = {}): OrphanScanRun {
     completedAt: "2026-01-01T00:00:00Z",
     filesystemMode: "local",
     identityComplete: true,
+    linkBaseDirCount: 0,
     filesKept: 0,
     ...overrides,
   }
@@ -106,6 +107,34 @@ describe("OrphanScanRunItem", () => {
     await waitFor(() => expect(container.textContent).toContain(fake.savePath("/srv/planted")))
     expect(container.textContent).toContain(fake.reason(run.errorMessage ?? ""))
     expect(container.textContent).not.toContain("planted")
+  })
+
+  it.each([
+    { scanPaths: ["/data/downloads"], want: ["scannedPaths:1/data/downloads", "walkedLinkBaseDirs:2/data/links\n/srv/links"], copies: 2 },
+    { scanPaths: [], want: ["walkedLinkBaseDirs:2/data/links\n/srv/links"], copies: 1 },
+  ])("shows the link base directories beside $scanPaths.length scan paths", async ({ scanPaths, want, copies }) => {
+    const run = makeRun({ scanPathCount: scanPaths.length, linkBaseDirCount: 2 })
+    getOrphanScanRun.mockResolvedValue({ ...run, scanPaths, linkBaseDirs: ["/data/links", "/srv/links"], files: [] })
+    const { container } = render(<OrphanScanRunItem run={run} />)
+
+    fireEvent.click(container.querySelector("button")!)
+
+    for (const text of want) await waitFor(() => expect(container.textContent).toContain(text))
+    expect(container.textContent?.includes("scannedPaths")).toBe(scanPaths.length > 0)
+    expect(container.querySelectorAll("[aria-label='actions.copyValue']")).toHaveLength(copies)
+  })
+
+  it("loads the link base directories that a running scan saves after its row opened", async () => {
+    const run = makeRun({ status: "scanning", scanPathCount: 1 })
+    getOrphanScanRun.mockResolvedValue({ ...run, scanPaths: ["/data/downloads"], files: [] })
+    const { client, container, rerender } = render(<OrphanScanRunItem run={run} />)
+    fireEvent.click(container.querySelector("button")!)
+    await waitFor(() => expect(container.textContent).toContain("/data/downloads"))
+
+    getOrphanScanRun.mockResolvedValue({ ...run, scanPaths: ["/data/downloads"], linkBaseDirs: ["/data/links"], files: [] })
+    rerender(<QueryClientProvider client={client}><TooltipProvider><OrphanScanRunItem run={{ ...run, linkBaseDirCount: 1 }} /></TooltipProvider></QueryClientProvider>)
+
+    await waitFor(() => expect(container.textContent).toContain("/data/links"))
   })
 
   it("shows an error line when the scan paths fail to load", async () => {

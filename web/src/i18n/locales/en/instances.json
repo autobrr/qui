@@ -892,6 +892,8 @@
       "viewPreview": "View Preview",
       "recentScans": "Recent Scans",
       "scannedPaths": "Selected scan paths ({{total}})",
+      "walkedLinkBaseDirs": "Walked link base directories ({{total}})",
+      "linkBaseDirs": "Link base directories",
       "scanPathsLoading": "Loading scan paths...",
       "scanPathsLoadFailed": "Failed to load scan paths",
       "runsLoadFailed": "Failed to load scans",

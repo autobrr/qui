@@ -34,15 +34,19 @@ func TestLinkBaseDirs_TheRunSaysWhyADeletionKeptTheLinkRows(t *testing.T) {
 }
 
 func TestLinkBaseDirs_TheScanSaysThatALinkBaseDirectoryIsALink(t *testing.T) {
-	f := newLinkFixture(t, linkOptions{baseDirs: func(root string) string { return filepath.Join(root, "linked") }}, func(f *linkFixture) {
+	base := func(root string) string {
+		return filepath.Join(root, "linked") + "," + filepath.Join(root, "missing") + "," + filepath.Join(root, "links")
+	}
+	f := newLinkFixture(t, linkOptions{baseDirs: base}, func(f *linkFixture) {
 		writeFile(t, filepath.Join(f.links, "x.mkv"))
 		testutil.SymlinkOrSkip(t, f.links, filepath.Join(f.root, "linked"))
 	})
 
 	run := f.run(t)
-	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status)
+	require.Equal(t, models.OrphanScanRunStatusPreviewReady, run.Status)
 	require.False(t, run.Partial)
 	require.Contains(t, run.ErrorMessage, "Link base directory "+filepath.Join(f.root, "linked")+" is a symbolic link")
+	require.Equal(t, []string{f.links}, run.LinkBaseDirs)
 }
 
 func TestLinkBaseDirs_AScheduledRunStoresAndReportsOnlyItsOwnKeptRows(t *testing.T) {

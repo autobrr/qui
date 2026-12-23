@@ -892,6 +892,8 @@
       "viewPreview": "Visualizza anteprima",
       "recentScans": "Scansioni recenti",
       "scannedPaths": "Percorsi selezionati per la scansione ({{total}})",
+      "walkedLinkBaseDirs": "Directory di base per i collegamenti esaminate ({{total}})",
+      "linkBaseDirs": "Directory di base per i collegamenti",
       "scanPathsLoading": "Caricamento dei percorsi di scansione...",
       "scanPathsLoadFailed": "Impossibile caricare i percorsi di scansione",
       "runsLoadFailed": "Impossibile caricare le scansioni",

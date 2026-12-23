@@ -856,6 +856,8 @@
       "viewPreview": "檢視預覽",
       "recentScans": "近期掃描",
       "scannedPaths": "選定的掃描路徑（{{total}}）",
+      "walkedLinkBaseDirs": "已掃描的連結基礎目錄（{{total}}）",
+      "linkBaseDirs": "連結基礎目錄",
       "scanPathsLoading": "正在載入掃描路徑…",
       "scanPathsLoadFailed": "無法載入掃描路徑",
       "runsLoadFailed": "無法載入掃描",

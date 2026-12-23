@@ -219,12 +219,12 @@ export function OrphanScanPreviewDialog({
                       />
                     )}
                     <PathCell path={f.filePath} shownPath={incognito.filePath(f.filePath)} />
-                    {f.linkBaseDirOnly && (
-                      <Badge variant="outline" size="sm" className="shrink-0">
-                        {t("preferences.orphanScanPreview.linkBaseDirOnly")}
-                      </Badge>
-                    )}
                   </div>
+                  {f.linkBaseDirOnly && (
+                    <Badge variant="outline" size="sm" className="mt-1">
+                      {t("preferences.orphanScanPreview.linkBaseDirOnly")}
+                    </Badge>
+                  )}
                 </TableCell>
                 <TableCell className="text-right font-mono text-muted-foreground">
                   {f.isAbandonedDir ? "-" : formatBytes(f.fileSize)}

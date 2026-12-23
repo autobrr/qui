@@ -155,13 +155,13 @@ export function useOrphanScanRun(
   })
 }
 
-export function useOrphanScanRunPaths(instanceId: number, runId: number, enabled: boolean) {
+export function useOrphanScanRunPaths(run: OrphanScanRun, enabled: boolean) {
   return useQuery({
-    queryKey: ["orphan-scan-run-paths", instanceId, runId],
-    queryFn: () => api.getOrphanScanRun(instanceId, runId, { limit: 1 }),
+    queryKey: ["orphan-scan-run-paths", run.instanceId, run.id, run.linkBaseDirCount],
+    queryFn: () => api.getOrphanScanRun(run.instanceId, run.id, { limit: 1 }),
     enabled,
     staleTime: Infinity,
-    select: (run) => run.scanPaths ?? [],
+    select: ({ scanPaths = [], linkBaseDirs = [] }) => ({ scanPaths, linkBaseDirs }),
   })
 }
 

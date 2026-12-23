@@ -892,6 +892,8 @@
       "viewPreview": "Ver Detalhes",
       "recentScans": "Escaneamentos Recentes",
       "scannedPaths": "Caminhos selecionados para verificação ({{total}})",
+      "walkedLinkBaseDirs": "Diretórios base para links verificados ({{total}})",
+      "linkBaseDirs": "Diretórios base para links",
       "scanPathsLoading": "Carregando caminhos de verificação...",
       "scanPathsLoadFailed": "Falha ao carregar os caminhos de verificação",
       "runsLoadFailed": "Falha ao carregar os escaneamentos",
