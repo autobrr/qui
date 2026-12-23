@@ -365,6 +365,8 @@ func TestLinkBaseDirs_AScheduledRunWithOnlyLinkRowsEndsAfterAFailedWrite(t *test
 			BEGIN SELECT RAISE(ABORT, 'write failed'); END`, models.OrphanScanRunStatusCompleted},
 		"every count": {`CREATE TRIGGER reject BEFORE UPDATE OF files_found ON orphan_scan_runs
 			BEGIN SELECT RAISE(ABORT, 'write failed'); END`, models.OrphanScanRunStatusFailed},
+		"the kept rows": {`CREATE TRIGGER reject BEFORE UPDATE OF status ON orphan_scan_files
+			BEGIN SELECT RAISE(ABORT, 'write failed'); END`, models.OrphanScanRunStatusFailed},
 		"the preview": {`CREATE TRIGGER reject BEFORE UPDATE OF status ON orphan_scan_runs WHEN NEW.status IN ('preview_ready', 'deleting')
 			BEGIN SELECT RAISE(ABORT, 'write failed'); END`, models.OrphanScanRunStatusCompleted},
 	} {

@@ -1152,6 +1152,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	if settings.AutoCleanupEnabled && countScanPathRows(allOrphans) == 0 {
 		run, err := s.store.GetRun(ctx, runID)
 		if err != nil || run == nil {
+			log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to get the run before keeping its rows")
 			s.failRun(ctx, runID, instanceID, "failed to get run details")
 			return
 		}
