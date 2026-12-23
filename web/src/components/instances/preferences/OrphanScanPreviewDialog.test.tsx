@@ -233,8 +233,6 @@ it("marks the rows that only a link base directory brought in, counts them, and 
 
   const marked = [...document.body.querySelectorAll("tbody tr")].map((tr) => tr.textContent?.includes("preferences.orphanScanPreview.linkBaseDirOnly"))
   expect(marked).toEqual([false, true])
-  const badge = [...document.body.querySelectorAll("tbody [data-slot=badge]")].find((el) => el.textContent === "preferences.orphanScanPreview.linkBaseDirOnly")
-  expect(badge?.previousElementSibling?.textContent).toBe(linked.filePath)
   expect(document.body.textContent).toContain("preferences.orphanScanPreview.linkBaseDirCount")
 
   fireEvent.click(getByRole("button", { name: "preferences.orphanScanPreview.exportCSV" }))

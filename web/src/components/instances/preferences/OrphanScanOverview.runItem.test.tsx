@@ -110,8 +110,8 @@ describe("OrphanScanRunItem", () => {
   })
 
   it.each([
-    { scanPaths: ["/data/downloads"], want: ["scannedPaths:1/data/downloads", "walkedLinkBaseDirs:2/data/links\n/srv/links"], copies: 2 },
-    { scanPaths: [], want: ["walkedLinkBaseDirs:2/data/links\n/srv/links"], copies: 1 },
+    { scanPaths: ["/data/downloads"], want: ["scannedPaths:1/data/downloads", "linkBaseDirsTotal:2/data/links\n/srv/links"], copies: 2 },
+    { scanPaths: [], want: ["linkBaseDirsTotal:2/data/links\n/srv/links"], copies: 1 },
   ])("shows the link base directories beside $scanPaths.length scan paths", async ({ scanPaths, want, copies }) => {
     const run = makeRun({ scanPathCount: scanPaths.length, linkBaseDirCount: 2 })
     getOrphanScanRun.mockResolvedValue({ ...run, scanPaths, linkBaseDirs: ["/data/links", "/srv/links"], files: [] })
@@ -134,6 +134,8 @@ describe("OrphanScanRunItem", () => {
     getOrphanScanRun.mockResolvedValue({ ...run, scanPaths: ["/data/downloads"], linkBaseDirs: ["/data/links"], files: [] })
     rerender(<QueryClientProvider client={client}><TooltipProvider><OrphanScanRunItem run={{ ...run, linkBaseDirCount: 1 }} /></TooltipProvider></QueryClientProvider>)
 
+    expect(container.textContent).toContain("/data/downloads")
+    expect(container.textContent).toContain("linkBaseDirsTotal:1preferences.orphanScanOverview.scanPathsLoading")
     await waitFor(() => expect(container.textContent).toContain("/data/links"))
   })
 

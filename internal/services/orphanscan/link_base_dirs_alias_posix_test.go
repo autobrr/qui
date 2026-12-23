@@ -157,15 +157,18 @@ func TestLinkBaseDirs_AScanDoesNotListTheFilesBelowATorrentWithoutAFileListOfAno
 }
 
 func TestLinkBaseDirs_DeletionKeepsADiscFolderThatHoldsALinkBaseDirectoryOfTheScan(t *testing.T) {
-	a := newAliasFixture(t, linkOptions{baseDirs: func(root string) string { return filepath.Join(root, "into", "base") }}, func(a *aliasFixture) {
-		disc := filepath.Join(a.downloads, "Movie", "BDMV")
-		writeFile(t, filepath.Join(disc, "index.bdmv"))
-		require.NoError(t, os.Mkdir(filepath.Join(disc, "base"), 0o750))
-		require.NoError(t, os.Symlink(disc, filepath.Join(a.root, "into")))
-	})
-	a.instance.HardlinkBaseDir = a.links
+	for _, base := range []string{"into/base", "downloads/Movie/BDMV/linked"} {
+		a := newAliasFixture(t, linkOptions{baseDirs: func(root string) string { return filepath.Join(root, base) }}, func(a *aliasFixture) {
+			disc := filepath.Join(a.downloads, "Movie", "BDMV")
+			writeFile(t, filepath.Join(disc, "index.bdmv"))
+			require.NoError(t, os.Mkdir(filepath.Join(disc, "base"), 0o750))
+			require.NoError(t, os.Symlink(disc, filepath.Join(a.root, "into")))
+			require.NoError(t, os.Symlink(a.links, filepath.Join(disc, "linked")))
+		})
+		a.instance.HardlinkBaseDir = a.links
 
-	a.requireKept(t, "downloads/Movie", "link base directory")
+		a.requireKept(t, "downloads/Movie", "link base directory")
+	}
 }
 
 func TestLinkRowGuard_KeepsAFileThatAnotherInstanceNamesInAnotherUnicodeForm(t *testing.T) {

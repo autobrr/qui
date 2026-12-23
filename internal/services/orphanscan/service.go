@@ -955,7 +955,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	}
 	allOrphans = append(allOrphans, baseWalk.orphans...)
 	orphanOnlyDirs = append(orphanOnlyDirs, baseWalk.dirs...)
-	if err := s.store.UpdateRunLinkBaseDirs(ctx, runID, baseWalk.walked); err != nil {
+	if err := s.store.UpdateRunLinkBaseDirs(ctx, runID, baseWalk.present); err != nil {
 		if len(baseWalk.orphans)+len(baseWalk.dirs) > 0 {
 			s.failRun(ctx, runID, instanceID, fmt.Sprintf("failed to save the link base directories: %v", err))
 			return

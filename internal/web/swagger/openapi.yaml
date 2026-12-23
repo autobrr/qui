@@ -16778,7 +16778,7 @@ components:
           type: array
           items:
             type: string
-          description: Link base directories of the instance that the run walked besides its scan paths. Only the response for one run includes this field; the runs list leaves it out.
+          description: Link base directories of the instance besides its scan paths, without missing ones. A warning names each one that the scan could not walk. Only the response for one run includes this field; the runs list leaves it out.
         linkBaseDirCount:
           type: integer
           description: Number of entries in linkBaseDirs.

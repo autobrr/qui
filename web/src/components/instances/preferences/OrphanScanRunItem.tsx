@@ -168,9 +168,9 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
           )}
           {hasLinkBaseDirs && (
             <RunPaths
-              title={t("preferences.orphanScanOverview.walkedLinkBaseDirs", { total: run.linkBaseDirCount })}
+              title={t("preferences.orphanScanOverview.linkBaseDirsTotal", { total: run.linkBaseDirCount })}
               copyLabel={t("preferences.orphanScanOverview.linkBaseDirs")}
-              paths={pathsQuery.data?.linkBaseDirs}
+              paths={pathsQuery.isPlaceholderData ? undefined : pathsQuery.data?.linkBaseDirs}
               failed={pathsQuery.isError}
             />
           )}

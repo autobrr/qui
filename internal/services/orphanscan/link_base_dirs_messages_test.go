@@ -46,7 +46,7 @@ func TestLinkBaseDirs_TheScanSaysThatALinkBaseDirectoryIsALink(t *testing.T) {
 	require.Equal(t, models.OrphanScanRunStatusPreviewReady, run.Status)
 	require.False(t, run.Partial)
 	require.Contains(t, run.ErrorMessage, "Link base directory "+filepath.Join(f.root, "linked")+" is a symbolic link")
-	require.Equal(t, []string{f.links}, run.LinkBaseDirs)
+	require.Equal(t, []string{filepath.Join(f.root, "linked"), f.links}, run.LinkBaseDirs)
 }
 
 func TestLinkBaseDirs_AScheduledRunStoresAndReportsOnlyItsOwnKeptRows(t *testing.T) {

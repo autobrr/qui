@@ -161,6 +161,7 @@ export function useOrphanScanRunPaths(run: OrphanScanRun, enabled: boolean) {
     queryFn: () => api.getOrphanScanRun(run.instanceId, run.id, { limit: 1 }),
     enabled,
     staleTime: Infinity,
+    placeholderData: keepPreviousData,
     select: ({ scanPaths = [], linkBaseDirs = [] }) => ({ scanPaths, linkBaseDirs }),
   })
 }
