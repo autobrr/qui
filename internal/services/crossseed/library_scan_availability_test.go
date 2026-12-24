@@ -5,13 +5,16 @@ package crossseed
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/fsops"
@@ -227,7 +230,14 @@ func TestLibraryScanAvailability_AnAddKeepsTheClientThatFailed(t *testing.T) {
 	extra, reads := &models.Instance{ID: r.clients["Extra"].id, Name: "Extra"}, &linkedReads{}
 	reads.note(canceled, extra, context.Canceled)
 	require.Nil(t, reads.outage, "a cancel is no outage")
+	reads.noteAdd(t.Context(), io.ErrUnexpectedEOF)
+	require.Nil(t, reads.outage, "nor is an add without a checked receiver")
 	require.Nil(t, refresh(reads), "nor is a read that got no time")
+	reads.noteAdd(canceled, io.ErrUnexpectedEOF)
+	reads.noteAdd(t.Context(), qbt.ErrUnexpectedStatus)
+	require.Nil(t, reads.outage, "nor is an answer that refuses the add")
+	reads.noteAdd(t.Context(), io.ErrUnexpectedEOF)
+	require.Equal(t, "Seeds", reads.outage.instanceName, "an answer that breaks off is one")
 
 	route, err := r.svc.placement.routeOf(t.Context(), r.clients["Movies"].id, &linkedReads{})
 	require.NoError(t, err)
@@ -252,4 +262,52 @@ func TestLibraryScanAvailability_AnAddKeepsTheClientThatFailed(t *testing.T) {
 	require.Equal(t, "Seeds", route.linkedReads.outage.instanceName)
 	r.turnOff("Seeds")
 	require.Nil(t, refresh(&linkedReads{left: time.Minute}), "nor is an instance that is turned off")
+}
+
+func TestLibraryScanAvailability_OnlyTheSourceThatGoesNextAsksItsSlowClient(t *testing.T) {
+	r := newClientsRig(t, "Movies", "TV", "Seeds", "Extra")
+	r.route("Movies", "Seeds")
+	r.route("Extra", "Seeds")
+	opts := SearchRunOptions{InstanceIDs: r.selection("Movies", "TV")}
+	state := &searchRunState{run: &models.CrossSeedSearchRun{}, opts: opts, sources: opts.newSources(), clients: r.svc.newClientChecks()}
+	movies := state.sources[0]
+	for _, source := range state.sources {
+		source.loaded, source.queue = true, []*qbt.Torrent{{Hash: strings.Repeat("a", 40)}}
+	}
+	extra, asked := neededClient{instance: &models.Instance{ID: r.clients["Extra"].id, Name: "Extra"}}, atomic.Int32{}
+	state.clients.check = func(_ context.Context, client neededClient, _ qbittorrent.TorrentFreshness) error {
+		if client.key() == extra.key() {
+			asked.Add(1)
+		}
+		return nil
+	}
+	asks := func(call func()) int32 {
+		asked.Store(0)
+		call()
+		return asked.Load()
+	}
+	refresh := func() {
+		state.clients.reread = true
+		require.NoError(t, r.svc.checkSources(t.Context(), state))
+	}
+	turn := func() {
+		movies.index = 1
+		require.False(t, r.svc.deferCandidate(t.Context(), state, searchCandidate{source: movies}, false))
+		movies.index = 0
+	}
+	state.clients.slow[extra.key()] = time.Now()
+
+	require.Zero(t, asks(refresh))
+	require.Equal(t, int32(1), asks(turn), "its turn asks after a forced check")
+	require.Zero(t, asks(turn), "and takes that answer for a while")
+	require.Equal(t, int32(1), asks(func() {
+		movies.suspect = true
+		require.NoError(t, r.svc.settleSource(t.Context(), state, movies))
+	}), "so does the check of a failed add in the pause")
+
+	r.svc.noteApply(movies, &linkedReads{outage: blockedBy(extra.instance, io.ErrUnexpectedEOF)}, true)
+	require.Equal(t, int32(1), asks(refresh), "the client that made an add fail is asked at once")
+	state.clients.slow[extra.key()] = time.Now()
+	require.Zero(t, asks(refresh), "but only once")
+	require.Equal(t, int32(1), asks(func() { r.svc.stopAtSearchLimit(t.Context(), state) }), "no turn comes after the search limit")
 }

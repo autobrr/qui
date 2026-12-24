@@ -112,6 +112,7 @@ type searchSource struct {
 	loaded, matched  bool
 	searched         bool
 	blocked, suspect bool
+	failedOn         int
 }
 
 type searchCandidate struct {
@@ -609,7 +610,7 @@ func (s *Service) searchInTurns(ctx context.Context, state *searchRunState) erro
 }
 
 func (s *Service) stopAtSearchLimit(ctx context.Context, state *searchRunState) {
-	state.clients.reread = true
+	state.clients.reread, state.clients.atLimit = true, true
 	if err := s.checkSources(ctx, state); err != nil && ctx.Err() == nil {
 		log.Warn().Err(err).Str("kind", string(state.opts.Kind)).Msg("[CROSSSEED-SEARCH] Failed to check the instances at the search limit")
 	}

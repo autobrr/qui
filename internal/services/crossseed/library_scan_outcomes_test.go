@@ -235,7 +235,7 @@ func TestClientChecks(t *testing.T) {
 		started := time.Now()
 		waiting, cancel := context.WithTimeout(t.Context(), patience)
 		defer cancel()
-		checks.ask(t.Context(), waiting, []sourceNeeds{{clients: clients}}, 0)
+		checks.ask(t.Context(), waiting, []sourceNeeds{{clients: clients}}, true, true)
 		return time.Since(started)
 	}
 	t.Run("a check ends at its limit when the client pool does not", func(t *testing.T) {
@@ -246,7 +246,7 @@ func TestClientChecks(t *testing.T) {
 			require.Equal(t, clientCheckTimeout, askWithin(t, checks, time.Hour, hung, hung, healthy))
 			require.Equal(t, int32(1), asked[hung.instance.ID].Load(), "two sources need it, one check asks it")
 			time.Sleep(20 * time.Second)
-			checks.ask(t.Context(), t.Context(), []sourceNeeds{{clients: []neededClient{hung}}}, 0)
+			checks.ask(t.Context(), t.Context(), []sourceNeeds{{clients: []neededClient{hung}}}, true, true)
 			_, err := checks.outageOf([]neededClient{healthy, hung})
 			require.ErrorIs(t, err, context.DeadlineExceeded, "the late answer does not end the outage")
 		})
@@ -284,7 +284,7 @@ func TestClientChecks(t *testing.T) {
 				}
 				waiting, cancel := context.WithTimeout(t.Context(), clientCheckWait)
 				defer cancel()
-				checks.ask(t.Context(), waiting, needs, 0)
+				checks.ask(t.Context(), waiting, needs, true, false)
 				return needs
 			}
 			_, err := checks.outageOf(ask()[0].clients)
@@ -313,66 +313,92 @@ func TestClientChecks(t *testing.T) {
 				}
 				return hangs(ctx, client, freshness)
 			}
-			blocked := func(reuse time.Duration) bool {
+			blocked := func(alone bool) bool {
 				needs := []sourceNeeds{
 					{clients: []neededClient{healthy}, crossSeed: healthy.instance, route: &models.CrossSeedRoute{SourceInstanceID: 1}},
 					{clients: []neededClient{hung}},
 				}
 				waiting, cancel := context.WithTimeout(t.Context(), clientCheckWait)
 				defer cancel()
-				checks.ask(t.Context(), waiting, needs, reuse)
+				checks.ask(t.Context(), waiting, needs, false, alone)
 				_, err := checks.outageOf(needs[0].clients)
 				return err != nil
 			}
-			require.True(t, blocked(untilItsTurn))
+			require.True(t, blocked(false))
 			require.True(t, checks.awaitRecovery(t.Context()))
 			require.Equal(t, 5*time.Second, time.Since(started))
-			require.False(t, blocked(untilItsTurn), "the check before the turn")
-			require.False(t, blocked(clientAnswerAge), "the check before the search")
+			require.False(t, blocked(false), "the check before the turn")
+			require.False(t, blocked(true), "the check before the search")
 			require.Equal(t, 5*time.Second, time.Since(started))
 			require.False(t, checks.awaitRecovery(t.Context()))
 			require.Equal(t, clientCheckTimeout, time.Since(started))
 		})
 	})
-	t.Run("a slow client keeps every source that needs it in the run", func(t *testing.T) {
+	t.Run("a slow client keeps every source that needs it in the run, and only they wait for it", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			defer time.Sleep(2 * clientCheckTimeout)
-			checks, slow, takes := newChecks(&[4]atomic.Int32{}, 9), 3*time.Second, atomic.Int64{}
+			checks, slow, takes, reads := newChecks(&[4]atomic.Int32{}, 9), 3*time.Second, atomic.Int64{}, atomic.Int32{}
 			takes.Store(int64(slow))
-			checks.check = func(context.Context, neededClient, qbittorrent.TorrentFreshness) error {
+			checks.check = func(_ context.Context, _ neededClient, freshness qbittorrent.TorrentFreshness) error {
+				if freshness == qbittorrent.TorrentsFresh() {
+					reads.Add(1)
+				}
 				time.Sleep(time.Duration(takes.Load()))
 				return nil
 			}
-			blocks := func(waits, reuse time.Duration, sources int) bool {
-				time.Sleep(time.Minute)
-				started := time.Now()
+			const regular, forced, itsTurn = "regular", "forced", "its turn"
+			blocks := func(waits time.Duration, check string) bool {
+				started, sources := time.Now(), 2
+				if check == itsTurn {
+					sources = 1
+				}
 				waiting, cancel := context.WithTimeout(t.Context(), clientCheckWait)
 				defer cancel()
-				checks.ask(t.Context(), waiting, slices.Repeat([]sourceNeeds{{clients: []neededClient{healthy}}}, sources), reuse)
+				checks.ask(t.Context(), waiting, slices.Repeat([]sourceNeeds{{clients: []neededClient{healthy}}}, sources), check == forced, check == itsTurn)
 				require.Equal(t, waits, time.Since(started))
 				_, err := checks.outageOf([]neededClient{healthy})
 				return err != nil
 			}
-			require.True(t, blocks(clientCheckWait, untilItsTurn, 2))
-			require.False(t, blocks(0, untilItsTurn, 2), "the first source to ask takes no answer from the second")
-			require.False(t, blocks(slow, clientAnswerAge, 1), "a search needs an answer from now")
-			require.False(t, blocks(slow, time.Minute, 1), "an answer is good until it is that old")
+			require.True(t, blocks(clientCheckWait, regular))
+			time.Sleep(time.Minute)
+			require.False(t, blocks(0, regular), "the first source to ask takes no answer from the second")
+			require.False(t, blocks(slow, itsTurn), "a search needs an answer from now")
+			time.Sleep(clientAnswerAge - time.Nanosecond)
+			require.False(t, blocks(0, itsTurn))
+			time.Sleep(time.Nanosecond)
+			require.False(t, blocks(slow, itsTurn), "an answer is good until it is that old")
+			require.Zero(t, reads.Load())
+			require.False(t, blocks(0, forced), "a source that does not need it waits for nothing")
+			require.False(t, blocks(0, forced))
+			require.False(t, blocks(slow, itsTurn))
+			require.Equal(t, int32(1), reads.Load(), "after a forced check its turn takes no older answer")
 			takes.Store(0)
-			require.False(t, blocks(0, clientAnswerAge, 1))
+			require.False(t, blocks(0, forced))
+			require.False(t, blocks(0, itsTurn))
 			takes.Store(int64(slow))
-			require.False(t, blocks(0, untilItsTurn, 2), "one quick answer does not make it quick")
+			require.False(t, blocks(0, regular), "one quick answer does not make it quick")
+			require.False(t, blocks(0, itsTurn))
 			takes.Store(int64(clientCheckTimeout + 10*time.Second))
-			require.True(t, blocks(clientCheckTimeout, clientAnswerAge, 1))
-			require.True(t, blocks(0, untilItsTurn, 2), "a client that hangs costs its long wait once")
+			checks.atLimit = true
+			require.False(t, blocks(clientCheckWait, forced), "no turn comes after the last check, so it asks and says nothing about a slow answer")
+			checks.atLimit = false
+			require.False(t, blocks(0, forced))
+			require.True(t, blocks(clientCheckTimeout, itsTurn))
+			require.True(t, blocks(0, forced), "a client that hangs costs its long wait once")
 			takes.Store(0)
-			require.True(t, blocks(0, untilItsTurn, 1))
-			require.False(t, blocks(0, untilItsTurn, 1))
+			time.Sleep(clientCheckGap)
+			require.True(t, blocks(0, regular))
+			time.Sleep(time.Second)
+			require.False(t, blocks(0, regular))
 			takes.Store(int64(clientCheckTimeout))
-			require.True(t, blocks(clientCheckWait, untilItsTurn, 1), "after a failure it counts as any other client")
+			require.True(t, blocks(clientCheckWait, regular), "after a failure it counts as any other client")
 			clear(checks.down)
 			takes.Store(int64(clientCheckWait / 2))
-			require.False(t, blocks(clientCheckWait/2, untilItsTurn, 1))
-			require.False(t, blocks(0, untilItsTurn, 1), "half of the wait is slow")
+			require.False(t, blocks(clientCheckWait/2, regular))
+			require.False(t, blocks(0, regular), "half of the wait is slow")
+			checks.forget(healthy.instance.ID)
+			takes.Store(int64(clientCheckTimeout))
+			require.True(t, blocks(clientCheckWait, forced), "a client that made an add fail does not count as slow")
 		})
 	})
 	t.Run("a dead client gets one probe for each gap", func(t *testing.T) {
@@ -406,7 +432,7 @@ func TestClientChecks(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			time.AfterFunc(time.Second, cancel)
 			started = time.Now()
-			checks.ask(ctx, ctx, []sourceNeeds{{clients: []neededClient{hung}}}, 0)
+			checks.ask(ctx, ctx, []sourceNeeds{{clients: []neededClient{hung}}}, true, true)
 			require.Equal(t, time.Second, time.Since(started))
 			require.False(t, checks.awaitRecovery(ctx))
 			require.Equal(t, time.Second, time.Since(started))

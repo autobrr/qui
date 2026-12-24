@@ -174,7 +174,7 @@ func TestLibraryScanAvailability_ThePauseAfterASearchShowsWhatItLeft(t *testing.
 	for _, tt := range []struct {
 		name, message   string
 		torrent, outage bool
-		once            string
+		once, lost      string
 		reject          int
 		failed          int
 		state           SearchSourceState
@@ -186,6 +186,8 @@ func TestLibraryScanAvailability_ThePauseAfterASearchShowsWhatItLeft(t *testing.
 		{name: "season refused by a linked source that answers again", once: "Extra", failed: 1, state: SearchSourceCompleted},
 		{name: "season refused by a source that answers again", once: "TV", failed: 1, state: SearchSourceCompleted},
 		{name: "torrent refused by a Cross-seed instance that answers again", torrent: true, once: "Seeds", failed: 1, state: SearchSourceCompleted},
+		{name: "season lost while the Cross-seed instance adds it", lost: "Seeds", failed: 1, state: SearchSourceCompleted},
+		{name: "torrent lost while the Cross-seed instance adds it", torrent: true, lost: "Seeds", failed: 1, state: SearchSourceCompleted},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			p := newPacksRig(t, "TV", "Shows", "Extra", "Seeds")
@@ -200,6 +202,9 @@ func TestLibraryScanAvailability_ThePauseAfterASearchShowsWhatItLeft(t *testing.
 				}
 				if tt.once != "" {
 					p.failOnce(tt.once, func() {})
+				}
+				if tt.lost != "" {
+					p.clients[tt.lost].loseAdd.Store(true)
 				}
 			}
 			if tt.torrent {
@@ -232,7 +237,7 @@ func TestLibraryScanAvailability_ThePauseAfterASearchShowsWhatItLeft(t *testing.
 
 			require.Equal(t, tt.state, paused.Sources[0].State)
 			require.Equal(t, tt.failed, paused.Sources[0].TorrentsFailed)
-			require.Equal(t, map[bool]string{true: "Extra", false: tt.once}[tt.outage], paused.Sources[0].UnavailableInstanceName)
+			require.Equal(t, map[bool]string{true: "Extra", false: tt.once + tt.lost}[tt.outage], paused.Sources[0].UnavailableInstanceName)
 			require.Equal(t, models.CrossSeedSearchRunStatusCanceled, state.run.Status)
 			ended := state.sourceStatuses()
 			require.Equal(t, paused.Sources[0], ended[0], "the cancel changes nothing about a search that ended")

@@ -47,11 +47,12 @@ type scanClient struct {
 	offline  atomic.Bool
 	requests atomic.Int32
 	failOnce atomic.Pointer[func()]
+	loseAdd  atomic.Bool
 }
 
 func (c *scanClient) serve(w http.ResponseWriter, r *http.Request) {
 	c.requests.Add(1)
-	if c.offline.Load() {
+	if c.offline.Load() || strings.HasSuffix(r.URL.Path, "/torrents/add") && c.loseAdd.CompareAndSwap(true, false) {
 		panic(http.ErrAbortHandler)
 	}
 	if then := c.failOnce.Swap(nil); then != nil {
