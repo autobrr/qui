@@ -16,6 +16,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
@@ -205,6 +206,7 @@ func (r *sourcesRig) runWithoutInterval(t *testing.T, limit, indexerID int) *sea
 		gazelleClients:            &gazelleClientSet{byHost: map[string]*gazellemusic.Client{opsHost: r.svc.newGazelleClient(mustGazelleSite(t, opsHost), "ops-key")}},
 		resolvedTorznabIndexerIDs: []int{indexerID},
 	}
+	r.activity.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: r.instanceID})
 	runSearchLoopToCompletion(t, r.svc, state)
 	return state
 }
