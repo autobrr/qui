@@ -222,7 +222,7 @@ func (s *injection) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedReq
 				Str("reason", resp.outcome.Code()).
 				Msg("Season pack diversion did not apply")
 			response.seasonPackHeldForGood = seasonPackHeldForGood(resp)
-			if req.linkedReads != nil && resp.clientFailed() {
+			if req.linkedReads != nil && resp.outcome.ClientFailed() {
 				instanceID := cmp.Or(resp.instanceID, req.TargetInstanceIDs[0])
 				s.putSeasonPackResult(ctx, response, InstanceCrossSeedResult{InstanceID: instanceID, Status: resp.outcome.Reason(), Message: resp.message})
 			}

@@ -54,6 +54,8 @@ type clientChecks struct {
 	gap   time.Duration
 	down  map[clientKey]*clientOutage
 
+	late     map[clientKey]bool
+	answered chan struct{}
 	passedAt time.Time
 	reread   bool
 }
@@ -74,8 +76,10 @@ func (s *Service) newClientChecks() *clientChecks {
 			}
 			return s.placement.crossSeedRoutes.CheckReachable(ctx, client.instance, client.lists, freshness)
 		},
-		gap:  cmp.Or(s.clientCheckGap, clientCheckGap),
-		down: map[clientKey]*clientOutage{},
+		gap:      cmp.Or(s.clientCheckGap, clientCheckGap),
+		down:     map[clientKey]*clientOutage{},
+		late:     map[clientKey]bool{},
+		answered: make(chan struct{}, 1),
 	}
 }
 
@@ -97,7 +101,15 @@ func answerWithin(ctx context.Context, limit time.Duration, call func(ctx contex
 }
 
 func (c *clientChecks) start(ctx context.Context, client neededClient, freshness qbittorrent.TorrentFreshness) chan error {
-	return answerWithin(ctx, clientCheckTimeout, func(ctx context.Context) error { return c.check(ctx, client, freshness) })
+	answer := make(chan error, 1)
+	go func() {
+		answer <- <-answerWithin(ctx, clientCheckTimeout, func(ctx context.Context) error { return c.check(ctx, client, freshness) })
+		select {
+		case c.answered <- struct{}{}:
+		default:
+		}
+	}()
+	return answer
 }
 
 func (c *clientChecks) record(key clientKey, err error) {
@@ -111,16 +123,20 @@ func (c *clientChecks) record(key clientKey, err error) {
 	c.down[key] = &clientOutage{err: err, retryAt: time.Now().Add(c.gap)}
 }
 
-func (c *clientChecks) ask(ctx, patience context.Context, clients []neededClient, freshness qbittorrent.TorrentFreshness) {
+func (c *clientChecks) begin(ctx context.Context, clients []neededClient, freshness qbittorrent.TorrentFreshness) map[clientKey]chan error {
 	answers := map[clientKey]chan error{}
 	for _, client := range clients {
 		key := client.key()
 		if outage, down := c.down[key]; down {
 			c.probe(ctx, client, outage)
-		} else if _, asked := answers[key]; !asked {
+		} else if _, asked := answers[key]; !asked && !c.late[key] {
 			answers[key] = c.start(ctx, client, freshness)
 		}
 	}
+	return answers
+}
+
+func (c *clientChecks) collect(patience context.Context, answers map[clientKey]chan error) {
 	for key, answer := range answers {
 		select {
 		case err := <-answer:
@@ -135,6 +151,32 @@ func (c *clientChecks) ask(ctx, patience context.Context, clients []neededClient
 			c.down[key] = &clientOutage{err: context.DeadlineExceeded, probe: answer}
 		}
 	}
+}
+
+func (c *clientChecks) ask(ctx, patience context.Context, needs []sourceNeeds, freshness qbittorrent.TorrentFreshness) {
+	var needed, routes []neededClient
+	for i := range needs {
+		needed = append(needed, needs[i].clients...)
+	}
+	answers := c.begin(ctx, needed, freshness)
+	for i := range needs {
+		if _, err := c.outageOf(needs[i].clients); err == nil && needs[i].route != nil {
+			routes = append(routes, needs[i].routeRules())
+		}
+	}
+	routeAnswers := c.begin(ctx, routes, freshness)
+	c.collect(patience, answers)
+	for i := range needs {
+		if needs[i].route == nil {
+			continue
+		}
+		rules := needs[i].routeRules()
+		if _, err := c.outageOf(needs[i].clients); err != nil {
+			delete(routeAnswers, rules.key())
+		}
+		needs[i].clients = append(needs[i].clients, rules)
+	}
+	c.collect(patience, routeAnswers)
 }
 
 func (c *clientChecks) probe(ctx context.Context, client neededClient, outage *clientOutage) {
@@ -161,22 +203,34 @@ func (c *clientChecks) awaitRecovery(ctx context.Context) bool {
 	if c == nil {
 		return false
 	}
-	recovered := false
-	for key, outage := range c.down {
-		if outage.probe == nil {
-			continue
+	for {
+		recovered, pending := false, false
+		for key, outage := range c.down {
+			if outage.probe == nil {
+				continue
+			}
+			select {
+			case err := <-outage.probe:
+				c.record(key, err)
+				if err == nil {
+					recovered, c.late[key] = true, true
+				}
+			default:
+				pending = true
+			}
+		}
+		if recovered {
+			c.passedAt = time.Time{}
+		}
+		if recovered || !pending {
+			return recovered
 		}
 		select {
-		case err := <-outage.probe:
-			c.record(key, err)
-			if err == nil {
-				recovered, c.passedAt = true, time.Time{}
-			}
+		case <-c.answered:
 		case <-ctx.Done():
 			return false
 		}
 	}
-	return recovered
 }
 
 type linkedReads struct {

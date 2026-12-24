@@ -590,8 +590,12 @@ func (s *Service) searchInTurns(ctx context.Context, state *searchRunState) erro
 		}
 
 		if interval > 0 && delayAfterCandidate {
-			s.setNextWake(state, time.Now().Add(interval))
-			t := time.NewTimer(interval)
+			next := time.Now().Add(interval)
+			if err := s.settleSource(ctx, state, candidate.source); err != nil {
+				return err
+			}
+			s.setNextWake(state, next)
+			t := time.NewTimer(time.Until(next))
 			select {
 			case <-ctx.Done():
 				t.Stop()

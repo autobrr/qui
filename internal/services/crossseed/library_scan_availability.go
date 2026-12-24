@@ -75,6 +75,10 @@ type sourceNeeds struct {
 	err       error
 }
 
+func (needs *sourceNeeds) routeRules() neededClient {
+	return neededClient{instance: needs.crossSeed, route: needs.route}
+}
+
 func (s *placement) needsOf(ctx context.Context, sourceID int) (sourceNeeds, error) {
 	source, err := s.instanceStore.Get(ctx, sourceID)
 	if err != nil {
@@ -123,21 +127,10 @@ func blockedBy(instance *models.Instance, err error) *sourceBlocker {
 
 func (s *Service) askNeeds(ctx, patience context.Context, clients *clientChecks, freshness qbittorrent.TorrentFreshness, sources ...*searchSource) []sourceNeeds {
 	needs := make([]sourceNeeds, len(sources))
-	var needed, routes []neededClient
 	for i, source := range sources {
 		needs[i], needs[i].err = s.placement.needsOf(ctx, source.instanceID)
-		needed = append(needed, needs[i].clients...)
 	}
-	clients.ask(ctx, patience, needed, freshness)
-	for i := range needs {
-		if _, err := clients.outageOf(needs[i].clients); err != nil || needs[i].route == nil {
-			continue
-		}
-		route := neededClient{instance: needs[i].crossSeed, route: needs[i].route}
-		needs[i].clients = append(needs[i].clients, route)
-		routes = append(routes, route)
-	}
-	clients.ask(ctx, patience, routes, freshness)
+	clients.ask(ctx, patience, needs, freshness)
 	return needs
 }
 
@@ -208,6 +201,7 @@ func (s *Service) checkSources(ctx context.Context, state *searchRunState) error
 	if !state.opts.combined() {
 		return nil
 	}
+	s.completeSources(state)
 	fresh := state.clients.reread || slices.ContainsFunc(state.sources, func(source *searchSource) bool { return source.suspect })
 	if !state.clients.passDue() && !fresh {
 		return nil
@@ -216,23 +210,40 @@ func (s *Service) checkSources(ctx context.Context, state *searchRunState) error
 	open := make([]*searchSource, 0, len(state.sources))
 	for _, source := range state.sources {
 		if !source.loaded || source.suspect || source.hasWork() {
-			source.suspect = false
 			open = append(open, source)
-			continue
 		}
-		s.searchMu.Lock()
-		if source.status.State == SearchSourceSearching {
-			source.status.State = SearchSourceCompleted
-		}
-		s.searchMu.Unlock()
 	}
 	return s.checkEach(ctx, state, fresh, open...)
+}
+
+func (s *Service) completeSources(state *searchRunState) {
+	s.searchMu.Lock()
+	defer s.searchMu.Unlock()
+	for _, source := range state.sources {
+		if source.loaded && !source.suspect && source.status.State == SearchSourceSearching && !source.hasWork() {
+			source.status.State = SearchSourceCompleted
+		}
+	}
+}
+
+func (s *Service) settleSource(ctx context.Context, state *searchRunState, source *searchSource) error {
+	if !state.opts.combined() {
+		return nil
+	}
+	if source.suspect {
+		if err := s.checkEach(ctx, state, true, source); err != nil {
+			return err
+		}
+	}
+	s.completeSources(state)
+	return nil
 }
 
 func (s *Service) checkEach(ctx context.Context, state *searchRunState, fresh bool, sources ...*searchSource) error {
 	freshness := qbittorrent.TorrentsByAge(min(state.clients.gap, clientAnswerAge))
 	if fresh {
 		freshness = qbittorrent.TorrentsFresh()
+		clear(state.clients.late)
 	}
 	patience, cancel := context.WithTimeout(ctx, clientCheckWait)
 	defer cancel()
@@ -273,7 +284,7 @@ func (s *Service) checkSource(ctx context.Context, state *searchRunState, source
 
 func (s *Service) noteBlocker(source *searchSource, blocker *sourceBlocker) {
 	wasBlocked := source.blocked
-	source.blocked = blocker != nil
+	source.blocked, source.suspect = blocker != nil, false
 	s.searchMu.Lock()
 	status := &source.status
 	switch {
@@ -331,6 +342,7 @@ func (s *Service) deferCandidate(ctx context.Context, state *searchRunState, can
 	source := candidate.source
 	source.index--
 	if err := s.checkEach(ctx, state, suspect, source); err != nil || !source.blocked {
+		clear(state.clients.late)
 		source.index++
 		return false
 	}
@@ -350,7 +362,7 @@ func (state *searchRunState) closeSources(canceled bool) {
 		status := &source.status
 		if !source.blocked && !status.State.finished() {
 			status.State = SearchSourceCompleted
-			if (canceled || state.lastError != nil) && (state.unfinished == source || !source.loaded || source.hasWork()) {
+			if (canceled || state.lastError != nil) && (state.unfinished == source || source.suspect || !source.loaded || source.hasWork()) {
 				status.State = SearchSourceStopped
 			}
 		}

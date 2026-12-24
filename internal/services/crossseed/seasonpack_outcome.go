@@ -50,14 +50,6 @@ func seasonPackRouteOutcome(status runresult.Reason) packoutcome.Outcome {
 	return packoutcome.LinkFailed
 }
 
-func (r *seasonPackApplyResult) clientFailed() bool {
-	switch r.outcome {
-	case packoutcome.CrossSeedUnavailable, packoutcome.ExistingCheckFailed, packoutcome.CoverageCheckFailed, packoutcome.AddRefused:
-		return true
-	}
-	return false
-}
-
 func (r *seasonPackApplyResult) answerReason() string {
 	if r.outcome.Applied() {
 		return ""

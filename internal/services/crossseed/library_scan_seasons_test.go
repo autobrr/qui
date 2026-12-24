@@ -170,29 +170,67 @@ func TestLibraryScanAvailability_ADropBetweenSearchAndSeasonPackAddAddsNothing(t
 	}
 }
 
-func TestLibraryScanAvailability_ACancelBetweenSearchesKeepsWhatIsDone(t *testing.T) {
-	p := newPacksRig(t, "TV", "Shows")
-	p.linkMode("TV", true)
-	p.settings.ScheduleMaxSearches = 2
-	p.holdSeason("TV", "Azure")
-	p.holdSeason("Shows", "Brass")
-	_, err := p.svc.startScheduledScan(t.Context(), p.settings, p.selection("TV", "Shows"))
-	require.NoError(t, err)
-	p.svc.searchMu.RLock()
-	state := p.svc.searchState
-	p.svc.searchMu.RUnlock()
-	require.Eventually(t, func() bool {
-		status, err := p.svc.GetSearchRunStatus(t.Context())
-		return err == nil && status.NextRunAt != nil
-	}, 10*time.Second, 10*time.Millisecond)
+func TestLibraryScanAvailability_ThePauseAfterASearchShowsWhatItLeft(t *testing.T) {
+	for _, kind := range []string{"season", "torrent"} {
+		for _, tt := range []struct {
+			name, message string
+			drops         bool
+			reject        int
+			failed        int
+			state         SearchSourceState
+		}{
+			{name: "added", state: SearchSourceCompleted},
+			{name: "add refused in an outage", drops: true, failed: 1, state: SearchSourceInterrupted, message: "TV was interrupted because Extra is unavailable: "},
+			{name: "add failed with every client up", reject: http.StatusUnsupportedMediaType, failed: 1, state: SearchSourceCompleted},
+		} {
+			t.Run(kind+" "+tt.name, func(t *testing.T) {
+				p := newPacksRig(t, "TV", "Shows", "Extra", "Seeds")
+				p.route("TV", "Seeds")
+				p.route("Extra", "Seeds")
+				p.linkMode("Shows", true)
+				p.settings.ScheduleMaxSearches = 2
+				p.clients["Seeds"].Reject = tt.reject
+				during := func() {
+					if tt.drops {
+						p.down("Extra")
+					}
+				}
+				if kind == "season" {
+					p.holdSeason("TV", "Azure")
+					p.onSearch = during
+				} else {
+					saved, err := p.store.GetSettings(t.Context())
+					require.NoError(t, err)
+					saved.GazelleEnabled = true
+					_, err = p.store.UpsertSettings(t.Context(), saved)
+					require.NoError(t, err)
+					p.settings.GazelleSites = []string{opsHost}
+					p.hold("TV", "Show1")
+					p.site.during("Show1", during)
+				}
+				p.holdSeason("Shows", "Brass")
+				_, err := p.svc.startScheduledScan(t.Context(), p.settings, p.selection("TV", "Shows"))
+				require.NoError(t, err)
+				p.svc.searchMu.RLock()
+				state := p.svc.searchState
+				p.svc.searchMu.RUnlock()
+				var paused *SearchRunStatus
+				require.Eventually(t, func() bool {
+					paused, err = p.svc.GetSearchRunStatus(t.Context())
+					return err == nil && paused.NextRunAt != nil
+				}, 10*time.Second, 10*time.Millisecond)
 
-	p.svc.CancelSearchRun()
-	p.waitRunEnd(t)
+				p.svc.CancelSearchRun()
+				p.waitRunEnd(t)
 
-	require.Equal(t, []string{"Azure"}, p.searched)
-	require.True(t, p.hasPack("TV", "Azure"))
-	require.Equal(t, models.CrossSeedSearchRunStatusCanceled, state.run.Status)
-	sources := state.sourceStatuses()
-	require.Equal(t, SearchSourceCompleted, sources[0].State, "its only search ended before the cancel")
-	require.Equal(t, SearchSourceStopped, sources[1].State)
+				require.Equal(t, tt.state, paused.Sources[0].State)
+				require.Equal(t, tt.failed, paused.Sources[0].TorrentsFailed)
+				require.Equal(t, models.CrossSeedSearchRunStatusCanceled, state.run.Status)
+				ended := state.sourceStatuses()
+				require.Equal(t, paused.Sources[0], ended[0], "the cancel changes nothing about a search that ended")
+				require.Equal(t, SearchSourceStopped, ended[1].State)
+				require.Contains(t, *state.run.ErrorMessage, tt.message)
+			})
+		}
+	}
 }

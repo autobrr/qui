@@ -191,7 +191,7 @@ func TestClientChecks(t *testing.T) {
 	healthy, hung := neededClient{instance: &models.Instance{ID: 1}}, neededClient{instance: &models.Instance{ID: 2}}
 	alsoHung := neededClient{instance: &models.Instance{ID: 3}}
 	newChecks := func(asked *[4]atomic.Int32, recoversAfter int32) *clientChecks {
-		return &clientChecks{gap: clientCheckGap, down: map[clientKey]*clientOutage{}, check: func(_ context.Context, client neededClient, _ qbittorrent.TorrentFreshness) error {
+		return &clientChecks{gap: clientCheckGap, down: map[clientKey]*clientOutage{}, late: map[clientKey]bool{}, answered: make(chan struct{}, 1), check: func(_ context.Context, client neededClient, _ qbittorrent.TorrentFreshness) error {
 			if asked[client.instance.ID].Add(1) > recoversAfter || client.instance.ID == healthy.instance.ID {
 				return nil
 			}
@@ -203,7 +203,7 @@ func TestClientChecks(t *testing.T) {
 		started := time.Now()
 		waiting, cancel := context.WithTimeout(t.Context(), patience)
 		defer cancel()
-		checks.ask(t.Context(), waiting, clients, qbittorrent.TorrentsFresh())
+		checks.ask(t.Context(), waiting, []sourceNeeds{{clients: clients}}, qbittorrent.TorrentsFresh())
 		return time.Since(started)
 	}
 	t.Run("a check ends at its limit when the client pool does not", func(t *testing.T) {
@@ -214,7 +214,7 @@ func TestClientChecks(t *testing.T) {
 			require.Equal(t, clientCheckTimeout, askWithin(t, checks, time.Hour, hung, hung, healthy))
 			require.Equal(t, int32(1), asked[hung.instance.ID].Load(), "two sources need it, one check asks it")
 			time.Sleep(20 * time.Second)
-			checks.ask(t.Context(), t.Context(), []neededClient{hung}, qbittorrent.TorrentsFresh())
+			checks.ask(t.Context(), t.Context(), []sourceNeeds{{clients: []neededClient{hung}}}, qbittorrent.TorrentsFresh())
 			_, err := checks.outageOf([]neededClient{healthy, hung})
 			require.ErrorIs(t, err, context.DeadlineExceeded, "the late answer does not end the outage")
 		})
@@ -227,6 +227,79 @@ func TestClientChecks(t *testing.T) {
 			_, err := checks.outageOf([]neededClient{healthy})
 			require.NoError(t, err)
 			require.Zero(t, askWithin(t, checks, clientCheckWait, hung, alsoHung, healthy))
+		})
+	})
+	t.Run("a hung client costs a healthy route nothing, and a dead Cross-seed instance is one outage", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			defer time.Sleep(2 * clientCheckTimeout)
+			seeds, seedsUp := &models.Instance{ID: 4}, true
+			checks := newChecks(&[4]atomic.Int32{}, 1)
+			hangs := checks.check
+			checks.check = func(ctx context.Context, client neededClient, freshness qbittorrent.TorrentFreshness) error {
+				if client.instance != seeds {
+					return hangs(ctx, client, freshness)
+				}
+				time.Sleep(time.Millisecond)
+				if !seedsUp {
+					return context.Canceled
+				}
+				return nil
+			}
+			ask := func() []sourceNeeds {
+				needs := []sourceNeeds{
+					{clients: []neededClient{healthy, {instance: seeds, lists: true}}, crossSeed: seeds, route: &models.CrossSeedRoute{SourceInstanceID: 1}},
+					{clients: []neededClient{hung}},
+				}
+				waiting, cancel := context.WithTimeout(t.Context(), clientCheckWait)
+				defer cancel()
+				checks.ask(t.Context(), waiting, needs, qbittorrent.TorrentsFresh())
+				return needs
+			}
+			_, err := checks.outageOf(ask()[0].clients)
+			require.NoError(t, err)
+
+			seedsUp = false
+			blocked, err := checks.outageOf(ask()[0].clients)
+			require.Error(t, err)
+			require.Nil(t, blocked.route, "the outage names the client, not the route")
+			seedsUp = true
+			time.Sleep(clientCheckGap)
+			ask()
+			time.Sleep(time.Second)
+			_, err = checks.outageOf(ask()[0].clients)
+			require.NoError(t, err, "the route waits for no gap of its own")
+		})
+	})
+	t.Run("a route that is slow each time gets its turn, and waits for no other client", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			defer time.Sleep(2 * clientCheckTimeout)
+			checks, started := newChecks(&[4]atomic.Int32{}, 9), time.Now()
+			hangs := checks.check
+			checks.check = func(ctx context.Context, client neededClient, freshness qbittorrent.TorrentFreshness) error {
+				if client.route != nil {
+					time.Sleep(5 * time.Second)
+				}
+				return hangs(ctx, client, freshness)
+			}
+			blocked := func() bool {
+				needs := []sourceNeeds{
+					{clients: []neededClient{healthy}, crossSeed: healthy.instance, route: &models.CrossSeedRoute{SourceInstanceID: 1}},
+					{clients: []neededClient{hung}},
+				}
+				waiting, cancel := context.WithTimeout(t.Context(), clientCheckWait)
+				defer cancel()
+				checks.ask(t.Context(), waiting, needs, qbittorrent.TorrentsFresh())
+				_, err := checks.outageOf(needs[0].clients)
+				return err != nil
+			}
+			require.True(t, blocked())
+			require.True(t, checks.awaitRecovery(t.Context()))
+			require.Equal(t, 5*time.Second, time.Since(started))
+			require.False(t, blocked(), "the check before the turn")
+			require.False(t, blocked(), "the check before the search")
+			require.Equal(t, 5*time.Second, time.Since(started))
+			require.False(t, checks.awaitRecovery(t.Context()))
+			require.Equal(t, clientCheckTimeout, time.Since(started))
 		})
 	})
 	t.Run("a dead client gets one probe for each gap", func(t *testing.T) {
@@ -260,7 +333,7 @@ func TestClientChecks(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			time.AfterFunc(time.Second, cancel)
 			started = time.Now()
-			checks.ask(ctx, ctx, []neededClient{hung}, qbittorrent.TorrentsFresh())
+			checks.ask(ctx, ctx, []sourceNeeds{{clients: []neededClient{hung}}}, qbittorrent.TorrentsFresh())
 			require.Equal(t, time.Second, time.Since(started))
 			require.False(t, checks.awaitRecovery(ctx))
 			require.Equal(t, time.Second, time.Since(started))
