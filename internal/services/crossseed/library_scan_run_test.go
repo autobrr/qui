@@ -8,17 +8,20 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/runhistory"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 const (
@@ -76,7 +79,8 @@ func TestLibraryScan_ManualRunKeepsTheLibraryOrderAndTheHistoryOfItsInstance(t *
 		albumAddedDaysAgo(4, recentAlbum, 2),
 	)
 
-	first := rig.finishedRun(t, rig.startManual(t).ID)
+	var first *models.CrossSeedSearchRun
+	logbudget.AssertSilent(t, func() { first = rig.finishedRun(t, rig.startManual(t).ID) }, "failed to update", "failed to propagate")
 	require.Equal(t, models.CrossSeedSearchRunStatusSuccess, first.Status)
 	require.Equal(t, 3, first.TotalTorrents, "two copies of one album are one search")
 	require.Equal(t, []string{agedAlbum, recentAlbum, newestAlbum}, rig.searchedNames(t, first))
@@ -100,6 +104,33 @@ func TestLibraryScan_ManualRunKeepsTheLibraryOrderAndTheHistoryOfItsInstance(t *
 	onOther := rig.finishedRun(t, started.ID)
 	require.Equal(t, other.ID, onOther.InstanceID)
 	require.Equal(t, []string{agedAlbum, recentAlbum, newestAlbum}, rig.searchedNames(t, onOther), "the same torrents on another instance have their own Cooldown")
+}
+
+func TestLibraryScan_RunSearchesTheTorrentsThatWereDueAtItsStart(t *testing.T) {
+	var rig *gazellePaceRig
+	setLastSearch := func(n int, at time.Time) error {
+		return rig.f.store.UpsertSearchHistory(t.Context(), rig.f.instanceID, fmt.Sprintf("%040x", n), at.UTC())
+	}
+	var changeHistory sync.Once
+	site := newCooldownSite(func(req siteRequest, w http.ResponseWriter) {
+		changeHistory.Do(func() {
+			assert.NoError(t, setLastSearch(2, time.Now()))
+			assert.NoError(t, setLastSearch(3, time.Now().Add(-48*time.Hour)))
+		})
+		answerNoMatch(req, w)
+	})
+	rig = newLibraryRunRig(t, "library-run-due-at-start", site,
+		albumAddedDaysAgo(1, agedAlbum, 1),
+		albumAddedDaysAgo(2, recentAlbum, 2),
+		albumAddedDaysAgo(3, newestAlbum, 3),
+	)
+	require.NoError(t, setLastSearch(3, time.Now()))
+
+	run := rig.finishedRun(t, rig.startManual(t).ID)
+	require.Equal(t, models.CrossSeedSearchRunStatusSuccess, run.Status)
+	require.Equal(t, 2, run.TotalTorrents)
+	require.Equal(t, []string{agedAlbum, recentAlbum}, rig.searchedNames(t, run), "a Cooldown that starts or ends during the run waits for the next run")
+	require.Len(t, requestsOf(site.seen(), "browse"), 2)
 }
 
 func TestLibraryScan_ScheduledRunPutsUnsearchedTorrentsFirstAndStopsAtItsLimit(t *testing.T) {
@@ -258,7 +289,8 @@ func TestLibraryScan_ScheduledRunSearchesASeasonGroupOncePerCooldown(t *testing.
 		require.NoError(t, err)
 		return run
 	}
-	first := runNow()
+	var first *models.CrossSeedSearchRun
+	logbudget.AssertSilent(t, func() { first = runNow() }, "failed to update")
 	require.Equal(t, 1, first.TotalTorrents, "three episodes make one Search candidate")
 	require.Equal(t, 1, first.Processed)
 	require.Len(t, feed.searched(), 1)
