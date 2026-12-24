@@ -52,6 +52,8 @@ type clientAnswer struct {
 	at   time.Time
 }
 
+var errNoAnswerYet = fmt.Errorf("the check still waits: %w", context.DeadlineExceeded)
+
 type clientOutage struct {
 	err     error
 	retryAt time.Time
@@ -183,7 +185,7 @@ func (c *clientChecks) collect(ctx, patience context.Context, answers map[client
 			c.record(key, got)
 		default:
 			if !slow {
-				c.down[key] = &clientOutage{err: context.DeadlineExceeded, probe: answer}
+				c.down[key] = &clientOutage{err: errNoAnswerYet, probe: answer}
 			}
 		}
 	}
@@ -237,6 +239,21 @@ func (c *clientChecks) outageOf(clients []neededClient) (neededClient, error) {
 		}
 	}
 	return neededClient{}, nil
+}
+
+func (c *clientChecks) recovered(client clientKey) bool {
+	if client == (clientKey{}) {
+		return false
+	}
+	if outage, down := c.down[client]; down {
+		select {
+		case answer := <-outage.probe:
+			c.record(client, answer)
+		default:
+		}
+	}
+	_, down := c.down[client]
+	return !down
 }
 
 func (c *clientChecks) awaitRecovery(ctx context.Context) bool {

@@ -113,6 +113,7 @@ type searchSource struct {
 	searched         bool
 	blocked, suspect bool
 	failedOn         int
+	blockedOn        clientKey
 }
 
 type searchCandidate struct {

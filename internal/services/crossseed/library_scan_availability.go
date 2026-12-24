@@ -121,7 +121,9 @@ type sourceBlocker struct {
 	instanceName string
 	disabled     bool
 	backoff      bool
+	pending      bool
 	cause        string
+	client       clientKey
 }
 
 func blockedBy(instance *models.Instance, err error) *sourceBlocker {
@@ -130,7 +132,10 @@ func blockedBy(instance *models.Instance, err error) *sourceBlocker {
 	if qbittorrent.IsDeadlineExpired(err) {
 		cause = "qBittorrent did not answer in time"
 	}
-	return &sourceBlocker{instanceID: instance.ID, instanceName: instance.Name, cause: cause, backoff: errors.Is(err, qbittorrent.ErrInstanceInBackoff)}
+	return &sourceBlocker{
+		instanceID: instance.ID, instanceName: instance.Name, cause: cause,
+		backoff: errors.Is(err, qbittorrent.ErrInstanceInBackoff), pending: errors.Is(err, errNoAnswerYet),
+	}
 }
 
 func (s *Service) askNeeds(ctx, patience context.Context, clients *clientChecks, fresh, alone bool, sources ...*searchSource) []sourceNeeds {
@@ -156,16 +161,19 @@ func (s *Service) blockerOf(clients *clientChecks, source *searchSource, needs *
 		return &sourceBlocker{instanceID: needs.source.ID, instanceName: needs.source.Name, disabled: true}
 	}
 	client, err := clients.outageOf(needs.clients)
-	switch {
-	case err == nil:
+	if err == nil {
 		return nil
-	case client.route != nil && errors.Is(err, crossseedroute.ErrUnavailable):
-		return blockedBy(client.instance, errors.Unwrap(err))
-	case client.route != nil && !qbittorrent.IsDeadlineExpired(err):
-		return blockedBy(needs.source, err)
-	default:
-		return blockedBy(client.instance, err)
 	}
+	instance := client.instance
+	switch {
+	case client.route != nil && errors.Is(err, crossseedroute.ErrUnavailable):
+		err = errors.Unwrap(err)
+	case client.route != nil && !qbittorrent.IsDeadlineExpired(err):
+		instance = needs.source
+	}
+	blocker := blockedBy(instance, err)
+	blocker.client = client.key()
+	return blocker
 }
 
 func (opts *SearchRunOptions) newSources() []*searchSource {
@@ -211,18 +219,24 @@ func (s *Service) checkSources(ctx context.Context, state *searchRunState) error
 	}
 	s.completeSources(state)
 	fresh := state.clients.reread || slices.ContainsFunc(state.sources, func(source *searchSource) bool { return source.suspect })
-	if !state.clients.passDue() && !fresh {
+	if !state.clients.passDue() && !fresh && !state.canRejoin() {
 		return nil
 	}
 	state.clients.reread = false
 	open := make([]*searchSource, 0, len(state.sources))
 	for _, source := range state.sources {
-		if !source.loaded || source.suspect || source.hasWork() {
+		if !source.loaded || source.suspect || source.hasWork() || state.clients.recovered(source.blockedOn) {
 			open = append(open, source)
-			state.clients.forget(source.failedOn)
+			if !state.clients.atLimit {
+				state.clients.forget(source.failedOn)
+			}
 		}
 	}
 	return s.checkEach(ctx, state, fresh, false, open...)
+}
+
+func (state *searchRunState) canRejoin() bool {
+	return slices.ContainsFunc(state.sources, func(source *searchSource) bool { return state.clients.recovered(source.blockedOn) })
 }
 
 func (s *Service) completeSources(state *searchRunState) {
@@ -279,7 +293,7 @@ func (s *Service) checkSource(ctx context.Context, state *searchRunState, source
 		}
 	}
 	s.noteBlocker(source, blocker)
-	if recovered && !source.blocked && state.queue == models.LibraryScanRepeats {
+	if recovered && !source.blocked && source.hasWork() && state.queue == models.LibraryScanRepeats {
 		state.openQueue(models.LibraryScanFirstSearches)
 	}
 	return nil
@@ -287,7 +301,11 @@ func (s *Service) checkSource(ctx context.Context, state *searchRunState, source
 
 func (s *Service) noteBlocker(source *searchSource, blocker *sourceBlocker) {
 	wasBlocked := source.blocked
-	source.blocked, source.suspect, source.failedOn = blocker != nil, false, 0
+	keepsCause := blocker != nil && blocker.pending && source.status.UnavailableInstanceID == blocker.instanceID && (wasBlocked || source.failedOn == blocker.instanceID)
+	source.blocked, source.suspect, source.failedOn, source.blockedOn = blocker != nil, false, 0, clientKey{}
+	if blocker != nil {
+		source.blockedOn = blocker.client
+	}
 	s.searchMu.Lock()
 	status := &source.status
 	switch {
@@ -302,7 +320,7 @@ func (s *Service) noteBlocker(source *searchSource, blocker *sourceBlocker) {
 	default:
 		status.State = SearchSourceUnavailable
 	}
-	if blocker != nil && !blocker.disabled {
+	if blocker != nil && !blocker.disabled && !keepsCause {
 		status.setOutage(blocker)
 	}
 	s.searchMu.Unlock()

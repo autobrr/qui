@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -309,5 +310,134 @@ func TestLibraryScanAvailability_OnlyTheSourceThatGoesNextAsksItsSlowClient(t *t
 	require.Equal(t, int32(1), asks(refresh), "the client that made an add fail is asked at once")
 	state.clients.slow[extra.key()] = time.Now()
 	require.Zero(t, asks(refresh), "but only once")
+	movies.failedOn = extra.instance.ID
 	require.Equal(t, int32(1), asks(func() { r.svc.stopAtSearchLimit(t.Context(), state) }), "no turn comes after the search limit")
+	require.Contains(t, state.clients.slow, extra.key(), "there a late answer from a slow client is no outage, also after a lost add")
+}
+
+func TestLibraryScanAvailability_ALateAnswerAfterTheLastAddWasLost(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		answer error
+		cancel bool
+		run    models.CrossSeedSearchRunStatus
+		state  SearchSourceState
+	}{
+		{name: "the client is back", run: models.CrossSeedSearchRunStatusSuccess, state: SearchSourceCompleted},
+		{name: "the client is still down", answer: io.ErrUnexpectedEOF, run: models.CrossSeedSearchRunStatusFailed, state: SearchSourceInterrupted},
+		{name: "a cancel comes first", cancel: true, run: models.CrossSeedSearchRunStatusCanceled, state: SearchSourceInterrupted},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newClientsRig(t, "Movies", "Other", "Seeds")
+			r.route("Movies", "Seeds")
+			r.hold("Movies", "Movie1", "Movie2")
+			r.turnOff("Other")
+			late := make(chan struct{})
+			answers := sync.OnceFunc(func() { close(late) })
+			t.Cleanup(answers)
+			r.site.during("Movie2", func() {
+				checks, seeds := r.svc.searchState.clients, neededClient{instance: &models.Instance{ID: r.clients["Seeds"].id}, lists: true}
+				check := checks.check
+				checks.check = func(ctx context.Context, client neededClient, freshness qbittorrent.TorrentFreshness) error {
+					if client.key() != seeds.key() {
+						return check(ctx, client, freshness)
+					}
+					<-late
+					return tt.answer
+				}
+				noWait, cancel := context.WithCancel(t.Context())
+				cancel()
+				checks.ask(t.Context(), noWait, []sourceNeeds{{clients: []neededClient{seeds}}}, true, true)
+				r.clients["Seeds"].loseAdd.Store(true)
+			})
+			_, err := r.svc.startScheduledScan(t.Context(), r.settings, r.selection("Movies", "Other"))
+			require.NoError(t, err)
+			r.svc.searchMu.RLock()
+			state := r.svc.searchState
+			r.svc.searchMu.RUnlock()
+			var waiting SearchSourceStatus
+			require.Eventually(t, func() bool {
+				live, err := r.svc.GetSearchRunStatus(t.Context())
+				if err == nil && len(live.Sources) > 0 {
+					waiting = live.Sources[0]
+				}
+				return waiting.State == SearchSourceInterrupted
+			}, 10*time.Second, time.Millisecond)
+
+			if tt.cancel {
+				r.svc.CancelSearchRun()
+			} else {
+				answers()
+			}
+			r.waitRunEnd(t)
+
+			run, err := r.store.GetSearchRun(t.Context(), state.run.ID)
+			require.NoError(t, err)
+			ended := state.sourceStatuses()[0]
+			require.Equal(t, tt.run, run.Status)
+			require.Equal(t, tt.state, ended.State)
+			for _, status := range []SearchSourceStatus{waiting, ended} {
+				require.Equal(t, "Seeds", status.UnavailableInstanceName)
+				require.Contains(t, status.UnavailableCause, "could not add torrent: ", "a check that still waits tells less than the add")
+			}
+			require.Equal(t, []string{"Movie1", "Movie2"}, r.site.searched)
+			require.Equal(t, []string{"Movie1"}, r.crossSeeds("Seeds"))
+			require.Equal(t, 1, r.clients["Seeds"].Writes("torrents/add"), "qui does not send the lost add again")
+			require.Equal(t, [2]int{1, 1}, [2]int{run.CrossSeedsAdded, run.TorrentsFailed})
+		})
+	}
+}
+
+func TestLibraryScanAvailability_AFinishedSourceIsAskedAgainOnlyWhenItsClientIsBack(t *testing.T) {
+	r := newClientsRig(t, "TV", "Movies", "Seeds")
+	r.route("Movies", "Seeds")
+	opts := SearchRunOptions{InstanceIDs: r.selection("TV", "Movies")}
+	state := &searchRunState{run: &models.CrossSeedSearchRun{}, opts: opts, sources: opts.newSources(), clients: r.svc.newClientChecks(), queue: models.LibraryScanRepeats, history: &collectedResults{}}
+	tv, movies := state.sources[0], state.sources[1]
+	tv.loaded, state.source = true, movies
+	movies.loaded, movies.searched, movies.queue, movies.index, movies.status.TotalTorrents = true, true, []*qbt.Torrent{{Hash: strings.Repeat("a", 40)}}, 1, 1
+	seeds, own, asked := neededClient{instance: &models.Instance{ID: r.clients["Seeds"].id, Name: "Seeds"}, lists: true}, neededClient{instance: &models.Instance{ID: movies.instanceID, Name: "Movies"}}, atomic.Int32{}
+	state.clients.check = func(context.Context, neededClient, qbittorrent.TorrentFreshness) error { asked.Add(1); return nil }
+	state.clients.passedAt = time.Now().Add(time.Hour)
+	lose := func(client neededClient, outage *clientOutage) {
+		clear(state.clients.down)
+		state.clients.down[client.key()] = outage
+		r.svc.noteBlocker(movies, r.svc.blockerOf(state.clients, movies, &sourceNeeds{source: &models.Instance{IsActive: true}, clients: []neededClient{client}}))
+		asked.Store(0)
+	}
+	next := func() {
+		_, found, err := r.svc.nextTurnCandidate(t.Context(), state)
+		require.NoError(t, err)
+		require.False(t, found)
+	}
+
+	lose(own, &clientOutage{err: errNoAnswerYet})
+	lose(seeds, &clientOutage{err: errNoAnswerYet})
+	require.Equal(t, "Seeds", movies.status.UnavailableInstanceName, "another client has its own outage")
+	lose(seeds, &clientOutage{err: io.ErrUnexpectedEOF, retryAt: time.Now().Add(time.Hour)})
+	next()
+	state.clients.reread = true
+	next()
+	require.Equal(t, SearchSourceInterrupted, movies.status.State)
+	require.Equal(t, io.ErrUnexpectedEOF.Error(), movies.status.UnavailableCause, "an answer replaces the cause")
+	require.Zero(t, asked.Load(), "nobody asks for a source that has nothing left to search")
+
+	late := make(chan clientAnswer, 1)
+	lose(seeds, &clientOutage{err: errNoAnswerYet, probe: late})
+	require.Equal(t, io.ErrUnexpectedEOF.Error(), movies.status.UnavailableCause)
+	late <- clientAnswer{took: clientCheckWait, at: time.Now()}
+	require.NoError(t, r.svc.checkSources(t.Context(), state))
+	require.Equal(t, SearchSourceCompleted, movies.status.State, "a late answer counts before the run ends")
+	require.Same(t, movies, state.source, "it opens no queue again")
+	require.Equal(t, models.LibraryScanRepeats, state.queue)
+	asked.Store(0)
+	next()
+	require.Zero(t, asked.Load())
+
+	lose(seeds, &clientOutage{err: errNoAnswerYet})
+	require.Equal(t, "qBittorrent did not answer in time", movies.status.UnavailableCause, "a new outage does not take the cause of an old one")
+	tv.loaded, state.clients.reread = false, true
+	r.sync.reading = func(int) error { delete(state.clients.down, seeds.key()); return nil }
+	next()
+	require.Equal(t, SearchSourceCompleted, movies.status.State, "it came back during the last pass over the others")
 }

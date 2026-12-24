@@ -109,7 +109,7 @@ func (s *Service) nextTurnCandidate(ctx context.Context, state *searchRunState) 
 			return searchCandidate{}, false, err
 		}
 		candidate, found, err := s.nextAvailableCandidate(ctx, ahead, state)
-		if err != nil || found || !state.clients.awaitRecovery(ctx) {
+		if err != nil || found || !state.canRejoin() && !state.clients.awaitRecovery(ctx) {
 			return candidate, found, err
 		}
 	}
