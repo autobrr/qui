@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/testutil"
@@ -99,7 +100,9 @@ func TestLibraryScanSources_CancelBeforeTheFirstSearch(t *testing.T) {
 				}
 			}
 		}},
-		{name: "while qui looks for a first search", cancel: func(rig *sourcesRig) { rig.sync.readingFiles = rig.svc.CancelSearchRun }},
+		{name: "while qui looks for a first search", cancel: func(rig *sourcesRig) {
+			rig.sync.readingFiles = func(internalqb.FileListRead) error { rig.svc.CancelSearchRun(); return nil }
+		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			feed := newTorznabLog(t)

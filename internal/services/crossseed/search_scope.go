@@ -69,6 +69,7 @@ type searchScopeFacts struct {
 	reuseLocalChecks     bool
 	reuseContentFilter   bool
 	canAskGazelle        func(host string) bool
+	firstSearchErr       error
 }
 
 type contentFilterFacts struct {
@@ -343,6 +344,9 @@ func (opts SearchRunOptions) recordedIndexerIDs() []int {
 }
 
 func (s *Service) collectSearchScope(ctx context.Context, instanceID int, torrent *qbt.Torrent, sites resolvedSitePick, f searchScopeFacts) searchScope {
+	if f.firstSearchErr != nil {
+		return searchScope{err: f.firstSearchErr}
+	}
 	f.sites = sites
 	f.gazelleTorznabIndexers = sites.gazelleTorznabIndexers
 	if !f.reuseContentFilter {

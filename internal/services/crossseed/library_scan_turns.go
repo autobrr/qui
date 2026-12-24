@@ -154,6 +154,7 @@ func (work candidateStaleWork) unsearched() bool {
 type firstSearchCheck struct {
 	contentFilter *contentFilterFacts
 	gazelle       bool
+	err           error
 }
 
 func (s *Service) asksOnlySearchedSites(ctx context.Context, state *searchRunState, candidate searchCandidate) bool {
@@ -170,6 +171,7 @@ func (s *Service) asksNewIndexer(ctx context.Context, state *searchRunState, can
 	source, hash := candidate.source, candidate.torrent.Hash
 	history, err := s.newestIndexerSearchHistory(ctx, source, hash, source.duplicateHashes[hash])
 	if err != nil {
+		source.firstSearch.err = err
 		return true
 	}
 	unsearched := slices.DeleteFunc(slices.Clone(state.resolvedTorznabIndexerIDs), func(id int) bool {
@@ -185,7 +187,7 @@ func (s *Service) asksRedOps(ctx context.Context, state *searchRunState, candida
 	facts := state.scopeFacts(candidate)
 	facts.gazelleOnly, facts.canAskGazelle = true, state.gazelleClients.canAsk
 	scope := s.collectSearchScope(ctx, candidate.source.instanceID, candidate.torrent, state.sitePick(), facts)
-	candidate.source.firstSearch.gazelle = scope.asksGazelle()
+	candidate.source.firstSearch.gazelle, candidate.source.firstSearch.err = scope.asksGazelle(), scope.err
 	return scope.err != nil || slices.ContainsFunc(scope.gazelleHosts(), state.gazelleClients.canAsk)
 }
 

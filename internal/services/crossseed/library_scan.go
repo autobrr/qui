@@ -1269,6 +1269,7 @@ func (state *searchRunState) scopeFacts(candidate searchCandidate) searchScopeFa
 		gazelleKeys:          state.gazelleClients.hosts(),
 		duplicateSourceSites: source.duplicateSourceSites[torrent.Hash],
 		reuseLocalChecks:     source.firstSearch.gazelle,
+		firstSearchErr:       source.firstSearch.err,
 	}
 	if checked := source.firstSearch.contentFilter; checked != nil {
 		facts.contentFilter, facts.reuseContentFilter = *checked, true

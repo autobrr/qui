@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
@@ -130,26 +131,62 @@ func TestLibraryScanSources_AFirstSearchIsDecidedByTheSitesThatTheSearchAsks(t *
 }
 
 func TestLibraryScanSources_AFailedCheckMakesNoRepeat(t *testing.T) {
-	feed := newTorznabLog(t)
-	rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "TV")
-	indexerIDs := rig.useIndexers(t, feed, 2000, 2000)
-	rig.settings.SitePick = models.SitePick{IndexerIDs: indexerIDs}
-	azure := movieAddedDaysAgo(1, "Azure.Lantern.2023.1080p.WEB-DL.H.264-KIRI", 1)
-	rig.libraries[0].hold(azure)
-	rig.libraries[0].hold(movieAddedDaysAgo(2, "Brass.Lantern.2023.1080p.WEB-DL.H.264-KIRI", 2))
-	require.NoError(t, rig.store.UpsertIndexerSearchHistory(t.Context(), rig.instanceID, azure.Hash, indexerIDs[:1], time.Now().Add(-48*time.Hour).UTC()))
-	reads := 0
-	rig.sync.readingHash = func() error {
-		if reads++; reads == 1 {
-			return errors.New("qBittorrent did not answer")
-		}
-		return nil
-	}
+	failure := errors.New("qBittorrent did not answer")
+	for _, tt := range []struct {
+		name       string
+		categories []int
+		sites      []string
+		fails      func(sync *sourcesSync)
+		next       int
+	}{
+		{name: "the content check of a new indexer", categories: []int{2000, 2000}, fails: func(sync *sourcesSync) {
+			reads := 0
+			sync.readingHash = func() error {
+				if reads++; reads == 1 {
+					return failure
+				}
+				return nil
+			}
+		}},
+		{name: "the music check of Orpheus", categories: []int{2000}, sites: []string{opsHost}, next: 1, fails: func(sync *sourcesSync) {
+			failed := false
+			sync.readingFiles = func(read internalqb.FileListRead) error {
+				if failed || !read.Failures {
+					return nil
+				}
+				failed = true
+				return failure
+			}
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			feed := newTorznabLog(t)
+			rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "TV")
+			indexerIDs := rig.useIndexers(t, feed, tt.categories...)
+			rig.settings.SitePick = models.SitePick{IndexerIDs: indexerIDs, GazelleSites: tt.sites}
+			azure := movieAddedDaysAgo(1, "Azure.Lantern.2023.1080p.WEB-DL.H.264-KIRI", 1)
+			rig.libraries[0].hold(azure)
+			rig.libraries[tt.next].hold(movieAddedDaysAgo(2, "Brass.Lantern.2023.1080p.WEB-DL.H.264-KIRI", 2))
+			longAgo := time.Now().Add(-48 * time.Hour).UTC()
+			require.NoError(t, rig.store.UpsertIndexerSearchHistory(t.Context(), rig.instanceID, azure.Hash, indexerIDs[:1], longAgo))
+			tt.fails(rig.sync)
 
-	run := rig.scheduled(t)
-	require.Equal(t, []string{"Brass"}, feed.searched(), "the failed check counts for one torrent")
-	require.Equal(t, 1, run.TorrentsFailed)
-	require.Zero(t, run.WaitingTorrents, "the search uses the failed check, and the torrent does not wait as a repeat")
+			run := rig.scheduled(t)
+			require.Equal(t, []string{"Brass"}, feed.searched(), "the failed check counts for one torrent")
+			require.Empty(t, rig.takeSearched())
+			require.Equal(t, 1, run.TorrentsFailed)
+			require.Zero(t, run.WaitingTorrents, "the search uses the failed check, and the torrent does not wait as a repeat")
+			turns, err := rig.store.LibraryScanTurns(t.Context())
+			require.NoError(t, err)
+			require.Equal(t, map[models.LibraryScanQueue]int{models.LibraryScanFirstSearches: rig.libraries[tt.next].instanceID}, turns)
+			history, err := rig.store.GetIndexerSearchHistory(t.Context(), rig.instanceID, azure.Hash)
+			require.NoError(t, err)
+			require.Equal(t, map[int]time.Time{indexerIDs[0]: longAgo}, history, "a failed check starts no cooldown")
+			_, found, err := rig.store.GetSearchHistory(t.Context(), rig.instanceID, azure.Hash)
+			require.NoError(t, err)
+			require.False(t, found, "a failed check starts no cooldown")
+		})
+	}
 }
 
 func (r *sourcesRig) runWithoutInterval(t *testing.T, limit, indexerID int) *searchRunState {

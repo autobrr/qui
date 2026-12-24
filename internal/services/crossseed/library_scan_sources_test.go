@@ -35,7 +35,7 @@ type sourcesSync struct {
 	libraries map[int]*scheduleSyncManager
 	reading   func(instanceID int)
 
-	readingFiles func()
+	readingFiles func(read internalqb.FileListRead) error
 	readingHash  func() error
 	exports      atomic.Int32
 }
@@ -73,7 +73,9 @@ func (s *sourcesSync) GetTorrentRefsFresh(ctx context.Context, instanceID int, f
 
 func (s *sourcesSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read internalqb.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	if s.readingFiles != nil {
-		s.readingFiles()
+		if err := s.readingFiles(read); err != nil {
+			return nil, err
+		}
 	}
 	return s.libraries[instanceID].GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
