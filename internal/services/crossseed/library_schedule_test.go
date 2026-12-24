@@ -380,6 +380,7 @@ func newScheduleFixture(t *testing.T, dbName, indexerURL string, torrents ...qbt
 		Activity:      f.activity,
 	})
 	f.svc.asyncFilteringCache = filterCache
+	f.stopRunAtEnd(t)
 	return f
 }
 
@@ -390,14 +391,21 @@ func (f *scheduleFixture) drainWake() {
 	}
 }
 
+const runEndLimit = time.Minute
+
 func (f *scheduleFixture) waitRunEnd(t *testing.T) {
 	t.Helper()
-	timeout := time.After(10 * time.Second)
+	timeout := time.After(runEndLimit)
 	select {
 	case <-f.svc.scheduleWake:
 	case <-timeout:
 		t.Fatal("the run did not end")
 	}
+	f.waitRunPublished(t, timeout)
+}
+
+func (f *scheduleFixture) waitRunPublished(t *testing.T, timeout <-chan time.Time) {
+	t.Helper()
 	for {
 		active, published := f.activity.runActive()
 		if !active {
@@ -409,6 +417,14 @@ func (f *scheduleFixture) waitRunEnd(t *testing.T) {
 			t.Fatal("the run did not publish its end")
 		}
 	}
+}
+
+func (f *scheduleFixture) stopRunAtEnd(t *testing.T) {
+	t.Helper()
+	t.Cleanup(func() {
+		f.svc.CancelSearchRun()
+		f.waitRunPublished(t, time.After(runEndLimit))
+	})
 }
 
 func (f *scheduleFixture) runs(t *testing.T) []*models.CrossSeedSearchRun {

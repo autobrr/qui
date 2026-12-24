@@ -104,6 +104,7 @@ func TestLibraryScanSources_AFirstSearchIsDecidedByTheSitesThatTheSearchAsks(t *
 			rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Books", "Movies", "TV")
 			indexerIDs := rig.useIndexersOn(t, []*torznabLog{searched, newIndexer}, 2000, 2000)
 			movies := rig.libraries[1]
+			rig.sync.listsCopies = true
 			azure, copied := movieAddedDaysAgo(1, "Azure.Lantern.2023.1080p.WEB-DL.H.264-KIRI", 2), movieAddedDaysAgo(2, "Azure.Lantern.2023.1080p.WEB-DL.H.264-KIRI", 1)
 			azure.Tracker, copied.Tracker = otherTracker, "https://indexer2.invalid/announce"
 			hold := func(withCopy bool) {

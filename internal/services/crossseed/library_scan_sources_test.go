@@ -38,6 +38,7 @@ type sourcesSync struct {
 	readingFiles func(read internalqb.FileListRead) error
 	readingHash  func() error
 	exports      atomic.Int32
+	listsCopies  bool
 }
 
 func (s *sourcesSync) ExportTorrent(context.Context, int, string) ([]byte, string, string, error) {
@@ -61,6 +62,9 @@ func (s *sourcesSync) GetTorrentRefs(ctx context.Context, instanceID int, filter
 }
 
 func (s *sourcesSync) GetCachedInstanceTorrents(_ context.Context, instanceID int) ([]internalqb.CrossInstanceTorrentView, error) {
+	if !s.listsCopies {
+		return nil, nil
+	}
 	return buildCrossInstanceViews(&models.Instance{ID: instanceID}, s.libraries[instanceID].torrents), nil
 }
 
@@ -159,6 +163,7 @@ func (r *sourcesRig) open(t *testing.T, dbPath string, features ...string) {
 		GazelleRoute: fakeGazelleRoute("http://ops.test", testutil.ServeInProcess(r.site)),
 		Experimental: experimental.New(features),
 	})
+	r.stopRunAtEnd(t)
 }
 
 func (r *sourcesRig) instanceIDOrZero() int {
