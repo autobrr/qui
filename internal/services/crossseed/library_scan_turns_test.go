@@ -6,6 +6,7 @@ package crossseed
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -223,11 +224,10 @@ func TestLibraryScanSources_AFailedSaveOfATurn(t *testing.T) {
 	})
 	t.Run("does not hold back the other position", func(t *testing.T) {
 		rig := setup(t, func(rig *sourcesRig) {
-			_, err := rig.db.ExecContext(context.Background(), `DROP TRIGGER fail_turn`)
-			assert.NoError(t, err)
-			_, err = rig.db.ExecContext(context.Background(), `CREATE TRIGGER fail_first BEFORE INSERT ON cross_seed_library_scan_turns
+			_, dropErr := rig.db.ExecContext(context.Background(), `DROP TRIGGER fail_turn`)
+			_, createErr := rig.db.ExecContext(context.Background(), `CREATE TRIGGER fail_first BEFORE INSERT ON cross_seed_library_scan_turns
 				WHEN NEW.queue = 'first_searches' BEGIN SELECT RAISE(ABORT, 'database is locked'); END`)
-			assert.NoError(t, err)
+			assert.NoError(t, errors.Join(dropErr, createErr))
 		})
 		require.NotNil(t, rig.scheduled(t).ErrorMessage)
 		turns, err := rig.store.LibraryScanTurns(t.Context())
