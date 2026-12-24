@@ -386,11 +386,11 @@ func TestRefreshSearchQueueCountsCooldownEligibleTorrents(t *testing.T) {
 
 	require.NoError(t, service.refreshSearchQueue(ctx, state))
 
-	require.Len(t, state.queue, 3)
+	require.Len(t, state.source.queue, 3)
 	require.Equal(t, 2, state.run.TotalTorrents, "only stale/new torrents should be counted")
-	require.True(t, state.skipCache[stringutils.DefaultNormalizer.Normalize(fakeHash("recent"))])
-	require.False(t, state.skipCache[stringutils.DefaultNormalizer.Normalize(fakeHash("stale"))])
-	require.False(t, state.skipCache[stringutils.DefaultNormalizer.Normalize(fakeHash("new"))])
+	require.True(t, state.source.skipCache[stringutils.DefaultNormalizer.Normalize(fakeHash("recent"))])
+	require.False(t, state.source.skipCache[stringutils.DefaultNormalizer.Normalize(fakeHash("stale"))])
+	require.False(t, state.source.skipCache[stringutils.DefaultNormalizer.Normalize(fakeHash("new"))])
 }
 
 func TestRefreshSearchQueue_TorznabDisabledCountsAllSources(t *testing.T) {
@@ -445,9 +445,9 @@ func TestRefreshSearchQueue_TorznabDisabledCountsAllSources(t *testing.T) {
 	require.NoError(t, service.refreshSearchQueue(ctx, state))
 
 	require.Equal(t, 3, state.run.TotalTorrents, "Gazelle-only runs should still process non-OPS/RED sources")
-	require.False(t, state.skipCache[stringutils.DefaultNormalizer.Normalize("red-hash")])
-	require.False(t, state.skipCache[stringutils.DefaultNormalizer.Normalize("ops-hash")])
-	require.False(t, state.skipCache[stringutils.DefaultNormalizer.Normalize("other-hash")])
+	require.False(t, state.source.skipCache[stringutils.DefaultNormalizer.Normalize("red-hash")])
+	require.False(t, state.source.skipCache[stringutils.DefaultNormalizer.Normalize("ops-hash")])
+	require.False(t, state.source.skipCache[stringutils.DefaultNormalizer.Normalize("other-hash")])
 }
 
 func TestRefreshSearchQueue_TorznabDisabledSkipsAlreadyCrossSeeded(t *testing.T) {
@@ -531,11 +531,11 @@ func TestRefreshSearchQueue_TorznabDisabledSkipsAlreadyCrossSeeded(t *testing.T)
 	require.NoError(t, service.refreshSearchQueue(ctx, state))
 
 	require.Equal(t, 0, state.run.TotalTorrents, "already cross-seeded torrents should be excluded from Gazelle-only runs")
-	require.True(t, state.skipCache[stringutils.DefaultNormalizer.Normalize(sourceHash)])
+	require.True(t, state.source.skipCache[stringutils.DefaultNormalizer.Normalize(sourceHash)])
 
-	candidate, err := service.nextSearchCandidate(ctx, state)
+	_, found, err := service.nextSearchCandidate(ctx, state, state.source)
 	require.NoError(t, err)
-	require.Nil(t, candidate)
+	require.False(t, found)
 }
 
 func TestPropagateDuplicateSearchHistory(t *testing.T) {
@@ -559,19 +559,16 @@ func TestPropagateDuplicateSearchHistory(t *testing.T) {
 		Settings:       store,
 	})
 
-	state := &searchRunState{
-		history: &collectedResults{},
-		opts: SearchRunOptions{
-			InstanceID: instance.ID,
-		},
+	representative := strings.Repeat("a", 40)
+	source := &searchSource{
+		instanceID: instance.ID,
 		duplicateHashes: map[string][]string{
-			"rep-hash": {"dup-hash-a", "dup-hash-b"},
+			representative: {"dup-hash-a", "dup-hash-b"},
 		},
-		skipCache: map[string]bool{},
 	}
 
 	now := time.Now().UTC()
-	service.propagateDuplicateSearchHistory(ctx, state, "rep-hash", now, nil, true)
+	service.propagateDuplicateSearchHistory(ctx, searchCandidate{source, &qbt.Torrent{Hash: representative}}, now, nil, true)
 
 	for _, hash := range []string{"dup-hash-a", "dup-hash-b"} {
 		last, found, err := store.GetSearchHistory(ctx, instance.ID, hash)
@@ -1745,9 +1742,6 @@ func TestSearchRunLoop_GazelleOnly_DoesNotSleepWhenLookupSkippedByLocalPrefilter
 		history: &collectedResults{},
 		run:     run,
 		opts:    SearchRunOptions{InstanceID: instance.ID, IntervalSeconds: 60},
-		queue: []*qbt.Torrent{
-			&sourceTorrent,
-		},
 	}
 
 	svc := testService(t, Parts{
@@ -1869,9 +1863,6 @@ func TestSearchRunLoop_GazelleOnly_SleepsOnlyAfterLookupAttempted(t *testing.T) 
 		history: &collectedResults{},
 		run:     run,
 		opts:    SearchRunOptions{InstanceID: instance.ID, IntervalSeconds: 1},
-		queue: []*qbt.Torrent{
-			&sourceTorrent,
-		},
 	}
 
 	svc := testService(t, Parts{
@@ -1973,9 +1964,6 @@ func TestSearchRunLoop_NoBackendDoesNotSleepWithoutLookupAttempt(t *testing.T) {
 			IntervalSeconds: 1,
 			SitePick:        models.SitePick{IndexerIDs: []int{1}},
 		},
-		queue: []*qbt.Torrent{
-			&sourceTorrent,
-		},
 	}
 
 	svc := testService(t, Parts{
@@ -2059,9 +2047,6 @@ func TestSearchRunLoop_FilteredIndexersDoesNotSleepWithoutRemoteRequest(t *testi
 		opts: SearchRunOptions{
 			InstanceID:      instance.ID,
 			IntervalSeconds: 1,
-		},
-		queue: []*qbt.Torrent{
-			&sourceTorrent,
 		},
 	}
 

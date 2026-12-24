@@ -64,7 +64,7 @@ func TestApplyEnsembleSearchResults_AddAfterFailureCountsAsAdded(t *testing.T) {
 		{Indexer: "Other", IndexerID: 11, Title: "Show.Title.S01.720p.WEB.H264-B", GUID: "b", DownloadURL: baseURL + "/b.torrent"},
 	}
 	state.run.Processed++
-	service.applyEnsembleSearchResults(ctx, state, group, key, "query", &jackett.SearchResponse{JobID: jobID, Results: results}, time.Now().UTC())
+	service.applyEnsembleSearchResults(ctx, state, searchCandidate{&searchSource{instanceID: state.opts.InstanceID}, group}, key, "query", &jackett.SearchResponse{JobID: jobID, Results: results}, time.Now().UTC())
 
 	run := state.run
 	require.Equal(t, 2, applies)

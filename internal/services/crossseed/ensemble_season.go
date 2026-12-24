@@ -203,7 +203,8 @@ func (g *ensembleGroup) addEpisodes(release *rls.Release, isRange bool) {
 	}
 }
 
-func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *searchRunState, torrent *qbt.Torrent, processedAt time.Time) (bool, error) {
+func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *searchRunState, candidate searchCandidate, processedAt time.Time) (bool, error) {
+	torrent := candidate.torrent
 	key, ok := parseEnsembleSeasonPseudoHash(torrent.Hash)
 	if !ok {
 		log.Debug().Str("hash", torrent.Hash).Msg("[CROSSSEED-ENSEMBLE] Unparseable ensemble candidate")
@@ -250,16 +251,17 @@ func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *sea
 	}
 
 	if s.automationStore != nil {
-		if histErr := s.automationStore.UpsertSearchHistory(ctx, state.opts.InstanceID, torrent.Hash, processedAt); histErr != nil {
+		if histErr := s.automationStore.UpsertSearchHistory(ctx, candidate.source.instanceID, torrent.Hash, processedAt); histErr != nil {
 			log.Debug().Err(histErr).Msg("failed to update ensemble search history")
 		}
 	}
 
-	s.applyEnsembleSearchResults(ctx, state, torrent, key, searchReq.Query, resp, processedAt)
+	s.applyEnsembleSearchResults(ctx, state, candidate, key, searchReq.Query, resp, processedAt)
 	return true, nil
 }
 
-func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchRunState, torrent *qbt.Torrent, key ensembleGroupKey, query string, resp *jackett.SearchResponse, processedAt time.Time) {
+func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchRunState, candidate searchCandidate, key ensembleGroupKey, query string, resp *jackett.SearchResponse, processedAt time.Time) {
+	source, torrent := candidate.source, candidate.torrent
 	admitted := 0
 	successCount := 0
 	failedAttempt := false
@@ -273,7 +275,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 			continue
 		}
 		normName := canonicalReleaseNameKey(res.Title)
-		if reason := s.ensembleListingSkip(ctx, state.opts.InstanceID, res, attemptedNames, normName); reason != "" {
+		if reason := s.ensembleListingSkip(ctx, source.instanceID, res, attemptedNames, normName); reason != "" {
 			skips[reason] = struct{}{}
 			continue
 		}
@@ -284,7 +286,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		}
 
 		match := torrentSearchResultFromJackett(res, "season pack from seeded episodes", 0, searchDecisionProvenance{Class: searchCandidateClassStrict})
-		attemptResult, attemptErr := s.executeCrossSeedSearchAttempt(ctx, state.opts.InstanceID, state.opts.triggerDefaults, torrent, match, processedAt)
+		attemptResult, attemptErr := s.executeCrossSeedSearchAttempt(ctx, source.instanceID, state.opts.triggerDefaults, torrent, match, processedAt)
 		if attemptResult.seasonPackHold != "" {
 			skips[attemptResult.seasonPackHold] = struct{}{}
 			delete(attemptedNames, normName)
