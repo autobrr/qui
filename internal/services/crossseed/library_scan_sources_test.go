@@ -45,6 +45,9 @@ func (s *sourcesSync) GetTorrentRefs(ctx context.Context, instanceID int, filter
 }
 
 func (s *sourcesSync) GetTorrentRefsFresh(ctx context.Context, instanceID int, filter internalqb.TorrentRefFilter) ([]*qbt.Torrent, error) {
+	if s.reading != nil {
+		s.reading(instanceID)
+	}
 	return s.libraries[instanceID].GetTorrentRefsFresh(ctx, instanceID, filter)
 }
 

@@ -64,6 +64,7 @@ type candidateStaleWork struct {
 	indexerIDs []int
 	gazelle    bool
 	unsearched bool
+	searched   bool
 }
 
 type SearchRunStatus struct {
@@ -102,6 +103,7 @@ type searchSource struct {
 	duplicateSourceSites map[string][]string
 	historySnapshot      *searchHistorySnapshot
 	firstSearches        int
+	newestFirst          map[string]int
 	status               SearchSourceStatus
 }
 
@@ -117,6 +119,7 @@ type searchRunState struct {
 	source  *searchSource
 	queue   models.LibraryScanQueue
 	turns   map[models.LibraryScanQueue]int
+	unsaved map[models.LibraryScanQueue]int
 
 	currentCandidate *SearchCandidateStatus
 	recentResults    []models.CrossSeedSearchResult
@@ -616,7 +619,15 @@ func (s *Service) countWaitingTorrents(ctx context.Context, state *searchRunStat
 	return waiting
 }
 
+func addRunError(run *models.CrossSeedSearchRun, msg string) {
+	if run.ErrorMessage != nil {
+		msg = *run.ErrorMessage + "; " + msg
+	}
+	run.ErrorMessage = &msg
+}
+
 func (s *Service) finalizeSearchRun(state *searchRunState, canceled bool) {
+	turnErr := s.saveTurns(context.Background(), state)
 	completed := time.Now().UTC()
 	s.searchMu.Lock()
 	state.run.CompletedAt = &completed
@@ -636,17 +647,13 @@ func (s *Service) finalizeSearchRun(state *searchRunState, canceled bool) {
 		state.run.Status = models.CrossSeedSearchRunStatusSuccess
 	}
 	if state.torznabErr != nil {
-		msg := "torznab failed, only RED/OPS searched: " + state.torznabErr.Error()
-		if state.run.ErrorMessage != nil {
-			msg = *state.run.ErrorMessage + "; " + msg
-		}
-		state.run.ErrorMessage = &msg
+		addRunError(state.run, "torznab failed, only RED/OPS searched: "+state.torznabErr.Error())
+	}
+	if turnErr != nil {
+		addRunError(state.run, "failed to save which instance the next run starts with: "+turnErr.Error())
 	}
 	if deniedMsg, allDenied := state.gazelleClients.deniedMessage(); deniedMsg != "" {
-		if state.run.ErrorMessage != nil {
-			deniedMsg = *state.run.ErrorMessage + "; " + deniedMsg
-		}
-		state.run.ErrorMessage = &deniedMsg
+		addRunError(state.run, deniedMsg)
 		if allDenied && !state.torznabSearched && state.run.Status == models.CrossSeedSearchRunStatusSuccess {
 			state.run.Status = models.CrossSeedSearchRunStatusFailed
 		}
@@ -1046,6 +1053,12 @@ func (s *Service) buildSearchSource(ctx context.Context, state *searchRunState, 
 		}
 	}
 	if scheduled {
+		if state.opts.combined() {
+			source.newestFirst = make(map[string]int, len(queue))
+			for at, torrent := range queue {
+				source.newestFirst[torrent.Hash] = at
+			}
+		}
 		unsearched := func(t *qbt.Torrent) bool {
 			return source.staleWork[t.Hash].unsearched
 		}
@@ -1205,10 +1218,11 @@ func (s *Service) staleSearchWork(ctx context.Context, state *searchRunState, ca
 			work.unsearched = true
 			return true
 		}
-		if tooOld {
+		if tooOld || (cooldown > 0 && time.Since(last) < cooldown) {
 			return false
 		}
-		return cooldown <= 0 || time.Since(last) >= cooldown
+		work.searched = true
+		return true
 	}
 
 	dups := source.duplicateHashes[torrent.Hash]
@@ -1236,6 +1250,23 @@ func (s *Service) staleSearchWork(ctx context.Context, state *searchRunState, ca
 	return work, nil
 }
 
+func (s *Service) candidateScope(ctx context.Context, state *searchRunState, candidate searchCandidate) searchScope {
+	source, torrent := candidate.source, candidate.torrent
+	staleWork, hasStaleWork := source.staleWork[torrent.Hash]
+	var cooldownIndexerIDs []int
+	if hasStaleWork {
+		cooldownIndexerIDs = subtractInts(state.resolvedTorznabIndexerIDs, staleWork.indexerIDs)
+	}
+	return s.collectSearchScope(ctx, source.instanceID, torrent, state.sitePick(), searchScopeFacts{
+		gazelleOnly:          state.gazelleOnly(),
+		cooldownIndexerIDs:   cooldownIndexerIDs,
+		skipGazelle:          hasStaleWork && !staleWork.gazelle,
+		gazelleOff:           state.gazelleClients.disabled(),
+		gazelleKeys:          state.gazelleClients.hosts(),
+		duplicateSourceSites: source.duplicateSourceSites[torrent.Hash],
+	})
+}
+
 func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunState, candidate searchCandidate) (bool, error) {
 	source, torrent := candidate.source, candidate.torrent
 	s.searchMu.Lock()
@@ -1249,18 +1280,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 	}
 
 	staleWork, hasStaleWork := source.staleWork[torrent.Hash]
-	var cooldownIndexerIDs []int
-	if hasStaleWork {
-		cooldownIndexerIDs = subtractInts(state.resolvedTorznabIndexerIDs, staleWork.indexerIDs)
-	}
-	scope := s.collectSearchScope(ctx, source.instanceID, torrent, state.sitePick(), searchScopeFacts{
-		gazelleOnly:          state.gazelleOnly(),
-		cooldownIndexerIDs:   cooldownIndexerIDs,
-		skipGazelle:          hasStaleWork && !staleWork.gazelle,
-		gazelleOff:           state.gazelleClients.disabled(),
-		gazelleKeys:          state.gazelleClients.hosts(),
-		duplicateSourceSites: source.duplicateSourceSites[torrent.Hash],
-	})
+	scope := s.candidateScope(ctx, state, candidate)
 	if s.skipRefusedSource(ctx, state, candidate, scope.err, processedAt) {
 		return false, nil
 	}

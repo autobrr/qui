@@ -112,17 +112,7 @@ func (s *Service) startScheduledScan(ctx context.Context, settings *models.Cross
 	if s.searchRunActive() {
 		return nil, ErrSearchRunActive
 	}
-	read := s.syncManager.GetTorrentRefs
-	if fresh, ok := s.syncManager.(freshTorrentReader); ok {
-		read = fresh.GetTorrentRefsFresh
-	}
-	for _, instanceID := range instanceIDs {
-		if _, err := read(ctx, instanceID, qbittorrent.TorrentRefFilter{}); err != nil {
-			return nil, fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
-		}
-	}
-
-	run, err := s.StartSearchRun(ctx, SearchRunOptions{
+	opts := SearchRunOptions{
 		InstanceIDs:            instanceIDs,
 		Categories:             settings.Categories,
 		Tags:                   settings.Tags,
@@ -137,7 +127,21 @@ func (s *Service) startScheduledScan(ctx context.Context, settings *models.Cross
 		Kind:                   models.CrossSeedSearchRunKindScheduled,
 		ScheduleMaxSearches:    settings.ScheduleMaxSearches,
 		ScheduleMaxAgeDays:     settings.ScheduleMaxAgeDays,
-	})
+	}
+	if err := s.selectSearchInstances(&opts); err != nil {
+		return nil, err
+	}
+	read := s.syncManager.GetTorrentRefs
+	if fresh, ok := s.syncManager.(freshTorrentReader); ok {
+		read = fresh.GetTorrentRefsFresh
+	}
+	for _, instanceID := range opts.InstanceIDs {
+		if _, err := read(ctx, instanceID, qbittorrent.TorrentRefFilter{}); err != nil {
+			return nil, fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
+		}
+	}
+
+	run, err := s.StartSearchRun(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -145,11 +149,13 @@ func (s *Service) startScheduledScan(ctx context.Context, settings *models.Cross
 	s.scheduleMu.Lock()
 	s.scheduleLastStart = run.StartedAt
 	s.scheduleMu.Unlock()
-	if err := s.automationStore.SetLastScheduledSearchRun(context.WithoutCancel(ctx), run.StartedAt); err != nil {
-		log.Warn().Err(err).Msg("[CROSSSEED-SCHEDULE] Failed to save the start of the scheduled run")
+	if !opts.combined() {
+		if err := s.automationStore.SetLastScheduledSearchRun(context.WithoutCancel(ctx), run.StartedAt); err != nil {
+			log.Warn().Err(err).Msg("[CROSSSEED-SCHEDULE] Failed to save the start of the scheduled run")
+		}
 	}
 	s.endScheduleOutage()
-	log.Info().Int64("runID", run.ID).Ints("instanceIDs", instanceIDs).Msg("[CROSSSEED-SCHEDULE] Started a scheduled Library Scan run")
+	log.Info().Int64("runID", run.ID).Ints("instanceIDs", opts.InstanceIDs).Msg("[CROSSSEED-SCHEDULE] Started a scheduled Library Scan run")
 	return run, nil
 }
 

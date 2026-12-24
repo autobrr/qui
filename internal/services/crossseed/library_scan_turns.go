@@ -4,11 +4,13 @@
 package crossseed
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
 	"slices"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/experimental"
@@ -94,6 +96,10 @@ func (s *Service) nextTurnCandidate(ctx context.Context, state *searchRunState) 
 	for {
 		for range state.sources {
 			candidate, found, err := s.nextSearchCandidate(ctx, state, state.source)
+			for err == nil && found && s.asksOnlySearchedSites(ctx, state, candidate) {
+				state.source.moveToRepeats()
+				candidate, found, err = s.nextSearchCandidate(ctx, state, state.source)
+			}
 			if err != nil || found {
 				return candidate, found, err
 			}
@@ -108,11 +114,64 @@ func (s *Service) nextTurnCandidate(ctx context.Context, state *searchRunState) 
 
 func (s *Service) endTurn(ctx context.Context, state *searchRunState) {
 	if state.savesTurns() {
-		if err := s.automationStore.SaveLibraryScanTurn(context.WithoutCancel(ctx), state.queue, state.source.instanceID); err != nil {
-			log.Debug().Err(err).Msg("failed to save the turn of a Library Scan")
+		if state.unsaved == nil {
+			state.unsaved = map[models.LibraryScanQueue]int{}
+		}
+		state.unsaved[state.queue] = state.source.instanceID
+		if err := s.saveTurns(ctx, state); err != nil {
+			log.Warn().Err(err).Msg("Failed to save the turn of a Library Scan, trying again after the next search")
 		}
 	}
 	state.passTurn()
+}
+
+func (s *Service) saveTurns(ctx context.Context, state *searchRunState) error {
+	if s.automationStore == nil {
+		return nil
+	}
+	for queue, instanceID := range state.unsaved {
+		if err := s.automationStore.SaveLibraryScanTurn(context.WithoutCancel(ctx), queue, instanceID); err != nil {
+			return err
+		}
+		delete(state.unsaved, queue)
+	}
+	return nil
+}
+
+func (s *Service) asksOnlySearchedSites(ctx context.Context, state *searchRunState, candidate searchCandidate) bool {
+	source, torrent := candidate.source, candidate.torrent
+	work := source.staleWork[torrent.Hash]
+	if state.queue != models.LibraryScanFirstSearches || !state.opts.combined() || !work.unsearched || !work.searched {
+		return false
+	}
+	scope := s.candidateScope(ctx, state, candidate)
+	if scope.err != nil || (len(scope.torznabIndexerIDs) == 0 && !scope.asksGazelle()) {
+		return false
+	}
+	copies := source.duplicateHashes[torrent.Hash]
+	if scope.asksGazelle() {
+		if _, found, err := s.newestSearchHistory(ctx, source, torrent.Hash, copies); err != nil || !found {
+			return false
+		}
+	}
+	history, err := s.newestIndexerSearchHistory(ctx, source, torrent.Hash, copies)
+	return err == nil && !slices.ContainsFunc(scope.torznabIndexerIDs, func(id int) bool {
+		_, found := history[id]
+		return !found
+	})
+}
+
+func (source *searchSource) moveToRepeats() {
+	source.index--
+	source.firstSearches--
+	torrent := source.queue[source.index]
+	copy(source.queue[source.index:], source.queue[source.index+1:source.firstSearches+1])
+	repeats := source.queue[source.firstSearches+1:]
+	at, _ := slices.BinarySearchFunc(repeats, source.newestFirst[torrent.Hash], func(t *qbt.Torrent, rank int) int {
+		return cmp.Compare(source.newestFirst[t.Hash], rank)
+	})
+	copy(source.queue[source.firstSearches:], repeats[:at])
+	source.queue[source.firstSearches+at] = torrent
 }
 
 func (s *Service) countSourceReason(source *searchSource, reason string) {
