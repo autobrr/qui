@@ -294,7 +294,7 @@ func TestLinkBaseDirs_TheRunStoresTheLinkBaseDirectoriesThatItDoesNotWalk(t *tes
 			return dirs
 		}
 	}
-	all := inside("ignored", "magnet", "peer")
+	all := inside("ignored", "ignored/links", "magnet", "peer")
 	f := newLinkFixture(t, linkOptions{
 		baseDirs:     func(root string) string { return strings.Join(all(root), ",") },
 		ignorePaths:  inside("ignored"),
@@ -309,4 +309,47 @@ func TestLinkBaseDirs_TheRunStoresTheLinkBaseDirectoriesThatItDoesNotWalk(t *tes
 	})
 	require.Equal(t, all(f.root), f.run(t).LinkBaseDirs)
 	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending}}, f.rows(t))
+}
+
+func TestLinkBaseDirs_AWalkWithoutAResultKeepsTheFirstFileOfTheScanKnown(t *testing.T) {
+	opts := linkOptions{
+		aliases: func(root string) []string {
+			return []string{filepath.Join(root, "downloads", "0.mkv"), filepath.Join(root, "downloads", "mydata", "owned.mkv")}
+		},
+		failBelow: func(root string) string { return filepath.Join(root, "links") },
+	}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		writeFile(t, filepath.Join(f.downloads, "0.mkv"))
+		writeFile(t, filepath.Join(f.links, "x.mkv"))
+	})
+	require.Empty(t, f.rows(t))
+}
+
+func TestLinkBaseDirs_AWalkWithoutAResultLeavesTheOtherLinkBaseDirectoriesAlone(t *testing.T) {
+	opts := linkOptions{
+		baseDirs: func(root string) string { return filepath.Join(root, "links") + "," + filepath.Join(root, "other") },
+		aliases: func(root string) []string {
+			return []string{filepath.Join(root, "links", "a.mkv"), filepath.Join(root, "links", "b.mkv")}
+		},
+		failBelow: func(root string) string { return filepath.Join(root, "other") },
+	}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		for _, path := range opts.aliases(f.root) {
+			writeFile(t, path)
+		}
+		writeFile(t, filepath.Join(f.root, "other", "x.mkv"))
+	})
+	require.Equal(t, []linkRow{{path: "links/a.mkv", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
+}
+
+func TestLinkBaseDirs_AMissingOneBesideAnExistingOneKeepsItsParentFolder(t *testing.T) {
+	opts := linkOptions{abandonedDirs: true, baseDirs: func(root string) string {
+		return filepath.Join(root, "links") + "," + filepath.Join(root, "downloads", "Later", "links")
+	}}
+	f := newLinkFixture(t, opts, func(f *linkFixture) {
+		for _, dir := range []string{f.links, filepath.Join(f.downloads, "Later"), filepath.Join(f.downloads, "Gone")} {
+			require.NoError(t, os.MkdirAll(dir, 0o750))
+		}
+	})
+	require.Equal(t, []linkRow{{path: "downloads/Gone", status: models.OrphanScanFileStatusPending}}, f.rows(t))
 }

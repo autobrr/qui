@@ -217,13 +217,14 @@ func TestLinkBaseDirs_AWalkWithoutAResultLeavesTheScanPathRowsAlone(t *testing.T
 			}
 			f := newLinkFixture(t, opts, func(f *linkFixture) {
 				target := filepath.Join(f.root, tc.target)
-				for _, path := range []string{filepath.Join(target, "base", tc.file), filepath.Join(f.downloads, "z1.mkv"), filepath.Join(f.downloads, "z2.mkv"), filepath.Join(f.downloads, "Movie", "BDMV", "index.bdmv")} {
+				for _, path := range []string{filepath.Join(target, "base", tc.file), filepath.Join(f.downloads, "z1.mkv"), filepath.Join(f.downloads, "z2.mkv")} {
 					writeFile(t, path)
 				}
-				require.NoError(t, os.Symlink(target, filepath.Join(f.downloads, "Movie", "BDMV", "in")))
 				if tc.target == "elsewhere" {
+					writeFile(t, filepath.Join(f.downloads, "Movie", "BDMV", "index.bdmv"))
 					f.extra = []qbt.Torrent{{Hash: hPlain, SavePath: filepath.Join(target, "base"), State: qbt.TorrentStatePausedUp}}
 				}
+				require.NoError(t, os.Symlink(target, filepath.Join(f.downloads, "Movie", "BDMV", "in")))
 				if !lost {
 					private := filepath.Join(target, "base", "private")
 					require.NoError(t, os.Mkdir(private, 0o750))
