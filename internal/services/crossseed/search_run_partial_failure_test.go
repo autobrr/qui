@@ -309,12 +309,16 @@ func TestProcessSearchCandidate_IndexerListingFailureStampsNoIndexer(t *testing.
 		opts:                      SearchRunOptions{InstanceID: env.instanceID},
 		resolvedTorznabIndexerIDs: env.indexerIDs,
 		gazelleClients:            clients,
+	}
+
+	source := &searchSource{
+		instanceID: env.instanceID,
 		staleWork: map[string]candidateStaleWork{
 			torznabGazelleSourceHash: {indexerIDs: env.indexerIDs, gazelle: true},
 		},
 	}
 
-	_, err = svc.processSearchCandidate(ctx, state, &torrent)
+	_, err = svc.processSearchCandidate(ctx, state, searchCandidate{source, &torrent})
 	require.NoError(t, err)
 	require.Error(t, state.torznabErr, "the listing failure reaches the run")
 

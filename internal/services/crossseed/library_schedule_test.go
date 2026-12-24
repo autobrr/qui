@@ -688,7 +688,7 @@ func TestProcessEnsembleSeasonCandidate_FailedSearchCountsAsSent(t *testing.T) {
 	state.resolvedTorznabIndexerIDs = []int{1}
 
 	torrent := &qbt.Torrent{Hash: "season:azure compass:s02", Name: "Azure Compass S02", Progress: 1.0}
-	sent, err := service.processEnsembleSeasonCandidate(t.Context(), state, torrent, time.Now().UTC())
+	sent, err := service.processEnsembleSeasonCandidate(t.Context(), state, searchCandidate{&searchSource{instanceID: state.opts.InstanceID}, torrent}, time.Now().UTC())
 	require.Error(t, err)
 	require.True(t, sent)
 }
@@ -719,8 +719,8 @@ func TestScheduledSearchRun_SeasonGroupDatedByNewestCopy(t *testing.T) {
 	service, state, _ := scheduledEnsembleState(t, episodes)
 
 	require.NoError(t, service.refreshSearchQueue(t.Context(), state))
-	require.Len(t, state.queue, 1)
-	require.Equal(t, "season:azure compass:s01", state.queue[0].Hash)
+	require.Len(t, state.source.queue, 1)
+	require.Equal(t, "season:azure compass:s01", state.source.queue[0].Hash)
 }
 
 func TestScheduledSearchRun_UnsearchedSeasonGroupGoesFirst(t *testing.T) {
@@ -737,8 +737,8 @@ func TestScheduledSearchRun_UnsearchedSeasonGroupGoesFirst(t *testing.T) {
 	require.NoError(t, service.automationStore.UpsertSearchHistory(t.Context(), instanceID, "season:azure compass:s01", time.Now().UTC().Add(-24*time.Hour)))
 
 	require.NoError(t, service.refreshSearchQueue(t.Context(), state))
-	hashes := make([]string, 0, len(state.queue))
-	for _, torrent := range state.queue {
+	hashes := make([]string, 0, len(state.source.queue))
+	for _, torrent := range state.source.queue {
 		hashes = append(hashes, torrent.Hash)
 	}
 	require.Equal(t, []string{"season:brass lantern:s01", "season:azure compass:s01"}, hashes)
