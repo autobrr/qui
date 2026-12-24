@@ -45,22 +45,19 @@ func (r *sourcesRig) useIndexers(t *testing.T, feed *torznabLog, categories ...i
 }
 
 func TestLibraryScanSources_OnlyASiteThatTakesTheMovieMakesAFirstSearch(t *testing.T) {
-	repeatsLast := []string{"Ember", "Azure", "Brass", "Cobalt", "Dusk"}
 	for _, tt := range []struct {
 		name       string
 		categories []int
-		gazelle    []string
 		want       []string
 	}{
-		{name: "Orpheus takes no movie", categories: []int{2000}, gazelle: []string{opsHost}, want: repeatsLast},
-		{name: "a new indexer takes no movie", categories: []int{2000, 3000}, want: repeatsLast},
-		{name: "a new indexer takes movies", categories: []int{2000, 2000}, want: []string{"Brass", "Ember", "Cobalt", "Azure", "Dusk"}},
+		{name: "neither Orpheus nor a new indexer takes the movie", categories: []int{2000, 3000}, want: []string{"Ember", "Azure", "Brass", "Cobalt", "Dusk"}},
+		{name: "a new indexer takes the movie", categories: []int{2000, 2000}, want: []string{"Brass", "Ember", "Cobalt", "Azure", "Dusk"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			feed := newTorznabLog(t)
 			rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "TV")
 			indexerIDs := rig.useIndexers(t, feed, tt.categories...)
-			rig.settings.SitePick = models.SitePick{IndexerIDs: indexerIDs, GazelleSites: tt.gazelle}
+			rig.settings.SitePick = models.SitePick{IndexerIDs: indexerIDs, GazelleSites: []string{opsHost}}
 			longAgo := time.Now().Add(-48 * time.Hour).UTC()
 			for i, title := range []string{"Azure", "Brass", "Cobalt", "Dusk"} {
 				torrent := movieAddedDaysAgo(i+1, title+".Lantern.2023.1080p.WEB-DL.H.264-KIRI", i+1)

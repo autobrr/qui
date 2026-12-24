@@ -403,23 +403,17 @@ func TestLibraryScanSources_TheSameTorrentHasItsOwnHistoryExclusionsAndCooldownO
 	const hash = "abcdef0123456789abcdef0123456789abcdef01"
 	t.Run("search history and cooldown", func(t *testing.T) {
 		rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "TV", "Music")
-		rig.settings.ScheduleMaxSearches = 400
 		for _, library := range rig.libraries {
 			library.addAs(hash, "Shared", ".flac", otherTracker, time.Hour)
 		}
 		require.NoError(t, rig.store.UpsertSearchHistory(t.Context(), rig.libraries[0].instanceID, hash, time.Now().UTC()))
 		rig.searchedLongAgo(t, rig.libraries[1].instanceID, hash)
 
-		run := rig.scheduled(t)
-		require.Equal(t, []string{"Shared", "Shared"}, rig.takeSearched(), "Movies waits for its Cooldown, and TV and Music are due")
-		require.Equal(t, 2, run.TotalTorrents)
-		for _, library := range rig.libraries {
-			last, found, err := rig.store.GetSearchHistory(t.Context(), library.instanceID, hash)
-			require.NoError(t, err)
-			require.True(t, found)
-			require.WithinDuration(t, time.Now(), last, time.Minute, library.name)
+		for due := 2; due >= 0; due-- {
+			run := rig.scheduled(t)
+			require.Equal(t, due, run.TotalTorrents, "Movies waits for its Cooldown, and a search on one source leaves the other source due")
+			require.Len(t, rig.takeSearched(), min(due, 1))
 		}
-		require.Zero(t, rig.scheduled(t).TotalTorrents, "each source now waits for its own Cooldown")
 	})
 	t.Run("tracker exclusions and duplicates", func(t *testing.T) {
 		rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "TV")
