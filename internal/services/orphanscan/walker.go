@@ -572,7 +572,7 @@ func (w *scanWalker) visitFile(entry fsops.WalkEntry) (keepWalking bool) {
 	if w.unitFilter != nil && !w.unitFilter(unitPath, isDiscUnit) {
 		return true
 	}
-	return w.addOrphan(entry, unitPath, ref)
+	return w.addOrphan(entry, unitPath, isDiscUnit, ref)
 }
 
 func (w *scanWalker) recordTorrentFile(entry fsops.WalkEntry, unitPath string, isDiscUnit bool) {
@@ -585,14 +585,14 @@ func (w *scanWalker) recordTorrentFile(entry fsops.WalkEntry, unitPath string, i
 	}
 }
 
-func (w *scanWalker) addOrphan(entry fsops.WalkEntry, unitPath string, ref int) (keepWalking bool) {
+func (w *scanWalker) addOrphan(entry fsops.WalkEntry, unitPath string, isDiscUnit bool, ref int) (keepWalking bool) {
 	existing, exists := w.orphanUnits[unitPath]
 	if !exists {
 		if w.maxFiles > 0 && len(w.orphanUnits) >= w.maxFiles {
 			w.truncated = true
 			return false
 		}
-		existing = &OrphanFile{Path: unitPath, Status: FileStatusPending, isFolder: unitPath != entry.Path}
+		existing = &OrphanFile{Path: unitPath, Status: FileStatusPending, isDiscUnit: isDiscUnit}
 		w.orphanUnits[unitPath] = existing
 		w.keys.found.Add(1)
 	}

@@ -8,6 +8,8 @@ package orphanscan
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -157,7 +159,7 @@ func TestLinkBaseDirs_AScanDoesNotListTheFilesBelowATorrentWithoutAFileListOfAno
 }
 
 func TestLinkBaseDirs_DeletionKeepsADiscFolderThatHoldsALinkBaseDirectoryOfTheScan(t *testing.T) {
-	for _, base := range []string{"into/base", "downloads/Movie/BDMV/linked", "downloads/Movie/BDMV/base"} {
+	for _, base := range []string{"into/base", "downloads/Movie/BDMV/linked", "downloads/Movie/BDMV/base", "downloads/Movie"} {
 		a := newAliasFixture(t, linkOptions{baseDirs: func(root string) string { return filepath.Join(root, base) }}, func(a *aliasFixture) {
 			disc := filepath.Join(a.downloads, "Movie", "BDMV")
 			writeFile(t, filepath.Join(disc, "index.bdmv"))
@@ -207,4 +209,85 @@ func TestLinkBaseDirs_ALinkBaseDirectoryItCannotLookUpIsNotMissing(t *testing.T)
 	run := f.run(t)
 	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status)
 	require.Contains(t, run.ErrorMessage, "Could not read link base directory "+base(f.root))
+}
+
+func TestLinkBaseDirs_AFailedWriteOfTheDirectoriesStillCountsTheDiscFolders(t *testing.T) {
+	f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 1, failSQL: `CREATE TRIGGER reject BEFORE UPDATE OF link_base_dirs ON orphan_scan_runs
+		BEGIN SELECT RAISE(ABORT, 'write failed'); END`}, func(f *linkFixture) {
+		writeFile(t, filepath.Join(f.downloads, "old.mkv"))
+		writeFile(t, filepath.Join(f.downloads, "Movie", "BDMV", "index.bdmv"))
+		require.NoError(t, os.Mkdir(f.links, 0o750))
+	})
+	require.Equal(t, models.OrphanScanRunStatusPreviewReady, f.run(t).Status)
+	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending}}, f.rows(t))
+}
+
+func TestLinkBaseDirs_DeletionKeepsADiscFolderThatIsALinkBaseDirectoryInAnotherOne(t *testing.T) {
+	baseDirs := func(root string) string {
+		return filepath.Join(root, "links") + "," + filepath.Join(root, "links", "T", "Movie")
+	}
+	a := newAliasFixture(t, linkOptions{baseDirs: baseDirs}, func(a *aliasFixture) { writeFile(t, a.link("T", "Movie", "BDMV", "index.bdmv")) })
+	a.requireKept(t, "links/T/Movie", "link base directory")
+}
+
+func TestLinkBaseDirs_AWalkWithoutAResultForgetsEveryNameOfAFileThatATorrentUses(t *testing.T) {
+	base := func(root string) string { return filepath.Join(root, "downloads", "Movie", "BDMV", "in", "base") }
+	for _, hardlinked := range []bool{false, true} {
+		opts := linkOptions{baseDirs: base, failBelow: base}
+		if !hardlinked {
+			opts.aliases = func(root string) []string {
+				return []string{
+					filepath.Join(root, "downloads", "A.mkv"), filepath.Join(root, "elsewhere", "base", "kept.mkv"),
+					filepath.Join(base(root), "kept.mkv"), filepath.Join(base(root), "more", "kept.mkv"),
+				}
+			}
+		}
+		f := newLinkFixture(t, opts, func(f *linkFixture) {
+			elsewhere := filepath.Join(f.root, "elsewhere")
+			kept := filepath.Join(elsewhere, "base", "kept.mkv")
+			for _, path := range []string{kept, filepath.Join(f.downloads, "A.mkv"), filepath.Join(f.downloads, "Movie", "BDMV", "index.bdmv")} {
+				writeFile(t, path)
+			}
+			more := filepath.Join(elsewhere, "base", "more", "kept.mkv")
+			require.NoError(t, os.Mkdir(filepath.Dir(more), 0o750))
+			require.NoError(t, os.Link(kept, more))
+			require.NoError(t, os.Symlink(elsewhere, filepath.Join(f.downloads, "Movie", "BDMV", "in")))
+			f.extra = []qbt.Torrent{{Hash: hPlain, SavePath: filepath.Join(elsewhere, "base"), State: qbt.TorrentStatePausedUp}}
+		})
+		want := []linkRow{
+			{path: "downloads/Movie", status: models.OrphanScanFileStatusPending},
+			{path: "elsewhere/base/more/kept.mkv", status: models.OrphanScanFileStatusPending},
+		}
+		if hardlinked {
+			want = slices.Insert(want, 0, linkRow{path: "downloads/A.mkv", status: models.OrphanScanFileStatusPending})
+		}
+		require.Equal(t, want, f.rows(t), "hardlinked %v", hardlinked)
+	}
+}
+
+func TestLinkBaseDirs_TheRunStoresTheLinkBaseDirectoriesThatItDoesNotWalk(t *testing.T) {
+	inside := func(folders ...string) func(root string) []string {
+		return func(root string) []string {
+			dirs := make([]string, len(folders))
+			for i, folder := range folders {
+				dirs[i] = filepath.Join(root, folder, "links")
+			}
+			return dirs
+		}
+	}
+	all := inside("ignored", "magnet", "peer")
+	f := newLinkFixture(t, linkOptions{
+		baseDirs:     func(root string) string { return strings.Join(all(root), ",") },
+		ignorePaths:  inside("ignored"),
+		magnetIn:     func(root string) string { return filepath.Join(root, "magnet") },
+		peerSavePath: func(root string) string { return filepath.Join(root, "peer") },
+		peerFails:    true,
+	}, func(f *linkFixture) {
+		writeFile(t, filepath.Join(f.downloads, "old.mkv"))
+		for _, dir := range all(f.root) {
+			writeFile(t, filepath.Join(dir, "x.mkv"))
+		}
+	})
+	require.Equal(t, all(f.root), f.run(t).LinkBaseDirs)
+	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending}}, f.rows(t))
 }

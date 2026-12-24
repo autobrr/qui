@@ -917,7 +917,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	if baseDirs := onDisk(ctx, scope.LinkBaseDirs, backend); len(baseDirs) > 0 {
 		if err := s.store.UpdateRunLinkBaseDirs(ctx, runID, baseDirs); err != nil {
 			log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to save the link base directories")
-			linkWarnings = append(linkWarnings, fmt.Sprintf("Could not save the link base directories of this scan, so it lists nothing from them and no disc folders: %v", err))
+			linkWarnings = append(linkWarnings, fmt.Sprintf("Could not save the link base directories of this scan, so it lists nothing from them and no Blu-ray or DVD folders: %v", err))
 			baseRoots, baseDirsSaved = nil, false
 		}
 	}
@@ -956,9 +956,6 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		progress.rootDone(len(allOrphans))
 	}
 
-	if !baseDirsSaved {
-		allOrphans = slices.DeleteFunc(allOrphans, func(o OrphanFile) bool { return o.isFolder })
-	}
 	baseWalk, err := walkLinkBaseDirs(ctx, baseRoots, walkRoots, protected.withLinkPeers(result), gracePeriod, backend, instance, scope.AbandonedDirs, keys, progress, len(allOrphans))
 	if err != nil {
 		s.markCanceled(ctx, instanceID, runID)
@@ -986,6 +983,9 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	progress.setStage(ScanStageChecking)
 	allOrphans = dropAliasOrphans(ctx, backend, instance, dedupeOrphans(d, allOrphans), keys)
 	filesFound := countScanPathRows(allOrphans)
+	if !baseDirsSaved {
+		allOrphans = slices.DeleteFunc(allOrphans, func(o OrphanFile) bool { return o.isDiscUnit })
+	}
 	if err := s.store.UpdateRunIdentityComplete(ctx, runID, !keys.incomplete); err != nil {
 		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to record file identity")
 	}
@@ -1581,7 +1581,13 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		}
 	}
 
-	scanRootIndex := newScanRootMatcher(d, slices.Concat(run.ScanPaths, run.LinkBaseDirs))
+	scanPathIndex, linkBaseDirIndex := newScanRootMatcher(d, run.ScanPaths), newScanRootMatcher(d, pruneNestedScanRoots(ctx, run.LinkBaseDirs, deleteBackend))
+	walkedRoot := func(f *models.OrphanScanFile) string {
+		if f.LinkBaseDirOnly {
+			return linkBaseDirIndex.find(f.FilePath)
+		}
+		return scanPathIndex.find(f.FilePath)
+	}
 
 	for i, f := range fileEntries {
 		if ctx.Err() != nil {
@@ -1593,7 +1599,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			break
 		}
 
-		scanRoot := scanRootIndex.find(f.FilePath)
+		scanRoot := walkedRoot(f)
 		if scanRoot == "" {
 			s.updateFileStatus(ctx, f.ID, "failed", "no matching scan root")
 			failedDeletes++
@@ -1656,7 +1662,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			break
 		}
 
-		scanRoot := scanRootIndex.find(dir.FilePath)
+		scanRoot := walkedRoot(dir)
 		if scanRoot == "" {
 			s.updateFileStatus(ctx, dir.ID, "failed", "no matching scan root")
 			failedDeletes++

@@ -196,7 +196,7 @@ func TestLinkBaseDirs_AFailedWriteOfTheDirectoriesLeavesOutTheirRowsAndDiscFolde
 		run := f.run(t)
 		require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status)
 		require.False(t, run.Partial)
-		require.Equal(t, exists, strings.Contains(run.ErrorMessage, "lists nothing from them and no disc folders: "))
+		require.Equal(t, exists, strings.Contains(run.ErrorMessage, "lists nothing from them and no Blu-ray or DVD folders: "))
 		want := []linkRow{deleted("old.mkv")}
 		if !exists {
 			want = []linkRow{deleted("Movie"), deleted("old.mkv")}
