@@ -4,8 +4,10 @@
 package crossseed
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -24,17 +26,22 @@ func (l *sourceLibrary) hold(torrent qbt.Torrent) {
 
 func (r *sourcesRig) useIndexers(t *testing.T, feed *torznabLog, categories ...int) []int {
 	t.Helper()
+	return r.useIndexersOn(t, slices.Repeat([]*torznabLog{feed}, len(categories)), categories...)
+}
+
+func (r *sourcesRig) useIndexersOn(t *testing.T, feeds []*torznabLog, categories ...int) []int {
+	t.Helper()
 	store, err := models.NewTorznabIndexerStore(r.db, make([]byte, 32))
 	require.NoError(t, err)
 	ids := make([]int, 0, len(categories))
 	indexers := make([]*models.TorznabIndexer, 0, len(categories))
-	for _, category := range categories {
+	for i, category := range categories {
 		name := fmt.Sprintf("Indexer %d", len(ids)+1)
-		indexer, err := store.Create(t.Context(), name, feed.server.URL, "api-key", nil, nil, true, 0, 5)
+		indexer, err := store.Create(t.Context(), name, feeds[i].server.URL, "api-key", nil, nil, true, 0, 5)
 		require.NoError(t, err)
 		ids = append(ids, indexer.ID)
 		indexers = append(indexers, &models.TorznabIndexer{
-			ID: indexer.ID, Name: name, Enabled: true, BaseURL: feed.server.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5,
+			ID: indexer.ID, Name: name, Enabled: true, BaseURL: feeds[i].server.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5,
 			Capabilities: []string{"search", "movie-search", "music-search"},
 			Categories:   []models.TorznabIndexerCategory{{IndexerID: indexer.ID, CategoryID: category, CategoryName: "Category"}},
 		})
@@ -80,6 +87,71 @@ func TestLibraryScanSources_OnlyASiteThatTakesTheMovieMakesAFirstSearch(t *testi
 	}
 }
 
+func TestLibraryScanSources_AFirstSearchIsDecidedByTheSitesThatTheSearchAsks(t *testing.T) {
+	for _, tt := range []struct {
+		name                         string
+		copyAtCheck, checked, copied bool
+		want                         string
+	}{
+		{name: "a copy from the new indexer is gone since the check", copyAtCheck: true, checked: true, want: "Ember"},
+		{name: "a copy from the new indexer came after the check", checked: true, copied: true, want: "Azure"},
+		{name: "a copy from the new indexer and no check", copied: true, want: "Ember"},
+		{name: "no copy and no check", want: "Azure"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			searched, newIndexer := newTorznabLog(t), newTorznabLog(t)
+			rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Books", "Movies", "TV")
+			indexerIDs := rig.useIndexersOn(t, []*torznabLog{searched, newIndexer}, 2000, 2000)
+			movies := rig.libraries[1]
+			azure, copied := movieAddedDaysAgo(1, "Azure.Lantern.2023.1080p.WEB-DL.H.264-KIRI", 2), movieAddedDaysAgo(2, "Azure.Lantern.2023.1080p.WEB-DL.H.264-KIRI", 1)
+			azure.Tracker, copied.Tracker = otherTracker, "https://indexer2.invalid/announce"
+			hold := func(withCopy bool) {
+				movies.sync.torrents = nil
+				movies.hold(azure)
+				if withCopy {
+					movies.hold(copied)
+				}
+			}
+			if hold(tt.copyAtCheck); tt.checked {
+				_, err := rig.svc.AnalyzeTorrentForSearch(t.Context(), movies.instanceID, mustParseHash(t, azure.Hash))
+				require.NoError(t, err)
+				require.NoError(t, rig.svc.contentFilterFacts(t.Context(), movies.instanceID, azure.Hash).err)
+			}
+			hold(tt.copied)
+			require.NoError(t, rig.store.UpsertIndexerSearchHistory(t.Context(), movies.instanceID, azure.Hash, indexerIDs[:1], time.Now().Add(-48*time.Hour).UTC()))
+			rig.libraries[2].hold(movieAddedDaysAgo(9, "Ember.Meridian.2021.1080p.WEB-DL.H.264-KIRI", 9))
+			rig.settings.SitePick = models.SitePick{IndexerIDs: indexerIDs}
+
+			rig.scheduled(t)
+			require.Equal(t, []string{tt.want}, searched.searched())
+			require.Equal(t, []string{tt.want}, newIndexer.searched(), "a first search reaches the new indexer")
+		})
+	}
+}
+
+func TestLibraryScanSources_AFailedCheckMakesNoRepeat(t *testing.T) {
+	feed := newTorznabLog(t)
+	rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "TV")
+	indexerIDs := rig.useIndexers(t, feed, 2000, 2000)
+	rig.settings.SitePick = models.SitePick{IndexerIDs: indexerIDs}
+	azure := movieAddedDaysAgo(1, "Azure.Lantern.2023.1080p.WEB-DL.H.264-KIRI", 1)
+	rig.libraries[0].hold(azure)
+	rig.libraries[0].hold(movieAddedDaysAgo(2, "Brass.Lantern.2023.1080p.WEB-DL.H.264-KIRI", 2))
+	require.NoError(t, rig.store.UpsertIndexerSearchHistory(t.Context(), rig.instanceID, azure.Hash, indexerIDs[:1], time.Now().Add(-48*time.Hour).UTC()))
+	reads := 0
+	rig.sync.readingHash = func() error {
+		if reads++; reads == 1 {
+			return errors.New("qBittorrent did not answer")
+		}
+		return nil
+	}
+
+	run := rig.scheduled(t)
+	require.Equal(t, []string{"Brass"}, feed.searched(), "the failed check counts for one torrent")
+	require.Equal(t, 1, run.TorrentsFailed)
+	require.Zero(t, run.WaitingTorrents, "the search uses the failed check, and the torrent does not wait as a repeat")
+}
+
 func (r *sourcesRig) runWithoutInterval(t *testing.T, limit, indexerID int) *searchRunState {
 	t.Helper()
 	run, err := r.store.CreateSearchRun(t.Context(), &models.CrossSeedSearchRun{
@@ -120,6 +192,7 @@ func TestLibraryScanSources_ARefusedKeyMakesNoFirstSearch(t *testing.T) {
 			state := rig.runWithoutInterval(t, 2, indexerID)
 			require.Equal(t, tt.want, feed.searched(), "Orpheus never searched Brass, which counts only while qui can ask Orpheus")
 			require.Equal(t, 1, state.run.WaitingTorrents)
+			require.EqualValues(t, 2, rig.sync.exports.Load(), "one export for each search")
 		})
 	}
 }

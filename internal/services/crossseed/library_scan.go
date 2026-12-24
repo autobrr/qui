@@ -106,6 +106,7 @@ type searchSource struct {
 	firstSearches        int
 	newestFirst          map[string]int
 	movedToRepeats       []*qbt.Torrent
+	firstSearch          firstSearchCheck
 	status               SearchSourceStatus
 }
 
@@ -1253,21 +1254,26 @@ func (s *Service) staleSearchWork(ctx context.Context, state *searchRunState, ca
 	return work, nil
 }
 
-func (s *Service) candidateScope(ctx context.Context, state *searchRunState, candidate searchCandidate, gazelleOnly bool) searchScope {
+func (state *searchRunState) scopeFacts(candidate searchCandidate) searchScopeFacts {
 	source, torrent := candidate.source, candidate.torrent
 	staleWork, hasStaleWork := source.staleWork[torrent.Hash]
 	var cooldownIndexerIDs []int
 	if hasStaleWork {
 		cooldownIndexerIDs = subtractInts(state.resolvedTorznabIndexerIDs, staleWork.indexerIDs)
 	}
-	return s.collectSearchScope(ctx, source.instanceID, torrent, state.sitePick(), searchScopeFacts{
-		gazelleOnly:          gazelleOnly,
+	facts := searchScopeFacts{
+		gazelleOnly:          state.gazelleOnly(),
 		cooldownIndexerIDs:   cooldownIndexerIDs,
 		skipGazelle:          hasStaleWork && !staleWork.gazelle,
 		gazelleOff:           state.gazelleClients.disabled(),
 		gazelleKeys:          state.gazelleClients.hosts(),
 		duplicateSourceSites: source.duplicateSourceSites[torrent.Hash],
-	})
+		reuseLocalChecks:     source.firstSearch.gazelle,
+	}
+	if checked := source.firstSearch.contentFilter; checked != nil {
+		facts.contentFilter, facts.reuseContentFilter = *checked, true
+	}
+	return facts
 }
 
 func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunState, candidate searchCandidate) (bool, error) {
@@ -1283,7 +1289,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 	}
 
 	staleWork, hasStaleWork := source.staleWork[torrent.Hash]
-	scope := s.candidateScope(ctx, state, candidate, state.gazelleOnly())
+	scope := s.collectSearchScope(ctx, source.instanceID, torrent, state.sitePick(), state.scopeFacts(candidate))
 	if s.skipRefusedSource(ctx, state, candidate, scope.err, processedAt) {
 		return false, nil
 	}

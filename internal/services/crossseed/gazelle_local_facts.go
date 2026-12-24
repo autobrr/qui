@@ -15,7 +15,7 @@ import (
 
 func (s *Service) gazelleLocalFacts(ctx context.Context, instanceID int, torrent *qbt.Torrent, hosts []string) ([]string, []byte) {
 	var seeded []string
-	instanceTorrents, err := s.syncManager.GetCachedInstanceTorrents(ctx, instanceID)
+	instanceTorrents, err := s.libraryRows(ctx, instanceID)
 	if err != nil {
 		log.Warn().
 			Err(err).

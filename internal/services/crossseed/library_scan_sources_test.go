@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"path"
@@ -35,16 +36,32 @@ type sourcesSync struct {
 	reading   func(instanceID int)
 
 	readingFiles func()
+	readingHash  func() error
+	exports      atomic.Int32
+}
+
+func (s *sourcesSync) ExportTorrent(context.Context, int, string) ([]byte, string, string, error) {
+	s.exports.Add(1)
+	return nil, "", "", errors.New("no export")
 }
 
 func (s *sourcesSync) GetTorrentRefs(ctx context.Context, instanceID int, filter internalqb.TorrentRefFilter) ([]*qbt.Torrent, error) {
 	if s.reading != nil {
 		s.reading(instanceID)
 	}
+	if s.readingHash != nil && len(filter.Hashes) > 0 {
+		if err := s.readingHash(); err != nil {
+			return nil, err
+		}
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	return s.libraries[instanceID].GetTorrentRefs(ctx, instanceID, filter)
+}
+
+func (s *sourcesSync) GetCachedInstanceTorrents(_ context.Context, instanceID int) ([]internalqb.CrossInstanceTorrentView, error) {
+	return buildCrossInstanceViews(&models.Instance{ID: instanceID}, s.libraries[instanceID].torrents), nil
 }
 
 func (s *sourcesSync) GetTorrentRefsFresh(ctx context.Context, instanceID int, filter internalqb.TorrentRefFilter) ([]*qbt.Torrent, error) {

@@ -67,6 +67,8 @@ type searchScopeFacts struct {
 	musicCheckPassed     bool
 	gazelleLocalSeeded   []string
 	reuseLocalChecks     bool
+	reuseContentFilter   bool
+	canAskGazelle        func(host string) bool
 }
 
 type contentFilterFacts struct {
@@ -342,19 +344,20 @@ func (opts SearchRunOptions) recordedIndexerIDs() []int {
 
 func (s *Service) collectSearchScope(ctx context.Context, instanceID int, torrent *qbt.Torrent, sites resolvedSitePick, f searchScopeFacts) searchScope {
 	f.sites = sites
-	f.contentFilter.torznabErr = sites.torznabErr
 	f.gazelleTorznabIndexers = sites.gazelleTorznabIndexers
-
-	if !f.gazelleOnly && len(sites.indexerIDs) > 0 {
-		f.contentFilter = s.contentFilterFacts(ctx, instanceID, torrent.Hash)
+	if !f.reuseContentFilter {
+		f.contentFilter.torznabErr = sites.torznabErr
+		if !f.gazelleOnly && len(sites.indexerIDs) > 0 {
+			f.contentFilter = s.contentFilterFacts(ctx, instanceID, torrent.Hash)
+		}
 	}
 
 	if err := s.collectGazelleFacts(ctx, instanceID, torrent, &f); err != nil {
 		return searchScope{err: err}
 	}
 	scope := decideSearchScope(f)
-	if scope.err == nil && scope.asksGazelle() {
-		f.gazelleLocalSeeded, scope.exportedTorrent = s.cachedGazelleLocalFacts(ctx, instanceID, torrent, scope.gazelleHosts(), f.reuseLocalChecks)
+	if hosts := scope.gazelleHosts(); scope.err == nil && scope.asksGazelle() && (f.canAskGazelle == nil || slices.ContainsFunc(hosts, f.canAskGazelle)) {
+		f.gazelleLocalSeeded, scope.exportedTorrent = s.cachedGazelleLocalFacts(ctx, instanceID, torrent, hosts, f.reuseLocalChecks)
 		if len(f.gazelleLocalSeeded) > 0 {
 			exported := scope.exportedTorrent
 			scope = decideSearchScope(f)
@@ -445,6 +448,12 @@ func (s *Service) contentFilterFacts(ctx context.Context, instanceID int, hash s
 		facts.indexerIDs = snapshot.FilteredIndexers
 	}
 	return facts
+}
+
+func (s *Service) searchAsksOneOf(ctx context.Context, instanceID int, torrent *qbt.Torrent, indexerIDs []int) (bool, contentFilterFacts) {
+	facts := s.contentFilterFacts(ctx, instanceID, torrent.Hash)
+	unknown := facts.err != nil || (!facts.done && facts.noCapableIndexers)
+	return unknown || len(intersectInts(facts.indexerIDs, indexerIDs)) > 0, facts
 }
 
 func withoutGazelleTorznabIndexers(ids []int, gazelleIndexers map[int]string, gazelleKeys []string) []int {
