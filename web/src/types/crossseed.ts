@@ -562,10 +562,24 @@ export type LibraryRunListItem = CrossSeedSearchRun & CrossSeedRunCounts
 export type LibraryRunList = RunList<LibraryRunListItem>
 
 export interface CrossSeedSearchCandidate {
+  instanceId?: number
   torrentHash: TorrentHash
   torrentName: TorrentName
   category?: TorrentCategory
   tags: TorrentTag[]
+}
+
+export interface CrossSeedSearchSource {
+  instanceId: number
+  instanceName: string
+  totalTorrents: number
+  processed: number
+  torrentsWithCrossSeeds: number
+  crossSeedsAdded: number
+  torrentsFailed: number
+  torrentsSkipped: number
+  waitingTorrents: number
+  reasonCounts: Record<string, number>
 }
 
 export interface CrossSeedSearchStatus {
@@ -577,6 +591,7 @@ export interface CrossSeedSearchStatus {
   nextScheduledRunAt?: string
   effectiveIntervalSeconds?: number
   secondsPerTorrent?: number
+  sources?: CrossSeedSearchSource[]
 }
 
 export interface SeasonPackRun {

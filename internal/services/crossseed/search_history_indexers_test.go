@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -242,6 +243,18 @@ func TestStaleSearchWork(t *testing.T) {
 			require.Equal(t, tt.wantGazelle, work.gazelle)
 		})
 	}
+}
+
+func TestStaleSearchWork_IsDueTheMomentTheCooldownEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const hash = "abcdef0123456789abcdef0123456789abcdef01"
+		ended := time.Now().Add(-12 * time.Hour)
+		source := &searchSource{historySnapshot: &searchHistorySnapshot{indexer: map[string]map[int]time.Time{hash: {1: ended, 2: ended.Add(1)}}}}
+		state := &searchRunState{opts: SearchRunOptions{CooldownMinutes: 720}, resolvedTorznabIndexerIDs: []int{1, 2}}
+		work, err := testService(t, Parts{}).staleSearchWork(t.Context(), state, searchCandidate{source, &qbt.Torrent{Hash: hash}})
+		require.NoError(t, err)
+		require.Equal(t, []int{1}, work.indexerIDs)
+	})
 }
 
 func TestShouldSkipCandidatePseudoKeyKeepsWholeEntryGate(t *testing.T) {

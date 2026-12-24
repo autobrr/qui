@@ -114,9 +114,9 @@ func TestLibraryRunListPagesTheRunsOfAnInstanceAndSumsTheLastSevenDays(t *testin
 func TestALibraryRunCountsItsStrandedResultsAsFailedAndShowsOnlyItsAddsAsRecent(t *testing.T) {
 	r := newLibraryRunListRig(t)
 	state := r.runningState(t)
-	r.svc.appendSearchResult(t.Context(), state, libraryResult("Quiet.Orchard.2019.1080p.WEB-DL.H.264-KIRI", runresult.SearchFailed))
-	r.svc.appendSearchResult(t.Context(), state, libraryResult("Lantern.Bay.2022.1080p.WEB-DL.H.264-KIRI", runresult.AlignmentFailed))
-	r.svc.appendSearchResult(t.Context(), state, libraryResult("Harbor.Lights.2021.1080p.WEB-DL.H.264-KIRI", runresult.Added))
+	r.svc.appendSearchResult(t.Context(), state, &searchSource{}, libraryResult("Quiet.Orchard.2019.1080p.WEB-DL.H.264-KIRI", runresult.SearchFailed))
+	r.svc.appendSearchResult(t.Context(), state, &searchSource{}, libraryResult("Lantern.Bay.2022.1080p.WEB-DL.H.264-KIRI", runresult.AlignmentFailed))
+	r.svc.appendSearchResult(t.Context(), state, &searchSource{}, libraryResult("Harbor.Lights.2021.1080p.WEB-DL.H.264-KIRI", runresult.Added))
 
 	status, err := r.svc.GetSearchRunStatus(t.Context())
 	require.NoError(t, err)
@@ -135,7 +135,7 @@ func TestTheNotificationOfALibraryRunSamplesItsTenNewestAdds(t *testing.T) {
 	names := make([]string, 12)
 	for i := range names {
 		names[i] = fmt.Sprintf("Harbor.Lights.S01E%02d.1080p.WEB-DL.H.264-KIRI", i+1)
-		r.svc.appendSearchResult(t.Context(), state, libraryResult(names[i], runresult.Added))
+		r.svc.appendSearchResult(t.Context(), state, &searchSource{}, libraryResult(names[i], runresult.Added))
 	}
 	state.run.Status, state.run.CrossSeedsAdded = models.CrossSeedSearchRunStatusSuccess, len(names)
 

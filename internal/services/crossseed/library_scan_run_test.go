@@ -80,7 +80,7 @@ func TestLibraryScan_ManualRunKeepsTheLibraryOrderAndTheHistoryOfItsInstance(t *
 	)
 
 	var first *models.CrossSeedSearchRun
-	logbudget.AssertSilent(t, func() { first = rig.finishedRun(t, rig.startManual(t).ID) }, "failed to update", "failed to propagate")
+	logbudget.AssertSilent(t, func() { first = rig.finishedRun(t, rig.startManual(t).ID) }, "failed to update", "failed to propagate", "prefilter")
 	require.Equal(t, models.CrossSeedSearchRunStatusSuccess, first.Status)
 	require.Equal(t, 3, first.TotalTorrents, "two copies of one album are one search")
 	require.Equal(t, []string{agedAlbum, recentAlbum, newestAlbum}, rig.searchedNames(t, first))

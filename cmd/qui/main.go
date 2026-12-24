@@ -930,6 +930,7 @@ func (app *Application) runServer() {
 		BackendPool:            backendPool,
 		CrossSeedRoutes:        crossSeedRoutes,
 		Activity:               activityHub,
+		Experimental:           experimentalFeatures,
 	})
 	reannounceService := reannounce.NewService(reannounce.DefaultConfig(), instanceStore, instanceReannounceStore, reannounceSettingsCache, clientPool, syncManager)
 	reannounceService.SetActivityPublisher(activityHub)

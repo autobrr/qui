@@ -275,6 +275,7 @@ type AsyncIndexerFilteringState struct {
 
 	contentType string
 	torznabErr  error
+	completed   chan struct{}
 
 	rejectedContentCandidates map[string]contentPrefilterRejectedTorrent
 }

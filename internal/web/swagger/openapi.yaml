@@ -16091,6 +16091,9 @@ components:
     CrossSeedSearchCandidate:
       type: object
       properties:
+        instanceId:
+          type: integer
+          description: The instance of the current candidate. Set only for a run over more than one instance.
         torrentHash:
           type: string
         torrentName:
@@ -16131,6 +16134,51 @@ components:
           format: date-time
           nullable: true
           description: When the Library Scan schedule starts its next run. Set only while the schedule is on. A time in the past means that the run is due and waits for the active run to end, or for the hourly retry.
+        sources:
+          type: array
+          description: The progress of each instance. Set only while a run over more than one instance is active.
+          items:
+            $ref: '#/components/schemas/CrossSeedSearchSource'
+
+    CrossSeedSearchSource:
+      type: object
+      required:
+        - instanceId
+        - instanceName
+        - totalTorrents
+        - processed
+        - torrentsWithCrossSeeds
+        - crossSeedsAdded
+        - torrentsFailed
+        - torrentsSkipped
+        - waitingTorrents
+        - reasonCounts
+      properties:
+        instanceId:
+          type: integer
+        instanceName:
+          type: string
+        totalTorrents:
+          type: integer
+          description: Search candidates of this instance that are due
+        processed:
+          type: integer
+        torrentsWithCrossSeeds:
+          type: integer
+        crossSeedsAdded:
+          type: integer
+        torrentsFailed:
+          type: integer
+        torrentsSkipped:
+          type: integer
+        waitingTorrents:
+          type: integer
+          description: Search candidates that the shared limit left for the next run. They count as neither skipped nor failed.
+        reasonCounts:
+          type: object
+          description: The number of results for each result reason
+          additionalProperties:
+            type: integer
 
     CrossSeedRunRequest:
       type: object

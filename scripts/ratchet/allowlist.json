@@ -26,7 +26,6 @@
     "internal/services/crossseed/errored_recovery.go": 1,
     "internal/services/crossseed/indexer_domain.go": 2,
     "internal/services/crossseed/library_scan.go": 2,
-    "internal/services/crossseed/search_analyze.go": 1,
     "internal/services/crossseed/service.go": 1,
     "internal/services/crossseed/settings.go": 3,
     "internal/services/dirscan/service.go": 22,
