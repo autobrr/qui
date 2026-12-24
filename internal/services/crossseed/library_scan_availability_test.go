@@ -4,6 +4,7 @@
 package crossseed
 
 import (
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -80,13 +81,15 @@ func TestLibraryScanAvailability_ASourceThatRejoinsTheRunSearchesBeforeRepeats(t
 
 func TestLibraryScanAvailability_ADropDuringTheRunIsOneInterruption(t *testing.T) {
 	for _, tt := range []struct {
-		name  string
-		down  string
-		gap   time.Duration
-		cause string
+		name     string
+		down     string
+		gap      time.Duration
+		inSearch bool
+		cause    string
 	}{
 		{name: "seen by the next check", down: "Seeds", gap: 1, cause: "Movies was interrupted because Seeds is unavailable: "},
 		{name: "seen by the next read", down: "Movies", cause: "Movies was interrupted: "},
+		{name: "seen by the search itself", down: "Movies", inSearch: true, cause: "Movies was interrupted: "},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newClientsRig(t, "Movies", "TV", "Seeds")
@@ -94,7 +97,19 @@ func TestLibraryScanAvailability_ADropDuringTheRunIsOneInterruption(t *testing.T
 			r.route("Movies", "Seeds")
 			r.hold("Movies", "Movie1", "Movie2", "Movie3")
 			r.hold("TV", "Show1", "Show2", "Show3")
-			r.site.during("Show1", func() { r.down(tt.down) })
+			r.site.during("Show1", func() {
+				if !tt.inSearch {
+					r.down(tt.down)
+					return
+				}
+				r.sync.listing = func(instanceID int) error {
+					if instanceID != r.clients[tt.down].id {
+						return nil
+					}
+					r.drop(tt.down)
+					return http.ErrHandlerTimeout
+				}
+			})
 
 			first := r.scan("Movies", "TV")
 
@@ -107,6 +122,7 @@ func TestLibraryScanAvailability_ADropDuringTheRunIsOneInterruption(t *testing.T
 			require.Equal(t, 4, first.run.Processed)
 			require.Equal(t, []string{"Movie1"}, r.crossSeeds("Seeds"))
 
+			r.sync.listing = nil
 			r.up(tt.down)
 			require.Equal(t, []string{"Movie2", "Movie3"}, r.scan("Movies", "TV").searched)
 			require.Equal(t, []string{"Movie1", "Movie2", "Movie3"}, r.crossSeeds("Seeds"))
@@ -179,4 +195,18 @@ func TestLibraryScanAvailability_ADropBeforeTheFirstSearch(t *testing.T) {
 	r.sync.reading = nil
 	r.up("Movies")
 	require.Equal(t, []string{"Movie1"}, r.scan("Movies", "TV").searched)
+}
+
+func TestLibraryScanAvailability_TheRunWaitsForACheckUnderWay(t *testing.T) {
+	r := newClientsRig(t, "Movies", "TV")
+	r.svc.clientCheckGap = 1
+	r.hold("Movies", "Movie1")
+	r.hold("TV", "Show1", "Show2")
+	r.down("Movies")
+	r.site.during("Show1", func() { r.drop("Movies"); r.up("Movies") })
+
+	end := r.scan("Movies", "TV")
+
+	require.ElementsMatch(t, []string{"Show1", "Show2", "Movie1"}, end.searched)
+	require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceCompleted, "TV": SearchSourceCompleted}, end.states())
 }

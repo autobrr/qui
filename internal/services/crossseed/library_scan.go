@@ -1393,7 +1393,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 	if err != nil && !canceled && !delayAfterCandidate && s.deferCandidate(ctx, state, candidate, true) {
 		return false, nil
 	}
-	source.searched = source.searched || err == nil || delayAfterCandidate
+	source.searched = source.searched || delayAfterCandidate
 	if !canceled {
 		s.recordGazelleLookups(state, lookups)
 	}

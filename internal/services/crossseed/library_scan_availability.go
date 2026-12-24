@@ -276,7 +276,7 @@ func (s *Service) checkSource(ctx context.Context, state *searchRunState, source
 		}
 	}
 	s.noteBlocker(source, blocker)
-	if recovered && !source.blocked && state.queue == models.LibraryScanRepeats && source.index < source.firstSearches {
+	if recovered && !source.blocked && state.queue == models.LibraryScanRepeats {
 		state.openQueue(models.LibraryScanFirstSearches)
 	}
 	return nil

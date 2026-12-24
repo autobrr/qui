@@ -62,8 +62,7 @@ func TestLibraryScanAvailability_TellsWhyASourceWasNotSearched(t *testing.T) {
 	require.Equal(t, []string{"Idle1"}, r.scan("Idle", "Empty").searched)
 	r.route("Unmapped", "Seeds")
 	r.linkMode("Unmapped", false)
-	_, err := r.stores.SetActiveState(t.Context(), r.clients["Off"].id, false)
-	require.NoError(t, err)
+	r.turnOff("Off")
 	r.down("Dead")
 	asked := r.clients["Off"].requests.Load()
 
@@ -93,8 +92,7 @@ func TestLibraryScanAvailability_NoRunWhenNoSourceCanStart(t *testing.T) {
 	r.hold("Movies", "Movie1")
 	r.hold("TV", "Show1")
 	r.hold("Off", "Off1")
-	_, err := r.stores.SetActiveState(t.Context(), r.clients["Off"].id, false)
-	require.NoError(t, err)
+	r.turnOff("Off")
 	r.setLastStart(t, 24*time.Hour)
 	before, _, err := r.store.LastScheduledSearchRun(t.Context())
 	require.NoError(t, err)
@@ -126,20 +124,30 @@ func TestLibraryScanAvailability_NoRunWhenNoSourceCanStart(t *testing.T) {
 }
 
 func TestLibraryScanAvailability_ARunFailsWhenEverySourceDrops(t *testing.T) {
-	r := newClientsRig(t, "Movies", "TV")
-	r.svc.clientCheckGap = 1
-	r.hold("Movies", "Movie1", "Movie2")
-	r.hold("TV", "Show1", "Show2")
-	r.site.during("Show1", func() { r.down("Movies"); r.down("TV") })
+	for _, tt := range []struct {
+		name    string
+		drop    func(r *clientsRig, name string)
+		message string
+	}{
+		{name: "offline", drop: (*clientsRig).down, message: "^Movies was interrupted: [^;]+; TV was interrupted: [^;]+$"},
+		{name: "turned off in qui", drop: (*clientsRig).turnOff, message: "^every selected instance was turned off in qui$"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newClientsRig(t, "Movies", "TV")
+			r.svc.clientCheckGap = 1
+			r.hold("Movies", "Movie1", "Movie2")
+			r.hold("TV", "Show1", "Show2")
+			r.site.during("Show1", func() { tt.drop(r, "Movies"); tt.drop(r, "TV") })
 
-	end := r.scan("Movies", "TV")
+			end := r.scan("Movies", "TV")
 
-	require.Equal(t, []string{"Movie1", "Show1"}, end.searched)
-	require.Equal(t, models.CrossSeedSearchRunStatusFailed, end.run.Status)
-	require.Contains(t, end.message(), "Movies was interrupted: ")
-	require.Contains(t, end.message(), "TV was interrupted: ")
-	require.Equal(t, []string{"Movie1"}, r.crossSeeds("Movies"))
-	require.Empty(t, r.crossSeeds("TV"))
+			require.Equal(t, []string{"Movie1", "Show1"}, end.searched)
+			require.Equal(t, models.CrossSeedSearchRunStatusFailed, end.run.Status)
+			require.Regexp(t, tt.message, end.message())
+			require.Equal(t, []string{"Movie1"}, r.crossSeeds("Movies"))
+			require.Empty(t, r.crossSeeds("TV"))
+		})
+	}
 }
 
 func TestLibraryScanAvailability_ACancelStopsWhatIsLeft(t *testing.T) {
@@ -232,7 +240,7 @@ func TestClientChecks(t *testing.T) {
 	t.Run("a hung client costs a healthy route nothing, and a dead Cross-seed instance is one outage", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			defer time.Sleep(2 * clientCheckTimeout)
-			seeds, seedsUp := &models.Instance{ID: 4}, true
+			seeds, seedsDown := &models.Instance{ID: 4}, &atomic.Bool{}
 			checks := newChecks(&[4]atomic.Int32{}, 1)
 			hangs := checks.check
 			checks.check = func(ctx context.Context, client neededClient, freshness qbittorrent.TorrentFreshness) error {
@@ -240,7 +248,7 @@ func TestClientChecks(t *testing.T) {
 					return hangs(ctx, client, freshness)
 				}
 				time.Sleep(time.Millisecond)
-				if !seedsUp {
+				if seedsDown.Load() {
 					return context.Canceled
 				}
 				return nil
@@ -258,11 +266,11 @@ func TestClientChecks(t *testing.T) {
 			_, err := checks.outageOf(ask()[0].clients)
 			require.NoError(t, err)
 
-			seedsUp = false
+			seedsDown.Store(true)
 			blocked, err := checks.outageOf(ask()[0].clients)
 			require.Error(t, err)
 			require.Nil(t, blocked.route, "the outage names the client, not the route")
-			seedsUp = true
+			seedsDown.Store(false)
 			time.Sleep(clientCheckGap)
 			ask()
 			time.Sleep(time.Second)

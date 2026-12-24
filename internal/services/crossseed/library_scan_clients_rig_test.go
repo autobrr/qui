@@ -73,6 +73,16 @@ func (c *scanClient) serve(w http.ResponseWriter, r *http.Request) {
 type scanSync struct {
 	*qbittorrent.SyncManager
 	reading func(instanceID int) error
+	listing func(instanceID int) error
+}
+
+func (s *scanSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
+	if s.listing != nil && !read.Failures {
+		if err := s.listing(instanceID); err != nil {
+			return nil, err
+		}
+	}
+	return s.SyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func (s *scanSync) GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
@@ -275,6 +285,12 @@ func (r *clientsRig) hold(name string, labels ...string) {
 		client.Edit(client.Seed(r.torrent(label, name, found.size), client.savePath), func(torrent *qbtstub.Torrent) {
 			torrent.CompletionOn, torrent.AddedOn = added, added
 		})
+	}
+}
+
+func (r *clientsRig) turnOff(name string) {
+	if _, err := r.stores.SetActiveState(r.t.Context(), r.clients[name].id, false); err != nil {
+		r.t.Error(err)
 	}
 }
 
