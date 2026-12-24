@@ -258,7 +258,7 @@ func TestPersistSearchRun_WritesTheCountersOfEachCandidate(t *testing.T) {
 
 	for range 3 {
 		state.run.Processed++
-		svc.appendSearchResult(t.Context(), state, candidateResult(&qbt.Torrent{Hash: "5f1c0e7a9b3d2468ace0135792468ace01357924", Name: "Show.S01E01.1080p.WEB-DL-GRP"}, runresult.NoMatch, "", time.Now().UTC()))
+		svc.appendSearchResult(t.Context(), state, &searchSource{}, candidateResult(&qbt.Torrent{Hash: "5f1c0e7a9b3d2468ace0135792468ace01357924", Name: "Show.S01E01.1080p.WEB-DL-GRP"}, runresult.NoMatch, "", time.Now().UTC()))
 		svc.persistSearchRun(t.Context(), state)
 	}
 	stored, err := store.GetSearchRun(ctx, run.ID)

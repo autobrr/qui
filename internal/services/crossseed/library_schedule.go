@@ -105,7 +105,10 @@ func (s *Service) startScheduledSearchRun(ctx context.Context, settings *models.
 	if settings.InstanceID == nil {
 		return nil, errScheduleNoInstance
 	}
-	instanceID := *settings.InstanceID
+	return s.startScheduledScan(ctx, settings, []int{*settings.InstanceID})
+}
+
+func (s *Service) startScheduledScan(ctx context.Context, settings *models.CrossSeedSearchSettings, instanceIDs []int) (*models.CrossSeedSearchRun, error) {
 	if s.searchRunActive() {
 		return nil, ErrSearchRunActive
 	}
@@ -113,12 +116,14 @@ func (s *Service) startScheduledSearchRun(ctx context.Context, settings *models.
 	if fresh, ok := s.syncManager.(freshTorrentReader); ok {
 		read = fresh.GetTorrentRefsFresh
 	}
-	if _, err := read(ctx, instanceID, qbittorrent.TorrentRefFilter{}); err != nil {
-		return nil, fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
+	for _, instanceID := range instanceIDs {
+		if _, err := read(ctx, instanceID, qbittorrent.TorrentRefFilter{}); err != nil {
+			return nil, fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
+		}
 	}
 
 	run, err := s.StartSearchRun(ctx, SearchRunOptions{
-		InstanceID:             instanceID,
+		InstanceIDs:            instanceIDs,
 		Categories:             settings.Categories,
 		Tags:                   settings.Tags,
 		ExcludeCategories:      settings.ExcludeCategories,
@@ -144,7 +149,7 @@ func (s *Service) startScheduledSearchRun(ctx context.Context, settings *models.
 		log.Warn().Err(err).Msg("[CROSSSEED-SCHEDULE] Failed to save the start of the scheduled run")
 	}
 	s.endScheduleOutage()
-	log.Info().Int64("runID", run.ID).Int("instanceID", instanceID).Msg("[CROSSSEED-SCHEDULE] Started a scheduled Library Scan run")
+	log.Info().Int64("runID", run.ID).Ints("instanceIDs", instanceIDs).Msg("[CROSSSEED-SCHEDULE] Started a scheduled Library Scan run")
 	return run, nil
 }
 

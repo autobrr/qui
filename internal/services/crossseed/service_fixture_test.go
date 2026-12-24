@@ -12,6 +12,7 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 
+	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
@@ -55,6 +56,9 @@ func testService(tb testing.TB, p Parts) *Service {
 	}
 	if p.Activity == nil {
 		p.Activity = activity.NopPublisher{}
+	}
+	if p.Experimental == nil {
+		p.Experimental = experimental.New(nil)
 	}
 	if p.MetadataCredsRevision == nil {
 		p.MetadataCredsRevision = func(context.Context) (time.Time, error) { return time.Time{}, nil }

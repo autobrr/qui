@@ -212,7 +212,7 @@ func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *sea
 	}
 
 	if state.gazelleOnly() {
-		s.recordEnsembleOutcome(ctx, state, torrent, processedAt, runresult.NoSite, "season pack searches require a Torznab indexer")
+		s.recordEnsembleOutcome(ctx, state, candidate, processedAt, runresult.NoSite, "season pack searches require a Torznab indexer")
 		return false, nil
 	}
 
@@ -240,10 +240,10 @@ func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *sea
 			return false, ctx.Err()
 		}
 		if errors.Is(err, errSearchTimedOut) {
-			s.recordEnsembleOutcome(ctx, state, torrent, processedAt, runresult.SearchTimedOut, err.Error())
+			s.recordEnsembleOutcome(ctx, state, candidate, processedAt, runresult.SearchTimedOut, err.Error())
 			return true, nil
 		}
-		s.recordEnsembleOutcome(ctx, state, torrent, processedAt, runresult.SearchFailed, err.Error())
+		s.recordEnsembleOutcome(ctx, state, candidate, processedAt, runresult.SearchFailed, err.Error())
 		return true, err
 	}
 	if answered {
@@ -297,6 +297,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		case models.CrossSeedSearchResultStatusAdded:
 			s.searchMu.Lock()
 			state.run.CrossSeedsAdded++
+			source.status.CrossSeedsAdded++
 			s.searchMu.Unlock()
 			successCount++
 			indexerAdds[match.IndexerID]++
@@ -305,7 +306,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 			indexerFails[match.IndexerID]++
 		case models.CrossSeedSearchResultStatusSkipped:
 		}
-		s.appendSearchAttempt(ctx, state, attemptResult.CrossSeedSearchResult, attemptResult.recheck)
+		s.appendSearchAttempt(ctx, state, source, attemptResult.CrossSeedSearchResult, attemptResult.recheck)
 		if attemptErr != nil {
 			failedAttempt = true
 			indexerFails[match.IndexerID]++
@@ -326,10 +327,10 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		Msg("[CROSSSEED-ENSEMBLE] Season pack search completed")
 
 	if admitted == 0 {
-		s.recordEnsembleOutcome(ctx, state, torrent, processedAt, runresult.NoMatch, ensembleMissDetail(resp, skips))
+		s.recordEnsembleOutcome(ctx, state, candidate, processedAt, runresult.NoMatch, ensembleMissDetail(resp, skips))
 		return
 	}
-	s.finishSearchCandidate(ctx, state, successCount, failedAttempt)
+	s.finishSearchCandidate(ctx, state, source, successCount, failedAttempt)
 }
 
 func ensembleMissDetail(resp *jackett.SearchResponse, skips map[string]struct{}) string {
@@ -386,7 +387,7 @@ func (s *Service) ensemblePackAdmissible(title string, key ensembleGroupKey) boo
 		(key.season == 0 || candidate.release.Series == key.season)
 }
 
-func (s *Service) recordEnsembleOutcome(ctx context.Context, state *searchRunState, torrent *qbt.Torrent, processedAt time.Time, reason runresult.Reason, detail string) {
-	s.appendSearchResult(ctx, state, candidateResult(torrent, reason, detail, processedAt))
-	s.finishSearchCandidate(ctx, state, 0, reason.Class() == ClassFailed)
+func (s *Service) recordEnsembleOutcome(ctx context.Context, state *searchRunState, candidate searchCandidate, processedAt time.Time, reason runresult.Reason, detail string) {
+	s.appendSearchResult(ctx, state, candidate.source, candidateResult(candidate.torrent, reason, detail, processedAt))
+	s.finishSearchCandidate(ctx, state, candidate.source, 0, reason.Class() == ClassFailed)
 }

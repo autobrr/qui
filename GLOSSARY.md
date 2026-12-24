@@ -212,7 +212,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Quiet run**: An RSS run or a Library Scan run with no added, stranded, or failed Run result. _Avoid_: empty run, no-op run.
 - **Scheduled run**: An RSS run or a Library Scan run that its schedule starts, also from "Run schedule now". _Avoid_: automatic run.
 - **Manual run**: An RSS run that the user starts with Run now, or a Library Scan run that the user starts with Start, with the values on the card. _Avoid_: on-demand run.
-- **Search candidate**: The unit of work in a Library Scan run: an Existing torrent, or a season group formed by season pack automation. A run counts candidates, not torrents. _Avoid_: Torrent (when the count is meant), item.
+- **Search candidate**: The unit of work in a Library Scan run: an Existing torrent, or a season group formed by season pack automation, on one instance. The same content on another instance is a separate candidate. A run counts candidates, not torrents. _Avoid_: Torrent (when the count is meant), item.
 - **Due candidate**: A Search candidate that still needs a search. _Avoid_: Total torrents, pending, remaining.
 - **Cross-seed added**: One successful apply into the client. One Search candidate can produce several. _Avoid_: Match, torrent added.
 - **Searchee**: A top-level folder or file in a Dir Scan directory that Dir Scan tries to match to a release.
