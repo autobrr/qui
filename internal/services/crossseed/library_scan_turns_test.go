@@ -24,6 +24,7 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/testutil"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestLibraryScanSources_CancelEndsTheWorkOfEverySource(t *testing.T) {
@@ -139,6 +140,8 @@ func TestLibraryScanSources_NoCombinedRunWhileTheFeatureIsOff(t *testing.T) {
 	require.ErrorIs(t, err, ErrInvalidRequest)
 	_, err = rig.svc.startScheduledScan(t.Context(), rig.settings, rig.selection())
 	require.ErrorIs(t, err, ErrInvalidRequest)
+	_, err = rig.svc.startScheduledScan(t.Context(), rig.settings, []int{0})
+	require.ErrorIs(t, err, ErrInvalidRequest)
 	require.Empty(t, rig.runs(t))
 	require.Empty(t, rig.takeSearched())
 	require.Zero(t, reads.Load(), "qui does not ask qBittorrent either")
@@ -146,7 +149,8 @@ func TestLibraryScanSources_NoCombinedRunWhileTheFeatureIsOff(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, last.IsZero())
 
-	single, err := rig.svc.startScheduledScan(t.Context(), rig.settings, rig.selection()[:1])
+	var single *models.CrossSeedSearchRun
+	logbudget.AssertSilent(t, func() { single, err = rig.svc.startScheduledScan(t.Context(), rig.settings, rig.selection()[:1]) }, "failed to save the start")
 	require.NoError(t, err)
 	status, err := rig.svc.GetSearchRunStatus(t.Context())
 	require.NoError(t, err)

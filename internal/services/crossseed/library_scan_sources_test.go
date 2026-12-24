@@ -25,6 +25,7 @@ import (
 	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 	"github.com/autobrr/qui/internal/testutil"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -262,7 +263,8 @@ func TestLibraryScanSources_LimitOfOneRotatesAcrossRunsAndRestarts(t *testing.T)
 		library.add(library.name+"2", 2*time.Hour)
 	}
 
-	first := rig.scheduled(t)
+	var first *models.CrossSeedSearchRun
+	logbudget.AssertSilent(t, func() { first = rig.scheduled(t) }, "failed to save the turn")
 	require.Equal(t, []string{"Movies1"}, rig.takeSearched(), "the skipped candidate keeps the turn of its source and spends no search")
 	require.Equal(t, 2, first.Processed)
 	require.Equal(t, 5, first.WaitingTorrents)
