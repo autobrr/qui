@@ -31,6 +31,13 @@ type SearchSourceStatus struct {
 	TorrentsSkipped        int            `json:"torrentsSkipped"`
 	WaitingTorrents        int            `json:"waitingTorrents"`
 	ReasonCounts           map[string]int `json:"reasonCounts"`
+
+	State                   SearchSourceState `json:"state"`
+	CrossSeedInstanceID     int               `json:"crossSeedInstanceId,omitzero"`
+	CrossSeedInstanceName   string            `json:"crossSeedInstanceName,omitempty"`
+	UnavailableInstanceID   int               `json:"unavailableInstanceId,omitzero"`
+	UnavailableInstanceName string            `json:"unavailableInstanceName,omitempty"`
+	UnavailableCause        string            `json:"unavailableCause,omitempty"`
 }
 
 func (opts *SearchRunOptions) instances() []int {
@@ -98,7 +105,23 @@ func (state *searchRunState) passTurn() {
 func (s *Service) nextTurnCandidate(ctx context.Context, state *searchRunState) (searchCandidate, bool, error) {
 	ahead := context.WithValue(ctx, libraryRowsKey{}, &keptLibraryRows{byInstance: map[int]libraryRead{}})
 	for {
+		if err := s.checkSources(ctx, state); err != nil {
+			return searchCandidate{}, false, err
+		}
+		candidate, found, err := s.nextAvailableCandidate(ctx, ahead, state)
+		if err != nil || found || !state.clients.awaitRecovery(ctx) {
+			return candidate, found, err
+		}
+	}
+}
+
+func (s *Service) nextAvailableCandidate(ctx, ahead context.Context, state *searchRunState) (searchCandidate, bool, error) {
+	for {
 		for range state.sources {
+			if state.source.blocked {
+				state.passTurn()
+				continue
+			}
 			candidate, found, err := s.nextSearchCandidate(ctx, state, state.source)
 			for err == nil && found && s.asksOnlySearchedSites(ahead, state, candidate) {
 				state.source.movedToRepeats = append(state.source.movedToRepeats, candidate.torrent)
@@ -113,7 +136,9 @@ func (s *Service) nextTurnCandidate(ctx context.Context, state *searchRunState) 
 			return searchCandidate{}, false, nil
 		}
 		for _, source := range state.sources {
-			source.openRepeats()
+			if source.index >= source.firstSearches {
+				source.openRepeats()
+			}
 		}
 		state.openQueue(models.LibraryScanRepeats)
 	}
@@ -124,7 +149,10 @@ func (s *Service) endTurn(ctx context.Context, state *searchRunState) {
 		if state.unsaved == nil {
 			state.unsaved = map[models.LibraryScanQueue]int{}
 		}
-		state.unsaved[state.queue] = state.source.instanceID
+		if state.turns == nil {
+			state.turns = map[models.LibraryScanQueue]int{}
+		}
+		state.unsaved[state.queue], state.turns[state.queue] = state.source.instanceID, state.source.instanceID
 		if err := s.saveTurns(ctx, state); err != nil {
 			log.Warn().Err(err).Msg("Failed to save the turn of a Library Scan, trying again after the next search")
 		}

@@ -131,13 +131,13 @@ func (s *Service) startScheduledScan(ctx context.Context, settings *models.Cross
 	if err := s.selectSearchInstances(&opts); err != nil {
 		return nil, err
 	}
-	read := s.syncManager.GetTorrentRefs
-	if fresh, ok := s.syncManager.(freshTorrentReader); ok {
-		read = fresh.GetTorrentRefsFresh
-	}
-	for _, instanceID := range opts.InstanceIDs {
-		if _, err := read(ctx, instanceID, qbittorrent.TorrentRefFilter{}); err != nil {
-			return nil, fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
+	if !opts.combined() {
+		read := s.syncManager.GetTorrentRefs
+		if fresh, ok := s.syncManager.(freshTorrentReader); ok {
+			read = fresh.GetTorrentRefsFresh
+		}
+		if _, err := read(ctx, opts.InstanceID, qbittorrent.TorrentRefFilter{}); err != nil {
+			return nil, fmt.Errorf("read the torrents of instance %d: %w", opts.InstanceID, err)
 		}
 	}
 

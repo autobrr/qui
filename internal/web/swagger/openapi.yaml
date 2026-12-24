@@ -16145,6 +16145,7 @@ components:
       required:
         - instanceId
         - instanceName
+        - state
         - totalTorrents
         - processed
         - torrentsWithCrossSeeds
@@ -16157,6 +16158,22 @@ components:
         instanceId:
           type: integer
         instanceName:
+          type: string
+        state:
+          type: string
+          enum: [pending, searching, completed, nothing_due, no_matches, unavailable, interrupted, disabled, stopped]
+          description: What the run did with this instance. unavailable means that it was never searched, and interrupted means that qui lost it during the run. disabled means that the instance is turned off in qui.
+        crossSeedInstanceId:
+          type: integer
+          description: The Cross-seed instance that receives the adds. Absent when they stay on this instance.
+        crossSeedInstanceName:
+          type: string
+        unavailableInstanceId:
+          type: integer
+          description: The instance that last blocked this one. It can be this instance, its Cross-seed instance, or another Source instance of that Cross-seed instance. It stays set after a recovery.
+        unavailableInstanceName:
+          type: string
+        unavailableCause:
           type: string
         totalTorrents:
           type: integer

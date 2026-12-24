@@ -60,9 +60,9 @@ func TestLibraryScanSources_CancelEndsTheWorkOfEverySource(t *testing.T) {
 	require.Equal(t, 6, status.Run.TotalTorrents)
 	require.Equal(t, rig.libraries[1].instanceID, status.CurrentTorrent.InstanceID)
 	require.Equal(t, []SearchSourceStatus{
-		{InstanceID: rig.libraries[0].instanceID, InstanceName: "Movies", TotalTorrents: 2, Processed: 1, TorrentsSkipped: 1, ReasonCounts: map[string]int{runresult.NoMatch.Code(): 1}},
-		{InstanceID: rig.libraries[1].instanceID, InstanceName: "TV", TotalTorrents: 2, Processed: 1, ReasonCounts: map[string]int{}},
-		{InstanceID: rig.libraries[2].instanceID, InstanceName: "Music", TotalTorrents: 2, ReasonCounts: map[string]int{}},
+		{InstanceID: rig.libraries[0].instanceID, InstanceName: "Movies", State: SearchSourceSearching, TotalTorrents: 2, Processed: 1, TorrentsSkipped: 1, ReasonCounts: map[string]int{runresult.NoMatch.Code(): 1}},
+		{InstanceID: rig.libraries[1].instanceID, InstanceName: "TV", State: SearchSourceSearching, TotalTorrents: 2, Processed: 1, ReasonCounts: map[string]int{}},
+		{InstanceID: rig.libraries[2].instanceID, InstanceName: "Music", State: SearchSourceSearching, TotalTorrents: 2, ReasonCounts: map[string]int{}},
 	}, status.Sources)
 
 	_, err = rig.svc.StartSearchRun(ctx, rig.manualOptions())
@@ -311,7 +311,7 @@ func pacedSources(t *testing.T, site *cooldownSite, slots *gazellemusic.RequestS
 		}
 		sync.libraries[library.instanceID] = library.sync
 		instances[library.instanceID] = &models.Instance{ID: library.instanceID, IsActive: true}
-		source := &searchSource{instanceID: library.instanceID}
+		source := &searchSource{instanceID: library.instanceID, loaded: true}
 		for n := range library.sync.torrents {
 			source.queue = append(source.queue, &library.sync.torrents[n])
 		}
@@ -325,7 +325,7 @@ func pacedSources(t *testing.T, site *cooldownSite, slots *gazellemusic.RequestS
 	svc.gazelleSlots = slots
 	ops := mustGazelleSite(t, opsHost)
 	return svc, &searchRunState{
-		history: &collectedResults{}, run: &models.CrossSeedSearchRun{}, sources: sources, source: sources[0],
+		history: &collectedResults{}, run: &models.CrossSeedSearchRun{}, sources: sources, source: sources[0], clients: svc.newClientChecks(),
 		opts:           SearchRunOptions{SitePick: models.SitePick{GazelleSites: []string{opsHost}}, InstanceIDs: make([]int, sourceCount), Kind: models.CrossSeedSearchRunKindManual, IntervalSeconds: interval},
 		gazelleClients: &gazelleClientSet{byHost: map[string]*gazellemusic.Client{opsHost: svc.newGazelleClient(ops, "ops-key")}},
 	}
