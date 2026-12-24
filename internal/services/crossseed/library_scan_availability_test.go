@@ -16,78 +16,41 @@ import (
 	"github.com/autobrr/qui/internal/services/runhistory"
 )
 
-func TestLibraryScanAvailability_OneDeadClientLeavesTheOtherSourcesAlone(t *testing.T) {
-	for _, tt := range []struct {
-		down  string
-		cause string
-	}{
-		{down: "Movies", cause: "Movies was not searched: "},
-		{down: "Seeds", cause: "Movies was not searched because Seeds is unavailable: "},
-		{down: "Extra", cause: "Movies was not searched because Extra is unavailable: "},
-	} {
-		t.Run(tt.down, func(t *testing.T) {
-			r := newClientsRig(t, "Movies", "TV", "Seeds", "Extra")
-			r.route("Movies", "Seeds")
-			r.route("Extra", "Seeds")
-			r.hold("Movies", "Movie1", "Movie2")
-			r.hold("TV", "Show1", "Show2", "Show3", "Show4", "Show5", "Show6")
-			r.down(tt.down)
+func TestLibraryScanAvailability_ADeadLinkedSourceLeavesTheOtherSourcesAlone(t *testing.T) {
+	r := newClientsRig(t, "Movies", "TV", "Seeds", "Extra")
+	r.route("Movies", "Seeds")
+	r.route("Extra", "Seeds")
+	r.hold("Movies", "Movie1", "Movie2")
+	r.hold("TV", "Show1", "Show2", "Show3", "Show4", "Show5", "Show6")
+	r.down("Extra")
 
-			first := r.scan("Movies", "TV")
+	first := r.scan("Movies", "TV")
 
-			require.Equal(t, []string{"Show1", "Show2", "Show3", "Show4", "Show5", "Show6"}, first.searched)
-			require.Equal(t, models.CrossSeedSearchRunStatusSuccess, first.run.Status)
-			require.Equal(t, 6, first.run.CrossSeedsAdded)
-			require.Contains(t, first.message(), tt.cause)
-			require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceUnavailable, "TV": SearchSourceCompleted}, first.states())
-			require.Equal(t, r.clients[tt.down].id, first.sources["Movies"].UnavailableInstanceID)
-			require.Equal(t, tt.down, first.sources["Movies"].UnavailableInstanceName)
-			require.NotEmpty(t, first.sources["Movies"].UnavailableCause)
-			require.Equal(t, "Seeds", first.sources["Movies"].CrossSeedInstanceName)
-			require.Len(t, r.crossSeeds("TV"), 6)
-			require.Empty(t, r.crossSeeds("Seeds"))
-			require.Empty(t, r.crossSeeds("Movies"), "a routed add never lands on the source")
-			require.LessOrEqual(t, r.clients[tt.down].requests.Load(), int32(3), "six turns ask the dead client no more than one start does")
+	require.Equal(t, []string{"Show1", "Show2", "Show3", "Show4", "Show5", "Show6"}, first.searched)
+	require.Equal(t, models.CrossSeedSearchRunStatusSuccess, first.run.Status)
+	require.Equal(t, 6, first.run.CrossSeedsAdded)
+	require.Contains(t, first.message(), "Movies was not searched because Extra is unavailable: ")
+	require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceUnavailable, "TV": SearchSourceCompleted}, first.states())
+	require.Equal(t, r.clients["Extra"].id, first.sources["Movies"].UnavailableInstanceID)
+	require.Equal(t, "Extra", first.sources["Movies"].UnavailableInstanceName)
+	require.NotEmpty(t, first.sources["Movies"].UnavailableCause)
+	require.Equal(t, "Seeds", first.sources["Movies"].CrossSeedInstanceName)
+	require.Len(t, r.crossSeeds("TV"), 6)
+	require.Empty(t, r.crossSeeds("Seeds"))
+	require.Empty(t, r.crossSeeds("Movies"), "a routed add never lands on the source")
+	require.LessOrEqual(t, r.clients["Extra"].requests.Load(), int32(3), "six turns ask the dead client no more than one start does")
 
-			r.up(tt.down)
-			second := r.scan("Movies", "TV")
+	r.up("Extra")
+	second := r.scan("Movies", "TV")
 
-			require.Equal(t, []string{"Movie1", "Movie2"}, second.searched, "the outage started no cooldown")
-			require.Empty(t, second.message())
-			require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceCompleted, "TV": SearchSourceNothingDue}, second.states())
-			require.Equal(t, []string{"Movie1", "Movie2"}, r.crossSeeds("Seeds"))
-			require.Empty(t, r.crossSeeds("Movies"))
-		})
-	}
+	require.Equal(t, []string{"Movie1", "Movie2"}, second.searched, "the outage started no cooldown")
+	require.Empty(t, second.message())
+	require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceCompleted, "TV": SearchSourceNothingDue}, second.states())
+	require.Equal(t, []string{"Movie1", "Movie2"}, r.crossSeeds("Seeds"))
+	require.Empty(t, r.crossSeeds("Movies"))
 }
 
-func TestLibraryScanAvailability_ASourceRejoinsTheRunThatIsStillSearching(t *testing.T) {
-	for _, down := range []string{"Movies", "Seeds", "Extra"} {
-		t.Run(down, func(t *testing.T) {
-			r := newClientsRig(t, "Movies", "TV", "Seeds", "Extra")
-			r.svc.clientCheckGap = 1
-			r.route("Movies", "Seeds")
-			r.route("Extra", "Seeds")
-			r.hold("Movies", "Movie1", "Movie2")
-			r.hold("TV", "Show1", "Show2", "Show3", "Show4", "Show5", "Show6")
-			r.down(down)
-			r.site.during("Show2", func() { r.up(down) })
-
-			end := r.scan("Movies", "TV")
-
-			require.ElementsMatch(t, []string{"Movie1", "Movie2", "Show1", "Show2", "Show3", "Show4", "Show5", "Show6"}, end.searched)
-			require.Equal(t, []string{"Show1", "Show2"}, end.searched[:2])
-			require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceCompleted, "TV": SearchSourceCompleted}, end.states())
-			require.Equal(t, down, end.sources["Movies"].UnavailableInstanceName, "the outcome still tells about the outage")
-			require.Empty(t, end.message())
-			require.Equal(t, 8, end.run.CrossSeedsAdded)
-			require.Equal(t, 8, end.run.TotalTorrents)
-			require.Equal(t, []string{"Movie1", "Movie2"}, r.crossSeeds("Seeds"))
-		})
-	}
-}
-
-func TestLibraryScanAvailability_FirstSearchesOfARejoinedSourceGoBeforeRepeats(t *testing.T) {
+func TestLibraryScanAvailability_ASourceThatRejoinsTheRunSearchesBeforeRepeats(t *testing.T) {
 	r := newClientsRig(t, "Movies", "TV")
 	r.svc.clientCheckGap = 1
 	r.hold("Movies", "Movie1", "Movie2", "Movie3")
@@ -102,34 +65,33 @@ func TestLibraryScanAvailability_FirstSearchesOfARejoinedSourceGoBeforeRepeats(t
 	r.down("Movies")
 	r.site.during("Show2", func() { r.up("Movies") })
 
-	searched := r.scan("Movies", "TV").searched
+	end := r.scan("Movies", "TV")
 
-	require.Len(t, searched, 11)
-	rejoined := slices.Index(searched, "Movie1")
-	require.Less(t, rejoined, 8, "Movies rejoins while TV still has repeats: %v", searched)
-	require.Equal(t, []string{"Movie1", "Movie2", "Movie3"}, searched[rejoined:rejoined+3])
+	require.Len(t, end.searched, 11)
+	rejoined := slices.Index(end.searched, "Movie1")
+	require.Less(t, rejoined, 8, "Movies rejoins while TV still has repeats: %v", end.searched)
+	require.Equal(t, []string{"Movie1", "Movie2", "Movie3"}, end.searched[rejoined:rejoined+3])
+	require.Equal(t, 11, end.run.TotalTorrents)
+	require.Equal(t, 11, end.run.CrossSeedsAdded)
+	require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceCompleted, "TV": SearchSourceCompleted}, end.states())
+	require.Equal(t, "Movies", end.sources["Movies"].UnavailableInstanceName, "the outcome still tells about the outage")
+	require.Empty(t, end.message())
 }
 
 func TestLibraryScanAvailability_ADropDuringTheRunIsOneInterruption(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
 		down  string
-		gap   int
+		gap   time.Duration
 		cause string
 	}{
-		{name: "source, seen by the next check", down: "Movies", gap: 1, cause: "Movies was interrupted: "},
-		{name: "source, seen by the next read", down: "Movies", cause: "Movies was interrupted: "},
-		{name: "destination", down: "Seeds", gap: 1, cause: "Movies was interrupted because Seeds is unavailable: "},
-		{name: "linked source", down: "Extra", gap: 1, cause: "Movies was interrupted because Extra is unavailable: "},
+		{name: "seen by the next check", down: "Seeds", gap: 1, cause: "Movies was interrupted because Seeds is unavailable: "},
+		{name: "seen by the next read", down: "Movies", cause: "Movies was interrupted: "},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			r := newClientsRig(t, "Movies", "TV", "Seeds", "Extra")
-			r.svc.clientCheckGap = clientCheckGap
-			if tt.gap > 0 {
-				r.svc.clientCheckGap = 1
-			}
+			r := newClientsRig(t, "Movies", "TV", "Seeds")
+			r.svc.clientCheckGap = tt.gap
 			r.route("Movies", "Seeds")
-			r.route("Extra", "Seeds")
 			r.hold("Movies", "Movie1", "Movie2", "Movie3")
 			r.hold("TV", "Show1", "Show2", "Show3")
 			r.site.during("Show1", func() { r.down(tt.down) })
@@ -138,8 +100,7 @@ func TestLibraryScanAvailability_ADropDuringTheRunIsOneInterruption(t *testing.T
 
 			require.Equal(t, []string{"Movie1", "Show1", "Show2", "Show3"}, first.searched)
 			require.Equal(t, models.CrossSeedSearchRunStatusSuccess, first.run.Status)
-			require.Contains(t, first.message(), tt.cause)
-			require.Equal(t, 1, strings.Count(first.message(), "interrupted"))
+			require.Equal(t, 1, strings.Count(first.message(), tt.cause))
 			require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceInterrupted, "TV": SearchSourceCompleted}, first.states())
 			require.Equal(t, 1, first.sources["Movies"].Processed, "torrents that wait do not count as processed")
 			require.Zero(t, first.run.TorrentsFailed)
@@ -153,68 +114,67 @@ func TestLibraryScanAvailability_ADropDuringTheRunIsOneInterruption(t *testing.T
 	}
 }
 
-func TestLibraryScanAvailability_ADropBetweenSearchAndAddAddsNothing(t *testing.T) {
+func TestLibraryScanAvailability_TheAddReadsWhatTheLinkedClientsHoldNow(t *testing.T) {
 	for _, tt := range []struct {
-		down, reason, detail string
+		name           string
+		down           string
+		reason, detail string
+		state          SearchSourceState
 	}{
-		{down: "Movies", reason: "request_failed", detail: "failed to get client"},
-		{down: "Seeds", reason: "crossseed_instance_unavailable", detail: "Cross-seed instance unavailable: Seeds: "},
-		{down: "Extra", reason: "error", detail: "instance unavailable: Extra: "},
+		{name: "a linked source is gone", down: "Extra", reason: "error", detail: "instance unavailable: Extra: ", state: SearchSourceInterrupted},
+		{name: "a linked source got the torrent", reason: "exists", detail: "Torrent already exists in Source instance Extra", state: SearchSourceCompleted},
 	} {
-		t.Run(tt.down, func(t *testing.T) {
-			r := newClientsRig(t, "Movies", "TV", "Seeds", "Extra")
+		t.Run(tt.name, func(t *testing.T) {
+			r := newClientsRig(t, "Movies", "Idle", "Seeds", "Extra")
 			r.route("Movies", "Seeds")
 			r.route("Extra", "Seeds")
 			r.hold("Movies", "Movie1", "Movie2")
-			r.hold("TV", "Show1", "Show2")
+			r.settings.ScheduleMaxSearches = 1
 			r.site.during("Movie1", func() {
-				r.down(tt.down)
-				_, err := r.sync.GetTorrentRefsFresh(t.Context(), r.clients[tt.down].id, qbittorrent.TorrentRefFilter{})
-				if err == nil {
-					t.Error("the dead client answered")
+				r.clients["Extra"].Seed(r.site.offers["Movie1"].data, r.clients["Extra"].savePath)
+				if tt.down != "" {
+					r.down(tt.down)
 				}
 			})
 
-			first := r.scan("Movies", "TV")
+			first := r.scan("Movies", "Idle")
 
-			require.Equal(t, []string{"Movie1", "Show1", "Show2"}, first.searched)
-			require.Equal(t, 2, first.run.CrossSeedsAdded)
+			require.Equal(t, []string{"Movie1"}, first.searched)
+			require.Zero(t, first.run.CrossSeedsAdded)
 			require.Empty(t, r.crossSeeds("Seeds"))
-			require.Empty(t, r.crossSeeds("Movies"))
-			require.Equal(t, SearchSourceInterrupted, first.sources["Movies"].State)
+			require.Equal(t, tt.state, first.sources["Movies"].State)
 			page, err := r.svc.SearchRunResults(t.Context(), first.run.ID, runhistory.Query{Limit: runhistory.MaxPageLimit})
 			require.NoError(t, err)
-			require.Len(t, page.Results, 3)
-			require.Equal(t, "Movie1", page.Results[0].Title)
+			require.Len(t, page.Results, 1)
 			require.Equal(t, tt.reason, page.Results[0].Reason)
 			require.Contains(t, page.Results[0].Detail, tt.detail)
 
-			r.up(tt.down)
-			require.Equal(t, []string{"Movie2"}, r.scan("Movies", "TV").searched, "the site already answered for Movie1")
+			if tt.down != "" {
+				r.up(tt.down)
+			}
+			require.Equal(t, []string{"Movie2"}, r.scan("Movies", "Idle").searched, "the site already answered for Movie1")
 			require.Equal(t, []string{"Movie2"}, r.crossSeeds("Seeds"))
 		})
 	}
 }
 
-func TestLibraryScanAvailability_ADropBeforeTheLibraryLoads(t *testing.T) {
+func TestLibraryScanAvailability_ADropBeforeTheFirstSearch(t *testing.T) {
 	r := newClientsRig(t, "Movies", "TV")
 	r.hold("Movies", "Movie1")
 	r.hold("TV", "Show1", "Show2")
 	r.sync.reading = func(instanceID int) error {
-		if instanceID != r.clients["Movies"].id {
-			return nil
+		if instanceID == r.clients["TV"].id {
+			r.drop("Movies")
 		}
-		r.down("Movies")
-		_, err := r.sync.GetTorrentRefsFresh(t.Context(), instanceID, qbittorrent.TorrentRefFilter{})
-		return err
+		return nil
 	}
 
 	first := r.scan("Movies", "TV")
 
 	require.Equal(t, []string{"Show1", "Show2"}, first.searched)
-	require.Equal(t, models.CrossSeedSearchRunStatusSuccess, first.run.Status)
-	require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceUnavailable, "TV": SearchSourceCompleted}, first.states())
+	require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceUnavailable, "TV": SearchSourceCompleted}, first.states(), "a loaded library is not a search")
 	require.Contains(t, first.message(), "Movies was not searched: ")
+	require.Zero(t, first.sources["Movies"].Processed)
 
 	r.sync.reading = nil
 	r.up("Movies")

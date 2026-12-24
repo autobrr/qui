@@ -41,6 +41,7 @@ type CrossSeedRequest struct {
 	sourceFilter               sourceFilter
 	SearchDecision             searchDecisionProvenance `json:"-"`
 	waitsOutSeasonPackCooldown bool
+	linkedReads                *linkedReads
 }
 
 type CrossSeedResponse struct {
@@ -120,6 +121,7 @@ type FindCandidatesRequest struct {
 
 type FindCandidatesResponse struct {
 	searched                 []*models.Instance
+	readErr                  error
 	SourceTorrent            *TorrentInfo         `json:"source_torrent"`
 	Candidates               []CrossSeedCandidate `json:"candidates"`
 	seasonPackUsableEpisodes int

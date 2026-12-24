@@ -99,8 +99,9 @@ func (s *candidateLookup) find(ctx context.Context, req *FindCandidatesRequest, 
 
 	for _, instance := range instances {
 		instanceID := instance.ID
-		result, ok := s.scanInstanceCandidates(ctx, instance, scan, snapshots)
-		if !ok {
+		result, err := s.scanInstanceCandidates(ctx, instance, scan, snapshots)
+		if err != nil {
+			response.readErr = err
 			continue
 		}
 
@@ -248,7 +249,7 @@ func (s *candidateLookup) scanInstanceCandidates(
 	instance *models.Instance,
 	scan candidateInstanceScan,
 	snapshots *automationSnapshots,
-) (candidateInstanceScanResult, bool) {
+) (candidateInstanceScanResult, error) {
 	var result candidateInstanceScanResult
 	var sourceTitleBuf [16]string
 	instanceID := instance.ID
@@ -263,28 +264,28 @@ func (s *candidateLookup) scanInstanceCandidates(
 		for _, entryIdx := range indices {
 			s.considerCandidateTorrent(ctx, instanceID, idx.torrents[entryIdx], scan, &result, sourceTitleBuf[:0])
 		}
-		return result, true
+		return result, nil
 	}
 
-	torrents, ok := s.loadInstanceTorrents(ctx, instance, snapshots)
-	if !ok {
-		return result, false
+	torrents, err := s.loadInstanceTorrents(ctx, instance, snapshots)
+	if err != nil {
+		return result, err
 	}
 
 	for _, torrent := range torrents {
 		s.considerCandidateTorrent(ctx, instanceID, torrent, scan, &result, sourceTitleBuf[:0])
 	}
-	return result, true
+	return result, nil
 }
 
-func (s *candidateLookup) loadInstanceTorrents(ctx context.Context, instance *models.Instance, snapshots *automationSnapshots) ([]*qbt.Torrent, bool) {
+func (s *candidateLookup) loadInstanceTorrents(ctx context.Context, instance *models.Instance, snapshots *automationSnapshots) ([]*qbt.Torrent, error) {
 	instanceID := instance.ID
 	var torrents []*qbt.Torrent
 	if snapshots != nil {
 		torrents = snapshots.torrents[instanceID]
 	}
 	if torrents != nil {
-		return torrents, true
+		return torrents, nil
 	}
 
 	var err error
@@ -295,11 +296,11 @@ func (s *candidateLookup) loadInstanceTorrents(ctx context.Context, instance *mo
 			Str("instanceName", instance.Name).
 			Err(err).
 			Msg("Failed to get torrents from instance, skipping")
-		return nil, false
+		return nil, err
 	}
 
 	if !s.gate.recoverErrored {
-		return torrents, true
+		return torrents, nil
 	}
 
 	if recoverErr := recoverErroredTorrents(ctx, s.syncManager, instanceID, torrents); recoverErr != nil {
@@ -313,9 +314,9 @@ func (s *candidateLookup) loadInstanceTorrents(ctx context.Context, instance *mo
 			Str("instanceName", instance.Name).
 			Err(err).
 			Msg("Failed to re-get torrents from instance after recovery, skipping")
-		return nil, false
+		return nil, err
 	}
-	return torrents, true
+	return torrents, nil
 }
 
 func (s *candidateLookup) considerCandidateTorrent(

@@ -124,6 +124,7 @@ type seasonPackPrep struct {
 	manual         bool
 	heldOnly       bool
 	skipAutoResume bool
+	linkedReads    *linkedReads
 	rejected       map[string]string
 	settings       *models.CrossSeedAutomationSettings
 	packName       string
@@ -324,6 +325,7 @@ func (s *Service) applySeasonPack(ctx context.Context, req seasonPackRequest) (*
 		return &seasonPackApplyResult{outcome: refusal, message: message}, nil
 	}
 
+	prep.linkedReads = req.linkedReads
 	return s.applyPreparedSeasonPack(ctx, prep, req.indexer)
 }
 
@@ -352,7 +354,7 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 		}
 		receiverID := route.receiverOf(inst.ID)
 		routes[inst.ID] = route
-		check, refusal := s.adder.Check(ctx, receiverID, AddFacts{}, hashes...)
+		check, refusal := s.adder.Check(ctx, receiverID, AddFacts{LinkedReads: prep.linkedReads}, hashes...)
 		if refusal == nil && pack.addedTo[receiverID] {
 			refusal = &AddResult{Status: runresult.Exists, Message: existsInThisInstance}
 		}

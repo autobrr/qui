@@ -91,6 +91,7 @@ type AddFacts struct {
 	recovery             recoveryLayout
 	RecoverMissingFiles  bool
 	ManualAssembly       bool
+	LinkedReads          *linkedReads
 	SeasonPackLinked     float64
 	SeasonPackRun        *models.SeasonPackRun
 
@@ -233,6 +234,9 @@ const blocklistCheckFailed = "Failed to check cross-seed blocklist"
 func (a *Adder) Check(ctx context.Context, instanceID int, facts AddFacts, hashes ...infohash.Hash) (PreAddCheck, *AddResult) {
 	check := PreAddCheck{instanceID: instanceID, hashes: infohash.NewSet(hashes...).Hashes()}
 
+	if err := facts.LinkedReads.refresh(ctx, a.routes, instanceID); err != nil {
+		return PreAddCheck{}, &AddResult{Status: runresult.Error, Message: err.Error(), Err: err}
+	}
 	existing, exists, err := a.sync.HasTorrentByAnyHash(ctx, instanceID, check.hashes)
 	if err != nil {
 		return PreAddCheck{}, &AddResult{Status: runresult.Error, Message: fmt.Sprintf("Failed to check existing torrents: %v", err), Err: err}

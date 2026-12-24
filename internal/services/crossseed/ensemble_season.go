@@ -215,6 +215,9 @@ func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *sea
 		s.recordEnsembleOutcome(ctx, state, candidate, processedAt, runresult.NoSite, "season pack searches require a Torznab indexer")
 		return false, nil
 	}
+	if s.deferCandidate(ctx, state, candidate, false) {
+		return false, nil
+	}
 
 	source := s.matcher().readName(torrent.Name)
 	gatherIn := s.matcher().buildTorznabRequest(torznabRequestInput{
@@ -235,6 +238,7 @@ func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *sea
 
 	usable := func(res jackett.SearchResult) bool { return s.ensemblePackAdmissible(res.Title, key) }
 	resp, _, answered, err := s.newSearchGatherer(usable).Gather(ctx, searchCtx, gatherIn)
+	candidate.source.searched = true
 	if err != nil {
 		if ctx.Err() != nil {
 			return false, ctx.Err()
@@ -262,6 +266,7 @@ func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *sea
 
 func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchRunState, candidate searchCandidate, key ensembleGroupKey, query string, resp *jackett.SearchResponse, processedAt time.Time) {
 	source, torrent := candidate.source, candidate.torrent
+	defaults := state.applyDefaults()
 	admitted := 0
 	successCount := 0
 	failedAttempt := false
@@ -286,7 +291,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		}
 
 		match := torrentSearchResultFromJackett(res, "season pack from seeded episodes", 0, searchDecisionProvenance{Class: searchCandidateClassStrict})
-		attemptResult, attemptErr := s.executeCrossSeedSearchAttempt(ctx, source.instanceID, state.opts.triggerDefaults, torrent, match, processedAt)
+		attemptResult, attemptErr := s.executeCrossSeedSearchAttempt(ctx, source.instanceID, defaults, torrent, match, processedAt)
 		if attemptResult.seasonPackHold != "" {
 			skips[attemptResult.seasonPackHold] = struct{}{}
 			delete(attemptedNames, normName)

@@ -91,11 +91,11 @@ type offer struct {
 }
 
 type scanSite struct {
-	mu       sync.Mutex
-	offers   map[string]offer
-	labels   []string
-	searched []string
-	onSearch map[string]func()
+	mu        sync.Mutex
+	offers    map[string]offer
+	labels    []string
+	searched  []string
+	onRequest map[string]func()
 }
 
 func (s *scanSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -105,8 +105,8 @@ func (s *scanSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		label := strings.TrimSuffix(path.Base(query.Get("filelist")), ".flac")
 		s.mu.Lock()
 		s.searched = append(s.searched, label)
-		then := s.onSearch[label]
-		delete(s.onSearch, label)
+		then := s.onRequest[label]
+		delete(s.onRequest, label)
 		found, ok := s.offers[label]
 		id := slices.Index(s.labels, label) + 1
 		s.mu.Unlock()
@@ -121,8 +121,13 @@ func (s *scanSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "download":
 		id, _ := strconv.Atoi(query.Get("id"))
 		s.mu.Lock()
-		data := s.offers[s.labels[id-1]].data
+		label := s.labels[id-1]
+		data := s.offers[label].data
+		then := s.onRequest["download "+label]
 		s.mu.Unlock()
+		if then != nil {
+			then()
+		}
 		_, _ = w.Write(data)
 	case "torrent":
 		_, _ = w.Write([]byte(`{"status":"failure","error":"bad hash parameter"}`))
@@ -134,10 +139,10 @@ func (s *scanSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *scanSite) during(label string, then func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.onSearch == nil {
-		s.onSearch = map[string]func(){}
+	if s.onRequest == nil {
+		s.onRequest = map[string]func(){}
 	}
-	s.onSearch[label] = then
+	s.onRequest[label] = then
 }
 
 type clientsRig struct {
@@ -274,6 +279,13 @@ func (r *clientsRig) hold(name string, labels ...string) {
 }
 
 func (r *clientsRig) down(name string) { r.clients[name].offline.Store(true) }
+
+func (r *clientsRig) drop(name string) {
+	r.down(name)
+	if _, err := r.sync.GetTorrentRefsFresh(r.t.Context(), r.clients[name].id, qbittorrent.TorrentRefFilter{}); err == nil {
+		r.t.Error("the dead client answered")
+	}
+}
 
 func (r *clientsRig) up(name string) {
 	r.clients[name].offline.Store(false)

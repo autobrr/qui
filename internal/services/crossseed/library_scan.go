@@ -110,6 +110,7 @@ type searchSource struct {
 	status               SearchSourceStatus
 
 	loaded, matched  bool
+	searched         bool
 	blocked, suspect bool
 }
 
@@ -129,6 +130,7 @@ type searchRunState struct {
 	unsaved map[models.LibraryScanQueue]int
 
 	currentCandidate *SearchCandidateStatus
+	unfinished       *searchSource
 	recentResults    []models.CrossSeedSearchResult
 	added            []models.CrossSeedSearchResult
 	history          searchRunHistory
@@ -969,7 +971,10 @@ func (s *Service) loadSource(ctx context.Context, state *searchRunState, source 
 	source.loaded = true
 	s.searchMu.Lock()
 	source.status.TotalTorrents = totalEligible
-	state.run.TotalTorrents += totalEligible
+	state.run.TotalTorrents = 0
+	for _, loaded := range state.sources {
+		state.run.TotalTorrents += loaded.status.TotalTorrents
+	}
 	s.searchMu.Unlock()
 	s.persistSearchRun(ctx, state)
 	return nil
@@ -1311,6 +1316,7 @@ func (state *searchRunState) scopeFacts(candidate searchCandidate) searchScopeFa
 
 func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunState, candidate searchCandidate) (bool, error) {
 	source, torrent := candidate.source, candidate.torrent
+	state.unfinished = source
 	s.searchMu.Lock()
 	state.run.Processed++
 	source.status.Processed++
@@ -1383,6 +1389,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 	if err != nil && !canceled && !delayAfterCandidate && s.deferCandidate(ctx, state, candidate, true) {
 		return false, nil
 	}
+	source.searched = source.searched || err == nil || delayAfterCandidate
 	if !canceled {
 		s.recordGazelleLookups(state, lookups)
 	}
@@ -1425,7 +1432,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 			Msg("[CROSSSEED-SEARCH-AUTO] Search returned partial results before timeout")
 	}
 
-	entries, err := s.applySourceSearchResults(ctx, source.instanceID, torrent, searchResp, state.opts.triggerDefaults, processedAt)
+	entries, err := s.applySourceSearchResults(ctx, source.instanceID, torrent, searchResp, state.applyDefaults(), processedAt)
 	counts := countSourceApplyEntries(entries)
 	s.searchMu.Lock()
 	state.run.CrossSeedsAdded += counts.added
@@ -1551,6 +1558,9 @@ func (s *Service) finishSearchCandidate(ctx context.Context, state *searchRunSta
 		source.status.TorrentsSkipped++
 	}
 	s.searchMu.Unlock()
+	if !failed || ctx.Err() == nil {
+		state.unfinished = nil
+	}
 	s.persistSearchRun(ctx, state)
 }
 

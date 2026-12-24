@@ -91,6 +91,10 @@ func (s *Service) CheckReachable(ctx context.Context, instance *models.Instance,
 	return nil
 }
 
+func (s *Service) Instance(ctx context.Context, id int) (*models.Instance, error) {
+	return s.instances.Get(ctx, id)
+}
+
 func (s *Service) EnabledSources(ctx context.Context, crossSeedInstanceID int) ([]*models.Instance, error) {
 	ids, err := s.ListSources(ctx, crossSeedInstanceID)
 	if err != nil {

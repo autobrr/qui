@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
@@ -18,12 +17,6 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
-)
-
-const (
-	clientCheckTimeout = 30 * time.Second
-	clientCheckGap     = 2 * time.Minute
-	sourcePassGap      = time.Second
 )
 
 type SearchSourceState string
@@ -74,132 +67,12 @@ func (e *NoSearchSourceError) Error() string {
 
 func (e *NoSearchSourceError) Unwrap() error { return ErrInvalidRequest }
 
-type neededClient struct {
-	instance *models.Instance
-	lists    bool
-}
-
-type clientKey struct {
-	instanceID int
-	lists      bool
-}
-
-func (c neededClient) key() clientKey { return clientKey{c.instance.ID, c.lists} }
-
-type clientOutage struct {
-	err     error
-	retryAt time.Time
-	probe   chan error
-}
-
-type clientChecks struct {
-	check func(ctx context.Context, client neededClient, freshness qbittorrent.TorrentFreshness) error
-	gap   time.Duration
-	down  map[clientKey]*clientOutage
-
-	passedAt time.Time
-}
-
-func (c *clientChecks) passDue() bool {
-	if time.Since(c.passedAt) < min(c.gap, sourcePassGap) {
-		return false
-	}
-	c.passedAt = time.Now()
-	return true
-}
-
-func (s *Service) newClientChecks() *clientChecks {
-	return &clientChecks{
-		check: func(ctx context.Context, client neededClient, freshness qbittorrent.TorrentFreshness) error {
-			return s.placement.crossSeedRoutes.CheckReachable(ctx, client.instance, client.lists, freshness)
-		},
-		gap:  cmp.Or(s.clientCheckGap, clientCheckGap),
-		down: map[clientKey]*clientOutage{},
-	}
-}
-
-func (c *clientChecks) start(ctx context.Context, client neededClient, freshness qbittorrent.TorrentFreshness) chan error {
-	answer := make(chan error, 1)
-	go func() {
-		checkCtx, cancel := context.WithTimeout(ctx, clientCheckTimeout)
-		defer cancel()
-		answer <- c.check(checkCtx, client, freshness)
-	}()
-	return answer
-}
-
-func (c *clientChecks) record(key clientKey, err error) {
-	if err == nil {
-		delete(c.down, key)
-		return
-	}
-	if last, down := c.down[key]; down && errors.Is(err, qbittorrent.ErrInstanceInBackoff) {
-		err = last.err
-	}
-	c.down[key] = &clientOutage{err: err, retryAt: time.Now().Add(c.gap)}
-}
-
-func (c *clientChecks) askAll(ctx context.Context, clients []neededClient) {
-	answers := map[clientKey]chan error{}
-	for _, client := range clients {
-		if _, asked := answers[client.key()]; !asked {
-			answers[client.key()] = c.start(ctx, client, qbittorrent.TorrentsFresh())
-		}
-	}
-	for key, answer := range answers {
-		c.record(key, <-answer)
-	}
-}
-
-func (c *clientChecks) ask(ctx context.Context, client neededClient, freshness qbittorrent.TorrentFreshness) error {
-	key := client.key()
-	outage, down := c.down[key]
-	if !down {
-		err := <-c.start(ctx, client, freshness)
-		c.record(key, err)
-		return err
-	}
-	if outage.probe == nil && time.Until(outage.retryAt) <= 0 {
-		outage.probe = c.start(ctx, client, qbittorrent.TorrentsFresh())
-	}
-	select {
-	case err := <-outage.probe:
-		c.record(key, err)
-	default:
-	}
-	if outage, down = c.down[key]; down {
-		return outage.err
-	}
-	return nil
-}
-
-func (c *clientChecks) awaitRecovery(ctx context.Context) bool {
-	if c == nil {
-		return false
-	}
-	recovered := false
-	for key, outage := range c.down {
-		if outage.probe == nil {
-			continue
-		}
-		select {
-		case err := <-outage.probe:
-			c.record(key, err)
-			if err == nil {
-				recovered, c.passedAt = true, time.Time{}
-			}
-		case <-ctx.Done():
-			return false
-		}
-	}
-	return recovered
-}
-
 type sourceNeeds struct {
 	source    *models.Instance
 	crossSeed *models.Instance
 	route     *models.CrossSeedRoute
 	clients   []neededClient
+	err       error
 }
 
 func (s *placement) needsOf(ctx context.Context, sourceID int) (sourceNeeds, error) {
@@ -248,14 +121,29 @@ func blockedBy(instance *models.Instance, err error) *sourceBlocker {
 	return &sourceBlocker{instanceID: instance.ID, instanceName: instance.Name, cause: cause}
 }
 
-func (s *Service) blockerOf(ctx context.Context, clients *clientChecks, source *searchSource) *sourceBlocker {
-	freshness := qbittorrent.TorrentsByAge(clients.gap)
-	if source.suspect {
-		freshness, source.suspect = qbittorrent.TorrentsFresh(), false
+func (s *Service) askNeeds(ctx, patience context.Context, clients *clientChecks, freshness qbittorrent.TorrentFreshness, sources ...*searchSource) []sourceNeeds {
+	needs := make([]sourceNeeds, len(sources))
+	var needed, routes []neededClient
+	for i, source := range sources {
+		needs[i], needs[i].err = s.placement.needsOf(ctx, source.instanceID)
+		needed = append(needed, needs[i].clients...)
 	}
-	needs, err := s.placement.needsOf(ctx, source.instanceID)
-	if err != nil {
-		return blockedBy(&models.Instance{ID: source.instanceID, Name: source.status.InstanceName}, err)
+	clients.ask(ctx, patience, needed, freshness)
+	for i := range needs {
+		if _, err := clients.outageOf(needs[i].clients); err != nil || needs[i].route == nil {
+			continue
+		}
+		route := neededClient{instance: needs[i].crossSeed, route: needs[i].route}
+		needs[i].clients = append(needs[i].clients, route)
+		routes = append(routes, route)
+	}
+	clients.ask(ctx, patience, routes, freshness)
+	return needs
+}
+
+func (s *Service) blockerOf(clients *clientChecks, source *searchSource, needs *sourceNeeds) *sourceBlocker {
+	if needs.err != nil {
+		return blockedBy(&models.Instance{ID: source.instanceID, Name: source.status.InstanceName}, needs.err)
 	}
 	s.searchMu.Lock()
 	source.status.CrossSeedInstanceID, source.status.CrossSeedInstanceName = 0, ""
@@ -266,24 +154,16 @@ func (s *Service) blockerOf(ctx context.Context, clients *clientChecks, source *
 	if !needs.source.IsActive {
 		return &sourceBlocker{instanceID: needs.source.ID, instanceName: needs.source.Name, disabled: true}
 	}
-	for _, client := range needs.clients {
-		if err := clients.ask(ctx, client, freshness); err != nil {
-			return blockedBy(client.instance, err)
-		}
-	}
-	if needs.route == nil {
-		return nil
-	}
-	checkCtx, cancel := context.WithTimeout(ctx, clientCheckTimeout)
-	defer cancel()
-	err = s.placement.crossSeedRoutes.Check(checkCtx, needs.route)
+	client, err := clients.outageOf(needs.clients)
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, crossseedroute.ErrUnavailable):
-		return blockedBy(needs.crossSeed, errors.Unwrap(err))
-	default:
+	case client.route != nil && errors.Is(err, crossseedroute.ErrUnavailable):
+		return blockedBy(client.instance, errors.Unwrap(err))
+	case client.route != nil && !qbittorrent.IsDeadlineExpired(err):
 		return blockedBy(needs.source, err)
+	default:
+		return blockedBy(client.instance, err)
 	}
 }
 
@@ -307,17 +187,10 @@ func (s *Service) checkSourcesBeforeStart(ctx context.Context, opts *SearchRunOp
 		return nil, nil, ErrSearchRunActive
 	}
 	sources, clients := opts.newSources(), s.newClientChecks()
-	var needed []neededClient
-	for _, source := range sources {
-		if needs, err := s.placement.needsOf(ctx, source.instanceID); err == nil {
-			needed = append(needed, needs.clients...)
-		}
-	}
-	clients.askAll(ctx, needed)
-
+	needs := s.askNeeds(ctx, ctx, clients, qbittorrent.TorrentsFresh(), sources...)
 	refused := &NoSearchSourceError{}
-	for _, source := range sources {
-		s.noteBlocker(source, s.blockerOf(ctx, clients, source))
+	for i, source := range sources {
+		s.noteBlocker(source, s.blockerOf(clients, source, &needs[i]))
 		if source.blocked {
 			refused.Sources = append(refused.Sources, source.status)
 		}
@@ -335,31 +208,48 @@ func (s *Service) checkSources(ctx context.Context, state *searchRunState) error
 	if !state.opts.combined() {
 		return nil
 	}
-	due := state.clients.passDue()
+	fresh := state.clients.reread || slices.ContainsFunc(state.sources, func(source *searchSource) bool { return source.suspect })
+	if !state.clients.passDue() && !fresh {
+		return nil
+	}
+	state.clients.reread = false
+	open := make([]*searchSource, 0, len(state.sources))
 	for _, source := range state.sources {
-		if !due && !source.suspect {
+		if !source.loaded || source.suspect || source.hasWork() {
+			source.suspect = false
+			open = append(open, source)
 			continue
 		}
-		if source.loaded && !source.suspect && !source.hasWork() {
-			s.searchMu.Lock()
-			if source.status.State == SearchSourceSearching {
-				source.status.State = SearchSourceCompleted
-			}
-			s.searchMu.Unlock()
-			continue
+		s.searchMu.Lock()
+		if source.status.State == SearchSourceSearching {
+			source.status.State = SearchSourceCompleted
 		}
-		if err := s.checkSource(ctx, state, source); err != nil {
+		s.searchMu.Unlock()
+	}
+	return s.checkEach(ctx, state, fresh, open...)
+}
+
+func (s *Service) checkEach(ctx context.Context, state *searchRunState, fresh bool, sources ...*searchSource) error {
+	freshness := qbittorrent.TorrentsByAge(min(state.clients.gap, clientAnswerAge))
+	if fresh {
+		freshness = qbittorrent.TorrentsFresh()
+	}
+	patience, cancel := context.WithTimeout(ctx, clientCheckWait)
+	defer cancel()
+	needs := s.askNeeds(ctx, patience, state.clients, freshness, sources...)
+	for i, source := range sources {
+		if err := s.checkSource(ctx, state, source, &needs[i]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *Service) checkSource(ctx context.Context, state *searchRunState, source *searchSource) error {
-	blocker := s.blockerOf(ctx, state.clients, source)
+func (s *Service) checkSource(ctx context.Context, state *searchRunState, source *searchSource, needs *sourceNeeds) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	blocker := s.blockerOf(state.clients, source, needs)
 	recovered := blocker == nil && source.blocked
 	if blocker == nil && !source.loaded {
 		err := s.loadSource(ctx, state, source)
@@ -393,7 +283,7 @@ func (s *Service) noteBlocker(source *searchSource, blocker *sourceBlocker) {
 		status.State = SearchSourcePending
 	case blocker.disabled:
 		status.State = SearchSourceDisabled
-	case source.loaded:
+	case source.searched:
 		status.State = SearchSourceInterrupted
 	default:
 		status.State = SearchSourceUnavailable
@@ -439,12 +329,12 @@ func (s *Service) deferCandidate(ctx context.Context, state *searchRunState, can
 		return false
 	}
 	source := candidate.source
-	source.suspect = source.suspect || suspect
 	source.index--
-	if err := s.checkSource(ctx, state, source); err != nil || !source.blocked {
+	if err := s.checkEach(ctx, state, suspect, source); err != nil || !source.blocked {
 		source.index++
 		return false
 	}
+	state.clients.reread = true
 	s.searchMu.Lock()
 	state.run.Processed--
 	source.status.Processed--
@@ -460,8 +350,7 @@ func (state *searchRunState) closeSources(canceled bool) {
 		status := &source.status
 		if !source.blocked && !status.State.finished() {
 			status.State = SearchSourceCompleted
-			searching := state.currentCandidate != nil && state.currentCandidate.InstanceID == source.instanceID
-			if (canceled || state.lastError != nil) && (searching || !source.loaded || source.hasWork()) {
+			if (canceled || state.lastError != nil) && (state.unfinished == source || !source.loaded || source.hasWork()) {
 				status.State = SearchSourceStopped
 			}
 		}

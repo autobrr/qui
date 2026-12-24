@@ -11,6 +11,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -141,13 +142,7 @@ func (s *injection) inject(ctx context.Context, req *CrossSeedRequest) (*CrossSe
 
 	if len(candidatesResp.Candidates) == 0 {
 		for _, instance := range candidatesResp.searched {
-			response.Results = append(response.Results, InstanceCrossSeedResult{
-				InstanceID:   instance.ID,
-				InstanceName: instance.Name,
-				Success:      false,
-				Status:       runresult.NoMatch,
-				Message:      "No matching torrents found with required files",
-			})
+			response.Results = append(response.Results, req.resultWithoutCandidate(instance, candidatesResp.readErr))
 		}
 	}
 
@@ -157,6 +152,19 @@ func (s *injection) inject(ctx context.Context, req *CrossSeedRequest) (*CrossSe
 	}
 
 	return response, nil
+}
+
+func (req *CrossSeedRequest) resultWithoutCandidate(instance *models.Instance, readErr error) InstanceCrossSeedResult {
+	result := InstanceCrossSeedResult{
+		InstanceID:   instance.ID,
+		InstanceName: instance.Name,
+		Status:       runresult.NoMatch,
+		Message:      "No matching torrents found with required files",
+	}
+	if req.linkedReads != nil && readErr != nil {
+		result.Status, result.Message = runresult.Error, fmt.Sprintf("Failed to read %s: %v", instance.Name, readErr)
+	}
+	return result
 }
 
 func requestRequiresSearchVerification(req *CrossSeedRequest) bool {
@@ -199,6 +207,8 @@ func (s *injection) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedReq
 		instanceIDs: instanceIDs,
 		indexer:     req.IndexerName,
 		autonomous:  true,
+
+		linkedReads: req.linkedReads,
 	})
 	if err != nil {
 		log.Warn().Err(err).Str("torrentName", torrentName).Msg("Season pack diversion failed")
@@ -212,23 +222,30 @@ func (s *injection) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedReq
 				Str("reason", resp.outcome.Code()).
 				Msg("Season pack diversion did not apply")
 			response.seasonPackHeldForGood = seasonPackHeldForGood(resp)
+			if req.linkedReads != nil && resp.clientFailed() {
+				instanceID := cmp.Or(resp.instanceID, req.TargetInstanceIDs[0])
+				s.putSeasonPackResult(ctx, response, InstanceCrossSeedResult{InstanceID: instanceID, Status: resp.outcome.Reason(), Message: resp.message})
+			}
 		}
 		return
 	}
 
 	response.Success = true
-	added := s.seasonPackAddedResult(ctx, torrentName, resp)
+	s.putSeasonPackResult(ctx, response, s.seasonPackAddedResult(ctx, torrentName, resp))
+}
+
+func (s *injection) putSeasonPackResult(ctx context.Context, response *CrossSeedResponse, result InstanceCrossSeedResult) {
 	for i := range response.Results {
-		if response.Results[i].InstanceID == resp.instanceID {
-			added.InstanceName = response.Results[i].InstanceName
-			response.Results[i] = added
+		if response.Results[i].InstanceID == result.InstanceID {
+			result.InstanceName = response.Results[i].InstanceName
+			response.Results[i] = result
 			return
 		}
 	}
-	if inst, instErr := s.instanceStore.Get(ctx, resp.instanceID); instErr == nil && inst != nil {
-		added.InstanceName = inst.Name
+	if inst, instErr := s.instanceStore.Get(ctx, result.InstanceID); instErr == nil && inst != nil {
+		result.InstanceName = inst.Name
 	}
-	response.Results = append(response.Results, added)
+	response.Results = append(response.Results, result)
 }
 
 func (s *sourceReader) seasonPackAddedResult(ctx context.Context, torrentName string, result *seasonPackApplyResult) InstanceCrossSeedResult {

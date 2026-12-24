@@ -6,6 +6,7 @@ package crossseed
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -144,9 +145,9 @@ func TestLibraryScanAvailability_ARunFailsWhenEverySourceDrops(t *testing.T) {
 func TestLibraryScanAvailability_ACancelStopsWhatIsLeft(t *testing.T) {
 	r := newClientsRig(t, "Movies", "TV", "Dead")
 	r.hold("Movies", "Movie1")
-	r.hold("TV", "Show1", "Show2", "Show3")
+	r.hold("TV", "Show1", "Show2")
 	r.down("Dead")
-	r.site.during("Show2", func() { r.svc.CancelSearchRun() })
+	r.site.during("download Show2", func() { r.svc.CancelSearchRun() })
 
 	end := r.scan("Movies", "TV", "Dead")
 
@@ -187,56 +188,82 @@ func TestLibraryScanAvailability_AsksNothingWhileTheFeatureIsOff(t *testing.T) {
 }
 
 func TestClientChecks(t *testing.T) {
-	healthy := neededClient{instance: &models.Instance{ID: 1}}
-	hung := neededClient{instance: &models.Instance{ID: 2}}
-	newChecks := func(asked map[int]int, recoversAfter int) *clientChecks {
-		return &clientChecks{gap: clientCheckGap, down: map[clientKey]*clientOutage{}, check: func(ctx context.Context, client neededClient, _ qbittorrent.TorrentFreshness) error {
-			asked[client.instance.ID]++
-			if client.instance.ID == healthy.instance.ID || asked[client.instance.ID] > recoversAfter {
+	healthy, hung := neededClient{instance: &models.Instance{ID: 1}}, neededClient{instance: &models.Instance{ID: 2}}
+	alsoHung := neededClient{instance: &models.Instance{ID: 3}}
+	newChecks := func(asked *[4]atomic.Int32, recoversAfter int32) *clientChecks {
+		return &clientChecks{gap: clientCheckGap, down: map[clientKey]*clientOutage{}, check: func(_ context.Context, client neededClient, _ qbittorrent.TorrentFreshness) error {
+			if asked[client.instance.ID].Add(1) > recoversAfter || client.instance.ID == healthy.instance.ID {
 				return nil
 			}
-			<-ctx.Done()
-			return ctx.Err()
+			<-time.After(clientCheckTimeout + 10*time.Second)
+			return nil
 		}}
 	}
-	t.Run("asks every client at the same time and each one once", func(t *testing.T) {
+	askWithin := func(t *testing.T, checks *clientChecks, patience time.Duration, clients ...neededClient) time.Duration {
+		started := time.Now()
+		waiting, cancel := context.WithTimeout(t.Context(), patience)
+		defer cancel()
+		checks.ask(t.Context(), waiting, clients, qbittorrent.TorrentsFresh())
+		return time.Since(started)
+	}
+	t.Run("a check ends at its limit when the client pool does not", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			asked := map[int]int{}
-			checks, started := newChecks(asked, 9), time.Now()
-			checks.askAll(t.Context(), []neededClient{hung, hung})
-			require.Equal(t, clientCheckTimeout, time.Since(started))
-			require.Equal(t, map[int]int{2: 1}, asked)
-			require.ErrorIs(t, checks.ask(t.Context(), hung, qbittorrent.TorrentsFresh()), context.DeadlineExceeded)
-			require.NoError(t, checks.ask(t.Context(), healthy, qbittorrent.TorrentsFresh()))
+			defer time.Sleep(2 * clientCheckTimeout)
+			asked := &[4]atomic.Int32{}
+			checks := newChecks(asked, 9)
+			require.Equal(t, clientCheckTimeout, askWithin(t, checks, time.Hour, hung, hung, healthy))
+			require.Equal(t, int32(1), asked[hung.instance.ID].Load(), "two sources need it, one check asks it")
+			time.Sleep(20 * time.Second)
+			checks.ask(t.Context(), t.Context(), []neededClient{hung}, qbittorrent.TorrentsFresh())
+			_, err := checks.outageOf([]neededClient{healthy, hung})
+			require.ErrorIs(t, err, context.DeadlineExceeded, "the late answer does not end the outage")
 		})
 	})
-	t.Run("a dead client never holds up a turn and gets one probe for each gap", func(t *testing.T) {
+	t.Run("clients that stop answering together hold up one turn for one short wait", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			asked := map[int]int{}
-			checks := newChecks(asked, 3)
-			checks.askAll(t.Context(), []neededClient{hung})
-			started, waited := time.Now(), time.Duration(0)
-			for checks.ask(t.Context(), hung, qbittorrent.TorrentsFresh()) != nil {
-				require.Equal(t, started.Add(waited), time.Now(), "a check of a dead client returns at once")
+			defer time.Sleep(2 * clientCheckTimeout)
+			checks := newChecks(&[4]atomic.Int32{}, 1)
+			require.Equal(t, clientCheckWait, askWithin(t, checks, clientCheckWait, hung, alsoHung, healthy))
+			_, err := checks.outageOf([]neededClient{healthy})
+			require.NoError(t, err)
+			require.Zero(t, askWithin(t, checks, clientCheckWait, hung, alsoHung, healthy))
+		})
+	})
+	t.Run("a dead client gets one probe for each gap", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			defer time.Sleep(2 * clientCheckTimeout)
+			asked := &[4]atomic.Int32{}
+			checks, started := newChecks(asked, 3), time.Now()
+			for down := true; down; _, down = checks.down[hung.key()] {
+				require.LessOrEqual(t, askWithin(t, checks, clientCheckWait, hung), clientCheckWait)
 				time.Sleep(time.Second)
-				waited += time.Second
 				synctest.Wait()
 			}
-			require.Equal(t, 4, asked[hung.instance.ID])
-			require.Less(t, waited, 4*(clientCheckGap+clientCheckTimeout))
-			require.GreaterOrEqual(t, waited, 3*clientCheckGap)
+			require.Equal(t, int32(4), asked[hung.instance.ID].Load())
+			require.Less(t, time.Since(started), 4*(clientCheckGap+clientCheckTimeout))
+			require.GreaterOrEqual(t, time.Since(started), 3*clientCheckGap)
 		})
 	})
-	t.Run("the end of a run waits only for a probe under way", func(t *testing.T) {
+	t.Run("the end of a run waits only for a check under way, and a cancel ends that wait", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			checks := newChecks(map[int]int{}, 1)
-			checks.askAll(t.Context(), []neededClient{hung})
+			defer time.Sleep(2 * clientCheckTimeout)
+			checks := newChecks(&[4]atomic.Int32{}, 1)
+			askWithin(t, checks, time.Hour, hung)
 			started := time.Now()
 			require.False(t, checks.awaitRecovery(t.Context()))
 			require.Equal(t, started, time.Now())
 			time.Sleep(clientCheckGap)
-			require.Error(t, checks.ask(t.Context(), hung, qbittorrent.TorrentsFresh()))
+			askWithin(t, checks, clientCheckWait, hung)
 			require.True(t, checks.awaitRecovery(t.Context()))
+
+			checks = newChecks(&[4]atomic.Int32{}, 9)
+			ctx, cancel := context.WithCancel(t.Context())
+			time.AfterFunc(time.Second, cancel)
+			started = time.Now()
+			checks.ask(ctx, ctx, []neededClient{hung}, qbittorrent.TorrentsFresh())
+			require.Equal(t, time.Second, time.Since(started))
+			require.False(t, checks.awaitRecovery(ctx))
+			require.Equal(t, time.Second, time.Since(started))
 		})
 	})
 }
