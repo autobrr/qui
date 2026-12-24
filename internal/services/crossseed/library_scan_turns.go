@@ -97,8 +97,11 @@ func (s *Service) nextTurnCandidate(ctx context.Context, state *searchRunState) 
 		for range state.sources {
 			candidate, found, err := s.nextSearchCandidate(ctx, state, state.source)
 			for err == nil && found && s.asksOnlySearchedSites(ctx, state, candidate) {
-				state.source.moveToRepeats()
+				state.source.movedToRepeats = append(state.source.movedToRepeats, candidate.torrent)
 				candidate, found, err = s.nextSearchCandidate(ctx, state, state.source)
+			}
+			if state.opts.combined() && ctx.Err() != nil {
+				return searchCandidate{}, false, nil
 			}
 			if err != nil || found {
 				return candidate, found, err
@@ -107,6 +110,9 @@ func (s *Service) nextTurnCandidate(ctx context.Context, state *searchRunState) 
 		}
 		if state.queue != models.LibraryScanFirstSearches {
 			return searchCandidate{}, false, nil
+		}
+		for _, source := range state.sources {
+			source.openRepeats()
 		}
 		state.openQueue(models.LibraryScanRepeats)
 	}
@@ -140,41 +146,53 @@ func (s *Service) saveTurns(ctx context.Context, state *searchRunState) error {
 	return failed
 }
 
+func (work candidateStaleWork) unsearched() bool {
+	return work.newToRedOps || work.newToIndexer
+}
+
 func (s *Service) asksOnlySearchedSites(ctx context.Context, state *searchRunState, candidate searchCandidate) bool {
 	source, torrent := candidate.source, candidate.torrent
 	work := source.staleWork[torrent.Hash]
-	if state.queue != models.LibraryScanFirstSearches || !state.opts.combined() || !work.unsearched || !work.searched {
+	if state.queue != models.LibraryScanFirstSearches || !state.opts.combined() || !work.searched || !work.unsearched() {
 		return false
 	}
-	scope := s.candidateScope(ctx, state, candidate)
-	asksGazelle := slices.ContainsFunc(scope.gazelleHosts(), state.gazelleClients.canAsk)
-	if scope.err != nil || (len(scope.torznabIndexerIDs) == 0 && !asksGazelle) {
-		return false
-	}
-	copies := source.duplicateHashes[torrent.Hash]
-	if asksGazelle {
-		if _, found, err := s.newestSearchHistory(ctx, source, torrent.Hash, copies); err != nil || !found {
+	if work.newToRedOps {
+		scope := s.candidateScope(ctx, state, candidate, true)
+		if scope.err != nil || slices.ContainsFunc(scope.gazelleHosts(), state.gazelleClients.canAsk) {
 			return false
 		}
 	}
-	history, err := s.newestIndexerSearchHistory(ctx, source, torrent.Hash, copies)
-	return err == nil && !slices.ContainsFunc(scope.torznabIndexerIDs, func(id int) bool {
-		_, found := history[id]
-		return !found
-	})
+	return !work.newToIndexer || !s.anIndexerIsNew(ctx, state, candidate)
 }
 
-func (source *searchSource) moveToRepeats() {
-	source.index--
-	source.firstSearches--
-	torrent := source.queue[source.index]
-	copy(source.queue[source.index:], source.queue[source.index+1:source.firstSearches+1])
-	repeats := source.queue[source.firstSearches+1:]
-	at, _ := slices.BinarySearchFunc(repeats, source.newestFirst[torrent.Hash], func(t *qbt.Torrent, rank int) int {
-		return cmp.Compare(source.newestFirst[t.Hash], rank)
+func (s *Service) anIndexerIsNew(ctx context.Context, state *searchRunState, candidate searchCandidate) bool {
+	source, hash := candidate.source, candidate.torrent.Hash
+	history, err := s.newestIndexerSearchHistory(ctx, source, hash, source.duplicateHashes[hash])
+	if err != nil {
+		return true
+	}
+	unsearched := slices.DeleteFunc(slices.Clone(state.resolvedTorznabIndexerIDs), func(id int) bool {
+		_, found := history[id]
+		return found
 	})
-	copy(source.queue[source.firstSearches:], repeats[:at])
-	source.queue[source.firstSearches+at] = torrent
+	analysis, err := s.AnalyzeTorrentForSearchAsync(ctx, source.instanceID, parseHash(hash), false)
+	if err != nil {
+		return true
+	}
+	unsearched = intersectInts(unsearched, analysis.TorrentInfo.AvailableIndexers)
+	allowed, _, _, _, err := s.filterIndexersByExistingContent(ctx, source.instanceID, hash, unsearched, nil)
+	return err != nil || len(allowed) > 0
+}
+
+func (source *searchSource) openRepeats() {
+	if len(source.movedToRepeats) == 0 {
+		return
+	}
+	source.queue = slices.Concat(source.movedToRepeats, source.queue[source.firstSearches:])
+	slices.SortFunc(source.queue, func(a, b *qbt.Torrent) int {
+		return cmp.Compare(source.newestFirst[a.Hash], source.newestFirst[b.Hash])
+	})
+	source.index, source.firstSearches, source.movedToRepeats = 0, 0, nil
 }
 
 func (s *Service) countSourceReason(source *searchSource, reason string) {

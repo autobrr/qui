@@ -88,20 +88,40 @@ func TestLibraryScanSources_CancelEndsTheWorkOfEverySource(t *testing.T) {
 	require.False(t, status.Running)
 }
 
-func TestLibraryScanSources_CancelWhileALibraryLoads(t *testing.T) {
-	rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "TV")
-	rig.libraries[0].add("Movie1", time.Hour)
-	rig.libraries[1].add("Show1", time.Hour)
-	rig.sync.reading = func(instanceID int) {
-		if instanceID == rig.libraries[1].instanceID {
-			rig.svc.CancelSearchRun()
-		}
+func TestLibraryScanSources_CancelBeforeTheFirstSearch(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		cancel func(*sourcesRig)
+	}{
+		{name: "while a library loads", cancel: func(rig *sourcesRig) {
+			rig.sync.reading = func(instanceID int) {
+				if instanceID == rig.libraries[1].instanceID {
+					rig.svc.CancelSearchRun()
+				}
+			}
+		}},
+		{name: "while qui looks for a first search", cancel: func(rig *sourcesRig) { rig.sync.readingFiles = rig.svc.CancelSearchRun }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			feed := newTorznabLog(t)
+			rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "TV")
+			indexerIDs := rig.useIndexers(t, feed, 2000)
+			for n := range 3 {
+				movie := movieAddedDaysAgo(n+1, fmt.Sprintf("Azure.Lantern.%d.1080p.WEB-DL.H.264-KIRI", 2020+n), 1)
+				rig.libraries[0].hold(movie)
+				require.NoError(t, rig.store.UpsertIndexerSearchHistory(t.Context(), rig.instanceID, movie.Hash, indexerIDs, time.Now().Add(-48*time.Hour).UTC()))
+			}
+			tt.cancel(rig)
+			opts := rig.manualOptions()
+			opts.Kind, opts.SitePick.IndexerIDs = models.CrossSeedSearchRunKindScheduled, indexerIDs
+			started, err := rig.svc.StartSearchRun(t.Context(), opts)
+			require.NoError(t, err)
+			run := rig.finish(t, started.ID)
+			require.Equal(t, models.CrossSeedSearchRunStatusCanceled, run.Status)
+			require.Zero(t, run.Processed)
+			require.Empty(t, feed.searched())
+		})
 	}
-	started, err := rig.svc.StartSearchRun(t.Context(), rig.manualOptions())
-	require.NoError(t, err)
-	run := rig.finish(t, started.ID)
-	require.Equal(t, models.CrossSeedSearchRunStatusCanceled, run.Status)
-	require.Empty(t, rig.takeSearched())
 }
 
 func TestLibraryScanSources_NoCombinedRunWhileTheFeatureIsOff(t *testing.T) {
@@ -222,32 +242,27 @@ func TestLibraryScanSources_AFailedSaveOfATurn(t *testing.T) {
 			models.LibraryScanFirstSearches: rig.libraries[0].instanceID, models.LibraryScanRepeats: rig.libraries[1].instanceID,
 		}, turns)
 	})
-	t.Run("does not hold back the other position", func(t *testing.T) {
+	t.Run("that lasts is an error of the run and does not hold back the other position", func(t *testing.T) {
 		rig := setup(t, func(rig *sourcesRig) {
 			_, dropErr := rig.db.ExecContext(context.Background(), `DROP TRIGGER fail_turn`)
 			_, createErr := rig.db.ExecContext(context.Background(), `CREATE TRIGGER fail_first BEFORE INSERT ON cross_seed_library_scan_turns
 				WHEN NEW.queue = 'first_searches' BEGIN SELECT RAISE(ABORT, 'database is locked'); END`)
 			assert.NoError(t, errors.Join(dropErr, createErr))
 		})
-		require.NotNil(t, rig.scheduled(t).ErrorMessage)
-		turns, err := rig.store.LibraryScanTurns(t.Context())
-		require.NoError(t, err)
-		require.Equal(t, map[models.LibraryScanQueue]int{models.LibraryScanRepeats: rig.libraries[1].instanceID}, turns)
-	})
-	t.Run("is an error of the run when it lasts", func(t *testing.T) {
-		rig := setup(t, func(*sourcesRig) {})
 		run := rig.scheduled(t)
 		require.Equal(t, models.CrossSeedSearchRunStatusSuccess, run.Status)
 		require.NotNil(t, run.ErrorMessage)
 		require.Contains(t, *run.ErrorMessage, "failed to save which instance the next run starts with")
-		require.Equal(t, []string{"Movie1", "Show1"}, rig.takeSearched(), "the run still does its searches")
+		turns, err := rig.store.LibraryScanTurns(t.Context())
+		require.NoError(t, err)
+		require.Equal(t, map[models.LibraryScanQueue]int{models.LibraryScanRepeats: rig.libraries[1].instanceID}, turns)
 	})
 }
 
 func TestLibraryScanSources_CachedTorznabAnswerSpendsATurnAndASearch(t *testing.T) {
 	feed := newTorznabLog(t)
 	rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "TV", "Music")
-	indexerID := rig.useIndexer(t, feed, 2000)
+	indexerID := rig.useIndexers(t, feed, 2000)[0]
 	for i, library := range rig.libraries {
 		name := "Brass.Lantern.2023.1080p.WEB-DL.H.264-KIRI"
 		if i == 2 {

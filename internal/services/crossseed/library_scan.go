@@ -61,10 +61,11 @@ type SearchRunOptions struct {
 }
 
 type candidateStaleWork struct {
-	indexerIDs []int
-	gazelle    bool
-	unsearched bool
-	searched   bool
+	indexerIDs   []int
+	gazelle      bool
+	searched     bool
+	newToRedOps  bool
+	newToIndexer bool
 }
 
 type SearchRunStatus struct {
@@ -104,6 +105,7 @@ type searchSource struct {
 	historySnapshot      *searchHistorySnapshot
 	firstSearches        int
 	newestFirst          map[string]int
+	movedToRepeats       []*qbt.Torrent
 	status               SearchSourceStatus
 }
 
@@ -611,7 +613,7 @@ func (s *Service) stopAtSearchLimit(ctx context.Context, state *searchRunState) 
 
 func (s *Service) countWaitingTorrents(ctx context.Context, state *searchRunState, source *searchSource) int {
 	waiting := 0
-	for _, torrent := range source.queue[source.index:] {
+	for _, torrent := range slices.Concat(source.queue[source.index:], source.movedToRepeats) {
 		if skip, err := s.shouldSkipCandidate(ctx, state, searchCandidate{source, torrent}); err == nil && !skip {
 			waiting++
 		}
@@ -1060,7 +1062,7 @@ func (s *Service) buildSearchSource(ctx context.Context, state *searchRunState, 
 			}
 		}
 		unsearched := func(t *qbt.Torrent) bool {
-			return source.staleWork[t.Hash].unsearched
+			return source.staleWork[t.Hash].unsearched()
 		}
 		slices.SortStableFunc(queue, func(a, b *qbt.Torrent) int {
 			switch ua, ub := unsearched(a), unsearched(b); {
@@ -1183,7 +1185,7 @@ func (s *Service) shouldSkipCandidate(ctx context.Context, state *searchRunState
 		cooldown := time.Duration(state.opts.CooldownMinutes) * time.Minute
 		skip := found && cooldown > 0 && time.Since(last) < cooldown
 		if !skip && cacheKey != "" && source.staleWork != nil {
-			source.staleWork[cacheKey] = candidateStaleWork{unsearched: !found}
+			source.staleWork[cacheKey] = candidateStaleWork{newToIndexer: !found}
 		}
 		if cacheKey != "" && source.skipCache != nil {
 			source.skipCache[cacheKey] = skip
@@ -1215,7 +1217,6 @@ func (s *Service) staleSearchWork(ctx context.Context, state *searchRunState, ca
 	var work candidateStaleWork
 	due := func(last time.Time, found bool) bool {
 		if !found {
-			work.unsearched = true
 			return true
 		}
 		if tooOld || (cooldown > 0 && time.Since(last) < cooldown) {
@@ -1237,6 +1238,7 @@ func (s *Service) staleSearchWork(ctx context.Context, state *searchRunState, ca
 			if due(last, found) {
 				work.indexerIDs = append(work.indexerIDs, id)
 			}
+			work.newToIndexer = work.newToIndexer || !found
 		}
 	}
 
@@ -1246,11 +1248,12 @@ func (s *Service) staleSearchWork(ctx context.Context, state *searchRunState, ca
 			return candidateStaleWork{}, err
 		}
 		work.gazelle = due(last, found)
+		work.newToRedOps = !found
 	}
 	return work, nil
 }
 
-func (s *Service) candidateScope(ctx context.Context, state *searchRunState, candidate searchCandidate) searchScope {
+func (s *Service) candidateScope(ctx context.Context, state *searchRunState, candidate searchCandidate, gazelleOnly bool) searchScope {
 	source, torrent := candidate.source, candidate.torrent
 	staleWork, hasStaleWork := source.staleWork[torrent.Hash]
 	var cooldownIndexerIDs []int
@@ -1258,7 +1261,7 @@ func (s *Service) candidateScope(ctx context.Context, state *searchRunState, can
 		cooldownIndexerIDs = subtractInts(state.resolvedTorznabIndexerIDs, staleWork.indexerIDs)
 	}
 	return s.collectSearchScope(ctx, source.instanceID, torrent, state.sitePick(), searchScopeFacts{
-		gazelleOnly:          state.gazelleOnly(),
+		gazelleOnly:          gazelleOnly,
 		cooldownIndexerIDs:   cooldownIndexerIDs,
 		skipGazelle:          hasStaleWork && !staleWork.gazelle,
 		gazelleOff:           state.gazelleClients.disabled(),
@@ -1280,7 +1283,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 	}
 
 	staleWork, hasStaleWork := source.staleWork[torrent.Hash]
-	scope := s.candidateScope(ctx, state, candidate)
+	scope := s.candidateScope(ctx, state, candidate, state.gazelleOnly())
 	if s.skipRefusedSource(ctx, state, candidate, scope.err, processedAt) {
 		return false, nil
 	}

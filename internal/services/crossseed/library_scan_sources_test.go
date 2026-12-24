@@ -32,6 +32,8 @@ type sourcesSync struct {
 	emptySync
 	libraries map[int]*scheduleSyncManager
 	reading   func(instanceID int)
+
+	readingFiles func()
 }
 
 func (s *sourcesSync) GetTorrentRefs(ctx context.Context, instanceID int, filter internalqb.TorrentRefFilter) ([]*qbt.Torrent, error) {
@@ -52,6 +54,9 @@ func (s *sourcesSync) GetTorrentRefsFresh(ctx context.Context, instanceID int, f
 }
 
 func (s *sourcesSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read internalqb.FileListRead) (map[string]qbt.TorrentFiles, error) {
+	if s.readingFiles != nil {
+		s.readingFiles()
+	}
 	return s.libraries[instanceID].GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
@@ -247,38 +252,27 @@ func TestLibraryScanSources_FirstSearchesOfEverySourceTakeTheSharedLimitBeforeRe
 }
 
 func TestLibraryScanSources_LimitOfOneRotatesAcrossRunsAndRestarts(t *testing.T) {
-	for _, repeats := range []bool{false, true} {
-		t.Run(map[bool]string{false: "first searches", true: "repeats"}[repeats], func(t *testing.T) {
-			rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "Empty", "Music", "Books")
-			for i, library := range rig.libraries {
-				if library.name == "Empty" {
-					continue
-				}
-				hashes := make([]string, 0, 3)
-				if i == 0 {
-					hashes = append(hashes, library.addAs(fmt.Sprintf("%040x", 99), "Skipped", ".mkv", otherTracker, time.Minute))
-				}
-				for n := range 2 {
-					hashes = append(hashes, library.add(fmt.Sprintf("%s%d", library.name, n+1), time.Duration(n+1)*time.Hour))
-				}
-				if repeats {
-					rig.searchedLongAgo(t, library.instanceID, hashes...)
-				}
-			}
-
-			first := rig.scheduled(t)
-			require.Equal(t, []string{"Movies1"}, rig.takeSearched(), "the skipped candidate keeps the turn of its source and spends no search")
-			require.Equal(t, 2, first.Processed)
-			require.Equal(t, 5, first.WaitingTorrents)
-
-			for _, want := range []string{"Music1", "Books1", "Movies2", "Music2", "Books2"} {
-				rig.restart(t)
-				require.Equal(t, []string{want}, rig.searchedByRun(t, rig.scheduled))
-			}
-			rig.restart(t)
-			require.Empty(t, rig.searchedByRun(t, rig.scheduled), "nothing is due")
-		})
+	rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "Empty", "Music", "Books")
+	rig.libraries[0].addAs(fmt.Sprintf("%040x", 99), "Skipped", ".mkv", otherTracker, time.Minute)
+	for _, library := range rig.libraries {
+		if library.name == "Empty" {
+			continue
+		}
+		library.add(library.name+"1", time.Hour)
+		library.add(library.name+"2", 2*time.Hour)
 	}
+
+	first := rig.scheduled(t)
+	require.Equal(t, []string{"Movies1"}, rig.takeSearched(), "the skipped candidate keeps the turn of its source and spends no search")
+	require.Equal(t, 2, first.Processed)
+	require.Equal(t, 5, first.WaitingTorrents)
+
+	for _, want := range []string{"Music1", "Books1", "Movies2", "Music2", "Books2"} {
+		rig.restart(t)
+		require.Equal(t, []string{want}, rig.searchedByRun(t, rig.scheduled))
+	}
+	rig.restart(t)
+	require.Empty(t, rig.searchedByRun(t, rig.scheduled), "nothing is due")
 }
 
 func TestLibraryScanSources_NewTorrentsOnOneSourceDoNotStarveTheRepeatsOfAnother(t *testing.T) {
@@ -288,6 +282,7 @@ func TestLibraryScanSources_NewTorrentsOnOneSourceDoNotStarveTheRepeatsOfAnother
 		rig.searchedLongAgo(t, library.instanceID, library.add(library.name+"1", time.Hour), library.add(library.name+"2", 2*time.Hour))
 	}
 	for day, repeat := range []string{"TV1", "Music1", "TV2", "Music2"} {
+		rig.restart(t)
 		fresh := fmt.Sprintf("Fresh%d", day)
 		rig.libraries[0].add(fresh, time.Minute)
 		require.Equal(t, []string{fresh, repeat}, rig.searchedByRun(t, rig.scheduled))

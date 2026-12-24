@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
@@ -15,11 +16,25 @@ import (
 )
 
 func TestCrossSeedStore_LibraryScanTurns(t *testing.T) {
-	checkLibraryScanTurns(t, testdb.NewMigratedSQLite(t, "library-scan-turns"))
+	db := testdb.NewMigratedSQLite(t, "library-scan-turns")
+	_, err := db.ExecContext(t.Context(), `
+		CREATE TRIGGER unreadable_search_run AFTER INSERT ON cross_seed_search_runs WHEN NEW.message = 'unreadable'
+		BEGIN UPDATE cross_seed_search_runs SET filters_json = '{' WHERE id = NEW.id; END`)
+	require.NoError(t, err)
+	checkLibraryScanTurns(t, db)
 }
 
 func TestCrossSeedStore_LibraryScanTurnsPostgresIntegration(t *testing.T) {
-	checkLibraryScanTurns(t, testdb.NewMigratedPostgres(t, "library-scan-turns"))
+	db := testdb.NewMigratedPostgres(t, "library-scan-turns")
+	_, err := db.ExecContext(t.Context(), `
+		CREATE FUNCTION break_search_run() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN UPDATE cross_seed_search_runs SET filters_json = '{' WHERE id = NEW.id; RETURN NULL; END $$`)
+	require.NoError(t, err)
+	_, err = db.ExecContext(t.Context(), `
+		CREATE TRIGGER unreadable_search_run AFTER INSERT ON cross_seed_search_runs
+		FOR EACH ROW WHEN (NEW.message = 'unreadable') EXECUTE FUNCTION break_search_run()`)
+	require.NoError(t, err)
+	checkLibraryScanTurns(t, db)
 }
 
 func checkLibraryScanTurns(t *testing.T, db *database.DB) {
@@ -56,12 +71,16 @@ func checkLibraryScanTurns(t *testing.T, db *database.DB) {
 	require.True(t, started.Equal(last), "got %s", last)
 
 	_, err = store.CreateScheduledSearchRun(ctx, &models.CrossSeedSearchRun{
-		InstanceID: instance.ID + 1, Kind: models.CrossSeedSearchRunKindScheduled, Status: models.CrossSeedSearchRunStatusRunning, StartedAt: started.Add(time.Hour),
+		InstanceID: instance.ID, Kind: models.CrossSeedSearchRunKindScheduled, Status: models.CrossSeedSearchRunStatusRunning,
+		StartedAt: started.Add(time.Hour), Message: new("unreadable"),
 	})
-	require.Error(t, err)
+	require.ErrorContains(t, err, "decode filters")
 	last, _, err = store.LastScheduledSearchRun(ctx)
 	require.NoError(t, err)
-	require.True(t, started.Equal(last), "a run that was not created leaves the clock alone")
+	assert.True(t, started.Equal(last), "a run that qui cannot read back leaves the clock alone, got %s", last)
+	var runs int
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM cross_seed_search_runs`).Scan(&runs))
+	assert.Equal(t, 1, runs, "a run that qui cannot read back is not kept")
 
 	require.NoError(t, instances.Delete(ctx, instance.ID))
 	turns, err = store.LibraryScanTurns(ctx)

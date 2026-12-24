@@ -49,7 +49,7 @@ func (s *CrossSeedStore) SaveLibraryScanTurn(ctx context.Context, queue LibraryS
 	return nil
 }
 
-type searchRunWriter interface {
+type searchRunDB interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
@@ -68,8 +68,12 @@ func (s *CrossSeedStore) CreateScheduledSearchRun(ctx context.Context, run *Cros
 	if err := saveLastScheduledSearchRun(ctx, tx, run.StartedAt); err != nil {
 		return nil, err
 	}
+	created, err := getSearchRun(ctx, tx, id)
+	if err != nil {
+		return nil, fmt.Errorf("read scheduled search run: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit scheduled search run: %w", err)
 	}
-	return s.GetSearchRun(ctx, id)
+	return created, nil
 }

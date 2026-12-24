@@ -1237,7 +1237,7 @@ func (s *CrossSeedStore) SetLastScheduledSearchRun(ctx context.Context, startedA
 	return saveLastScheduledSearchRun(ctx, s.db, startedAt)
 }
 
-func saveLastScheduledSearchRun(ctx context.Context, db searchRunWriter, startedAt time.Time) error {
+func saveLastScheduledSearchRun(ctx context.Context, db searchRunDB, startedAt time.Time) error {
 	const query = `
 		INSERT INTO cross_seed_search_settings (id, last_scheduled_run_at) VALUES (1, ?)
 		ON CONFLICT(id) DO UPDATE SET last_scheduled_run_at = excluded.last_scheduled_run_at
@@ -1451,7 +1451,7 @@ func (s *CrossSeedStore) CreateSearchRun(ctx context.Context, run *CrossSeedSear
 	return s.GetSearchRun(ctx, id)
 }
 
-func insertSearchRun(ctx context.Context, db searchRunWriter, run *CrossSeedSearchRun) (int64, error) {
+func insertSearchRun(ctx context.Context, db searchRunDB, run *CrossSeedSearchRun) (int64, error) {
 	if run == nil {
 		return 0, errors.New("run cannot be nil")
 	}
@@ -1628,6 +1628,10 @@ func (s *CrossSeedStore) UpdateSearchRunProgress(ctx context.Context, run *Cross
 }
 
 func (s *CrossSeedStore) GetSearchRun(ctx context.Context, id int64) (*CrossSeedSearchRun, error) {
+	return getSearchRun(ctx, s.db, id)
+}
+
+func getSearchRun(ctx context.Context, db searchRunDB, id int64) (*CrossSeedSearchRun, error) {
 	const query = `
 		SELECT id, instance_id, kind, status, started_at, completed_at,
 		       total_torrents, processed, torrents_with_cross_seeds, cross_seeds_added,
@@ -1638,7 +1642,7 @@ func (s *CrossSeedStore) GetSearchRun(ctx context.Context, id int64) (*CrossSeed
 		WHERE id = ?
 	`
 
-	row := s.db.QueryRowContext(ctx, query, id)
+	row := db.QueryRowContext(ctx, query, id)
 	return scanCrossSeedSearchRun(row)
 }
 
