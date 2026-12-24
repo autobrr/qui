@@ -31,9 +31,16 @@ import (
 type sourcesSync struct {
 	emptySync
 	libraries map[int]*scheduleSyncManager
+	reading   func(instanceID int)
 }
 
 func (s *sourcesSync) GetTorrentRefs(ctx context.Context, instanceID int, filter internalqb.TorrentRefFilter) ([]*qbt.Torrent, error) {
+	if s.reading != nil {
+		s.reading(instanceID)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return s.libraries[instanceID].GetTorrentRefs(ctx, instanceID, filter)
 }
 
@@ -179,18 +186,12 @@ func (r *sourcesRig) manualOptions() SearchRunOptions {
 	return SearchRunOptions{InstanceIDs: r.selection(), SitePick: r.settings.SitePick}
 }
 
-func (r *sourcesRig) manual(t *testing.T) *models.CrossSeedSearchRun {
-	t.Helper()
-	run, err := r.svc.StartSearchRun(t.Context(), r.manualOptions())
-	require.NoError(t, err)
-	return r.finish(t, run.ID)
-}
-
 func (r *sourcesRig) takeSearched() []string {
 	r.site.mu.Lock()
 	defer r.site.mu.Unlock()
-	labels := []string{}
-	for _, req := range requestsOf(r.site.requests, "browse") {
+	browsed := requestsOf(r.site.requests, "browse")
+	labels := make([]string, 0, len(browsed))
+	for _, req := range browsed {
 		labels = append(labels, strings.TrimSuffix(path.Base(req.query), ".flac"))
 	}
 	r.site.requests = nil

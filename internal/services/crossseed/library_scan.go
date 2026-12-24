@@ -533,7 +533,9 @@ func (s *Service) searchRunLoop(ctx context.Context, state *searchRunState) {
 	}()
 
 	if err := s.refreshSearchQueue(ctx, state); err != nil {
-		state.lastError = err
+		if ctx.Err() == nil || !state.opts.combined() {
+			state.lastError = err
+		}
 		return
 	}
 	state.lastError = s.searchInTurns(ctx, state)
@@ -542,11 +544,7 @@ func (s *Service) searchRunLoop(ctx context.Context, state *searchRunState) {
 func (s *Service) searchInTurns(ctx context.Context, state *searchRunState) error {
 	interval := time.Duration(state.opts.IntervalSeconds) * time.Second
 
-	for {
-		if ctx.Err() != nil {
-			return nil
-		}
-
+	for ctx.Err() == nil {
 		candidate, found, err := s.nextTurnCandidate(ctx, state)
 		if err != nil || !found {
 			return err
@@ -582,6 +580,7 @@ func (s *Service) searchInTurns(ctx context.Context, state *searchRunState) erro
 			s.setNextWake(state, time.Time{})
 		}
 	}
+	return nil
 }
 
 func (s *Service) stopAtSearchLimit(ctx context.Context, state *searchRunState) {
@@ -919,9 +918,6 @@ func (s *Service) refreshSearchQueue(ctx context.Context, state *searchRunState)
 	total := 0
 	for _, instanceID := range state.opts.instances() {
 		source, totalEligible, err := s.buildSearchSource(ctx, state, instanceID)
-		if state.opts.combined() && ctx.Err() != nil {
-			return nil
-		}
 		if err != nil {
 			return err
 		}

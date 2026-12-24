@@ -80,6 +80,22 @@ func TestLibraryScanSources_CancelEndsTheWorkOfEverySource(t *testing.T) {
 	require.False(t, status.Running)
 }
 
+func TestLibraryScanSources_CancelWhileALibraryLoads(t *testing.T) {
+	rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "TV")
+	rig.libraries[0].add("Movie1", time.Hour)
+	rig.libraries[1].add("Show1", time.Hour)
+	rig.sync.reading = func(instanceID int) {
+		if instanceID == rig.libraries[1].instanceID {
+			rig.svc.CancelSearchRun()
+		}
+	}
+	started, err := rig.svc.StartSearchRun(t.Context(), rig.manualOptions())
+	require.NoError(t, err)
+	run := rig.finish(t, started.ID)
+	require.Equal(t, models.CrossSeedSearchRunStatusCanceled, run.Status)
+	require.Empty(t, rig.takeSearched())
+}
+
 func TestLibraryScanSources_NoCombinedRunWhileTheFeatureIsOff(t *testing.T) {
 	rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "TV")
 	rig.libraries[0].add("Movie1", time.Hour)
