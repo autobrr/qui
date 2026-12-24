@@ -42,6 +42,16 @@ func newLibraryRunRig(t *testing.T, dbName string, site *cooldownSite, torrents 
 	return rig
 }
 
+func (f *scheduleFixture) stopRunAtCleanup(t *testing.T) {
+	t.Helper()
+	t.Cleanup(func() {
+		if f.svc.searchRunActive() {
+			f.svc.CancelSearchRun()
+			f.waitRunEnd(t)
+		}
+	})
+}
+
 func (r *gazellePaceRig) searchedNames(t *testing.T, run *models.CrossSeedSearchRun) []string {
 	t.Helper()
 	page, err := r.f.svc.SearchRunResults(t.Context(), run.ID, runhistory.Query{})
@@ -135,6 +145,7 @@ func TestLibraryScan_CanceledRunReportsItsProgressAndHandsOverToTheSchedule(t *t
 		albumAddedDaysAgo(2, recentAlbum, 2),
 		albumAddedDaysAgo(3, newestAlbum, 3),
 	)
+	rig.f.stopRunAtCleanup(t)
 	t.Cleanup(func() {
 		select {
 		case <-release:
@@ -196,6 +207,7 @@ func TestLibraryScan_TorznabRunWaitsItsIntervalAfterASearch(t *testing.T) {
 		movieAddedDaysAgo(1, "Azure.Compass.2024.1080p.WEB-DL.H.264-KIRI", 2),
 		movieAddedDaysAgo(2, "Brass.Lantern.2023.1080p.WEB-DL.H.264-KIRI", 1),
 	)
+	f.stopRunAtCleanup(t)
 	ctx := t.Context()
 	run, err := f.svc.StartSearchRun(ctx, SearchRunOptions{InstanceID: f.instanceID})
 	require.NoError(t, err)
@@ -205,9 +217,8 @@ func TestLibraryScan_TorznabRunWaitsItsIntervalAfterASearch(t *testing.T) {
 		status, err = f.svc.GetSearchRunStatus(ctx)
 		return err == nil && status.NextRunAt != nil
 	}, 10*time.Second, 10*time.Millisecond)
-	wait := time.Until(*status.NextRunAt)
-	require.Greater(t, wait, minSearchIntervalSecondsTorznab*time.Second-10*time.Second)
-	require.LessOrEqual(t, wait, minSearchIntervalSecondsTorznab*time.Second)
+	const interval = minSearchIntervalSecondsTorznab * time.Second
+	require.WithinRange(t, *status.NextRunAt, run.StartedAt.Add(interval), time.Now().Add(interval))
 	require.Equal(t, minSearchIntervalSecondsTorznab, status.EffectiveIntervalSeconds)
 	require.Equal(t, 1, status.Run.Processed)
 	require.Equal(t, 2, status.Run.TotalTorrents)
