@@ -412,11 +412,17 @@ func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	indexer, warnings := h.storeOrSyncCaps(r.Context(), indexer, req.Capabilities, req.Categories, "Failed to sync torznab caps after creation")
+
+	RespondJSON(w, r, http.StatusCreated, IndexerResponse{TorznabIndexer: indexer, Warnings: warnings})
+}
+
+func (h *JackettHandler) storeOrSyncCaps(ctx context.Context, indexer *models.TorznabIndexer, capabilities []string, categories []models.TorznabIndexerCategory, syncFailedMsg string) (*models.TorznabIndexer, []string) {
 	var warnings []string
 
-	if len(req.Capabilities) > 0 || len(req.Categories) > 0 {
-		if len(req.Capabilities) > 0 {
-			if err := h.indexerStore.SetCapabilities(r.Context(), indexer.ID, req.Capabilities); err != nil {
+	if len(capabilities) > 0 || len(categories) > 0 {
+		if len(capabilities) > 0 {
+			if err := h.indexerStore.SetCapabilities(ctx, indexer.ID, capabilities); err != nil {
 				log.Warn().
 					Err(err).
 					Int("indexer_id", indexer.ID).
@@ -425,8 +431,8 @@ func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 				warnings = append(warnings, "Failed to store capabilities - sync manually later")
 			}
 		}
-		if len(req.Categories) > 0 {
-			if err := h.indexerStore.SetCategories(r.Context(), indexer.ID, req.Categories); err != nil {
+		if len(categories) > 0 {
+			if err := h.indexerStore.SetCategories(ctx, indexer.ID, categories); err != nil {
 				log.Warn().
 					Err(err).
 					Int("indexer_id", indexer.ID).
@@ -435,7 +441,7 @@ func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 				warnings = append(warnings, "Failed to store categories - sync manually later")
 			}
 		}
-		if updated, err := h.indexerStore.Get(r.Context(), indexer.ID); err != nil {
+		if updated, err := h.indexerStore.Get(ctx, indexer.ID); err != nil {
 			log.Warn().
 				Err(err).
 				Int("indexer_id", indexer.ID).
@@ -445,19 +451,19 @@ func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 			indexer = updated
 		}
 	} else if h.service != nil && indexer.Enabled {
-		if updated, err := h.service.SyncIndexerCaps(r.Context(), indexer.ID); err != nil {
+		if updated, err := h.service.SyncIndexerCaps(ctx, indexer.ID); err != nil {
 			log.Warn().
 				Err(err).
 				Int("indexer_id", indexer.ID).
 				Str("indexer", indexer.Name).
-				Msg("Failed to sync torznab caps after creation")
+				Msg(syncFailedMsg)
 			warnings = append(warnings, "Failed to fetch capabilities - sync manually later")
 		} else if updated != nil {
 			indexer = updated
 		}
 	}
 
-	RespondJSON(w, r, http.StatusCreated, IndexerResponse{TorznabIndexer: indexer, Warnings: warnings})
+	return indexer, warnings
 }
 
 func (h *JackettHandler) GetIndexer(w http.ResponseWriter, r *http.Request) {
@@ -590,50 +596,7 @@ func (h *JackettHandler) UpdateIndexer(w http.ResponseWriter, r *http.Request) {
 		h.service.ForgetUnavailableInProwlarr(id)
 	}
 
-	var warnings []string
-
-	if len(req.Capabilities) > 0 || len(req.Categories) > 0 {
-		if len(req.Capabilities) > 0 {
-			if err := h.indexerStore.SetCapabilities(r.Context(), indexer.ID, req.Capabilities); err != nil {
-				log.Warn().
-					Err(err).
-					Int("indexer_id", indexer.ID).
-					Str("indexer", indexer.Name).
-					Msg("Failed to store provided capabilities")
-				warnings = append(warnings, "Failed to store capabilities - sync manually later")
-			}
-		}
-		if len(req.Categories) > 0 {
-			if err := h.indexerStore.SetCategories(r.Context(), indexer.ID, req.Categories); err != nil {
-				log.Warn().
-					Err(err).
-					Int("indexer_id", indexer.ID).
-					Str("indexer", indexer.Name).
-					Msg("Failed to store provided categories")
-				warnings = append(warnings, "Failed to store categories - sync manually later")
-			}
-		}
-		if updated, err := h.indexerStore.Get(r.Context(), indexer.ID); err != nil {
-			log.Warn().
-				Err(err).
-				Int("indexer_id", indexer.ID).
-				Str("indexer", indexer.Name).
-				Msg("Failed to reload indexer after storing capabilities")
-		} else {
-			indexer = updated
-		}
-	} else if h.service != nil && indexer.Enabled {
-		if updated, err := h.service.SyncIndexerCaps(r.Context(), indexer.ID); err != nil {
-			log.Warn().
-				Err(err).
-				Int("indexer_id", indexer.ID).
-				Str("indexer", indexer.Name).
-				Msg("Failed to sync torznab caps after update")
-			warnings = append(warnings, "Failed to fetch capabilities - sync manually later")
-		} else if updated != nil {
-			indexer = updated
-		}
-	}
+	indexer, warnings := h.storeOrSyncCaps(r.Context(), indexer, req.Capabilities, req.Categories, "Failed to sync torznab caps after update")
 
 	if h.service != nil {
 		if _, err := h.service.InvalidateSearchCache(r.Context(), []int{indexer.ID}); err != nil {
