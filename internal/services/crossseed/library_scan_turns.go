@@ -100,9 +100,6 @@ func (s *Service) nextTurnCandidate(ctx context.Context, state *searchRunState) 
 				state.source.movedToRepeats = append(state.source.movedToRepeats, candidate.torrent)
 				candidate, found, err = s.nextSearchCandidate(ctx, state, state.source)
 			}
-			if state.opts.combined() && ctx.Err() != nil {
-				return searchCandidate{}, false, nil
-			}
 			if err != nil || found {
 				return candidate, found, err
 			}

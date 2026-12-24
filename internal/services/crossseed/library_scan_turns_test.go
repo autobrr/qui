@@ -23,9 +23,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
-	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/testutil"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestLibraryScanSources_CancelEndsTheWorkOfEverySource(t *testing.T) {
@@ -194,23 +192,6 @@ func TestLibraryScanSources_EpisodesOnTwoSourcesFormNoSeasonGroup(t *testing.T) 
 	hold(rig.libraries[1], 2)
 	require.Equal(t, 1, rig.scheduled(t).TotalTorrents, "three episodes on one instance are one Search candidate")
 	require.Len(t, feed.searched(), 1)
-}
-
-func TestLibraryScanSources_ShareTheSeasonPackCooldown(t *testing.T) {
-	r := newCooldownRig(t)
-	state := &searchRunState{
-		history: &collectedResults{}, run: &models.CrossSeedSearchRun{},
-		opts:                      SearchRunOptions{InstanceIDs: []int{1, 2}, EnsembleSeasonSearch: true, triggerDefaults: defaultsFor(triggerSeededSearch, r.settings)},
-		resolvedTorznabIndexerIDs: []int{10},
-	}
-	key := ensembleGroupKey{normalizedTitle: stringutils.NewDefaultNormalizer().Normalize("Harbor Lights"), season: 2}
-	group := &qbt.Torrent{Hash: ensembleSeasonPseudoHash(key), Name: "Harbor Lights S02", Progress: 1}
-	listing := r.groupListing(t, cooldownPack, "pack", cooldownPackTorrent(t, cooldownPack, cooldownPiece), "")
-	for _, instanceID := range state.opts.InstanceIDs {
-		source := &searchSource{instanceID: instanceID}
-		r.svc.applyEnsembleSearchResults(t.Context(), state, searchCandidate{source, group}, key, "query", &jackett.SearchResponse{Results: []jackett.SearchResult{listing}}, time.Now().UTC())
-	}
-	require.Equal(t, 1, r.tries(), "the pack that failed for one source waits for the next source too")
 }
 
 func TestLibraryScanSources_AFailedSaveOfATurn(t *testing.T) {

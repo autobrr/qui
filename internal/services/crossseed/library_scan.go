@@ -537,13 +537,13 @@ func (s *Service) searchRunLoop(ctx context.Context, state *searchRunState) {
 		s.finalizeSearchRun(state, canceled)
 	}()
 
-	if err := s.refreshSearchQueue(ctx, state); err != nil {
-		if ctx.Err() == nil || !state.opts.combined() {
-			state.lastError = err
-		}
-		return
+	err := s.refreshSearchQueue(ctx, state)
+	if err == nil {
+		err = s.searchInTurns(ctx, state)
 	}
-	state.lastError = s.searchInTurns(ctx, state)
+	if ctx.Err() == nil || !state.opts.combined() {
+		state.lastError = err
+	}
 }
 
 func (s *Service) searchInTurns(ctx context.Context, state *searchRunState) error {
@@ -551,7 +551,7 @@ func (s *Service) searchInTurns(ctx context.Context, state *searchRunState) erro
 
 	for ctx.Err() == nil {
 		candidate, found, err := s.nextTurnCandidate(ctx, state)
-		if err != nil || !found {
+		if err != nil || !found || (state.opts.combined() && ctx.Err() != nil) {
 			return err
 		}
 
