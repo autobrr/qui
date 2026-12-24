@@ -46,12 +46,18 @@ type scanClient struct {
 	savePath string
 	offline  atomic.Bool
 	requests atomic.Int32
+	failOnce atomic.Pointer[func()]
 }
 
 func (c *scanClient) serve(w http.ResponseWriter, r *http.Request) {
 	c.requests.Add(1)
 	if c.offline.Load() {
 		panic(http.ErrAbortHandler)
+	}
+	if then := c.failOnce.Swap(nil); then != nil {
+		(*then)()
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
 	}
 	if strings.HasSuffix(r.URL.Path, "/app/getDirectoryContent") {
 		entries, err := os.ReadDir(filepath.FromSlash(r.URL.Query().Get("dirPath")))
@@ -73,12 +79,12 @@ func (c *scanClient) serve(w http.ResponseWriter, r *http.Request) {
 type scanSync struct {
 	*qbittorrent.SyncManager
 	reading func(instanceID int) error
-	listing func(instanceID int) error
+	listing func(instanceID int, forScope bool) error
 }
 
 func (s *scanSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
-	if s.listing != nil && !read.Failures {
-		if err := s.listing(instanceID); err != nil {
+	if s.listing != nil {
+		if err := s.listing(instanceID, read.Failures); err != nil {
 			return nil, err
 		}
 	}
@@ -295,6 +301,8 @@ func (r *clientsRig) turnOff(name string) {
 }
 
 func (r *clientsRig) down(name string) { r.clients[name].offline.Store(true) }
+
+func (r *clientsRig) failOnce(name string, then func()) { r.clients[name].failOnce.Store(&then) }
 
 func (r *clientsRig) drop(name string) {
 	r.down(name)

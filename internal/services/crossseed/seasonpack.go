@@ -345,7 +345,7 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 	unblocked := make([]*models.Instance, 0, len(prep.eligible))
 	blockedID := 0
 	for _, inst := range prep.eligible {
-		route, routeErr := s.placement.routeOf(ctx, inst.ID)
+		route, routeErr := s.placement.routeOf(ctx, inst.ID, prep.linkedReads)
 		if routeErr != nil {
 			status, message := routeFailure(routeErr)
 			outcome := seasonPackRouteOutcome(status)
@@ -1009,6 +1009,7 @@ func (s *Service) computeCoverage(ctx context.Context, prep *seasonPackPrep, loo
 	for _, inst := range prep.eligible {
 		torrents, err := torrentsOf(inst.ID)
 		if err != nil {
+			prep.linkedReads.note(ctx, inst, err)
 			return nil, nil, false, fmt.Errorf("load cached torrents for instance %d: %w", inst.ID, err)
 		}
 

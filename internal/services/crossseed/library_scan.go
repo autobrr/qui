@@ -609,7 +609,7 @@ func (s *Service) searchInTurns(ctx context.Context, state *searchRunState) erro
 }
 
 func (s *Service) stopAtSearchLimit(ctx context.Context, state *searchRunState) {
-	state.clients.passedAt = time.Time{}
+	state.clients.reread = true
 	if err := s.checkSources(ctx, state); err != nil && ctx.Err() == nil {
 		log.Warn().Err(err).Str("kind", string(state.opts.Kind)).Msg("[CROSSSEED-SEARCH] Failed to check the instances at the search limit")
 	}
@@ -1436,7 +1436,8 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 			Msg("[CROSSSEED-SEARCH-AUTO] Search returned partial results before timeout")
 	}
 
-	entries, err := s.applySourceSearchResults(ctx, source.instanceID, torrent, searchResp, state.applyDefaults(), processedAt)
+	defaults := state.applyDefaults()
+	entries, err := s.applySourceSearchResults(ctx, source.instanceID, torrent, searchResp, defaults, processedAt)
 	counts := countSourceApplyEntries(entries)
 	s.searchMu.Lock()
 	state.run.CrossSeedsAdded += counts.added
@@ -1446,7 +1447,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 		s.appendSearchAttempt(ctx, state, source, entry.result, entry.recheck)
 	}
 	failed := err != nil || counts.firstErr != nil
-	source.suspect = source.suspect || failed
+	s.noteApply(source, defaults.linkedReads, failed)
 	s.finishSearchCandidate(ctx, state, source, counts.added, failed)
 	if err != nil {
 		return delayAfterCandidate, err

@@ -142,7 +142,7 @@ func (s *injection) inject(ctx context.Context, req *CrossSeedRequest) (*CrossSe
 
 	if len(candidatesResp.Candidates) == 0 {
 		for _, instance := range candidatesResp.searched {
-			response.Results = append(response.Results, req.resultWithoutCandidate(instance, candidatesResp.readErr))
+			response.Results = append(response.Results, req.resultWithoutCandidate(ctx, instance, candidatesResp.readErr))
 		}
 	}
 
@@ -154,7 +154,7 @@ func (s *injection) inject(ctx context.Context, req *CrossSeedRequest) (*CrossSe
 	return response, nil
 }
 
-func (req *CrossSeedRequest) resultWithoutCandidate(instance *models.Instance, readErr error) InstanceCrossSeedResult {
+func (req *CrossSeedRequest) resultWithoutCandidate(ctx context.Context, instance *models.Instance, readErr error) InstanceCrossSeedResult {
 	result := InstanceCrossSeedResult{
 		InstanceID:   instance.ID,
 		InstanceName: instance.Name,
@@ -162,6 +162,7 @@ func (req *CrossSeedRequest) resultWithoutCandidate(instance *models.Instance, r
 		Message:      "No matching torrents found with required files",
 	}
 	if req.linkedReads != nil && readErr != nil {
+		req.linkedReads.note(ctx, instance, readErr)
 		result.Status, result.Message = runresult.Error, fmt.Sprintf("Failed to read %s: %v", instance.Name, readErr)
 	}
 	return result

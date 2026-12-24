@@ -6,6 +6,7 @@ package crossseed
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -151,17 +152,40 @@ func TestLibraryScanAvailability_ARunFailsWhenEverySourceDrops(t *testing.T) {
 }
 
 func TestLibraryScanAvailability_ACancelStopsWhatIsLeft(t *testing.T) {
-	r := newClientsRig(t, "Movies", "TV", "Dead")
-	r.hold("Movies", "Movie1")
-	r.hold("TV", "Show1", "Show2")
-	r.down("Dead")
-	r.site.during("download Show2", func() { r.svc.CancelSearchRun() })
+	for _, tt := range []struct {
+		name, outage string
+		start        func(r *clientsRig)
+	}{
+		{name: "in the last search", start: func(r *clientsRig) { r.site.during("Show1", r.svc.CancelSearchRun) }},
+		{name: "in the check after a failed add", outage: "Extra", start: func(r *clientsRig) {
+			r.site.during("download Show1", func() { r.failOnce("Extra", func() { r.failOnce("Extra", r.svc.CancelSearchRun) }) })
+		}},
+		{name: "while qui reads the files for it", start: func(r *clientsRig) {
+			r.sync.listing = func(instanceID int, _ bool) error {
+				if instanceID != r.clients["TV"].id {
+					return nil
+				}
+				r.svc.CancelSearchRun()
+				return context.Canceled
+			}
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newClientsRig(t, "Movies", "TV", "Dead", "Seeds", "Extra")
+			r.route("TV", "Seeds")
+			r.route("Extra", "Seeds")
+			r.hold("Movies", "Movie1")
+			r.hold("TV", "Show1")
+			r.down("Dead")
+			tt.start(r)
 
-	end := r.scan("Movies", "TV", "Dead")
+			end := r.scan("Movies", "TV", "Dead")
 
-	require.Equal(t, []string{"Movie1", "Show1", "Show2"}, end.searched)
-	require.Equal(t, models.CrossSeedSearchRunStatusCanceled, end.run.Status)
-	require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceCompleted, "TV": SearchSourceStopped, "Dead": SearchSourceUnavailable}, end.states())
+			require.Equal(t, models.CrossSeedSearchRunStatusCanceled, end.run.Status)
+			require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceCompleted, "TV": SearchSourceStopped, "Dead": SearchSourceUnavailable}, end.states())
+			require.Equal(t, tt.outage, end.sources["TV"].UnavailableInstanceName)
+		})
+	}
 }
 
 func TestLibraryScanAvailability_AsksNothingWhileTheFeatureIsOff(t *testing.T) {
@@ -199,7 +223,7 @@ func TestClientChecks(t *testing.T) {
 	healthy, hung := neededClient{instance: &models.Instance{ID: 1}}, neededClient{instance: &models.Instance{ID: 2}}
 	alsoHung := neededClient{instance: &models.Instance{ID: 3}}
 	newChecks := func(asked *[4]atomic.Int32, recoversAfter int32) *clientChecks {
-		return &clientChecks{gap: clientCheckGap, down: map[clientKey]*clientOutage{}, late: map[clientKey]bool{}, answered: make(chan struct{}, 1), check: func(_ context.Context, client neededClient, _ qbittorrent.TorrentFreshness) error {
+		return &clientChecks{gap: clientCheckGap, down: map[clientKey]*clientOutage{}, slow: map[clientKey]time.Time{}, answered: make(chan struct{}, 1), check: func(_ context.Context, client neededClient, _ qbittorrent.TorrentFreshness) error {
 			if asked[client.instance.ID].Add(1) > recoversAfter || client.instance.ID == healthy.instance.ID {
 				return nil
 			}
@@ -211,7 +235,7 @@ func TestClientChecks(t *testing.T) {
 		started := time.Now()
 		waiting, cancel := context.WithTimeout(t.Context(), patience)
 		defer cancel()
-		checks.ask(t.Context(), waiting, []sourceNeeds{{clients: clients}}, qbittorrent.TorrentsFresh())
+		checks.ask(t.Context(), waiting, []sourceNeeds{{clients: clients}}, 0)
 		return time.Since(started)
 	}
 	t.Run("a check ends at its limit when the client pool does not", func(t *testing.T) {
@@ -222,7 +246,7 @@ func TestClientChecks(t *testing.T) {
 			require.Equal(t, clientCheckTimeout, askWithin(t, checks, time.Hour, hung, hung, healthy))
 			require.Equal(t, int32(1), asked[hung.instance.ID].Load(), "two sources need it, one check asks it")
 			time.Sleep(20 * time.Second)
-			checks.ask(t.Context(), t.Context(), []sourceNeeds{{clients: []neededClient{hung}}}, qbittorrent.TorrentsFresh())
+			checks.ask(t.Context(), t.Context(), []sourceNeeds{{clients: []neededClient{hung}}}, 0)
 			_, err := checks.outageOf([]neededClient{healthy, hung})
 			require.ErrorIs(t, err, context.DeadlineExceeded, "the late answer does not end the outage")
 		})
@@ -260,7 +284,7 @@ func TestClientChecks(t *testing.T) {
 				}
 				waiting, cancel := context.WithTimeout(t.Context(), clientCheckWait)
 				defer cancel()
-				checks.ask(t.Context(), waiting, needs, qbittorrent.TorrentsFresh())
+				checks.ask(t.Context(), waiting, needs, 0)
 				return needs
 			}
 			_, err := checks.outageOf(ask()[0].clients)
@@ -289,25 +313,66 @@ func TestClientChecks(t *testing.T) {
 				}
 				return hangs(ctx, client, freshness)
 			}
-			blocked := func() bool {
+			blocked := func(reuse time.Duration) bool {
 				needs := []sourceNeeds{
 					{clients: []neededClient{healthy}, crossSeed: healthy.instance, route: &models.CrossSeedRoute{SourceInstanceID: 1}},
 					{clients: []neededClient{hung}},
 				}
 				waiting, cancel := context.WithTimeout(t.Context(), clientCheckWait)
 				defer cancel()
-				checks.ask(t.Context(), waiting, needs, qbittorrent.TorrentsFresh())
+				checks.ask(t.Context(), waiting, needs, reuse)
 				_, err := checks.outageOf(needs[0].clients)
 				return err != nil
 			}
-			require.True(t, blocked())
+			require.True(t, blocked(untilItsTurn))
 			require.True(t, checks.awaitRecovery(t.Context()))
 			require.Equal(t, 5*time.Second, time.Since(started))
-			require.False(t, blocked(), "the check before the turn")
-			require.False(t, blocked(), "the check before the search")
+			require.False(t, blocked(untilItsTurn), "the check before the turn")
+			require.False(t, blocked(clientAnswerAge), "the check before the search")
 			require.Equal(t, 5*time.Second, time.Since(started))
 			require.False(t, checks.awaitRecovery(t.Context()))
 			require.Equal(t, clientCheckTimeout, time.Since(started))
+		})
+	})
+	t.Run("a slow client keeps every source that needs it in the run", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			defer time.Sleep(2 * clientCheckTimeout)
+			checks, slow, takes := newChecks(&[4]atomic.Int32{}, 9), 3*time.Second, atomic.Int64{}
+			takes.Store(int64(slow))
+			checks.check = func(context.Context, neededClient, qbittorrent.TorrentFreshness) error {
+				time.Sleep(time.Duration(takes.Load()))
+				return nil
+			}
+			blocks := func(waits, reuse time.Duration, sources int) bool {
+				time.Sleep(time.Minute)
+				started := time.Now()
+				waiting, cancel := context.WithTimeout(t.Context(), clientCheckWait)
+				defer cancel()
+				checks.ask(t.Context(), waiting, slices.Repeat([]sourceNeeds{{clients: []neededClient{healthy}}}, sources), reuse)
+				require.Equal(t, waits, time.Since(started))
+				_, err := checks.outageOf([]neededClient{healthy})
+				return err != nil
+			}
+			require.True(t, blocks(clientCheckWait, untilItsTurn, 2))
+			require.False(t, blocks(0, untilItsTurn, 2), "the first source to ask takes no answer from the second")
+			require.False(t, blocks(slow, clientAnswerAge, 1), "a search needs an answer from now")
+			require.False(t, blocks(slow, time.Minute, 1), "an answer is good until it is that old")
+			takes.Store(0)
+			require.False(t, blocks(0, clientAnswerAge, 1))
+			takes.Store(int64(slow))
+			require.False(t, blocks(0, untilItsTurn, 2), "one quick answer does not make it quick")
+			takes.Store(int64(clientCheckTimeout + 10*time.Second))
+			require.True(t, blocks(clientCheckTimeout, clientAnswerAge, 1))
+			require.True(t, blocks(0, untilItsTurn, 2), "a client that hangs costs its long wait once")
+			takes.Store(0)
+			require.True(t, blocks(0, untilItsTurn, 1))
+			require.False(t, blocks(0, untilItsTurn, 1))
+			takes.Store(int64(clientCheckTimeout))
+			require.True(t, blocks(clientCheckWait, untilItsTurn, 1), "after a failure it counts as any other client")
+			clear(checks.down)
+			takes.Store(int64(clientCheckWait / 2))
+			require.False(t, blocks(clientCheckWait/2, untilItsTurn, 1))
+			require.False(t, blocks(0, untilItsTurn, 1), "half of the wait is slow")
 		})
 	})
 	t.Run("a dead client gets one probe for each gap", func(t *testing.T) {
@@ -341,7 +406,7 @@ func TestClientChecks(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			time.AfterFunc(time.Second, cancel)
 			started = time.Now()
-			checks.ask(ctx, ctx, []sourceNeeds{{clients: []neededClient{hung}}}, qbittorrent.TorrentsFresh())
+			checks.ask(ctx, ctx, []sourceNeeds{{clients: []neededClient{hung}}}, 0)
 			require.Equal(t, time.Second, time.Since(started))
 			require.False(t, checks.awaitRecovery(ctx))
 			require.Equal(t, time.Second, time.Since(started))

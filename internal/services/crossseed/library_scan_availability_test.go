@@ -4,7 +4,9 @@
 package crossseed
 
 import (
+	"context"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/runhistory"
@@ -102,8 +105,8 @@ func TestLibraryScanAvailability_ADropDuringTheRunIsOneInterruption(t *testing.T
 					r.down(tt.down)
 					return
 				}
-				r.sync.listing = func(instanceID int) error {
-					if instanceID != r.clients[tt.down].id {
+				r.sync.listing = func(instanceID int, forScope bool) error {
+					if forScope || instanceID != r.clients[tt.down].id {
 						return nil
 					}
 					r.drop(tt.down)
@@ -149,7 +152,7 @@ func TestLibraryScanAvailability_TheAddReadsWhatTheLinkedClientsHoldNow(t *testi
 			r.site.during("Movie1", func() {
 				r.clients["Extra"].Seed(r.site.offers["Movie1"].data, r.clients["Extra"].savePath)
 				if tt.down != "" {
-					r.down(tt.down)
+					r.failOnce(tt.down, func() { r.down(tt.down) })
 				}
 			})
 
@@ -209,4 +212,44 @@ func TestLibraryScanAvailability_TheRunWaitsForACheckUnderWay(t *testing.T) {
 
 	require.ElementsMatch(t, []string{"Show1", "Show2", "Movie1"}, end.searched)
 	require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceCompleted, "TV": SearchSourceCompleted}, end.states())
+}
+
+func TestLibraryScanAvailability_AnAddKeepsTheClientThatFailed(t *testing.T) {
+	r := newClientsRig(t, "Movies", "Seeds", "Extra")
+	r.route("Movies", "Seeds")
+	r.route("Extra", "Seeds")
+	refresh := func(reads *linkedReads) *sourceBlocker {
+		require.Error(t, reads.refresh(t.Context(), r.parts.CrossSeedRoutes, r.clients["Seeds"].id))
+		return reads.outage
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	extra, reads := &models.Instance{ID: r.clients["Extra"].id, Name: "Extra"}, &linkedReads{}
+	reads.note(canceled, extra, context.Canceled)
+	require.Nil(t, reads.outage, "a cancel is no outage")
+	require.Nil(t, refresh(reads), "nor is a read that got no time")
+
+	route, err := r.svc.placement.routeOf(t.Context(), r.clients["Movies"].id, &linkedReads{})
+	require.NoError(t, err)
+	_, _, refused := r.svc.placement.loadSource(t.Context(), route, r.clients["Movies"].id)
+	require.False(t, refused)
+	r.down("Extra")
+	reads = &linkedReads{left: time.Minute}
+	require.Equal(t, "Extra", refresh(reads).instanceName)
+	r.up("Extra")
+	r.drop("Seeds")
+	require.Equal(t, "Extra", refresh(reads).instanceName, "the first outage stays")
+	source := &searchSource{}
+	r.svc.noteApply(source, reads, true)
+	r.svc.noteBlocker(source, blockedBy(extra, qbittorrent.ErrInstanceInBackoff))
+	require.Equal(t, reads.outage.cause, source.status.UnavailableCause, "a later check that qui did not send tells less")
+	reads = &linkedReads{}
+	_, err = r.svc.placement.routeOf(t.Context(), r.clients["Movies"].id, reads)
+	require.Error(t, err)
+	require.Equal(t, "Seeds", reads.outage.instanceName)
+	_, _, refused = r.svc.placement.checkVisible(t.Context(), route, fsops.HostPaths, r.links(), filepath.Join(r.links(), "Movie1", "Movie1.flac"))
+	require.True(t, refused)
+	require.Equal(t, "Seeds", route.linkedReads.outage.instanceName)
+	r.turnOff("Seeds")
+	require.Nil(t, refresh(&linkedReads{left: time.Minute}), "nor is an instance that is turned off")
 }

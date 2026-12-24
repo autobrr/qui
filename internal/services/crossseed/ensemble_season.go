@@ -335,7 +335,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		s.recordEnsembleOutcome(ctx, state, candidate, processedAt, runresult.NoMatch, ensembleMissDetail(resp, skips))
 		return
 	}
-	source.suspect = source.suspect || failedAttempt
+	s.noteApply(source, defaults.linkedReads, failedAttempt)
 	s.finishSearchCandidate(ctx, state, source, successCount, failedAttempt)
 }
 

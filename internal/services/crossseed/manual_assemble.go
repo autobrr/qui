@@ -224,7 +224,7 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 }
 
 func (s *placement) manualAssembleRoute(ctx context.Context, inst *models.Instance) (route *candidateRoute, source *models.Instance, status runresult.Reason, message string, refused bool, err error) {
-	route, routeErr := s.routeOf(ctx, inst.ID)
+	route, routeErr := s.routeOf(ctx, inst.ID, nil)
 	switch {
 	case routeErr != nil && route == nil:
 		return nil, nil, status, "", false, routeErr

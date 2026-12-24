@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/autobrr/qui/internal/models"
@@ -21,6 +22,8 @@ const (
 	clientCheckGap     = 2 * time.Minute
 	clientAnswerAge    = 10 * time.Second
 	sourcePassGap      = time.Second
+
+	untilItsTurn = time.Duration(math.MaxInt64)
 )
 
 type neededClient struct {
@@ -43,10 +46,16 @@ func (c neededClient) key() clientKey {
 	return key
 }
 
+type clientAnswer struct {
+	err  error
+	took time.Duration
+	at   time.Time
+}
+
 type clientOutage struct {
 	err     error
 	retryAt time.Time
-	probe   chan error
+	probe   chan clientAnswer
 }
 
 type clientChecks struct {
@@ -54,7 +63,7 @@ type clientChecks struct {
 	gap   time.Duration
 	down  map[clientKey]*clientOutage
 
-	late     map[clientKey]bool
+	slow     map[clientKey]time.Time
 	answered chan struct{}
 	passedAt time.Time
 	reread   bool
@@ -78,7 +87,7 @@ func (s *Service) newClientChecks() *clientChecks {
 		},
 		gap:      cmp.Or(s.clientCheckGap, clientCheckGap),
 		down:     map[clientKey]*clientOutage{},
-		late:     map[clientKey]bool{},
+		slow:     map[clientKey]time.Time{},
 		answered: make(chan struct{}, 1),
 	}
 }
@@ -100,10 +109,11 @@ func answerWithin(ctx context.Context, limit time.Duration, call func(ctx contex
 	return answer
 }
 
-func (c *clientChecks) start(ctx context.Context, client neededClient, freshness qbittorrent.TorrentFreshness) chan error {
-	answer := make(chan error, 1)
+func (c *clientChecks) start(ctx context.Context, client neededClient, freshness qbittorrent.TorrentFreshness) chan clientAnswer {
+	answer, started := make(chan clientAnswer, 1), time.Now()
 	go func() {
-		answer <- <-answerWithin(ctx, clientCheckTimeout, func(ctx context.Context) error { return c.check(ctx, client, freshness) })
+		err := <-answerWithin(ctx, clientCheckTimeout, func(ctx context.Context) error { return c.check(ctx, client, freshness) })
+		answer <- clientAnswer{err: err, took: time.Since(started), at: time.Now()}
 		select {
 		case c.answered <- struct{}{}:
 		default:
@@ -112,60 +122,77 @@ func (c *clientChecks) start(ctx context.Context, client neededClient, freshness
 	return answer
 }
 
-func (c *clientChecks) record(key clientKey, err error) {
-	if err == nil {
+func (c *clientChecks) record(key clientKey, answer clientAnswer) {
+	if answer.err == nil {
 		delete(c.down, key)
+		if answer.took >= clientCheckWait/2 {
+			c.slow[key] = answer.at
+		}
 		return
 	}
-	if last, down := c.down[key]; down && errors.Is(err, qbittorrent.ErrInstanceInBackoff) {
-		err = last.err
+	delete(c.slow, key)
+	if last, down := c.down[key]; down && errors.Is(answer.err, qbittorrent.ErrInstanceInBackoff) {
+		answer.err = last.err
 	}
-	c.down[key] = &clientOutage{err: err, retryAt: time.Now().Add(c.gap)}
+	c.down[key] = &clientOutage{err: answer.err, retryAt: time.Now().Add(c.gap)}
 }
 
-func (c *clientChecks) begin(ctx context.Context, clients []neededClient, freshness qbittorrent.TorrentFreshness) map[clientKey]chan error {
-	answers := map[clientKey]chan error{}
+func (c *clientChecks) begin(ctx context.Context, clients []neededClient, reuse time.Duration) map[clientKey]chan clientAnswer {
+	freshness := qbittorrent.TorrentsByAge(min(c.gap, clientAnswerAge))
+	if reuse == 0 {
+		freshness = qbittorrent.TorrentsFresh()
+	}
+	answers, seen := map[clientKey]chan clientAnswer{}, map[clientKey]bool{}
 	for _, client := range clients {
 		key := client.key()
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		answeredAt, slow := c.slow[key]
 		if outage, down := c.down[key]; down {
 			c.probe(ctx, client, outage)
-		} else if _, asked := answers[key]; !asked && !c.late[key] {
+		} else if !slow || time.Since(answeredAt) >= reuse {
 			answers[key] = c.start(ctx, client, freshness)
 		}
 	}
 	return answers
 }
 
-func (c *clientChecks) collect(patience context.Context, answers map[clientKey]chan error) {
+func (c *clientChecks) collect(ctx, patience context.Context, answers map[clientKey]chan clientAnswer) {
 	for key, answer := range answers {
-		select {
-		case err := <-answer:
-			c.record(key, err)
-			continue
-		case <-patience.Done():
+		waiting := patience
+		if _, slow := c.slow[key]; slow {
+			waiting = ctx
 		}
 		select {
-		case err := <-answer:
-			c.record(key, err)
+		case got := <-answer:
+			c.record(key, got)
+			continue
+		case <-waiting.Done():
+		}
+		select {
+		case got := <-answer:
+			c.record(key, got)
 		default:
 			c.down[key] = &clientOutage{err: context.DeadlineExceeded, probe: answer}
 		}
 	}
 }
 
-func (c *clientChecks) ask(ctx, patience context.Context, needs []sourceNeeds, freshness qbittorrent.TorrentFreshness) {
+func (c *clientChecks) ask(ctx, patience context.Context, needs []sourceNeeds, reuse time.Duration) {
 	var needed, routes []neededClient
 	for i := range needs {
 		needed = append(needed, needs[i].clients...)
 	}
-	answers := c.begin(ctx, needed, freshness)
+	answers := c.begin(ctx, needed, reuse)
 	for i := range needs {
 		if _, err := c.outageOf(needs[i].clients); err == nil && needs[i].route != nil {
 			routes = append(routes, needs[i].routeRules())
 		}
 	}
-	routeAnswers := c.begin(ctx, routes, freshness)
-	c.collect(patience, answers)
+	routeAnswers := c.begin(ctx, routes, reuse)
+	c.collect(ctx, patience, answers)
 	for i := range needs {
 		if needs[i].route == nil {
 			continue
@@ -176,7 +203,7 @@ func (c *clientChecks) ask(ctx, patience context.Context, needs []sourceNeeds, f
 		}
 		needs[i].clients = append(needs[i].clients, rules)
 	}
-	c.collect(patience, routeAnswers)
+	c.collect(ctx, patience, routeAnswers)
 }
 
 func (c *clientChecks) probe(ctx context.Context, client neededClient, outage *clientOutage) {
@@ -184,8 +211,8 @@ func (c *clientChecks) probe(ctx context.Context, client neededClient, outage *c
 		outage.probe = c.start(ctx, client, qbittorrent.TorrentsFresh())
 	}
 	select {
-	case err := <-outage.probe:
-		c.record(client.key(), err)
+	case answer := <-outage.probe:
+		c.record(client.key(), answer)
 	default:
 	}
 }
@@ -210,11 +237,9 @@ func (c *clientChecks) awaitRecovery(ctx context.Context) bool {
 				continue
 			}
 			select {
-			case err := <-outage.probe:
-				c.record(key, err)
-				if err == nil {
-					recovered, c.late[key] = true, true
-				}
+			case answer := <-outage.probe:
+				c.record(key, answer)
+				recovered = recovered || answer.err == nil
 			default:
 				pending = true
 			}
@@ -234,7 +259,15 @@ func (c *clientChecks) awaitRecovery(ctx context.Context) bool {
 }
 
 type linkedReads struct {
-	left time.Duration
+	left   time.Duration
+	outage *sourceBlocker
+}
+
+func (r *linkedReads) note(ctx context.Context, instance *models.Instance, err error) {
+	if r == nil || r.outage != nil || ctx.Err() != nil || errors.Is(err, qbittorrent.ErrInstanceDisabled) {
+		return
+	}
+	r.outage = blockedBy(instance, err)
 }
 
 func (state *searchRunState) applyDefaults() triggerDefaults {
@@ -268,6 +301,9 @@ func (r *linkedReads) refresh(ctx context.Context, routes *crossseedroute.Servic
 	}
 	for i, answer := range answers {
 		if err := <-answer; err != nil {
+			if r.left > 0 {
+				r.note(ctx, clients[i], err)
+			}
 			return fmt.Errorf("%w: %s: %s", crossseedroute.ErrUnavailable, clients[i].Name, blockedBy(clients[i], err).cause)
 		}
 	}

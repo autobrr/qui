@@ -192,7 +192,7 @@ func (s *singleAdd) process(
 	torrentInfo *metainfo.Info,
 	addedTo map[int]struct{},
 ) InstanceCrossSeedResult {
-	route, routeErr := s.placement.routeOf(ctx, candidate.InstanceID)
+	route, routeErr := s.placement.routeOf(ctx, candidate.InstanceID, req.linkedReads)
 	candidate.route = route
 	result := candidate.newResult(runresult.Error, "")
 	if routeErr != nil {
