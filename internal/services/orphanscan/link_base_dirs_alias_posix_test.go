@@ -230,6 +230,25 @@ func TestLinkBaseDirs_DeletionKeepsADiscFolderThatIsALinkBaseDirectoryInAnotherO
 	a.requireKept(t, "links/T/Movie", "link base directory")
 }
 
+func TestLinkBaseDirs_DeletionKeepsWhatReplacesALinkBaseDirectoryOnTheList(t *testing.T) {
+	for _, linked := range []bool{true, false} {
+		movie := ""
+		a := newAliasFixture(t, linkOptions{baseDirs: func(root string) string { return filepath.Join(root, "downloads", "Movie") }}, func(a *aliasFixture) {
+			movie = filepath.Join(a.downloads, "Movie")
+			writeFile(t, filepath.Join(movie, "BDMV", "index.bdmv"))
+		})
+		moved := filepath.Join(a.root, "moved")
+		require.NoError(t, os.Rename(movie, moved))
+		if linked {
+			require.NoError(t, os.Symlink(moved, movie))
+		} else {
+			writeFile(t, movie)
+		}
+
+		a.requireKept(t, "downloads/Movie", "link base directory")
+	}
+}
+
 func TestLinkBaseDirs_AWalkWithoutAResultForgetsEveryNameOfAFileThatATorrentUses(t *testing.T) {
 	base := func(root string) string { return filepath.Join(root, "downloads", "Movie", "BDMV", "in", "base") }
 	for _, hardlinked := range []bool{false, true} {
