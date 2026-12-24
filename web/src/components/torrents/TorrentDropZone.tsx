@@ -5,7 +5,7 @@
 
 import { cn } from "@/lib/utils"
 import type { DragEvent, ReactNode } from "react"
-import { forwardRef, useCallback, useEffect, useRef, useState } from "react"
+import { forwardRef, useCallback, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import type { AddTorrentDropPayload } from "./AddTorrentDialog"
@@ -215,12 +215,6 @@ export const TorrentDropZone = forwardRef<HTMLDivElement, TorrentDropZoneProps>(
       toast.error(t("dropZone.unsupportedDrop"))
     }
   }, [onDropPayload, resetDropState, t])
-
-  useEffect(() => {
-    return () => {
-      resetDropState()
-    }
-  }, [resetDropState])
 
   return (
     <div
