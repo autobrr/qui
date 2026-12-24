@@ -269,6 +269,33 @@ func TestLibraryScanSources_CachedTorznabAnswerSpendsATurnAndASearch(t *testing.
 	require.Equal(t, map[models.LibraryScanQueue]int{models.LibraryScanFirstSearches: rig.libraries[1].instanceID}, turns)
 }
 
+func TestLibraryScanSources_TheLookAheadKeepsTheLibraryOfEachInstanceForASecond(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		movies, shows := &scheduleSyncManager{}, &scheduleSyncManager{}
+		svc := testService(t, Parts{Sync: &sourcesSync{listsCopies: true, libraries: map[int]*scheduleSyncManager{1: movies, 2: shows}}})
+		ahead := context.WithValue(t.Context(), libraryRowsKey{}, &keptLibraryRows{byInstance: map[int]libraryRead{}})
+		held := func() []string {
+			var names []string
+			for _, instanceID := range []int{1, 2} {
+				rows, err := svc.libraryRows(ahead, instanceID)
+				require.NoError(t, err)
+				for _, row := range rows {
+					names = append(names, row.Name)
+				}
+			}
+			return names
+		}
+
+		movies.torrents, shows.torrents = []qbt.Torrent{{Name: "Azure"}}, []qbt.Torrent{{Name: "Brass"}}
+		require.Equal(t, []string{"Azure", "Brass"}, held())
+		movies.torrents, shows.torrents = []qbt.Torrent{{Name: "Cobalt"}}, []qbt.Torrent{{Name: "Dusk"}}
+		time.Sleep(time.Second - time.Nanosecond)
+		require.Equal(t, []string{"Azure", "Brass"}, held())
+		time.Sleep(time.Nanosecond)
+		require.Equal(t, []string{"Cobalt", "Dusk"}, held())
+	})
+}
+
 func pacedSources(t *testing.T, site *cooldownSite, slots *gazellemusic.RequestSlots, interval, sourceCount int) (*Service, *searchRunState) {
 	t.Helper()
 	const candidates = 6
