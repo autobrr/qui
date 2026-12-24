@@ -797,6 +797,10 @@ func (c *gazelleClientSet) deniedErr(host string) error {
 	return c.denied[host]
 }
 
+func (c *gazelleClientSet) canAsk(host string) bool {
+	return c.keyErrs[host] == nil && c.deniedErr(host) == nil
+}
+
 func (c *gazelleClientSet) deny(host string, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

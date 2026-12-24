@@ -192,52 +192,6 @@ func TestLibraryScanSources_ShareTheSeasonPackCooldown(t *testing.T) {
 	require.Equal(t, 1, r.tries(), "the pack that failed for one source waits for the next source too")
 }
 
-func (l *sourceLibrary) hold(torrent qbt.Torrent) {
-	l.sync.torrents = append(l.sync.torrents, torrent)
-	l.sync.filesByHash[torrent.Hash] = qbt.TorrentFiles{{Name: torrent.Name + ".mkv", Size: torrent.Size}}
-}
-
-func (r *sourcesRig) useMovieIndexer(t *testing.T, feed *torznabLog) int {
-	t.Helper()
-	indexers, err := models.NewTorznabIndexerStore(r.db, make([]byte, 32))
-	require.NoError(t, err)
-	indexer, err := indexers.Create(t.Context(), "Movie Indexer", feed.server.URL, "api-key", nil, nil, true, 0, 5)
-	require.NoError(t, err)
-	r.svc.jackettService = jackett.NewService(&failingEnabledIndexerStore{indexers: []*models.TorznabIndexer{{
-		ID: indexer.ID, Name: "Movie Indexer", Enabled: true, BaseURL: feed.server.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5,
-		Capabilities: []string{"search", "movie-search"},
-		Categories:   []models.TorznabIndexerCategory{{IndexerID: indexer.ID, CategoryID: 2000, CategoryName: "Movies"}},
-	}}}, jackett.WithMinRequestInterval(time.Millisecond),
-		jackett.WithSearchCache(models.NewTorznabSearchCacheStore(r.db), jackett.SearchCacheConfig{TTL: time.Hour}))
-	return indexer.ID
-}
-
-func TestLibraryScanSources_AMovieThatOrpheusNeverSearchesIsARepeat(t *testing.T) {
-	feed := newTorznabLog(t)
-	rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "TV")
-	indexerID := rig.useMovieIndexer(t, feed)
-	rig.settings.SitePick = models.SitePick{IndexerIDs: []int{indexerID}, GazelleSites: []string{opsHost}}
-	longAgo := time.Now().Add(-48 * time.Hour).UTC()
-	for i, movie := range []struct {
-		title          string
-		orpheusChecked bool
-	}{{"Azure", true}, {"Brass", false}, {"Cobalt", false}, {"Dusk", true}} {
-		torrent := movieAddedDaysAgo(i+1, movie.title+".Lantern.2023.1080p.WEB-DL.H.264-KIRI", i+1)
-		rig.libraries[0].hold(torrent)
-		require.NoError(t, rig.store.UpsertIndexerSearchHistory(t.Context(), rig.instanceID, torrent.Hash, []int{indexerID}, longAgo))
-		if movie.orpheusChecked {
-			rig.searchedLongAgo(t, rig.instanceID, torrent.Hash)
-		}
-	}
-	rig.libraries[1].hold(movieAddedDaysAgo(9, "Ember.Meridian.2021.1080p.WEB-DL.H.264-KIRI", 9))
-
-	for _, want := range []string{"Ember", "Azure", "Brass", "Cobalt", "Dusk"} {
-		require.Equal(t, models.CrossSeedSearchRunStatusSuccess, rig.scheduled(t).Status)
-		require.Equal(t, []string{want}, feed.searched(), "the only new movie, then the repeats newest first")
-	}
-	require.Empty(t, rig.takeSearched())
-}
-
 func TestLibraryScanSources_AFailedSaveOfATurn(t *testing.T) {
 	setup := func(t *testing.T, answer func(*sourcesRig)) *sourcesRig {
 		var rig *sourcesRig
@@ -267,6 +221,19 @@ func TestLibraryScanSources_AFailedSaveOfATurn(t *testing.T) {
 			models.LibraryScanFirstSearches: rig.libraries[0].instanceID, models.LibraryScanRepeats: rig.libraries[1].instanceID,
 		}, turns)
 	})
+	t.Run("does not hold back the other position", func(t *testing.T) {
+		rig := setup(t, func(rig *sourcesRig) {
+			_, err := rig.db.ExecContext(context.Background(), `DROP TRIGGER fail_turn`)
+			assert.NoError(t, err)
+			_, err = rig.db.ExecContext(context.Background(), `CREATE TRIGGER fail_first BEFORE INSERT ON cross_seed_library_scan_turns
+				WHEN NEW.queue = 'first_searches' BEGIN SELECT RAISE(ABORT, 'database is locked'); END`)
+			assert.NoError(t, err)
+		})
+		require.NotNil(t, rig.scheduled(t).ErrorMessage)
+		turns, err := rig.store.LibraryScanTurns(t.Context())
+		require.NoError(t, err)
+		require.Equal(t, map[models.LibraryScanQueue]int{models.LibraryScanRepeats: rig.libraries[1].instanceID}, turns)
+	})
 	t.Run("is an error of the run when it lasts", func(t *testing.T) {
 		rig := setup(t, func(*sourcesRig) {})
 		run := rig.scheduled(t)
@@ -280,7 +247,7 @@ func TestLibraryScanSources_AFailedSaveOfATurn(t *testing.T) {
 func TestLibraryScanSources_CachedTorznabAnswerSpendsATurnAndASearch(t *testing.T) {
 	feed := newTorznabLog(t)
 	rig := newSourcesRig(t, newCooldownSite(answerNoMatch), "Movies", "TV", "Music")
-	indexerID := rig.useMovieIndexer(t, feed)
+	indexerID := rig.useIndexer(t, feed, 2000)
 	for i, library := range rig.libraries {
 		name := "Brass.Lantern.2023.1080p.WEB-DL.H.264-KIRI"
 		if i == 2 {
@@ -288,20 +255,8 @@ func TestLibraryScanSources_CachedTorznabAnswerSpendsATurnAndASearch(t *testing.
 		}
 		library.hold(movieAddedDaysAgo(i+1, name, 1))
 	}
-	run, err := rig.store.CreateSearchRun(t.Context(), &models.CrossSeedSearchRun{
-		InstanceID: rig.instanceID, Kind: models.CrossSeedSearchRunKindScheduled, Status: models.CrossSeedSearchRunStatusRunning, StartedAt: time.Now().UTC(),
-	})
-	require.NoError(t, err)
-	state := &searchRunState{
-		history: &collectedResults{}, run: run,
-		opts: SearchRunOptions{
-			InstanceID: rig.instanceID, InstanceIDs: rig.selection(), CooldownMinutes: minSearchCooldownMinutes,
-			Kind: models.CrossSeedSearchRunKindScheduled, ScheduleMaxSearches: 2, ScheduleMaxAgeDays: 14,
-		},
-		gazelleClients:            &gazelleClientSet{byHost: map[string]*gazellemusic.Client{}},
-		resolvedTorznabIndexerIDs: []int{indexerID},
-	}
-	runSearchLoopToCompletion(t, rig.svc, state)
+	state := rig.runWithoutInterval(t, 2, indexerID)
+	run := state.run
 
 	require.Equal(t, []string{"Brass"}, feed.searched(), "TV gets the cached answer")
 	require.Equal(t, 2, run.Processed)

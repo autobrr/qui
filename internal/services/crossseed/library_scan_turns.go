@@ -129,13 +129,15 @@ func (s *Service) saveTurns(ctx context.Context, state *searchRunState) error {
 	if s.automationStore == nil {
 		return nil
 	}
+	var failed error
 	for queue, instanceID := range state.unsaved {
 		if err := s.automationStore.SaveLibraryScanTurn(context.WithoutCancel(ctx), queue, instanceID); err != nil {
-			return err
+			failed = err
+			continue
 		}
 		delete(state.unsaved, queue)
 	}
-	return nil
+	return failed
 }
 
 func (s *Service) asksOnlySearchedSites(ctx context.Context, state *searchRunState, candidate searchCandidate) bool {
@@ -145,11 +147,12 @@ func (s *Service) asksOnlySearchedSites(ctx context.Context, state *searchRunSta
 		return false
 	}
 	scope := s.candidateScope(ctx, state, candidate)
-	if scope.err != nil || (len(scope.torznabIndexerIDs) == 0 && !scope.asksGazelle()) {
+	asksGazelle := slices.ContainsFunc(scope.gazelleHosts(), state.gazelleClients.canAsk)
+	if scope.err != nil || (len(scope.torznabIndexerIDs) == 0 && !asksGazelle) {
 		return false
 	}
 	copies := source.duplicateHashes[torrent.Hash]
-	if scope.asksGazelle() {
+	if asksGazelle {
 		if _, found, err := s.newestSearchHistory(ctx, source, torrent.Hash, copies); err != nil || !found {
 			return false
 		}
