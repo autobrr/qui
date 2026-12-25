@@ -2247,6 +2247,7 @@
       "executed": "Wiederherstellung ausgeführt",
       "failedToExecute": "Wiederherstellung fehlgeschlagen",
       "alreadyRunning": "Für diese Instanz läuft bereits eine Wiederherstellung",
+      "noTorrentList": "Dieses Backup hat keine gespeicherte Torrent-Liste, daher kann qui es nicht wiederherstellen",
       "applying": "{{add}} hinzufügen, {{update}} aktualisieren, {{delete}} entfernen…",
       "addOptions": "Für hinzugefügte Torrents",
       "planSummary": "{{add}} hinzufügen, {{update}} aktualisieren, {{delete}} entfernen",

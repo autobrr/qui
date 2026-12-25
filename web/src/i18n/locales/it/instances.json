@@ -2240,6 +2240,7 @@
       "executed": "Ripristino eseguito",
       "failedToExecute": "Esecuzione del ripristino non riuscita",
       "alreadyRunning": "Un ripristino di questa istanza è già in corso",
+      "noTorrentList": "Questo backup non ha un elenco di torrent salvato, quindi qui non può ripristinarlo",
       "applying": "Aggiunta di {{add}}, aggiornamento di {{update}}, rimozione di {{delete}}…",
       "addOptions": "Per i torrent aggiunti",
       "planSummary": "{{add}} da aggiungere, {{update}} da aggiornare, {{delete}} da rimuovere",

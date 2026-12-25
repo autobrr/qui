@@ -983,7 +983,7 @@ func (h *BackupsHandler) PreviewRestore(w http.ResponseWriter, r *http.Request) 
 
 	plan, err := h.service.PlanRestoreDiff(r.Context(), runID, mode, planOpts)
 	if err != nil {
-		RespondError(w, http.StatusInternalServerError, "Failed to build restore plan")
+		respondRestoreError(w, err, "Failed to build restore plan")
 		return
 	}
 
@@ -1041,16 +1041,27 @@ func (h *BackupsHandler) ExecuteRestore(w http.ResponseWriter, r *http.Request) 
 		AutoResumeVerified: autoResume,
 		ExcludeHashes:      req.ExcludeHashes,
 	})
-	if errors.Is(err, backups.ErrRestoreRunning) {
-		RespondError(w, http.StatusConflict, "A restore of this instance is already running")
-		return
-	}
 	if err != nil {
-		RespondError(w, http.StatusInternalServerError, "Failed to execute restore")
+		respondRestoreError(w, err, "Failed to execute restore")
 		return
 	}
 
 	RespondJSON(w, r, http.StatusOK, result)
+}
+
+func respondRestoreError(w http.ResponseWriter, err error, fallback string) {
+	switch {
+	case errors.Is(err, backups.ErrRestoreRunning):
+		RespondError(w, http.StatusConflict, "A restore of this instance is already running")
+	case errors.Is(err, backups.ErrBackupRunning):
+		RespondErrorCode(w, http.StatusConflict, "backup_running", "This backup is still running, so qui cannot restore it yet")
+	case errors.Is(err, backups.ErrBackupUnfinished):
+		RespondErrorCode(w, http.StatusConflict, "backup_unfinished", "This backup did not finish, so qui cannot restore it")
+	case errors.Is(err, backups.ErrBackupListMissing):
+		RespondErrorCode(w, http.StatusConflict, "backup_list_missing", "This backup has no saved torrent list, so qui cannot restore it")
+	default:
+		RespondError(w, http.StatusInternalServerError, fallback)
+	}
 }
 
 func (h *BackupsHandler) ensureRunOwnership(ctx context.Context, instanceID int, runID int64) error {

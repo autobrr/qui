@@ -2247,6 +2247,7 @@
       "executed": "Restore executed",
       "failedToExecute": "Failed to execute restore",
       "alreadyRunning": "A restore of this instance is already running",
+      "noTorrentList": "This backup has no saved torrent list, so qui cannot restore it",
       "applying": "Adding {{add}}, updating {{update}}, removing {{delete}}…",
       "addOptions": "For added torrents",
       "planSummary": "{{add}} to add, {{update}} to update, {{delete}} to remove",

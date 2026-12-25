@@ -139,6 +139,12 @@ const statusVariants: Record<BackupRunStatus, "success" | "info" | "destructive"
   canceled: "outline",
 }
 
+const restoreRefusalKeys: Record<string, string | undefined> = {
+  backup_running: "backups.history.actions.downloadUnavailableReason.running",
+  backup_unfinished: "backups.history.actions.downloadUnavailableReason.failed",
+  backup_list_missing: "backups.restore.noTorrentList",
+}
+
 const SETTING_TOGGLES = [
   { field: "enabled", key: "enableBackups" },
   { field: "includeCategories", key: "includeCategories" },
@@ -683,8 +689,9 @@ export function InstanceBackups() {
       setRestorePlan(plan)
     } catch (error) {
       if (reqId !== restorePlanReqRef.current) return
+      const refusalKey = error instanceof APIError ? restoreRefusalKeys[error.code ?? ""] : undefined
       const message = error instanceof Error ? error.message : t("backups.restore.failedToLoadPlan")
-      setRestorePlanError(message)
+      setRestorePlanError(refusalKey ? t(refusalKey) : message)
     } finally {
       if (reqId === restorePlanReqRef.current) {
         setRestorePlanLoading(false)
@@ -758,7 +765,7 @@ export function InstanceBackups() {
         if (reqId === restorePlanReqRef.current) {
           executeRestore.reset()
         }
-        toast.error(t("backups.restore.alreadyRunning"))
+        toast.error(t(restoreRefusalKeys[error.code ?? ""] ?? "backups.restore.alreadyRunning"))
         return
       }
       if (!restoreDryRun || reqId === restorePlanReqRef.current) {
@@ -1498,7 +1505,7 @@ export function InstanceBackups() {
                 <TableBody>
                   {visibleRuns.map(run => {
                     const busy = run.id < 0 || deletingRuns.has(run.id)
-                    const downloadReason = run.status === "pending" || run.status === "running"
+                    const unavailableReason = run.status === "pending" || run.status === "running"
                       ? t("backups.history.actions.downloadUnavailableReason.running")
                       : run.status === "success"
                         ? t("backups.history.actions.downloadUnavailableReason.empty")
@@ -1542,20 +1549,33 @@ export function InstanceBackups() {
                               </TooltipTrigger>
                               <TooltipContent>{t("backups.history.actions.viewManifest")}</TooltipContent>
                             </Tooltip>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => openRestore(run)}
-                                  disabled={busy}
-                                  aria-label={t("backups.history.actions.restoreFromBackup")}
-                                >
-                                  <Undo2 className="h-4 w-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>{t("backups.history.actions.restoreFromBackup")}</TooltipContent>
-                            </Tooltip>
+                            {run.status === "success" ? (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => openRestore(run)}
+                                    disabled={busy}
+                                    aria-label={t("backups.history.actions.restoreFromBackup")}
+                                  >
+                                    <Undo2 className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>{t("backups.history.actions.restoreFromBackup")}</TooltipContent>
+                              </Tooltip>
+                            ) : (
+                              <Tooltip>
+                                <TooltipTrigger asChild openOnTap>
+                                  <span tabIndex={0} className="inline-flex rounded-md">
+                                    <Button variant="ghost" size="icon" disabled aria-label={t("backups.history.actions.restoreFromBackup")}>
+                                      <Undo2 />
+                                    </Button>
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent>{unavailableReason}</TooltipContent>
+                              </Tooltip>
+                            )}
                             {run.status === "success" && run.torrentCount > 0 && !busy ? (
                               <Tooltip>
                                 <DropdownMenu>
@@ -1634,7 +1654,7 @@ export function InstanceBackups() {
                                     </Button>
                                   </span>
                                 </TooltipTrigger>
-                                <TooltipContent>{downloadReason}</TooltipContent>
+                                <TooltipContent>{unavailableReason}</TooltipContent>
                               </Tooltip>
                             )}
                             <Tooltip>
