@@ -111,7 +111,7 @@ function sameFilter(a: readonly unknown[], b: readonly unknown[]): boolean {
 }
 
 function resultsKey({ source, runId, live, view }: Pick<RunResultsRequest, "source" | "runId" | "live" | "view">) {
-  return [...source.runsKey, "results", runId, live ? "live" : "done", ...viewKey(view)] as const
+  return [...source.runsKey, "results", runId, live ? "live" : "done", ...source.resultsScope, ...viewKey(view)] as const
 }
 
 export function runResultsQuery(request: RunResultsRequest) {
@@ -140,7 +140,7 @@ export function runResultsQuery(request: RunResultsRequest) {
 
 export function newResultsQuery(source: RunSource, runId: number, view: ResultView, shown: CrossSeedRunResultsPage | undefined) {
   return queryOptions({
-    queryKey: [...source.liveKey, runId, ...viewKey(view), shown?.upTo ?? -1] as const,
+    queryKey: [...source.liveKey, runId, ...source.resultsScope, ...viewKey(view), shown?.upTo ?? -1] as const,
     queryFn: shown ? () => source.listResults(runId, {
       limit: 1,
       upTo: shown.upTo || undefined,

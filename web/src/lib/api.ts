@@ -233,6 +233,7 @@ function runResultsSearch(params: RunResultsParams): string {
   if (params.class !== undefined) search.set("class", params.class)
   if (params.reason) search.set("reason", params.reason)
   if (params.q) search.set("q", params.q)
+  if (params.instanceId !== undefined) search.set("instanceId", params.instanceId.toString())
   return searchSuffix(search)
 }
 

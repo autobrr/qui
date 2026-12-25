@@ -327,6 +327,7 @@ export interface RunResultsParams {
   class?: CrossSeedResultClass
   reason?: string
   q?: string
+  instanceId?: number
 }
 
 export interface CrossSeedRun {
