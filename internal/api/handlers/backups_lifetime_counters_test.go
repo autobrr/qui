@@ -76,7 +76,8 @@ func countersManifest(state string) []byte {
 
 func countersArchive(t *testing.T, state string, counters ...[]byte) []byte {
 	t.Helper()
-	entries := []archiveEntry{{"manifest.json", countersManifest(state)}, {"a.torrent", testTorrent}, {"b.torrent", testTorrent}}
+	entries := make([]archiveEntry, 0, 3+len(counters))
+	entries = append(entries, archiveEntry{"manifest.json", countersManifest(state)}, archiveEntry{"a.torrent", testTorrent}, archiveEntry{"b.torrent", testTorrent})
 	for _, body := range counters {
 		entries = append(entries, archiveEntry{backups.LifetimeCountersFileName, body})
 	}
