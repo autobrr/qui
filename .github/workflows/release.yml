@@ -640,10 +640,10 @@ jobs:
         run: |
           # These packages run most tests one after another, on about one core.
           # The number is the parts that share the cores of the runner.
-          crossseed=(./internal/services/crossseed=8 ./internal/api/handlers=4)
+          crossseed=(./internal/services/crossseed=8)
           api=(./internal/api=8)
           database=(./internal/database=8)
-          transfer=(./internal/services/transfer=8)
+          transfer=(./internal/services/transfer=8 ./internal/api/handlers=4)
           case "$SHARD" in
             crossseed) parts=("${crossseed[@]}") ;;
             api) parts=("${api[@]}") ;;
