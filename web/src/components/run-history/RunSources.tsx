@@ -5,6 +5,7 @@
 
 import { useIncognito } from "@/lib/incognito"
 import type { CrossSeedSearchSource } from "@/types"
+import { Fragment } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SOURCE_STATE_KEY, SOURCE_STATE_TONE } from "./run-text"
@@ -29,14 +30,18 @@ export function RunSources({ sources }: { sources: readonly CrossSeedSearchSourc
 function SourceCounts({ source }: { source: CrossSeedSearchSource }) {
   const { t } = useTranslation("crossseed")
   const counts = [
-    source.totalTorrents > 0 && t("runHistory.searched", { count: source.totalTorrents, searched: source.processed }),
     source.crossSeedsAdded > 0 && t("runHistory.outcome.added", { count: source.crossSeedsAdded }),
     source.torrentsFailed > 0 && t("runHistory.outcome.failedCount", { count: source.torrentsFailed }),
     source.torrentsSkipped > 0 && t("runHistory.dialog.skipped", { count: source.torrentsSkipped }),
+    source.totalTorrents > 0 && t("runHistory.searched", { count: source.totalTorrents, searched: source.processed }),
     source.waitingTorrents > 0 && t("runHistory.source.waiting", { count: source.waitingTorrents }),
   ].filter(text => text !== false)
-  if (counts.length === 0) return null
-  return <span className="tabular-nums text-muted-foreground"> · {counts.join(" · ")}</span>
+  return counts.map(text => (
+    <Fragment key={text}>
+      <span aria-hidden="true" className="text-muted-foreground"> · </span>
+      <span className="inline-block tabular-nums text-muted-foreground">{text}</span>
+    </Fragment>
+  ))
 }
 
 export function SourceOutage({ source, alreadyNamed }: { source: CrossSeedSearchSource; alreadyNamed?: boolean }) {
