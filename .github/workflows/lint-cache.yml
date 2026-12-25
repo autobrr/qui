@@ -1,8 +1,8 @@
 name: Lint cache
 
 # A pull request can read the caches of its own branch and of develop only, and
-# lint.yml runs only on pull requests. This run on develop saves the
-# golangci-lint cache that the first lint of each pull request then reads.
+# lint.yml runs only on pull requests. The first push of a day to develop saves
+# the cache that the "backend" job of lint.yml reads.
 on:
   push:
     branches:
@@ -19,11 +19,10 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}
-  cancel-in-progress: true
 
 jobs:
   warm:
-    name: Save the golangci-lint cache
+    name: Save the lint cache
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -32,14 +31,45 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Pick the day of the lint cache
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Look for the lint cache of today
+        id: cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-lint-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ steps.day.outputs.day }}
+          lookup-only: true
+
       - name: Set up Go
+        if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
 
       - name: Lint backend
+        if: steps.cache.outputs.cache-hit != 'true'
         uses: golangci/golangci-lint-action@v9.3.0
         with:
           version: v2.15.0
-          cache-invalidation-interval: 1
+          skip-cache: true
+
+      - name: Find Go functions that nothing reaches
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: go run ./scripts/deadcode
+
+      - name: Save the lint cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: ${{ steps.cache.outputs.cache-primary-key }}
