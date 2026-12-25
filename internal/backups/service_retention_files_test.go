@@ -220,3 +220,16 @@ func checkRetentionRetriesRunsItCouldNotRemove(t *testing.T, db *database.DB) {
 	rig.requireRuns(t, kept)
 	require.FileExists(t, shared)
 }
+
+func TestRetentionCleansUpWhenAnExpiredRunIsAlreadyGone(t *testing.T) {
+	t.Parallel()
+	rig := newRetentionRig(t, setupTestBackupDB(t), 1)
+	manifest := rig.writeFile(t, "expired.json")
+	gone := rig.hourlyRun(t, 1, "backups/gone.json", "")
+	expired := rig.hourlyRun(t, 2, "backups/expired.json", "")
+	require.NoError(t, rig.svc.DeleteRun(t.Context(), gone))
+
+	require.NoError(t, rig.svc.cleanupRunFiles(t.Context(), []int64{gone, expired}))
+	rig.requireRuns(t)
+	require.NoFileExists(t, manifest)
+}

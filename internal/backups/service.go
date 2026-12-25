@@ -1444,6 +1444,9 @@ func (s *Service) filesOnlyUsedBy(ctx context.Context, runs []*models.BackupRun)
 	filesByRun := make(map[int64][]string, len(runs))
 	var storedPaths []string
 	for _, run := range runs {
+		if run == nil {
+			continue
+		}
 		filesByRun[run.ID] = nil
 		for _, stored := range []*string{run.ManifestPath, run.ArchivePath} {
 			if stored == nil {
