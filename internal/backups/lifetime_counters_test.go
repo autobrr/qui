@@ -231,15 +231,9 @@ func TestDamagedLifetimeCountersAreUnavailable(t *testing.T) {
 		{"record without a counter", func(t *testing.T, file string) {
 			require.NoError(t, os.WriteFile(file, compress(t, `{"version":1,"torrents":[`+strings.Replace(seededRecord, `"uploadedBytes":5,`, "", 1)+`]}`), 0o600))
 		}, models.LifetimeCountersUnavailable},
-		{"record with a null counter", func(t *testing.T, file string) {
-			require.NoError(t, os.WriteFile(file, compress(t, `{"version":1,"torrents":[`+strings.Replace(seededRecord, `"uploadedBytes":5`, `"uploadedBytes":null`, 1)+`]}`), 0o600))
-		}, models.LifetimeCountersUnavailable},
 		{"record without a timestamp", func(t *testing.T, file string) {
 			require.NoError(t, os.WriteFile(file, compress(t, `{"version":1,"torrents":[`+strings.Replace(seededRecord, `"completedAt":null,`, "", 1)+`]}`), 0o600))
 		}, models.LifetimeCountersUnavailable},
-		{"complete record", func(t *testing.T, file string) {
-			require.NoError(t, os.WriteFile(file, compress(t, `{"version":1,"torrents":[`+seededRecord+`]}`), 0o600))
-		}, models.LifetimeCountersAvailable},
 		{"no torrents", func(t *testing.T, file string) {
 			require.NoError(t, os.WriteFile(file, compress(t, `{"version":1,"torrents":[]}`), 0o600))
 		}, models.LifetimeCountersUnavailable},

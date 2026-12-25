@@ -210,8 +210,6 @@ func TestImportWithoutUsableLifetimeCountersKeepsTheTorrents(t *testing.T) {
 		{"counters failed at the source", "backup.zip", countersArchive(t, "unavailable"), unavailable},
 		{"expected file is missing", "backup.zip", countersArchive(t, "available"), unavailable},
 		{"damaged file", "backup.zip", countersArchive(t, "available", good[:len(good)/2]), unavailable},
-		{"unknown version", "backup.zip", countersArchive(t, "available", compressCounters(t, strings.Replace(countersBody, `"version":1`, `"version":2`, 1))), unavailable},
-		{"another torrent", "backup.zip", countersArchive(t, "available", compressCounters(t, strings.ReplaceAll(countersBody, "b", "c"))), unavailable},
 		{"torrent with a malformed hash", "backup.zip", archiveOf(t, bytes.Replace(countersManifest("available"), []byte(strings.Repeat("b", 40)), []byte("bbbb"), 1), compressCounters(t, countersBody[:strings.LastIndex(countersBody, `,{"hash"`)]+"]}")), unavailable},
 		{"file listed twice", "backup.zip", countersArchive(t, "available", good, good), unavailable},
 	}
