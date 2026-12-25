@@ -270,7 +270,7 @@ func TestLibraryScanAvailability_OnlyTheSourceThatGoesNextAsksItsSlowClient(t *t
 	r.route("Movies", "Seeds")
 	r.route("Extra", "Seeds")
 	opts := SearchRunOptions{InstanceIDs: r.selection("Movies", "TV")}
-	state := &searchRunState{run: &models.CrossSeedSearchRun{}, opts: opts, sources: opts.newSources(), clients: r.svc.newClientChecks()}
+	state := &searchRunState{run: &models.CrossSeedSearchRun{}, opts: opts, sources: opts.newSources(), clients: r.svc.newClientChecks(), history: &collectedResults{}}
 	movies := state.sources[0]
 	for _, source := range state.sources {
 		source.loaded, source.queue = true, []*qbt.Torrent{{Hash: strings.Repeat("a", 40)}}

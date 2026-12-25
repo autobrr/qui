@@ -105,7 +105,7 @@ func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, ca
 	}
 
 	eventType := notifications.EventCrossSeedSearchSucceeded
-	if state.run.Status != models.CrossSeedSearchRunStatusSuccess && (state.run.Status != models.CrossSeedSearchRunStatusPartial || state.lastError != nil) {
+	if state.run.Status != models.CrossSeedSearchRunStatusSuccess && (state.run.Status != models.CrossSeedSearchRunStatusPartial || state.lastError != nil || state.allCandidatesFailed()) {
 		eventType = notifications.EventCrossSeedSearchFailed
 	}
 	if eventType == notifications.EventCrossSeedSearchSucceeded && state.run.Kind == models.CrossSeedSearchRunKindScheduled &&

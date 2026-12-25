@@ -319,7 +319,7 @@ func (rig *crossSeedRunsRig) combinedRun(t *testing.T) int64 {
 		},
 	})
 	require.NoError(t, err)
-	recorder := runhistory.New(rig.authDB, nil).RecordBySource(runhistory.Library, run.ID)
+	recorder := runhistory.New(rig.authDB, nil).RecordBySource(run.ID)
 	for range 3 {
 		recorder.Add(t.Context(), runhistory.Result{Reason: runresult.Added, TorrentName: "Quiet.Fields.2021.1080p.WEB-DL.H.264-KIRI", InstanceID: 1, InstanceName: "Movies", CrossSeedInstanceID: 3, CrossSeedInstanceName: "Seeds"})
 	}

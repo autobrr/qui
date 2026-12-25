@@ -304,7 +304,7 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 	s.searchState = state
 	s.searchMu.Unlock()
 
-	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: opts.InstanceID})
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: storedRun.InstanceID})
 
 	started := cloneSearchRun(storedRun)
 	go s.searchRunLoop(withRecheckReporting(withRouteRun(runCtx)), state)
@@ -318,12 +318,7 @@ func (s *Service) libraryRunHistory(run *models.CrossSeedSearchRun) *runhistory.
 			return s.automationStore.SaveSearchRunFailedResults(ctx, run.ID, saved.Failed+saved.Stranded)
 		})
 	}
-	return s.runHistory.RecordBySource(runhistory.Library, run.ID).WithRowFacts(func(ctx context.Context, saved runhistory.ClassCounts) error {
-		if err := s.automationStore.SaveSearchRunFailedResults(ctx, run.ID, saved.Failed+saved.Stranded); err != nil {
-			return err
-		}
-		return s.automationStore.SaveSearchRunSourceFailedResults(ctx, run.ID)
-	})
+	return s.runHistory.RecordBySource(run.ID)
 }
 
 func (s *Service) CancelSearchRun() {
@@ -472,14 +467,14 @@ func (s *Service) SearchRunResults(ctx context.Context, runID int64, query runhi
 	if s.automationStore == nil {
 		return nil, ErrSearchRunNotFound
 	}
-	run, err := s.automationStore.GetSearchRun(ctx, runID)
+	run, err := s.automationStore.GetVisibleSearchRun(ctx, runID, s.MultiInstanceLibraryScan())
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrSearchRunNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("load library run: %w", err)
 	}
-	if !s.scopeResults(run, &query) {
+	if !scopeResults(run, &query) {
 		return nil, ErrSearchRunNotFound
 	}
 	page, err := s.runHistory.Results(ctx, runhistory.Library, run.ID, run.ResultsKept, query)
@@ -683,6 +678,10 @@ func addRunError(run *models.CrossSeedSearchRun, msg string) {
 	run.ErrorMessage = &msg
 }
 
+func (state *searchRunState) allCandidatesFailed() bool {
+	return state.lastCandidateErr != nil && state.run.Processed > 0 && state.run.TorrentsFailed >= state.run.Processed
+}
+
 func (s *Service) finalizeSearchRun(state *searchRunState, canceled bool) {
 	turnErr := s.saveTurns(context.Background(), state)
 	completed := time.Now().UTC()
@@ -696,7 +695,7 @@ func (s *Service) finalizeSearchRun(state *searchRunState, canceled bool) {
 		state.run.Status = models.CrossSeedSearchRunStatusFailed
 		errMsg := state.lastError.Error()
 		state.run.ErrorMessage = &errMsg
-	} else if state.lastCandidateErr != nil && state.run.Processed > 0 && state.run.TorrentsFailed >= state.run.Processed {
+	} else if state.allCandidatesFailed() {
 		state.run.Status = models.CrossSeedSearchRunStatusFailed
 		errMsg := fmt.Sprintf("all %d searched candidates failed; last error: %v", state.run.Processed, state.lastCandidateErr)
 		state.run.ErrorMessage = &errMsg
@@ -737,7 +736,7 @@ func (s *Service) finalizeSearchRun(state *searchRunState, canceled bool) {
 	s.notifySearchRun(context.Background(), state, canceled)
 	s.wakeLibrarySchedule()
 
-	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: cmp.Or(state.run.InstanceID, state.opts.InstanceID)})
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: state.run.InstanceID})
 }
 
 func dedupCacheKey(instanceID int, torrents []*qbt.Torrent) string {
@@ -1602,6 +1601,9 @@ func (s *Service) finishSearchCandidate(ctx context.Context, state *searchRunSta
 	s.searchMu.Unlock()
 	if !failed || ctx.Err() == nil {
 		state.unfinished = nil
+	}
+	if state.opts.combined() {
+		s.completeSources(state, state.unfinished)
 	}
 	s.persistSearchRun(ctx, state)
 }

@@ -58,7 +58,7 @@ func (s *CrossSeedStore) CreateScheduledSearchRun(ctx context.Context, run *Cros
 		if err := saveLastScheduledSearchRun(ctx, tx, run.StartedAt); err != nil {
 			return err
 		}
-		created, err = getSearchRun(ctx, tx, id)
+		created, err = getSearchRun(ctx, tx, id, true)
 		return err
 	})
 	return created, err

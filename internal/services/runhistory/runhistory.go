@@ -109,12 +109,12 @@ func (h *History) Record(kind Kind, runID int64) *Recorder {
 	}
 }
 
-func (h *History) RecordBySource(kind Kind, runID int64) *Recorder {
-	r := h.Record(kind, runID)
+func (h *History) RecordBySource(runID int64) *Recorder {
+	r := h.Record(Library, runID)
 	r.save = func(ctx context.Context, rows []runresultstore.Row) error {
-		return h.store.AppendBySource(ctx, kind.store(), runID, rows)
+		return h.store.AppendBySource(ctx, runID, rows)
 	}
-	return r
+	return r.WithRowFacts(func(context.Context, ClassCounts) error { return nil })
 }
 
 func (r *Recorder) WithRowFacts(save func(context.Context, ClassCounts) error) *Recorder {
@@ -388,8 +388,8 @@ func runCounts(count runresultstore.RunCounts) RunCounts {
 	return run
 }
 
-func (h *History) SourceCounts(ctx context.Context, kind Kind, runIDs []int64) (map[int64]map[int]RunCounts, error) {
-	counts, err := h.store.CountsBySource(ctx, kind.store(), runIDs)
+func (h *History) SourceCounts(ctx context.Context, runIDs []int64) (map[int64]map[int]RunCounts, error) {
+	counts, err := h.store.CountsBySource(ctx, runIDs)
 	if err != nil {
 		return nil, err
 	}

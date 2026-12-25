@@ -198,6 +198,7 @@ func newClientsRig(t *testing.T, names ...string) *clientsRig {
 	r.sync = &scanSync{SyncManager: qbittorrent.NewSyncManager(r.pool, nil)}
 	backends := fsops.NewPool(r.stores, local.NewBackend())
 	r.scheduleFixture = &scheduleFixture{db: db, store: store, notifier: &recordingNotifier{}, notices: systemnotice.New(nil), activity: newActivityLog()}
+	r.activity.combinedRuns = true
 	r.parts = Parts{
 		Instances: r.stores, CrossSeedStore: store, Settings: store, RunHistory: runhistory.New(db, nil), Sync: r.sync,
 		Blocklist: models.NewCrossSeedBlocklistStore(db), BackendPool: backends, Settler: NewSettler(r.sync, nil),

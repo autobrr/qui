@@ -126,17 +126,14 @@ func checkLibraryScanRunSourcesMigration(ctx context.Context, t *testing.T, conn
 	require.NoError(t, err)
 
 	require.Equal(t, before, readRuns(), "each run from before the upgrade keeps every value")
-	var legacyCounts int
-	require.NoError(t, conn.QueryRowContext(ctx, `SELECT SUM(result_count) FROM run_result_counts WHERE source_instance_id = 0`).Scan(&legacyCounts))
-	require.Equal(t, 26, legacyCounts)
 
 	var combined int64
 	require.NoError(t, conn.QueryRowContext(ctx, `INSERT INTO cross_seed_search_runs (status) VALUES ('running') RETURNING id`).Scan(&combined))
 	require.Equal(t, int64(4), combined, "the id of a run that is gone stays unused")
 	_, err = conn.ExecContext(ctx, `
 		INSERT INTO cross_seed_search_run_sources (run_id, instance_id, instance_name, state) VALUES (4, 1, 'Movies', 'pending'), (4, 2, 'TV', 'pending');
-		INSERT INTO run_result_counts (run_kind, run_id, source_instance_id, reason, result_class, result_count) VALUES
-			('library', 4, 1, 'no_match', 'skipped', 1), ('library', 4, 2, 'no_match', 'skipped', 1);
+		INSERT INTO cross_seed_search_run_source_counts (run_id, instance_id, reason, result_class, result_count) VALUES
+			(4, 1, 'no_match', 'skipped', 1), (4, 2, 'no_match', 'skipped', 1);
 		DELETE FROM instances WHERE id = 2;`)
 	require.NoError(t, err)
 
@@ -151,4 +148,13 @@ func checkLibraryScanRunSourcesMigration(ctx context.Context, t *testing.T, conn
 	_, err = conn.ExecContext(ctx, `DELETE FROM cross_seed_search_runs WHERE id = 4`)
 	require.NoError(t, err)
 	require.Zero(t, count(`SELECT COUNT(*) FROM cross_seed_search_run_sources`))
+	require.Zero(t, count(`SELECT COUNT(*) FROM cross_seed_search_run_source_counts`))
+
+	const oldAppend = `
+		INSERT INTO run_result_counts (run_kind, run_id, reason, result_class, result_count) VALUES ('rss', 1, 'added', 'added', 2)
+		ON CONFLICT (run_kind, run_id, reason) DO UPDATE SET result_count = run_result_counts.result_count + excluded.result_count`
+	_, err = conn.ExecContext(ctx, oldAppend)
+	require.NoError(t, err, "a qui from before the change still counts results")
+	require.Equal(t, 11, count(`SELECT result_count FROM run_result_counts WHERE run_kind = 'rss'`))
+	require.Equal(t, 28, count(`SELECT SUM(result_count) FROM run_result_counts`))
 }

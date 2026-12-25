@@ -292,6 +292,7 @@ func (m *scheduleSyncManager) GetTorrentRefsFresh(ctx context.Context, instanceI
 type activityLog struct {
 	mu               sync.Mutex
 	events           []activity.Event
+	combinedRuns     bool
 	runStartsAndEnds int
 	published        chan struct{}
 }
@@ -304,7 +305,7 @@ func (l *activityLog) Publish(ev activity.Event) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.events = append(l.events, ev)
-	if ev.InstanceID != 0 {
+	if ev.InstanceID != 0 || l.combinedRuns {
 		l.runStartsAndEnds++
 	}
 	close(l.published)

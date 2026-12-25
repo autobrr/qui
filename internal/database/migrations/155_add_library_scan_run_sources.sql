@@ -64,7 +64,6 @@ CREATE TABLE cross_seed_search_run_sources (
     torrents_failed INTEGER NOT NULL DEFAULT 0,
     torrents_skipped INTEGER NOT NULL DEFAULT 0,
     waiting_torrents INTEGER NOT NULL DEFAULT 0,
-    results_failed INTEGER NOT NULL DEFAULT 0,
     gazelle_summary_json TEXT,
     crossseed_instance_id INTEGER,
     crossseed_instance_name TEXT NOT NULL DEFAULT '',
@@ -76,19 +75,14 @@ CREATE TABLE cross_seed_search_run_sources (
 
 CREATE INDEX idx_cross_seed_search_run_sources_instance ON cross_seed_search_run_sources(instance_id, run_id);
 
--- source_instance_id is 0 for a run that has no source rows.
-CREATE TABLE run_result_counts_new (
-    run_kind TEXT NOT NULL,
-    run_id INTEGER NOT NULL,
-    source_instance_id INTEGER NOT NULL DEFAULT 0,
+-- run_result_counts keeps one count for each reason of a run, so an older qui
+-- can still add to it. This table splits the counts of a run over several
+-- instances.
+CREATE TABLE cross_seed_search_run_source_counts (
+    run_id INTEGER NOT NULL REFERENCES cross_seed_search_runs(id) ON DELETE CASCADE,
+    instance_id INTEGER NOT NULL,
     reason TEXT NOT NULL,
     result_class TEXT NOT NULL,
     result_count INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (run_kind, run_id, source_instance_id, reason)
+    PRIMARY KEY (run_id, instance_id, reason)
 );
-
-INSERT INTO run_result_counts_new (run_kind, run_id, reason, result_class, result_count)
-SELECT run_kind, run_id, reason, result_class, result_count FROM run_result_counts;
-
-DROP TABLE run_result_counts;
-ALTER TABLE run_result_counts_new RENAME TO run_result_counts;

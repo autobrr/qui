@@ -27,7 +27,7 @@ func (s *Service) countRunSources(ctx context.Context, runs []*models.CrossSeedS
 	if len(ids) == 0 {
 		return nil
 	}
-	bySource, err := s.runHistory.SourceCounts(ctx, runhistory.Library, ids)
+	bySource, err := s.runHistory.SourceCounts(ctx, ids)
 	if err != nil {
 		return fmt.Errorf("count library run results by source: %w", err)
 	}
@@ -60,12 +60,11 @@ func showSource(run *models.CrossSeedSearchRun, source *models.SearchRunSource) 
 	run.WaitingTorrents, run.GazelleSummary = source.WaitingTorrents, source.GazelleSummary
 }
 
-func (s *Service) scopeResults(run *models.CrossSeedSearchRun, query *runhistory.Query) bool {
+func scopeResults(run *models.CrossSeedSearchRun, query *runhistory.Query) bool {
 	if run.InstanceID != 0 {
 		only := query.SourceID
 		query.SourceID = 0
 		return only == 0 || only == run.InstanceID
 	}
-	return s.MultiInstanceLibraryScan() &&
-		(query.SourceID == 0 || slices.ContainsFunc(run.Sources, func(source models.SearchRunSource) bool { return source.InstanceID == query.SourceID }))
+	return query.SourceID == 0 || slices.ContainsFunc(run.Sources, func(source models.SearchRunSource) bool { return source.InstanceID == query.SourceID })
 }

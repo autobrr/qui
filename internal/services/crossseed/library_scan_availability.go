@@ -200,7 +200,7 @@ func (s *Service) checkSources(ctx context.Context, state *searchRunState) error
 	if !state.opts.combined() {
 		return nil
 	}
-	s.completeSources(state)
+	s.completeSources(state, nil)
 	fresh := state.clients.reread || slices.ContainsFunc(state.sources, func(source *searchSource) bool { return source.suspect })
 	if !state.clients.passDue() && !fresh && !state.canRejoin() {
 		return nil
@@ -215,7 +215,9 @@ func (s *Service) checkSources(ctx context.Context, state *searchRunState) error
 			}
 		}
 	}
-	return s.checkEach(ctx, state, fresh, false, open...)
+	err := s.checkEach(ctx, state, fresh, false, open...)
+	s.saveSettled(ctx, state, nil)
+	return err
 }
 
 func (s *Service) rejoinAnswered(ctx context.Context, state *searchRunState) {
@@ -240,13 +242,28 @@ func (state *searchRunState) canRejoin() bool {
 	return slices.ContainsFunc(state.sources, func(source *searchSource) bool { return state.clients.recovered(source.blockedOn) })
 }
 
-func (s *Service) completeSources(state *searchRunState) {
+func (s *Service) completeSources(state *searchRunState, searching *searchSource) {
 	s.searchMu.Lock()
 	defer s.searchMu.Unlock()
 	for _, source := range state.sources {
-		if source.loaded && !source.suspect && source.status.State == models.SearchSourceSearching && !source.hasWork() {
+		if source != searching && source.loaded && !source.suspect && source.status.State == models.SearchSourceSearching && !source.hasWork() {
 			source.status.State = models.SearchSourceCompleted
 		}
+	}
+}
+
+func (s *Service) saveSettled(ctx context.Context, state *searchRunState, searching *searchSource) {
+	if !state.opts.combined() {
+		return
+	}
+	s.completeSources(state, searching)
+	s.searchMu.RLock()
+	saved := slices.EqualFunc(state.run.Sources, state.sources, func(stored models.SearchRunSource, source *searchSource) bool {
+		return stored.State == source.status.State || stored.State.Open() && source.status.State.Open()
+	})
+	s.searchMu.RUnlock()
+	if !saved {
+		s.persistSearchRun(ctx, state)
 	}
 }
 
@@ -258,7 +275,7 @@ func (s *Service) settleSource(ctx context.Context, state *searchRunState, sourc
 	if source.suspect {
 		err = s.checkEach(ctx, state, true, true, source)
 	}
-	s.completeSources(state)
+	s.saveSettled(ctx, state, nil)
 	return err
 }
 
@@ -267,6 +284,9 @@ func (s *Service) checkEach(ctx context.Context, state *searchRunState, fresh, a
 	defer cancel()
 	needs := s.askNeeds(ctx, patience, state.clients, fresh, alone, sources...)
 	for i, source := range sources {
+		if i > 0 {
+			s.saveSettled(ctx, state, nil)
+		}
 		if err := s.checkSource(ctx, state, source, &needs[i]); err != nil {
 			return err
 		}
@@ -383,6 +403,7 @@ func (s *Service) deferCandidate(ctx context.Context, state *searchRunState, can
 	state.run.Processed--
 	source.status.Processed--
 	s.searchMu.Unlock()
+	s.saveSettled(ctx, state, nil)
 	return true
 }
 
@@ -390,7 +411,7 @@ func (state *searchRunState) closeSources(canceled bool) {
 	if !state.opts.combined() {
 		return
 	}
-	finished, lost := false, state.lastError != nil
+	finished, idle, lost := false, false, state.lastError != nil
 	for _, source := range state.sources {
 		status := &source.status
 		if !source.blocked && !status.State.Finished() {
@@ -400,6 +421,7 @@ func (state *searchRunState) closeSources(canceled bool) {
 			}
 		}
 		finished = finished || status.State.Finished()
+		idle = idle || status.State.Finished() && status.Processed == 0
 		if outage := sourceOutage(status); outage != "" {
 			addRunError(state.run, outage)
 			lost = true
@@ -411,7 +433,8 @@ func (state *searchRunState) closeSources(canceled bool) {
 		if state.run.ErrorMessage == nil {
 			addRunError(state.run, "every selected instance was turned off in qui")
 		}
-	case finished && lost && (state.run.Status == models.CrossSeedSearchRunStatusSuccess || state.lastError != nil):
+	case lost && finished && (state.run.Status == models.CrossSeedSearchRunStatusSuccess || state.lastError != nil),
+		lost && idle && state.run.Status == models.CrossSeedSearchRunStatusFailed:
 		state.run.Status = models.CrossSeedSearchRunStatusPartial
 	}
 }

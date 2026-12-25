@@ -17,6 +17,8 @@ import (
 	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/models/runresultstore"
+	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/testutil/testdb"
@@ -42,9 +44,10 @@ func TestLibraryScanHistory_EachSourceSeesItsOwnPartOfTheRun(t *testing.T) {
 
 	end := r.scan("Movies", "TV")
 
-	movies, tv := r.clients["Movies"].id, r.clients["TV"].id
 	require.Equal(t, models.CrossSeedSearchRunStatusSuccess, end.run.Status)
 	require.Zero(t, end.run.InstanceID, "no source owns the run")
+	change := activity.Event{Kind: activity.KindCrossSeedSearch}
+	require.Equal(t, []activity.Event{change, change}, r.activity.take(), "the start and the end reach the history of every instance")
 	require.Equal(t, 3, end.run.CrossSeedsAdded)
 
 	page, err := r.svc.SearchRunResults(t.Context(), end.run.ID, runhistory.Query{})
@@ -63,49 +66,73 @@ func TestLibraryScanHistory_EachSourceSeesItsOwnPartOfTheRun(t *testing.T) {
 		require.Equal(t, destination, line.CrossSeedInstanceName)
 	}
 
+	list, err := r.svc.ListSearchRuns(t.Context(), r.clients["TV"].id, models.CrossSeedRunFilterAll, 10, 0)
+	require.NoError(t, err)
+	tv := list.Runs[0]
+	require.Equal(t, [3]int{2, 0, 2}, [3]int{tv.Processed, tv.CrossSeedsAdded, tv.GazelleSummary[0].Asked})
+	require.Equal(t, 6, end.run.GazelleSummary[0].Asked)
+}
+
+func TestLibraryScanHistory_ALostSourceMarksOnlyItsOwnHistory(t *testing.T) {
 	for _, tt := range []struct {
-		name       string
-		instanceID int
-		processed  int
-		counts     runhistory.ClassCounts
-		added      int
-		asked      int
+		tv  models.SearchSourceState
+		run models.CrossSeedSearchRunStatus
 	}{
-		{name: "all", processed: 6, counts: runhistory.ClassCounts{Added: 3, Skipped: 3}, added: 1, asked: 6},
-		{name: "Movies", instanceID: movies, processed: 4, counts: runhistory.ClassCounts{Added: 3, Skipped: 1}, added: 1, asked: 4},
-		{name: "TV", instanceID: tv, processed: 2, counts: runhistory.ClassCounts{Skipped: 2}, asked: 2},
+		{tv: models.SearchSourceNoMatches, run: models.CrossSeedSearchRunStatusPartial},
+		{tv: models.SearchSourceNothingDue, run: models.CrossSeedSearchRunStatusPartial},
+		{tv: models.SearchSourceDisabled, run: models.CrossSeedSearchRunStatusFailed},
 	} {
-		t.Run(tt.name, func(t *testing.T) {
-			list, err := r.svc.ListSearchRuns(t.Context(), tt.instanceID, models.CrossSeedRunFilterAll, 10, 0)
-			require.NoError(t, err)
-			require.Len(t, list.Runs, 1)
-			run := list.Runs[0]
-			require.Equal(t, tt.counts, run.Counts)
-			require.Equal(t, [2]int{tt.processed, tt.counts.Added}, [2]int{run.Processed, run.CrossSeedsAdded})
-			require.Equal(t, tt.asked, run.GazelleSummary[0].Asked)
-			require.Len(t, run.Sources, 2, "a row keeps every source of the run")
-			require.Equal(t, models.CrossSeedRunFilterCounts{All: 1, Added: tt.added}, list.FilterCounts)
-			require.Equal(t, tt.counts.Added, list.Summary.Added7Days)
-			require.Equal(t, tt.counts, list.Summary.LastRun.Counts)
-
-			added, err := r.svc.ListSearchRuns(t.Context(), tt.instanceID, models.CrossSeedRunFilterAdded, 10, 0)
-			require.NoError(t, err)
-			require.Len(t, added.Runs, tt.added)
-
-			page, err := r.svc.SearchRunResults(t.Context(), end.run.ID, runhistory.Query{SourceID: tt.instanceID, Limit: 1, Offset: 1})
-			require.NoError(t, err)
-			require.Len(t, page.Results, 1)
-			require.Equal(t, tt.processed, page.Total)
-			require.Equal(t, tt.counts, page.ClassCounts)
-			found, err := r.svc.SearchRunResults(t.Context(), end.run.ID, runhistory.Query{SourceID: tt.instanceID, Search: "shared"})
-			require.NoError(t, err)
-			want := map[string][]string{"Movies": {shared}, "TV": {shared}}
-			if tt.instanceID != 0 {
-				want = map[string][]string{tt.name: {shared}}
+		t.Run(string(tt.tv), func(t *testing.T) {
+			r := newClientsRig(t, "Movies", "TV", "Seeds")
+			r.route("Movies", "Seeds")
+			switch tt.tv {
+			case models.SearchSourceNothingDue:
+				r.hold("TV", "Show1")
+				r.scan("Movies", "TV")
+			case models.SearchSourceDisabled:
+				r.turnOff("TV")
 			}
-			require.Equal(t, want, namesBySource(found))
+			r.hold("Movies", "Movie1")
+			r.site.during("Movie1", func() { r.down("Seeds") })
+
+			end := r.scan("Movies", "TV")
+
+			require.Equal(t, map[string]models.SearchSourceState{"Movies": models.SearchSourceInterrupted, "TV": tt.tv}, end.states())
+			require.Equal(t, tt.run, end.run.Status)
+			require.Contains(t, end.message(), "all 1 searched candidates failed")
+			for name, want := range map[string]int{"Movies": 1, "TV": 0} {
+				list, err := r.svc.ListSearchRuns(t.Context(), r.clients[name].id, models.CrossSeedRunFilterFailed, 10, 0)
+				require.NoError(t, err)
+				require.Len(t, list.Runs, want, name)
+				require.Equal(t, want, list.FilterCounts.Failed, name)
+			}
 		})
 	}
+}
+
+func TestLibraryScanHistory_KeepsASettledSourceBeforeTheNextOneSearches(t *testing.T) {
+	r := newClientsRig(t, "Empty", "Movies", "TV")
+	r.hold("Movies", "Movie1")
+	r.hold("TV", "Show1")
+	stored := map[string][]models.SearchSourceState{}
+	for _, label := range []string{"Movie1", "Show1"} {
+		r.site.during(label, func() {
+			list, err := r.svc.ListSearchRuns(context.Background(), 0, models.CrossSeedRunFilterAll, 1, 0)
+			if err != nil || len(list.Runs) == 0 {
+				return
+			}
+			for i := range list.Runs[0].Sources {
+				stored[label] = append(stored[label], list.Runs[0].Sources[i].State)
+			}
+		})
+	}
+
+	r.scan("Empty", "Movies", "TV")
+
+	require.Equal(t, models.SearchSourceNoMatches, stored["Movie1"][0])
+	require.True(t, stored["Movie1"][1].Open(), "its last torrent is not done yet")
+	require.Equal(t, models.SearchSourceCompleted, stored["Show1"][1])
+	require.True(t, stored["Show1"][2].Open())
 }
 
 type combinedHistoryRig struct {
@@ -136,7 +163,7 @@ func newCombinedHistoryRig(t *testing.T, db *database.DB) *combinedHistoryRig {
 	return r
 }
 
-func (r *combinedHistoryRig) run(ago time.Duration, names ...string) int64 {
+func (r *combinedHistoryRig) start(ago time.Duration, names ...string) *models.CrossSeedSearchRun {
 	r.t.Helper()
 	run := &models.CrossSeedSearchRun{Status: models.CrossSeedSearchRunStatusRunning, StartedAt: time.Now().Add(-ago).UTC()}
 	if len(names) == 1 {
@@ -148,6 +175,12 @@ func (r *combinedHistoryRig) run(ago time.Duration, names ...string) int64 {
 	}
 	run, err := r.store.CreateSearchRun(r.t.Context(), run)
 	require.NoError(r.t, err)
+	return run
+}
+
+func (r *combinedHistoryRig) run(ago time.Duration, names ...string) int64 {
+	r.t.Helper()
+	run := r.start(ago, names...)
 	recorder := r.svc.libraryRunHistory(run)
 	for i := range run.Sources {
 		source := &run.Sources[i]
@@ -218,6 +251,7 @@ func (r *combinedHistoryRig) requireGone(run int64) {
 	require.ErrorIs(r.t, err, ErrSearchRunNotFound)
 	for _, query := range []string{
 		`SELECT COUNT(*) FROM cross_seed_search_run_sources WHERE run_id = ?`,
+		`SELECT COUNT(*) FROM cross_seed_search_run_source_counts WHERE run_id = ?`,
 		`SELECT COUNT(*) FROM run_results WHERE run_kind = 'library' AND run_id = ?`,
 		`SELECT COUNT(*) FROM run_result_counts WHERE run_kind = 'library' AND run_id = ?`,
 	} {
@@ -324,9 +358,28 @@ func checkSourceFilter(t *testing.T, db *database.DB) {
 	}
 	_, err := r.svc.SearchRunResults(t.Context(), single, runhistory.Query{SourceID: r.ids["TV"]})
 	require.ErrorIs(t, err, ErrSearchRunNotFound, "TV took no part in the run")
-	page, err := r.svc.SearchRunResults(t.Context(), single, runhistory.Query{SourceID: r.ids["Movies"]})
+
+	saved := r.start(time.Minute, "Movies", "TV")
+	saved.Sources[0].State = models.SearchSourceCompleted
+	require.NoError(t, r.store.UpdateSearchRunProgress(t.Context(), saved))
+	rows := make([]runresultstore.Row, 0, 2)
+	for i, class := range []runresult.Class{runresult.ClassFailed, runresult.ClassStranded} {
+		rows = append(rows, runresultstore.Row{Seq: int64(i + 1), Class: string(class), Reason: string(class), InstanceID: r.ids["Movies"], CreatedAt: time.Now()})
+	}
+	for range 2 {
+		require.NoError(t, runresultstore.New(db).AppendBySource(t.Context(), saved.ID, rows))
+	}
+	_, err = r.store.MarkInterruptedSearchRuns(t.Context(), time.Now(), "qui stopped before it saved anything else")
 	require.NoError(t, err)
-	require.True(t, page.ResultsKept)
+	for name, want := range map[string]struct{ failedRuns, failed7Days int }{"": {3, 3}, "Movies": {1, 2}, "TV": {3, 1}} {
+		list, _ := r.list(name, models.CrossSeedRunFilterFailed)
+		require.Len(t, list.Runs, want.failedRuns, name)
+		require.Equal(t, want.failedRuns, list.FilterCounts.Failed, name)
+		require.Equal(t, want.failed7Days, list.Summary.Failed7Days, name)
+	}
+	page, err := r.svc.SearchRunResults(t.Context(), saved.ID, runhistory.Query{SourceID: r.ids["Movies"]})
+	require.NoError(t, err)
+	require.Len(t, page.Results, 2)
 }
 
 type sourceStatementDB struct {
@@ -335,7 +388,7 @@ type sourceStatementDB struct {
 }
 
 func (db sourceStatementDB) note(query string) {
-	if strings.Contains(query, "cross_seed_search_run_sources") || strings.Contains(query, "COALESCE(instance_id, 0)") {
+	if strings.Contains(query, "cross_seed_search_run_source") {
 		db.seen.Add(1)
 	}
 }
@@ -398,9 +451,9 @@ func TestLibraryScanHistory_RunsNoSourceStatementWhileTheFeatureIsOff(t *testing
 	page, err := r.svc.SearchRunResults(t.Context(), list.Runs[0].ID, runhistory.Query{})
 	require.NoError(t, err)
 	require.Len(t, page.Results, 1)
-	require.Equal(t, int32(1), watched.seen.Load(), "only the prune after a run looks at the sources")
 	_, err = r.svc.SearchRunResults(t.Context(), combined.run.ID, runhistory.Query{})
 	require.ErrorIs(t, err, ErrSearchRunNotFound)
+	require.Equal(t, int32(1), watched.seen.Load(), "only the prune after a run looks at the sources")
 
 	r.start(string(experimental.MultiInstanceLibraryScan))
 	r.stopRunAtEnd(t)

@@ -31,6 +31,10 @@ func (state SearchSourceState) Finished() bool {
 	return state == SearchSourceCompleted || state == SearchSourceNothingDue || state == SearchSourceNoMatches
 }
 
+func (state SearchSourceState) Open() bool {
+	return state == SearchSourcePending || state == SearchSourceSearching
+}
+
 type SearchRunSource struct {
 	InstanceID             int                           `json:"instanceId"`
 	InstanceName           string                        `json:"instanceName"`
@@ -78,7 +82,8 @@ func (scope SearchRunScope) rows() searchRunRows {
 	}
 	if scope.InstanceID == 0 {
 		rows.from, rows.args = `FROM cross_seed_search_runs r WHERE 1 = 1`, nil
-		rows.hasFailed = `(r.results_failed > 0 OR r.status IN ('failed', 'partial'))`
+		rows.failed = combinedFailed(``)
+		rows.hasFailed = `(` + rows.failed + ` > 0 OR r.status IN ('failed', 'partial'))`
 		return rows
 	}
 	rows.from = `
@@ -87,9 +92,17 @@ func (scope SearchRunScope) rows() searchRunRows {
 		WHERE (r.instance_id = ? OR source.run_id IS NOT NULL)`
 	rows.args = []any{scope.InstanceID, scope.InstanceID}
 	rows.added = `COALESCE(source.cross_seeds_added, r.cross_seeds_added)`
-	rows.failed = `COALESCE(source.results_failed, r.results_failed)`
-	rows.hasFailed = `(` + rows.failed + ` > 0 OR r.status = 'failed' OR (r.status = 'partial' AND source.state IN ('unavailable', 'interrupted', 'stopped')))`
+	rows.failed = combinedFailed(` AND counts.instance_id = source.instance_id`)
+	rows.hasFailed = `(` + rows.failed + ` > 0
+		OR (r.status = 'failed' AND (source.run_id IS NULL OR (source.state = 'completed' AND source.processed > 0)))
+		OR (r.status IN ('failed', 'partial') AND source.state IN ('unavailable', 'interrupted', 'stopped')))`
 	return rows
+}
+
+func combinedFailed(only string) string {
+	return `CASE WHEN r.instance_id IS NOT NULL THEN r.results_failed ELSE (
+		SELECT COALESCE(SUM(counts.result_count), 0) FROM cross_seed_search_run_source_counts counts
+		WHERE counts.run_id = r.id AND counts.result_class IN ('failed', 'stranded')` + only + `) END`
 }
 
 func (rows *searchRunRows) matching(filter CrossSeedRunFilter) string {
@@ -235,23 +248,6 @@ func loadSearchRunSources(ctx context.Context, db searchRunDB, runs ...*CrossSee
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("iterate search run sources: %w", err)
-	}
-	return nil
-}
-
-func (s *CrossSeedStore) SaveSearchRunSourceFailedResults(ctx context.Context, runID int64) error {
-	const query = `
-		UPDATE cross_seed_search_run_sources SET results_failed = (
-			SELECT COALESCE(SUM(counts.result_count), 0)
-			FROM run_result_counts counts
-			WHERE counts.run_kind = 'library' AND counts.run_id = cross_seed_search_run_sources.run_id
-			  AND counts.source_instance_id = cross_seed_search_run_sources.instance_id
-			  AND counts.result_class IN ('failed', 'stranded')
-		)
-		WHERE run_id = ?
-	`
-	if _, err := s.db.ExecContext(ctx, query, runID); err != nil {
-		return fmt.Errorf("save failed results of search run sources: %w", err)
 	}
 	return nil
 }

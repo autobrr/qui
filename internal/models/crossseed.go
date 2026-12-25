@@ -1447,7 +1447,7 @@ func (s *CrossSeedStore) CreateSearchRun(ctx context.Context, run *CrossSeedSear
 		if err != nil {
 			return err
 		}
-		created, err = getSearchRun(ctx, tx, id)
+		created, err = getSearchRun(ctx, tx, id, true)
 		return err
 	})
 	return created, err
@@ -1641,19 +1641,25 @@ func updateSearchRunProgress(ctx context.Context, db searchRunDB, run *CrossSeed
 }
 
 func (s *CrossSeedStore) GetSearchRun(ctx context.Context, id int64) (*CrossSeedSearchRun, error) {
-	return getSearchRun(ctx, s.db, id)
+	return getSearchRun(ctx, s.db, id, true)
 }
 
-func getSearchRun(ctx context.Context, db searchRunDB, id int64) (*CrossSeedSearchRun, error) {
-	const query = `
+func (s *CrossSeedStore) GetVisibleSearchRun(ctx context.Context, id int64, combined bool) (*CrossSeedSearchRun, error) {
+	return getSearchRun(ctx, s.db, id, combined)
+}
+
+func getSearchRun(ctx context.Context, db searchRunDB, id int64, combined bool) (*CrossSeedSearchRun, error) {
+	query := `
 		SELECT id, instance_id, kind, status, started_at, completed_at,
 		       total_torrents, processed, torrents_with_cross_seeds, cross_seeds_added,
 		       torrents_failed, torrents_skipped, message, error_message, filters_json,
 		       indexer_ids_json, interval_seconds, cooldown_minutes,
 		       results_kept, gazelle_summary_json, search_limit, waiting_torrents, created_at
 		FROM cross_seed_search_runs
-		WHERE id = ?
-	`
+		WHERE id = ?`
+	if !combined {
+		query += ` AND instance_id IS NOT NULL`
+	}
 
 	run, err := scanCrossSeedSearchRun(db.QueryRowContext(ctx, query, id))
 	if err != nil {
