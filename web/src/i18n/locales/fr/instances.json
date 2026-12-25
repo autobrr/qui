@@ -2264,11 +2264,13 @@
         "categories": "Restauration des catégories…",
         "tags": "Restauration des étiquettes…",
         "torrents": "Restauration des torrents : {{done}} sur {{total}}"
-      }
+      },
+      "lifetimeCountersNotApplied": "Cette sauvegarde contient les compteurs cumulés. Cette version de qui ne peut pas les restaurer : les torrents ajoutés repartent de zéro. Les torrents existants gardent leurs compteurs actuels.",
+      "lifetimeCountersUnavailable": "qui n'a pas pu enregistrer ou lire les compteurs cumulés de cette sauvegarde. Les torrents ajoutés par cette restauration repartent de zéro."
     },
     "import": {
       "title": "Importer une sauvegarde",
-      "description": "Téléversez une archive de sauvegarde (avec fichiers torrent) ou manifest.json (métadonnées uniquement). Formats d'archive : zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
+      "description": "Téléversez une archive de sauvegarde pour importer les fichiers torrent et les compteurs cumulés enregistrés. Un manifest.json seul n'importe que les métadonnées, sans fichiers torrent ni compteurs cumulés. Formats d'archive : zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
       "fileLabel": "Fichier de sauvegarde",
       "selectedFile": "Sélectionné : {{name}} ({{size}} Ko)",
       "cancel": "Annuler",
@@ -2350,7 +2352,9 @@
         "size": "Taille",
         "cachedTorrent": "Torrent en Cache"
       },
-      "showFewer": "Afficher moins"
+      "showFewer": "Afficher moins",
+      "lifetimeCounters": "Compteurs cumulés inclus ({{size}})",
+      "lifetimeCountersUnavailable": "qui n'a pas pu enregistrer ou lire les compteurs cumulés de cette sauvegarde. Vous pouvez tout de même restaurer les torrents."
     },
     "toasts": {
       "settingsUpdated": "Paramètres de sauvegarde mis à jour",

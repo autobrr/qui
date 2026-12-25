@@ -2217,11 +2217,13 @@
         "categories": "正在恢复分类…",
         "tags": "正在恢复标签…",
         "torrents": "正在恢复种子：{{done}} / {{total}}"
-      }
+      },
+      "lifetimeCountersNotApplied": "此备份包含累计计数。此版本的 qui 无法恢复这些计数，因此添加的种子将从零开始。现有种子保留其当前计数。",
+      "lifetimeCountersUnavailable": "qui 无法保存或读取此备份的累计计数。此次恢复添加的种子将从零开始。"
     },
     "import": {
       "title": "导入备份",
-      "description": "上传备份归档（包含种子文件）或 manifest.json（仅元数据）。归档格式：zip、tar.gz、tar.zst、tar.br、tar.xz、tar。",
+      "description": "上传备份归档以导入种子文件和已保存的累计计数。单独上传 manifest.json 仅导入元数据，不包含种子文件和累计计数。归档格式：zip、tar.gz、tar.zst、tar.br、tar.xz、tar。",
       "fileLabel": "备份文件",
       "selectedFile": "已选择：{{name}}（{{size}} KB）",
       "cancel": "取消",
@@ -2302,7 +2304,9 @@
         "size": "大小",
         "cachedTorrent": "缓存种子"
       },
-      "showFewer": "收起"
+      "showFewer": "收起",
+      "lifetimeCounters": "包含累计计数（{{size}}）",
+      "lifetimeCountersUnavailable": "qui 无法保存或读取此备份的累计计数。您仍然可以恢复种子。"
     },
     "toasts": {
       "settingsUpdated": "备份设置已更新",

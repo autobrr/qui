@@ -10189,11 +10189,11 @@ paths:
                 archive:
                   type: string
                   format: binary
-                  description: Compressed backup archive (zip, tar.gz, tar.zst, tar.br, tar.xz, tar) containing manifest.json and torrent files
+                  description: Compressed backup archive (zip, tar.gz, tar.zst, tar.br, tar.xz, tar) containing manifest.json, torrent files, and the lifetime counters when the backup has them
                 manifest:
                   type: string
                   format: binary
-                  description: JSON manifest file exported from a backup run
+                  description: JSON manifest file exported from a backup run. It holds metadata only, without torrent files and lifetime counters.
       responses:
         '201':
           description: Manifest imported successfully
@@ -10257,6 +10257,9 @@ paths:
               schema:
                 type: object
                 description: Restore plan payload
+                properties:
+                  lifetimeCounters:
+                    $ref: '#/components/schemas/BackupLifetimeCounters'
         '400':
           description: Invalid request payload
         '404':
@@ -10334,7 +10337,7 @@ paths:
       tags:
         - Backups
       summary: Download backup archive
-      description: Download the backup archive for the specified backup run in the requested format.
+      description: Download the backup archive for the specified backup run in the requested format. The archive includes the lifetime counters when the run has them.
       parameters:
         - $ref: '#/components/parameters/instanceID'
         - name: runId
@@ -16784,6 +16787,30 @@ components:
           items:
             type: string
           nullable: true
+        lifetimeCounters:
+          $ref: '#/components/schemas/BackupLifetimeCounters'
+
+    BackupLifetimeCounters:
+      type: object
+      description: >-
+        The lifetime counters that qui saved with a backup run: uploaded and downloaded bytes, active and seeding time, and
+        the added, completed, last seen complete, and last activity times of each torrent. Absent when the backup never
+        included them, for example a backup from an older qui or an imported standalone manifest. qui saves the counters and
+        does not apply them: a torrent that a restore adds starts at zero.
+      required:
+        - state
+        - sizeBytes
+      properties:
+        state:
+          type: string
+          enum: ["available", "unavailable"]
+          description: >-
+            "unavailable" means that the backup should have the counters, but qui could not save or read them. The torrents of
+            the backup can still be restored.
+        sizeBytes:
+          type: integer
+          format: int64
+          description: Compressed size of the saved counters. 0 when they are unavailable. totalBytes does not include it.
 
     CategorySnapshot:
       type: object

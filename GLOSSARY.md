@@ -74,6 +74,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 - **Statistics**: The page that shows Transfer history. _Avoid_: stats page, history page.
 - **Transfer history**: The upload and download bytes that qui recorded, for each period, torrent, tracker, and category. It keeps the bytes of deleted torrents. _Avoid_: bandwidth (that is a speed), tracker history.
+- **Lifetime counters**: The cumulative upload and download totals, durations, and timestamps that qBittorrent keeps for one torrent. qBittorrent derives the ratio from its counters and completed data. A backup run saves them. _Avoid_: Statistics, Transfer history (the bytes that qui recorded over time), tracker statistics.
 - **Baseline**: The upload and download bytes that a torrent already had when qui first recorded its instance. It has no date. All-time numbers include it, and charts do not. _Avoid_: backfill, opening balance.
 - **Recording gap**: A time when qui did not observe an instance. The bytes of the gap land on the first hour after it, with a mark. _Avoid_: missing data, downtime.
 - **Live sample**: One reading of the upload and download speed of an instance, which qui keeps in memory for the **Live** view of the Dashboard chart. qui takes it from the reads of the instance that it makes anyway, and keeps the last 3 minutes. A restart of qui clears it. _Avoid_: speed history, live history.

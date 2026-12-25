@@ -12,9 +12,10 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { server } from "@/test/msw/server"
+import type { BackupLifetimeCounters } from "@/types"
 
 const stubs = vi.hoisted(() => ({
-  translation: { t: (key: string) => key, i18n: { language: "en", resolvedLanguage: "en" } },
+  translation: { t: (key: string, values?: { size?: string }) => values?.size ? `${key} ${values.size}` : key, i18n: { language: "en", resolvedLanguage: "en" } },
 }))
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -73,7 +74,7 @@ afterEach(() => {
 
 type ManifestItem = { hash: string; name: string; category?: string; tags?: string[]; sizeBytes: number }
 
-function serveBackups(manifestItems: ManifestItem[], torrents: Record<string, unknown>) {
+function serveBackups(manifestItems: ManifestItem[], torrents: Record<string, unknown>, lifetimeCounters?: BackupLifetimeCounters) {
   server.use(
     http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "A", host: "http://a.test", connected: true }])),
     http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentExport: true })),
@@ -89,6 +90,7 @@ function serveBackups(manifestItems: ManifestItem[], torrents: Record<string, un
       categories: { movies: { name: "movies", savePath: "/movies" } },
       tags: ["hd"],
       items: manifestItems,
+      lifetimeCounters,
     })),
     http.post("*/api/instances/:id/backups/runs/:runId/restore/preview", () => HttpResponse.json({
       mode: "incremental",
@@ -97,6 +99,7 @@ function serveBackups(manifestItems: ManifestItem[], torrents: Record<string, un
       categories: {},
       tags: {},
       torrents,
+      lifetimeCounters,
     }))
   )
 }
@@ -186,5 +189,38 @@ describe("InstanceBackups virtualization", () => {
     const rendered = list.querySelectorAll("li").length
     const spacers = Number.parseFloat(list.style.paddingTop || "0") + Number.parseFloat(list.style.paddingBottom || "0")
     expect(spacers + rendered * rowHeight + (rendered - 1) * rowGap).toBe(count * rowHeight + (count - 1) * rowGap)
+  })
+})
+
+describe("InstanceBackups lifetime counters", () => {
+  const allTexts = [
+    "backups.manifest.lifetimeCounters 742 KiB",
+    "backups.manifest.lifetimeCountersUnavailable",
+    "backups.restore.lifetimeCountersNotApplied",
+    "backups.restore.lifetimeCountersUnavailable",
+  ]
+  const shownTexts = () => allTexts.filter(text => screen.queryByText(text))
+
+  it.each<[string, BackupLifetimeCounters | undefined, string[], string[]]>([
+    ["current", { state: "available", sizeBytes: 742 * 1024 }, [allTexts[0]], [allTexts[2]]],
+    ["older", undefined, [], []],
+    ["damaged", { state: "unavailable", sizeBytes: 0 }, [allTexts[1]], [allTexts[3]]],
+  ])("tells what a %s backup holds and keeps the restore available", async (_, counters, inManifest, inPreview) => {
+    serveBackups(archiveItems(1), { add: plannedAdds(1) }, counters)
+    renderPage()
+
+    fireEvent.click(await screen.findByRole("button", { name: "backups.history.actions.viewManifest" }))
+    await screen.findByText("Archive Release 0")
+    expect(shownTexts()).toEqual(inManifest)
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+
+    fireEvent.click(screen.getByRole("button", { name: "backups.history.restoreFromLatest" }))
+    await screen.findByText("Planned Torrent 0")
+    expect(shownTexts()).toEqual(inPreview)
+    expect(screen.getByRole("button", { name: "backups.restore.runDryRun" }).hasAttribute("disabled")).toBe(false)
+
+    fireEvent.click(screen.getByRole("button", { name: "backups.restore.excludeAria" }))
+    expect(shownTexts()).toEqual([])
   })
 })

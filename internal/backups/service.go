@@ -33,6 +33,7 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/torrentname"
 )
 
@@ -135,6 +136,8 @@ type Manifest struct {
 	Categories   map[string]models.CategorySnapshot `json:"categories,omitempty"`
 	Tags         []string                           `json:"tags,omitempty"`
 	Items        []ManifestItem                     `json:"items"`
+
+	LifetimeCounters *models.LifetimeCounters `json:"lifetimeCounters,omitempty"`
 }
 
 type ManifestItem struct {
@@ -305,6 +308,7 @@ func (s *Service) Start(ctx context.Context) {
 	s.wg.Add(s.cfg.WorkerCount)
 	s.wg.Go(func() {
 		s.cleanupOrphanedBlobs(ctx)
+		s.cleanupOrphanedLifetimeCounters(ctx)
 		for i := 0; i < s.cfg.WorkerCount; i++ {
 			go s.worker(ctx)
 		}
@@ -587,6 +591,8 @@ func (s *Service) handleJob(ctx context.Context, j job) {
 			run.CategoryCounts = result.categoryCounts
 			run.Categories = result.categories
 			run.Tags = result.tags
+			run.LifetimeCounters = result.lifetimeCounters
+			run.LifetimeCountersPath = result.lifetimeCountersPath
 			run.ErrorMessage = nil
 			return nil
 		})
@@ -633,6 +639,9 @@ type backupResult struct {
 	settings        *models.BackupSettings
 	categories      map[string]models.CategorySnapshot
 	tags            []string
+
+	lifetimeCounters     *models.LifetimeCounters
+	lifetimeCountersPath string
 }
 
 func shouldSkipLiveExportForBackup(torrent qbt.Torrent, hasCachedBlob bool, cacheErr error) bool {
@@ -719,6 +728,7 @@ func (s *Service) executeBackup(ctx context.Context, j job) (*backupResult, erro
 
 	items := make([]models.BackupItem, 0, len(torrents))
 	manifestItems := make([]ManifestItem, 0, len(torrents))
+	counters := make([]torrentCounters, 0, len(torrents))
 	usedPaths := make(map[string]int)
 	categoryCounts := make(map[string]int)
 	var totalBytes int64
@@ -859,6 +869,15 @@ func (s *Service) executeBackup(ctx context.Context, j job) (*backupResult, erro
 			manifestItem.SavePath = storeSavePath
 		}
 		manifestItems = append(manifestItems, manifestItem)
+		if hash, err := infohash.Parse(torrent.Hash); err == nil {
+			counters = append(counters, countersOf(torrent, hash))
+		}
+	}
+
+	var savedCounters *models.LifetimeCounters
+	var countersPath string
+	if len(counters) > 0 {
+		savedCounters, countersPath = s.saveLifetimeCounters(ctx, j.runID, counters)
 	}
 
 	manifest := Manifest{
@@ -869,6 +888,8 @@ func (s *Service) executeBackup(ctx context.Context, j job) (*backupResult, erro
 		Categories:   snapshotCategories,
 		Tags:         snapshotTags,
 		Items:        manifestItems,
+
+		LifetimeCounters: savedCounters,
 	}
 
 	manifestData, err := json.MarshalIndent(manifest, "", "  ")
@@ -891,6 +912,9 @@ func (s *Service) executeBackup(ctx context.Context, j job) (*backupResult, erro
 		tags:            snapshotTags,
 		items:           items,
 		settings:        settings,
+
+		lifetimeCounters:     savedCounters,
+		lifetimeCountersPath: countersPath,
 	}, nil
 }
 
@@ -1431,7 +1455,7 @@ func (s *Service) cleanupRunFiles(ctx context.Context, runIDs []int64) error {
 		blobPaths = nil
 	}
 
-	var filesToDelete []string
+	var filesToDelete, countersToDelete []string
 
 	for _, runID := range runIDs {
 		run, exists := runMap[runID]
@@ -1439,31 +1463,36 @@ func (s *Service) cleanupRunFiles(ctx context.Context, runIDs []int64) error {
 			continue
 		}
 
-		if run.ManifestPath != nil {
-			if abs := s.ResolveBackupPath(*run.ManifestPath); abs != "" {
-				filesToDelete = append(filesToDelete, abs)
-			} else {
-				log.Warn().Str("path", *run.ManifestPath).Msg("Skipping manifest with unresolvable path during cleanup")
-			}
-		}
-		if run.ArchivePath != nil {
-			if abs := s.ResolveBackupPath(*run.ArchivePath); abs != "" {
-				filesToDelete = append(filesToDelete, abs)
-			} else {
-				log.Warn().Str("path", *run.ArchivePath).Msg("Skipping archive with unresolvable path during cleanup")
-			}
-		}
+		filesToDelete = append(filesToDelete, s.resolveRunFiles(run.ID, run.ManifestPath, run.ArchivePath)...)
+		countersToDelete = append(countersToDelete, s.resolveRunFiles(run.ID, &run.LifetimeCountersPath)...)
 	}
 
 	s.deleteFilesParallel(ctx, filesToDelete)
 
 	if err := s.store.CleanupRuns(ctx, runIDs); err != nil {
 		log.Warn().Err(err).Msg("Failed to cleanup runs from database")
+	} else {
+		s.deleteFilesParallel(ctx, countersToDelete)
 	}
 
 	s.cleanupTorrentBlobs(ctx, blobPaths)
 
 	return nil
+}
+
+func (s *Service) resolveRunFiles(runID int64, relPaths ...*string) []string {
+	var files []string
+	for _, rel := range relPaths {
+		if rel == nil || *rel == "" {
+			continue
+		}
+		if abs := s.ResolveBackupPath(*rel); abs != "" {
+			files = append(files, abs)
+		} else {
+			log.Warn().Str("path", *rel).Int64("runID", runID).Msg("Skipping backup file with unresolvable path during cleanup")
+		}
+	}
+	return files
 }
 
 func (s *Service) GetSettings(ctx context.Context, instanceID int) (*models.BackupSettings, error) {
@@ -1516,27 +1545,13 @@ func (s *Service) DeleteRun(ctx context.Context, runID int64) error {
 		blobPaths = nil
 	}
 
-	var filesToDelete []string
-	if run.ManifestPath != nil {
-		if abs := s.ResolveBackupPath(*run.ManifestPath); abs != "" {
-			filesToDelete = append(filesToDelete, abs)
-		} else {
-			log.Warn().Str("path", *run.ManifestPath).Msg("Skipping manifest with unresolvable path during delete")
-		}
-	}
-	if run.ArchivePath != nil {
-		if abs := s.ResolveBackupPath(*run.ArchivePath); abs != "" {
-			filesToDelete = append(filesToDelete, abs)
-		} else {
-			log.Warn().Str("path", *run.ArchivePath).Msg("Skipping archive with unresolvable path during delete")
-		}
-	}
-
-	s.deleteFilesParallel(ctx, filesToDelete)
+	s.deleteFilesParallel(ctx, s.resolveRunFiles(run.ID, run.ManifestPath, run.ArchivePath))
 
 	if err := s.store.CleanupRun(ctx, runID); err != nil {
 		return err
 	}
+
+	s.deleteFilesParallel(ctx, s.resolveRunFiles(run.ID, &run.LifetimeCountersPath))
 
 	s.cleanupTorrentBlobs(ctx, blobPaths)
 
@@ -1563,14 +1578,19 @@ func (s *Service) DeleteAllRuns(ctx context.Context, instanceID int) error {
 }
 
 func (s *Service) LoadManifest(ctx context.Context, runID int64) (*Manifest, error) {
+	manifest, _, err := s.loadManifestWithCounters(ctx, runID)
+	return manifest, err
+}
+
+func (s *Service) loadManifestWithCounters(ctx context.Context, runID int64) (*Manifest, []byte, error) {
 	items, err := s.store.ListItems(ctx, runID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	run, err := s.store.GetRun(ctx, runID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	manifest := &Manifest{
@@ -1614,10 +1634,12 @@ func (s *Service) LoadManifest(ctx context.Context, runID int64) (*Manifest, err
 		manifest.Items = append(manifest.Items, entry)
 	}
 
-	return manifest, nil
+	var counters []byte
+	manifest.LifetimeCounters, counters = s.loadLifetimeCounters(run, manifest.Items)
+	return manifest, counters, nil
 }
 
-func (s *Service) ImportManifestFromDir(ctx context.Context, instanceID int, manifestData []byte, requestedBy string, torrentPaths map[string]string) (*models.BackupRun, error) {
+func (s *Service) ImportManifestFromDir(ctx context.Context, instanceID int, manifestData []byte, requestedBy string, torrentPaths map[string]string, countersPath string) (*models.BackupRun, error) {
 	rootDir := s.root
 
 	if runtime.GOOS == "windows" && strings.HasPrefix(rootDir, "/c/") {
@@ -1760,6 +1782,33 @@ func (s *Service) ImportManifestFromDir(ctx context.Context, instanceID int, man
 		log.Info().Int("insertedItems", len(items)).Int64("runID", run.ID).Msg("Successfully inserted backup items")
 	}
 
+	if torrentPaths != nil && manifest.LifetimeCounters != nil {
+		run.LifetimeCounters, run.LifetimeCountersPath = s.importLifetimeCounters(ctx, run.ID, &manifest, items, countersPath)
+	}
+
+	run.TotalBytes = totalTorrentFileBytes
+	run.TorrentCount = len(items)
+	if len(missing) == 0 {
+		now := s.now()
+		run.Status = models.BackupRunStatusSuccess
+		run.CompletedAt = &now
+	}
+	log.Info().Int64("runID", run.ID).Int("torrentCount", len(items)).Int64("totalTorrentFileBytes", totalTorrentFileBytes).Msg("Updating backup run metadata")
+	if err := s.store.UpdateRunMetadata(ctx, run.ID, func(r *models.BackupRun) error {
+		r.Status = run.Status
+		r.CompletedAt = run.CompletedAt
+		r.TotalBytes = run.TotalBytes
+		r.TorrentCount = run.TorrentCount
+		r.LifetimeCounters = run.LifetimeCounters
+		r.LifetimeCountersPath = run.LifetimeCountersPath
+		return nil
+	}); err != nil {
+		log.Error().Err(err).Int64("runID", run.ID).Msg("Failed to update metadata for imported run")
+		s.markImportFailed(context.WithoutCancel(ctx), instanceID, run.ID, "failed to save the imported backup")
+		return nil, fmt.Errorf("failed to update imported run: %w", err)
+	}
+	log.Info().Int64("runID", run.ID).Msg("Successfully updated backup run metadata")
+
 	if len(missing) > 0 {
 		log.Info().Int("missingCount", len(missing)).Msg("Starting background download of missing torrent blobs")
 		s.progressMu.Lock()
@@ -1773,30 +1822,7 @@ func (s *Service) ImportManifestFromDir(ctx context.Context, instanceID int, man
 			s.downloadMissingTorrents(run.ID, instanceID, rootDir, missing)
 		})
 	} else {
-		now := s.now()
-		run.Status = models.BackupRunStatusSuccess
-		run.CompletedAt = &now
-		if err := s.store.UpdateRunMetadata(ctx, run.ID, func(r *models.BackupRun) error {
-			r.Status = models.BackupRunStatusSuccess
-			r.CompletedAt = &now
-			return nil
-		}); err != nil {
-			log.Warn().Err(err).Int64("runID", run.ID).Msg("Failed to mark import run as completed")
-		}
 		s.emitRunActivity(instanceID, run.ID)
-	}
-
-	run.TotalBytes = totalTorrentFileBytes
-	run.TorrentCount = len(items)
-	log.Info().Int64("runID", run.ID).Int("torrentCount", len(items)).Int64("totalTorrentFileBytes", totalTorrentFileBytes).Msg("Updating backup run metadata")
-	if err := s.store.UpdateRunMetadata(ctx, run.ID, func(r *models.BackupRun) error {
-		r.TotalBytes = totalTorrentFileBytes
-		r.TorrentCount = len(items)
-		return nil
-	}); err != nil {
-		log.Warn().Err(err).Int64("runID", run.ID).Msg("Failed to update total bytes and torrent count for imported run")
-	} else {
-		log.Info().Int64("runID", run.ID).Msg("Successfully updated backup run metadata")
 	}
 
 	log.Info().Int64("runID", run.ID).Msg("Manifest import from dir completed successfully")
@@ -1886,6 +1912,19 @@ func (s *Service) downloadMissingTorrents(runID int64, instanceID int, rootDir s
 	}
 
 	s.markImportComplete(instanceID, runID)
+}
+
+func (s *Service) markImportFailed(ctx context.Context, instanceID int, runID int64, msg string) {
+	now := s.now()
+	if err := s.store.UpdateRunMetadata(ctx, runID, func(r *models.BackupRun) error {
+		r.Status = models.BackupRunStatusFailed
+		r.CompletedAt = &now
+		r.ErrorMessage = &msg
+		return nil
+	}); err != nil {
+		log.Error().Err(err).Int64("runID", runID).Msg("Failed to mark import run as failed")
+	}
+	s.emitRunActivity(instanceID, runID)
 }
 
 func (s *Service) markImportComplete(instanceID int, runID int64) {

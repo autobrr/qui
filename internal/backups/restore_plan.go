@@ -87,6 +87,8 @@ type RestorePlan struct {
 	Categories CategoryPlan `json:"categories"`
 	Tags       TagPlan      `json:"tags"`
 	Torrents   TorrentPlan  `json:"torrents"`
+
+	LifetimeCounters *models.LifetimeCounters `json:"lifetimeCounters,omitempty"`
 }
 
 type RestorePlanOptions struct {
@@ -112,6 +114,8 @@ type SnapshotState struct {
 	Categories map[string]models.CategorySnapshot `json:"categories"`
 	Tags       map[string]struct{}                `json:"tags"`
 	Torrents   map[string]SnapshotTorrent         `json:"torrents"`
+
+	LifetimeCounters *models.LifetimeCounters `json:"lifetimeCounters,omitempty"`
 }
 
 type LiveCategory struct {
@@ -266,6 +270,8 @@ func buildRestorePlan(snapshot *SnapshotState, live *LiveState, mode RestoreMode
 		Categories: CategoryPlan{},
 		Tags:       TagPlan{},
 		Torrents:   TorrentPlan{},
+
+		LifetimeCounters: snapshot.LifetimeCounters,
 	}
 
 	plan.Categories = buildCategoryPlan(snapshot.Categories, live.Categories, mode)
@@ -334,6 +340,8 @@ func (s *Service) loadSnapshotState(ctx context.Context, runID int64) (*Snapshot
 		Categories: categorySnapshots,
 		Tags:       tagSet,
 		Torrents:   torrents,
+
+		LifetimeCounters: manifest.LifetimeCounters,
 	}, nil
 }
 

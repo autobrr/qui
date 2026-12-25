@@ -37,6 +37,8 @@ type ExtractedArchive struct {
 	TempDir      string
 	ManifestPath string
 	TorrentPaths map[string]string
+
+	LifetimeCountersPath string
 }
 
 func (e *ExtractedArchive) Close() error {
@@ -450,13 +452,14 @@ func (h *BackupsHandler) ImportManifest(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if err := r.ParseMultipartForm(32 << 20); err != nil { //nolint:gosec // G120: the uploader is the authenticated single user restoring their own backup; memory is bounded and the rest spools to disk
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
 		RespondError(w, http.StatusBadRequest, "Failed to parse multipart form")
 		return
 	}
 
 	var manifestData []byte
 	var torrentPaths map[string]string
+	var countersPath string
 
 	if archiveFile, archiveHeader, err := r.FormFile("archive"); err == nil {
 		defer archiveFile.Close()
@@ -495,6 +498,7 @@ func (h *BackupsHandler) ImportManifest(w http.ResponseWriter, r *http.Request) 
 			}
 
 			torrentPaths = extracted.TorrentPaths
+			countersPath = extracted.LifetimeCountersPath
 		}
 	} else {
 		file, _, err := r.FormFile("manifest")
@@ -516,7 +520,7 @@ func (h *BackupsHandler) ImportManifest(w http.ResponseWriter, r *http.Request) 
 		requestedBy = "user"
 	}
 
-	run, err := h.service.ImportManifestFromDir(r.Context(), instanceID, manifestData, requestedBy, torrentPaths)
+	run, err := h.service.ImportManifestFromDir(r.Context(), instanceID, manifestData, requestedBy, torrentPaths, countersPath)
 	if err != nil {
 		RespondError(w, http.StatusInternalServerError, fmt.Sprintf("Failed to import manifest: %v", err))
 		return
@@ -622,6 +626,16 @@ func (x *archiveExtraction) extractManifest(write func(destPath string) error) e
 	return nil
 }
 
+func (x *archiveExtraction) extractLifetimeCounters(write func(destPath string) error) {
+	destPath := filepath.Join(x.result.TempDir, backups.LifetimeCountersFileName)
+	if err := write(destPath); err != nil {
+		log.Warn().Err(err).Msg("Failed to extract the lifetime counters of an imported archive")
+		x.result.LifetimeCountersPath = ""
+		return
+	}
+	x.result.LifetimeCountersPath = destPath
+}
+
 func (x *archiveExtraction) claimTorrentPath(name string) (string, error) {
 	safePath := safeArchiveEntryPath(name)
 	if safePath == "" {
@@ -655,6 +669,10 @@ func (x *archiveExtraction) extractZipEntry(file *zip.File) error {
 	if baseName == "manifest.json" {
 		return x.extractManifest(write)
 	}
+	if baseName == backups.LifetimeCountersFileName {
+		x.extractLifetimeCounters(write)
+		return nil
+	}
 	if !strings.HasSuffix(baseName, ".torrent") {
 		return nil
 	}
@@ -675,6 +693,10 @@ func (x *archiveExtraction) extractTarEntry(name string, src io.Reader) error {
 	baseName := archiveEntryBaseName(name)
 	if baseName == "manifest.json" {
 		return x.extractManifest(write)
+	}
+	if baseName == backups.LifetimeCountersFileName {
+		x.extractLifetimeCounters(write)
+		return nil
 	}
 	if !strings.HasSuffix(baseName, ".torrent") {
 		_, _ = io.Copy(io.Discard, src)

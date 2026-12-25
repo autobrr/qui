@@ -94,8 +94,24 @@ type BackupRun struct {
 	ErrorMessage   *string                     `json:"errorMessage,omitempty"`
 	Categories     map[string]CategorySnapshot `json:"categories,omitempty"`
 	Tags           []string                    `json:"tags,omitempty"`
+
+	LifetimeCounters     *LifetimeCounters `json:"lifetimeCounters,omitempty"`
+	LifetimeCountersPath string            `json:"-"`
+
 	categoriesJSON *string
 	tagsJSON       *string
+}
+
+type LifetimeCountersState string
+
+const (
+	LifetimeCountersAvailable   LifetimeCountersState = "available"
+	LifetimeCountersUnavailable LifetimeCountersState = "unavailable"
+)
+
+type LifetimeCounters struct {
+	State     LifetimeCountersState `json:"state"`
+	SizeBytes int64                 `json:"sizeBytes"`
 }
 
 type BackupItem struct {
@@ -419,6 +435,11 @@ func (s *BackupStore) UpdateRunMetadata(ctx context.Context, runID int64, update
 		return err
 	}
 
+	var counters LifetimeCounters
+	if run.LifetimeCounters != nil {
+		counters = *run.LifetimeCounters
+	}
+
 	status := string(run.Status)
 	allIDs, err := dbinterface.InternStringNullable(ctx, tx, &status, run.ArchivePath, run.ManifestPath, run.ErrorMessage)
 	if err != nil {
@@ -437,10 +458,14 @@ func (s *BackupStore) UpdateRunMetadata(ctx context.Context, runID int64, update
             category_counts_json = ?,
             categories_json = ?,
             tags_json = ?,
-            error_message_id = ?
+            error_message_id = ?,
+            lifetime_counters_state = ?,
+            lifetime_counters_bytes = ?,
+            lifetime_counters_path = ?
         WHERE id = ?
 	`, allIDs[0], run.StartedAt, run.CompletedAt, allIDs[1], allIDs[2],
-		run.TotalBytes, run.TorrentCount, categoryJSON, categoriesJSON, tagsJSON, allIDs[3], runID)
+		run.TotalBytes, run.TorrentCount, categoryJSON, categoriesJSON, tagsJSON, allIDs[3],
+		counters.State, counters.SizeBytes, run.LifetimeCountersPath, runID)
 	if err != nil {
 		return err
 	}
@@ -502,16 +527,11 @@ func (s *BackupStore) updateMultipleRunsStatusChunk(ctx context.Context, runIDs 
 	return tx.Commit()
 }
 
-func (s *BackupStore) getRunForUpdate(ctx context.Context, tx dbinterface.TxQuerier, runID int64) (*BackupRun, error) {
-	query := `
-		SELECT id, instance_id, kind, status, requested_by, requested_at, started_at, completed_at,
-		       archive_path, manifest_path, total_bytes, torrent_count, category_counts_json, categories_json, tags_json, error_message
-		FROM instance_backup_runs_view
-		WHERE id = ?
-	`
+const backupRunColumns = `id, instance_id, kind, status, requested_by, requested_at, started_at, completed_at,
+		       archive_path, manifest_path, total_bytes, torrent_count, category_counts_json, categories_json, tags_json, error_message,
+		       lifetime_counters_state, lifetime_counters_bytes, lifetime_counters_path`
 
-	row := tx.QueryRowContext(ctx, query, runID)
-
+func scanBackupRun(row interface{ Scan(dest ...any) error }) (*BackupRun, error) {
 	var run BackupRun
 	var startedAt sql.NullTime
 	var completedAt sql.NullTime
@@ -521,6 +541,7 @@ func (s *BackupStore) getRunForUpdate(ctx context.Context, tx dbinterface.TxQuer
 	var categoryJSON sql.NullString
 	var categoriesJSON sql.NullString
 	var tagsJSON sql.NullString
+	var counters LifetimeCounters
 
 	err := row.Scan(
 		&run.ID,
@@ -539,6 +560,9 @@ func (s *BackupStore) getRunForUpdate(ctx context.Context, tx dbinterface.TxQuer
 		&categoriesJSON,
 		&tagsJSON,
 		&errorMessage,
+		&counters.State,
+		&counters.SizeBytes,
+		&run.LifetimeCountersPath,
 	)
 	if err != nil {
 		return nil, err
@@ -558,6 +582,10 @@ func (s *BackupStore) getRunForUpdate(ctx context.Context, tx dbinterface.TxQuer
 	}
 	if errorMessage.Valid {
 		run.ErrorMessage = &errorMessage.String
+	}
+
+	if counters.State != "" {
+		run.LifetimeCounters = &counters
 	}
 
 	counts, err := unmarshalCategoryCounts(categoryJSON)
@@ -588,14 +616,23 @@ func (s *BackupStore) getRunForUpdate(ctx context.Context, tx dbinterface.TxQuer
 	return &run, nil
 }
 
+func (s *BackupStore) getRunForUpdate(ctx context.Context, tx dbinterface.TxQuerier, runID int64) (*BackupRun, error) {
+	query := `
+		SELECT ` + backupRunColumns + `
+		FROM instance_backup_runs_view
+		WHERE id = ?
+	`
+
+	return scanBackupRun(tx.QueryRowContext(ctx, query, runID))
+}
+
 func (s *BackupStore) ListRuns(ctx context.Context, instanceID int, limit, offset int) ([]*BackupRun, error) {
 	if limit <= 0 {
 		limit = 20
 	}
 
 	query := `
-        SELECT id, instance_id, kind, status, requested_by, requested_at, started_at, completed_at,
-               archive_path, manifest_path, total_bytes, torrent_count, category_counts_json, categories_json, tags_json, error_message
+        SELECT ` + backupRunColumns + `
         FROM instance_backup_runs_view
         WHERE instance_id = ?
         ORDER BY requested_at DESC
@@ -611,75 +648,11 @@ func (s *BackupStore) ListRuns(ctx context.Context, instanceID int, limit, offse
 	results := make([]*BackupRun, 0)
 
 	for rows.Next() {
-		var run BackupRun
-		var startedAt sql.NullTime
-		var completedAt sql.NullTime
-		var archivePath sql.NullString
-		var manifestPath sql.NullString
-		var errorMessage sql.NullString
-		var categoryJSON sql.NullString
-		var categoriesJSON sql.NullString
-		var tagsJSON sql.NullString
-
-		if err := rows.Scan(
-			&run.ID,
-			&run.InstanceID,
-			&run.Kind,
-			&run.Status,
-			&run.RequestedBy,
-			&run.RequestedAt,
-			&startedAt,
-			&completedAt,
-			&archivePath,
-			&manifestPath,
-			&run.TotalBytes,
-			&run.TorrentCount,
-			&categoryJSON,
-			&categoriesJSON,
-			&tagsJSON,
-			&errorMessage,
-		); err != nil {
-			return nil, err
-		}
-
-		if startedAt.Valid {
-			run.StartedAt = &startedAt.Time
-		}
-		if completedAt.Valid {
-			run.CompletedAt = &completedAt.Time
-		}
-		if archivePath.Valid {
-			run.ArchivePath = &archivePath.String
-		}
-		if manifestPath.Valid {
-			run.ManifestPath = &manifestPath.String
-		}
-		if errorMessage.Valid {
-			run.ErrorMessage = &errorMessage.String
-		}
-		counts, err := unmarshalCategoryCounts(categoryJSON)
+		run, err := scanBackupRun(rows)
 		if err != nil {
 			return nil, err
 		}
-		run.CategoryCounts = counts
-		categories, err := unmarshalCategories(categoriesJSON)
-		if err != nil {
-			return nil, err
-		}
-		run.Categories = categories
-		tagList, err := unmarshalTags(tagsJSON)
-		if err != nil {
-			return nil, err
-		}
-		run.Tags = tagList
-		if categoriesJSON.Valid {
-			run.categoriesJSON = &categoriesJSON.String
-		}
-		if tagsJSON.Valid {
-			run.tagsJSON = &tagsJSON.String
-		}
-
-		results = append(results, &run)
+		results = append(results, run)
 	}
 
 	if err = rows.Err(); err != nil {
@@ -1328,6 +1301,24 @@ func (s *BackupStore) ListTorrentBlobPaths(ctx context.Context) ([]string, error
 	return paths, rows.Err()
 }
 
+func (s *BackupStore) ListLifetimeCountersPaths(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT lifetime_counters_path FROM instance_backup_runs WHERE lifetime_counters_path <> ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var paths []string
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		paths = append(paths, path)
+	}
+	return paths, rows.Err()
+}
+
 func (s *BackupStore) CountBlobReferencesBatch(ctx context.Context, relPaths []string) (map[string]int, error) {
 	if len(relPaths) == 0 {
 		return nil, nil
@@ -1410,8 +1401,7 @@ func (s *BackupStore) ListRunsByKind(ctx context.Context, instanceID int, kind B
 	}
 
 	query := `
-		SELECT id, instance_id, kind, status, requested_by, requested_at, started_at, completed_at,
-		       archive_path, manifest_path, total_bytes, torrent_count, category_counts_json, categories_json, tags_json, error_message
+		SELECT ` + backupRunColumns + `
 		FROM instance_backup_runs_view
 		WHERE instance_id = ? AND kind = ?
 		ORDER BY requested_at DESC
@@ -1426,76 +1416,11 @@ func (s *BackupStore) ListRunsByKind(ctx context.Context, instanceID int, kind B
 
 	runs := make([]*BackupRun, 0)
 	for rows.Next() {
-		var run BackupRun
-		var startedAt sql.NullTime
-		var completedAt sql.NullTime
-		var archivePath sql.NullString
-		var manifestPath sql.NullString
-		var errorMessage sql.NullString
-		var categoryJSON sql.NullString
-		var categoriesJSON sql.NullString
-		var tagsJSON sql.NullString
-
-		if err := rows.Scan(
-			&run.ID,
-			&run.InstanceID,
-			&run.Kind,
-			&run.Status,
-			&run.RequestedBy,
-			&run.RequestedAt,
-			&startedAt,
-			&completedAt,
-			&archivePath,
-			&manifestPath,
-			&run.TotalBytes,
-			&run.TorrentCount,
-			&categoryJSON,
-			&categoriesJSON,
-			&tagsJSON,
-			&errorMessage,
-		); err != nil {
-			return nil, err
-		}
-
-		if startedAt.Valid {
-			run.StartedAt = &startedAt.Time
-		}
-		if completedAt.Valid {
-			run.CompletedAt = &completedAt.Time
-		}
-		if archivePath.Valid {
-			run.ArchivePath = &archivePath.String
-		}
-		if manifestPath.Valid {
-			run.ManifestPath = &manifestPath.String
-		}
-		if errorMessage.Valid {
-			run.ErrorMessage = &errorMessage.String
-		}
-
-		counts, err := unmarshalCategoryCounts(categoryJSON)
+		run, err := scanBackupRun(rows)
 		if err != nil {
 			return nil, err
 		}
-		run.CategoryCounts = counts
-		categories, err := unmarshalCategories(categoriesJSON)
-		if err != nil {
-			return nil, err
-		}
-		run.Categories = categories
-		tagList, err := unmarshalTags(tagsJSON)
-		if err != nil {
-			return nil, err
-		}
-		run.Tags = tagList
-		if categoriesJSON.Valid {
-			run.categoriesJSON = &categoriesJSON.String
-		}
-		if tagsJSON.Valid {
-			run.tagsJSON = &tagsJSON.String
-		}
-
-		runs = append(runs, &run)
+		runs = append(runs, run)
 	}
 
 	if err = rows.Err(); err != nil {
@@ -1507,83 +1432,12 @@ func (s *BackupStore) ListRunsByKind(ctx context.Context, instanceID int, kind B
 
 func (s *BackupStore) GetRun(ctx context.Context, runID int64) (*BackupRun, error) {
 	query := `
-        SELECT id, instance_id, kind, status, requested_by, requested_at, started_at, completed_at,
-               archive_path, manifest_path, total_bytes, torrent_count, category_counts_json, categories_json, tags_json, error_message
+        SELECT ` + backupRunColumns + `
         FROM instance_backup_runs_view
         WHERE id = ?
     `
 
-	var run BackupRun
-	var startedAt sql.NullTime
-	var completedAt sql.NullTime
-	var archivePath sql.NullString
-	var manifestPath sql.NullString
-	var errorMessage sql.NullString
-	var categoryJSON sql.NullString
-	var categoriesJSON sql.NullString
-	var tagsJSON sql.NullString
-
-	err := s.db.QueryRowContext(ctx, query, runID).Scan(
-		&run.ID,
-		&run.InstanceID,
-		&run.Kind,
-		&run.Status,
-		&run.RequestedBy,
-		&run.RequestedAt,
-		&startedAt,
-		&completedAt,
-		&archivePath,
-		&manifestPath,
-		&run.TotalBytes,
-		&run.TorrentCount,
-		&categoryJSON,
-		&categoriesJSON,
-		&tagsJSON,
-		&errorMessage,
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	if startedAt.Valid {
-		run.StartedAt = &startedAt.Time
-	}
-	if completedAt.Valid {
-		run.CompletedAt = &completedAt.Time
-	}
-	if archivePath.Valid {
-		run.ArchivePath = &archivePath.String
-	}
-	if manifestPath.Valid {
-		run.ManifestPath = &manifestPath.String
-	}
-	if errorMessage.Valid {
-		run.ErrorMessage = &errorMessage.String
-	}
-
-	counts, err := unmarshalCategoryCounts(categoryJSON)
-	if err != nil {
-		return nil, err
-	}
-	run.CategoryCounts = counts
-	categories, err := unmarshalCategories(categoriesJSON)
-	if err != nil {
-		return nil, err
-	}
-	run.Categories = categories
-	tagList, err := unmarshalTags(tagsJSON)
-	if err != nil {
-		return nil, err
-	}
-	run.Tags = tagList
-	if categoriesJSON.Valid {
-		run.categoriesJSON = &categoriesJSON.String
-	}
-	if tagsJSON.Valid {
-		run.tagsJSON = &tagsJSON.String
-	}
-
-	return &run, nil
+	return scanBackupRun(s.db.QueryRowContext(ctx, query, runID))
 }
 
 func (s *BackupStore) GetRuns(ctx context.Context, runIDs []int64) ([]*BackupRun, error) {
@@ -1625,8 +1479,7 @@ func (s *BackupStore) getRunsChunk(ctx context.Context, runIDs []int64) ([]*Back
 	}
 
 	query := `
-        SELECT id, instance_id, kind, status, requested_by, requested_at, started_at, completed_at,
-               archive_path, manifest_path, total_bytes, torrent_count, category_counts_json, categories_json, tags_json, error_message
+        SELECT ` + backupRunColumns + `
         FROM instance_backup_runs_view
         WHERE id IN ` + buildInPlaceholders(len(runIDs))
 
@@ -1639,77 +1492,11 @@ func (s *BackupStore) getRunsChunk(ctx context.Context, runIDs []int64) ([]*Back
 	runs := make([]*BackupRun, 0, len(runIDs))
 
 	for rows.Next() {
-		var run BackupRun
-		var startedAt sql.NullTime
-		var completedAt sql.NullTime
-		var archivePath sql.NullString
-		var manifestPath sql.NullString
-		var errorMessage sql.NullString
-		var categoryJSON sql.NullString
-		var categoriesJSON sql.NullString
-		var tagsJSON sql.NullString
-
-		err := rows.Scan(
-			&run.ID,
-			&run.InstanceID,
-			&run.Kind,
-			&run.Status,
-			&run.RequestedBy,
-			&run.RequestedAt,
-			&startedAt,
-			&completedAt,
-			&archivePath,
-			&manifestPath,
-			&run.TotalBytes,
-			&run.TorrentCount,
-			&categoryJSON,
-			&categoriesJSON,
-			&tagsJSON,
-			&errorMessage,
-		)
+		run, err := scanBackupRun(rows)
 		if err != nil {
 			return nil, err
 		}
-
-		if startedAt.Valid {
-			run.StartedAt = &startedAt.Time
-		}
-		if completedAt.Valid {
-			run.CompletedAt = &completedAt.Time
-		}
-		if archivePath.Valid {
-			run.ArchivePath = &archivePath.String
-		}
-		if manifestPath.Valid {
-			run.ManifestPath = &manifestPath.String
-		}
-		if errorMessage.Valid {
-			run.ErrorMessage = &errorMessage.String
-		}
-
-		counts, err := unmarshalCategoryCounts(categoryJSON)
-		if err != nil {
-			return nil, err
-		}
-		run.CategoryCounts = counts
-		categories, err := unmarshalCategories(categoriesJSON)
-		if err != nil {
-			return nil, err
-		}
-		run.Categories = categories
-		tagList, err := unmarshalTags(tagsJSON)
-		if err != nil {
-			return nil, err
-		}
-		run.Tags = tagList
-		if categoriesJSON.Valid {
-			run.categoriesJSON = &categoriesJSON.String
-		}
-		if tagsJSON.Valid {
-			run.tagsJSON = &tagsJSON.String
-		}
-
-		runs = append(runs, &run)
+		runs = append(runs, run)
 	}
 
 	if err = rows.Err(); err != nil {
@@ -1991,8 +1778,7 @@ func (s *BackupStore) cleanupRunsChunk(ctx context.Context, runIDs []int64) erro
 
 func (s *BackupStore) FindIncompleteRuns(ctx context.Context) ([]*BackupRun, error) {
 	query := `
-        SELECT id, instance_id, kind, status, requested_by, requested_at, started_at, completed_at,
-               archive_path, manifest_path, total_bytes, torrent_count, category_counts_json, categories_json, tags_json, error_message
+        SELECT ` + backupRunColumns + `
         FROM instance_backup_runs_view
         WHERE status IN (?, ?)
         ORDER BY requested_at ASC
@@ -2006,75 +1792,11 @@ func (s *BackupStore) FindIncompleteRuns(ctx context.Context) ([]*BackupRun, err
 
 	var runs []*BackupRun
 	for rows.Next() {
-		var run BackupRun
-		var startedAt sql.NullTime
-		var completedAt sql.NullTime
-		var archivePath sql.NullString
-		var manifestPath sql.NullString
-		var errorMessage sql.NullString
-		var categoryJSON sql.NullString
-		var categoriesJSON sql.NullString
-		var tagsJSON sql.NullString
-
-		if err := rows.Scan(
-			&run.ID,
-			&run.InstanceID,
-			&run.Kind,
-			&run.Status,
-			&run.RequestedBy,
-			&run.RequestedAt,
-			&startedAt,
-			&completedAt,
-			&archivePath,
-			&manifestPath,
-			&run.TotalBytes,
-			&run.TorrentCount,
-			&categoryJSON,
-			&categoriesJSON,
-			&tagsJSON,
-			&errorMessage,
-		); err != nil {
-			return nil, err
-		}
-
-		if startedAt.Valid {
-			run.StartedAt = &startedAt.Time
-		}
-		if completedAt.Valid {
-			run.CompletedAt = &completedAt.Time
-		}
-		if archivePath.Valid {
-			run.ArchivePath = &archivePath.String
-		}
-		if manifestPath.Valid {
-			run.ManifestPath = &manifestPath.String
-		}
-		if errorMessage.Valid {
-			run.ErrorMessage = &errorMessage.String
-		}
-		counts, err := unmarshalCategoryCounts(categoryJSON)
+		run, err := scanBackupRun(rows)
 		if err != nil {
 			return nil, err
 		}
-		run.CategoryCounts = counts
-		categories, err := unmarshalCategories(categoriesJSON)
-		if err != nil {
-			return nil, err
-		}
-		run.Categories = categories
-		tagList, err := unmarshalTags(tagsJSON)
-		if err != nil {
-			return nil, err
-		}
-		run.Tags = tagList
-		if categoriesJSON.Valid {
-			run.categoriesJSON = &categoriesJSON.String
-		}
-		if tagsJSON.Valid {
-			run.tagsJSON = &tagsJSON.String
-		}
-
-		runs = append(runs, &run)
+		runs = append(runs, run)
 	}
 
 	if err = rows.Err(); err != nil {

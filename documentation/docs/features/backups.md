@@ -7,15 +7,25 @@ description: Schedule qBittorrent backups of torrents, categories, and tags. Exp
 
 # Backups and restore
 
-qui creates scheduled and manual snapshots of a [qBittorrent instance](./instance-settings.md). Each snapshot includes the torrent archive, tags, categories with their save paths, and cached `.torrent` blobs. You can restore the torrents, categories, and tags from a snapshot at any time.
+qui creates scheduled and manual snapshots of a [qBittorrent instance](./instance-settings.md). Each snapshot includes the torrent archive, lifetime counters for each torrent, tags, categories with their save paths, and cached `.torrent` files. You can restore the torrents, categories, and tags from a snapshot at any time.
 
 Scheduled backups pause while an instance is disabled. They resume after you enable the instance. You do not need to change the backup settings.
 
 If you manage multiple instances, the Backups page provides **Save changes to all instances**. This action copies the current backup schedule and settings to every compatible instance in one step.
 
-## Counters and limits that a snapshot does not contain
+## Lifetime counters and limits
 
-A snapshot does not store upload totals, ratio, or seed time. It also does not store share limits or speed limits. A restore adds a missing torrent through the qBittorrent API, and the API cannot set those counters. Torrents that a restore adds start at zero. Torrents that already exist on the instance keep their counters. A restore does not change the ratio and the seed time on the tracker, because the tracker keeps its own counts. To keep the counters in qBittorrent, make a backup of the qBittorrent data directory, which holds the fastresume files in `BT_backup`.
+qui automatically saves each torrent's lifetime counters in every manual and scheduled backup. Backups made with earlier versions of qui have no lifetime counters.
+
+This version of qui cannot restore the saved counters. Torrents that a restore adds start at zero. Torrents already on the instance keep their current counters in all three restore modes (**Incremental**, **Overwrite**, and **Complete**).
+
+To keep the counters in qBittorrent, back up the qBittorrent data directory. It holds the fastresume files in `BT_backup`. A restore does not change your ratio or seed time on the tracker. The tracker keeps its own counts.
+
+The counters reflect the values qBittorrent reported when qui read the torrent list. For each torrent, qui saves the number of bytes uploaded and downloaded, active time, and seeding time. It also saves when the torrent was added, completed, last seen complete, and last active. qBittorrent calculates the ratio from the upload and download totals. The backup does not store the ratio, share limits, or speed limits.
+
+qui stores the counters in one compressed file per backup under `lifetime-counters` in the backup directory. qui removes the file when you delete the backup or when it expires under your retention settings.
+
+If qui cannot save or read the counters, you can still restore the torrents. A warning appears in the backup details and in the restore preview.
 
 ## Backup storage
 
@@ -46,3 +56,5 @@ Every restore starts with a dry-run preview so you can inspect planned changes. 
 ## Importing backups
 
 If you need to migrate to a new server or recover after data loss, you can import a downloaded backup into any qui instance. Click **Import backup** on the Backups page and select the backup file. qui supports all export formats.
+
+When you import a downloaded zip or tar archive into another qui instance, it keeps any lifetime counters saved in the backup. Importing `manifest.json` alone gives you only the metadata, without torrent files or lifetime counters.

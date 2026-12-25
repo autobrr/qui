@@ -86,10 +86,11 @@ type Archive struct {
 	modTime      time.Time
 	manifest     *Manifest
 	manifestJSON []byte
+	counters     []byte
 }
 
 func (s *Service) LoadArchive(ctx context.Context, run *models.BackupRun) (*Archive, error) {
-	manifest, err := s.LoadManifest(ctx, run.ID)
+	manifest, counters, err := s.loadManifestWithCounters(ctx, run.ID)
 	if err != nil {
 		return nil, fmt.Errorf("load manifest: %w", err)
 	}
@@ -97,7 +98,7 @@ func (s *Service) LoadArchive(ctx context.Context, run *models.BackupRun) (*Arch
 	if err != nil {
 		return nil, fmt.Errorf("marshal manifest: %w", err)
 	}
-	return &Archive{service: s, runID: run.ID, modTime: run.RequestedAt, manifest: manifest, manifestJSON: manifestJSON}, nil
+	return &Archive{service: s, runID: run.ID, modTime: run.RequestedAt, manifest: manifest, manifestJSON: manifestJSON, counters: counters}, nil
 }
 
 type archiveEntryWriter interface {
@@ -126,6 +127,11 @@ func (a *Archive) Write(w io.Writer, format ArchiveFormat) error {
 func (a *Archive) writeEntries(ew archiveEntryWriter) error {
 	if err := ew.add("manifest.json", int64(len(a.manifestJSON)), bytes.NewReader(a.manifestJSON)); err != nil {
 		return fmt.Errorf("write manifest: %w", err)
+	}
+	if a.counters != nil {
+		if err := ew.add(LifetimeCountersFileName, int64(len(a.counters)), bytes.NewReader(a.counters)); err != nil {
+			return fmt.Errorf("write lifetime counters: %w", err)
+		}
 	}
 
 	skipped := 0
