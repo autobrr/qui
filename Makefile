@@ -163,7 +163,7 @@ mutation-go:
 			FNR == NR { keep[dir($$0)]; next } \
 			!(dir($$0) in keep) { printf "%s\"%s%s\": \"\"", sep, root, $$0; sep = ", " } \
 			END { print "}}" }' "$$run/changed" - > "$$run/overlay.json"; \
-		cd "$$run/wt" && GOFLAGS="-count=1 -overlay=$$run/overlay.json" TMPDIR="$$run/tmp" \
+		cd "$$run/wt" && GOFLAGS="-count=1 '-overlay=$$run/overlay.json'" TMPDIR="$$run/tmp" \
 			GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.context GIT_CONFIG_VALUE_0=0 \
 			go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0 unleash \
 			--diff $(MUTATION_BASE) --timeout-coefficient 3 --output-statuses lctk \
