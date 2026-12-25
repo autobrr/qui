@@ -452,7 +452,7 @@ func (h *BackupsHandler) ImportManifest(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if err := r.ParseMultipartForm(32 << 20); err != nil { //nolint:gosec // G120: the uploader is the authenticated single user restoring their own backup; memory is bounded and the rest spools to disk
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
 		RespondError(w, http.StatusBadRequest, "Failed to parse multipart form")
 		return
 	}
