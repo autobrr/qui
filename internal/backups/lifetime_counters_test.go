@@ -206,6 +206,16 @@ func TestBackupSucceedsWhenLifetimeCountersCannotBeWritten(t *testing.T) {
 	require.Len(t, readZipEntries(t, body.Bytes()), 2)
 }
 
+func TestBackupThatSkipsEveryTorrentClaimsNoLifetimeCounters(t *testing.T) {
+	t.Parallel()
+	rig := newCountersRig(t, setupTestBackupDB(t))
+	skipped := countedTorrent(skippedHash, 9, 9)
+	skipped.InfohashV1, skipped.InfohashV2 = skippedHash, strings.Repeat("d", 64)
+	run := rig.backup(t, models.BackupRunKindManual, skipped)
+	require.Zero(t, run.TorrentCount)
+	require.Nil(t, run.LifetimeCounters)
+}
+
 func TestDamagedLifetimeCountersAreUnavailable(t *testing.T) {
 	t.Parallel()
 	compress := func(t *testing.T, body string) []byte {
