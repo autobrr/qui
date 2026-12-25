@@ -16,6 +16,12 @@ import (
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
+var (
+	ErrBackupRunning     = errors.New("the backup is still running")
+	ErrBackupUnfinished  = errors.New("the backup did not finish")
+	ErrBackupListMissing = errors.New("the backup has no saved torrent list")
+)
+
 type RestoreMode string
 
 const (
@@ -280,9 +286,23 @@ func buildRestorePlan(snapshot *SnapshotState, live *LiveState, mode RestoreMode
 }
 
 func (s *Service) loadSnapshotState(ctx context.Context, runID int64) (*SnapshotState, error) {
+	run, err := s.store.GetRun(ctx, runID)
+	if err != nil {
+		return nil, err
+	}
+	if run.Status == models.BackupRunStatusPending || run.Status == models.BackupRunStatusRunning {
+		return nil, ErrBackupRunning
+	}
+	if run.Status != models.BackupRunStatusSuccess {
+		return nil, ErrBackupUnfinished
+	}
+
 	manifest, err := s.LoadManifest(ctx, runID)
 	if err != nil {
 		return nil, err
+	}
+	if run.TorrentCount > 0 && len(manifest.Items) == 0 {
+		return nil, ErrBackupListMissing
 	}
 
 	torrents := make(map[string]SnapshotTorrent, len(manifest.Items))

@@ -2316,6 +2316,7 @@
       "executed": "Obnovení dokončeno",
       "failedToExecute": "Selhalo spuštění obnovení",
       "alreadyRunning": "Obnova této instance už probíhá",
+      "noTorrentList": "Tato záloha nemá uložený seznam torrentů, takže ji qui nemůže obnovit",
       "applying": "Přidává se {{add}}, aktualizuje {{update}}, odebírá {{delete}}…",
       "addOptions": "Pro přidané torrenty",
       "planSummary": "{{add}} k přidání, {{update}} k aktualizaci, {{delete}} k odebrání",

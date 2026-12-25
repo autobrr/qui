@@ -10266,6 +10266,12 @@ paths:
           description: Invalid request payload
         '404':
           description: Backup run not found
+        '409':
+          description: qui cannot restore this backup. The backup is pending or running (code `backup_running`), it failed or was canceled (code `backup_unfinished`), or it counts torrents but has no saved torrent list (code `backup_list_missing`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to build restore plan
 
@@ -10330,7 +10336,11 @@ paths:
         '404':
           description: Backup run not found
         '409':
-          description: A restore of this instance is already running. A dry run is not refused.
+          description: A restore of this instance is already running (no code), which does not refuse a dry run. Or qui cannot restore this backup, also not in a dry run. The backup is pending or running (code `backup_running`), it failed or was canceled (code `backup_unfinished`), or it counts torrents but has no saved torrent list (code `backup_list_missing`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to execute restore
 
