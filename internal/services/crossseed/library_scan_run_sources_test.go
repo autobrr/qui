@@ -23,6 +23,7 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/runhistory"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -152,6 +153,33 @@ func TestLibraryScanHistory_ARejectedKeyFailsARunThatLostASource(t *testing.T) {
 	require.Equal(t, models.CrossSeedSearchRunStatusFailed, end.run.Status, "no site answered a search")
 	require.Contains(t, end.message(), "OPS rejected the API key")
 	require.Equal(t, 1, end.sources["TV"].GazelleSummary[0].Failed)
+}
+
+func TestLibraryScanHistory_ARejectedKeyFailsOnlyTheSourcesThatAskedTheSite(t *testing.T) {
+	for status, asked := range map[models.CrossSeedSearchRunStatus]int{models.CrossSeedSearchRunStatusSuccess: 0, models.CrossSeedSearchRunStatusFailed: 1} {
+		t.Run(string(status), func(t *testing.T) {
+			r := newClientsRig(t, "TV", "Music", "Archive")
+			episode, tv := "Calm.Sea.S01E02.1080p.WEB-DL-KIRI", r.clients["TV"]
+			tv.Add(qbtstub.Torrent{
+				Hash: strings.Repeat("a", 40), Name: episode, SavePath: tv.savePath, Files: []string{episode + ".mkv"}, Sizes: []int64{1000},
+				AddedOn: time.Now().Add(-time.Hour).Unix(), CompletionOn: time.Now().Add(-time.Hour).Unix(),
+			})
+			r.hold("Music", "Album1")
+			r.hold("Archive", "Album2")
+			r.site.rejectKey.Store(asked > 0)
+
+			end := r.scan("TV", "Music", "Archive")
+
+			require.Equal(t, status, end.run.Status)
+			for name, want := range map[string]int{"TV": 0, "Music": asked, "Archive": asked} {
+				require.Equal(t, models.SearchSourceCompleted, end.states()[name], name)
+				list, err := r.svc.ListSearchRuns(t.Context(), r.clients[name].id, models.CrossSeedRunFilterFailed, 10, 0)
+				require.NoError(t, err)
+				require.Len(t, list.Runs, want, name)
+				require.Equal(t, [2]int{want, want}, [2]int{list.FilterCounts.Failed, list.Summary.Failed7Days}, name)
+			}
+		})
+	}
 }
 
 func TestLibraryScanHistory_AnErrorAfterOneSourceIsDoneSendsAFailure(t *testing.T) {

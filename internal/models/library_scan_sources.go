@@ -94,7 +94,7 @@ func (scope SearchRunScope) rows() searchRunRows {
 	rows.added = `COALESCE(source.cross_seeds_added, r.cross_seeds_added)`
 	rows.failed = combinedFailed(` AND counts.instance_id = source.instance_id`)
 	rows.hasFailed = `(` + rows.failed + ` > 0
-		OR (r.status = 'failed' AND (source.run_id IS NULL OR (source.state = 'completed' AND source.processed > 0)))
+		OR (r.status = 'failed' AND source.run_id IS NULL)
 		OR (r.status IN ('failed', 'partial') AND source.state IN ('unavailable', 'interrupted', 'stopped')))`
 	return rows
 }
