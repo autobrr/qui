@@ -6,6 +6,7 @@ package crossseed
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -17,7 +18,6 @@ import (
 	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/internal/models/runresultstore"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/runhistory"
@@ -85,11 +85,11 @@ func TestLibraryScanHistory_ALostSourceMarksOnlyItsOwnHistory(t *testing.T) {
 		t.Run(string(tt.tv), func(t *testing.T) {
 			r := newClientsRig(t, "Movies", "TV", "Seeds")
 			r.route("Movies", "Seeds")
-			switch tt.tv {
-			case models.SearchSourceNothingDue:
+			if tt.tv == models.SearchSourceNothingDue {
 				r.hold("TV", "Show1")
 				r.scan("Movies", "TV")
-			case models.SearchSourceDisabled:
+			}
+			if tt.tv == models.SearchSourceDisabled {
 				r.turnOff("TV")
 			}
 			r.hold("Movies", "Movie1")
@@ -362,16 +362,13 @@ func checkSourceFilter(t *testing.T, db *database.DB) {
 	saved := r.start(time.Minute, "Movies", "TV")
 	saved.Sources[0].State = models.SearchSourceCompleted
 	require.NoError(t, r.store.UpdateSearchRunProgress(t.Context(), saved))
-	rows := make([]runresultstore.Row, 0, 2)
-	for i, class := range []runresult.Class{runresult.ClassFailed, runresult.ClassStranded} {
-		rows = append(rows, runresultstore.Row{Seq: int64(i + 1), Class: string(class), Reason: string(class), InstanceID: r.ids["Movies"], CreatedAt: time.Now()})
-	}
-	for range 2 {
-		require.NoError(t, runresultstore.New(db).AppendBySource(t.Context(), saved.ID, rows))
-	}
+	recorder := r.svc.libraryRunHistory(saved)
+	t.Cleanup(func() { recorder.Close(context.Background()) })
+	batch := slices.Repeat([]runhistory.Result{{Reason: runresult.DownloadFailed, InstanceID: r.ids["Movies"]}, {Reason: runresult.PauseFailed, InstanceID: r.ids["Movies"]}}, 50)
+	recorder.Add(t.Context(), batch...)
 	_, err = r.store.MarkInterruptedSearchRuns(t.Context(), time.Now(), "qui stopped before it saved anything else")
 	require.NoError(t, err)
-	for name, want := range map[string]struct{ failedRuns, failed7Days int }{"": {3, 3}, "Movies": {1, 2}, "TV": {3, 1}} {
+	for name, want := range map[string]struct{ failedRuns, failed7Days int }{"": {3, 1 + len(batch)}, "Movies": {1, len(batch)}, "TV": {3, 1}} {
 		list, _ := r.list(name, models.CrossSeedRunFilterFailed)
 		require.Len(t, list.Runs, want.failedRuns, name)
 		require.Equal(t, want.failedRuns, list.FilterCounts.Failed, name)
@@ -379,7 +376,7 @@ func checkSourceFilter(t *testing.T, db *database.DB) {
 	}
 	page, err := r.svc.SearchRunResults(t.Context(), saved.ID, runhistory.Query{SourceID: r.ids["Movies"]})
 	require.NoError(t, err)
-	require.Len(t, page.Results, 2)
+	require.Equal(t, len(batch), page.Total)
 }
 
 type sourceStatementDB struct {
