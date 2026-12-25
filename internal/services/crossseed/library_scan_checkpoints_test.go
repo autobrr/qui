@@ -178,38 +178,63 @@ func TestLibraryScanHistory_ARunThatLosesResultsIsNoSuccessPostgresIntegration(t
 func checkLostResults(t *testing.T, open func(t *testing.T) *database.DB) {
 	t.Helper()
 	const counts, sources = "cross_seed_search_run_source_counts", "cross_seed_search_run_sources"
+	kept := sourceHistory{state: models.SearchSourceCompleted, added: 1, results: 1, inAdded: 1}
+	lost := sourceHistory{state: models.SearchSourceStopped, bad: 1}
+	canceled := sourceHistory{state: models.SearchSourceStopped}
 	for name, tt := range map[string]struct {
 		table, client, label string
-		status               models.CrossSeedSearchRunStatus
+		cancel               bool
+		saved, status        models.CrossSeedSearchRunStatus
 		added                int
-		movies               sourceHistory
-		lost                 string
+		movies, tv           sourceHistory
+		problem              string
 	}{
-		"the results of TV are refused":             {counts, "TV", "Show1", models.CrossSeedSearchRunStatusPartial, 1, sourceHistory{state: models.SearchSourceCompleted, added: 1, results: 1, inAdded: 1}, "TV"},
-		"the results and the end of TV are refused": {sources, "TV", "Show1", models.CrossSeedSearchRunStatusPartial, 1, sourceHistory{state: models.SearchSourceCompleted, added: 1, results: 1, inAdded: 1}, "TV"},
-		"the first results are refused":             {counts, "Movies", "Movie1", models.CrossSeedSearchRunStatusFailed, 0, sourceHistory{state: models.SearchSourceStopped, bad: 1}, "Movies, TV"},
+		"the results of TV are refused": {
+			table: counts, client: "TV", label: "Show1", added: 1, movies: kept, tv: lost,
+			saved: models.CrossSeedSearchRunStatusPartial, status: models.CrossSeedSearchRunStatusPartial,
+			problem: "failed to save the last results of TV",
+		},
+		"the results and the end of TV are refused": {
+			table: sources, client: "TV", label: "Show1", added: 1, movies: kept, tv: lost,
+			saved: models.CrossSeedSearchRunStatusRunning, status: models.CrossSeedSearchRunStatusPartial,
+			problem: "failed to save the last results of TV; failed to save the end of the run",
+		},
+		"the first results are refused": {
+			table: counts, client: "Movies", label: "Movie1", movies: lost, tv: lost,
+			saved: models.CrossSeedSearchRunStatusFailed, status: models.CrossSeedSearchRunStatusFailed,
+			problem: "failed to save the last results of Movies, TV",
+		},
+		"the first results are refused and the run is canceled": {
+			table: counts, client: "Movies", label: "Movie1", cancel: true, movies: canceled, tv: canceled,
+			saved: models.CrossSeedSearchRunStatusCanceled, status: models.CrossSeedSearchRunStatusCanceled,
+			problem: "search run canceled; failed to save the last results of Movies",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newClientsRigOn(t, open(t), "Movies", "TV")
 			r.hold("Movies", "Movie1")
 			r.hold("TV", "Show1")
+			if tt.cancel {
+				r.site.during("Show1", r.svc.CancelSearchRun)
+			}
 			r.site.during(tt.label, func() { r.refuse(tt.table, tt.client) })
 			_, err := r.svc.startScheduledScan(t.Context(), r.settings, r.selection("Movies", "TV"))
 			require.NoError(t, err)
 			r.waitRunEnd(t)
 
+			require.Equal(t, tt.saved, r.runs(t)[0].Status, "saved before a restart")
 			r.svc.ReconcileInterruptedRuns(t.Context())
 
 			run := r.runs(t)[0]
 			require.Equal(t, tt.status, run.Status)
 			require.Equal(t, [2]int{tt.added, tt.added}, [2]int{run.Processed, run.CrossSeedsAdded})
 			require.Equal(t, tt.movies, r.historyOf("Movies"))
-			require.Equal(t, sourceHistory{state: models.SearchSourceStopped, bad: 1}, r.historyOf("TV"))
+			require.Equal(t, tt.tv, r.historyOf("TV"))
 			events := r.notifier.Events()
 			require.Len(t, events, 1)
 			require.Equal(t, notifications.EventCrossSeedSearchFailed, events[0].Type)
-			require.Contains(t, events[0].ErrorMessage, "failed to save the last results of "+tt.lost)
+			require.Equal(t, tt.problem, events[0].ErrorMessage)
 		})
 	}
 }
