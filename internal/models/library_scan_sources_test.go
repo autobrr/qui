@@ -71,7 +71,7 @@ func checkSearchRunSources(t *testing.T, db *database.DB) {
 	for instanceID, wantFailed := range map[int][]int64{0: {failed.ID, partial.ID}, 1: {failed.ID, partial.ID}, 2: {failed.ID}, 3: nil} {
 		runs, err := store.ListSearchRuns(ctx, models.SearchRunScope{InstanceID: instanceID, Combined: true}, models.CrossSeedRunFilterFailed, 10, 0)
 		require.NoError(t, err)
-		var ids []int64
+		ids := make([]int64, 0, len(runs))
 		for _, run := range runs {
 			ids = append(ids, run.ID)
 			require.Len(t, run.Sources, 2)
