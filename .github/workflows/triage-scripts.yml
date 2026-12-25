@@ -3,6 +3,7 @@ name: Triage scripts
 on:
   pull_request:
     paths:
+      - .github/scripts/discussion-read.sh
       - .github/scripts/discussion-write.sh
       - scripts/triage/**
       - .github/workflows/triage-scripts.yml

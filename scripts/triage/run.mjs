@@ -83,10 +83,9 @@ const profiles = {
       "Bash(gh issue list:*)",
       "Bash(gh issue view:*)",
       "Bash(gh discussion list:*)",
-      "Bash(gh discussion view:*)",
       // A rule matches the path as typed, and the agent sometimes types the
       // absolute path, so allow both forms.
-      ...["discussion-write.sh", "qbit-source.sh"].flatMap((s) => [
+      ...["discussion-read.sh", "discussion-write.sh", "qbit-source.sh"].flatMap((s) => [
         `Bash(./.github/scripts/${s}:*)`,
         `Bash(${process.cwd()}/.github/scripts/${s}:*)`,
       ]),
