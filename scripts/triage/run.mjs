@@ -7,6 +7,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { query } from "@anthropic-ai/claude-agent-sdk";
+import { flaggedAccounts } from "./flagged.mjs";
 
 const env = { ...process.env };
 // Only this script fetches GitHub OIDC tokens. Claude must not mint them.
@@ -170,7 +171,7 @@ try {
     if (message.type === "result") {
       result = message;
       // Write the output at once: the SDK can throw after an error result.
-      appendFileSync(env.GITHUB_OUTPUT, `subtype=${result.subtype}\n`);
+      appendFileSync(env.GITHUB_OUTPUT, `subtype=${result.subtype}\nflagged=${flaggedAccounts(result.result).join(" ")}\n`);
       if (!nightly && env.REPORT_FILE) writeFileSync(env.REPORT_FILE, result.result ?? "The agent wrote no report.");
     }
   }
