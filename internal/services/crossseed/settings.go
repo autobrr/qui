@@ -203,14 +203,31 @@ func (s *Service) GetSearchSettings(ctx context.Context) (*models.CrossSeedSearc
 	return s.visibleSearchSettings(settings), nil
 }
 
-func (s *Service) savedSearchSettings(ctx context.Context) (*models.CrossSeedSearchSettings, error) {
+func settingsQueryContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	if ctx == nil {
 		ctx = context.Background()
-	} else {
-		ctx = context.WithoutCancel(ctx)
 	}
+	return context.WithTimeout(context.WithoutCancel(ctx), automationSettingsQueryTimeout)
+}
 
-	ctx, cancel := context.WithTimeout(ctx, automationSettingsQueryTimeout)
+func (s *Service) savedSearchSettings(ctx context.Context) (*models.CrossSeedSearchSettings, error) {
+	ctx, cancel := settingsQueryContext(ctx)
+	defer cancel()
+
+	settings, err := s.loadSearchSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	known, err := s.knownInstances(ctx, settings.InstanceIDs)
+	if err != nil {
+		return nil, err
+	}
+	settings.SelectInstances(known)
+	return settings, nil
+}
+
+func (s *Service) loadSearchSettings(ctx context.Context) (*models.CrossSeedSearchSettings, error) {
+	ctx, cancel := settingsQueryContext(ctx)
 	defer cancel()
 
 	if s.automationStore == nil {
@@ -228,23 +245,11 @@ func (s *Service) savedSearchSettings(ctx context.Context) (*models.CrossSeedSea
 	}
 
 	s.normalizeSearchSettings(settings)
-
-	known, _, err := s.splitKnownInstances(ctx, settings.InstanceIDs)
-	if err != nil {
-		return nil, err
-	}
-	settings.SelectInstances(known)
 	return settings, nil
 }
 
 func (s *Service) PatchSearchSettings(ctx context.Context, patch SearchSettingsPatch) (*models.CrossSeedSearchSettings, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	} else {
-		ctx = context.WithoutCancel(ctx)
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, automationSettingsQueryTimeout)
+	ctx, cancel := settingsQueryContext(ctx)
 	defer cancel()
 
 	if s.automationStore == nil {
@@ -267,12 +272,8 @@ func (s *Service) PatchSearchSettings(ctx context.Context, patch SearchSettingsP
 
 	s.normalizeSearchSettings(settings)
 
-	_, unknown, err := s.splitKnownInstances(ctx, selection)
-	if err != nil {
+	if err := s.refuseUnknownInstances(ctx, selection, settings.InstanceIDs); err != nil {
 		return nil, err
-	}
-	if len(unknown) > 0 {
-		return nil, fmt.Errorf("%w: instance %d not found", ErrInvalidRequest, unknown[0])
 	}
 	settings.SelectInstances(selection)
 	if turnedOn && len(selection) == 0 && s.MultiInstanceLibraryScan() {

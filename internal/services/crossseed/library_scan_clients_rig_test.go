@@ -82,6 +82,14 @@ type scanSync struct {
 	*qbittorrent.SyncManager
 	reading func(instanceID int) error
 	listing func(instanceID int, forScope bool) error
+	lookup  func() error
+}
+
+func (s *scanSync) GetTorrentRefsFresh(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
+	if s.lookup != nil {
+		return nil, s.lookup()
+	}
+	return s.SyncManager.GetTorrentRefsFresh(ctx, instanceID, filter)
 }
 
 func (s *scanSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {

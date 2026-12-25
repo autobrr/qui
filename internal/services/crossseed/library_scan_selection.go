@@ -5,7 +5,6 @@ package crossseed
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -20,19 +19,29 @@ func (s *Service) visibleSearchSettings(settings *models.CrossSeedSearchSettings
 	return settings
 }
 
-func (s *Service) splitKnownInstances(ctx context.Context, ids []int) (known, unknown []int, err error) {
-	for _, id := range ids {
-		instance, err := s.instanceStore.Get(ctx, id)
-		switch {
-		case errors.Is(err, models.ErrInstanceNotFound) || err == nil && instance == nil:
-			unknown = append(unknown, id)
-		case err != nil:
-			return nil, nil, fmt.Errorf("load instance %d: %w", id, err)
-		default:
-			known = append(known, id)
+func (s *Service) knownInstances(ctx context.Context, ids []int) ([]int, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	stored, err := s.automationStore.InstanceIDs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load instances: %w", err)
+	}
+	return slices.DeleteFunc(slices.Clone(ids), func(id int) bool { return !slices.Contains(stored, id) }), nil
+}
+
+func (s *Service) refuseUnknownInstances(ctx context.Context, selection, known []int) error {
+	added := slices.DeleteFunc(slices.Clone(selection), func(id int) bool { return slices.Contains(known, id) })
+	found, err := s.knownInstances(ctx, added)
+	if err != nil {
+		return err
+	}
+	for _, id := range added {
+		if !slices.Contains(found, id) {
+			return fmt.Errorf("%w: instance %d not found", ErrInvalidRequest, id)
 		}
 	}
-	return known, unknown, nil
+	return nil
 }
 
 func (patch SearchSettingsPatch) selection(saved *models.CrossSeedSearchSettings) ([]int, error) {

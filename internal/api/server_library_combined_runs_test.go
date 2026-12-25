@@ -47,10 +47,21 @@ type libraryListBody struct {
 
 type searchEvents chan struct{}
 
-func (e searchEvents) Publish(activity.Event) {
-	select {
-	case e <- struct{}{}:
-	default:
+func (e searchEvents) Publish(event activity.Event) {
+	if event.Kind == activity.KindCrossSeedSearch {
+		e <- struct{}{}
+	}
+}
+
+func (e searchEvents) waitRunEnd(t *testing.T) {
+	t.Helper()
+	timeout := time.After(time.Minute)
+	for range 2 {
+		select {
+		case <-e:
+		case <-timeout:
+			t.Fatal("the run did not start and end")
+		}
 	}
 }
 
@@ -58,7 +69,7 @@ func (rig *crossSeedRunsRig) serveCrossSeed(t *testing.T, features []string) {
 	t.Helper()
 	store, err := models.NewCrossSeedStore(rig.authDB, make([]byte, 32))
 	require.NoError(t, err)
-	rig.events = make(searchEvents, 1)
+	rig.events = make(searchEvents, 2)
 	noMatch := testutil.ServeInProcess(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"status":"success","response":{"results":[]}}`))
 	}))

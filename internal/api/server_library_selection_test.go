@@ -121,17 +121,8 @@ func TestLibraryRunRoutesSearchEachSelectedInstance(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal([]byte(started), &run))
 	var list libraryListBody
-	running := struct {
-		Running bool `json:"running"`
-	}{Running: true}
-	for running.Running {
-		select {
-		case <-r.events:
-		case <-time.After(time.Minute):
-			t.Fatal("the run did not end")
-		}
-		require.NoError(t, json.Unmarshal([]byte(r.call(http.MethodGet, libraryStatusPath, "", http.StatusOK)), &running))
-	}
+	r.events.waitRunEnd(t)
+	require.Contains(t, r.call(http.MethodGet, libraryStatusPath, "", http.StatusOK), `"running":false`)
 	answer := r.call(http.MethodGet, "/api/cross-seed/search/runs?limit=1", "", http.StatusOK)
 	require.NoError(t, json.Unmarshal([]byte(answer), &list))
 	require.Equal(t, run.ID, list.Runs[0].ID)
@@ -162,6 +153,7 @@ func TestLibrarySelectionRoutesWhileTheFeatureIsOff(t *testing.T) {
 	require.Contains(t, r.call(http.MethodPatch, librarySettingsPath, `{"instanceIds":[1]}`, http.StatusBadRequest), "No settings provided")
 	require.Contains(t, r.call(http.MethodPost, libraryStartPath, `{"instanceIds":[1,2],`+opsPick+`}`, http.StatusBadRequest), "instanceId must be a positive integer")
 	started := r.call(http.MethodPost, libraryStartPath, fmt.Sprintf(`{"instanceId":%d,"instanceIds":[1],"categories":["other"],%s}`, id, opsPick), http.StatusAccepted)
+	r.events.waitRunEnd(t)
 	require.Contains(t, started, fmt.Sprintf(`"instanceId":%d`, id))
 	require.NotContains(t, started, "instanceIds")
 }

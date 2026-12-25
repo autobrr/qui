@@ -519,7 +519,7 @@ func (s *Service) validateSearchRunOptions(ctx context.Context, opts *SearchRunO
 	opts.instanceNames = make(map[int]string, len(opts.InstanceIDs))
 	for _, instanceID := range opts.InstanceIDs {
 		instance, err := s.instanceStore.Get(ctx, instanceID)
-		if instance == nil && (err == nil || errors.Is(err, models.ErrInstanceNotFound)) {
+		if errors.Is(err, models.ErrInstanceNotFound) {
 			return fmt.Errorf("%w: instance %d not found", ErrInvalidRequest, instanceID)
 		}
 		if err != nil {

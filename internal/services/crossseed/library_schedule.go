@@ -138,27 +138,14 @@ func (s *Service) startScheduledScan(ctx context.Context, settings *models.Cross
 		return nil, err
 	}
 	if !opts.combined() {
-		if s.MultiInstanceLibraryScan() {
-			instance, err := s.instanceStore.Get(ctx, opts.InstanceID)
-			if err != nil {
-				return nil, fmt.Errorf("load instance %d: %w", opts.InstanceID, err)
-			}
-			if err := s.refuseDisabledSource(instance); err != nil {
-				return nil, err
-			}
-		}
-		read := s.syncManager.GetTorrentRefs
-		if fresh, ok := s.syncManager.(freshTorrentReader); ok {
-			read = fresh.GetTorrentRefsFresh
-		}
-		if _, err := read(ctx, opts.InstanceID, qbittorrent.TorrentRefFilter{}); err != nil {
-			return nil, fmt.Errorf("read the torrents of instance %d: %w", opts.InstanceID, err)
+		if err := s.readSingleSource(ctx, opts.InstanceID); err != nil {
+			return nil, err
 		}
 	}
 
 	run, err := s.StartSearchRun(ctx, opts)
 	if err != nil {
-		return nil, err
+		return nil, s.singleSourceRouteOutage(ctx, &opts, err)
 	}
 
 	s.scheduleMu.Lock()
@@ -199,7 +186,7 @@ func (s *Service) nextScheduledSearchRunAt(ctx context.Context) *time.Time {
 	if s.automationStore == nil {
 		return nil
 	}
-	settings, err := s.GetSearchSettings(ctx)
+	settings, err := s.loadSearchSettings(ctx)
 	if err != nil || !settings.ScheduleEnabled {
 		return nil
 	}

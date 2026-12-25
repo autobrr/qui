@@ -1136,6 +1136,27 @@ func (s *CrossSeedStore) GetSearchSettings(ctx context.Context) (*CrossSeedSearc
 	return &settings, nil
 }
 
+func (s *CrossSeedStore) InstanceIDs(ctx context.Context) ([]int, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT id FROM instances")
+	if err != nil {
+		return nil, fmt.Errorf("query instance ids: %w", err)
+	}
+	defer rows.Close()
+
+	var ids []int
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan instance id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read instance ids: %w", err)
+	}
+	return ids, nil
+}
+
 func (s *CrossSeedStore) UpsertSearchSettings(ctx context.Context, settings *CrossSeedSearchSettings) (*CrossSeedSearchSettings, error) {
 	if settings == nil {
 		return nil, errors.New("settings cannot be nil")

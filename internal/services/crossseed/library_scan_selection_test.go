@@ -15,6 +15,7 @@ import (
 
 	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 )
@@ -34,13 +35,19 @@ func (f *scheduleFixture) lastStart(t *testing.T) time.Time {
 	return last
 }
 
+func (f *scheduleFixture) failedTick(t *testing.T) time.Duration {
+	t.Helper()
+	wait := f.svc.libraryScheduleTick(t.Context())
+	f.activity.mu.Lock()
+	defer f.activity.mu.Unlock()
+	f.activity.runStartsAndEnds = 0
+	return wait
+}
+
 func (f *scheduleFixture) requireBlockedTick(t *testing.T, reason string) {
 	t.Helper()
 	before := f.runs(t)
-	wait := f.svc.libraryScheduleTick(t.Context())
-	f.activity.mu.Lock()
-	f.activity.runStartsAndEnds = 0
-	f.activity.mu.Unlock()
+	wait := f.failedTick(t)
 	require.Equal(t, libraryScheduleRetryDelay, wait)
 	require.Equal(t, before, f.runs(t))
 	notices := f.notices.List()
@@ -77,6 +84,7 @@ func TestLibraryScanSelection_TheScheduleSearchesTheSavedInstancesWithinOneBudge
 	rig.waitRunEnd(t)
 	require.Equal(t, []string{"TV2", "Movies3", "TV3"}, rig.takeSearched(), "the next run goes on with the instance whose turn it is")
 
+	rig.setLastStart(t, time.Hour)
 	started := rig.lastStart(t)
 	run, err := rig.svc.RunScheduledSearchNow(t.Context())
 	require.NoError(t, err)
@@ -231,6 +239,90 @@ func TestLibraryScanSelection_TheScheduleSaysWhyNoInstanceCanStart(t *testing.T)
 	require.Equal(t, notifications.EventCrossSeedSearchSucceeded, events[0].Type)
 	require.Zero(t, events[0].InstanceID)
 	require.Equal(t, "Movies, TV", events[0].InstanceName, "no single instance signs for the run")
+
+	_, err = r.stores.SetActiveState(t.Context(), r.clients["Movies"].id, true)
+	require.NoError(t, err)
+	r.hold("TV", "Show2")
+	r.setLastStart(t, 7*time.Hour)
+	require.Equal(t, 6*time.Hour, r.svc.libraryScheduleTick(t.Context()))
+	r.waitRunEnd(t)
+	require.Equal(t, []string{"Show1", "Show2"}, r.site.searched)
+	run := r.runs(t)[0]
+	require.Equal(t, models.CrossSeedSearchRunStatusPartial, run.Status)
+	require.Equal(t, models.SearchSourceUnavailable, run.Sources[0].State)
+	require.Greater(t, r.svc.libraryScheduleTick(t.Context()), 6*time.Hour-time.Minute, "a partial run waits for the normal interval, not for the hourly retry")
+	require.Len(t, r.runs(t), 2)
+	require.Empty(t, r.notices.List())
+}
+
+func TestLibraryScanSelection_AnOutageOfTheOnlyInstanceBlocksTheSchedule(t *testing.T) {
+	for _, tt := range []struct {
+		name, down, cause string
+		on                bool
+	}{
+		{name: "the instance", down: "Movies", cause: "Movies was not searched: ", on: true},
+		{name: "its Cross-seed instance", down: "Seeds", cause: "Movies was not searched because Seeds is unavailable: ", on: true},
+		{name: "the instance, feature off", down: "Movies"},
+		{name: "its Cross-seed instance, feature off", down: "Seeds"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newClientsRig(t, "Movies", "Seeds")
+			r.route("Movies", "Seeds")
+			r.hold("Movies", "Movie1")
+			if !tt.on {
+				r.start()
+				r.stopRunAtEnd(t)
+			}
+			r.save(t, SearchSettingsPatch{
+				InstanceIDSet: true, InstanceID: &r.clients["Movies"].id, SitePick: &r.settings.SitePick,
+				ScheduleEnabled: new(true), ScheduleIntervalHours: new(6),
+			})
+			r.setLastStart(t, 7*time.Hour)
+			before := r.lastStart(t)
+			r.down(tt.down)
+
+			if tt.on {
+				r.requireBlockedTick(t, scheduleBlockedInstancesUnavailable)
+				require.Contains(t, r.notices.List()[0].Cause, tt.cause)
+				require.Empty(t, r.notifier.Events())
+			} else {
+				require.Equal(t, libraryScheduleRetryDelay, r.failedTick(t))
+				require.Empty(t, r.notices.List())
+				require.Equal(t, 1, r.events(notifications.EventCrossSeedSearchFailed))
+			}
+			require.Greater(t, r.svc.libraryScheduleTick(t.Context()), libraryScheduleRetryDelay-time.Minute, "the next try waits for its hour")
+			require.Empty(t, r.runs(t))
+			require.Equal(t, before, r.lastStart(t))
+
+			r.up(tt.down)
+			r.svc.librarySettingsSaved()
+			r.drainWake()
+			require.Equal(t, 6*time.Hour, r.svc.libraryScheduleTick(t.Context()))
+			require.Empty(t, r.notices.List())
+			r.waitRunEnd(t)
+			require.Equal(t, []string{"Movie1"}, r.site.searched)
+			require.True(t, r.lastStart(t).After(before))
+		})
+	}
+}
+
+func TestLibraryScanSelection_OnlyAnOutageBlocksTheScheduleOfOneInstance(t *testing.T) {
+	r := newClientsRig(t, "Movies")
+	r.save(t, SearchSettingsPatch{InstanceIDs: new(r.selection("Movies")), SitePick: &r.settings.SitePick})
+	scheduled, err := r.svc.GetSearchSettings(t.Context())
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(t.Context())
+	r.failOnce("Movies", cancel)
+	_, err = r.svc.startScheduledSearchRun(ctx, scheduled)
+	require.Error(t, err)
+	require.Error(t, ctx.Err())
+	require.Empty(t, scheduleBlockedReason(err), "a stopped start is no outage")
+
+	r.sync.lookup = func() error { return fmt.Errorf("%w: database is locked", qbittorrent.ErrLoadInstance) }
+	_, err = r.svc.startScheduledSearchRun(t.Context(), scheduled)
+	require.ErrorContains(t, err, "database is locked")
+	require.Empty(t, scheduleBlockedReason(err), "a database error is no outage")
+	require.Empty(t, r.runs(t))
 }
 
 func TestLibraryScanSelection_AManualStartUsesItsOwnAddSettings(t *testing.T) {
