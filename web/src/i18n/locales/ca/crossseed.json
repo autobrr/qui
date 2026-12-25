@@ -111,7 +111,7 @@
   },
   "scan": {
     "title": "Exploració de la biblioteca",
-    "description": "Recorre els torrents que ja sembres a la instància seleccionada, agrupa el contingut idèntic en la còpia més antiga i consulta Torznab un cop per cada release única. Si Gazelle està activat, també s'intenta la coincidència per l'API de RED/OPS.",
+    "description": "Recorre els torrents que ja sembres a cada instància seleccionada, agrupa el contingut idèntic en la còpia més antiga i consulta Torznab un cop per cada release única d'aquella instància. Si Gazelle està activat, també s'intenta la coincidència per l'API de RED/OPS.",
     "intervalLabel": "Interval entre torrents (segons)",
     "waitTimeDescription": "Temps d'espera abans d'explorar el torrent sembrat següent. Mínim: {{min}} segons.",
     "cooldownLabel": "Temps d'espera (minuts)",
@@ -121,8 +121,7 @@
     "skipIndividualEpisodesAutomationOff": "L'automatització de packs de temporada està desactivada. Aquesta execució no cerca packs de temporada.",
     "maxAddedAgeLabel": "Antiguitat màxima per repetir cerques (dies)",
     "maxAddedAgeDescription": "Un indexador que ja hagi cercat un torrent no el torna a cercar passats aquests dies. Un indexador que no hagi cercat mai un torrent el cerca sigui quina sigui l'antiguitat, si les seves capacitats hi encaixen. Amb 0, aquesta regla es desactiva.",
-    "sourceInstance": "Instància d'origen",
-    "selectAnInstance": "Selecciona una instància",
+    "sourceInstances": "Instàncies d'origen",
     "addInstanceToSearch": "Afegeix una instància per cercar entre els torrents que ja sembres.",
     "torznabIndexers": "Indexadors de Torznab",
     "indexersAndRedOps": "Indexadors i llocs RED/OPS",
@@ -180,7 +179,7 @@
       "intervalLabel": "Executa cada (hores)",
       "intervalHelp": "El temps entre l'inici d'una execució programada i l'inici de la següent. qui conserva aquest temps després d'un reinici.",
       "maxSearchesLabel": "Cerques màximes per execució",
-      "maxSearchesHelp": "Una execució programada s'atura quan aquest nombre de torrents ha enviat una cerca. Un torrent que el temps d'espera o els filtres ometen no compta. Els torrents que queden esperen la propera execució.",
+      "maxSearchesHelp": "Una execució programada s'atura quan aquest nombre de torrents ha enviat una cerca. Totes les instàncies triades comparteixen aquest límit. Un torrent que el temps d'espera o els filtres ometen no compta. Els torrents que queden esperen la propera execució.",
       "maxAgeLabel": "Només torrents afegits els darrers (dies)",
       "maxAgeHelp": "Una execució programada omet cada torrent afegit fa més d'aquest nombre de dies, també per a un indexador que no l'ha cercat mai. «Inicia l'execució» no fa servir aquest límit.",
       "runNow": "Executa la programació ara",
@@ -190,8 +189,11 @@
       "dueNow": "Execució programada pendent ara",
       "dueAfterCurrentRun": "L'execució programada comença després de l'execució actual",
       "scheduledRunActive": "Hi ha una execució programada en curs.",
-      "runNowHelp": "Inicia ara un escaneig amb la configuració de programació desada.",
-      "runNowBusy": "Hi ha un escaneig en curs. Espera que acabi o cancel·la'l."
+      "runNowHelp": "Inicia ara un escaneig amb la configuració de programació desada, a {{instances}}.",
+      "runNowBusy": "Hi ha un escaneig en curs. Espera que acabi o cancel·la'l.",
+      "runNowSaved": "«Executa la programació ara» fa servir la configuració desada: {{instances}}",
+      "runNowNoInstance": "La configuració desada no té cap instància. Tria'n una i desa.",
+      "needsInstance": "Una programació necessita com a mínim una instància."
     },
     "stoppedAtLimit_one": "Aturada al límit de {{limit}} cerques. {{count}} torrent espera la propera execució.",
     "stoppedAtLimit_other": "Aturada al límit de {{limit}} cerques. {{count}} torrents esperen la propera execució.",
@@ -204,7 +206,11 @@
     "advanced": "Avançat",
     "advancedSummary": "Espera {{interval}} s entre torrents, pausa de {{cooldown}} min",
     "advancedSummaryNoInterval": "Pausa de {{cooldown}} min",
-    "startRunHelp": "Inicia ara un escaneig amb la configuració d'aquest formulari."
+    "startRunHelp": "Inicia ara un escaneig amb la configuració d'aquest formulari.",
+    "disabledInstance": "{{name}} (desactivada)",
+    "selectionDisabled": "Totes les instàncies seleccionades estan desactivades. Activa'n una o tria'n una altra.",
+    "currentlyProcessingOn": "S'està processant a {{instance}}:",
+    "sourceInstancesHelp": "qui cerca els torrents que sembres a cada instància que tries aquí. Tota la configuració d'aquesta targeta s'aplica a cada instància triada. Si una instància té una instància de cross-seed, qui hi afegeix els cross-seeds que troba per a ella. Una execució omet una instància triada que està desactivada a qui. Si una instància o la seva instància de cross-seed no respon, qui la deixa fora i cerca a les altres instàncies triades."
   },
   "rules": {
     "hardlinkReflink": "Mode hardlink / reflink",
@@ -436,7 +442,6 @@
     "noIndexersConfigured": "No hi ha cap indexador de Torznab configurat",
     "pickInstanceBeforeRunning": "Tria com a mínim una instància on cercar abans d'executar l'automatització d'RSS.",
     "saveSettingsFirst": "Desa la configuració de l'automatització d'RSS per aplicar les instàncies on cercar actualitzades abans d'executar-la.",
-    "selectInstanceToRun": "Selecciona una instància sobre la qual executar-ho",
     "seededSearchNeedsGazelle": "Els llocs RED/OPS triats no tenen clau API",
     "enableGazelleDescription": "Afegeix la clau API a la configuració Gazelle (OPS/RED), o tria altres llocs.",
     "seededSearchNeedsTorznabOrGazelle": "La cerca de torrents sembrats necessita Torznab o Gazelle",
@@ -924,7 +929,8 @@
     "title": "Filtres d'origen",
     "noneSet": "Totes les categories i etiquetes, cap d'exclosa",
     "someSet_one": "{{count}} filtre definit",
-    "someSet_other": "{{count}} filtres definits"
+    "someSet_other": "{{count}} filtres definits",
+    "missingFrom": "No s'han pogut carregar les categories i les etiquetes de {{instances}}."
   },
   "runHistory": {
     "title": "Execucions RSS recents",
@@ -937,7 +943,8 @@
     "filterLabel": "Execucions",
     "filters": {
       "added": "Afegits",
-      "failed": "Fallits"
+      "failed": "Fallits",
+      "failedOrWarnings": "Fallits o amb avisos"
     },
     "showOlder": "Mostra les més antigues",
     "loadFailed": "No s'han pogut carregar les execucions",
@@ -966,7 +973,8 @@
       "failedCount_one": "{{count, number}} fallit",
       "failedCount_other": "{{count, number}} fallits",
       "stranded_one": "{{count, number}} encallat",
-      "stranded_other": "{{count, number}} encallats"
+      "stranded_other": "{{count, number}} encallats",
+      "warnings": "Completada amb avisos"
     },
     "checked_one": "{{count, number}} comprovat",
     "checked_other": "{{count, number}} comprovats",
@@ -985,7 +993,8 @@
       "showing": "Es mostren {{shown, number}} de {{total, number}}",
       "newResults_one": "{{count, number}} resultat nou",
       "newResults_other": "{{count, number}} resultats nous",
-      "showNew": "Mostra"
+      "showNew": "Mostra",
+      "warning": "Avís: {{message}}"
     },
     "detail": {
       "error": "Error",
@@ -993,6 +1002,25 @@
       "route": "Ruta",
       "matches": "Coincideix amb",
       "for": "Per a"
+    },
+    "source": {
+      "listLabel": "Instàncies",
+      "filterLabel": "Instància",
+      "all": "Totes les instàncies",
+      "outage": "{{instance}} no està disponible: {{cause}}",
+      "waiting_one": "{{count, number}} en espera",
+      "waiting_other": "{{count, number}} en espera",
+      "states": {
+        "pending": "En espera",
+        "searching": "Cercant",
+        "completed": "Completada",
+        "nothingDue": "Res pendent",
+        "noMatches": "Cap torrent coincideix amb els filtres",
+        "unavailable": "No cercada",
+        "interrupted": "Interrompuda",
+        "disabled": "Desactivada",
+        "stopped": "Aturada"
+      }
     }
   }
 }

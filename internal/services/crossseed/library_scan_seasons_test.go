@@ -16,7 +16,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
@@ -63,7 +62,7 @@ func newPacksRig(t *testing.T, names ...string) *packsRig {
 		Categories:   []models.TorznabIndexerCategory{{IndexerID: 1, CategoryID: 5000, CategoryName: "TV"}},
 	}})
 	t.Cleanup(p.parts.Torznab.Close)
-	p.start(string(experimental.MultiInstanceLibraryScan))
+	p.start()
 	p.stopRunAtEnd(t)
 	p.settings.GazelleSites, p.settings.IndexerIDs, p.settings.SkipIndividualEpisodes = nil, []int{1}, true
 	p.settings.ScheduleMaxSearches = 1

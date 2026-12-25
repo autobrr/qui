@@ -22,6 +22,7 @@ const TV = 2
 const noCounts: CrossSeedResultClassCounts = { added: 0, exists: 0, skipped: 0, stranded: 0, failed: 0 }
 
 let status: LibraryRunListItem["status"]
+let errorMessage: string | undefined
 let sources: CrossSeedSearchSource[] | undefined
 let results: Array<CrossSeedRunResult & { source: number }>
 let requests: URLSearchParams[]
@@ -45,9 +46,10 @@ function serve() {
   server.use(
     http.get("*/api/application/info", () => HttpResponse.json({ error: "temporary error" }, { status: 503 })),
     http.get("*/api/cross-seed/search/runs", ({ request }) => {
-      const counts = countsOf(Number(new URL(request.url).searchParams.get("instanceId")))
+      const instanceId = new URL(request.url).searchParams.get("instanceId")
+      const counts = countsOf(instanceId === null ? null : Number(instanceId))
       const run: LibraryRunListItem = {
-        id: 9, kind: "scheduled", status, startedAt: new Date().toISOString(),
+        id: 9, instanceId: sources ? undefined : TV, kind: "scheduled", status, errorMessage, startedAt: new Date().toISOString(),
         totalTorrents: 400, processed: 400, torrentsWithCrossSeeds: 0, crossSeedsAdded: counts.added, torrentsFailed: 0, torrentsSkipped: 0,
         filters: { categories: [], tags: [] }, indexerIds: [], intervalSeconds: 60, cooldownMinutes: 720,
         resultsKept: true, counts, reasonCounts: { added: { added: counts.added } }, createdAt: new Date().toISOString(), sources,
@@ -76,16 +78,27 @@ function newClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } })
 }
 
-async function openRun(client: QueryClient, instanceId: number) {
+const INSTANCES = [{ id: MOVIES, name: "Movies" }, { id: TV, name: "TV" }]
+
+async function openHistory(client: QueryClient, instanceId?: number) {
   render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <LibraryRunHistory instanceId={instanceId} />
+        <LibraryRunHistory instances={INSTANCES} />
       </TooltipProvider>
     </QueryClientProvider>
   )
   fireEvent.click(await screen.findByRole("button", { name: /Recent Library Scan runs/ }))
-  const row = await within(await screen.findByRole("list")).findByRole("button", { name: /added/ })
+  if (instanceId !== undefined) {
+    await screen.findByRole("button", { name: /Movies|TV/ })
+    fireEvent.mouseDown(screen.getByRole("tab", { name: instanceId === MOVIES ? "Movies" : "TV" }), { button: 0 })
+    await waitFor(() => expect(within(screen.getByRole("list")).queryByText(/Movies|TV/)).toBeNull())
+  }
+  return within(await screen.findByRole("list")).findByRole("button")
+}
+
+async function openRun(client: QueryClient, instanceId?: number) {
+  const row = await openHistory(client, instanceId)
   fireEvent.focus(row)
   fireEvent.click(row)
   return within(await screen.findByRole("dialog"))
@@ -99,6 +112,7 @@ beforeEach(() => {
   requests = []
   results = []
   status = "success"
+  errorMessage = undefined
   sources = [sourceOf(MOVIES, "Movies"), sourceOf(TV, "TV")]
   serve()
 })
@@ -166,5 +180,62 @@ describe("a run over several instances in the history of one instance", () => {
     fireEvent.click(await dialog.findByRole("button", { name: "Show more" }))
     await dialog.findByText("Show 0")
     expect(requests.map(params => params.toString())).toEqual(["limit=100&offset=0", "limit=100&offset=100&upTo=101"])
+  })
+})
+
+describe("a run over several instances that lost one of them", () => {
+  const outage = "dial tcp 192.0.2.7:8080: connect: connection refused"
+
+  beforeEach(() => {
+    status = "partial"
+    errorMessage = `Movies was not searched: ${outage}. Its torrents wait for the next run; the fair turn was not saved`
+    sources = [
+      { ...sourceOf(MOVIES, "Movies"), state: "unavailable", totalTorrents: 0, processed: 0, unavailableInstanceId: MOVIES, unavailableInstanceName: "Movies", unavailableCause: outage },
+      { ...sourceOf(TV, "TV"), state: "nothing_due", totalTorrents: 0, processed: 0 },
+    ]
+  })
+
+  it.each([
+    ["all instances", undefined, /Movies, TVCompleted with warnings/],
+    ["the lost instance", MOVIES, /ScheduledNot searched/],
+    ["the other instance", TV, /ScheduledNothing due/],
+  ])("has the outcome of %s in its row, also when it added nothing", async (_, instanceId, outcome) => {
+    const row = await openHistory(newClient(), instanceId)
+    expect(row.textContent).toMatch(outcome)
+    expect(screen.getByRole("tab", { name: /^Failed/ }).textContent).toBe("Failed or warnings 0")
+  })
+
+  it("says one time in the dialog which instance was unavailable and why, and keeps every other warning", async () => {
+    const dialog = await openRun(newClient())
+    const lines = within(dialog.getByRole("list", { name: "Instances" })).getAllByRole("listitem").map(line => line.textContent)
+    expect(lines).toEqual([`Movies · Not searchedMovies is unavailable: ${outage}`, "TV · Nothing due"])
+    expect(dialog.getByText(/^Warning:/).textContent).toBe("Warning: the fair turn was not saved")
+  })
+
+  it("shows the outage, and no warning of the whole run, in the dialog of the lost instance", async () => {
+    const dialog = await openRun(newClient(), MOVIES)
+    expect(dialog.getByText(`Movies is unavailable: ${outage}`)).toBeTruthy()
+    expect(dialog.queryByText(/^Warning:/)).toBeNull()
+  })
+
+  it("keeps the word Failed for a run where no instance finished", async () => {
+    status = "failed"
+    add(TV, "Show first")
+    sources = sources?.map(source => ({ ...source, state: "interrupted", unavailableInstanceName: "Movies", unavailableCause: outage }))
+    errorMessage = `Movies was interrupted: ${outage}; TV was interrupted because Movies is unavailable: ${outage}`
+    const row = await openHistory(newClient())
+    expect(row.textContent).toMatch(/Movies, TVFailed · 1 added/)
+  })
+})
+
+describe("the instance of a result", () => {
+  it.each([
+    ["the whole run", undefined, true],
+    ["one instance", TV, false],
+  ])("shows on a torrent that is already there in %s: %s", async (_, instanceId, named) => {
+    results.unshift({ source: TV, seq: 1, at: "2026-12-05T00:00:00Z", class: "exists", reason: "exists", title: "Show there", instanceId: TV, instanceName: "TV" })
+    const dialog = await openRun(newClient(), instanceId)
+    const line = await dialog.findByRole("button", { name: /Show there/ })
+    expect(line.textContent?.endsWith("TV")).toBe(named)
   })
 })

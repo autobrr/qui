@@ -62,7 +62,7 @@ export interface LibraryRunProgress {
 }
 
 export interface LibraryRunInput {
-  hasInstance: boolean
+  selection: "none" | "disabled" | "ready"
   startPending: boolean
   running: boolean
   cancelPending: boolean
@@ -86,7 +86,8 @@ export function libraryRunState(input: LibraryRunInput, t: Translate): RunState 
     const note = libraryRunNote(input, t)
     return note ? { kind: "running", note } : { kind: "running" }
   }
-  if (!input.hasInstance) return { kind: "blocked", reason: t("toast.selectInstanceToRun") }
+  if (input.selection === "none") return { kind: "blocked", reason: t("automation.pickInstance") }
+  if (input.selection === "disabled") return { kind: "blocked", reason: t("scan.selectionDisabled") }
   if (input.startPending) return { kind: "blocked", reason: t("run.starting") }
   if (input.needsGazelle) return { kind: "blocked", reason: t("toast.enableGazelleDescription") }
   if (!input.hasSearchSource) return { kind: "blocked", reason: t("toast.configureTorznabOrGazelle") }

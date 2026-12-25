@@ -2108,8 +2108,8 @@ class ApiClient {
     await this.request("/cross-seed/run/cancel", { method: "POST" })
   }
 
-  async listCrossSeedSearchRuns(instanceId: number, params: RunListParams = {}): Promise<LibraryRunList> {
-    return this.request<LibraryRunList>(`/cross-seed/search/runs${runListSearch(params, { instanceId: instanceId.toString() })}`)
+  async listCrossSeedSearchRuns(instanceId: number | undefined, params: RunListParams = {}): Promise<LibraryRunList> {
+    return this.request<LibraryRunList>(`/cross-seed/search/runs${runListSearch(params, instanceId === undefined ? {} : { instanceId: instanceId.toString() })}`)
   }
 
   async listCrossSeedSearchRunResults(runId: number, params: RunResultsParams = {}): Promise<CrossSeedRunResultsPage> {

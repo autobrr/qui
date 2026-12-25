@@ -14,7 +14,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 )
@@ -186,37 +185,6 @@ func TestLibraryScanAvailability_ACancelStopsWhatIsLeft(t *testing.T) {
 			require.Equal(t, tt.outage, end.sources["TV"].UnavailableInstanceName)
 		})
 	}
-}
-
-func TestLibraryScanAvailability_AsksNothingWhileTheFeatureIsOff(t *testing.T) {
-	r := newClientsRig(t, "Movies", "TV", "Seeds", "Extra")
-	r.route("Movies", "Seeds")
-	r.route("Extra", "Seeds")
-	r.hold("Movies", "Movie1")
-	r.hold("TV", "Show1")
-	r.start()
-	r.stopRunAtEnd(t)
-
-	_, err := r.svc.startScheduledScan(t.Context(), r.settings, r.selection("Movies", "TV"))
-
-	require.ErrorIs(t, err, ErrInvalidRequest)
-	for name, client := range r.clients {
-		require.Zero(t, client.requests.Load(), name)
-	}
-	r.svc.clientCheckGap = 1
-	run, err := r.svc.startScheduledScan(t.Context(), r.settings, r.selection("TV"))
-	require.NoError(t, err)
-	r.waitRunEnd(t)
-	run, err = r.store.GetSearchRun(t.Context(), run.ID)
-	require.NoError(t, err)
-	require.Equal(t, models.CrossSeedSearchRunStatusSuccess, run.Status)
-	require.Equal(t, []string{"Show1"}, r.crossSeeds("TV"))
-	require.Zero(t, r.clients["Extra"].requests.Load())
-
-	r.start(string(experimental.MultiInstanceLibraryScan))
-	r.stopRunAtEnd(t)
-	require.Contains(t, r.scan("Movies", "TV").searched, "Movie1")
-	require.Positive(t, r.clients["Extra"].requests.Load(), "the same selection checks the linked source with the feature on")
 }
 
 func TestClientChecks(t *testing.T) {

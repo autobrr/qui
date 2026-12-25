@@ -1,0 +1,51 @@
+/*
+ * Copyright (c) 2026, s0up and the autobrr contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+import { useIncognito } from "@/lib/incognito"
+import type { CrossSeedSearchSource } from "@/types"
+import { useTranslation } from "react-i18next"
+
+import { SOURCE_STATE_KEY, SOURCE_STATE_TONE } from "./run-text"
+
+export function RunSources({ sources }: { sources: readonly CrossSeedSearchSource[] }) {
+  const { t } = useTranslation("crossseed")
+  return (
+    <ul aria-label={t("runHistory.source.listLabel")} className="space-y-1.5 text-xs">
+      {sources.map(source => (
+        <li key={source.instanceId} className="[overflow-wrap:anywhere]">
+          <span className="font-medium text-foreground">{source.instanceName}</span>
+          <span aria-hidden="true" className="text-muted-foreground"> · </span>
+          <span className={SOURCE_STATE_TONE[source.state]}>{t(SOURCE_STATE_KEY[source.state])}</span>
+          <SourceCounts source={source} />
+          <SourceOutage source={source} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function SourceCounts({ source }: { source: CrossSeedSearchSource }) {
+  const { t } = useTranslation("crossseed")
+  const counts = [
+    source.totalTorrents > 0 && t("runHistory.searched", { count: source.totalTorrents, searched: source.processed }),
+    source.crossSeedsAdded > 0 && t("runHistory.outcome.added", { count: source.crossSeedsAdded }),
+    source.torrentsFailed > 0 && t("runHistory.outcome.failedCount", { count: source.torrentsFailed }),
+    source.torrentsSkipped > 0 && t("runHistory.dialog.skipped", { count: source.torrentsSkipped }),
+    source.waitingTorrents > 0 && t("runHistory.source.waiting", { count: source.waitingTorrents }),
+  ].filter(text => text !== false)
+  if (counts.length === 0) return null
+  return <span className="tabular-nums text-muted-foreground"> · {counts.join(" · ")}</span>
+}
+
+export function SourceOutage({ source }: { source: CrossSeedSearchSource }) {
+  const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
+  if (!source.unavailableInstanceName || (source.state !== "unavailable" && source.state !== "interrupted")) return null
+  return (
+    <span className="block text-warning [overflow-wrap:anywhere]">
+      {t("runHistory.source.outage", { instance: source.unavailableInstanceName, cause: incognito.reason(source.unavailableCause ?? "") })}
+    </span>
+  )
+}

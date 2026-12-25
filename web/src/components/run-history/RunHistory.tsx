@@ -13,7 +13,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { WARM_STALE_MS } from "@/lib/query-client"
 import type { RunList } from "@/types"
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { runListQuery, runningRunHeadQuery, runResultsQuery } from "./queries"
@@ -43,9 +43,12 @@ export interface RunHistoryProps {
   title: string
   dialogTitle: (time: string) => string
   pendingRun?: RunFacts
+  scopeFilter?: ReactNode
+  failedLabel?: string
+  instancesOf?: (facts: RunFacts) => string | undefined
 }
 
-export function RunHistory({ source, title, dialogTitle, pendingRun }: RunHistoryProps) {
+export function RunHistory({ source, title, dialogTitle, pendingRun, scopeFilter, failedLabel, instancesOf }: RunHistoryProps) {
   const { t } = useTranslation("crossseed")
   const text = useRunText()
   const client = useQueryClient()
@@ -93,13 +96,14 @@ export function RunHistory({ source, title, dialogTitle, pendingRun }: RunHistor
   return (
     <>
       <Disclosure title={title} summary={summary()} onOpenChange={preloadOnTouch}>
+        {scopeFilter}
         {first && first.filterCounts.all > 0 && (
           <ListFilter
             filter={filter}
             label={t("runHistory.filterLabel")}
             allCount={first.filterCounts.all}
             phoneDropdown
-            options={RUN_FILTERS.map(value => ({ value, label: t(FILTER_KEY[value]), count: first.filterCounts[value] }))}
+            options={RUN_FILTERS.map(value => ({ value, label: value === "failed" && failedLabel ? failedLabel : t(FILTER_KEY[value]), count: first.filterCounts[value] }))}
           />
         )}
         {runs.isError && !first ? (
@@ -114,6 +118,7 @@ export function RunHistory({ source, title, dialogTitle, pendingRun }: RunHistor
               <RunRow
                 key={run.id}
                 facts={run}
+                instances={instancesOf?.(run)}
                 onPreload={() => preload(run)}
                 onOpen={() => setOpenRun(previous => ({ facts: run, nonce: (previous?.nonce ?? 0) + 1, open: true }))}
               />

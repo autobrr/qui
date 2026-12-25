@@ -12,7 +12,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
@@ -31,14 +30,14 @@ type librarySelectionRig struct {
 	key string
 }
 
-func newLibrarySelectionRig(t *testing.T, features ...string) *librarySelectionRig {
+func newLibrarySelectionRig(t *testing.T) *librarySelectionRig {
 	t.Helper()
 	rig := newCrossSeedRunsRig(t)
 	store, err := models.NewCrossSeedStore(rig.authDB, make([]byte, 32))
 	require.NoError(t, err)
 	_, err = store.UpsertSettings(t.Context(), &models.CrossSeedAutomationSettings{GazelleEnabled: true, OrpheusAPIKey: "ops-key"})
 	require.NoError(t, err)
-	rig.serveCrossSeed(t, features)
+	rig.serveCrossSeed(t)
 	return &librarySelectionRig{crossSeedRunsRig: rig, t: t, key: rig.key(t, models.Permission{Area: models.AreaCrossSeed, Level: models.LevelWrite})}
 }
 
@@ -75,7 +74,7 @@ func (r *librarySelectionRig) requireSelection(answer string, instanceID *int, i
 }
 
 func TestLibrarySettingsRouteSavesTheInstanceSelection(t *testing.T) {
-	r := newLibrarySelectionRig(t, string(experimental.MultiInstanceLibraryScan))
+	r := newLibrarySelectionRig(t)
 	require.Equal(t, 2, r.connect("TV", "tv"))
 	r.requireSelection(r.call(http.MethodGet, librarySettingsPath, "", http.StatusOK), nil, []int{}...)
 	require.Contains(t, r.call(http.MethodPatch, librarySettingsPath, `{"scheduleEnabled":true}`, http.StatusBadRequest), "at least one instance")
@@ -99,7 +98,7 @@ func TestLibrarySettingsRouteSavesTheInstanceSelection(t *testing.T) {
 }
 
 func TestLibraryRunRoutesSearchEachSelectedInstance(t *testing.T) {
-	r := newLibrarySelectionRig(t, string(experimental.MultiInstanceLibraryScan))
+	r := newLibrarySelectionRig(t)
 	const down = 1
 	movies, shows := r.connect("Movies", "movies"), r.connect("Shows", "tv")
 	r.call(http.MethodPatch, librarySettingsPath, fmt.Sprintf(`{"instanceIds":[%d],"cooldownMinutes":900}`, shows), http.StatusOK)
@@ -144,22 +143,21 @@ func TestLibraryRunRoutesSearchEachSelectedInstance(t *testing.T) {
 	require.Equal(t, saved, r.call(http.MethodGet, librarySettingsPath, "", http.StatusOK), "a manual start leaves the saved settings alone")
 }
 
-func TestLibrarySelectionRoutesWhileTheFeatureIsOff(t *testing.T) {
+func TestLibraryRoutesTakeTheInstanceOfAnOlderScript(t *testing.T) {
 	r := newLibrarySelectionRig(t)
 	id := r.connect("TV", "tv")
-	answer := r.call(http.MethodPatch, librarySettingsPath, fmt.Sprintf(`{"instanceId":%d,"instanceIds":[1]}`, id), http.StatusOK)
-	require.NotContains(t, answer, "instanceIds")
-	require.Contains(t, answer, fmt.Sprintf(`"instanceId":%d`, id))
-	require.Contains(t, r.call(http.MethodPatch, librarySettingsPath, `{"instanceIds":[1]}`, http.StatusBadRequest), "No settings provided")
-	require.Contains(t, r.call(http.MethodPost, libraryStartPath, `{"instanceIds":[1,2],`+opsPick+`}`, http.StatusBadRequest), "instanceId must be a positive integer")
-	started := r.call(http.MethodPost, libraryStartPath, fmt.Sprintf(`{"instanceId":%d,"instanceIds":[1],"categories":["other"],%s}`, id, opsPick), http.StatusAccepted)
+	r.requireSelection(r.call(http.MethodPatch, librarySettingsPath, fmt.Sprintf(`{"instanceId":%d}`, id), http.StatusOK), &id, id)
+	r.requireSelection(r.call(http.MethodPost, libraryStartPath, fmt.Sprintf(`{"instanceId":%d,"categories":["other"],%s}`, id, opsPick), http.StatusAccepted), &id, id)
 	r.events.waitRunEnd(t)
-	require.Contains(t, started, fmt.Sprintf(`"instanceId":%d`, id))
-	require.NotContains(t, started, "instanceIds")
+	var history libraryListBody
+	require.NoError(t, json.Unmarshal([]byte(r.call(http.MethodGet, fmt.Sprintf("/api/cross-seed/search/runs?instanceId=%d", id), "", http.StatusOK)), &history))
+	require.Len(t, history.Runs, 1)
+	require.Equal(t, id, history.Runs[0].InstanceID)
+	require.Empty(t, history.Runs[0].Sources)
 }
 
 func TestLibrarySelectionRoutesNeedCrossSeedWriteOverEachInstance(t *testing.T) {
-	r := newLibrarySelectionRig(t, string(experimental.MultiInstanceLibraryScan))
+	r := newLibrarySelectionRig(t)
 	read := r.crossSeedRunsRig.key(t, models.Permission{Area: models.AreaCrossSeed, Level: models.LevelRead})
 	limited := newUsedAPIKey(t, r.authDB, "limited", models.AllPermissions(), []int{1})
 	for method, path := range map[string]string{http.MethodPatch: librarySettingsPath, http.MethodPost: libraryStartPath} {

@@ -582,8 +582,16 @@
             "menuFix": "Enable an indexer"
           },
           "instance_missing": {
-            "fix": "The instance in the saved Library Scan settings does not exist. Pick an instance in the Library Scan settings, then save. qui tries again every hour.",
+            "fix": "No source instance is picked in the saved Library Scan settings, or the picked ones no longer exist. Pick at least one instance in the Library Scan settings, then save. qui tries again every hour.",
             "menuFix": "Pick an instance, then save"
+          },
+          "instances_disabled": {
+            "fix": "Every instance in the saved Library Scan settings is disabled in qui. Enable at least one of them, or pick an enabled instance in the Library Scan settings and save. qui tries again every hour.",
+            "menuFix": "Enable an instance, or pick another"
+          },
+          "instances_unavailable": {
+            "fix": "No instance in the saved Library Scan settings can be searched. Check that qBittorrent and any Cross-seed instance are online, or pick another instance in the Library Scan settings and save. qui tries again every hour.",
+            "menuFix": "Check that qBittorrent is online"
           }
         }
       }

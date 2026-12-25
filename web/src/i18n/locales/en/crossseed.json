@@ -111,7 +111,7 @@
   },
   "scan": {
     "title": "Library Scan",
-    "description": "Walk the torrents you already seed on the selected instance, collapse identical content down to the oldest copy, and query Torznab once per unique release. If Gazelle is enabled, RED/OPS API matching is also attempted.",
+    "description": "Walk the torrents you already seed on each selected instance, collapse identical content down to the oldest copy, and query Torznab once per unique release on that instance. If Gazelle is enabled, RED/OPS API matching is also attempted.",
     "intervalLabel": "Interval between torrents (seconds)",
     "waitTimeDescription": "Wait time before scanning the next seeded torrent. Minimum {{min}} seconds.",
     "cooldownLabel": "Cooldown (minutes)",
@@ -121,8 +121,7 @@
     "skipIndividualEpisodesAutomationOff": "Season pack automation is off. This run does not search for season packs.",
     "maxAddedAgeLabel": "Max age for repeat searches (days)",
     "maxAddedAgeDescription": "An indexer that already searched a torrent does not search it again after this many days. An indexer that never searched a torrent searches it at any age, if its capabilities match the torrent. 0 disables this rule.",
-    "sourceInstance": "Source instance",
-    "selectAnInstance": "Select an instance",
+    "sourceInstances": "Source instances",
     "addInstanceToSearch": "Add an instance to search the torrents you already seed.",
     "torznabIndexers": "Torznab indexers",
     "indexersAndRedOps": "Indexers and RED/OPS sites",
@@ -180,7 +179,7 @@
       "intervalLabel": "Run every (hours)",
       "intervalHelp": "The time from the start of one scheduled run to the start of the next. qui keeps this time across restarts.",
       "maxSearchesLabel": "Max searches per run",
-      "maxSearchesHelp": "A scheduled run stops after this many torrents sent a search. A torrent that the Cooldown or the filters skip does not count. The torrents that are left wait for the next run.",
+      "maxSearchesHelp": "A scheduled run stops after this many torrents sent a search. All picked instances share this limit. A torrent that the Cooldown or the filters skip does not count. The torrents that are left wait for the next run.",
       "maxAgeLabel": "Only torrents added in the last (days)",
       "maxAgeHelp": "A scheduled run skips each torrent added more than this many days ago, also for an indexer that never searched it. Start does not use this limit.",
       "runNow": "Run schedule now",
@@ -190,8 +189,11 @@
       "dueNow": "Scheduled run due now",
       "dueAfterCurrentRun": "Scheduled run starts after the current run",
       "scheduledRunActive": "A scheduled run is active.",
-      "runNowHelp": "Starts a scan now with the saved schedule settings.",
-      "runNowBusy": "A scan is running. Wait for it to end or cancel it."
+      "runNowHelp": "Starts a scan now with the saved schedule settings, on {{instances}}.",
+      "runNowBusy": "A scan is running. Wait for it to end or cancel it.",
+      "runNowSaved": "\"Run schedule now\" uses the saved settings: {{instances}}",
+      "runNowNoInstance": "The saved settings have no instance. Pick one, then save.",
+      "needsInstance": "A schedule needs at least one instance."
     },
     "stoppedAtLimit_one": "Stopped at the limit of {{limit}} searches. {{count}} torrent waits for the next run.",
     "stoppedAtLimit_other": "Stopped at the limit of {{limit}} searches. {{count}} torrents wait for the next run.",
@@ -204,7 +206,11 @@
     "advanced": "Advanced",
     "advancedSummary": "Wait {{interval}} s between torrents, cooldown {{cooldown}} min",
     "advancedSummaryNoInterval": "Cooldown {{cooldown}} min",
-    "startRunHelp": "Starts a scan now with the settings in this form."
+    "startRunHelp": "Starts a scan now with the settings in this form.",
+    "disabledInstance": "{{name}} (disabled)",
+    "selectionDisabled": "Every selected instance is disabled. Enable one, or pick another instance.",
+    "currentlyProcessingOn": "Currently processing on {{instance}}:",
+    "sourceInstancesHelp": "qui searches the torrents you seed on every instance you pick here. All settings on this card apply to every picked instance. If an instance has a Cross-seed instance, qui adds the cross-seeds found for it to that Cross-seed instance. A run skips a picked instance that is disabled in qui. If an instance or its Cross-seed instance does not answer, qui leaves it out and searches the other picked instances."
   },
   "rules": {
     "hardlinkReflink": "Hardlink / Reflink Mode",
@@ -436,7 +442,6 @@
     "noIndexersConfigured": "No Torznab indexers configured",
     "pickInstanceBeforeRunning": "Pick at least one instance to search before running RSS automation.",
     "saveSettingsFirst": "Save RSS automation settings to apply the updated instances to search before running.",
-    "selectInstanceToRun": "Select an instance to run against",
     "seededSearchNeedsGazelle": "The picked RED/OPS sites have no API key",
     "enableGazelleDescription": "Add the API key in the Gazelle (OPS/RED) settings, or pick other sites.",
     "seededSearchNeedsTorznabOrGazelle": "Seeded Torrent Search needs Torznab or Gazelle",
@@ -924,7 +929,8 @@
     "title": "Source filters",
     "noneSet": "All categories and tags, none excluded",
     "someSet_one": "{{count}} filter set",
-    "someSet_other": "{{count}} filters set"
+    "someSet_other": "{{count}} filters set",
+    "missingFrom": "Could not load the categories and tags of {{instances}}."
   },
   "runHistory": {
     "title": "Recent RSS runs",
@@ -937,7 +943,8 @@
     "filterLabel": "Runs",
     "filters": {
       "added": "Added",
-      "failed": "Failed"
+      "failed": "Failed",
+      "failedOrWarnings": "Failed or warnings"
     },
     "showOlder": "Show older",
     "loadFailed": "Could not load runs",
@@ -966,7 +973,8 @@
       "failedCount_one": "{{count, number}} failed",
       "failedCount_other": "{{count, number}} failed",
       "stranded_one": "{{count, number}} stranded",
-      "stranded_other": "{{count, number}} stranded"
+      "stranded_other": "{{count, number}} stranded",
+      "warnings": "Completed with warnings"
     },
     "checked_one": "{{count, number}} checked",
     "checked_other": "{{count, number}} checked",
@@ -985,7 +993,8 @@
       "showing": "Showing {{shown, number}} of {{total, number}}",
       "newResults_one": "{{count, number}} new result",
       "newResults_other": "{{count, number}} new results",
-      "showNew": "Show"
+      "showNew": "Show",
+      "warning": "Warning: {{message}}"
     },
     "detail": {
       "error": "Error",
@@ -993,6 +1002,25 @@
       "route": "Route",
       "matches": "Matches",
       "for": "For"
+    },
+    "source": {
+      "listLabel": "Instances",
+      "filterLabel": "Instance",
+      "all": "All instances",
+      "outage": "{{instance}} is unavailable: {{cause}}",
+      "waiting_one": "{{count, number}} waiting",
+      "waiting_other": "{{count, number}} waiting",
+      "states": {
+        "pending": "Waiting",
+        "searching": "Searching",
+        "completed": "Completed",
+        "nothingDue": "Nothing due",
+        "noMatches": "No torrents match the filters",
+        "unavailable": "Not searched",
+        "interrupted": "Interrupted",
+        "disabled": "Disabled",
+        "stopped": "Stopped"
+      }
     }
   }
 }

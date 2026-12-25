@@ -56,11 +56,6 @@ type SearchRunSource struct {
 	UnavailableCause        string            `json:"unavailableCause,omitempty"`
 }
 
-type SearchRunScope struct {
-	InstanceID int
-	Combined   bool
-}
-
 type searchRunRows struct {
 	from      string
 	args      []any
@@ -69,34 +64,29 @@ type searchRunRows struct {
 	hasFailed string
 }
 
-func (scope SearchRunScope) rows() searchRunRows {
-	rows := searchRunRows{
-		from:      `FROM cross_seed_search_runs r WHERE r.instance_id = ?`,
-		args:      []any{scope.InstanceID},
-		added:     `r.cross_seeds_added`,
-		failed:    `r.results_failed`,
-		hasFailed: `(r.results_failed > 0 OR r.status = 'failed')`,
+func searchRunRowsOf(instanceID int) searchRunRows {
+	if instanceID == 0 {
+		failed := combinedFailed(``)
+		return searchRunRows{
+			from:      `FROM cross_seed_search_runs r WHERE 1 = 1`,
+			added:     `r.cross_seeds_added`,
+			failed:    failed,
+			hasFailed: `(` + failed + ` > 0 OR r.status IN ('failed', 'partial'))`,
+		}
 	}
-	if !scope.Combined {
-		return rows
-	}
-	if scope.InstanceID == 0 {
-		rows.from, rows.args = `FROM cross_seed_search_runs r WHERE 1 = 1`, nil
-		rows.failed = combinedFailed(``)
-		rows.hasFailed = `(` + rows.failed + ` > 0 OR r.status IN ('failed', 'partial'))`
-		return rows
-	}
-	rows.from = `
+	failed := combinedFailed(` AND counts.instance_id = source.instance_id`)
+	return searchRunRows{
+		from: `
 		FROM cross_seed_search_runs r
 		LEFT JOIN cross_seed_search_run_sources source ON source.run_id = r.id AND source.instance_id = ?
-		WHERE (r.instance_id = ? OR source.run_id IS NOT NULL)`
-	rows.args = []any{scope.InstanceID, scope.InstanceID}
-	rows.added = `COALESCE(source.cross_seeds_added, r.cross_seeds_added)`
-	rows.failed = combinedFailed(` AND counts.instance_id = source.instance_id`)
-	rows.hasFailed = `(` + rows.failed + ` > 0
+		WHERE (r.instance_id = ? OR source.run_id IS NOT NULL)`,
+		args:   []any{instanceID, instanceID},
+		added:  `COALESCE(source.cross_seeds_added, r.cross_seeds_added)`,
+		failed: failed,
+		hasFailed: `(` + failed + ` > 0
 		OR (r.status = 'failed' AND source.run_id IS NULL)
-		OR (r.status IN ('failed', 'partial') AND source.state IN ('unavailable', 'interrupted', 'stopped')))`
-	return rows
+		OR (r.status IN ('failed', 'partial') AND source.state IN ('unavailable', 'interrupted', 'stopped')))`,
+	}
 }
 
 func combinedFailed(only string) string {

@@ -430,7 +430,7 @@ func (f *scheduleFixture) stopRunAtEnd(t *testing.T) {
 
 func (f *scheduleFixture) runs(t *testing.T) []*models.CrossSeedSearchRun {
 	t.Helper()
-	runs, err := f.store.ListSearchRuns(t.Context(), models.SearchRunScope{InstanceID: f.instanceID, Combined: f.svc.MultiInstanceLibraryScan()}, models.CrossSeedRunFilterAll, 50, 0)
+	runs, err := f.store.ListSearchRuns(t.Context(), f.instanceID, models.CrossSeedRunFilterAll, 50, 0)
 	require.NoError(t, err)
 	return runs
 }
@@ -514,9 +514,10 @@ func TestLibrarySchedule(t *testing.T) {
 	f.drainWake()
 	require.Equal(t, libraryScheduleRetryDelay, f.svc.libraryScheduleTick(ctx))
 	require.Len(t, f.runs(t), 2)
-	require.Equal(t, 1, f.events(notifications.EventCrossSeedSearchFailed))
-	_, isOpen := f.notices.Opening(systemnotice.LibraryScanScheduleBlocked)
-	require.False(t, isOpen, "an offline qBittorrent is no settings problem")
+	require.Zero(t, f.events(notifications.EventCrossSeedSearchFailed), "the notice sends the alert of an outage")
+	notices := f.notices.List()
+	require.Len(t, notices, 1)
+	require.Equal(t, scheduleBlockedInstancesUnavailable, notices[0].Reason)
 
 	f.qbt.offline.Store(false)
 	jackettService := f.svc.jackettService
@@ -525,11 +526,11 @@ func TestLibrarySchedule(t *testing.T) {
 	f.svc.librarySettingsSaved()
 	f.drainWake()
 	require.Equal(t, libraryScheduleRetryDelay, f.svc.libraryScheduleTick(ctx))
-	notices := f.notices.List()
+	notices = f.notices.List()
 	require.Len(t, notices, 1)
 	require.Equal(t, systemnotice.LibraryScanScheduleBlocked, notices[0].Kind)
 	require.Equal(t, scheduleBlockedNoIndexer, notices[0].Reason)
-	require.Equal(t, 1, f.events(notifications.EventCrossSeedSearchFailed), "the notice tells the user, not a second notification")
+	require.Zero(t, f.events(notifications.EventCrossSeedSearchFailed), "the notice tells the user, not a second notification")
 
 	f.svc.jackettService = jackettService
 	f.svc.librarySettingsSaved()

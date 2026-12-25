@@ -48,7 +48,7 @@ describe("activityQueryKeys", () => {
     ])
     expect(activityQueryKeys(ev({ kind: "crossseed.search", instanceId: 3 }))).toEqual([
       ["cross-seed", "search-status"],
-      ["cross-seed", "search-runs", "list", 3],
+      ["cross-seed", "search-runs", "list"],
       ["cross-seed", "search-runs", "live"],
     ])
   })

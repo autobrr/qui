@@ -10,7 +10,7 @@ import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const defaultSearchSettings = vi.hoisted(() => ({
-  instanceId: 1,
+  instanceIds: [1],
   categories: [] as string[],
   tags: [] as string[],
   excludeCategories: [] as string[],
@@ -38,7 +38,9 @@ const mocks = vi.hoisted(() => ({
   },
   searchSettings: { ...defaultSearchSettings },
   searchStatus: { running: false } as Record<string, unknown>,
-  instances: [{ id: 1, name: "main", isActive: true }],
+  instances: [] as { id: number; name: string; isActive: boolean }[],
+  notices: [] as Record<string, unknown>[],
+  getCategories: vi.fn(),
   indexers: [] as { id: number; indexer_id: string; name: string; base_url: string; enabled: boolean }[],
   gazelleSites: [] as { site: string; name: string; shortName: string; indexerId: number; active: boolean; replacedIndexerIds: number[] }[],
   gazelleSitesResponse: null as (() => Promise<never>) | null,
@@ -64,6 +66,12 @@ vi.mock("react-i18next", async (importOriginal) => ({
       if (opts && "asked" in opts) return `${key}:${String(opts.name)} ${String(opts.asked)}/${String(opts.matched)}/${String(opts.failed)}`
       if (opts && "counts" in opts) return `${key}:${String(opts.counts)} +${String(opts.notAsked)} (${String(opts.reasons)})`
       if (opts && "reason" in opts) return `${key}:${String(opts.count)} ${String(opts.reason)}`
+      if (opts && "cause" in opts) return `${key}:${String(opts.instance)} ${String(opts.cause)}`
+      if (opts && "instances" in opts) return `${key}:${String(opts.instances)}`
+      if (opts && "instance" in opts) return `${key}:${String(opts.instance)}`
+      if (opts && "searched" in opts) return `${key}:${String(opts.searched)}/${String(opts.count)}`
+      if (opts && "name" in opts) return `${key}:${String(opts.name)}`
+      if (opts && "item" in opts) return `${key}:${String(opts.item)}`
       if (opts && "note" in opts) return `${key}:${String(opts.note)} ${String(opts.progress)}`
       return key
     },
@@ -71,7 +79,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
 }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock("@/components/run-history/LibraryRunHistory", () => ({
-  LibraryRunHistory: ({ instanceId }: { instanceId: number }) => <p>{`library-runs:${instanceId}`}</p>,
+  LibraryRunHistory: ({ instances }: { instances: { name: string }[] }) => <p>{`library-runs:${instances.map(({ name }) => name).join()}`}</p>,
 }))
 const incognitoState = vi.hoisted(() => ({ on: false }))
 vi.mock("@/lib/incognito/mode", () => {
@@ -96,7 +104,8 @@ vi.mock("@/lib/api", async (importOriginal) => ({
     listTorznabIndexers: () => Promise.resolve(mocks.indexers),
     getCrossSeedGazelleSites: () => mocks.gazelleSitesResponse?.() ?? Promise.resolve(mocks.gazelleSites),
     getCrossSeedSearchStatus: () => Promise.resolve(mocks.searchStatus),
-    getCategories: () => Promise.resolve({}),
+    getCategories: mocks.getCategories,
+    getSystemNotices: () => Promise.resolve(mocks.notices),
     getTags: () => Promise.resolve([]),
     patchCrossSeedSearchSettings: mocks.patchSearch,
     patchCrossSeedSettings: mocks.patchSettings,
@@ -111,6 +120,16 @@ import { planted, plantedValuesIn } from "@/test/planted"
 import type { CrossSeedAutomationSettings } from "@/types"
 import { toast } from "sonner"
 import { LibraryTab } from "../LibraryTab"
+
+const movies = { id: 1, name: "Movies", isActive: true }
+const tv = { id: 2, name: "TV", isActive: true }
+const disabledTv = { ...tv, isActive: false }
+
+beforeEach(() => {
+  mocks.instances = [movies]
+  mocks.notices = []
+  mocks.getCategories.mockResolvedValue({})
+})
 
 afterEach(() => {
   delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
@@ -141,10 +160,11 @@ function renderTab() {
 }
 
 describe("LibraryTab recent runs", () => {
-  it("shows the run history of the Source instance", async () => {
+  it("shows the run history of every instance, whatever the picker selects", async () => {
+    mocks.instances = [movies, tv]
     renderTab()
 
-    expect(await screen.findByText("library-runs:1")).toBeTruthy()
+    expect(await screen.findByText("library-runs:Movies,TV")).toBeTruthy()
   })
 })
 
@@ -664,5 +684,137 @@ describe("LibraryTab incognito", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
     expect(plantedValuesIn(JSON.stringify(vi.mocked(toast.error).mock.calls))).toEqual([])
+  })
+})
+
+describe("LibraryTab source instances", () => {
+  const start = () => screen.getByRole("button", { name: "scan.startRun" })
+  const remove = (name: string) => fireEvent.click(screen.getByRole("button", { name: `actions.removeItem:${name}` }))
+  const add = async (name: string) => {
+    fireEvent.click(screen.getByLabelText("scan.sourceInstances"))
+    fireEvent.click(await screen.findByRole("option", { name }))
+  }
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    mocks.instances = [movies, tv]
+    mocks.indexers = [enabledIndexer]
+    mocks.patchSettings.mockResolvedValue(mocks.settings)
+    mocks.patchSearch.mockImplementation((patch: object) => Promise.resolve({ ...mocks.searchSettings, ...patch }))
+    mocks.startRun.mockResolvedValue({ id: 1 })
+  })
+
+  it("leaves an empty saved selection empty: Start is blocked, and a save picks no instance", async () => {
+    mocks.searchSettings = { ...defaultSearchSettings, instanceIds: [] }
+    renderTab()
+
+    fireEvent.click(await findSave())
+    await waitFor(() => expect(mocks.patchSearch).toHaveBeenCalledTimes(1))
+    expect(mocks.patchSearch.mock.calls[0][0]).toMatchObject({ instanceIds: [] })
+    expect(start().hasAttribute("disabled")).toBe(true)
+  })
+
+  it("refuses to save a schedule without an instance", async () => {
+    mocks.searchSettings = { ...defaultSearchSettings, instanceIds: [] }
+    renderTab()
+    const save = await findSave()
+    fireEvent.click(screen.getByRole("switch", { name: "scan.schedule.enableLabel" }))
+    fireEvent.click(save)
+
+    expect(screen.getByText("scan.schedule.needsInstance")).toBeTruthy()
+    expect(mocks.patchSearch).not.toHaveBeenCalled()
+  })
+
+  it("starts on the instances, tags and auto-resume of the form, and saves nothing", async () => {
+    renderTab()
+    await findSave()
+    await add("TV")
+    remove("rules.tagging.tagCrossSeed")
+    fireEvent.click(screen.getByRole("switch", { name: "sourceCard.autoResume" }))
+    await waitFor(() => expect(start().hasAttribute("disabled")).toBe(false))
+    fireEvent.click(start())
+
+    await waitFor(() => expect(mocks.startRun).toHaveBeenCalledTimes(1))
+    expect(mocks.startRun.mock.calls[0][0]).toMatchObject({ instanceIds: [1, 2], seededSearchTags: [], skipAutoResumeSeededSearch: true })
+    expect(mocks.patchSearch).not.toHaveBeenCalled()
+    expect(mocks.patchSettings).not.toHaveBeenCalled()
+  })
+
+  it("names a selected instance that is disabled, blocks Start when it is the only one, and lets the user remove it", async () => {
+    mocks.instances = [movies, disabledTv]
+    mocks.searchSettings = { ...defaultSearchSettings, instanceIds: [2] }
+    renderTab()
+    const save = await findSave()
+
+    expect(screen.getByText("scan.disabledInstance:TV")).toBeTruthy()
+    expect(start().hasAttribute("disabled")).toBe(true)
+    await add("Movies")
+    await waitFor(() => expect(start().hasAttribute("disabled")).toBe(false))
+    remove("scan.disabledInstance:TV")
+    fireEvent.click(save)
+    await waitFor(() => expect(mocks.patchSearch).toHaveBeenCalledTimes(1))
+    expect(mocks.patchSearch.mock.calls[0][0]).toMatchObject({ instanceIds: [1] })
+  })
+
+  it("offers the categories of the other instances and keeps the picked ones when one instance does not answer", async () => {
+    mocks.searchSettings = { ...defaultSearchSettings, instanceIds: [1, 2], categories: ["tv-hd"] }
+    mocks.getCategories.mockImplementation((id: number) => id === 2 ? Promise.reject(new Error("offline")) : Promise.resolve({ films: { name: "films", savePath: "" } }))
+    renderTab()
+
+    expect(await screen.findByText("sourceFilters.missingFrom:TV")).toBeTruthy()
+    fireEvent.click(screen.getByLabelText("automation.includeCategories"))
+    expect(await screen.findByRole("option", { name: "films" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "actions.removeItem:tv-hd" })).toBeTruthy()
+  })
+
+  it("names the saved instances for Run schedule now while the form holds other ones", async () => {
+    mocks.searchSettings = { ...defaultSearchSettings, scheduleEnabled: true }
+    renderTab()
+    await findSave()
+    expect(screen.queryByText(/^scan\.schedule\.runNowSaved/)).toBeNull()
+    await add("TV")
+
+    expect(screen.getByText("scan.schedule.runNowSaved:Movies")).toBeTruthy()
+  })
+
+  it.each([
+    { name: "no instance", instanceIds: [] as number[], reason: "instance_missing" },
+    { name: "only a disabled instance", instanceIds: [2], reason: "instances_disabled" },
+  ])("says why a schedule with $name cannot run, and blocks Run schedule now", async ({ instanceIds, reason }) => {
+    mocks.instances = [movies, disabledTv]
+    mocks.searchSettings = { ...defaultSearchSettings, instanceIds, scheduleEnabled: true }
+    renderTab()
+
+    const alert = await screen.findByRole("alert")
+    expect(alert.textContent).toContain(`systemNotice.kinds.library_scan_schedule_blocked.reasons.${reason}.fix`)
+    expect(screen.getByRole("button", { name: "scan.schedule.runNow" }).hasAttribute("disabled")).toBe(true)
+  })
+
+  it("shows the cause of the System notice for a schedule that found no instance to search", async () => {
+    mocks.searchSettings = { ...defaultSearchSettings, scheduleEnabled: true }
+    mocks.notices = [{ kind: "library_scan_schedule_blocked", severity: "error", dismissible: false, reason: "instances_unavailable", cause: "Movies was not searched: connection refused", openedAt: "2026-01-01T00:00:00Z" }]
+    renderTab()
+
+    expect((await screen.findByRole("alert")).textContent).toContain("connection refused")
+  })
+
+  it("shows the instance that a run searches now, and each instance with its state, counts and outage", async () => {
+    const source = { torrentsWithCrossSeeds: 0, crossSeedsAdded: 0, torrentsFailed: 0, torrentsSkipped: 0, waitingTorrents: 0, reasonCounts: {} }
+    mocks.searchStatus = {
+      running: true,
+      run: { ...runRecord(), instanceId: undefined, status: "running" },
+      currentTorrent: { instanceId: 1, torrentHash: "a".repeat(40), torrentName: "Quiet.Orchard.2024.FLAC-GRP", tags: [] },
+      sources: [
+        { ...source, instanceId: 1, instanceName: "Movies", state: "searching", totalTorrents: 40, processed: 12 },
+        { ...source, instanceId: 2, instanceName: "TV", state: "unavailable", totalTorrents: 0, processed: 0, unavailableInstanceId: 3, unavailableInstanceName: "Seeds", unavailableCause: "connection refused" },
+      ],
+    }
+    renderTab()
+
+    expect(await screen.findByText("scan.currentlyProcessingOn:Movies")).toBeTruthy()
+    expect(screen.getAllByRole("listitem").map(line => line.textContent)).toEqual([
+      "Movies · runHistory.source.states.searching · runHistory.searched:12/40",
+      "TV · runHistory.source.states.unavailablerunHistory.source.outage:Seeds connection refused",
+    ])
   })
 })

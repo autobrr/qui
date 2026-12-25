@@ -69,7 +69,7 @@ func checkSearchRunSources(t *testing.T, db *database.DB) {
 	partial := create(models.CrossSeedSearchRunStatusPartial, models.SearchSourceUnavailable, models.SearchSourceCompleted)
 	failed := create(models.CrossSeedSearchRunStatusFailed, models.SearchSourceInterrupted, models.SearchSourceUnavailable)
 	for instanceID, wantFailed := range map[int][]int64{0: {failed.ID, partial.ID}, 1: {failed.ID, partial.ID}, 2: {failed.ID}, 3: nil} {
-		runs, err := store.ListSearchRuns(ctx, models.SearchRunScope{InstanceID: instanceID, Combined: true}, models.CrossSeedRunFilterFailed, 10, 0)
+		runs, err := store.ListSearchRuns(ctx, instanceID, models.CrossSeedRunFilterFailed, 10, 0)
 		require.NoError(t, err)
 		ids := make([]int64, 0, len(runs))
 		for _, run := range runs {

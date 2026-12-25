@@ -111,7 +111,7 @@
   },
   "scan": {
     "title": "Analyse de la bibliothèque",
-    "description": "Parcourez les torrents que vous seedez déjà sur l'instance sélectionnée, regroupez les contenus identiques vers la copie la plus ancienne, et interrogez Torznab une fois par release unique. Si Gazelle est activé, une correspondance API RED/OPS est également tentée.",
+    "description": "Parcourez les torrents que vous seedez déjà sur chaque instance sélectionnée, regroupez les contenus identiques vers la copie la plus ancienne, et interrogez Torznab une fois par release unique de cette instance. Si Gazelle est activé, une correspondance API RED/OPS est également tentée.",
     "intervalLabel": "Intervalle entre les torrents (secondes)",
     "waitTimeDescription": "Temps d'attente avant d'analyser le prochain torrent en seed. Minimum {{min}} secondes.",
     "cooldownLabel": "Délai d'attente (minutes)",
@@ -121,8 +121,7 @@
     "skipIndividualEpisodesAutomationOff": "L'assemblage automatique des packs de saison est désactivé. Cette exécution ne recherche pas de packs de saison.",
     "maxAddedAgeLabel": "Âge maximal du torrent (jours)",
     "maxAddedAgeDescription": "Ignore les torrents ajoutés il y a plus de ce nombre de jours. 0 désactive la limite. Les indexeurs qui n'ont jamais recherché un torrent sont toujours inclus.",
-    "sourceInstance": "Instance source",
-    "selectAnInstance": "Sélectionnez une instance",
+    "sourceInstances": "Instances sources",
     "addInstanceToSearch": "Ajoutez une instance pour rechercher les torrents que vous seedez déjà.",
     "torznabIndexers": "Indexeurs Torznab",
     "indexersAndRedOps": "Indexeurs et sites RED/OPS",
@@ -180,7 +179,7 @@
       "intervalLabel": "Exécuter toutes les (heures)",
       "intervalHelp": "Le temps entre le début d’une exécution planifiée et le début de la suivante. qui conserve ce temps après un redémarrage.",
       "maxSearchesLabel": "Recherches max. par exécution",
-      "maxSearchesHelp": "Une exécution planifiée s’arrête quand ce nombre de torrents a envoyé une recherche. Un torrent que le délai d’attente ou les filtres ignorent ne compte pas. Les torrents restants attendent la prochaine exécution.",
+      "maxSearchesHelp": "Une exécution planifiée s’arrête quand ce nombre de torrents a envoyé une recherche. Toutes les instances choisies partagent cette limite. Un torrent que le délai d’attente ou les filtres ignorent ne compte pas. Les torrents restants attendent la prochaine exécution.",
       "maxAgeLabel": "Seulement les torrents ajoutés ces derniers (jours)",
       "maxAgeHelp": "Une exécution planifiée ignore chaque torrent ajouté il y a plus de ce nombre de jours, même pour un indexeur qui ne l’a jamais recherché. « Démarrer l'exécution » n’utilise pas cette limite.",
       "runNow": "Lancer le planning maintenant",
@@ -190,8 +189,11 @@
       "dueNow": "Exécution planifiée à faire maintenant",
       "dueAfterCurrentRun": "L’exécution planifiée démarre après l’exécution en cours",
       "scheduledRunActive": "Une exécution planifiée est en cours.",
-      "runNowHelp": "Lance une analyse maintenant avec les paramètres de planification enregistrés.",
-      "runNowBusy": "Une analyse est en cours. Attendez qu'elle se termine ou annulez-la."
+      "runNowHelp": "Lance une analyse maintenant avec les paramètres de planification enregistrés, sur {{instances}}.",
+      "runNowBusy": "Une analyse est en cours. Attendez qu'elle se termine ou annulez-la.",
+      "runNowSaved": "« Lancer le planning maintenant » utilise les paramètres enregistrés : {{instances}}",
+      "runNowNoInstance": "Les paramètres enregistrés n'ont aucune instance. Choisissez-en une, puis enregistrez.",
+      "needsInstance": "Une planification a besoin d'au moins une instance."
     },
     "stoppedAtLimit_one": "Arrêtée à la limite de {{limit}} recherches. {{count}} torrent attend la prochaine exécution.",
     "stoppedAtLimit_other": "Arrêtée à la limite de {{limit}} recherches. {{count}} torrents attendent la prochaine exécution.",
@@ -204,7 +206,11 @@
     "advanced": "Avancé",
     "advancedSummary": "Attente de {{interval}} s entre les torrents, délai de {{cooldown}} min",
     "advancedSummaryNoInterval": "Délai de {{cooldown}} min",
-    "startRunHelp": "Lance une analyse maintenant avec les paramètres de ce formulaire."
+    "startRunHelp": "Lance une analyse maintenant avec les paramètres de ce formulaire.",
+    "disabledInstance": "{{name}} (désactivée)",
+    "selectionDisabled": "Toutes les instances sélectionnées sont désactivées. Activez-en une ou choisissez une autre instance.",
+    "currentlyProcessingOn": "En cours de traitement sur {{instance}} :",
+    "sourceInstancesHelp": "qui recherche les torrents que vous seedez sur chaque instance choisie ici. Tous les paramètres de cette carte s'appliquent à chaque instance choisie. Quand une instance a une instance de cross-seed, qui ajoute les cross-seeds trouvés pour elle à cette instance de cross-seed. Une exécution ignore une instance choisie qui est désactivée dans qui. Si une instance ou son instance de cross-seed ne répond pas, qui la laisse de côté et recherche sur les autres instances choisies."
   },
   "rules": {
     "hardlinkReflink": "Mode Hardlink / Reflink",
@@ -436,7 +442,6 @@
     "noIndexersConfigured": "Aucun indexeur Torznab configuré",
     "pickInstanceBeforeRunning": "Choisissez au moins une instance à rechercher avant de lancer l'automatisation.",
     "saveSettingsFirst": "Sauvegardez les paramètres pour appliquer les instances à rechercher mises à jour avant l'exécution.",
-    "selectInstanceToRun": "Sélectionnez une instance pour l'exécution",
     "seededSearchNeedsGazelle": "Les sites RED/OPS choisis n’ont pas de clé API",
     "enableGazelleDescription": "Ajoutez la clé API dans les paramètres Gazelle (OPS/RED), ou choisissez d’autres sites.",
     "seededSearchNeedsTorznabOrGazelle": "La recherche nécessite Torznab ou Gazelle",
@@ -924,7 +929,8 @@
     "title": "Filtres de source",
     "noneSet": "Toutes les catégories et étiquettes, aucune exclue",
     "someSet_one": "{{count}} filtre défini",
-    "someSet_other": "{{count}} filtres définis"
+    "someSet_other": "{{count}} filtres définis",
+    "missingFrom": "Impossible de charger les catégories et les tags de {{instances}}."
   },
   "runHistory": {
     "title": "Exécutions RSS récentes",
@@ -937,7 +943,8 @@
     "filterLabel": "Exécutions",
     "filters": {
       "added": "Ajoutés",
-      "failed": "Échoués"
+      "failed": "Échoués",
+      "failedOrWarnings": "Échoués ou avec avertissements"
     },
     "showOlder": "Afficher les plus anciennes",
     "loadFailed": "Impossible de charger les exécutions",
@@ -966,7 +973,8 @@
       "failedCount_one": "{{count, number}} échoué",
       "failedCount_other": "{{count, number}} échoués",
       "stranded_one": "{{count, number}} bloqué",
-      "stranded_other": "{{count, number}} bloqués"
+      "stranded_other": "{{count, number}} bloqués",
+      "warnings": "Terminé avec des avertissements"
     },
     "checked_one": "{{count, number}} vérifié",
     "checked_other": "{{count, number}} vérifiés",
@@ -985,7 +993,8 @@
       "showing": "{{shown, number}} sur {{total, number}} affichés",
       "newResults_one": "{{count, number}} nouveau résultat",
       "newResults_other": "{{count, number}} nouveaux résultats",
-      "showNew": "Afficher"
+      "showNew": "Afficher",
+      "warning": "Avertissement : {{message}}"
     },
     "detail": {
       "error": "Erreur",
@@ -993,6 +1002,25 @@
       "route": "Route",
       "matches": "Correspond à",
       "for": "Pour"
+    },
+    "source": {
+      "listLabel": "Instances",
+      "filterLabel": "Instance",
+      "all": "Toutes les instances",
+      "outage": "{{instance}} est indisponible : {{cause}}",
+      "waiting_one": "{{count, number}} en attente",
+      "waiting_other": "{{count, number}} en attente",
+      "states": {
+        "pending": "En attente",
+        "searching": "Recherche en cours",
+        "completed": "Terminé",
+        "nothingDue": "Rien à rechercher",
+        "noMatches": "Aucun torrent ne correspond aux filtres",
+        "unavailable": "Non recherchée",
+        "interrupted": "Interrompue",
+        "disabled": "Désactivée",
+        "stopped": "Arrêtée"
+      }
     }
   }
 }

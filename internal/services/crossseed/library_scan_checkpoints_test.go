@@ -16,7 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/runhistory"
@@ -54,7 +53,7 @@ func TestLibraryScanHistory_KeepsASettledSourceBeforeTheNextOneSearches(t *testi
 			store, err := models.NewCrossSeedStore(db, make([]byte, 32))
 			require.NoError(t, err)
 			r.parts.CrossSeedStore, r.parts.Settings, r.parts.RunHistory = store, store, runhistory.New(db, nil)
-			r.start(string(experimental.MultiInstanceLibraryScan))
+			r.start()
 			r.stopRunAtEnd(t)
 			stored := map[string][]models.SearchRunSource{}
 			kept := map[string]int{}

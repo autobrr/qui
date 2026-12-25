@@ -18,7 +18,6 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/notifications"
@@ -80,7 +79,7 @@ func newAlertRig(t *testing.T, names ...string) *alertRig {
 	t.Cleanup(stop)
 	r.service.Start(ctx)
 	r.parts.Notifier = r.service
-	r.restart(string(experimental.MultiInstanceLibraryScan))
+	r.restart()
 	return r
 }
 
@@ -101,11 +100,11 @@ func (r *alertRig) ServeHTTP(_ http.ResponseWriter, req *http.Request) {
 	}
 }
 
-func (r *alertRig) restart(features ...string) {
+func (r *alertRig) restart() {
 	r.t.Helper()
 	r.notices = systemnotice.New(r.service)
 	r.parts.SystemNotices = r.notices
-	r.start(features...)
+	r.start()
 }
 
 func (r *alertRig) delivered() map[string][]delivery {
@@ -228,7 +227,7 @@ func TestLibraryScanAlerts_EachOutageAlertsOnce(t *testing.T) {
 
 	r.requireAmongFailures(r.tick(endedPartial), "Movies was not searched: ")
 	r.requireDelivered(noMessages)
-	r.restart(string(experimental.MultiInstanceLibraryScan))
+	r.restart()
 	r.requireAmongFailures(r.tick(endedPartial), "Movies was not searched: ")
 	r.requireDelivered(noMessages)
 
@@ -413,7 +412,7 @@ func TestLibraryScanAlerts_ABlockedScheduleAlertsOnceForEachOutage(t *testing.T)
 	r.requireDelivered(aNewBlock, "TV was not searched: ")
 	r.blockedTick(scheduleBlockedInstancesUnavailable)
 	r.requireDelivered(noMessages)
-	r.restart(string(experimental.MultiInstanceLibraryScan))
+	r.restart()
 	r.blockedTick(scheduleBlockedInstancesUnavailable)
 	r.requireDelivered(noMessages)
 
@@ -501,80 +500,6 @@ func TestLibraryScanAlerts_ACanceledScanStillShowsTheRecovery(t *testing.T) {
 	r.drop("Movies")
 	r.blockedTick(scheduleBlockedInstancesUnavailable)
 	r.requireDelivered(aNewBlock)
-}
-
-func TestLibraryScanAlerts_TheFeatureOffKeepsItsNotifications(t *testing.T) {
-	r := newAlertRig(t, "Movies")
-	r.restart()
-	r.save(t, SearchSettingsPatch{
-		InstanceIDSet: true, InstanceID: &r.clients["Movies"].id, SitePick: &r.settings.SitePick,
-		ScheduleEnabled: new(true), ScheduleIntervalHours: new(6),
-	})
-	r.hold("Movies", "Movie1")
-	offline := map[string]string{failureTarget: runFailedEvent, failureAndNoticeTarget: runFailedEvent, everyEventTarget: runFailedEvent}
-
-	r.down("Movies")
-	r.due()
-	require.Equal(t, libraryScheduleRetryDelay, r.failedTick(t))
-	r.requireDelivered(offline, "The Library Scan schedule could not start a run: ")
-	r.due()
-	require.Equal(t, libraryScheduleRetryDelay, r.failedTick(t))
-	r.requireDelivered(noMessages)
-	r.restart()
-	r.due()
-	require.Equal(t, libraryScheduleRetryDelay, r.failedTick(t))
-	r.requireDelivered(offline)
-	require.Empty(t, r.notices.List())
-
-	r.up("Movies")
-	r.due()
-	require.Equal(t, 6*time.Hour, r.svc.libraryScheduleTick(t.Context()))
-	r.waitRunEnd(t)
-	end := r.delivered()
-	require.Len(t, end, 2)
-	for _, target := range []string{resultTarget, everyEventTarget} {
-		require.Len(t, end[target], 1)
-		require.Equal(t, "Cross-seed seeded search completed", end[target][0].Data.Subject)
-		require.Equal(t, r.clients["Movies"].id, *end[target][0].Data.InstanceID)
-		require.True(t, strings.HasPrefix(end[target][0].Data.Message, "Instance: Movies\nRun: 1\nKind: scheduled\nStatus: success\nProcessed: 1/1\n"), end[target][0].Data.Message)
-	}
-}
-
-func TestLibraryScanAlerts_NothingWritesTheAlertsWhileTheFeatureIsOff(t *testing.T) {
-	r := newAlertRig(t, "Movies", "TV")
-	alerts := func() string {
-		t.Helper()
-		var stored string
-		require.NoError(t, r.db.QueryRowContext(t.Context(), "SELECT outage_alerts FROM cross_seed_search_settings WHERE id = 1").Scan(&stored))
-		return stored
-	}
-	pick := func(name string) {
-		t.Helper()
-		r.save(t, SearchSettingsPatch{InstanceIDSet: true, InstanceID: &r.clients[name].id, SitePick: &r.settings.SitePick, ScheduleEnabled: new(true), ScheduleIntervalHours: new(6)})
-	}
-	use := func() {
-		t.Helper()
-		pick("TV")
-		pick("Movies")
-		r.due()
-		require.Equal(t, 6*time.Hour, r.svc.libraryScheduleTick(t.Context()))
-		r.waitRunEnd(t)
-		r.drop("Movies")
-		r.due()
-		require.Equal(t, libraryScheduleRetryDelay, r.failedTick(t))
-		r.up("Movies")
-	}
-	pick("Movies")
-	known := fmt.Sprintf(`{"%[1]d":{"unavailableInstanceId":%[1]d}}`, r.clients["Movies"].id)
-	_, err := r.db.ExecContext(t.Context(), "UPDATE cross_seed_search_settings SET outage_alerts = ? WHERE id = 1", known)
-	require.NoError(t, err)
-
-	r.restart()
-	use()
-	require.Equal(t, known, alerts())
-	r.restart(string(experimental.MultiInstanceLibraryScan))
-	use()
-	require.NotEqual(t, known, alerts())
 }
 
 func TestLibraryScanAlerts_AnAlertThatIsNotSavedComesAgain(t *testing.T) {

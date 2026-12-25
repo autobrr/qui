@@ -495,7 +495,7 @@ export interface SitePick {
 
 export interface CrossSeedSearchSettings extends SitePick {
   instanceId?: number | null
-  instanceIds?: number[]
+  instanceIds: number[]
   categories: string[]
   tags: string[]
   excludeCategories: string[]

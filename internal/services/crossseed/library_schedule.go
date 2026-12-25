@@ -104,14 +104,10 @@ type freshTorrentReader interface {
 var _ freshTorrentReader = (*qbittorrent.SyncManager)(nil)
 
 func (s *Service) startScheduledSearchRun(ctx context.Context, settings *models.CrossSeedSearchSettings) (*models.CrossSeedSearchRun, error) {
-	selection := settings.InstanceIDs
-	if !s.MultiInstanceLibraryScan() && settings.InstanceID != nil {
-		selection = []int{*settings.InstanceID}
-	}
-	if len(selection) == 0 {
+	if len(settings.InstanceIDs) == 0 {
 		return nil, errScheduleNoInstance
 	}
-	return s.startScheduledScan(ctx, settings, selection)
+	return s.startScheduledScan(ctx, settings, settings.InstanceIDs)
 }
 
 func (s *Service) startScheduledScan(ctx context.Context, settings *models.CrossSeedSearchSettings, instanceIDs []int) (*models.CrossSeedSearchRun, error) {
@@ -134,7 +130,7 @@ func (s *Service) startScheduledScan(ctx context.Context, settings *models.Cross
 		ScheduleMaxSearches:    settings.ScheduleMaxSearches,
 		ScheduleMaxAgeDays:     settings.ScheduleMaxAgeDays,
 	}
-	if err := s.selectSearchInstances(&opts); err != nil {
+	if err := selectSearchInstances(&opts); err != nil {
 		return nil, err
 	}
 	if !opts.combined() {

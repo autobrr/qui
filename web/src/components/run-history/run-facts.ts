@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { CrossSeedGazelleSiteSummary, CrossSeedResultClass, CrossSeedResultClassCounts, CrossSeedResultReasonCounts, CrossSeedRun, CrossSeedRunCounts, CrossSeedRunListItem, CrossSeedRunResult, CrossSeedSearchFilters, CrossSeedSearchRun, LibraryRunListItem } from "@/types"
+import type { CrossSeedGazelleSiteSummary, CrossSeedResultClass, CrossSeedResultClassCounts, CrossSeedResultReasonCounts, CrossSeedRun, CrossSeedRunCounts, CrossSeedRunListItem, CrossSeedRunResult, CrossSeedSearchFilters, CrossSeedSearchRun, CrossSeedSearchSource, LibraryRunListItem } from "@/types"
 
 export type RunTrigger = "scheduled" | "manual"
 
@@ -12,6 +12,9 @@ export interface LibraryRunDetails {
   gazelleSummary: CrossSeedGazelleSiteSummary[]
   searchLimit?: number
   waitingTorrents: number
+  instanceId?: number
+  sources: CrossSeedSearchSource[]
+  source?: CrossSeedSearchSource
 }
 
 export interface RunFacts extends CrossSeedRunCounts {
@@ -44,7 +47,8 @@ export function rssRunFacts(run: CrossSeedRunListItem): RunFacts {
   }
 }
 
-export function libraryRunFacts(run: LibraryRunListItem, instanceId: number): RunFacts {
+export function libraryRunFacts(run: LibraryRunListItem, instanceId?: number): RunFacts {
+  const source = run.sources?.find(candidate => candidate.instanceId === instanceId)
   return {
     id: run.id,
     startedAt: run.startedAt,
@@ -56,16 +60,27 @@ export function libraryRunFacts(run: LibraryRunListItem, instanceId: number): Ru
     recheckCounts: run.recheckCounts,
     checked: run.processed,
     total: run.totalTorrents,
-    error: run.status === "canceled" ? undefined : run.errorMessage || undefined,
+    error: run.status === "canceled" || (source && source.state !== "stopped") ? undefined : run.errorMessage || undefined,
     resultsKept: run.resultsKept,
-    resultsInstanceId: run.sources?.length ? instanceId : undefined,
+    resultsInstanceId: source?.instanceId,
     library: {
       filters: run.filters,
       gazelleSummary: run.gazelleSummary ?? [],
       searchLimit: run.searchLimit,
       waitingTorrents: run.waitingTorrents ?? 0,
+      instanceId: run.instanceId,
+      sources: source ? [] : run.sources ?? [],
+      source,
     },
   }
+}
+
+export function runErrorBesideOutages(facts: RunFacts): string {
+  const outages = facts.library?.sources.filter(({ unavailableCause }) => unavailableCause) ?? []
+  const shownBySource = (problem: string) => outages.some(({ instanceName, unavailableCause }) => (
+    problem.startsWith(instanceName) && problem.includes(unavailableCause ?? "")
+  ))
+  return facts.error?.split("; ").filter(problem => !shownBySource(problem)).join("; ") ?? ""
 }
 
 export const WOULD_ADD = "would_add"
@@ -77,6 +92,8 @@ export type RunOutcome =
   | { kind: "failed"; parts: OutcomePart[] }
   | { kind: "running"; parts: OutcomePart[] }
   | { kind: "canceled"; parts: OutcomePart[] }
+  | { kind: "warnings"; parts: OutcomePart[] }
+  | { kind: "source"; state: CrossSeedSearchSource["state"]; parts: OutcomePart[] }
   | { kind: "counts"; parts: OutcomePart[] }
 
 export function wouldAddCount(reasonCounts: CrossSeedResultReasonCounts): number {
@@ -104,6 +121,11 @@ export function isRunning(facts: Pick<RunFacts, "status">): boolean {
 
 export function runOutcome(facts: RunFacts): RunOutcome {
   const parts = outcomeParts(facts)
+  const source = facts.library?.source
+  if (source && !(source.state === "stopped" && facts.status === "canceled")) {
+    if (source.state !== "completed") return { kind: "source", state: source.state, parts }
+    return parts.length > 0 ? { kind: "counts", parts } : { kind: "quiet" }
+  }
   switch (facts.status) {
     case "pending":
     case "running":
@@ -112,8 +134,10 @@ export function runOutcome(facts: RunFacts): RunOutcome {
       return parts.length > 0 && !facts.error ? { kind: "counts", parts } : { kind: "failed", parts }
     case "canceled":
       return { kind: "canceled", parts }
-    case "success":
     case "partial":
+      if (facts.library) return { kind: "warnings", parts }
+      return parts.length > 0 ? { kind: "counts", parts } : { kind: "quiet" }
+    case "success":
       return parts.length > 0 ? { kind: "counts", parts } : { kind: "quiet" }
   }
 }
