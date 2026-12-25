@@ -121,6 +121,7 @@
     "skipIndividualEpisodesAutomationOff": "季度包自動組裝已關閉。本次執行不會搜尋季度包。",
     "maxAddedAgeLabel": "種子最長新增時間（天）",
     "maxAddedAgeDescription": "跳過新增時間超過該天數的種子。0 表示不限制。從未搜尋過某個種子的索引器始終包含在內。",
+    "selectInstances": "選擇實例",
     "sourceInstances": "源實例",
     "addInstanceToSearch": "新增一個實例以搜尋您已做種的種子。",
     "torznabIndexers": "Torznab 索引器",
@@ -190,7 +191,7 @@
       "scheduledRunActive": "排程執行正在進行。",
       "runNowHelp": "立即依已儲存的排程設定開始掃描，實例：{{instances}}。",
       "runNowBusy": "掃描正在執行。請等待其結束或將其取消。",
-      "runNowSaved": "「立即執行排程」使用已儲存的設定：{{instances}}",
+      "runNowSaved": "已儲存的排程：{{instances}}",
       "runNowNoInstance": "已儲存的設定中沒有實例。請選擇一個，然後儲存。",
       "needsInstance": "排程至少需要一個實例。"
     },

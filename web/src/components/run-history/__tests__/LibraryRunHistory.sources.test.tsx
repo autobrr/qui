@@ -83,11 +83,11 @@ const INSTANCES = [{ id: MOVIES, name: "Movies" }, { id: TV, name: "TV" }]
 
 const pickInstance = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 })
 
-async function openHistory(client: QueryClient, instanceId?: number) {
+async function openHistory(client: QueryClient, instanceId?: number, currentInstanceId?: number) {
   render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <LibraryRunHistory instances={INSTANCES} />
+        <LibraryRunHistory instances={INSTANCES} currentInstanceId={currentInstanceId} />
       </TooltipProvider>
     </QueryClientProvider>
   )
@@ -209,6 +209,44 @@ it("shows a starting run in the history of all instances and of each instance th
   expect(rows()).toHaveLength(2)
 })
 
+it("opens no run of the instance before while the runs of the picked instance load", async () => {
+  await openHistory(newClient(), MOVIES)
+  let answer = () => {}
+  const hold = new Promise<void>(resolve => { answer = resolve })
+  server.use(http.get("*/api/cross-seed/search/runs", async () => { await hold }))
+  pickInstance("TV")
+  const row = () => within(screen.getByRole("list")).getByRole("button")
+  fireEvent.click(row())
+  expect(screen.queryByRole("dialog")).toBeNull()
+  answer()
+  await waitFor(() => expect(row().hasAttribute("disabled")).toBe(false))
+  fireEvent.click(row())
+  expect(await screen.findByRole("dialog")).toBeTruthy()
+})
+
+it.each([
+  ["all instances", undefined, /Movies, TVRunning/],
+  ["the instance that waits", TV, /ScheduledWaiting/],
+  ["the instance that qui searches now", MOVIES, /ScheduledSearching/],
+])("says Searching only for the instance that qui searches now, in the history of %s", async (_, instanceId, outcome) => {
+  status = "running"
+  sources = sources?.map(source => ({ ...source, state: "searching", processed: 12 }))
+  const row = await openHistory(newClient(), instanceId, MOVIES)
+  expect(row.textContent).toMatch(outcome)
+  fireEvent.click(row)
+  const dialog = await screen.findByRole("dialog")
+  if (instanceId === undefined) {
+    const lines = within(within(dialog).getByRole("list", { name: "Instances" })).getAllByRole("listitem").map(line => line.textContent)
+    expect(lines).toEqual(["Movies · Searching · 12 of 200 searched", "TV · Waiting · 12 of 200 searched"])
+  }
+})
+
+it("keeps a problem of the whole run in the dialog of an instance that finished", async () => {
+  errorMessage = "torznab failed, only RED/OPS searched: timeout"
+  const dialog = await openRun(newClient(), TV)
+  expect(dialog.getByText(/torznab failed, only RED\/OPS searched/)).toBeTruthy()
+})
+
 describe("a run over several instances that lost one of them", () => {
   const outage = "dial tcp 192.0.2.7:8080: connect: connection refused"
 
@@ -240,15 +278,13 @@ describe("a run over several instances that lost one of them", () => {
     expect(dialog.getByText(/^Warning:/).textContent).toBe("Warning: the fair turn was not saved")
   })
 
-  it("shows the outage, and no warning of the whole run, in the dialog of the lost instance", async () => {
+  it("shows the outage one time, beside the problem of the whole run, in the dialog of the lost instance", async () => {
     const dialog = await openRun(newClient(), MOVIES)
     expect(dialog.getByText(`Movies is unavailable: ${outage}`)).toBeTruthy()
-    expect(dialog.queryByText(/^Warning:/)).toBeNull()
+    expect(dialog.getByText(/^Warning:/).textContent).toBe("Warning: the fair turn was not saved")
   })
 
-  it("shows only the problem of the whole run in the dialog of an instance that the problem stopped", async () => {
-    status = "partial"
-    sources = sources?.map(source => source.instanceId === TV ? { ...source, state: "stopped" } : source)
+  it("shows the problem of the whole run, and no outage of another instance, in the dialog of the other instance", async () => {
     const dialog = await openRun(newClient(), TV)
     expect(dialog.getByText(/^Warning:/).textContent).toBe("Warning: the fair turn was not saved")
   })

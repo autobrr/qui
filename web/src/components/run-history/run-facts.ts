@@ -61,7 +61,7 @@ export function libraryRunFacts(run: LibraryRunListItem, instanceId?: number): R
     recheckCounts: run.recheckCounts,
     checked: run.processed,
     total: run.totalTorrents,
-    error: run.status === "canceled" || (source && source.state !== "stopped") ? undefined : run.errorMessage || undefined,
+    error: run.status === "canceled" ? undefined : run.errorMessage || undefined,
     resultsKept: run.resultsKept,
     resultsInstanceId: source?.instanceId,
     library: {
@@ -73,6 +73,23 @@ export function libraryRunFacts(run: LibraryRunListItem, instanceId?: number): R
       sources: source ? [] : run.sources ?? [],
       source,
       outages: run.sources?.filter(({ unavailableCause }) => unavailableCause) ?? [],
+    },
+  }
+}
+
+export function withCurrentInstance(source: CrossSeedSearchSource, currentInstanceId: number | undefined): CrossSeedSearchSource {
+  return source.state === "searching" && source.instanceId !== currentInstanceId ? { ...source, state: "pending" } : source
+}
+
+export function runWithCurrentInstance(facts: RunFacts, currentInstanceId: number | undefined): RunFacts {
+  if (!facts.library || !isRunning(facts)) return facts
+  const { source, sources } = facts.library
+  return {
+    ...facts,
+    library: {
+      ...facts.library,
+      source: source && withCurrentInstance(source, currentInstanceId),
+      sources: sources.map(candidate => withCurrentInstance(candidate, currentInstanceId)),
     },
   }
 }

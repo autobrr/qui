@@ -121,6 +121,7 @@
     "skipIndividualEpisodesAutomationOff": "L'assemblaggio automatico dei pacchetti stagionali è disattivato. Questa esecuzione non cerca pacchetti stagionali.",
     "maxAddedAgeLabel": "Età massima del torrent (giorni)",
     "maxAddedAgeDescription": "Salta i torrent aggiunti più di questo numero di giorni fa. 0 disattiva il limite. Gli indexer che non hanno mai cercato un torrent vengono sempre inclusi.",
+    "selectInstances": "Seleziona le istanze",
     "sourceInstances": "Istanze di origine",
     "addInstanceToSearch": "Aggiungi un'istanza per cercare i torrent che già distribuisci.",
     "torznabIndexers": "Indexer Torznab",
@@ -191,7 +192,7 @@
       "scheduledRunActive": "È in corso un'esecuzione pianificata.",
       "runNowHelp": "Avvia ora una scansione con le impostazioni di pianificazione salvate, su {{instances}}.",
       "runNowBusy": "È in corso una scansione. Attendi che finisca o annullala.",
-      "runNowSaved": "«Esegui la pianificazione ora» usa le impostazioni salvate: {{instances}}",
+      "runNowSaved": "Pianificazione salvata: {{instances}}",
       "runNowNoInstance": "Le impostazioni salvate non hanno nessuna istanza. Scegline una, poi salva.",
       "needsInstance": "Una pianificazione richiede almeno un'istanza."
     },

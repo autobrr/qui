@@ -121,6 +121,7 @@
     "skipIndividualEpisodesAutomationOff": "Die automatische Season-Pack-Zusammenstellung ist aus. Dieser Lauf sucht nicht nach Season Packs.",
     "maxAddedAgeLabel": "Maximales Torrent-Alter (Tage)",
     "maxAddedAgeDescription": "Überspringt Torrents, die vor mehr als dieser Anzahl an Tagen hinzugefügt wurden. 0 deaktiviert das Limit. Indexer, die einen Torrent noch nie durchsucht haben, werden immer einbezogen.",
+    "selectInstances": "Instanzen auswählen",
     "sourceInstances": "Quell-Instanzen",
     "addInstanceToSearch": "Füge eine Instanz hinzu, um die Torrents zu durchsuchen, die du bereits seedest.",
     "torznabIndexers": "Torznab-Indexer",
@@ -191,7 +192,7 @@
       "scheduledRunActive": "Ein geplanter Lauf ist aktiv.",
       "runNowHelp": "Startet jetzt einen Scan mit den gespeicherten Zeitplaneinstellungen, auf {{instances}}.",
       "runNowBusy": "Ein Scan läuft. Warte, bis er endet, oder brich ihn ab.",
-      "runNowSaved": "„Zeitplan jetzt ausführen“ nutzt die gespeicherten Einstellungen: {{instances}}",
+      "runNowSaved": "Gespeicherter Zeitplan: {{instances}}",
       "runNowNoInstance": "In den gespeicherten Einstellungen fehlt eine Instanz. Wähle eine aus und speichere.",
       "needsInstance": "Ein Zeitplan braucht mindestens eine Instanz."
     },

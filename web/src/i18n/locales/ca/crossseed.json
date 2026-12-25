@@ -121,6 +121,7 @@
     "skipIndividualEpisodesAutomationOff": "L'automatització de packs de temporada està desactivada. Aquesta execució no cerca packs de temporada.",
     "maxAddedAgeLabel": "Antiguitat màxima per repetir cerques (dies)",
     "maxAddedAgeDescription": "Un indexador que ja hagi cercat un torrent no el torna a cercar passats aquests dies. Un indexador que no hagi cercat mai un torrent el cerca sigui quina sigui l'antiguitat, si les seves capacitats hi encaixen. Amb 0, aquesta regla es desactiva.",
+    "selectInstances": "Selecciona instàncies",
     "sourceInstances": "Instàncies d'origen",
     "addInstanceToSearch": "Afegeix una instància per cercar entre els torrents que ja sembres.",
     "torznabIndexers": "Indexadors de Torznab",
@@ -191,7 +192,7 @@
       "scheduledRunActive": "Hi ha una execució programada en curs.",
       "runNowHelp": "Inicia ara un escaneig amb la configuració de programació desada, a {{instances}}.",
       "runNowBusy": "Hi ha un escaneig en curs. Espera que acabi o cancel·la'l.",
-      "runNowSaved": "«Executa la programació ara» fa servir la configuració desada: {{instances}}",
+      "runNowSaved": "Programació desada: {{instances}}",
       "runNowNoInstance": "La configuració desada no té cap instància. Tria'n una i desa.",
       "needsInstance": "Una programació necessita com a mínim una instància."
     },

@@ -123,6 +123,7 @@
     "skipIndividualEpisodesAutomationOff": "Automatické sestavování balíků sezón je vypnuté. Tento běh balíky sezón nevyhledává.",
     "maxAddedAgeLabel": "Maximální stáří torrentu (dny)",
     "maxAddedAgeDescription": "Přeskočí torrenty přidané před více než tímto počtem dní. 0 limit vypne. Indexery, které torrent nikdy nehledaly, jsou vždy zahrnuty.",
+    "selectInstances": "Vybrat instance",
     "sourceInstances": "Zdrojové instance",
     "addInstanceToSearch": "Přidat instanci, aby hledala torrenty, které již seedujete.",
     "torznabIndexers": "Torznab indexery",
@@ -195,7 +196,7 @@
       "scheduledRunActive": "Běží plánované hledání.",
       "runNowHelp": "Spustí prohledávání hned s uloženým nastavením plánu. Instance: {{instances}}.",
       "runNowBusy": "Probíhá prohledávání. Počkejte, až skončí, nebo ho zrušte.",
-      "runNowSaved": "„Spustit plán teď“ použije uložené nastavení: {{instances}}",
+      "runNowSaved": "Uložený plán: {{instances}}",
       "runNowNoInstance": "V uloženém nastavení není žádná instance. Vyberte ji a uložte.",
       "needsInstance": "Plán potřebuje alespoň jednu instanci."
     },

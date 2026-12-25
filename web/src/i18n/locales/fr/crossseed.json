@@ -121,6 +121,7 @@
     "skipIndividualEpisodesAutomationOff": "L'assemblage automatique des packs de saison est désactivé. Cette exécution ne recherche pas de packs de saison.",
     "maxAddedAgeLabel": "Âge maximal du torrent (jours)",
     "maxAddedAgeDescription": "Ignore les torrents ajoutés il y a plus de ce nombre de jours. 0 désactive la limite. Les indexeurs qui n'ont jamais recherché un torrent sont toujours inclus.",
+    "selectInstances": "Sélectionner des instances",
     "sourceInstances": "Instances sources",
     "addInstanceToSearch": "Ajoutez une instance pour rechercher les torrents que vous seedez déjà.",
     "torznabIndexers": "Indexeurs Torznab",
@@ -191,7 +192,7 @@
       "scheduledRunActive": "Une exécution planifiée est en cours.",
       "runNowHelp": "Lance une analyse maintenant avec les paramètres de planification enregistrés, sur {{instances}}.",
       "runNowBusy": "Une analyse est en cours. Attendez qu'elle se termine ou annulez-la.",
-      "runNowSaved": "« Lancer le planning maintenant » utilise les paramètres enregistrés : {{instances}}",
+      "runNowSaved": "Planning enregistré : {{instances}}",
       "runNowNoInstance": "Les paramètres enregistrés n'ont aucune instance. Choisissez-en une, puis enregistrez.",
       "needsInstance": "Une planification a besoin d'au moins une instance."
     },

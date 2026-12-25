@@ -73,6 +73,15 @@ func (r *librarySelectionRig) requireSelection(answer string, instanceID *int, i
 	require.Equal(r.t, instanceIDs, got.InstanceIDs)
 }
 
+func (r *librarySelectionRig) settingsWithoutUpdateTime() map[string]any {
+	r.t.Helper()
+	var settings map[string]any
+	require.NoError(r.t, json.Unmarshal([]byte(r.call(http.MethodGet, librarySettingsPath, "", http.StatusOK)), &settings))
+	require.Contains(r.t, settings, "updatedAt")
+	delete(settings, "updatedAt")
+	return settings
+}
+
 func TestLibrarySettingsRouteSavesTheInstanceSelection(t *testing.T) {
 	r := newLibrarySelectionRig(t)
 	require.Equal(t, 2, r.connect("TV", "tv"))
@@ -102,7 +111,7 @@ func TestLibraryRunRoutesSearchEachSelectedInstance(t *testing.T) {
 	const down = 1
 	movies, shows := r.connect("Movies", "movies"), r.connect("Shows", "tv")
 	r.call(http.MethodPatch, librarySettingsPath, fmt.Sprintf(`{"instanceIds":[%d],"cooldownMinutes":900}`, shows), http.StatusOK)
-	saved := r.call(http.MethodGet, librarySettingsPath, "", http.StatusOK)
+	saved := r.settingsWithoutUpdateTime()
 	for body, message := range map[string]string{
 		`{"instanceIds":[],` + opsPick + `}`:                 "at least one instance",
 		`{` + opsPick + `}`:                                  "instanceId must be a positive integer",
@@ -140,7 +149,7 @@ func TestLibraryRunRoutesSearchEachSelectedInstance(t *testing.T) {
 	var page runhistory.Page
 	require.NoError(t, json.Unmarshal([]byte(r.call(http.MethodGet, fmt.Sprintf("/api/cross-seed/search/runs/%d/results?instanceId=%d", run.ID, movies), "", http.StatusOK)), &page))
 	require.Equal(t, 1, page.Total)
-	require.Equal(t, saved, r.call(http.MethodGet, librarySettingsPath, "", http.StatusOK), "a manual start leaves the saved settings alone")
+	require.Equal(t, saved, r.settingsWithoutUpdateTime(), "a manual start leaves the saved settings alone")
 }
 
 func TestLibraryRoutesTakeTheInstanceOfAnOlderScript(t *testing.T) {

@@ -121,6 +121,7 @@
     "skipIndividualEpisodesAutomationOff": "季度包自动组装已关闭。本次运行不会搜索季度包。",
     "maxAddedAgeLabel": "种子最长添加时间（天）",
     "maxAddedAgeDescription": "跳过添加时间超过该天数的种子。0 表示不限制。从未搜索过某个种子的索引器始终包含在内。",
+    "selectInstances": "选择实例",
     "sourceInstances": "源实例",
     "addInstanceToSearch": "添加一个实例以搜索你已做种的种子。",
     "torznabIndexers": "Torznab 索引器",
@@ -190,7 +191,7 @@
       "scheduledRunActive": "计划运行正在进行。",
       "runNowHelp": "立即按已保存的计划设置开始扫描，实例：{{instances}}。",
       "runNowBusy": "扫描正在运行。请等待其结束或将其取消。",
-      "runNowSaved": "“立即运行计划”使用已保存的设置：{{instances}}",
+      "runNowSaved": "已保存的计划：{{instances}}",
       "runNowNoInstance": "已保存的设置中没有实例。请选择一个，然后保存。",
       "needsInstance": "计划至少需要一个实例。"
     },

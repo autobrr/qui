@@ -9,12 +9,17 @@ import type { Instance } from "@/types"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { RunFacts } from "./run-facts"
+import { runWithCurrentInstance, type RunFacts } from "./run-facts"
 import { usePendingLibraryRun } from "./run-now"
 import { libraryRunSource } from "./run-source"
 import { RunHistory } from "./RunHistory"
 
-export function LibraryRunHistory({ instances }: { instances: readonly Pick<Instance, "id" | "name">[] }) {
+interface LibraryRunHistoryProps {
+  instances: readonly Pick<Instance, "id" | "name">[]
+  currentInstanceId?: number
+}
+
+export function LibraryRunHistory({ instances, currentInstanceId }: LibraryRunHistoryProps) {
   const { t } = useTranslation("crossseed")
   const several = instances.length > 1
   const filter = useListFilter("cross-seed-library-instance", several ? instances.map(instance => String(instance.id)) : [])
@@ -34,6 +39,7 @@ export function LibraryRunHistory({ instances }: { instances: readonly Pick<Inst
       pendingRun={usePendingLibraryRun(picked)}
       failedLabel={several ? t("runHistory.filters.failedOrWarnings") : undefined}
       instancesOf={instancesOf}
+      shownAs={facts => runWithCurrentInstance(facts, currentInstanceId)}
       scopeName={pickedInstance?.name}
       withScopeFilter={several ? outcomeFilter => (
         <ListFilter

@@ -5,6 +5,7 @@
 
 import { useTranslation } from "react-i18next"
 
+import { withCurrentInstance } from "@/components/run-history/run-facts"
 import { RunSources } from "@/components/run-history/RunSources"
 import { Badge } from "@/components/ui/badge"
 import { FieldHelp } from "@/components/ui/field-help"
@@ -24,8 +25,8 @@ export function LibraryRunStatus({ run, status, running, eta }: LibraryRunStatus
   const { t } = useTranslation("crossseed")
   const incognito = useIncognito()
   const formatDateValue = useFormatDateValue()
-  const sources = status?.sources ?? []
   const current = status?.currentTorrent
+  const sources = (status?.sources ?? []).map(source => withCurrentInstance(source, current?.instanceId))
   const activeSource = sources.find(source => source.instanceId === current?.instanceId)
 
   return (

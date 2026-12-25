@@ -4,6 +4,7 @@
  */
 
 import { useIncognito } from "@/lib/incognito"
+import { cn } from "@/lib/utils"
 import type { CrossSeedSearchSource } from "@/types"
 import { Fragment } from "react"
 import { useTranslation } from "react-i18next"
@@ -20,7 +21,7 @@ export function RunSources({ sources }: { sources: readonly CrossSeedSearchSourc
           <span aria-hidden="true" className="text-muted-foreground"> · </span>
           <span className={SOURCE_STATE_TONE[source.state]}>{t(SOURCE_STATE_KEY[source.state])}</span>
           <SourceCounts source={source} />
-          <SourceOutage source={source} alreadyNamed={source.unavailableInstanceId === source.instanceId} />
+          <SourceOutage source={source} alreadyNamed={source.unavailableInstanceId === source.instanceId} className="pl-3" />
         </li>
       ))}
     </ul>
@@ -44,13 +45,13 @@ function SourceCounts({ source }: { source: CrossSeedSearchSource }) {
   ))
 }
 
-export function SourceOutage({ source, alreadyNamed }: { source: CrossSeedSearchSource; alreadyNamed?: boolean }) {
+export function SourceOutage({ source, alreadyNamed, className }: { source: CrossSeedSearchSource; alreadyNamed?: boolean; className?: string }) {
   const { t } = useTranslation("crossseed")
   const incognito = useIncognito()
   if (!source.unavailableInstanceName || (source.state !== "unavailable" && source.state !== "interrupted")) return null
   const cause = incognito.reason(source.unavailableCause ?? "")
   return (
-    <span className="block text-warning [overflow-wrap:anywhere]">
+    <span className={cn("block text-warning [overflow-wrap:anywhere]", className)}>
       {alreadyNamed ? cause : t("runHistory.source.outage", { instance: source.unavailableInstanceName, cause })}
     </span>
   )

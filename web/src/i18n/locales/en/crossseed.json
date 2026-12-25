@@ -121,6 +121,7 @@
     "skipIndividualEpisodesAutomationOff": "Season pack automation is off. This run does not search for season packs.",
     "maxAddedAgeLabel": "Max age for repeat searches (days)",
     "maxAddedAgeDescription": "An indexer that already searched a torrent does not search it again after this many days. An indexer that never searched a torrent searches it at any age, if its capabilities match the torrent. 0 disables this rule.",
+    "selectInstances": "Select instances",
     "sourceInstances": "Source instances",
     "addInstanceToSearch": "Add an instance to search the torrents you already seed.",
     "torznabIndexers": "Torznab indexers",
@@ -191,7 +192,7 @@
       "scheduledRunActive": "A scheduled run is active.",
       "runNowHelp": "Starts a scan now with the saved schedule settings, on {{instances}}.",
       "runNowBusy": "A scan is running. Wait for it to end or cancel it.",
-      "runNowSaved": "\"Run schedule now\" uses the saved settings: {{instances}}",
+      "runNowSaved": "Saved schedule: {{instances}}",
       "runNowNoInstance": "The saved settings have no instance. Pick one, then save.",
       "needsInstance": "A schedule needs at least one instance."
     },

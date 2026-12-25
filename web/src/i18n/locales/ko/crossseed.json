@@ -121,6 +121,7 @@
     "skipIndividualEpisodesAutomationOff": "시즌 팩 자동 조립이 꺼져 있습니다. 이 실행에서는 시즌 팩을 검색하지 않습니다.",
     "maxAddedAgeLabel": "토렌트 최대 추가 경과 기간(일)",
     "maxAddedAgeDescription": "이 일수보다 오래전에 추가된 토렌트는 건너뜁니다. 0은 제한을 비활성화합니다. 토렌트를 한 번도 검색하지 않은 인덱서는 항상 포함됩니다.",
+    "selectInstances": "인스턴스 선택",
     "sourceInstances": "소스 인스턴스",
     "addInstanceToSearch": "이미 시드 중인 토렌트를 검색하려면 인스턴스를 추가하세요.",
     "torznabIndexers": "Torznab 인덱서",
@@ -190,7 +191,7 @@
       "scheduledRunActive": "예약 실행이 진행 중입니다.",
       "runNowHelp": "저장된 예약 설정으로 지금 스캔을 시작합니다. 인스턴스: {{instances}}.",
       "runNowBusy": "스캔이 실행 중입니다. 끝날 때까지 기다리거나 취소하세요.",
-      "runNowSaved": "\"지금 일정 실행\"은 저장된 설정을 사용합니다: {{instances}}",
+      "runNowSaved": "저장된 일정: {{instances}}",
       "runNowNoInstance": "저장된 설정에 인스턴스가 없습니다. 하나를 선택한 뒤 저장하세요.",
       "needsInstance": "일정에는 인스턴스가 하나 이상 필요합니다."
     },

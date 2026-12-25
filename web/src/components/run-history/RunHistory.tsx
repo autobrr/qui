@@ -47,9 +47,10 @@ export interface RunHistoryProps {
   scopeName?: string
   failedLabel?: string
   instancesOf?: (facts: RunFacts) => string | undefined
+  shownAs?: (facts: RunFacts) => RunFacts
 }
 
-export function RunHistory({ source, title, dialogTitle, pendingRun, withScopeFilter, scopeName, failedLabel, instancesOf }: RunHistoryProps) {
+export function RunHistory({ source, title, dialogTitle, pendingRun, withScopeFilter, scopeName, failedLabel, instancesOf, shownAs = facts => facts }: RunHistoryProps) {
   const { t } = useTranslation("crossseed")
   const text = useRunText()
   const client = useQueryClient()
@@ -62,8 +63,11 @@ export function RunHistory({ source, title, dialogTitle, pendingRun, withScopeFi
   const first: RunList<RunFacts> | undefined = pages.at(0)
   const runningId = runs.isPlaceholderData ? undefined : [first?.summary.lastRun, ...pages.flatMap(page => page.runs)].find(run => run && isRunning(run))?.id
   useQuery(runningRunHeadQuery(client, source, filter.value, runningId))
-  const facts = uniqueRuns(pages.flatMap(page => page.runs))
-  const lastRun = first?.summary.lastRun ?? undefined
+  const facts = uniqueRuns(pages.flatMap(page => page.runs)).map(shownAs)
+  const lastRun = first?.summary.lastRun ? shownAs(first.summary.lastRun) : undefined
+  const [listedSource, setListedSource] = useState(source)
+  if (listedSource !== source && !runs.isPlaceholderData) setListedSource(source)
+  const fromOtherSource = listedSource !== source && runs.isPlaceholderData
   const [listedStart, setListedStart] = useState<string>()
   if (pendingRun && pendingRun.startedAt !== listedStart && facts.some(isRunning)) setListedStart(pendingRun.startedAt)
   const startingRun = pendingRun && pendingRun.startedAt !== listedStart && filter.value === LIST_FILTER_ALL ? pendingRun : undefined
@@ -77,7 +81,7 @@ export function RunHistory({ source, title, dialogTitle, pendingRun, withScopeFi
   }
 
   const preloadOnTouch = (open: boolean) => {
-    if (open && touch && lastRun) preload(lastRun)
+    if (open && touch && lastRun && !fromOtherSource) preload(lastRun)
   }
 
   const scoped = (text: string) => scopeName ? `${scopeName} · ${text}` : text
@@ -122,8 +126,8 @@ export function RunHistory({ source, title, dialogTitle, pendingRun, withScopeFi
                 key={run.id}
                 facts={run}
                 instances={instancesOf?.(run)}
-                onPreload={() => preload(run)}
-                onOpen={() => setOpenRun(previous => ({ facts: run, nonce: (previous?.nonce ?? 0) + 1, open: true }))}
+                onPreload={fromOtherSource ? undefined : () => preload(run)}
+                onOpen={fromOtherSource ? undefined : () => setOpenRun(previous => ({ facts: run, nonce: (previous?.nonce ?? 0) + 1, open: true }))}
               />
             ))}
           </ul>

@@ -289,7 +289,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
     if (instances.length === 0) return t("scan.addInstanceToSearch")
     if (selection === "none") return t("automation.pickInstance")
     if (selection === "disabled") return t("scan.selectionDisabled")
-    return t("automation.instancesSelected", { count: instanceIds.length })
+    return undefined
   })()
   const runScheduleNowHelp = (() => {
     if (searchRunning) return t("scan.schedule.runNowBusy")
@@ -419,7 +419,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
                   setField("instanceIds")(normalizeNumberList(values))
                   if (validationErrors.instanceIds) setValidationErrors(prev => ({ ...prev, instanceIds: "" }))
                 }}
-                placeholder={instanceOptions.length ? t("automation.selectInstances") : t("automation.noActiveInstances")}
+                placeholder={instanceOptions.length ? t("scan.selectInstances") : t("automation.noActiveInstances")}
                 disabled={!instanceOptions.length}
               />
             )}
@@ -599,7 +599,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 
         <Separator />
 
-        <LibraryRunHistory instances={instances} />
+        <LibraryRunHistory instances={instances} currentInstanceId={searchStatus?.currentTorrent?.instanceId} />
       </CardContent>
       <RunFooter
         state={runState}

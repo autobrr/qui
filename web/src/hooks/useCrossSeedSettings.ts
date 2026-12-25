@@ -161,7 +161,7 @@ function combineInstanceMetadata(results: InstanceMetadataResult[]) {
       categories: loaded.reduce<Record<string, Category>>((all, { categories }) => Object.assign(all, categories), {}),
       tags: Array.from(new Set(loaded.flatMap(({ tags }) => tags))),
     },
-    failed: results.map(result => result.isError && result.data === undefined),
+    failed: results.map(result => result.isError),
   }
 }
 
