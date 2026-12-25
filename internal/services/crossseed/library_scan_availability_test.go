@@ -20,6 +20,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/runhistory"
 )
 
@@ -35,6 +36,7 @@ func TestLibraryScanAvailability_ADeadLinkedSourceLeavesTheOtherSourcesAlone(t *
 
 	require.Equal(t, []string{"Show1", "Show2", "Show3", "Show4", "Show5", "Show6"}, first.searched)
 	require.Equal(t, models.CrossSeedSearchRunStatusPartial, first.run.Status)
+	require.Equal(t, 1, r.events(notifications.EventCrossSeedSearchSucceeded), "a run that did part of its work is no failure")
 	require.Equal(t, 6, first.run.CrossSeedsAdded)
 	require.Contains(t, first.message(), "Movies was not searched because Extra is unavailable: ")
 	require.Equal(t, map[string]models.SearchSourceState{"Movies": models.SearchSourceUnavailable, "TV": models.SearchSourceCompleted}, first.states())

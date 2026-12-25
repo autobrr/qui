@@ -113,6 +113,7 @@ type scanSite struct {
 	labels    []string
 	searched  []string
 	onRequest map[string]func()
+	rejectKey atomic.Bool
 }
 
 func (s *scanSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -129,6 +130,10 @@ func (s *scanSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		if then != nil {
 			then()
+		}
+		if s.rejectKey.Load() {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
 		}
 		if !ok {
 			_, _ = w.Write([]byte(`{"status":"success","response":{"results":[]}}`))

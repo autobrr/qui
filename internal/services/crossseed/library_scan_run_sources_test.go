@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
@@ -20,6 +21,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
+	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -70,7 +72,8 @@ func TestLibraryScanHistory_EachSourceSeesItsOwnPartOfTheRun(t *testing.T) {
 	require.NoError(t, err)
 	tv := list.Runs[0]
 	require.Equal(t, [3]int{2, 0, 2}, [3]int{tv.Processed, tv.CrossSeedsAdded, tv.GazelleSummary[0].Asked})
-	require.Equal(t, 6, end.run.GazelleSummary[0].Asked)
+	require.Zero(t, tv.GazelleSummary[0].Matched)
+	require.Equal(t, [2]int{6, 3}, [2]int{end.run.GazelleSummary[0].Asked, end.run.GazelleSummary[0].Matched})
 }
 
 func TestLibraryScanHistory_ALostSourceMarksOnlyItsOwnHistory(t *testing.T) {
@@ -100,6 +103,7 @@ func TestLibraryScanHistory_ALostSourceMarksOnlyItsOwnHistory(t *testing.T) {
 			require.Equal(t, map[string]models.SearchSourceState{"Movies": models.SearchSourceInterrupted, "TV": tt.tv}, end.states())
 			require.Equal(t, tt.run, end.run.Status)
 			require.Contains(t, end.message(), "all 1 searched candidates failed")
+			require.Equal(t, 1, r.events(notifications.EventCrossSeedSearchFailed))
 			for name, want := range map[string]int{"Movies": 1, "TV": 0} {
 				list, err := r.svc.ListSearchRuns(t.Context(), r.clients[name].id, models.CrossSeedRunFilterFailed, 10, 0)
 				require.NoError(t, err)
@@ -133,6 +137,40 @@ func TestLibraryScanHistory_KeepsASettledSourceBeforeTheNextOneSearches(t *testi
 	require.True(t, stored["Movie1"][1].Open(), "its last torrent is not done yet")
 	require.Equal(t, models.SearchSourceCompleted, stored["Show1"][1])
 	require.True(t, stored["Show1"][2].Open())
+}
+
+func TestLibraryScanHistory_ARejectedKeyFailsARunThatLostASource(t *testing.T) {
+	r := newClientsRig(t, "Movies", "TV")
+	r.hold("Movies", "Movie1")
+	r.hold("TV", "Show1")
+	r.down("Movies")
+	r.site.rejectKey.Store(true)
+
+	end := r.scan("Movies", "TV")
+
+	require.Equal(t, map[string]models.SearchSourceState{"Movies": models.SearchSourceUnavailable, "TV": models.SearchSourceCompleted}, end.states())
+	require.Equal(t, models.CrossSeedSearchRunStatusFailed, end.run.Status, "no site answered a search")
+	require.Contains(t, end.message(), "OPS rejected the API key")
+	require.Equal(t, 1, end.sources["TV"].GazelleSummary[0].Failed)
+}
+
+func TestLibraryScanHistory_AnErrorAfterOneSourceIsDoneSendsAFailure(t *testing.T) {
+	r := newClientsRig(t, "Movies", "TV")
+	r.hold("TV", "Show1")
+	r.sync.reading = func(instanceID int) error {
+		if instanceID == r.clients["TV"].id {
+			_, err := r.db.ExecContext(context.Background(), `DROP TABLE cross_seed_search_history`)
+			assert.NoError(t, err)
+		}
+		return nil
+	}
+
+	end := r.scan("Movies", "TV")
+
+	require.Contains(t, end.message(), "cross_seed_search_history")
+	require.Equal(t, map[string]models.SearchSourceState{"Movies": models.SearchSourceNoMatches, "TV": models.SearchSourceStopped}, end.states())
+	require.Equal(t, models.CrossSeedSearchRunStatusPartial, end.run.Status)
+	require.Equal(t, 1, r.events(notifications.EventCrossSeedSearchFailed))
 }
 
 type combinedHistoryRig struct {

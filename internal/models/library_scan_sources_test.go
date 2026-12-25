@@ -98,4 +98,13 @@ func checkSearchRunSources(t *testing.T, db *database.DB) {
 		require.Equal(t, tt.status, run.Status)
 		require.Equal(t, [2]models.SearchSourceState{tt.movies, tt.tv}, [2]models.SearchSourceState{run.Sources[0].State, run.Sources[1].State})
 	}
+
+	_, err = db.ExecContext(ctx, `DROP TABLE cross_seed_search_run_sources`)
+	require.NoError(t, err)
+	var before, after int
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM cross_seed_search_runs`).Scan(&before))
+	_, err = store.CreateSearchRun(ctx, &models.CrossSeedSearchRun{Sources: []models.SearchRunSource{{InstanceID: 1}}})
+	require.Error(t, err)
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM cross_seed_search_runs`).Scan(&after))
+	require.Equal(t, before, after, "a run whose sources are not saved leaves nothing")
 }
