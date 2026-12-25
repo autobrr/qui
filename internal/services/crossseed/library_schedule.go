@@ -219,12 +219,12 @@ func (s *Service) scheduledStartFailed(ctx context.Context, err error) {
 	s.scheduleMu.Unlock()
 	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch})
 
+	var push systemnotice.Push
 	if noSource {
-		s.openScheduleOutage(context.WithoutCancel(ctx), refused)
-		return
+		push = s.scheduleOutagePush(context.WithoutCancel(ctx), refused)
 	}
 	if reason != "" {
-		s.systemNotices.OpenWithReason(systemnotice.LibraryScanScheduleBlocked, reason, err.Error()) //nolint:contextcheck // the notification has its own timeout, as each System notice does
+		s.systemNotices.OpenWithPush(systemnotice.LibraryScanScheduleBlocked, reason, err.Error(), push) //nolint:contextcheck // the notification has its own timeout, as each System notice does
 		return
 	}
 	if notified {

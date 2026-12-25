@@ -116,6 +116,19 @@ type Notice struct {
 	OpenedAt    time.Time `json:"openedAt"`
 }
 
+type PushWhen int
+
+const (
+	PushOnOpen PushWhen = iota
+	PushAlways
+	PushNever
+)
+
+type Push struct {
+	When      PushWhen
+	Otherwise *notifications.Event
+}
+
 type Module struct {
 	notifier notifications.Notifier
 
@@ -135,18 +148,14 @@ func (m *Module) Open(kind Kind, cause string) {
 }
 
 func (m *Module) OpenWithReason(kind Kind, reason, cause string) {
-	if notice, opened := m.set(kind, reason, cause); opened {
-		m.send(notice, nil)
+	m.OpenWithPush(kind, reason, cause, Push{})
+}
+
+func (m *Module) OpenWithPush(kind Kind, reason, cause string, push Push) {
+	notice, opened := m.set(kind, reason, cause)
+	if push.When == PushAlways || push.When == PushOnOpen && opened {
+		m.send(notice, push.Otherwise)
 	}
-}
-
-func (m *Module) OpenSilently(kind Kind, reason, cause string) {
-	m.set(kind, reason, cause)
-}
-
-func (m *Module) Announce(kind Kind, reason, cause string, otherwise *notifications.Event) {
-	notice, _ := m.set(kind, reason, cause)
-	m.send(notice, otherwise)
 }
 
 func (m *Module) set(kind Kind, reason, cause string) (notice Notice, opened bool) {

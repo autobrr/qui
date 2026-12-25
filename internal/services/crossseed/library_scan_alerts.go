@@ -13,7 +13,6 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 )
 
@@ -89,11 +88,9 @@ func (s *Service) settleOutageAlerts(ctx context.Context, state *searchRunState)
 	})
 }
 
-func (s *Service) openScheduleOutage(ctx context.Context, refused *NoSearchSourceError) {
-	reason, cause := refused.blockedReason(), refused.Error()
+func (s *Service) scheduleOutagePush(ctx context.Context, refused *NoSearchSourceError) systemnotice.Push {
 	if len(refused.outages) == 0 {
-		s.systemNotices.OpenWithReason(systemnotice.LibraryScanScheduleBlocked, reason, cause) //nolint:contextcheck // the notification has its own timeout, as each System notice does
-		return
+		return systemnotice.Push{}
 	}
 	newOutage, newlyBlocked := false, false
 	s.updateOutageAlerts(ctx, func(alerts outageAlerts) {
@@ -104,15 +101,14 @@ func (s *Service) openScheduleOutage(ctx context.Context, refused *NoSearchSourc
 			alerts[instanceID] = models.LibraryScanOutageAlert{UnavailableInstanceID: unavailable, ScheduleBlocked: true}
 		}
 	})
-	if !newlyBlocked {
-		s.systemNotices.OpenSilently(systemnotice.LibraryScanScheduleBlocked, reason, cause)
-		return
+	push := systemnotice.Push{When: systemnotice.PushNever}
+	if newlyBlocked {
+		push.When = systemnotice.PushAlways
 	}
-	var otherwise *notifications.Event
 	if newOutage {
-		otherwise = new(scheduleFailedEvent(refused))
+		push.Otherwise = new(scheduleFailedEvent(refused))
 	}
-	s.systemNotices.Announce(systemnotice.LibraryScanScheduleBlocked, reason, cause, otherwise) //nolint:contextcheck // the notification has its own timeout, as each System notice does
+	return push
 }
 
 func (source *searchSource) outageEffect() string {
