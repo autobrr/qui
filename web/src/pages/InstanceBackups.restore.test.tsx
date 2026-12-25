@@ -266,7 +266,9 @@ describe("InstanceBackups restore dialog", () => {
     expect(buttons.map(button => button.hasAttribute("disabled"))).toEqual([false, true, true, true, true])
   })
 
-  it("says that the backup lost its torrent list when the server refuses it, not that a restore already runs", async () => {
+  it("says that the backup lost its torrent list when the server refuses it, and then offers no dry run", async () => {
+    let listLost = false
+    const plan = { mode: "incremental", runId: 10, instanceId: 1, categories: {}, tags: {}, torrents: { add: [{ manifest: { hash: "abcdef0123456789abcdef0123456789abcdef01", name: "First Torrent", sizeBytes: 1024 } }] } }
     const toastError = vi.spyOn(toast, "error")
     const refusal = () => HttpResponse.json({ error: "This backup has no saved torrent list, so qui cannot restore it", code: "backup_list_missing" }, { status: 409 })
     server.use(
@@ -277,14 +279,22 @@ describe("InstanceBackups restore dialog", () => {
         runs: [{ id: 10, instanceId: 1, kind: "manual", status: "success", requestedBy: "ui", requestedAt: "2026-11-27T00:00:00Z", completedAt: "2026-11-27T00:01:00Z", totalBytes: 3072, torrentCount: 80 }],
         hasMore: false,
       })),
-      http.post("*/api/instances/:id/backups/runs/:runId/restore/preview", refusal),
+      http.post("*/api/instances/:id/backups/runs/:runId/restore/preview", () => listLost ? refusal() : HttpResponse.json(plan)),
       http.post("*/api/instances/:id/backups/runs/:runId/restore", refusal)
     )
     renderPage()
 
-    fireEvent.click(await screen.findByRole("button", { name: "backups.history.actions.restoreFromBackup" }))
-    await screen.findByText("backups.restore.noTorrentList")
+    const restoreBtn = await screen.findByRole("button", { name: "backups.history.actions.restoreFromBackup" })
+    fireEvent.click(restoreBtn)
+    await screen.findByText("First Torrent")
     fireEvent.click(screen.getByRole("button", { name: "backups.restore.runDryRun" }))
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("backups.restore.noTorrentList"))
+
+    fireEvent.click(screen.getByRole("button", { name: "actions.close" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    listLost = true
+    fireEvent.click(restoreBtn)
+    await screen.findByText("backups.restore.noTorrentList")
+    expect(screen.getByRole("button", { name: "backups.restore.runDryRun" }).hasAttribute("disabled")).toBe(true)
   })
 })

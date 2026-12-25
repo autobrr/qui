@@ -1089,7 +1089,7 @@ export function InstanceBackups() {
             <Button
               type="button"
               onClick={() => restoreDryRun ? handleExecuteRestore() : setRestoreConfirmOpen(true)}
-              disabled={!restoreTargetRun || restorePlanLoading || (!restoreDryRun && !restorePlan)}
+              disabled={!restoreTargetRun || restorePlanLoading || (!restorePlan && (!restoreDryRun || !!restorePlanError))}
               pending={executeRestore.isPending || !!restoreProgress}
             >
               {executeRestore.isPending
