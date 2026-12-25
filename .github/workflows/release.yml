@@ -329,7 +329,17 @@ jobs:
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: 'go.mod'
-          cache: true
+          cache: false
+
+      # The cache of setup-go holds only the packages for the platform of the
+      # runner. This one holds them for each platform that GoReleaser builds.
+      - name: Cache the Go build of each platform
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: goreleaser-go-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
 
       # Ubuntu ships wixl in its own package, not in msitools.
       - name: Install wixl
