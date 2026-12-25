@@ -99,7 +99,7 @@ func (r *countersRig) counters(t *testing.T, run *models.BackupRun) map[string]t
 	require.NotNil(t, manifest.LifetimeCounters)
 	require.Equal(t, models.LifetimeCountersAvailable, manifest.LifetimeCounters.State)
 	require.Equal(t, int64(len(data)), manifest.LifetimeCounters.SizeBytes)
-	torrents, err := decodeLifetimeCounters(data, manifestHashes(manifest.Items))
+	torrents, err := decodeLifetimeCounters(data, manifest.Items)
 	require.NoError(t, err)
 	byHash := make(map[string]torrentCounters, len(torrents))
 	for _, torrent := range torrents {

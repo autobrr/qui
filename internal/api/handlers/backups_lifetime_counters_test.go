@@ -77,8 +77,13 @@ func countersManifest(state string) []byte {
 
 func countersArchive(t *testing.T, state string, counters ...[]byte) []byte {
 	t.Helper()
+	return archiveOf(t, countersManifest(state), counters...)
+}
+
+func archiveOf(t *testing.T, manifest []byte, counters ...[]byte) []byte {
+	t.Helper()
 	entries := make([]archiveEntry, 0, 3+len(counters))
-	entries = append(entries, archiveEntry{"manifest.json", countersManifest(state)}, archiveEntry{"a.torrent", testTorrent}, archiveEntry{"b.torrent", testTorrent})
+	entries = append(entries, archiveEntry{"manifest.json", manifest}, archiveEntry{"a.torrent", testTorrent}, archiveEntry{"b.torrent", testTorrent})
 	for _, body := range counters {
 		entries = append(entries, archiveEntry{backups.LifetimeCountersFileName, body})
 	}
@@ -207,6 +212,7 @@ func TestImportWithoutUsableLifetimeCountersKeepsTheTorrents(t *testing.T) {
 		{"damaged file", "backup.zip", countersArchive(t, "available", good[:len(good)/2]), unavailable},
 		{"unknown version", "backup.zip", countersArchive(t, "available", compressCounters(t, strings.Replace(countersBody, `"version":1`, `"version":2`, 1))), unavailable},
 		{"another torrent", "backup.zip", countersArchive(t, "available", compressCounters(t, strings.ReplaceAll(countersBody, "b", "c"))), unavailable},
+		{"torrent with a malformed hash", "backup.zip", archiveOf(t, bytes.Replace(countersManifest("available"), []byte(strings.Repeat("b", 40)), []byte("bbbb"), 1), compressCounters(t, countersBody[:strings.LastIndex(countersBody, `,{"hash"`)]+"]}")), unavailable},
 		{"file listed twice", "backup.zip", countersArchive(t, "available", good, good), unavailable},
 	}
 	for _, tc := range tests {
@@ -246,7 +252,7 @@ func TestImportFailsWhenItsRunCannotBeSaved(t *testing.T) {
 			runs, err := rig.handler.service.ListRuns(t.Context(), rig.instanceID, 10, 0)
 			require.NoError(t, err)
 			require.Len(t, runs, 1)
-			require.NotEqual(t, models.BackupRunStatusSuccess, runs[0].Status)
+			require.Equal(t, models.BackupRunStatusFailed, runs[0].Status)
 		})
 	}
 }

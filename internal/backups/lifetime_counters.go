@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/klauspost/compress/zstd"
@@ -120,7 +121,11 @@ func encodeLifetimeCounters(torrents []torrentCounters) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func decodeLifetimeCounters(data []byte, hashes *infohash.Set) ([]torrentCounters, error) {
+func decodeLifetimeCounters(data []byte, items []ManifestItem) ([]torrentCounters, error) {
+	hashes, err := manifestHashes(items)
+	if err != nil {
+		return nil, err
+	}
 	zr, err := zstd.NewReader(bytes.NewReader(data), zstd.WithDecoderConcurrency(1))
 	if err != nil {
 		return nil, fmt.Errorf("open lifetime counters: %w", err)
@@ -161,14 +166,19 @@ func decodeLifetimeCounters(data []byte, hashes *infohash.Set) ([]torrentCounter
 	return torrents, nil
 }
 
-func manifestHashes(items []ManifestItem) *infohash.Set {
+func manifestHashes(items []ManifestItem) (*infohash.Set, error) {
 	hashes := infohash.NewSet()
 	for i := range items {
-		if hash, err := infohash.Parse(items[i].Hash); err == nil {
-			hashes.Add(hash)
+		if strings.TrimSpace(items[i].Hash) == "" {
+			continue
 		}
+		hash, err := infohash.Parse(items[i].Hash)
+		if err != nil {
+			return nil, fmt.Errorf("backup torrent: %w", err)
+		}
+		hashes.Add(hash)
 	}
-	return hashes
+	return hashes, nil
 }
 
 func (s *Service) saveLifetimeCounters(ctx context.Context, runID int64, torrents []torrentCounters) (*models.LifetimeCounters, string) {
@@ -222,7 +232,7 @@ func (s *Service) loadLifetimeCounters(run *models.BackupRun, items []ManifestIt
 
 	data, err := os.ReadFile(s.ResolveBackupPath(run.LifetimeCountersPath))
 	if err == nil {
-		_, err = decodeLifetimeCounters(data, manifestHashes(items))
+		_, err = decodeLifetimeCounters(data, items)
 	}
 	if err != nil {
 		log.Warn().Err(err).Int64("runID", run.ID).Msg("Saved lifetime counters are not readable")
@@ -244,7 +254,7 @@ func (s *Service) importLifetimeCounters(ctx context.Context, runID int64, manif
 	data, err := os.ReadFile(archivedPath)
 	var torrents []torrentCounters
 	if err == nil {
-		torrents, err = decodeLifetimeCounters(data, manifestHashes(manifest.Items))
+		torrents, err = decodeLifetimeCounters(data, manifest.Items)
 	}
 	if err != nil {
 		log.Warn().Err(err).Int64("runID", runID).Msg("Imported lifetime counters are not readable")

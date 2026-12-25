@@ -1804,6 +1804,7 @@ func (s *Service) ImportManifestFromDir(ctx context.Context, instanceID int, man
 		return nil
 	}); err != nil {
 		log.Error().Err(err).Int64("runID", run.ID).Msg("Failed to update metadata for imported run")
+		s.markImportFailed(context.WithoutCancel(ctx), instanceID, run.ID, "failed to save the imported backup")
 		return nil, fmt.Errorf("failed to update imported run: %w", err)
 	}
 	log.Info().Int64("runID", run.ID).Msg("Successfully updated backup run metadata")
@@ -1911,6 +1912,19 @@ func (s *Service) downloadMissingTorrents(runID int64, instanceID int, rootDir s
 	}
 
 	s.markImportComplete(instanceID, runID)
+}
+
+func (s *Service) markImportFailed(ctx context.Context, instanceID int, runID int64, msg string) {
+	now := s.now()
+	if err := s.store.UpdateRunMetadata(ctx, runID, func(r *models.BackupRun) error {
+		r.Status = models.BackupRunStatusFailed
+		r.CompletedAt = &now
+		r.ErrorMessage = &msg
+		return nil
+	}); err != nil {
+		log.Error().Err(err).Int64("runID", runID).Msg("Failed to mark import run as failed")
+	}
+	s.emitRunActivity(instanceID, runID)
 }
 
 func (s *Service) markImportComplete(instanceID int, runID int64) {
