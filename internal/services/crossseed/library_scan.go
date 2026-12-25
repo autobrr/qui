@@ -615,6 +615,7 @@ func (s *Service) stopAtSearchLimit(ctx context.Context, state *searchRunState) 
 	if err := s.checkSources(ctx, state); err != nil && ctx.Err() == nil {
 		log.Warn().Err(err).Str("kind", string(state.opts.Kind)).Msg("[CROSSSEED-SEARCH] Failed to check the instances at the search limit")
 	}
+	s.rejoinAnswered(ctx, state)
 	waiting := 0
 	for _, source := range state.sources {
 		if source.blocked {

@@ -235,6 +235,24 @@ func (s *Service) checkSources(ctx context.Context, state *searchRunState) error
 	return s.checkEach(ctx, state, fresh, false, open...)
 }
 
+func (s *Service) rejoinAnswered(ctx context.Context, state *searchRunState) {
+	state.clients.takeAnswers()
+	for _, source := range state.sources {
+		if !source.loaded || !state.clients.recovered(source.blockedOn) {
+			continue
+		}
+		needs, err := s.placement.needsOf(ctx, source.instanceID)
+		if ctx.Err() != nil {
+			return
+		}
+		needs.err = err
+		if needs.route != nil {
+			needs.clients = append(needs.clients, needs.routeRules())
+		}
+		s.noteBlocker(source, s.blockerOf(state.clients, source, &needs))
+	}
+}
+
 func (state *searchRunState) canRejoin() bool {
 	return slices.ContainsFunc(state.sources, func(source *searchSource) bool { return state.clients.recovered(source.blockedOn) })
 }

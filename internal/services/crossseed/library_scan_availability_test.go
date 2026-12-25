@@ -16,6 +16,7 @@ import (
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/fsops"
@@ -384,6 +385,85 @@ func TestLibraryScanAvailability_ALateAnswerAfterTheLastAddWasLost(t *testing.T)
 			require.Equal(t, []string{"Movie1"}, r.crossSeeds("Seeds"))
 			require.Equal(t, 1, r.clients["Seeds"].Writes("torrents/add"), "qui does not send the lost add again")
 			require.Equal(t, [2]int{1, 1}, [2]int{run.CrossSeedsAdded, run.TorrentsFailed})
+		})
+	}
+}
+
+func TestLibraryScanAvailability_AnAnswerDuringTheLastCheckCounts(t *testing.T) {
+	for _, tt := range []struct {
+		name          string
+		movies        []string
+		answer, extra error
+		cancel        bool
+		state         SearchSourceState
+		blockedBy     string
+		next          []string
+	}{
+		{name: "nothing is left to search", movies: []string{"Movie1", "Movie2"}, state: SearchSourceCompleted, blockedBy: "Seeds", next: []string{"Song2", "Tv3"}},
+		{name: "a torrent still waits", movies: []string{"Movie1", "Movie2", "Movie3"}, state: SearchSourceCompleted, blockedBy: "Seeds", next: []string{"Song2", "Movie3", "Tv3"}},
+		{name: "the client is still down", movies: []string{"Movie1", "Movie2", "Movie3"}, answer: io.ErrUnexpectedEOF, state: SearchSourceInterrupted, blockedBy: "Seeds"},
+		{name: "a linked source is down now", movies: []string{"Movie1", "Movie2", "Movie3"}, extra: io.ErrUnexpectedEOF, state: SearchSourceInterrupted, blockedBy: "Extra"},
+		{name: "a cancel comes first", movies: []string{"Movie1", "Movie2", "Movie3"}, cancel: true, state: SearchSourceInterrupted, blockedBy: "Seeds"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newClientsRig(t, "Movies", "Other", "Third", "Seeds", "Extra")
+			r.route("Movies", "Seeds")
+			r.route("Extra", "Seeds")
+			r.hold("Movies", tt.movies...)
+			r.hold("Other", "Tv1", "Tv2", "Tv3")
+			r.hold("Third", "Song1", "Song2")
+			r.settings.ScheduleMaxSearches = 5
+			late, lastCheck := make(chan struct{}), atomic.Bool{}
+			answers := sync.OnceFunc(func() { close(late) })
+			t.Cleanup(answers)
+			var probe chan clientAnswer
+			seeds := neededClient{instance: &models.Instance{ID: r.clients["Seeds"].id}, lists: true}
+			r.site.during("Movie2", func() {
+				checks := r.svc.searchState.clients
+				check := checks.check
+				checks.check = func(ctx context.Context, client neededClient, freshness qbittorrent.TorrentFreshness) error {
+					switch {
+					case client.key() == seeds.key():
+						<-late
+						return tt.answer
+					case client.instance.Name == "Extra" && lastCheck.Load():
+						return tt.extra
+					case client.instance.Name == "Third" && lastCheck.Load():
+						answers()
+						assert.Eventually(t, func() bool { return len(probe) == 1 }, clientCheckWait, time.Millisecond)
+						if tt.cancel {
+							r.svc.CancelSearchRun()
+						}
+					}
+					return check(ctx, client, freshness)
+				}
+				noWait, cancel := context.WithCancel(t.Context())
+				cancel()
+				checks.ask(t.Context(), noWait, []sourceNeeds{{clients: []neededClient{seeds}}}, true, true)
+				r.clients["Seeds"].loseAdd.Store(true)
+			})
+			r.site.during("Tv2", func() {
+				probe = r.svc.searchState.clients.down[seeds.key()].probe
+				lastCheck.Store(true)
+			})
+
+			end := r.scan("Movies", "Other", "Third")
+
+			movies := end.sources["Movies"]
+			require.Equal(t, []string{"Movie1", "Tv1", "Song1", "Movie2", "Tv2"}, end.searched, "no search passes the limit")
+			require.Equal(t, tt.state, movies.State)
+			require.Equal(t, tt.blockedBy, movies.UnavailableInstanceName)
+			if tt.extra == nil {
+				require.Contains(t, movies.UnavailableCause, "could not add torrent: ", "a recovery keeps the cause of the lost add")
+			}
+			require.Equal(t, 1, r.clients["Seeds"].Writes("torrents/add"), "qui does not send the lost add again")
+			if tt.next == nil {
+				require.Zero(t, movies.WaitingTorrents)
+				return
+			}
+			require.Equal(t, len(tt.movies)-2, movies.WaitingTorrents)
+			require.Equal(t, tt.next, r.scan("Movies", "Other", "Third").searched)
+			require.Equal(t, len(tt.next), end.run.WaitingTorrents, "the run counts what the next one searches")
 		})
 	}
 }
