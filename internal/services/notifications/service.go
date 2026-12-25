@@ -4,6 +4,7 @@
 package notifications
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -75,6 +76,7 @@ type Event struct {
 	ErrorMessage             string
 	ErrorMessages            []string
 	LibraryScanWarnings      bool
+	ShownAs                  EventType
 	Otherwise                *Event
 }
 
@@ -337,7 +339,7 @@ func (s *Service) formatEvent(ctx context.Context, event Event, humanReadableMet
 	instanceLabel := s.resolveInstanceLabel(ctx, event)
 	customMessage := strings.TrimSpace(event.Message)
 
-	switch event.Type {
+	switch cmp.Or(event.ShownAs, event.Type) {
 	case EventTorrentAdded:
 		title := "Torrent added"
 		lines := []string{
@@ -908,7 +910,7 @@ func buildDiscordPayload(config *shoutrrrdiscord.Config, event Event, title, mes
 	embed := discordEmbed{
 		Title:       title,
 		Description: description,
-		Color:       discordEventColor(event.Type),
+		Color:       discordEventColor(cmp.Or(event.ShownAs, event.Type)),
 		Fields:      embedFields,
 		Timestamp:   time.Now().UTC().Format(time.RFC3339),
 	}

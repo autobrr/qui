@@ -105,7 +105,7 @@ func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, ca
 
 	eventType := notifications.EventCrossSeedSearchSucceeded
 	completedWithWarnings := state.run.Status == models.CrossSeedSearchRunStatusPartial && state.lastError == nil && !state.allCandidatesFailed()
-	alerts := completedWithWarnings && len(state.newOutages) > 0
+	alerts := len(state.newOutages) > 0
 	if alerts || state.run.Status != models.CrossSeedSearchRunStatusSuccess && !completedWithWarnings {
 		eventType = notifications.EventCrossSeedSearchFailed
 	}
@@ -187,7 +187,7 @@ func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, ca
 	}
 	if alerts {
 		summary := event
-		summary.Type = notifications.EventCrossSeedSearchSucceeded
+		summary.Type, summary.ShownAs = notifications.EventCrossSeedSearchSucceeded, event.Type
 		event.Otherwise = &summary
 	}
 	s.notifier.Notify(ctx, event)

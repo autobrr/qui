@@ -300,6 +300,34 @@ func TestLibraryScanAlerts_ADropAfterARecoveryIsNew(t *testing.T) {
 	r.requireDelivered(aNewOutage, "Movies was interrupted: ", "2 of its 3 torrents wait for the next run", "Movies: interrupted, 1 of 3 processed, 1 added")
 }
 
+func TestLibraryScanAlerts_ARunThatEndsBadlyTellsEachTargetOfItsOutage(t *testing.T) {
+	r := newAlertRig(t, "Movies", "TV")
+	r.svc.clientCheckGap = 1
+	r.hold("Movies", "Movie1", "Movie2")
+	r.hold("TV", "Show1", "Show2", "Show3")
+	r.schedule("Movies", "TV")
+	requireBadEnd := func(status models.CrossSeedSearchRunStatus) {
+		t.Helper()
+		r.tick(status)
+		for target, got := range r.requireDelivered(aNewOutage, "Status: "+string(status), "New outage: Movies") {
+			require.Equal(t, "Cross-seed seeded search failed", got[0].Data.Subject, target)
+		}
+	}
+
+	r.site.during("Show1", func() { r.down("Movies"); r.down("TV") })
+	requireBadEnd(models.CrossSeedSearchRunStatusFailed)
+
+	r.up("TV")
+	r.schedule("TV")
+	r.schedule("Movies", "TV")
+	r.site.during("Show2", r.svc.CancelSearchRun)
+	requireBadEnd(models.CrossSeedSearchRunStatusCanceled)
+
+	clear(r.site.offers)
+	r.tick(endedPartial)
+	r.requireDelivered(noMessages)
+}
+
 func TestLibraryScanAlerts_ADeselectionEndsTheOutage(t *testing.T) {
 	r := newAlertRig(t, "Movies", "TV")
 	r.hold("TV", "Show1")
