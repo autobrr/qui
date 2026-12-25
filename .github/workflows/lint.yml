@@ -274,6 +274,8 @@ jobs:
           # repo rather than only changed lines. That is what stops drift
           # accumulating unnoticed again — see #2380.
           only-new-issues: false
+          # The same key as in lint-cache.yml, which saves a new cache each day.
+          cache-invalidation-interval: 1
 
       # The lint action put golangci-lint on PATH. The ratchet holds the
       # linters that existing code does not pass yet to a shrink-only

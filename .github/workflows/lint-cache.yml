@@ -1,0 +1,45 @@
+name: Lint cache
+
+# A pull request can read the caches of its own branch and of develop only, and
+# lint.yml runs only on pull requests. This run on develop saves the
+# golangci-lint cache that the first lint of each pull request then reads.
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - "**.go"
+      - go.mod
+      - go.sum
+      - .golangci.yml
+      - .github/workflows/lint-cache.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  warm:
+    name: Save the golangci-lint cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Lint backend
+        uses: golangci/golangci-lint-action@v9.3.0
+        with:
+          version: v2.15.0
+          cache-invalidation-interval: 1
