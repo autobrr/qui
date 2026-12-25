@@ -24,12 +24,18 @@ type options struct {
 	cache     string
 	rounds    int
 	runs      map[bench]int
+	only      []bench
+	skip      []bench
 	benchtime time.Duration
 	limit     time.Duration
 	progress  io.Writer
 }
 
 func (o options) roundsOf(one bench) int { return max(o.rounds, o.runs[one]) }
+
+func (o options) measures(one bench) bool {
+	return (len(o.only) == 0 || slices.Contains(o.only, one)) && !slices.Contains(o.skip, one)
+}
 
 func (o options) runLimit(one bench) time.Duration {
 	return o.limit / time.Duration(2*o.roundsOf(one))

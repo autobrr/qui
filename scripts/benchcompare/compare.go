@@ -45,6 +45,12 @@ func compare(ctx context.Context, b *builder, baseRef string) (comparison, error
 			return comparison{}, fmt.Errorf("-runs: %s is not a benchmark", one)
 		}
 	}
+	for _, one := range slices.Concat(b.only, b.skip) {
+		if !slices.Contains(picked.now.benches, one) {
+			return comparison{}, fmt.Errorf("-only or -skip: %s is not a benchmark", one)
+		}
+	}
+	picked.touched = slices.DeleteFunc(picked.touched, func(one bench) bool { return !b.measures(one) })
 	if picked.noCode {
 		return comparison{report: fmt.Sprintf("No Go code changed since %s, so there is nothing to compare.\n", short(baseCommit))}, nil
 	}
@@ -57,7 +63,7 @@ func compare(ctx context.Context, b *builder, baseRef string) (comparison, error
 	}}
 	results := m.measure(ctx, picked.touched)
 	for _, one := range picked.now.benches {
-		if why := picked.changed[one]; why != "" {
+		if why := picked.changed[one]; why != "" && b.measures(one) {
 			results = append(results, &result{bench: one, problem: why})
 		}
 	}
@@ -80,6 +86,12 @@ func (s selection) report(branch, start string, results []*result, o options) co
 	} else {
 		fmt.Fprintf(&b, "%s. The branch at %s against its merge base %s, at least %d runs of %s on each side%s, in turns on one machine (%s).\n\n", tally(rows), branch, start, o.rounds, o.benchtime, moreRuns(results, o), machine(results))
 		b.WriteString(table(rows))
+	}
+	if len(o.only) > 0 {
+		b.WriteString("\nThis part measures only these benchmarks:\n\n" + bullets(names(o.only)))
+	}
+	if len(o.skip) > 0 {
+		b.WriteString("\nThis part leaves out these benchmarks:\n\n" + bullets(names(o.skip)))
 	}
 	if s.otherGo {
 		b.WriteString("\nThe version of Go changed, so every benchmark counts as touched.\n")
@@ -111,6 +123,14 @@ func (c config) failures(rows []row, results []*result) []string {
 		}
 	}
 	return found
+}
+
+func names(benches []bench) []string {
+	out := make([]string, 0, len(benches))
+	for _, one := range benches {
+		out = append(out, one.String())
+	}
+	return out
 }
 
 func moreRuns(results []*result, o options) string {

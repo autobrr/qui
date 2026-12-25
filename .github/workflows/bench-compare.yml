@@ -16,8 +16,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  compare:
-    name: Benchmarks against the merge base
+  # Each benchmark runs on one runner, both sides in turns. The parts "webhook"
+  # and "crossseed" measure the benchmarks that they name, and "rest" leaves
+  # the same names out, so each benchmark runs in exactly one part.
+  measure:
+    name: Benchmarks (${{ matrix.part }})
     if: >-
       !github.event.pull_request.draft &&
       (github.event.pull_request.base.ref == 'develop' || github.event.pull_request.base.ref == 'main')
@@ -25,6 +28,10 @@ jobs:
     timeout-minutes: 55
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [webhook, crossseed, rest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,21 +44,61 @@ jobs:
       - name: Compare the benchmarks that the pull request touches
         env:
           BASE_REF: ${{ github.base_ref }}
+          PART: ${{ matrix.part }}
         run: |
           echo "::remove-matcher owner=go::"
+          webhook=(internal/services/crossseed.BenchmarkWebhookCheck)
+          crossseed=(
+            internal/services/crossseed.BenchmarkSeasonPackCheck
+            internal/services/crossseed.BenchmarkAutobrrApplyAnnouncement50k
+            internal/services/crossseed.BenchmarkContentPrefilter50k
+            internal/services/crossseed.BenchmarkRSSAutomationSnapshot50k
+          )
+          case "$PART" in
+            webhook) flags=("${webhook[@]/#/-only=}") ;;
+            crossseed) flags=("${crossseed[@]/#/-only=}") ;;
+            rest) flags=("${webhook[@]/#/-skip=}" "${crossseed[@]/#/-skip=}") ;;
+          esac
           status=0
-          go run ./scripts/benchcompare compare -base "origin/$BASE_REF" -timeout 40m -runs internal/qbittorrent.BenchmarkFilteredList=20 > "$RUNNER_TEMP/report.md" || status=$?
-          cat "$RUNNER_TEMP/report.md"
-          {
-            echo "## Benchmarks against the merge base"
-            echo
-            cat "$RUNNER_TEMP/report.md"
-          } >> "$GITHUB_STEP_SUMMARY"
+          go run ./scripts/benchcompare compare -base "origin/$BASE_REF" -timeout 40m -runs internal/qbittorrent.BenchmarkFilteredList=20 "${flags[@]}" > "$RUNNER_TEMP/$PART.md" || status=$?
+          cat "$RUNNER_TEMP/$PART.md"
           exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
+          name: bench-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/${{ matrix.part }}.md
+          if-no-files-found: ignore
+          retention-days: 1
+
+  compare:
+    name: Benchmarks against the merge base
+    needs: measure
+    if: ${{ !cancelled() && needs.measure.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: bench-part-*
+          path: ${{ runner.temp }}/parts
+          merge-multiple: true
+      - name: Join the reports of the parts
+        run: |
+          for part in webhook crossseed rest; do
+            printf '## Benchmarks against the merge base (%s)\n\n' "$part"
+            cat "$RUNNER_TEMP/parts/$part.md" || echo "This part gave no report. Its job log has the reason."
+            echo
+          done > "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
           name: bench-compare
           path: ${{ runner.temp }}/report.md
-          if-no-files-found: ignore
           retention-days: 30
+      - name: Fail when a part failed
+        if: needs.measure.result != 'success'
+        run: |
+          echo "::error::A part of the benchmark comparison ended with: ${{ needs.measure.result }}"
+          exit 1

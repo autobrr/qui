@@ -140,3 +140,29 @@ func TestCompareRefusesMoreRunsForABenchmarkThatIsGone(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "-runs: list.BenchmarkGone is not a benchmark")
 }
+
+func TestPartsOfACompareMeasureEachBenchmarkOnce(t *testing.T) {
+	r := newTestRepo(t)
+	r.write("sum/sum.go", sumCode)
+	header, body, found := strings.Cut(sumTest, "func BenchmarkAdd")
+	require.True(t, found)
+	r.write("sum/sum_test.go", header+"func BenchmarkAdd"+body+"\nfunc BenchmarkMore"+body)
+	r.write(configPath, driftLimits)
+	r.commit("start")
+	r.do("switch", "-q", "-c", "change")
+	r.write("sum/sum.go", strings.Replace(sumCode, "n + Step", "n + Step + 1", 1))
+	r.write("sum/lone.go", "package sum\n\nfunc Lone() int { return 1 }\n")
+
+	more := []bench{{"sum", "BenchmarkMore"}}
+	o := options{cache: t.TempDir(), rounds: 6, benchtime: time.Microsecond, limit: time.Hour, progress: io.Discard}
+	only, rest := o, o
+	only.only, rest.skip = more, more
+	named := compared(t.Context(), t, r, only)
+	others := compared(t.Context(), t, r, rest)
+	assert.Contains(t, named.report, "| sum.BenchmarkMore |")
+	assert.NotContains(t, named.report, "| sum.BenchmarkAdd |")
+	assert.NotContains(t, named.report, "no benchmark covers")
+	assert.Contains(t, others.report, "| sum.BenchmarkAdd |")
+	assert.NotContains(t, others.report, "| sum.BenchmarkMore |")
+	assert.Contains(t, others.report, "Changed code that no benchmark covers:\n\n- sum/lone.go: Lone (3)\n")
+}

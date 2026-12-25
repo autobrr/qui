@@ -78,6 +78,17 @@ func (o *options) addRuns(value string) error {
 	return nil
 }
 
+func addBench(to *[]bench) func(string) error {
+	return func(value string) error {
+		one, ok := parseBench(value)
+		if !ok {
+			return fmt.Errorf("%q is not <package folder>.Benchmark<name>", value)
+		}
+		*to = append(*to, one)
+		return nil
+	}
+}
+
 func (o *options) prepare() error {
 	if o.rounds < 10 {
 		return errors.New("-count must be 10 or more")
@@ -94,6 +105,8 @@ func compareCommand(ctx context.Context, r repo, args []string) error {
 	flags, o := measureFlags("compare", 15*time.Minute)
 	baseRef := flags.String("base", "origin/HEAD", "the branch that the change goes to")
 	flags.Func("runs", "runs of one benchmark on each side, as <package folder>.Benchmark<name>=<count>, for a benchmark that needs more than -count", o.addRuns)
+	flags.Func("only", "measure only this benchmark, as <package folder>.Benchmark<name>, and leave out the changed code that no benchmark covers. Repeat it for more", addBench(&o.only))
+	flags.Func("skip", "leave out this benchmark, as <package folder>.Benchmark<name>. Repeat it for more", addBench(&o.skip))
 	if err := flags.Parse(args); err != nil {
 		return err
 	}

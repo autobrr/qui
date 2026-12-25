@@ -113,7 +113,7 @@ func (s *selection) probeAll(ctx context.Context, b *builder, commit string, cod
 	}
 	var candidates []bench
 	for _, one := range s.now.benches {
-		if len(code.funcDeps(one.dir)) > 0 {
+		if len(code.funcDeps(one.dir)) > 0 && (len(b.only) == 0 || b.measures(one)) {
 			candidates = append(candidates, one)
 		}
 	}
@@ -130,7 +130,9 @@ func (s *selection) probeAll(ctx context.Context, b *builder, commit string, cod
 	}
 	slices.SortStableFunc(probes, func(a, b probe) int { return cmp.Compare(a.took, b.took) })
 	s.collectTouched(probes, code)
-	s.uncovered = code.uncovered(probes, s.now.benches)
+	if len(b.only) == 0 {
+		s.uncovered = code.uncovered(probes, s.now.benches)
+	}
 }
 
 func (s *selection) collectTouched(probes []probe, code changes) {
