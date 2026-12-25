@@ -602,7 +602,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [crossseed, api, database, transfer, rest]
+        shard: [crossseed, api, database-even, database-odd, transfer, rest]
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -614,7 +614,17 @@ jobs:
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
+
+      # The cache of setup-go holds no package that is built with -race.
+      - name: Restore the Go race build cache
+        id: race-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
 
       - name: Install dependencies
         run: go mod download
@@ -637,14 +647,14 @@ jobs:
           case "$SHARD" in
             crossseed) parts=("${crossseed[@]}") ;;
             api) parts=("${api[@]}") ;;
-            database) parts=("${database[@]}") ;;
+            database-*) parts=("${database[@]/%//${SHARD#database-}}") ;;
             transfer) parts=("${transfer[@]}") ;;
             rest)
               split=("${crossseed[@]}" "${api[@]}" "${database[@]}" "${transfer[@]}")
               all=$(go list ./...)
               sharded=$(go list "${split[@]%=*}")
               mapfile -t packages < <(grep -vxF "$sharded" <<<"$all")
-              "$RUNNER_TEMP/noegress" go test -v -race -timeout 20m -coverprofile=coverage-rest.out "${packages[@]}"
+              "$RUNNER_TEMP/noegress" go test -count=1 -v -race -timeout 20m -coverprofile=coverage-rest.out "${packages[@]}"
               exit
               ;;
           esac
@@ -656,6 +666,15 @@ jobs:
           name: coverage-shard-${{ matrix.shard }}
           path: coverage-*.out
           if-no-files-found: error
+
+      - name: Save the Go race build cache
+        if: matrix.shard == 'rest' && steps.race-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ steps.race-cache.outputs.cache-primary-key }}
 
   test:
     name: Run tests

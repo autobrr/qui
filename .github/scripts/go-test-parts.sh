@@ -2,7 +2,9 @@
 # Tests Go packages whose tests run one after another. It splits the tests of
 # each package into parts and runs as many parts at once as there are cores.
 #
-# usage: go-test-parts.sh <coverage folder> <package folder>=<parts>...
+# usage: go-test-parts.sh <coverage folder> <package folder>=<parts>[/even|/odd]...
+#
+# /even and /odd run half of the parts, so that two runners share a package.
 #
 # The test binary lists its own tests, and each test goes to exactly one part.
 set -euo pipefail
@@ -18,10 +20,16 @@ go test -c -race -covermode=atomic -o "$work/" "${packages[@]}"
 # package do not all start at once.
 jobs="$work/jobs"
 for entry in "$@"; do
-  package=${entry%=*} parts=${entry##*=} name=$(basename "$package")
+  package=${entry%=*} spec=${entry##*=} name=$(basename "$package")
+  parts=${spec%/*} first=0 step=1
+  case "$spec" in
+    */even) step=2 ;;
+    */odd) first=1 step=2 ;;
+    */*) echo "unknown half: $entry" >&2 && exit 2 ;;
+  esac
   binary="$work/$name.test"
   (cd "$package" && "$binary" -test.list .) | grep -E '^(Test|Fuzz|Example)' >"$work/$name.list"
-  for ((part = 0; part < parts; part++)); do
+  for ((part = first; part < parts; part += step)); do
     awk -v parts="$parts" -v part="$part" 'NR % parts == part' "$work/$name.list" |
       paste -sd'|' | sed 's/.*/^(&)$/' >"$work/$name.$part.run"
     printf '%d %s %s\n' "$part" "$package" "$name" >>"$jobs"
