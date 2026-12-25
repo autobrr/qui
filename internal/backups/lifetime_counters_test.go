@@ -28,6 +28,8 @@ var (
 	crossSeedHash = strings.Repeat("b", 40)
 	idleHash      = strings.Repeat("c", 40)
 	skippedHash   = strings.Repeat("d", 40)
+
+	seededRecord = `{"hash":"` + seededHash + `","uploadedBytes":5,"downloadedBytes":0,"activeSeconds":0,"seedingSeconds":0,"addedAt":1700000000,"completedAt":null,"lastSeenCompleteAt":null,"lastActivityAt":0}`
 )
 
 type countersReader struct {
@@ -221,11 +223,23 @@ func TestDamagedLifetimeCountersAreUnavailable(t *testing.T) {
 		{"missing", func(t *testing.T, file string) { require.NoError(t, os.Remove(file)) }, models.LifetimeCountersUnavailable},
 		{"truncated", func(t *testing.T, file string) { require.NoError(t, os.Truncate(file, 20)) }, models.LifetimeCountersUnavailable},
 		{"unknown version", func(t *testing.T, file string) {
-			require.NoError(t, os.WriteFile(file, compress(t, `{"version":2,"torrents":[{"hash":"`+seededHash+`"}]}`), 0o600))
+			require.NoError(t, os.WriteFile(file, compress(t, `{"version":2,"torrents":[`+seededRecord+`]}`), 0o600))
 		}, models.LifetimeCountersUnavailable},
 		{"another torrent", func(t *testing.T, file string) {
-			require.NoError(t, os.WriteFile(file, compress(t, `{"version":1,"torrents":[{"hash":"`+crossSeedHash+`"}]}`), 0o600))
+			require.NoError(t, os.WriteFile(file, compress(t, `{"version":1,"torrents":[`+strings.Replace(seededRecord, seededHash, crossSeedHash, 1)+`]}`), 0o600))
 		}, models.LifetimeCountersUnavailable},
+		{"record without a counter", func(t *testing.T, file string) {
+			require.NoError(t, os.WriteFile(file, compress(t, `{"version":1,"torrents":[`+strings.Replace(seededRecord, `"uploadedBytes":5,`, "", 1)+`]}`), 0o600))
+		}, models.LifetimeCountersUnavailable},
+		{"record with a null counter", func(t *testing.T, file string) {
+			require.NoError(t, os.WriteFile(file, compress(t, `{"version":1,"torrents":[`+strings.Replace(seededRecord, `"uploadedBytes":5`, `"uploadedBytes":null`, 1)+`]}`), 0o600))
+		}, models.LifetimeCountersUnavailable},
+		{"record without a timestamp", func(t *testing.T, file string) {
+			require.NoError(t, os.WriteFile(file, compress(t, `{"version":1,"torrents":[`+strings.Replace(seededRecord, `"completedAt":null,`, "", 1)+`]}`), 0o600))
+		}, models.LifetimeCountersUnavailable},
+		{"complete record", func(t *testing.T, file string) {
+			require.NoError(t, os.WriteFile(file, compress(t, `{"version":1,"torrents":[`+seededRecord+`]}`), 0o600))
+		}, models.LifetimeCountersAvailable},
 		{"no torrents", func(t *testing.T, file string) {
 			require.NoError(t, os.WriteFile(file, compress(t, `{"version":1,"torrents":[]}`), 0o600))
 		}, models.LifetimeCountersUnavailable},
@@ -270,19 +284,34 @@ func TestCleanupOrphanedLifetimeCounters(t *testing.T) {
 	partial := orphan + ".tmp-1"
 	fresh := filepath.Join(dir, "run-901_20260101T000000Z_"+LifetimeCountersFileName)
 	foreign := filepath.Join(dir, "qui-backup_manifest.json")
-	for _, file := range []string{orphan, partial, fresh, foreign} {
+	recoveryCopy := orphan + ".bak"
+	for _, file := range []string{orphan, partial, fresh, foreign, recoveryCopy} {
 		require.NoError(t, os.WriteFile(file, nil, 0o600))
 	}
-	for _, file := range []string{referenced, orphan, partial, foreign} {
+	for _, file := range []string{referenced, orphan, partial, foreign, recoveryCopy} {
 		require.NoError(t, os.Chtimes(file, old, old))
 	}
 
 	rig.service.cleanupOrphanedLifetimeCounters(t.Context())
 
-	for _, file := range []string{referenced, fresh, foreign} {
+	for _, file := range []string{referenced, fresh, foreign, recoveryCopy} {
 		require.FileExists(t, file)
 	}
 	for _, file := range []string{orphan, partial} {
 		require.NoFileExists(t, file)
 	}
+}
+
+func TestFailedDeleteKeepsLifetimeCounters(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	rig := newCountersRig(t, setupTestBackupDB(t))
+	run := rig.backup(t, models.BackupRunKindDaily, countedTorrent(seededHash, 1, 1))
+	_, err := rig.db.ExecContext(ctx, `CREATE TRIGGER keep_runs BEFORE DELETE ON instance_backup_runs BEGIN SELECT RAISE(ABORT, 'kept'); END`)
+	require.NoError(t, err)
+
+	require.Error(t, rig.service.DeleteRun(ctx, run.ID))
+	require.NoError(t, rig.service.cleanupRunFiles(ctx, []int64{run.ID}))
+
+	require.Len(t, rig.counters(t, run), 1)
 }

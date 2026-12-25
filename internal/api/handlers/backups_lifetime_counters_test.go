@@ -4,13 +4,16 @@
 package handlers
 
 import (
+	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -20,11 +23,14 @@ import (
 
 	"github.com/autobrr/qui/internal/backups"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/activity"
 )
 
 const countersBody = `{"version":1,"torrents":[` +
 	`{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","uploadedBytes":2199023255552,"downloadedBytes":100,"activeSeconds":34560050,"seedingSeconds":34560000,"addedAt":1700000000,"completedAt":1700000100,"lastSeenCompleteAt":1700000200,"lastActivityAt":1700000300},` +
 	`{"hash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","uploadedBytes":0,"downloadedBytes":0,"activeSeconds":0,"seedingSeconds":0,"addedAt":1700000000,"completedAt":null,"lastSeenCompleteAt":null,"lastActivityAt":0}]}`
+
+var testTorrent = []byte("d4:infod4:name" + strings.Repeat("x", 60) + "ee")
 
 func compressCounters(t *testing.T, body string) []byte {
 	t.Helper()
@@ -33,16 +39,29 @@ func compressCounters(t *testing.T, body string) []byte {
 	return zw.EncodeAll([]byte(body), nil)
 }
 
-func readCounters(t *testing.T, path string) string {
+func decompressCounters(t *testing.T, data []byte) string {
 	t.Helper()
-	data, err := os.ReadFile(path)
-	require.NoError(t, err)
 	zr, err := zstd.NewReader(bytes.NewReader(data))
 	require.NoError(t, err)
 	defer zr.Close()
 	body, err := io.ReadAll(zr)
 	require.NoError(t, err)
 	return string(body)
+}
+
+func zipEntries(t *testing.T, data []byte) map[string][]byte {
+	t.Helper()
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	require.NoError(t, err)
+	entries := make(map[string][]byte, len(zr.File))
+	for _, file := range zr.File {
+		rc, err := file.Open()
+		require.NoError(t, err)
+		entries[file.Name], err = io.ReadAll(rc)
+		require.NoError(t, err)
+		require.NoError(t, rc.Close())
+	}
+	return entries
 }
 
 func countersManifest(state string) []byte {
@@ -57,14 +76,39 @@ func countersManifest(state string) []byte {
 
 func countersArchive(t *testing.T, state string, counters ...[]byte) []byte {
 	t.Helper()
-	torrent := []byte("d4:infod4:name" + strings.Repeat("x", 60) + "ee")
-	entries := []archiveEntry{{"manifest.json", countersManifest(state)}, {"a.torrent", torrent}, {"b.torrent", torrent}}
+	entries := []archiveEntry{{"manifest.json", countersManifest(state)}, {"a.torrent", testTorrent}, {"b.torrent", testTorrent}}
 	for _, body := range counters {
 		entries = append(entries, archiveEntry{backups.LifetimeCountersFileName, body})
 	}
 	data, err := os.ReadFile(buildTestZip(t, entries))
 	require.NoError(t, err)
 	return data
+}
+
+type finishedRuns struct {
+	service *backups.Service
+	seen    []*models.LifetimeCounters
+}
+
+func (f *finishedRuns) Publish(event activity.Event) {
+	runID, err := strconv.ParseInt(event.ResourceID, 10, 64)
+	if err != nil {
+		return
+	}
+	if run, err := f.service.GetRun(context.Background(), runID); err == nil && run.Status == models.BackupRunStatusSuccess {
+		f.seen = append(f.seen, run.LifetimeCounters)
+	}
+}
+
+func TestImportedRunHasItsLifetimeCountersWhenItSucceeds(t *testing.T) {
+	rig := newImportRig(t)
+	finished := &finishedRuns{service: rig.handler.service}
+	rig.handler.service.SetActivityPublisher(finished)
+
+	run := rig.importFile(t, "backup.zip", countersArchive(t, "available", compressCounters(t, countersBody)))
+
+	require.Equal(t, []*models.LifetimeCounters{run.LifetimeCounters}, finished.seen)
+	require.Equal(t, models.LifetimeCountersAvailable, run.LifetimeCounters.State)
 }
 
 type importRig struct {
@@ -124,12 +168,15 @@ func TestLifetimeCountersSurviveImportAndExportInEachFormat(t *testing.T) {
 	for _, format := range []string{"zip", "tar", "tar.gz", "tar.zst", "tar.br", "tar.xz"} {
 		t.Run(format, func(t *testing.T) {
 			target := newImportRig(t)
-			target.importFile(t, "legacy.zip", countersArchive(t, ""))
+			target.importFile(t, "manifest.json", countersManifest(""))
 			imported := target.importFile(t, "backup."+format, source.download(t, run, format))
 
 			require.NotEqual(t, run.ID, imported.ID)
 			require.Equal(t, models.LifetimeCountersAvailable, imported.LifetimeCounters.State)
-			require.JSONEq(t, countersBody, readCounters(t, target.handler.service.ResolveBackupPath(imported.LifetimeCountersPath)))
+			reexported := zipEntries(t, target.download(t, imported, "zip"))
+			require.JSONEq(t, countersBody, decompressCounters(t, reexported[backups.LifetimeCountersFileName]))
+			require.Equal(t, testTorrent, reexported["a.torrent"])
+			require.Equal(t, testTorrent, reexported["b.torrent"])
 		})
 	}
 }
@@ -158,6 +205,12 @@ func TestImportWithoutUsableLifetimeCountersKeepsTheTorrents(t *testing.T) {
 			run := rig.importFile(t, tc.filename, tc.data)
 			require.Equal(t, tc.want, run.LifetimeCounters)
 			require.Empty(t, run.LifetimeCountersPath)
+			if filepath.Ext(tc.filename) == ".zip" {
+				entries := zipEntries(t, rig.download(t, run, "zip"))
+				require.Equal(t, testTorrent, entries["a.torrent"])
+				require.Equal(t, testTorrent, entries["b.torrent"])
+				require.NotContains(t, entries, backups.LifetimeCountersFileName)
+			}
 		})
 	}
 }

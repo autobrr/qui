@@ -6,6 +6,7 @@ package backups
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -32,9 +34,45 @@ const (
 	maxDecodedLifetimeCountersBytes = 512 << 20
 )
 
-type lifetimeCountersFile struct {
-	Version  int               `json:"version"`
-	Torrents []torrentCounters `json:"torrents"`
+var lifetimeCountersFilePattern = regexp.MustCompile(`^run-\d+_\d{8}T\d{6}Z_` + regexp.QuoteMeta(LifetimeCountersFileName) + `(\.tmp-\d+)?$`)
+
+type lifetimeCountersFile[T any] struct {
+	Version  int `json:"version"`
+	Torrents []T `json:"torrents"`
+}
+
+type savedCounters struct {
+	Hash               string         `json:"hash"`
+	UploadedBytes      *int64         `json:"uploadedBytes"`
+	DownloadedBytes    *int64         `json:"downloadedBytes"`
+	ActiveSeconds      *int64         `json:"activeSeconds"`
+	SeedingSeconds     *int64         `json:"seedingSeconds"`
+	AddedAt            jsontext.Value `json:"addedAt"`
+	CompletedAt        jsontext.Value `json:"completedAt"`
+	LastSeenCompleteAt jsontext.Value `json:"lastSeenCompleteAt"`
+	LastActivityAt     *int64         `json:"lastActivityAt"`
+}
+
+func (c *savedCounters) complete() (torrentCounters, error) {
+	if slices.Contains([]*int64{c.UploadedBytes, c.DownloadedBytes, c.ActiveSeconds, c.SeedingSeconds, c.LastActivityAt}, nil) {
+		return torrentCounters{}, errors.New("a lifetime counters record is incomplete")
+	}
+	counters := torrentCounters{
+		Hash:            c.Hash,
+		UploadedBytes:   *c.UploadedBytes,
+		DownloadedBytes: *c.DownloadedBytes,
+		ActiveSeconds:   *c.ActiveSeconds,
+		SeedingSeconds:  *c.SeedingSeconds,
+		LastActivityAt:  *c.LastActivityAt,
+	}
+	if err := errors.Join(
+		json.Unmarshal(c.AddedAt, &counters.AddedAt),
+		json.Unmarshal(c.CompletedAt, &counters.CompletedAt),
+		json.Unmarshal(c.LastSeenCompleteAt, &counters.LastSeenCompleteAt),
+	); err != nil {
+		return torrentCounters{}, fmt.Errorf("decode lifetime counters timestamp: %w", err)
+	}
+	return counters, nil
 }
 
 type torrentCounters struct {
@@ -80,7 +118,7 @@ func encodeLifetimeCounters(torrents []torrentCounters) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create compressor: %w", err)
 	}
-	if err := errors.Join(json.MarshalWrite(zw, lifetimeCountersFile{Version: lifetimeCountersVersion, Torrents: torrents}), zw.Close()); err != nil {
+	if err := errors.Join(json.MarshalWrite(zw, lifetimeCountersFile[torrentCounters]{Version: lifetimeCountersVersion, Torrents: torrents}), zw.Close()); err != nil {
 		return nil, fmt.Errorf("encode lifetime counters: %w", err)
 	}
 	return buf.Bytes(), nil
@@ -93,7 +131,7 @@ func decodeLifetimeCounters(data []byte, hashes map[string]struct{}) ([]torrentC
 	}
 	defer zr.Close()
 
-	var file lifetimeCountersFile
+	var file lifetimeCountersFile[savedCounters]
 	if err := json.UnmarshalRead(io.LimitReader(zr, maxDecodedLifetimeCountersBytes), &file); err != nil {
 		return nil, fmt.Errorf("decode lifetime counters: %w", err)
 	}
@@ -102,7 +140,12 @@ func decodeLifetimeCounters(data []byte, hashes map[string]struct{}) ([]torrentC
 	}
 
 	seen := make(map[string]struct{}, len(file.Torrents))
-	for _, torrent := range file.Torrents {
+	torrents := make([]torrentCounters, 0, len(file.Torrents))
+	for i := range file.Torrents {
+		torrent, err := file.Torrents[i].complete()
+		if err != nil {
+			return nil, err
+		}
 		if _, ok := hashes[torrent.Hash]; !ok {
 			return nil, errors.New("lifetime counters name a torrent that is not in the backup")
 		}
@@ -110,11 +153,12 @@ func decodeLifetimeCounters(data []byte, hashes map[string]struct{}) ([]torrentC
 			return nil, errors.New("lifetime counters name a torrent twice")
 		}
 		seen[torrent.Hash] = struct{}{}
+		torrents = append(torrents, torrent)
 	}
 	if len(seen) != len(hashes) {
 		return nil, fmt.Errorf("lifetime counters cover %d of %d torrents", len(seen), len(hashes))
 	}
-	return file.Torrents, nil
+	return torrents, nil
 }
 
 func manifestHashes(items []ManifestItem) map[string]struct{} {
@@ -244,7 +288,7 @@ func (s *Service) cleanupOrphanedLifetimeCounters(ctx context.Context) {
 	cutoff := s.now().Add(-orphanBlobMinAge)
 	var orphans []string
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.Contains(entry.Name(), "_"+LifetimeCountersFileName) {
+		if entry.IsDir() || !lifetimeCountersFilePattern.MatchString(entry.Name()) {
 			continue
 		}
 		if _, ok := referenced[entry.Name()]; ok {
