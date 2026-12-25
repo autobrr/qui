@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -82,7 +83,7 @@ func run(ctx context.Context, args []string) (runErr error) {
 	}
 
 	if len(args) == 0 {
-		packages, err := postgresPackages(".")
+		packages, err := postgresPackages(os.DirFS("."))
 		if err != nil {
 			return err
 		}
@@ -96,14 +97,14 @@ func run(ctx context.Context, args []string) (runErr error) {
 	return cmd.Run()
 }
 
-func postgresPackages(root string) ([]string, error) {
+func postgresPackages(root fs.FS) ([]string, error) {
 	var packages []string
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+	err := fs.WalkDir(root, ".", func(file string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if entry.IsDir() {
-			if path != root && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "node_modules") {
+			if file != "." && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "node_modules") {
 				return filepath.SkipDir
 			}
 			return nil
@@ -111,11 +112,11 @@ func postgresPackages(root string) ([]string, error) {
 		if !strings.HasSuffix(entry.Name(), "_test.go") {
 			return nil
 		}
-		source, err := os.ReadFile(path) //nolint:gosec // The walk gives only files of this checkout.
+		source, err := fs.ReadFile(root, file)
 		if err != nil {
 			return err
 		}
-		dir := "./" + filepath.ToSlash(filepath.Dir(path))
+		dir := "./" + path.Dir(file)
 		if postgresTest.Match(source) && !slices.Contains(packages, dir) {
 			packages = append(packages, dir)
 		}
