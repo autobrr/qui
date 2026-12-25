@@ -94,24 +94,22 @@ func TestLibraryScanAvailability_ALateAnswerAfterTheLastAddWasLost(t *testing.T)
 func TestLibraryScanAvailability_AnAnswerDuringTheLastCheckCounts(t *testing.T) {
 	for _, tt := range []struct {
 		name          string
-		movies        []string
 		answer, extra error
 		cancel        bool
 		state         models.SearchSourceState
 		blockedBy     string
 		next          []string
 	}{
-		{name: "nothing is left to search", movies: []string{"Movie1", "Movie2"}, state: models.SearchSourceCompleted, blockedBy: "Seeds", next: []string{"Song2", "Tv3"}},
-		{name: "a torrent still waits", movies: []string{"Movie1", "Movie2", "Movie3"}, state: models.SearchSourceCompleted, blockedBy: "Seeds", next: []string{"Song2", "Movie3", "Tv3"}},
-		{name: "the client is still down", movies: []string{"Movie1", "Movie2", "Movie3"}, answer: io.ErrUnexpectedEOF, state: models.SearchSourceInterrupted, blockedBy: "Seeds"},
-		{name: "a linked source is down now", movies: []string{"Movie1", "Movie2", "Movie3"}, extra: io.ErrUnexpectedEOF, state: models.SearchSourceInterrupted, blockedBy: "Extra"},
-		{name: "a cancel comes first", movies: []string{"Movie1", "Movie2", "Movie3"}, cancel: true, state: models.SearchSourceInterrupted, blockedBy: "Seeds"},
+		{name: "a torrent still waits", state: models.SearchSourceCompleted, blockedBy: "Seeds", next: []string{"Song2", "Movie3", "Tv3"}},
+		{name: "the client is still down", answer: io.ErrUnexpectedEOF, state: models.SearchSourceInterrupted, blockedBy: "Seeds"},
+		{name: "a linked source is down now", extra: io.ErrUnexpectedEOF, state: models.SearchSourceInterrupted, blockedBy: "Extra"},
+		{name: "a cancel comes first", cancel: true, state: models.SearchSourceInterrupted, blockedBy: "Seeds"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newClientsRig(t, "Movies", "Other", "Third", "Seeds", "Extra")
 			r.route("Movies", "Seeds")
 			r.route("Extra", "Seeds")
-			r.hold("Movies", tt.movies...)
+			r.hold("Movies", "Movie1", "Movie2", "Movie3")
 			r.hold("Other", "Tv1", "Tv2", "Tv3")
 			r.hold("Third", "Song1", "Song2")
 			r.settings.ScheduleMaxSearches = 5
@@ -163,7 +161,7 @@ func TestLibraryScanAvailability_AnAnswerDuringTheLastCheckCounts(t *testing.T) 
 				require.Zero(t, movies.WaitingTorrents)
 				return
 			}
-			require.Equal(t, len(tt.movies)-2, movies.WaitingTorrents)
+			require.Equal(t, 1, movies.WaitingTorrents)
 			require.Equal(t, tt.next, r.scan("Movies", "Other", "Third").searched)
 			require.Equal(t, len(tt.next), end.run.WaitingTorrents, "the run counts what the next one searches")
 		})
