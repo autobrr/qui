@@ -7070,19 +7070,26 @@ paths:
       tags:
         - Cross-Seed
       summary: Start a cross-seed search run
-      description: Starts a new cross-seed search automation run for the specified instance
+      description: Starts a new cross-seed search automation run for the specified instances, with the values of this request. The saved Library settings and the schedule do not change. The run has no search limit.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-                - instanceId
+              description: Needs instanceId or instanceIds. Both together must select the same instance.
               properties:
                 instanceId:
                   type: integer
-                  description: qBittorrent instance ID
+                  minimum: 1
+                  description: The one qBittorrent instance to search. Required while the experimental feature multiInstanceLibraryScan is off.
+                instanceIds:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: integer
+                    minimum: 1
+                  description: The qBittorrent instances to search in one run. An instance that is turned off in qui is skipped. Ignored while the experimental feature multiInstanceLibraryScan is off.
                 categories:
                   type: array
                   items:
@@ -7126,6 +7133,14 @@ paths:
                   type: integer
                   minimum: 0
                   description: An indexer that already searched a torrent does not search it again after this many days. An indexer that never searched a torrent searches it at any age, if its capabilities match the torrent. 0 disables this rule.
+                seededSearchTags:
+                  type: array
+                  items:
+                    type: string
+                  description: The tags that this run adds to a cross-seed, instead of the saved seededSearchTags. An empty list adds none. Ignored while the experimental feature multiInstanceLibraryScan is off.
+                skipAutoResumeSeededSearch:
+                  type: boolean
+                  description: Whether the cross-seeds of this run stay paused, instead of the saved skipAutoResumeSeededSearch. Ignored while the experimental feature multiInstanceLibraryScan is off.
       responses:
         '202':
           description: Search run started
@@ -7134,7 +7149,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/CrossSeedSearchRun'
         '400':
-          description: Invalid request body
+          description: Invalid request body, no selected instance, an unknown instance, or no selected instance that can be searched
+        '409':
+          description: A Library Scan run is already active
         '500':
           description: Failed to start search run
 
@@ -7143,7 +7160,7 @@ paths:
       tags:
         - Cross-Seed
       summary: Run the Library Scan schedule now
-      description: Starts a scheduled Library Scan run with the saved Library settings. The schedule counts its next run from this start.
+      description: Starts a scheduled Library Scan run with the saved Library settings. The schedule counts its next run from this start. When no selected instance can be searched, no run starts and the schedule keeps its last start.
       responses:
         '202':
           description: Scheduled run started
@@ -15832,6 +15849,13 @@ components:
         instanceId:
           type: integer
           nullable: true
+          description: Selects one instance, or none with null. A value that repeats the saved instanceId changes nothing, so null keeps a saved selection of several instances. Clear that selection with an empty instanceIds.
+        instanceIds:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: Selects the instances that the schedule searches. An empty list selects none. A list that repeats the saved instanceIds changes nothing. When instanceId and instanceIds both change the selection, they must select the same instance. A change of scheduleEnabled to true needs at least one instance. Ignored while the experimental feature multiInstanceLibraryScan is off.
         categories:
           type: array
           items:
@@ -15893,6 +15917,12 @@ components:
         instanceId:
           type: integer
           nullable: true
+          description: The selected instance, or null when none or several are selected.
+        instanceIds:
+          type: array
+          items:
+            type: integer
+          description: The selected instances in ascending order, also those that are turned off in qui. A deleted instance leaves the list, and a new instance is never added. Absent while the experimental feature multiInstanceLibraryScan is off.
         categories:
           type: array
           items:
@@ -16032,6 +16062,11 @@ components:
         instanceId:
           type: integer
           description: The instance of the run. Not set for a run over several instances.
+        instanceIds:
+          type: array
+          items:
+            type: integer
+          description: Every instance of the run. Absent while the experimental feature multiInstanceLibraryScan is off.
         kind:
           type: string
           enum:

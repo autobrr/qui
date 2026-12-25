@@ -58,6 +58,9 @@ type SearchRunOptions struct {
 	ScheduleMaxSearches    int
 	ScheduleMaxAgeDays     int
 
+	SeededSearchTags           *[]string
+	SkipAutoResumeSeededSearch *bool
+
 	instanceNames map[int]string
 }
 
@@ -226,7 +229,8 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 	opts.useSitePick(sites, torznabIDs)
 
 	opts.triggerDefaults = defaultsFor(triggerSeededSearch, settings)
-	opts.addTags = normalizeStringSlice(opts.addTags)
+	opts.addTags = normalizeStringSlice(*cmp.Or(opts.SeededSearchTags, &opts.addTags))
+	opts.skipAutoResume = *cmp.Or(opts.SkipAutoResumeSeededSearch, &opts.skipAutoResume)
 	opts.sourceFilter = sourceFilter{opts.Categories, opts.Tags, opts.ExcludeCategories, opts.ExcludeTags}
 	searchLimit := 0
 	if opts.Kind == models.CrossSeedSearchRunKindScheduled {
@@ -278,6 +282,8 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 		s.searchMu.Unlock()
 		return nil, err
 	}
+
+	s.nameRunInstances(storedRun)
 
 	state := &searchRunState{
 		run:           storedRun,
@@ -448,6 +454,7 @@ func (s *Service) ListSearchRuns(ctx context.Context, instanceID int, filter mod
 	if err := s.countRunSources(ctx, slices.Concat(runs, latest), instanceID, counts); err != nil {
 		return nil, err
 	}
+	s.nameRunInstances(slices.Concat(runs, latest)...)
 	withCounts := func(run *models.CrossSeedSearchRun) LibraryRun {
 		totals := counts[run.ID]
 		if !run.ResultsKept {
@@ -512,13 +519,16 @@ func (s *Service) validateSearchRunOptions(ctx context.Context, opts *SearchRunO
 	opts.instanceNames = make(map[int]string, len(opts.InstanceIDs))
 	for _, instanceID := range opts.InstanceIDs {
 		instance, err := s.instanceStore.Get(ctx, instanceID)
+		if instance == nil && (err == nil || errors.Is(err, models.ErrInstanceNotFound)) {
+			return fmt.Errorf("%w: instance %d not found", ErrInvalidRequest, instanceID)
+		}
 		if err != nil {
 			return fmt.Errorf("load instance: %w", err)
 		}
-		if instance == nil {
-			return fmt.Errorf("%w: instance %d not found", ErrInvalidRequest, instanceID)
-		}
 		if !opts.combined() {
+			if err := s.refuseDisabledSource(instance); err != nil {
+				return err
+			}
 			if err := s.placement.checkScanRoute(ctx, instance.ID); err != nil {
 				return err
 			}

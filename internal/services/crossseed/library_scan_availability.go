@@ -57,6 +57,20 @@ func (e *NoSearchSourceError) Error() string {
 
 func (e *NoSearchSourceError) Unwrap() error { return ErrInvalidRequest }
 
+func (e *NoSearchSourceError) blockedReason() string {
+	if slices.ContainsFunc(e.Sources, func(source models.SearchRunSource) bool { return source.State != models.SearchSourceDisabled }) {
+		return scheduleBlockedInstancesUnavailable
+	}
+	return scheduleBlockedInstancesDisabled
+}
+
+func (s *Service) refuseDisabledSource(instance *models.Instance) error {
+	if instance.IsActive || !s.MultiInstanceLibraryScan() {
+		return nil
+	}
+	return &NoSearchSourceError{Sources: []models.SearchRunSource{{InstanceID: instance.ID, InstanceName: instance.Name, State: models.SearchSourceDisabled}}}
+}
+
 type sourceNeeds struct {
 	source    *models.Instance
 	crossSeed *models.Instance

@@ -201,8 +201,8 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 ## Cross-seed scans
 
 - **Dir Scan**: The cross-seed search that reads content from folders on disk and searches indexers for releases that match it. It needs no torrent in qBittorrent. _Avoid_: Directory scan (outside UI copy), dirscan.
-- **Library Scan**: The cross-seed search that goes through the torrents an instance already seeds and searches indexers for each one. _Avoid_: Seeded search, search run.
-- **Library Scan schedule**: The setting that starts a Library Scan run every few hours with the saved Library settings. It searches only recently added torrents, up to a set number of searches. Torrents that an indexer never searched go first, and each group goes newest first. _Avoid_: auto search, daily search, seeded search.
+- **Library Scan**: Searches indexers for cross-seeds of torrents already seeded on one or more selected qBittorrent instances. _Avoid_: Seeded search, search run.
+- **Library Scan schedule**: Starts Library Scan runs at a shared interval using the saved Library settings. It limits the age of eligible torrents and shares one search budget across the selected instances. Torrents that an indexer never searched go first, and each group goes newest first. _Avoid_: auto search, daily search, seeded search.
 - **Library Scan run**: One manual or scheduled pass over the Search candidates of the selected instances, with one outcome and results by source. _Avoid_: search run, seeded search run.
 - **RSS run**: One pass of RSS over the feeds of the enabled indexers, started by the schedule or by Run now. _Avoid_: automation run, feed run.
 - **Feed item**: One release in the RSS feed of an indexer. _Avoid_: item (alone), announce.

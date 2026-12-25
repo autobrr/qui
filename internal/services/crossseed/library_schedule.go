@@ -34,6 +34,8 @@ const (
 	scheduleBlockedGazellePickNoKey     = "gazelle_pick_no_key"
 	scheduleBlockedNoIndexer            = "no_indexer"
 	scheduleBlockedInstanceMissing      = "instance_missing"
+	scheduleBlockedInstancesDisabled    = "instances_disabled"
+	scheduleBlockedInstancesUnavailable = "instances_unavailable"
 )
 
 func (s *Service) libraryScheduleLoop(ctx context.Context) {
@@ -102,10 +104,14 @@ type freshTorrentReader interface {
 var _ freshTorrentReader = (*qbittorrent.SyncManager)(nil)
 
 func (s *Service) startScheduledSearchRun(ctx context.Context, settings *models.CrossSeedSearchSettings) (*models.CrossSeedSearchRun, error) {
-	if settings.InstanceID == nil {
+	selection := settings.InstanceIDs
+	if !s.MultiInstanceLibraryScan() && settings.InstanceID != nil {
+		selection = []int{*settings.InstanceID}
+	}
+	if len(selection) == 0 {
 		return nil, errScheduleNoInstance
 	}
-	return s.startScheduledScan(ctx, settings, []int{*settings.InstanceID})
+	return s.startScheduledScan(ctx, settings, selection)
 }
 
 func (s *Service) startScheduledScan(ctx context.Context, settings *models.CrossSeedSearchSettings, instanceIDs []int) (*models.CrossSeedSearchRun, error) {
@@ -132,6 +138,15 @@ func (s *Service) startScheduledScan(ctx context.Context, settings *models.Cross
 		return nil, err
 	}
 	if !opts.combined() {
+		if s.MultiInstanceLibraryScan() {
+			instance, err := s.instanceStore.Get(ctx, opts.InstanceID)
+			if err != nil {
+				return nil, fmt.Errorf("load instance %d: %w", opts.InstanceID, err)
+			}
+			if err := s.refuseDisabledSource(instance); err != nil {
+				return nil, err
+			}
+		}
 		read := s.syncManager.GetTorrentRefs
 		if fresh, ok := s.syncManager.(freshTorrentReader); ok {
 			read = fresh.GetTorrentRefsFresh
@@ -244,6 +259,9 @@ func (s *Service) endScheduleOutage() {
 }
 
 func scheduleBlockedReason(err error) string {
+	if refused, ok := errors.AsType[*NoSearchSourceError](err); ok {
+		return refused.blockedReason()
+	}
 	switch {
 	case errors.Is(err, errTorznabPickNoIndexer):
 		return scheduleBlockedTorznabPickNoIndexer

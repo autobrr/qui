@@ -162,6 +162,7 @@ func DefaultCrossSeedAutomationSettings() *CrossSeedAutomationSettings {
 
 type CrossSeedSearchSettings struct {
 	InstanceID        *int     `json:"instanceId"`
+	InstanceIDs       []int    `json:"instanceIds,omitzero"`
 	Categories        []string `json:"categories"`
 	Tags              []string `json:"tags"`
 	ExcludeCategories []string `json:"excludeCategories"`
@@ -179,10 +180,18 @@ type CrossSeedSearchSettings struct {
 	UpdatedAt              time.Time `json:"updatedAt"`
 }
 
+func (settings *CrossSeedSearchSettings) SelectInstances(ids []int) {
+	settings.InstanceIDs = append([]int{}, ids...)
+	settings.InstanceID = nil
+	if len(ids) == 1 {
+		settings.InstanceID = new(ids[0])
+	}
+}
+
 func DefaultCrossSeedSearchSettings() *CrossSeedSearchSettings {
 	now := time.Now().UTC()
 	return &CrossSeedSearchSettings{
-		InstanceID:        nil,
+		InstanceIDs:       []int{},
 		Categories:        []string{},
 		Tags:              []string{},
 		ExcludeCategories: []string{},
@@ -321,6 +330,7 @@ type CrossSeedSearchResult struct {
 type CrossSeedSearchRun struct {
 	ID                     int64                         `json:"id"`
 	InstanceID             int                           `json:"instanceId,omitzero"`
+	InstanceIDs            []int                         `json:"instanceIds,omitempty"`
 	Kind                   CrossSeedSearchRunKind        `json:"kind"`
 	Status                 CrossSeedSearchRunStatus      `json:"status"`
 	StartedAt              time.Time                     `json:"startedAt"`
@@ -1047,7 +1057,7 @@ func (s *CrossSeedStore) UpsertSettings(ctx context.Context, settings *CrossSeed
 
 func (s *CrossSeedStore) GetSearchSettings(ctx context.Context) (*CrossSeedSearchSettings, error) {
 	query := `
-		SELECT instance_id, categories, tags, exclude_categories, exclude_tags, indexer_ids, gazelle_sites,
+		SELECT instance_ids, categories, tags, exclude_categories, exclude_tags, indexer_ids, gazelle_sites,
 		       interval_seconds, cooldown_minutes, max_added_age_days,
 		       skip_individual_episodes, schedule_enabled,
 		       schedule_interval_hours, schedule_max_searches, schedule_max_age_days,
@@ -1059,13 +1069,12 @@ func (s *CrossSeedStore) GetSearchSettings(ctx context.Context) (*CrossSeedSearc
 	row := s.db.QueryRowContext(ctx, query)
 
 	var settings CrossSeedSearchSettings
-	var instanceID sql.NullInt64
-	var categoriesJSON, tagsJSON, excludeCategoriesJSON, excludeTagsJSON, indexersJSON, gazelleJSON sql.NullString
+	var instancesJSON, categoriesJSON, tagsJSON, excludeCategoriesJSON, excludeTagsJSON, indexersJSON, gazelleJSON sql.NullString
 	var skipIndividualEpisodes, scheduleEnabled int
 	var createdAt, updatedAt sql.NullTime
 
 	if err := row.Scan(
-		&instanceID,
+		&instancesJSON,
 		&categoriesJSON,
 		&tagsJSON,
 		&excludeCategoriesJSON,
@@ -1089,10 +1098,11 @@ func (s *CrossSeedStore) GetSearchSettings(ctx context.Context) (*CrossSeedSearc
 		return nil, fmt.Errorf("query search settings: %w", err)
 	}
 
-	if instanceID.Valid {
-		id := int(instanceID.Int64)
-		settings.InstanceID = &id
+	var instanceIDs []int
+	if err := decodeIntSlice(instancesJSON, &instanceIDs); err != nil {
+		return nil, fmt.Errorf("decode search instances: %w", err)
 	}
+	settings.SelectInstances(instanceIDs)
 
 	if err := decodeStringSlice(categoriesJSON, &settings.Categories); err != nil {
 		return nil, fmt.Errorf("decode search categories: %w", err)
@@ -1156,20 +1166,21 @@ func (s *CrossSeedStore) UpsertSearchSettings(ctx context.Context, settings *Cro
 		return nil, fmt.Errorf("encode search gazelle sites: %w", err)
 	}
 
-	var instanceID any
-	if settings.InstanceID != nil {
-		instanceID = *settings.InstanceID
+	instancesJSON, err := encodeIntSlice(settings.InstanceIDs)
+	if err != nil {
+		return nil, fmt.Errorf("encode search instances: %w", err)
 	}
 
 	query := `
 		INSERT INTO cross_seed_search_settings (
-			id, instance_id, categories, tags, exclude_categories, exclude_tags, indexer_ids, gazelle_sites,
+			id, instance_id, instance_ids, categories, tags, exclude_categories, exclude_tags, indexer_ids, gazelle_sites,
 			interval_seconds, cooldown_minutes, max_added_age_days,
 			skip_individual_episodes, schedule_enabled,
 			schedule_interval_hours, schedule_max_searches, schedule_max_age_days
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			instance_id = excluded.instance_id,
+			instance_ids = excluded.instance_ids,
 			categories = excluded.categories,
 			tags = excluded.tags,
 			exclude_categories = excluded.exclude_categories,
@@ -1188,7 +1199,8 @@ func (s *CrossSeedStore) UpsertSearchSettings(ctx context.Context, settings *Cro
 
 	_, err = s.db.ExecContext(ctx, query,
 		1,
-		instanceID,
+		settings.InstanceID,
+		instancesJSON,
 		categoryJSON,
 		tagsJSON,
 		excludeCategoriesJSON,

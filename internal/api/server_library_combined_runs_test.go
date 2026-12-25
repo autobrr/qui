@@ -19,6 +19,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/externalprograms"
 	"github.com/autobrr/qui/internal/services/runhistory"
@@ -44,16 +45,32 @@ type libraryListBody struct {
 	HasOlder bool `json:"hasOlder"`
 }
 
+type searchEvents chan struct{}
+
+func (e searchEvents) Publish(activity.Event) {
+	select {
+	case e <- struct{}{}:
+	default:
+	}
+}
+
 func (rig *crossSeedRunsRig) serveCrossSeed(t *testing.T, features []string) {
 	t.Helper()
 	store, err := models.NewCrossSeedStore(rig.authDB, make([]byte, 32))
 	require.NoError(t, err)
+	rig.events = make(searchEvents, 1)
+	noMatch := testutil.ServeInProcess(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"status":"success","response":{"results":[]}}`))
+	}))
 	deps := rig.deps
 	deps.CrossSeedService = crossseed.NewService(crossseed.Parts{
 		Instances: deps.InstanceStore, Sync: deps.SyncManager, Torznab: deps.JackettService, CrossSeedStore: store, Settings: store,
 		ProgramRunner: externalprograms.NewService(nil, nil, nil), Notifier: deps.NotificationService, SystemNotices: deps.SystemNotices,
 		MetadataCredsRevision: store.GetSeasonPackTVDBCredentialsUpdatedAt, MetadataCredentials: store.GetDecryptedSeasonPackTVDBCredentials,
-		MetadataTransport: testutil.NoNetwork{}, HelperTorrents: deps.Transfers, Activity: activity.NopPublisher{},
+		MetadataTransport: testutil.NoNetwork{}, HelperTorrents: deps.Transfers, Activity: rig.events,
+		GazelleRoute: func(gazellemusic.Site) gazellemusic.Route {
+			return gazellemusic.Route{BaseURL: "http://ops.test", Transport: noMatch}
+		},
 		RunHistory: runhistory.New(rig.authDB, nil), Experimental: experimental.New(features),
 	})
 	router, err := NewServer(deps).Handler()
