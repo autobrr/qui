@@ -292,6 +292,7 @@ func (m *scheduleSyncManager) GetTorrentRefsFresh(ctx context.Context, instanceI
 type activityLog struct {
 	mu               sync.Mutex
 	events           []activity.Event
+	combinedRuns     bool
 	runStartsAndEnds int
 	published        chan struct{}
 }
@@ -304,7 +305,7 @@ func (l *activityLog) Publish(ev activity.Event) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.events = append(l.events, ev)
-	if ev.InstanceID != 0 {
+	if ev.InstanceID != 0 || l.combinedRuns {
 		l.runStartsAndEnds++
 	}
 	close(l.published)
@@ -429,7 +430,7 @@ func (f *scheduleFixture) stopRunAtEnd(t *testing.T) {
 
 func (f *scheduleFixture) runs(t *testing.T) []*models.CrossSeedSearchRun {
 	t.Helper()
-	runs, err := f.store.ListSearchRuns(t.Context(), f.instanceID, models.CrossSeedRunFilterAll, 50, 0)
+	runs, err := f.store.ListSearchRuns(t.Context(), models.SearchRunScope{InstanceID: f.instanceID, Combined: f.svc.MultiInstanceLibraryScan()}, models.CrossSeedRunFilterAll, 50, 0)
 	require.NoError(t, err)
 	return runs
 }

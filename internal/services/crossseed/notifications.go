@@ -4,6 +4,7 @@
 package crossseed
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -104,7 +105,7 @@ func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, ca
 	}
 
 	eventType := notifications.EventCrossSeedSearchSucceeded
-	if state.run.Status != models.CrossSeedSearchRunStatusSuccess {
+	if state.run.Status != models.CrossSeedSearchRunStatusSuccess && (state.run.Status != models.CrossSeedSearchRunStatusPartial || state.lastError != nil || state.allCandidatesFailed()) {
 		eventType = notifications.EventCrossSeedSearchFailed
 	}
 	if eventType == notifications.EventCrossSeedSearchSucceeded && state.run.Kind == models.CrossSeedSearchRunKindScheduled &&
@@ -153,7 +154,7 @@ func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, ca
 
 	s.notifier.Notify(ctx, notifications.Event{
 		Type:       eventType,
-		InstanceID: state.run.InstanceID,
+		InstanceID: cmp.Or(state.run.InstanceID, state.opts.InstanceID),
 		Message:    strings.Join(lines, "\n"),
 		CrossSeed: &notifications.CrossSeedEventData{
 			RunID:                  state.run.ID,

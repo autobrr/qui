@@ -26,6 +26,7 @@ import (
 	"github.com/autobrr/go-torrent/metainfo"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
@@ -113,6 +114,7 @@ type scanSite struct {
 	labels    []string
 	searched  []string
 	onRequest map[string]func()
+	rejectKey atomic.Bool
 }
 
 func (s *scanSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -129,6 +131,10 @@ func (s *scanSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		if then != nil {
 			then()
+		}
+		if s.rejectKey.Load() {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
 		}
 		if !ok {
 			_, _ = w.Write([]byte(`{"status":"success","response":{"results":[]}}`))
@@ -178,13 +184,17 @@ type clientsRig struct {
 
 func newClientsRig(t *testing.T, names ...string) *clientsRig {
 	t.Helper()
+	return newClientsRigOn(t, testdb.NewMigratedSQLite(t, "library-scan-clients"), names...)
+}
+
+func newClientsRigOn(t *testing.T, db *database.DB, names ...string) *clientsRig {
+	t.Helper()
 	r := &clientsRig{
 		t: t, dir: t.TempDir(), clients: map[string]*scanClient{}, settings: models.DefaultCrossSeedSearchSettings(),
 		site: &scanSite{offers: map[string]offer{}},
 	}
 	r.settings.GazelleSites = []string{opsHost}
 	r.settings.ScheduleMaxSearches = 50
-	db := testdb.NewMigratedSQLite(t, "library-scan-clients")
 	store, err := models.NewCrossSeedStore(db, make([]byte, 32))
 	require.NoError(t, err)
 	_, err = store.UpsertSettings(t.Context(), &models.CrossSeedAutomationSettings{GazelleEnabled: true, OrpheusAPIKey: "ops-key"})
@@ -198,6 +208,7 @@ func newClientsRig(t *testing.T, names ...string) *clientsRig {
 	r.sync = &scanSync{SyncManager: qbittorrent.NewSyncManager(r.pool, nil)}
 	backends := fsops.NewPool(r.stores, local.NewBackend())
 	r.scheduleFixture = &scheduleFixture{db: db, store: store, notifier: &recordingNotifier{}, notices: systemnotice.New(nil), activity: newActivityLog()}
+	r.activity.combinedRuns = true
 	r.parts = Parts{
 		Instances: r.stores, CrossSeedStore: store, Settings: store, RunHistory: runhistory.New(db, nil), Sync: r.sync,
 		Blocklist: models.NewCrossSeedBlocklistStore(db), BackendPool: backends, Settler: NewSettler(r.sync, nil),
@@ -337,12 +348,12 @@ func (r *clientsRig) crossSeeds(name string) []string {
 
 type scanEnd struct {
 	run      *models.CrossSeedSearchRun
-	sources  map[string]SearchSourceStatus
+	sources  map[string]models.SearchRunSource
 	searched []string
 }
 
-func (e *scanEnd) states() map[string]SearchSourceState {
-	states := map[string]SearchSourceState{}
+func (e *scanEnd) states() map[string]models.SearchSourceState {
+	states := map[string]models.SearchSourceState{}
 	for name := range e.sources {
 		states[name] = e.sources[name].State
 	}
@@ -375,12 +386,27 @@ func (r *clientsRig) scan(names ...string) *scanEnd {
 	close(gate)
 	r.waitRunEnd(r.t)
 	r.sync.reading = reading
-	run, err = r.store.GetSearchRun(r.t.Context(), run.ID)
+	list, err := r.svc.ListSearchRuns(r.t.Context(), 0, models.CrossSeedRunFilterAll, 1, 0)
 	require.NoError(r.t, err)
-	end := &scanEnd{run: run, sources: map[string]SearchSourceStatus{}, searched: r.site.searched}
-	for _, status := range state.sourceStatuses() {
-		end.sources[status.InstanceName] = status
+	require.Equal(r.t, run.ID, list.Runs[0].ID)
+	run = list.Runs[0].CrossSeedSearchRun
+	require.Equal(r.t, state.sourceStatuses(), run.Sources, "Run history keeps what the run knew of each source")
+	end := &scanEnd{run: run, sources: map[string]models.SearchRunSource{}, searched: r.site.searched}
+	var totals models.SearchRunSource
+	for _, source := range run.Sources {
+		end.sources[source.InstanceName] = source
+		totals.TotalTorrents += source.TotalTorrents
+		totals.Processed += source.Processed
+		totals.TorrentsWithCrossSeeds += source.TorrentsWithCrossSeeds
+		totals.CrossSeedsAdded += source.CrossSeedsAdded
+		totals.TorrentsFailed += source.TorrentsFailed
+		totals.TorrentsSkipped += source.TorrentsSkipped
+		totals.WaitingTorrents += source.WaitingTorrents
 	}
+	require.Equal(r.t, models.SearchRunSource{
+		TotalTorrents: run.TotalTorrents, Processed: run.Processed, TorrentsWithCrossSeeds: run.TorrentsWithCrossSeeds, CrossSeedsAdded: run.CrossSeedsAdded,
+		TorrentsFailed: run.TorrentsFailed, TorrentsSkipped: run.TorrentsSkipped, WaitingTorrents: run.WaitingTorrents,
+	}, totals, "the totals of the run are the sums over its sources")
 	r.site.searched = nil
 	return end
 }

@@ -107,18 +107,18 @@ export function usePatchCrossSeedSettings() {
 
 const CROSS_SEED_SEARCH_STATUS_KEY = ["cross-seed", "search-status"] as const
 
-function runningInstanceId(status: CrossSeedSearchStatus | undefined): number | undefined {
-  return status?.running ? status.run?.instanceId : undefined
+function runningRun(status: CrossSeedSearchStatus | undefined) {
+  return status?.running ? status.run : undefined
 }
 
 export const crossSeedSearchStatusQuery = queryOptions({
   queryKey: CROSS_SEED_SEARCH_STATUS_KEY,
   queryFn: async ({ client, signal }) => {
-    const endedInstanceId = runningInstanceId(client.getQueryData<CrossSeedSearchStatus>(CROSS_SEED_SEARCH_STATUS_KEY))
+    const endedRun = runningRun(client.getQueryData<CrossSeedSearchStatus>(CROSS_SEED_SEARCH_STATUS_KEY))
     const status = await api.getCrossSeedSearchStatus()
-    if (endedInstanceId != null && runningInstanceId(status) == null && !signal.aborted) {
+    if (endedRun && !runningRun(status) && !signal.aborted) {
       void client.invalidateQueries({ queryKey: LIBRARY_RUNS_KEY, refetchType: "none", predicate: query => query.queryKey[2] !== "list" })
-      void client.invalidateQueries({ queryKey: [...LIBRARY_RUN_LIST_KEY, endedInstanceId] })
+      void client.invalidateQueries({ queryKey: endedRun.instanceId ? [...LIBRARY_RUN_LIST_KEY, endedRun.instanceId] : LIBRARY_RUN_LIST_KEY })
       void client.invalidateQueries({ queryKey: LIBRARY_RUN_LIVE_KEY })
     }
     return status

@@ -20,26 +20,6 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
-type SearchSourceStatus struct {
-	InstanceID             int            `json:"instanceId"`
-	InstanceName           string         `json:"instanceName"`
-	TotalTorrents          int            `json:"totalTorrents"`
-	Processed              int            `json:"processed"`
-	TorrentsWithCrossSeeds int            `json:"torrentsWithCrossSeeds"`
-	CrossSeedsAdded        int            `json:"crossSeedsAdded"`
-	TorrentsFailed         int            `json:"torrentsFailed"`
-	TorrentsSkipped        int            `json:"torrentsSkipped"`
-	WaitingTorrents        int            `json:"waitingTorrents"`
-	ReasonCounts           map[string]int `json:"reasonCounts"`
-
-	State                   SearchSourceState `json:"state"`
-	CrossSeedInstanceID     int               `json:"crossSeedInstanceId,omitzero"`
-	CrossSeedInstanceName   string            `json:"crossSeedInstanceName,omitempty"`
-	UnavailableInstanceID   int               `json:"unavailableInstanceId,omitzero"`
-	UnavailableInstanceName string            `json:"unavailableInstanceName,omitempty"`
-	UnavailableCause        string            `json:"unavailableCause,omitempty"`
-}
-
 func (opts *SearchRunOptions) instances() []int {
 	if len(opts.InstanceIDs) == 0 {
 		return []int{opts.InstanceID}
@@ -109,6 +89,7 @@ func (s *Service) nextTurnCandidate(ctx context.Context, state *searchRunState) 
 			return searchCandidate{}, false, err
 		}
 		candidate, found, err := s.nextAvailableCandidate(ctx, ahead, state)
+		s.saveSettled(ctx, state, candidate.source)
 		if err != nil || found || !state.canRejoin() && !state.clients.awaitRecovery(ctx) {
 			return candidate, found, err
 		}
@@ -271,15 +252,16 @@ func (s *Service) countSourceReason(source *searchSource, reason string) {
 	source.status.ReasonCounts[reason]++
 }
 
-func (state *searchRunState) sourceStatuses() []SearchSourceStatus {
+func (state *searchRunState) sourceStatuses() []models.SearchRunSource {
 	if !state.opts.combined() {
 		return nil
 	}
-	statuses := make([]SearchSourceStatus, 0, len(state.sources))
+	statuses := make([]models.SearchRunSource, 0, len(state.sources))
 	for _, source := range state.sources {
 		status := source.status
 		status.ReasonCounts = make(map[string]int, len(source.status.ReasonCounts))
 		maps.Copy(status.ReasonCounts, source.status.ReasonCounts)
+		status.GazelleSummary = cloneGazelleSummary(source.status.GazelleSummary)
 		statuses = append(statuses, status)
 	}
 	return statuses

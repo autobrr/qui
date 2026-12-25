@@ -5,7 +5,6 @@ package models
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 )
 
@@ -49,31 +48,18 @@ func (s *CrossSeedStore) SaveLibraryScanTurn(ctx context.Context, queue LibraryS
 	return nil
 }
 
-type searchRunDB interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}
-
 func (s *CrossSeedStore) CreateScheduledSearchRun(ctx context.Context, run *CrossSeedSearchRun) (*CrossSeedSearchRun, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, fmt.Errorf("begin scheduled search run: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	id, err := insertSearchRun(ctx, tx, run)
-	if err != nil {
-		return nil, err
-	}
-	if err := saveLastScheduledSearchRun(ctx, tx, run.StartedAt); err != nil {
-		return nil, err
-	}
-	created, err := getSearchRun(ctx, tx, id)
-	if err != nil {
-		return nil, fmt.Errorf("read scheduled search run: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("commit scheduled search run: %w", err)
-	}
-	return created, nil
+	var created *CrossSeedSearchRun
+	err := s.inSearchRunTx(ctx, func(tx searchRunDB) error {
+		id, err := insertSearchRun(ctx, tx, run)
+		if err != nil {
+			return err
+		}
+		if err := saveLastScheduledSearchRun(ctx, tx, run.StartedAt); err != nil {
+			return err
+		}
+		created, err = getSearchRun(ctx, tx, id, true)
+		return err
+	})
+	return created, err
 }

@@ -120,7 +120,7 @@ func TestLibraryScanAvailability_ASeasonThatCannotBeAddedLeavesTheSearchToAnothe
 
 	require.Equal(t, []string{"Brass"}, first.searched)
 	require.True(t, p.hasPack("Shows", "Brass"))
-	require.Equal(t, SearchSourceUnavailable, first.sources["TV"].State)
+	require.Equal(t, models.SearchSourceUnavailable, first.sources["TV"].State)
 	require.Contains(t, first.message(), "TV was not searched because Extra is unavailable: ")
 
 	p.sync.reading = nil
@@ -156,7 +156,7 @@ func TestLibraryScanAvailability_ADropBetweenSearchAndSeasonPackAddAddsNothing(t
 
 			require.Equal(t, []string{"Azure"}, end.searched)
 			require.False(t, p.hasPack("Seeds", "Azure"))
-			require.Equal(t, SearchSourceInterrupted, end.sources["TV"].State)
+			require.Equal(t, models.SearchSourceInterrupted, end.sources["TV"].State)
 			require.Contains(t, end.message(), "TV was interrupted")
 			page, err := p.svc.SearchRunResults(t.Context(), end.run.ID, runhistory.Query{Limit: runhistory.MaxPageLimit})
 			require.NoError(t, err)
@@ -177,17 +177,17 @@ func TestLibraryScanAvailability_ThePauseAfterASearchShowsWhatItLeft(t *testing.
 		once, lost      string
 		reject          int
 		failed          int
-		state           SearchSourceState
+		state           models.SearchSourceState
 	}{
-		{name: "season added", state: SearchSourceCompleted},
-		{name: "season refused in an outage", outage: true, failed: 1, state: SearchSourceInterrupted, message: "TV was interrupted because Extra is unavailable: "},
-		{name: "season failed with every client up", reject: http.StatusUnsupportedMediaType, failed: 1, state: SearchSourceCompleted},
-		{name: "torrent refused in an outage", torrent: true, outage: true, failed: 1, state: SearchSourceInterrupted, message: "TV was interrupted because Extra is unavailable: "},
-		{name: "season refused by a linked source that answers again", once: "Extra", failed: 1, state: SearchSourceCompleted},
-		{name: "season refused by a source that answers again", once: "TV", failed: 1, state: SearchSourceCompleted},
-		{name: "torrent refused by a Cross-seed instance that answers again", torrent: true, once: "Seeds", failed: 1, state: SearchSourceCompleted},
-		{name: "season lost while the Cross-seed instance adds it", lost: "Seeds", failed: 1, state: SearchSourceCompleted},
-		{name: "torrent lost while the Cross-seed instance adds it", torrent: true, lost: "Seeds", failed: 1, state: SearchSourceCompleted},
+		{name: "season added", state: models.SearchSourceCompleted},
+		{name: "season refused in an outage", outage: true, failed: 1, state: models.SearchSourceInterrupted, message: "TV was interrupted because Extra is unavailable: "},
+		{name: "season failed with every client up", reject: http.StatusUnsupportedMediaType, failed: 1, state: models.SearchSourceCompleted},
+		{name: "torrent refused in an outage", torrent: true, outage: true, failed: 1, state: models.SearchSourceInterrupted, message: "TV was interrupted because Extra is unavailable: "},
+		{name: "season refused by a linked source that answers again", once: "Extra", failed: 1, state: models.SearchSourceCompleted},
+		{name: "season refused by a source that answers again", once: "TV", failed: 1, state: models.SearchSourceCompleted},
+		{name: "torrent refused by a Cross-seed instance that answers again", torrent: true, once: "Seeds", failed: 1, state: models.SearchSourceCompleted},
+		{name: "season lost while the Cross-seed instance adds it", lost: "Seeds", failed: 1, state: models.SearchSourceCompleted},
+		{name: "torrent lost while the Cross-seed instance adds it", torrent: true, lost: "Seeds", failed: 1, state: models.SearchSourceCompleted},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			p := newPacksRig(t, "TV", "Shows", "Extra", "Seeds")
@@ -241,7 +241,7 @@ func TestLibraryScanAvailability_ThePauseAfterASearchShowsWhatItLeft(t *testing.
 			require.Equal(t, models.CrossSeedSearchRunStatusCanceled, state.run.Status)
 			ended := state.sourceStatuses()
 			require.Equal(t, paused.Sources[0], ended[0], "the cancel changes nothing about a search that ended")
-			require.Equal(t, SearchSourceStopped, ended[1].State)
+			require.Equal(t, models.SearchSourceStopped, ended[1].State)
 			require.Contains(t, *state.run.ErrorMessage, tt.message)
 		})
 	}

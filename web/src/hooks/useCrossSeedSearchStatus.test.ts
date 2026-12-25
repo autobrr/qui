@@ -15,7 +15,7 @@ vi.mock("@/lib/api", () => ({ api: { getCrossSeedSearchStatus: mocks.getCrossSee
 
 import { crossSeedSearchStatusQuery } from "@/hooks/useCrossSeedSettings"
 
-function running(instanceId: number): CrossSeedSearchStatus {
+function running(instanceId?: number): CrossSeedSearchStatus {
   return { running: true, run: { instanceId } } as CrossSeedSearchStatus
 }
 
@@ -44,6 +44,12 @@ describe("crossSeedSearchStatusQuery", () => {
     const client = await poll(running(1), idle)
     expect(runsInvalidated(client, 1)).toBe(true)
     expect(runsInvalidated(client, 2)).toBe(false)
+  })
+
+  it("marks the runs of every instance stale when a run over several instances ends", async () => {
+    const client = await poll(running(), idle)
+    expect(runsInvalidated(client, 1)).toBe(true)
+    expect(runsInvalidated(client, 2)).toBe(true)
   })
 
   it("leaves the runs alone while the search run goes on", async () => {

@@ -32,7 +32,7 @@ func TestLibraryScanRunResultsReadBackThroughTheRunHistory(t *testing.T) {
 	})
 	require.NoError(t, err)
 	state := &searchRunState{
-		history:                   f.svc.libraryRunHistory(run.ID),
+		history:                   f.svc.libraryRunHistory(run),
 		run:                       run,
 		opts:                      SearchRunOptions{InstanceID: f.env.instanceID, CooldownMinutes: minSearchCooldownMinutes},
 		gazelleClients:            &gazelleClientSet{byHost: map[string]*gazellemusic.Client{}},

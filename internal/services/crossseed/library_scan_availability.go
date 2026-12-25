@@ -19,30 +19,12 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 )
 
-type SearchSourceState string
-
-const (
-	SearchSourcePending     SearchSourceState = "pending"
-	SearchSourceSearching   SearchSourceState = "searching"
-	SearchSourceCompleted   SearchSourceState = "completed"
-	SearchSourceNothingDue  SearchSourceState = "nothing_due"
-	SearchSourceNoMatches   SearchSourceState = "no_matches"
-	SearchSourceUnavailable SearchSourceState = "unavailable"
-	SearchSourceInterrupted SearchSourceState = "interrupted"
-	SearchSourceDisabled    SearchSourceState = "disabled"
-	SearchSourceStopped     SearchSourceState = "stopped"
-)
-
-func (state SearchSourceState) finished() bool {
-	return state == SearchSourceCompleted || state == SearchSourceNothingDue || state == SearchSourceNoMatches
-}
-
-func (status *SearchSourceStatus) outage() string {
+func sourceOutage(status *models.SearchRunSource) string {
 	var happened string
 	switch status.State {
-	case SearchSourceUnavailable:
+	case models.SearchSourceUnavailable:
 		happened = "was not searched"
-	case SearchSourceInterrupted:
+	case models.SearchSourceInterrupted:
 		happened = "was interrupted"
 	default:
 		return ""
@@ -53,7 +35,8 @@ func (status *SearchSourceStatus) outage() string {
 	return status.InstanceName + " " + happened + ": " + status.UnavailableCause
 }
 
-func (status *SearchSourceStatus) setOutage(blocker *sourceBlocker) {
+func (source *searchSource) setOutage(blocker *sourceBlocker) {
+	status := &source.status
 	if blocker.backoff && status.UnavailableInstanceID == blocker.instanceID {
 		return
 	}
@@ -61,13 +44,13 @@ func (status *SearchSourceStatus) setOutage(blocker *sourceBlocker) {
 }
 
 type NoSearchSourceError struct {
-	Sources []SearchSourceStatus
+	Sources []models.SearchRunSource
 }
 
 func (e *NoSearchSourceError) Error() string {
 	reasons := make([]string, 0, len(e.Sources))
 	for i := range e.Sources {
-		reasons = append(reasons, cmp.Or(e.Sources[i].outage(), e.Sources[i].InstanceName+" is turned off in qui"))
+		reasons = append(reasons, cmp.Or(sourceOutage(&e.Sources[i]), e.Sources[i].InstanceName+" is turned off in qui"))
 	}
 	return "no selected instance can be searched: " + strings.Join(reasons, "; ")
 }
@@ -182,7 +165,7 @@ func (opts *SearchRunOptions) newSources() []*searchSource {
 	for _, id := range ids {
 		sources = append(sources, &searchSource{
 			instanceID: id,
-			status:     SearchSourceStatus{InstanceID: id, InstanceName: opts.instanceNames[id], State: SearchSourcePending},
+			status:     models.SearchRunSource{InstanceID: id, InstanceName: opts.instanceNames[id], State: models.SearchSourcePending},
 		})
 	}
 	return sources
@@ -217,7 +200,7 @@ func (s *Service) checkSources(ctx context.Context, state *searchRunState) error
 	if !state.opts.combined() {
 		return nil
 	}
-	s.completeSources(state)
+	s.completeSources(state, nil)
 	fresh := state.clients.reread || slices.ContainsFunc(state.sources, func(source *searchSource) bool { return source.suspect })
 	if !state.clients.passDue() && !fresh && !state.canRejoin() {
 		return nil
@@ -232,20 +215,55 @@ func (s *Service) checkSources(ctx context.Context, state *searchRunState) error
 			}
 		}
 	}
-	return s.checkEach(ctx, state, fresh, false, open...)
+	err := s.checkEach(ctx, state, fresh, false, open...)
+	s.saveSettled(ctx, state, nil)
+	return err
+}
+
+func (s *Service) rejoinAnswered(ctx context.Context, state *searchRunState) {
+	state.clients.takeAnswers()
+	for _, source := range state.sources {
+		if !source.loaded || !state.clients.recovered(source.blockedOn) {
+			continue
+		}
+		needs, err := s.placement.needsOf(ctx, source.instanceID)
+		if ctx.Err() != nil {
+			return
+		}
+		needs.err = err
+		if needs.route != nil {
+			needs.clients = append(needs.clients, needs.routeRules())
+		}
+		s.noteBlocker(source, s.blockerOf(state.clients, source, &needs))
+	}
 }
 
 func (state *searchRunState) canRejoin() bool {
 	return slices.ContainsFunc(state.sources, func(source *searchSource) bool { return state.clients.recovered(source.blockedOn) })
 }
 
-func (s *Service) completeSources(state *searchRunState) {
+func (s *Service) completeSources(state *searchRunState, searching *searchSource) {
 	s.searchMu.Lock()
 	defer s.searchMu.Unlock()
 	for _, source := range state.sources {
-		if source.loaded && !source.suspect && source.status.State == SearchSourceSearching && !source.hasWork() {
-			source.status.State = SearchSourceCompleted
+		if source != searching && source.loaded && !source.suspect && source.status.State == models.SearchSourceSearching && !source.hasWork() {
+			source.status.State = models.SearchSourceCompleted
 		}
+	}
+}
+
+func (s *Service) saveSettled(ctx context.Context, state *searchRunState, searching *searchSource) {
+	if !state.opts.combined() {
+		return
+	}
+	s.completeSources(state, searching)
+	s.searchMu.RLock()
+	saved := !state.uncommitted && slices.EqualFunc(state.run.Sources, state.sources, func(stored models.SearchRunSource, source *searchSource) bool {
+		return stored.State == source.status.State || stored.State.Open() && source.status.State.Open()
+	})
+	s.searchMu.RUnlock()
+	if !saved {
+		s.persistSearchRun(ctx, state)
 	}
 }
 
@@ -257,7 +275,7 @@ func (s *Service) settleSource(ctx context.Context, state *searchRunState, sourc
 	if source.suspect {
 		err = s.checkEach(ctx, state, true, true, source)
 	}
-	s.completeSources(state)
+	s.saveSettled(ctx, state, nil)
 	return err
 }
 
@@ -266,6 +284,9 @@ func (s *Service) checkEach(ctx context.Context, state *searchRunState, fresh, a
 	defer cancel()
 	needs := s.askNeeds(ctx, patience, state.clients, fresh, alone, sources...)
 	for i, source := range sources {
+		if i > 0 {
+			s.saveSettled(ctx, state, nil)
+		}
 		if err := s.checkSource(ctx, state, source, &needs[i]); err != nil {
 			return err
 		}
@@ -312,16 +333,16 @@ func (s *Service) noteBlocker(source *searchSource, blocker *sourceBlocker) {
 	case blocker == nil && source.loaded:
 		status.State = source.workState()
 	case blocker == nil:
-		status.State = SearchSourcePending
+		status.State = models.SearchSourcePending
 	case blocker.disabled:
-		status.State = SearchSourceDisabled
+		status.State = models.SearchSourceDisabled
 	case source.searched:
-		status.State = SearchSourceInterrupted
+		status.State = models.SearchSourceInterrupted
 	default:
-		status.State = SearchSourceUnavailable
+		status.State = models.SearchSourceUnavailable
 	}
 	if blocker != nil && !blocker.disabled && !keepsCause {
-		status.setOutage(blocker)
+		source.setOutage(blocker)
 	}
 	s.searchMu.Unlock()
 
@@ -344,7 +365,7 @@ func (s *Service) noteApply(source *searchSource, reads *linkedReads, failed boo
 	}
 	source.failedOn = reads.outage.instanceID
 	s.searchMu.Lock()
-	source.status.setOutage(reads.outage)
+	source.setOutage(reads.outage)
 	s.searchMu.Unlock()
 }
 
@@ -354,16 +375,16 @@ func (source *searchSource) hasWork() bool {
 	})
 }
 
-func (source *searchSource) workState() SearchSourceState {
+func (source *searchSource) workState() models.SearchSourceState {
 	switch {
 	case source.status.TotalTorrents > 0 && source.hasWork():
-		return SearchSourceSearching
+		return models.SearchSourceSearching
 	case source.status.TotalTorrents > 0:
-		return SearchSourceCompleted
+		return models.SearchSourceCompleted
 	case source.matched:
-		return SearchSourceNothingDue
+		return models.SearchSourceNothingDue
 	default:
-		return SearchSourceNoMatches
+		return models.SearchSourceNoMatches
 	}
 }
 
@@ -382,6 +403,7 @@ func (s *Service) deferCandidate(ctx context.Context, state *searchRunState, can
 	state.run.Processed--
 	source.status.Processed--
 	s.searchMu.Unlock()
+	s.saveSettled(ctx, state, nil)
 	return true
 }
 
@@ -389,24 +411,30 @@ func (state *searchRunState) closeSources(canceled bool) {
 	if !state.opts.combined() {
 		return
 	}
+	finished, idle, lost := false, false, state.lastError != nil
 	for _, source := range state.sources {
 		status := &source.status
-		if !source.blocked && !status.State.finished() {
-			status.State = SearchSourceCompleted
+		if !source.blocked && !status.State.Finished() {
+			status.State = models.SearchSourceCompleted
 			if (canceled || state.lastError != nil) && (state.unfinished == source || source.suspect || !source.loaded || source.hasWork()) {
-				status.State = SearchSourceStopped
+				status.State = models.SearchSourceStopped
 			}
 		}
-		if outage := status.outage(); outage != "" {
+		finished = finished || status.State.Finished()
+		idle = idle || status.State.Finished() && status.Processed == 0
+		if outage := sourceOutage(status); outage != "" {
 			addRunError(state.run, outage)
+			lost = true
 		}
 	}
-	if state.run.Status != models.CrossSeedSearchRunStatusSuccess ||
-		slices.ContainsFunc(state.sources, func(source *searchSource) bool { return source.status.State.finished() }) {
-		return
-	}
-	state.run.Status = models.CrossSeedSearchRunStatusFailed
-	if state.run.ErrorMessage == nil {
-		addRunError(state.run, "every selected instance was turned off in qui")
+	switch {
+	case state.run.Status == models.CrossSeedSearchRunStatusSuccess && !finished:
+		state.run.Status = models.CrossSeedSearchRunStatusFailed
+		if state.run.ErrorMessage == nil {
+			addRunError(state.run, "every selected instance was turned off in qui")
+		}
+	case lost && finished && (state.run.Status == models.CrossSeedSearchRunStatusSuccess || state.lastError != nil),
+		lost && idle && state.run.Status == models.CrossSeedSearchRunStatusFailed:
+		state.run.Status = models.CrossSeedSearchRunStatusPartial
 	}
 }

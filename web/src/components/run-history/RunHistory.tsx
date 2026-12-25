@@ -67,7 +67,7 @@ export function RunHistory({ source, title, dialogTitle, pendingRun }: RunHistor
   const preload = (run: RunFacts) => {
     if (!run.resultsKept) return
     void client.prefetchInfiniteQuery({
-      ...runResultsQuery({ source, runId: run.id, live: isRunning(run), view: { kind: "unfolded", search: "" }, unfoldedHint: unfoldedCount(run.counts, run.reasonCounts) }),
+      ...runResultsQuery({ source, runId: run.id, instanceId: run.resultsInstanceId, live: isRunning(run), view: { kind: "unfolded", search: "" }, unfoldedHint: unfoldedCount(run.counts, run.reasonCounts) }),
       staleTime: WARM_STALE_MS,
     })
   }

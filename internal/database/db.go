@@ -1236,12 +1236,18 @@ func (db *DB) normalizeMigrationFilenamesWithExecer(
 	return nil
 }
 
-func (db *DB) applyMigrationPlan(ctx context.Context, migrationSet fs.FS, plan migrationPlan, version string) error {
-	needsForeignKeysOff := map[string]bool{
-		"010_add_files_cache_and_string_interning.sql": true,
-		"142_allow_global_automation_rules.sql":        true,
+func needsForeignKeysOff(filename string) bool {
+	switch filename {
+	case "010_add_files_cache_and_string_interning.sql",
+		"142_allow_global_automation_rules.sql",
+		"155_add_library_scan_run_sources.sql":
+		return true
+	default:
+		return false
 	}
+}
 
+func (db *DB) applyMigrationPlan(ctx context.Context, migrationSet fs.FS, plan migrationPlan, version string) error {
 	tx, err := db.writerConn.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("failed to begin transaction: %w", err)
@@ -1269,7 +1275,7 @@ func (db *DB) applyMigrationPlan(ctx context.Context, migrationSet fs.FS, plan m
 	}
 
 	for _, filename := range plan.pending {
-		if needsForeignKeysOff[filename] {
+		if needsForeignKeysOff(filename) {
 			if err := tx.Commit(); err != nil {
 				return fmt.Errorf("failed to commit before %s: %w", filename, err)
 			}
