@@ -131,7 +131,7 @@ func (source *searchSource) outageEffect() string {
 }
 
 func (state *searchRunState) onlyKnownOutages() bool {
-	return len(state.newOutages) == 0 && len(state.outages) > 0 && *state.run.ErrorMessage == strings.Join(state.outages, "; ")
+	return len(state.outages) > 0 && *state.run.ErrorMessage == strings.Join(state.outages, "; ")
 }
 
 func sourceLine(source *models.SearchRunSource) string {

@@ -300,6 +300,24 @@ func TestLibraryScanAlerts_ADropAfterARecoveryIsNew(t *testing.T) {
 	r.requireDelivered(aNewOutage, "Movies was interrupted: ", "2 of its 3 torrents wait for the next run", "Movies: interrupted, 1 of 3 processed, 1 added")
 }
 
+func TestLibraryScanAlerts_DeselectionDuringARunEndsTheOutage(t *testing.T) {
+	r := newAlertRig(t, "Movies", "TV")
+	r.hold("TV", "Show1")
+	r.schedule("Movies", "TV")
+	r.down("Movies")
+	r.site.during("Show1", func() {
+		if _, err := r.svc.PatchSearchSettings(t.Context(), SearchSettingsPatch{InstanceIDs: new(r.selection("TV"))}); err != nil {
+			t.Error(err)
+		}
+	})
+	r.tick(partial)
+	r.requireDelivered(aNewOutage, "New outage: Movies\n")
+
+	r.schedule("Movies", "TV")
+	r.tick(partial)
+	r.requireDelivered(aNewOutage, "New outage: Movies\n")
+}
+
 func TestLibraryScanAlerts_EveryStartOfARunSharesTheAlerts(t *testing.T) {
 	r := newAlertRig(t, "Movies", "TV")
 	r.schedule("Movies", "TV")
