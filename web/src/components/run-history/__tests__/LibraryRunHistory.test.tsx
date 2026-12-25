@@ -25,7 +25,6 @@ import type { CrossSeedResultClassCounts, CrossSeedRunResult, CrossSeedRunResult
 
 import { ResultLine } from "../ResultLine"
 import { LibraryRunHistory } from "../LibraryRunHistory"
-import { libraryRunNowKey } from "../run-now"
 
 const noCounts: CrossSeedResultClassCounts = { added: 0, exists: 0, skipped: 0, stranded: 0, failed: 0 }
 
@@ -74,14 +73,12 @@ function serveResults(answer: (params: URLSearchParams) => CrossSeedRunResultsPa
 }
 
 const MAIN = { id: 3, name: "main" }
-const SEEDS = { id: 4, name: "seeds" }
-const pickInstance = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 })
 
-function renderHistory(client = new QueryClient({ defaultOptions: { queries: { retry: false } } }), instances = [MAIN]) {
+function renderHistory(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <LibraryRunHistory instances={instances} />
+        <LibraryRunHistory instances={[MAIN]} />
       </TooltipProvider>
     </QueryClientProvider>
   )
@@ -133,25 +130,6 @@ describe("Library run list", () => {
     expect(screen.queryByRole("tablist", { name: "Instance" })).toBeNull()
     expect(screen.getByRole("tab", { name: /^Failed/ }).textContent).toBe("Failed 0")
     expect(runRequests[0].get("limit")).toBe("10")
-  })
-})
-
-describe("a Library run that is starting", () => {
-  it("shows a starting run in the history of all instances and of each instance that it runs on", async () => {
-    serveRuns(list([run(1)]))
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    void client.getMutationCache()
-      .build(client, { mutationKey: libraryRunNowKey("manual"), meta: { instanceIds: [4] }, mutationFn: () => new Promise<never>(() => {}) })
-      .execute(undefined)
-    renderHistory(client, [MAIN, SEEDS])
-    await openSection()
-    await waitFor(() => expect(rows()).toHaveLength(2))
-    expect(rows()[0]).toMatch(/^TIMEManualRunning/)
-
-    pickInstance("main")
-    await waitFor(() => expect(rows()).toEqual(["TIMEScheduledNothing new1,200 of 1,200 searched"]))
-    pickInstance("seeds")
-    await waitFor(() => expect(rows()).toHaveLength(2))
   })
 })
 

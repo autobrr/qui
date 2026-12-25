@@ -16,6 +16,7 @@ import { server } from "@/test/msw/server"
 import type { CrossSeedResultClassCounts, CrossSeedRunResult, CrossSeedRunResultsPage, CrossSeedSearchSource, LibraryRunListItem } from "@/types"
 
 import { LibraryRunHistory } from "../LibraryRunHistory"
+import { libraryRunNowKey } from "../run-now"
 
 const MOVIES = 1
 const TV = 2
@@ -80,6 +81,8 @@ function newClient() {
 
 const INSTANCES = [{ id: MOVIES, name: "Movies" }, { id: TV, name: "TV" }]
 
+const pickInstance = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 })
+
 async function openHistory(client: QueryClient, instanceId?: number) {
   render(
     <QueryClientProvider client={client}>
@@ -91,7 +94,7 @@ async function openHistory(client: QueryClient, instanceId?: number) {
   fireEvent.click(await screen.findByRole("button", { name: /Recent Library Scan runs/ }))
   if (instanceId !== undefined) {
     await screen.findByRole("list")
-    fireEvent.mouseDown(screen.getByRole("tab", { name: instanceId === MOVIES ? "Movies" : "TV" }), { button: 0 })
+    pickInstance(instanceId === MOVIES ? "Movies" : "TV")
     await waitFor(() => expect(within(screen.getByRole("list")).queryByText(/Movies|TV/)).toBeNull())
   }
   return within(await screen.findByRole("list")).findByRole("button")
@@ -189,6 +192,21 @@ it("names the instance of a run without a record per instance, in the row and in
   expect(row.textContent).toMatch(/ScheduledTV/)
   fireEvent.click(row)
   expect((await screen.findByRole("dialog")).textContent).toMatch(/Scheduled·TV·Nothing new/)
+})
+
+it("shows a starting run in the history of all instances and of each instance that it runs on", async () => {
+  const client = newClient()
+  void client.getMutationCache()
+    .build(client, { mutationKey: libraryRunNowKey("manual"), meta: { instanceIds: [TV] }, mutationFn: () => new Promise<never>(() => {}) })
+    .execute(undefined)
+  await openHistory(client, MOVIES)
+  const rows = () => within(screen.getByRole("list")).getAllByRole("listitem").map(row => row.textContent)
+  expect(rows()).toHaveLength(1)
+  pickInstance("TV")
+  await waitFor(() => expect(rows()).toHaveLength(2))
+  pickInstance("All instances")
+  await waitFor(() => expect(rows()[0]).toMatch(/ManualRunning/))
+  expect(rows()).toHaveLength(2)
 })
 
 describe("a run over several instances that lost one of them", () => {
