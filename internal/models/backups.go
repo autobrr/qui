@@ -1791,73 +1791,127 @@ func (s *BackupStore) ListEnabledSettings(ctx context.Context) ([]*BackupSetting
 	return settings, nil
 }
 
-func (s *BackupStore) DeleteRunsOlderThan(ctx context.Context, instanceID int, kind BackupRunKind, keep int) ([]int64, error) {
-	if keep <= 0 {
-		query := `
-            SELECT id FROM instance_backup_runs_view
-            WHERE instance_id = ? AND kind = ?
-        `
-		rows, err := s.db.QueryContext(ctx, query, instanceID, string(kind))
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		ids := make([]int64, 0)
-		for rows.Next() {
-			var id int64
-			if err := rows.Scan(&id); err != nil {
-				return nil, err
-			}
-			ids = append(ids, id)
-		}
-
-		if err = rows.Err(); err != nil {
-			return nil, err
-		}
-
-		return ids, nil
+func (s *BackupStore) ListExpiredRuns(ctx context.Context, instanceID int, keep map[BackupRunKind]int) ([]int64, error) {
+	finished := []BackupRunStatus{BackupRunStatusSuccess, BackupRunStatusFailed, BackupRunStatusCanceled}
+	names := make([]any, 0, len(keep)+len(finished))
+	for kind := range keep {
+		names = append(names, string(kind))
+	}
+	for _, status := range finished {
+		names = append(names, string(status))
+	}
+	nameByID, err := s.lookupStrings(ctx, names)
+	if err != nil {
+		return nil, err
 	}
 
-	query := deleteRunsOlderThanQuery(dbinterface.DialectOf(s.db))
-	args := []any{instanceID, string(kind), keep}
-
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, kind_id, status_id
+		FROM instance_backup_runs
+		WHERE instance_id = ?
+		ORDER BY requested_at DESC, id DESC
+	`, instanceID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	ids := make([]int64, 0)
+	var expired []int64
+	keptSuccesses := make(map[BackupRunKind]int, len(keep))
+	unsuccessfulSinceKept := make(map[BackupRunKind][]int64, len(keep))
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
+		var id, kindID, statusID int64
+		if err := rows.Scan(&id, &kindID, &statusID); err != nil {
 			return nil, err
 		}
-		ids = append(ids, id)
+		kind, status := BackupRunKind(nameByID[kindID]), BackupRunStatus(nameByID[statusID])
+		slots, hasRetention := keep[kind]
+		switch {
+		case !hasRetention || !slices.Contains(finished, status):
+		case keptSuccesses[kind] >= slots:
+			expired = append(expired, id)
+		case status == BackupRunStatusSuccess:
+			keptSuccesses[kind]++
+			delete(unsuccessfulSinceKept, kind)
+		default:
+			unsuccessfulSinceKept[kind] = append(unsuccessfulSinceKept[kind], id)
+		}
 	}
-
-	if err = rows.Err(); err != nil {
+	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 
-	return ids, nil
+	for kind, ids := range unsuccessfulSinceKept {
+		if keptSuccesses[kind] > 0 {
+			expired = append(expired, ids...)
+		}
+	}
+	return expired, nil
 }
 
-func deleteRunsOlderThanQuery(dialect string) string {
-	base := `
-        SELECT id FROM instance_backup_runs_view
-        WHERE instance_id = ? AND kind = ?
-        ORDER BY requested_at DESC
-    `
-	if strings.EqualFold(strings.TrimSpace(dialect), "postgres") {
-		return base + `
-        OFFSET ?
-    `
+func (s *BackupStore) lookupStrings(ctx context.Context, values []any) (map[int64]string, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT id, value FROM string_pool WHERE value IN "+buildInPlaceholders(len(values)), values...)
+	if err != nil {
+		return nil, err
 	}
+	defer rows.Close()
 
-	return base + `
-        LIMIT -1 OFFSET ?
-    `
+	valueByID := make(map[int64]string, len(values))
+	for rows.Next() {
+		var id int64
+		var value string
+		if err := rows.Scan(&id, &value); err != nil {
+			return nil, err
+		}
+		valueByID[id] = value
+	}
+	return valueByID, rows.Err()
+}
+
+func (s *BackupStore) ListRunsByFilePath(ctx context.Context, paths []string) (map[string][]int64, error) {
+	const chunkSize = 450
+
+	runIDsByPath := make(map[string][]int64)
+	for chunk := range slices.Chunk(paths, chunkSize) {
+		if err := s.listRunsByFilePathChunk(ctx, chunk, runIDsByPath); err != nil {
+			return nil, err
+		}
+	}
+	return runIDsByPath, nil
+}
+
+func (s *BackupStore) listRunsByFilePathChunk(ctx context.Context, paths []string, runIDsByPath map[string][]int64) error {
+	args := make([]any, 0, 2*len(paths))
+	for range 2 {
+		for _, path := range paths {
+			args = append(args, path)
+		}
+	}
+	placeholders := buildInPlaceholders(len(paths))
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT sp.value, r.id
+		FROM string_pool sp
+		JOIN instance_backup_runs r ON r.manifest_path_id = sp.id
+		WHERE sp.value IN `+placeholders+`
+		UNION ALL
+		SELECT sp.value, r.id
+		FROM string_pool sp
+		JOIN instance_backup_runs r ON r.archive_path_id = sp.id
+		WHERE sp.value IN `+placeholders, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var path string
+		var runID int64
+		if err := rows.Scan(&path, &runID); err != nil {
+			return err
+		}
+		runIDsByPath[path] = append(runIDsByPath[path], runID)
+	}
+	return rows.Err()
 }
 
 func buildInPlaceholders(count int) string {
