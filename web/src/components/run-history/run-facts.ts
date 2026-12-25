@@ -94,12 +94,21 @@ export function runWithCurrentInstance(facts: RunFacts, currentInstanceId: numbe
   }
 }
 
+const WAITING_TORRENTS = String.raw`(?:\. (?:Its torrents wait|\d+ of its \d+ torrents waits?) for the next run)?`
+
+function serverOutageText(source: CrossSeedSearchSource): string {
+  const happened = source.state === "unavailable" ? "was not searched" : "was interrupted"
+  const because = source.unavailableInstanceId === source.instanceId ? "" : ` because ${source.unavailableInstanceName} is unavailable`
+  return `${source.instanceName} ${happened}${because}: ${source.unavailableCause}`
+}
+
 export function runErrorBesideOutages(facts: RunFacts): string {
+  const error = facts.error ?? ""
   const outages = facts.library?.outages ?? []
-  const shownBySource = (problem: string) => outages.some(({ instanceName, unavailableCause }) => (
-    problem.startsWith(instanceName) && problem.includes(unavailableCause ?? "")
-  ))
-  return facts.error?.split("; ").filter(problem => !shownBySource(problem)).join("; ") ?? ""
+  if (outages.length === 0) return error
+  const longestFirst = outages.map(serverOutageText).sort((a, b) => b.length - a.length)
+  const anyOutage = longestFirst.map(text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")
+  return error.replace(new RegExp(`(?:^|; )(?:${anyOutage})${WAITING_TORRENTS}(?=; |$)`, "g"), "").replace(/^; /, "")
 }
 
 export const WOULD_ADD = "would_add"

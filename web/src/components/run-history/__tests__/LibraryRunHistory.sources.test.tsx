@@ -289,6 +289,20 @@ describe("a run over several instances that lost one of them", () => {
     expect(dialog.getByText(/^Warning:/).textContent).toBe("Warning: the fair turn was not saved")
   })
 
+  it.each([
+    ["all instances", undefined, 1],
+    ["the lost instance", MOVIES, 1],
+    ["the other instance", TV, 0],
+  ])("shows a cause that contains a semicolon as often as it should in the dialog of %s", async (_, instanceId, times) => {
+    const cause = "failed to decrypt password; instance will be unavailable until password is re-entered via web UI"
+    const shared = "torznab failed, only RED/OPS searched: Rig A: timeout; Rig B: status 503"
+    errorMessage = `Movies was not searched: ${cause}. Its torrents wait for the next run; ${shared}`
+    sources = sources?.map(source => source.unavailableCause ? { ...source, unavailableCause: cause } : source)
+    const dialog = await openRun(newClient(), instanceId)
+    expect(dialog.getByText(/^Warning:/).textContent).toBe(`Warning: ${shared}`)
+    expect(screen.getByRole("dialog").textContent?.split("instance will be unavailable")).toHaveLength(times + 1)
+  })
+
   it("keeps the word Failed for a run where no instance finished", async () => {
     status = "failed"
     add(TV, "Show first")
