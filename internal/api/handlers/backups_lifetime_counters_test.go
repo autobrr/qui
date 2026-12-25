@@ -22,6 +22,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/backups"
+	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/activity"
 )
@@ -115,6 +116,7 @@ func TestImportedRunHasItsLifetimeCountersWhenItSucceeds(t *testing.T) {
 type importRig struct {
 	handler    *BackupsHandler
 	instanceID int
+	db         *database.DB
 }
 
 func newImportRig(t *testing.T) importRig {
@@ -124,10 +126,11 @@ func newImportRig(t *testing.T) importRig {
 	require.NoError(t, err)
 	instance, err := instances.Create(t.Context(), "fresh", "http://localhost:8080", "user", "pass", nil, nil, false, nil)
 	require.NoError(t, err)
-	return importRig{handler, instance.ID}
+	t.Cleanup(handler.service.Stop)
+	return importRig{handler, instance.ID, db}
 }
 
-func (r importRig) importFile(t *testing.T, filename string, data []byte) *models.BackupRun {
+func (r importRig) postImport(t *testing.T, filename string, data []byte) *httptest.ResponseRecorder {
 	t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
@@ -142,6 +145,12 @@ func (r importRig) importFile(t *testing.T, filename string, data []byte) *model
 	req.Header.Set("Content-Type", form.FormDataContentType())
 	rec := httptest.NewRecorder()
 	r.handler.ImportManifest(rec, req)
+	return rec
+}
+
+func (r importRig) importFile(t *testing.T, filename string, data []byte) *models.BackupRun {
+	t.Helper()
+	rec := r.postImport(t, filename, data)
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 	var created models.BackupRun
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &created))
@@ -212,6 +221,32 @@ func TestImportWithoutUsableLifetimeCountersKeepsTheTorrents(t *testing.T) {
 				require.Equal(t, testTorrent, entries["b.torrent"])
 				require.NotContains(t, entries, backups.LifetimeCountersFileName)
 			}
+		})
+	}
+}
+
+func TestImportFailsWhenItsRunCannotBeSaved(t *testing.T) {
+	tests := []struct {
+		name     string
+		filename string
+		data     []byte
+	}{
+		{"complete archive", "backup.zip", countersArchive(t, "available", compressCounters(t, countersBody))},
+		{"torrent files still to download", "manifest.json", countersManifest("available")},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rig := newImportRig(t)
+			_, err := rig.db.ExecContext(t.Context(), `CREATE TRIGGER block_first_update BEFORE UPDATE ON instance_backup_runs WHEN NEW.torrent_count > 0 BEGIN SELECT RAISE(ABORT, 'blocked'); END`)
+			require.NoError(t, err)
+
+			require.Equal(t, http.StatusInternalServerError, rig.postImport(t, tc.filename, tc.data).Code)
+
+			rig.handler.service.Stop()
+			runs, err := rig.handler.service.ListRuns(t.Context(), rig.instanceID, 10, 0)
+			require.NoError(t, err)
+			require.Len(t, runs, 1)
+			require.NotEqual(t, models.BackupRunStatusSuccess, runs[0].Status)
 		})
 	}
 }

@@ -1800,10 +1800,10 @@ func (s *Service) ImportManifestFromDir(ctx context.Context, instanceID int, man
 		r.LifetimeCountersPath = run.LifetimeCountersPath
 		return nil
 	}); err != nil {
-		log.Warn().Err(err).Int64("runID", run.ID).Msg("Failed to update metadata for imported run")
-	} else {
-		log.Info().Int64("runID", run.ID).Msg("Successfully updated backup run metadata")
+		log.Error().Err(err).Int64("runID", run.ID).Msg("Failed to update metadata for imported run")
+		return nil, fmt.Errorf("failed to update imported run: %w", err)
 	}
+	log.Info().Int64("runID", run.ID).Msg("Successfully updated backup run metadata")
 
 	if len(missing) > 0 {
 		log.Info().Int("missingCount", len(missing)).Msg("Starting background download of missing torrent blobs")
