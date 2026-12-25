@@ -60,6 +60,7 @@ const OVERLAY = [
   ".github/workflows/triage.yml",
   ".github/scripts/qbit-source.sh",
   "scripts/triage/run.mjs",
+  "scripts/triage/flagged.mjs",
   "scripts/triage/package.json",
   "scripts/triage/package-lock.json",
 ];
