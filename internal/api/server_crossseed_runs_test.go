@@ -315,6 +315,7 @@ func (rig *crossSeedRunsRig) combinedRun(t *testing.T) int64 {
 		Sources: []models.SearchRunSource{
 			{InstanceID: 1, InstanceName: "Movies", State: models.SearchSourceCompleted, CrossSeedsAdded: 3},
 			{InstanceID: 2, InstanceName: "TV", State: models.SearchSourceCompleted},
+			{InstanceID: 4, InstanceName: "Music", State: models.SearchSourceNothingDue},
 		},
 	})
 	require.NoError(t, err)
@@ -374,7 +375,7 @@ func TestLibraryRunRoutesReadCombinedRunsOnlyWithTheFeatureOn(t *testing.T) {
 			require.Equal(t, []int64{combined, rig.libraryRunID}, []int64{all.Runs[0].ID, all.Runs[1].ID})
 			require.Equal(t, [2]int{0, 1}, [2]int{all.Runs[0].InstanceID, all.Runs[1].InstanceID})
 			require.Equal(t, runhistory.ClassCounts{Added: 3, Skipped: 1}, all.Runs[0].Counts)
-			require.Len(t, all.Runs[0].Sources, 2)
+			require.Len(t, all.Runs[0].Sources, 3)
 			require.Equal(t, map[string]int{"no_match": 1}, all.Runs[0].Sources[1].ReasonCounts)
 			require.Equal(t, 4, all.Summary.Added7Days)
 			first := list("?limit=1")
@@ -389,6 +390,7 @@ func TestLibraryRunRoutesReadCombinedRunsOnlyWithTheFeatureOn(t *testing.T) {
 			require.Equal(t, runhistory.ClassCounts{Skipped: 1}, tv.Summary.LastRun.Counts)
 			require.Zero(t, tv.Summary.Added7Days)
 			require.Empty(t, list("?instanceId=2&filter=added").Runs)
+			require.NotContains(t, get(runsPath+"?instanceId=4", http.StatusOK), `"reasonCounts":null`, "an instance without a result has empty counts")
 			require.Equal(t, 3, list("?instanceId=1&filter=added").Runs[0].Added)
 
 			require.Equal(t, runhistory.ClassCounts{Added: 3, Skipped: 1}, page(results).ClassCounts)

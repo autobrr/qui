@@ -34,7 +34,10 @@ func (s *Service) countRunSources(ctx context.Context, runs []*models.CrossSeedS
 	for _, run := range runs {
 		for i := range run.Sources {
 			source := &run.Sources[i]
-			totals := bySource[run.ID][source.InstanceID]
+			totals, counted := bySource[run.ID][source.InstanceID]
+			if !counted {
+				totals.ReasonCounts = runhistory.ReasonCounts{}
+			}
 			source.ReasonCounts = make(map[string]int)
 			for _, reasons := range totals.ReasonCounts {
 				for reason, count := range reasons {
