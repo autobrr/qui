@@ -71,7 +71,17 @@ jobs:
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
+
+      # The cache of setup-go holds no package that is built with -race. The "rest"
+      # shard of the Go tests in release.yml saves this one.
+      - name: Restore the Go race build cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
 
       - name: Create placeholder web dist for embed
         run: mkdir -p web/dist && touch web/dist/.gitkeep

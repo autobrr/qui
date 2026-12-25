@@ -622,7 +622,17 @@ jobs:
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
+
+      # The cache of setup-go holds no package that is built with -race.
+      - name: Restore the Go race build cache
+        id: race-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
 
       - name: Install dependencies
         run: go mod download
@@ -636,24 +646,39 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: |
-          crossseed=(./internal/services/crossseed)
-          api=(./internal/api ./internal/api/handlers ./internal/database)
+          # These packages run most tests one after another, on about one core.
+          # The number is the parts that share the cores of the runner.
+          crossseed=(./internal/services/crossseed=8 ./internal/services/transfer=8 ./internal/api/handlers=4)
+          api=(./internal/api=8 ./internal/database=8)
           case "$SHARD" in
-            crossseed) packages=("${crossseed[@]}") ;;
-            api) packages=("${api[@]}") ;;
+            crossseed) parts=("${crossseed[@]}") ;;
+            api) parts=("${api[@]}") ;;
             rest)
+              split=("${crossseed[@]}" "${api[@]}")
               all=$(go list ./...)
-              sharded=$(go list "${crossseed[@]}" "${api[@]}")
+              sharded=$(go list "${split[@]%=*}")
               mapfile -t packages < <(grep -vxF "$sharded" <<<"$all")
+              "$RUNNER_TEMP/noegress" go test -count=1 -v -race -timeout 20m -coverprofile=coverage-rest.out "${packages[@]}"
+              exit
               ;;
           esac
-          "$RUNNER_TEMP/noegress" go test -v -race -timeout 20m -coverprofile="coverage-$SHARD.out" "${packages[@]}"
+          "$RUNNER_TEMP/noegress" .github/scripts/go-test-parts.sh . "${parts[@]}"
 
       - name: Upload coverage profile
         uses: actions/upload-artifact@v7
         with:
           name: coverage-shard-${{ matrix.shard }}
-          path: coverage-${{ matrix.shard }}.out
+          path: coverage-*.out
+          if-no-files-found: error
+
+      - name: Save the Go race build cache
+        if: matrix.shard == 'rest' && steps.race-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ steps.race-cache.outputs.cache-primary-key }}
 
   test:
     name: Run tests
