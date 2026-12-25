@@ -17,7 +17,7 @@ import { cn, copyTextToClipboard, formatBytes, joinPath } from "@/lib/utils"
 import type { DiscScanRun, TorrentFile } from "@/types"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ChevronRight, Copy, Download, FilePen, FolderPen, Info, type LucideIcon } from "lucide-react"
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { memo, useCallback, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -195,10 +195,6 @@ export const TorrentFileTree = memo(function TorrentFileTree({
       return row ? row.node.id : `row-${index}`
     }, [flatRows]),
   })
-
-  useEffect(() => {
-    virtualizer.measure()
-  }, [flatRows.length, virtualizer])
 
   const virtualRows = virtualizer.getVirtualItems()
 
