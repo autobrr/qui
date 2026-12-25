@@ -554,6 +554,11 @@ func (s *Service) handleJob(ctx context.Context, j job) {
 	s.emitRunActivity(j.instanceID, j.runID)
 
 	result, execErr := s.executeBackup(ctx, j)
+	if execErr == nil {
+		if err := s.store.InsertItems(ctx, j.runID, result.items); err != nil {
+			execErr = fmt.Errorf("save the torrent list: %w", err)
+		}
+	}
 	if execErr != nil {
 		msg := execErr.Error()
 		now := s.now()
@@ -561,6 +566,9 @@ func (s *Service) handleJob(ctx context.Context, j job) {
 			run.Status = models.BackupRunStatusFailed
 			run.CompletedAt = &now
 			run.ErrorMessage = &msg
+			if result != nil {
+				run.ManifestPath = result.manifestRelPath
+			}
 			return nil
 		})
 		log.Error().Err(execErr).Int("instanceID", j.instanceID).Int64("runID", j.runID).Msg("Backup run failed")
@@ -590,12 +598,6 @@ func (s *Service) handleJob(ctx context.Context, j job) {
 			run.ErrorMessage = nil
 			return nil
 		})
-
-		if len(result.items) > 0 {
-			if err := s.store.InsertItems(ctx, j.runID, result.items); err != nil {
-				log.Warn().Err(err).Int64("runID", j.runID).Msg("Failed to persist backup manifest items")
-			}
-		}
 
 		if result.settings != nil {
 			if err := s.applyRetention(ctx, j.instanceID, result.settings); err != nil {
