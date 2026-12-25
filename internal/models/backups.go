@@ -1792,34 +1792,26 @@ func (s *BackupStore) ListEnabledSettings(ctx context.Context) ([]*BackupSetting
 }
 
 func (s *BackupStore) DeleteRunsOlderThan(ctx context.Context, instanceID int, kind BackupRunKind, keep int) ([]int64, error) {
-	if keep <= 0 {
-		query := `
-            SELECT id FROM instance_backup_runs_view
-            WHERE instance_id = ? AND kind = ?
-        `
-		rows, err := s.db.QueryContext(ctx, query, instanceID, string(kind))
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		ids := make([]int64, 0)
-		for rows.Next() {
-			var id int64
-			if err := rows.Scan(&id); err != nil {
-				return nil, err
-			}
-			ids = append(ids, id)
-		}
-
-		if err = rows.Err(); err != nil {
-			return nil, err
-		}
-
-		return ids, nil
+	query := `
+		SELECT id FROM instance_backup_runs_view
+		WHERE instance_id = ? AND kind = ? AND status IN (?, ?, ?)
+	`
+	args := []any{instanceID, string(kind), string(BackupRunStatusSuccess), string(BackupRunStatusFailed), string(BackupRunStatusCanceled)}
+	if keep > 0 {
+		query += `
+			AND (requested_at, id) < (
+				SELECT requested_at, id FROM (
+					SELECT requested_at, id FROM instance_backup_runs_view
+					WHERE instance_id = ? AND kind = ? AND status = ?
+					ORDER BY requested_at DESC, id DESC
+					LIMIT ?
+				) kept
+				ORDER BY requested_at, id
+				LIMIT 1
+			)
+		`
+		args = append(args, instanceID, string(kind), string(BackupRunStatusSuccess), keep)
 	}
-
-	query := deleteRunsOlderThanQuery(dbinterface.DialectOf(s.db))
-	args := []any{instanceID, string(kind), keep}
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -1841,23 +1833,6 @@ func (s *BackupStore) DeleteRunsOlderThan(ctx context.Context, instanceID int, k
 	}
 
 	return ids, nil
-}
-
-func deleteRunsOlderThanQuery(dialect string) string {
-	base := `
-        SELECT id FROM instance_backup_runs_view
-        WHERE instance_id = ? AND kind = ?
-        ORDER BY requested_at DESC
-    `
-	if strings.EqualFold(strings.TrimSpace(dialect), "postgres") {
-		return base + `
-        OFFSET ?
-    `
-	}
-
-	return base + `
-        LIMIT -1 OFFSET ?
-    `
 }
 
 func buildInPlaceholders(count int) string {

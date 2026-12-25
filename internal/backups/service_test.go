@@ -1442,6 +1442,129 @@ func checkApplyRetentionRemovesFilesOnlyDeletedRunsUsed(t *testing.T, db *databa
 	}
 }
 
+func TestApplyRetentionKeepsNewestSuccessfulRunsSQLite(t *testing.T) {
+	t.Parallel()
+	checkApplyRetentionKeepsNewestSuccessfulRuns(t, setupTestBackupDB(t))
+}
+
+func TestApplyRetentionKeepsNewestSuccessfulRunsPostgresIntegration(t *testing.T) {
+	t.Parallel()
+	checkApplyRetentionKeepsNewestSuccessfulRuns(t, testdb.NewMigratedPostgres(t, "backups-retention-status"))
+}
+
+func checkApplyRetentionKeepsNewestSuccessfulRuns(t *testing.T, db *database.DB) {
+	const (
+		hourly   = models.BackupRunKindHourly
+		pending  = models.BackupRunStatusPending
+		running  = models.BackupRunStatusRunning
+		success  = models.BackupRunStatusSuccess
+		failed   = models.BackupRunStatusFailed
+		canceled = models.BackupRunStatusCanceled
+	)
+	type run struct {
+		hour   int
+		kind   models.BackupRunKind
+		status models.BackupRunStatus
+		kept   bool
+	}
+
+	instances, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
+	require.NoError(t, err)
+	store := models.NewBackupStore(db)
+
+	for _, tt := range []struct {
+		name       string
+		keepHourly int
+		runs       []run
+	}{
+		{"failed hourly run and good daily run leave the good hourly run", 1, []run{
+			{1, hourly, success, true},
+			{2, hourly, failed, true},
+			{3, models.BackupRunKindDaily, success, true},
+		}},
+		{"unsuccessful runs take no slot and age out with the successful ones", 2, []run{
+			{1, hourly, success, false},
+			{2, hourly, failed, false},
+			{3, hourly, canceled, false},
+			{4, hourly, success, true},
+			{5, hourly, failed, true},
+			{6, hourly, success, true},
+			{7, hourly, canceled, true},
+		}},
+		{"fewer successful runs than slots", 3, []run{
+			{1, hourly, failed, false},
+			{2, hourly, success, true},
+			{3, hourly, success, true},
+			{4, hourly, failed, true},
+			{5, hourly, failed, true},
+		}},
+		{"no successful run", 1, []run{
+			{1, hourly, failed, true},
+			{2, hourly, canceled, true},
+			{3, hourly, failed, true},
+		}},
+		{"unfinished runs stay", 1, []run{
+			{1, hourly, pending, true},
+			{2, hourly, running, true},
+			{3, hourly, success, false},
+			{4, hourly, success, true},
+		}},
+		{"successful runs requested at the same time", 1, []run{
+			{1, hourly, success, false},
+			{1, hourly, success, true},
+		}},
+		{"zero slots delete every finished run", 0, []run{
+			{1, hourly, pending, true},
+			{2, hourly, running, true},
+			{3, hourly, success, false},
+			{4, hourly, failed, false},
+			{5, hourly, canceled, false},
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			instance, err := instances.Create(ctx, tt.name, "http://localhost:8080", "user", "pass", nil, nil, false, nil)
+			require.NoError(t, err)
+			dataDir := t.TempDir()
+			svc := NewService(store, nil, Config{WorkerCount: 1, DataDir: dataDir}, nil)
+
+			file := func(name string) *string {
+				abs := filepath.Join(dataDir, "backups", name)
+				require.NoError(t, os.MkdirAll(filepath.Dir(abs), 0o755))
+				require.NoError(t, os.WriteFile(abs, []byte(name), 0o600))
+				return new("backups/" + name)
+			}
+			var wantIDs []int64
+			var wantFiles, wantGone []string
+			for i, r := range tt.runs {
+				at := time.Unix(0, 0).UTC().Add(time.Duration(r.hour) * time.Hour)
+				row := &models.BackupRun{InstanceID: instance.ID, Kind: r.kind, Status: r.status, RequestedBy: "tester", RequestedAt: at,
+					ManifestPath: file(fmt.Sprintf("run-%d.json", i)), ArchivePath: file(fmt.Sprintf("run-%d.zip", i))}
+				require.NoError(t, store.CreateRun(ctx, row))
+				paths := []string{*row.ManifestPath, *row.ArchivePath}
+				if r.kept {
+					wantIDs = append(wantIDs, row.ID)
+					wantFiles = append(wantFiles, paths...)
+				} else {
+					wantGone = append(wantGone, paths...)
+				}
+			}
+
+			require.NoError(t, svc.applyRetention(ctx, instance.ID, &models.BackupSettings{KeepHourly: tt.keepHourly, KeepDaily: 1}))
+
+			runIDs, err := store.ListRunIDs(ctx, instance.ID)
+			require.NoError(t, err)
+			require.ElementsMatch(t, wantIDs, runIDs)
+			for _, rel := range wantFiles {
+				require.FileExists(t, filepath.Join(dataDir, filepath.FromSlash(rel)))
+			}
+			for _, rel := range wantGone {
+				require.NoFileExists(t, filepath.Join(dataDir, filepath.FromSlash(rel)))
+			}
+		})
+	}
+}
+
 func TestCleanupOrphanedBlobs(t *testing.T) {
 	t.Parallel()
 
