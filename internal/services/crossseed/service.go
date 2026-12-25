@@ -165,6 +165,8 @@ type Service struct {
 	gazelleLocalCache   *ttlcache.Cache[string, gazelleLocalResult]
 	indexerDomainCache  *ttlcache.Cache[string, string]
 
+	clientCheckGap time.Duration
+
 	automationStore *models.CrossSeedStore
 	runHistory      *runhistory.History
 	blocklistStore  *models.CrossSeedBlocklistStore

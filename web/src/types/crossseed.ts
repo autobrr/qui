@@ -569,9 +569,26 @@ export interface CrossSeedSearchCandidate {
   tags: TorrentTag[]
 }
 
+export type CrossSeedSearchSourceState =
+  | "pending"
+  | "searching"
+  | "completed"
+  | "nothing_due"
+  | "no_matches"
+  | "unavailable"
+  | "interrupted"
+  | "disabled"
+  | "stopped"
+
 export interface CrossSeedSearchSource {
   instanceId: number
   instanceName: string
+  state: CrossSeedSearchSourceState
+  crossSeedInstanceId?: number
+  crossSeedInstanceName?: string
+  unavailableInstanceId?: number
+  unavailableInstanceName?: string
+  unavailableCause?: string
   totalTorrents: number
   processed: number
   torrentsWithCrossSeeds: number

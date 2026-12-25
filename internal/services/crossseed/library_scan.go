@@ -108,6 +108,12 @@ type searchSource struct {
 	movedToRepeats       []*qbt.Torrent
 	firstSearch          firstSearchCheck
 	status               SearchSourceStatus
+
+	loaded, matched  bool
+	searched         bool
+	blocked, suspect bool
+	failedOn         int
+	blockedOn        clientKey
 }
 
 type searchCandidate struct {
@@ -119,12 +125,14 @@ type searchRunState struct {
 	run     *models.CrossSeedSearchRun
 	opts    SearchRunOptions
 	sources []*searchSource
+	clients *clientChecks
 	source  *searchSource
 	queue   models.LibraryScanQueue
 	turns   map[models.LibraryScanQueue]int
 	unsaved map[models.LibraryScanQueue]int
 
 	currentCandidate *SearchCandidateStatus
+	unfinished       *searchSource
 	recentResults    []models.CrossSeedSearchResult
 	added            []models.CrossSeedSearchResult
 	history          searchRunHistory
@@ -226,6 +234,11 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 
 	opts.IntervalSeconds, opts.CooldownMinutes = normalizeSearchRunTiming(opts.IntervalSeconds, opts.CooldownMinutes, len(torznabIDs) == 0)
 
+	sources, clients, err := s.checkSourcesBeforeStart(ctx, &opts)
+	if err != nil {
+		return nil, err
+	}
+
 	s.searchMu.Lock()
 	if s.searchCancel != nil {
 		s.searchMu.Unlock()
@@ -262,6 +275,8 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 	state := &searchRunState{
 		run:           storedRun,
 		opts:          opts,
+		sources:       sources,
+		clients:       clients,
 		recentResults: make([]models.CrossSeedSearchResult, 0, 10),
 		history:       s.libraryRunHistory(storedRun.ID),
 		torznabErr:    torznabErr,
@@ -477,8 +492,10 @@ func (s *Service) validateSearchRunOptions(ctx context.Context, opts *SearchRunO
 		if instance == nil {
 			return fmt.Errorf("%w: instance %d not found", ErrInvalidRequest, instanceID)
 		}
-		if err := s.placement.checkScanRoute(ctx, instance.ID); err != nil {
-			return err
+		if !opts.combined() {
+			if err := s.placement.checkScanRoute(ctx, instance.ID); err != nil {
+				return err
+			}
 		}
 		opts.instanceNames[instance.ID] = instance.Name
 	}
@@ -575,8 +592,12 @@ func (s *Service) searchInTurns(ctx context.Context, state *searchRunState) erro
 		}
 
 		if interval > 0 && delayAfterCandidate {
-			s.setNextWake(state, time.Now().Add(interval))
-			t := time.NewTimer(interval)
+			next := time.Now().Add(interval)
+			if err := s.settleSource(ctx, state, candidate.source); err != nil {
+				return err
+			}
+			s.setNextWake(state, next)
+			t := time.NewTimer(time.Until(next))
 			select {
 			case <-ctx.Done():
 				t.Stop()
@@ -590,8 +611,15 @@ func (s *Service) searchInTurns(ctx context.Context, state *searchRunState) erro
 }
 
 func (s *Service) stopAtSearchLimit(ctx context.Context, state *searchRunState) {
+	state.clients.reread, state.clients.atLimit = true, true
+	if err := s.checkSources(ctx, state); err != nil && ctx.Err() == nil {
+		log.Warn().Err(err).Str("kind", string(state.opts.Kind)).Msg("[CROSSSEED-SEARCH] Failed to check the instances at the search limit")
+	}
 	waiting := 0
 	for _, source := range state.sources {
+		if source.blocked {
+			continue
+		}
 		sourceWaiting := s.countWaitingTorrents(ctx, state, source)
 		s.searchMu.Lock()
 		source.status.WaitingTorrents = sourceWaiting
@@ -649,6 +677,7 @@ func (s *Service) finalizeSearchRun(state *searchRunState, canceled bool) {
 	} else {
 		state.run.Status = models.CrossSeedSearchRunStatusSuccess
 	}
+	state.closeSources(canceled)
 	if state.torznabErr != nil {
 		addRunError(state.run, "torznab failed, only RED/OPS searched: "+state.torznabErr.Error())
 	}
@@ -925,25 +954,42 @@ func (s *Service) duplicateGazelleSites(torrents []*qbt.Torrent, duplicates map[
 }
 
 func (s *Service) refreshSearchQueue(ctx context.Context, state *searchRunState) error {
-	total := 0
-	for _, instanceID := range state.opts.instances() {
-		source, totalEligible, err := s.buildSearchSource(ctx, state, instanceID)
-		if err != nil {
-			return err
-		}
-		total += totalEligible
-
+	if state.sources == nil {
 		s.searchMu.Lock()
-		source.status.TotalTorrents = totalEligible
-		state.sources = append(state.sources, source)
-		state.run.TotalTorrents = total
+		state.sources, state.clients = state.opts.newSources(), s.newClientChecks()
 		s.searchMu.Unlock()
-		s.persistSearchRun(ctx, state)
+	}
+	if !state.opts.combined() {
+		for _, source := range state.sources {
+			if err := s.loadSource(ctx, state, source); err != nil {
+				return err
+			}
+		}
 	}
 	return s.openTurns(ctx, state)
 }
 
-func (s *Service) buildSearchSource(ctx context.Context, state *searchRunState, instanceID int) (*searchSource, int, error) {
+func (s *Service) loadSource(ctx context.Context, state *searchRunState, source *searchSource) error {
+	totalEligible, err := s.fillSearchSource(ctx, state, source)
+	if err != nil {
+		return err
+	}
+	source.loaded = true
+	s.searchMu.Lock()
+	source.status.TotalTorrents = totalEligible
+	state.run.TotalTorrents = 0
+	for _, loaded := range state.sources {
+		state.run.TotalTorrents += loaded.status.TotalTorrents
+	}
+	s.searchMu.Unlock()
+	s.persistSearchRun(ctx, state)
+	return nil
+}
+
+var errListTorrents = errors.New("list torrents")
+
+func (s *Service) fillSearchSource(ctx context.Context, state *searchRunState, source *searchSource) (int, error) {
+	instanceID := source.instanceID
 	queueStart := time.Now()
 	log.Info().Int("instanceID", instanceID).Str("kind", string(state.opts.Kind)).Msg("[CROSSSEED-SEARCH] Building search queue")
 
@@ -959,7 +1005,7 @@ func (s *Service) buildSearchSource(ctx context.Context, state *searchRunState, 
 
 	torrents, err := s.syncManager.GetTorrentRefs(ctx, instanceID, filterOpts)
 	if err != nil {
-		return nil, 0, fmt.Errorf("list torrents: %w", err)
+		return 0, fmt.Errorf("%w: %w", errListTorrents, err)
 	}
 
 	if s.gate.recoverErrored {
@@ -1026,20 +1072,17 @@ func (s *Service) buildSearchSource(ctx context.Context, state *searchRunState, 
 	if scheduled {
 		queue = scheduledSearchQueue(queue, copyAddedOn, state.opts.ScheduleMaxAgeDays, time.Now())
 	}
-	source := &searchSource{
-		instanceID:           instanceID,
-		queue:                queue,
-		skipCache:            make(map[string]bool, len(queue)),
-		staleWork:            make(map[string]candidateStaleWork, len(queue)),
-		duplicateHashes:      duplicates,
-		duplicateSourceSites: s.duplicateGazelleSites(filtered, duplicates),
-		status:               SearchSourceStatus{InstanceID: instanceID, InstanceName: state.opts.instanceNames[instanceID]},
-	}
+	source.matched = len(filtered) > 0
+	source.queue = queue
+	source.skipCache = make(map[string]bool, len(queue))
+	source.staleWork = make(map[string]candidateStaleWork, len(queue))
+	source.duplicateHashes = duplicates
+	source.duplicateSourceSites = s.duplicateGazelleSites(filtered, duplicates)
 
 	if s.automationStore != nil && len(queue) > 0 && (len(state.opts.SpecificHashes) == 0 || len(queue) > 10) {
 		snapshot, err := s.loadSearchHistorySnapshot(ctx, state, source)
 		if err != nil {
-			return nil, 0, fmt.Errorf("load search history: %w", err)
+			return 0, fmt.Errorf("load search history: %w", err)
 		}
 		source.historySnapshot = snapshot
 		defer func() { source.historySnapshot = nil }()
@@ -1049,7 +1092,7 @@ func (s *Service) buildSearchSource(ctx context.Context, state *searchRunState, 
 	for _, torrent := range queue {
 		skip, err := s.shouldSkipCandidate(ctx, state, searchCandidate{source, torrent})
 		if err != nil {
-			return nil, 0, fmt.Errorf("evaluate search candidate %s: %w", torrent.Hash, err)
+			return 0, fmt.Errorf("evaluate search candidate %s: %w", torrent.Hash, err)
 		}
 		if !skip {
 			totalEligible++
@@ -1089,7 +1132,7 @@ func (s *Service) buildSearchSource(ctx context.Context, state *searchRunState, 
 		Dur("took", time.Since(queueStart)).
 		Msg("[CROSSSEED-SEARCH] Search queue ready")
 
-	return source, totalEligible, nil
+	return totalEligible, nil
 }
 
 func scheduledSearchQueue(queue []*qbt.Torrent, groupAddedOn map[string]int64, maxAgeDays int, now time.Time) []*qbt.Torrent {
@@ -1279,6 +1322,7 @@ func (state *searchRunState) scopeFacts(candidate searchCandidate) searchScopeFa
 
 func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunState, candidate searchCandidate) (bool, error) {
 	source, torrent := candidate.source, candidate.torrent
+	state.unfinished = source
 	s.searchMu.Lock()
 	state.run.Processed++
 	source.status.Processed++
@@ -1295,6 +1339,9 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 		return false, nil
 	}
 	if scope.err != nil {
+		if s.deferCandidate(ctx, state, candidate, true) {
+			return false, nil
+		}
 		s.appendSearchResult(ctx, state, source, candidateResult(torrent, runresult.SearchFailed, scope.err.Error(), processedAt))
 		s.finishSearchCandidate(ctx, state, source, 0, true)
 		return false, scope.err
@@ -1320,6 +1367,10 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 		return false, err
 	}
 
+	if s.deferCandidate(ctx, state, candidate, false) {
+		return false, nil
+	}
+
 	searchCtx := jackett.WithSearchPriority(ctx, jackett.RateLimitPriorityBackground)
 	searchResp, err := s.searchTorrentMatches(searchCtx, source.instanceID, torrent.Hash, TorrentSearchOptions{
 		FindIndividualEpisodes: state.opts.findIndividualEpisodes,
@@ -1341,6 +1392,10 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 		}
 		coveredIndexerIDs = append(coveredIndexerIDs, searchResp.CoveredIndexerIDs...)
 	}
+	if err != nil && !canceled && !delayAfterCandidate && s.deferCandidate(ctx, state, candidate, true) {
+		return false, nil
+	}
+	source.searched = source.searched || delayAfterCandidate
 	if !canceled {
 		s.recordGazelleLookups(state, lookups)
 	}
@@ -1383,7 +1438,8 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 			Msg("[CROSSSEED-SEARCH-AUTO] Search returned partial results before timeout")
 	}
 
-	entries, err := s.applySourceSearchResults(ctx, source.instanceID, torrent, searchResp, state.opts.triggerDefaults, processedAt)
+	defaults := state.applyDefaults()
+	entries, err := s.applySourceSearchResults(ctx, source.instanceID, torrent, searchResp, defaults, processedAt)
 	counts := countSourceApplyEntries(entries)
 	s.searchMu.Lock()
 	state.run.CrossSeedsAdded += counts.added
@@ -1393,6 +1449,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 		s.appendSearchAttempt(ctx, state, source, entry.result, entry.recheck)
 	}
 	failed := err != nil || counts.firstErr != nil
+	s.noteApply(source, defaults.linkedReads, failed)
 	s.finishSearchCandidate(ctx, state, source, counts.added, failed)
 	if err != nil {
 		return delayAfterCandidate, err
@@ -1508,6 +1565,9 @@ func (s *Service) finishSearchCandidate(ctx context.Context, state *searchRunSta
 		source.status.TorrentsSkipped++
 	}
 	s.searchMu.Unlock()
+	if !failed || ctx.Err() == nil {
+		state.unfinished = nil
+	}
 	s.persistSearchRun(ctx, state)
 }
 

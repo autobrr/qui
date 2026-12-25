@@ -1,0 +1,412 @@
+// Copyright (c) 2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package crossseed
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseedroute"
+)
+
+type SearchSourceState string
+
+const (
+	SearchSourcePending     SearchSourceState = "pending"
+	SearchSourceSearching   SearchSourceState = "searching"
+	SearchSourceCompleted   SearchSourceState = "completed"
+	SearchSourceNothingDue  SearchSourceState = "nothing_due"
+	SearchSourceNoMatches   SearchSourceState = "no_matches"
+	SearchSourceUnavailable SearchSourceState = "unavailable"
+	SearchSourceInterrupted SearchSourceState = "interrupted"
+	SearchSourceDisabled    SearchSourceState = "disabled"
+	SearchSourceStopped     SearchSourceState = "stopped"
+)
+
+func (state SearchSourceState) finished() bool {
+	return state == SearchSourceCompleted || state == SearchSourceNothingDue || state == SearchSourceNoMatches
+}
+
+func (status *SearchSourceStatus) outage() string {
+	var happened string
+	switch status.State {
+	case SearchSourceUnavailable:
+		happened = "was not searched"
+	case SearchSourceInterrupted:
+		happened = "was interrupted"
+	default:
+		return ""
+	}
+	if status.UnavailableInstanceID != status.InstanceID {
+		happened += " because " + status.UnavailableInstanceName + " is unavailable"
+	}
+	return status.InstanceName + " " + happened + ": " + status.UnavailableCause
+}
+
+func (status *SearchSourceStatus) setOutage(blocker *sourceBlocker) {
+	if blocker.backoff && status.UnavailableInstanceID == blocker.instanceID {
+		return
+	}
+	status.UnavailableInstanceID, status.UnavailableInstanceName, status.UnavailableCause = blocker.instanceID, blocker.instanceName, blocker.cause
+}
+
+type NoSearchSourceError struct {
+	Sources []SearchSourceStatus
+}
+
+func (e *NoSearchSourceError) Error() string {
+	reasons := make([]string, 0, len(e.Sources))
+	for i := range e.Sources {
+		reasons = append(reasons, cmp.Or(e.Sources[i].outage(), e.Sources[i].InstanceName+" is turned off in qui"))
+	}
+	return "no selected instance can be searched: " + strings.Join(reasons, "; ")
+}
+
+func (e *NoSearchSourceError) Unwrap() error { return ErrInvalidRequest }
+
+type sourceNeeds struct {
+	source    *models.Instance
+	crossSeed *models.Instance
+	route     *models.CrossSeedRoute
+	clients   []neededClient
+	err       error
+}
+
+func (needs *sourceNeeds) routeRules() neededClient {
+	return neededClient{instance: needs.crossSeed, route: needs.route}
+}
+
+func (s *placement) needsOf(ctx context.Context, sourceID int) (sourceNeeds, error) {
+	source, err := s.instanceStore.Get(ctx, sourceID)
+	if err != nil {
+		return sourceNeeds{}, fmt.Errorf("load instance: %w", err)
+	}
+	needs := sourceNeeds{source: source}
+	if !source.IsActive || s.crossSeedRoutes == nil {
+		return needs, nil
+	}
+	needs.clients = append(needs.clients, neededClient{instance: source})
+	route, saved, err := s.savedRouteOf(ctx, sourceID)
+	if err != nil {
+		return sourceNeeds{}, fmt.Errorf("read cross-seed route: %w", err)
+	}
+	if route != nil {
+		needs.route, needs.crossSeed = saved, route.crossSeed
+		needs.clients = append(needs.clients, neededClient{instance: route.crossSeed, lists: true})
+	}
+	linked, err := s.crossSeedRoutes.EnabledSources(ctx, route.receiverOf(sourceID))
+	if err != nil {
+		return sourceNeeds{}, err
+	}
+	for _, instance := range linked {
+		if instance.ID != sourceID {
+			needs.clients = append(needs.clients, neededClient{instance: instance})
+		}
+	}
+	return needs, nil
+}
+
+type sourceBlocker struct {
+	instanceID   int
+	instanceName string
+	disabled     bool
+	backoff      bool
+	pending      bool
+	cause        string
+	client       clientKey
+}
+
+func blockedBy(instance *models.Instance, err error) *sourceBlocker {
+	cause := strings.TrimPrefix(err.Error(), crossseedroute.ErrUnavailable.Error()+": ")
+	cause = strings.TrimPrefix(cause, instance.Name+": ")
+	if qbittorrent.IsDeadlineExpired(err) {
+		cause = "qBittorrent did not answer in time"
+	}
+	return &sourceBlocker{
+		instanceID: instance.ID, instanceName: instance.Name, cause: cause,
+		backoff: errors.Is(err, qbittorrent.ErrInstanceInBackoff), pending: errors.Is(err, errNoAnswerYet),
+	}
+}
+
+func (s *Service) askNeeds(ctx, patience context.Context, clients *clientChecks, fresh, alone bool, sources ...*searchSource) []sourceNeeds {
+	needs := make([]sourceNeeds, len(sources))
+	for i, source := range sources {
+		needs[i], needs[i].err = s.placement.needsOf(ctx, source.instanceID)
+	}
+	clients.ask(ctx, patience, needs, fresh, alone)
+	return needs
+}
+
+func (s *Service) blockerOf(clients *clientChecks, source *searchSource, needs *sourceNeeds) *sourceBlocker {
+	if needs.err != nil {
+		return blockedBy(&models.Instance{ID: source.instanceID, Name: source.status.InstanceName}, needs.err)
+	}
+	s.searchMu.Lock()
+	source.status.CrossSeedInstanceID, source.status.CrossSeedInstanceName = 0, ""
+	if needs.crossSeed != nil {
+		source.status.CrossSeedInstanceID, source.status.CrossSeedInstanceName = needs.crossSeed.ID, needs.crossSeed.Name
+	}
+	s.searchMu.Unlock()
+	if !needs.source.IsActive {
+		return &sourceBlocker{instanceID: needs.source.ID, instanceName: needs.source.Name, disabled: true}
+	}
+	client, err := clients.outageOf(needs.clients)
+	if err == nil {
+		return nil
+	}
+	instance := client.instance
+	switch {
+	case client.route != nil && errors.Is(err, crossseedroute.ErrUnavailable):
+		err = errors.Unwrap(err)
+	case client.route != nil && !qbittorrent.IsDeadlineExpired(err):
+		instance = needs.source
+	}
+	blocker := blockedBy(instance, err)
+	blocker.client = client.key()
+	return blocker
+}
+
+func (opts *SearchRunOptions) newSources() []*searchSource {
+	ids := opts.instances()
+	sources := make([]*searchSource, 0, len(ids))
+	for _, id := range ids {
+		sources = append(sources, &searchSource{
+			instanceID: id,
+			status:     SearchSourceStatus{InstanceID: id, InstanceName: opts.instanceNames[id], State: SearchSourcePending},
+		})
+	}
+	return sources
+}
+
+func (s *Service) checkSourcesBeforeStart(ctx context.Context, opts *SearchRunOptions) ([]*searchSource, *clientChecks, error) {
+	if !opts.combined() {
+		return nil, nil, nil
+	}
+	if s.searchRunActive() {
+		return nil, nil, ErrSearchRunActive
+	}
+	sources, clients := opts.newSources(), s.newClientChecks()
+	needs := s.askNeeds(ctx, ctx, clients, true, false, sources...)
+	refused := &NoSearchSourceError{}
+	for i, source := range sources {
+		s.noteBlocker(source, s.blockerOf(clients, source, &needs[i]))
+		if source.blocked {
+			refused.Sources = append(refused.Sources, source.status)
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	if len(refused.Sources) == len(sources) {
+		return nil, nil, refused
+	}
+	return sources, clients, nil
+}
+
+func (s *Service) checkSources(ctx context.Context, state *searchRunState) error {
+	if !state.opts.combined() {
+		return nil
+	}
+	s.completeSources(state)
+	fresh := state.clients.reread || slices.ContainsFunc(state.sources, func(source *searchSource) bool { return source.suspect })
+	if !state.clients.passDue() && !fresh && !state.canRejoin() {
+		return nil
+	}
+	state.clients.reread = false
+	open := make([]*searchSource, 0, len(state.sources))
+	for _, source := range state.sources {
+		if !source.loaded || source.suspect || source.hasWork() || state.clients.recovered(source.blockedOn) {
+			open = append(open, source)
+			if !state.clients.atLimit {
+				state.clients.forget(source.failedOn)
+			}
+		}
+	}
+	return s.checkEach(ctx, state, fresh, false, open...)
+}
+
+func (state *searchRunState) canRejoin() bool {
+	return slices.ContainsFunc(state.sources, func(source *searchSource) bool { return state.clients.recovered(source.blockedOn) })
+}
+
+func (s *Service) completeSources(state *searchRunState) {
+	s.searchMu.Lock()
+	defer s.searchMu.Unlock()
+	for _, source := range state.sources {
+		if source.loaded && !source.suspect && source.status.State == SearchSourceSearching && !source.hasWork() {
+			source.status.State = SearchSourceCompleted
+		}
+	}
+}
+
+func (s *Service) settleSource(ctx context.Context, state *searchRunState, source *searchSource) error {
+	if !state.opts.combined() {
+		return nil
+	}
+	var err error
+	if source.suspect {
+		err = s.checkEach(ctx, state, true, true, source)
+	}
+	s.completeSources(state)
+	return err
+}
+
+func (s *Service) checkEach(ctx context.Context, state *searchRunState, fresh, alone bool, sources ...*searchSource) error {
+	patience, cancel := context.WithTimeout(ctx, clientCheckWait)
+	defer cancel()
+	needs := s.askNeeds(ctx, patience, state.clients, fresh, alone, sources...)
+	for i, source := range sources {
+		if err := s.checkSource(ctx, state, source, &needs[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) checkSource(ctx context.Context, state *searchRunState, source *searchSource, needs *sourceNeeds) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	blocker := s.blockerOf(state.clients, source, needs)
+	recovered := blocker == nil && source.blocked
+	if blocker == nil && !source.loaded {
+		err := s.loadSource(ctx, state, source)
+		switch {
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case errors.Is(err, errListTorrents):
+			client := neededClient{instance: &models.Instance{ID: source.instanceID, Name: source.status.InstanceName}}
+			state.clients.record(client.key(), clientAnswer{err: err})
+			blocker = blockedBy(client.instance, err)
+		case err != nil:
+			return err
+		}
+	}
+	s.noteBlocker(source, blocker)
+	if recovered && !source.blocked && source.hasWork() && state.queue == models.LibraryScanRepeats {
+		state.openQueue(models.LibraryScanFirstSearches)
+	}
+	return nil
+}
+
+func (s *Service) noteBlocker(source *searchSource, blocker *sourceBlocker) {
+	wasBlocked := source.blocked
+	keepsCause := blocker != nil && blocker.pending && source.status.UnavailableInstanceID == blocker.instanceID && (wasBlocked || source.failedOn == blocker.instanceID)
+	source.blocked, source.suspect, source.failedOn, source.blockedOn = blocker != nil, false, 0, clientKey{}
+	if blocker != nil {
+		source.blockedOn = blocker.client
+	}
+	s.searchMu.Lock()
+	status := &source.status
+	switch {
+	case blocker == nil && source.loaded:
+		status.State = source.workState()
+	case blocker == nil:
+		status.State = SearchSourcePending
+	case blocker.disabled:
+		status.State = SearchSourceDisabled
+	case source.searched:
+		status.State = SearchSourceInterrupted
+	default:
+		status.State = SearchSourceUnavailable
+	}
+	if blocker != nil && !blocker.disabled && !keepsCause {
+		status.setOutage(blocker)
+	}
+	s.searchMu.Unlock()
+
+	switch {
+	case blocker == nil && wasBlocked:
+		log.Info().Int("instanceID", source.instanceID).Msg("[CROSSSEED-SEARCH] The Library Scan searches this instance again")
+	case blocker != nil && !wasBlocked && !blocker.disabled:
+		log.Warn().
+			Int("instanceID", source.instanceID).
+			Int("unavailableInstanceID", blocker.instanceID).
+			Str("cause", blocker.cause).
+			Msg("[CROSSSEED-SEARCH] The Library Scan goes on without this instance")
+	}
+}
+
+func (s *Service) noteApply(source *searchSource, reads *linkedReads, failed bool) {
+	source.suspect = failed
+	if reads == nil || reads.outage == nil {
+		return
+	}
+	source.failedOn = reads.outage.instanceID
+	s.searchMu.Lock()
+	source.status.setOutage(reads.outage)
+	s.searchMu.Unlock()
+}
+
+func (source *searchSource) hasWork() bool {
+	return len(source.movedToRepeats) > 0 || slices.ContainsFunc(source.queue[source.index:], func(torrent *qbt.Torrent) bool {
+		return !source.skipCache[torrent.Hash]
+	})
+}
+
+func (source *searchSource) workState() SearchSourceState {
+	switch {
+	case source.status.TotalTorrents > 0 && source.hasWork():
+		return SearchSourceSearching
+	case source.status.TotalTorrents > 0:
+		return SearchSourceCompleted
+	case source.matched:
+		return SearchSourceNothingDue
+	default:
+		return SearchSourceNoMatches
+	}
+}
+
+func (s *Service) deferCandidate(ctx context.Context, state *searchRunState, candidate searchCandidate, suspect bool) bool {
+	if !state.opts.combined() {
+		return false
+	}
+	source := candidate.source
+	source.index--
+	if err := s.checkEach(ctx, state, suspect, true, source); err != nil || !source.blocked {
+		source.index++
+		return false
+	}
+	state.clients.reread = true
+	s.searchMu.Lock()
+	state.run.Processed--
+	source.status.Processed--
+	s.searchMu.Unlock()
+	return true
+}
+
+func (state *searchRunState) closeSources(canceled bool) {
+	if !state.opts.combined() {
+		return
+	}
+	for _, source := range state.sources {
+		status := &source.status
+		if !source.blocked && !status.State.finished() {
+			status.State = SearchSourceCompleted
+			if (canceled || state.lastError != nil) && (state.unfinished == source || source.suspect || !source.loaded || source.hasWork()) {
+				status.State = SearchSourceStopped
+			}
+		}
+		if outage := status.outage(); outage != "" {
+			addRunError(state.run, outage)
+		}
+	}
+	if state.run.Status != models.CrossSeedSearchRunStatusSuccess ||
+		slices.ContainsFunc(state.sources, func(source *searchSource) bool { return source.status.State.finished() }) {
+		return
+	}
+	state.run.Status = models.CrossSeedSearchRunStatusFailed
+	if state.run.ErrorMessage == nil {
+		addRunError(state.run, "every selected instance was turned off in qui")
+	}
+}
