@@ -26,18 +26,18 @@ import (
 )
 
 const (
-	failures = "failures"
-	results  = "results"
-	notices  = "notices"
-	both     = "failures and notices"
-	unset    = "no list of events"
+	failureTarget          = "failures"
+	resultTarget           = "results"
+	noticeTarget           = "notices"
+	failureAndNoticeTarget = "failures and notices"
+	everyEventTarget       = "no list of events"
 
 	idleWorker      = notifications.EventBackupFailed
 	deliveryWorkers = 2
 
-	failed    = string(notifications.EventCrossSeedSearchFailed)
-	succeeded = string(notifications.EventCrossSeedSearchSucceeded)
-	notice    = string(notifications.EventSystemNotice)
+	runFailedEvent    = string(notifications.EventCrossSeedSearchFailed)
+	runSucceededEvent = string(notifications.EventCrossSeedSearchSucceeded)
+	systemNoticeEvent = string(notifications.EventSystemNotice)
 )
 
 type delivery struct {
@@ -67,7 +67,7 @@ func newAlertRig(t *testing.T, names ...string) *alertRig {
 	t.Cleanup(hook.Close)
 	store := models.NewNotificationTargetStore(r.db)
 	for target, events := range map[string][]string{
-		failures: {failed}, results: {succeeded}, notices: {notice}, both: {failed, notice}, unset: nil, string(idleWorker): {string(idleWorker)},
+		failureTarget: {runFailedEvent}, resultTarget: {runSucceededEvent}, noticeTarget: {systemNoticeEvent}, failureAndNoticeTarget: {runFailedEvent, systemNoticeEvent}, everyEventTarget: nil, string(idleWorker): {string(idleWorker)},
 	} {
 		endpoint := hook.URL + "/?target=" + url.QueryEscape(target)
 		_, err := store.Create(t.Context(), &models.NotificationTargetCreate{
@@ -145,11 +145,11 @@ func (r *alertRig) requireDelivered(want map[string]string, texts ...string) map
 }
 
 var (
-	nothing    = map[string]string{}
-	aSummary   = map[string]string{results: succeeded, unset: succeeded}
-	aNewOutage = map[string]string{failures: failed, results: succeeded, both: failed, unset: failed}
-	aNewBlock  = map[string]string{failures: failed, notices: notice, both: notice, unset: failed}
-	aNotice    = map[string]string{notices: notice, both: notice}
+	noMessages = map[string]string{}
+	aSummary   = map[string]string{resultTarget: runSucceededEvent, everyEventTarget: runSucceededEvent}
+	aNewOutage = map[string]string{failureTarget: runFailedEvent, resultTarget: runSucceededEvent, failureAndNoticeTarget: runFailedEvent, everyEventTarget: runFailedEvent}
+	aNewBlock  = map[string]string{failureTarget: runFailedEvent, noticeTarget: systemNoticeEvent, failureAndNoticeTarget: systemNoticeEvent, everyEventTarget: runFailedEvent}
+	aNotice    = map[string]string{noticeTarget: systemNoticeEvent, failureAndNoticeTarget: systemNoticeEvent}
 )
 
 func (r *alertRig) schedule(names ...string) {
@@ -205,8 +205,8 @@ func (r *alertRig) requireAmongFailures(run *models.CrossSeedSearchRun, warning 
 }
 
 const (
-	success = models.CrossSeedSearchRunStatusSuccess
-	partial = models.CrossSeedSearchRunStatusPartial
+	endedSuccess = models.CrossSeedSearchRunStatusSuccess
+	endedPartial = models.CrossSeedSearchRunStatusPartial
 )
 
 func TestLibraryScanAlerts_EachOutageAlertsOnce(t *testing.T) {
@@ -214,51 +214,51 @@ func TestLibraryScanAlerts_EachOutageAlertsOnce(t *testing.T) {
 	r.hold("Movies", "Movie1")
 	r.schedule("Movies", "TV", "Music")
 
-	r.tick(success)
+	r.tick(endedSuccess)
 	r.requireDelivered(aSummary, "Cross-seeds added: 1")
-	r.tick(success)
-	r.requireDelivered(nothing)
+	r.tick(endedSuccess)
+	r.requireDelivered(noMessages)
 
 	r.down("Movies")
-	run := r.tick(partial)
+	run := r.tick(endedPartial)
 	require.Zero(t, run.CrossSeedsAdded)
 	first := r.requireDelivered(aNewOutage, "New outage: Movies\n", "Movies was not searched: ", "Its torrents wait for the next run", "TV: ", "Music: ")
-	require.Equal(t, "Library Scan completed with warnings", first[failures][0].Data.Subject)
-	require.Equal(t, "Movies, TV, Music", first[failures][0].Data.InstanceName)
+	require.Equal(t, "Library Scan completed with warnings", first[failureTarget][0].Data.Subject)
+	require.Equal(t, "Movies, TV, Music", first[failureTarget][0].Data.InstanceName)
 
-	r.requireAmongFailures(r.tick(partial), "Movies was not searched: ")
-	r.requireDelivered(nothing)
+	r.requireAmongFailures(r.tick(endedPartial), "Movies was not searched: ")
+	r.requireDelivered(noMessages)
 	r.restart(string(experimental.MultiInstanceLibraryScan))
-	r.requireAmongFailures(r.tick(partial), "Movies was not searched: ")
-	r.requireDelivered(nothing)
+	r.requireAmongFailures(r.tick(endedPartial), "Movies was not searched: ")
+	r.requireDelivered(noMessages)
 
 	r.down("TV")
-	r.tick(partial)
+	r.tick(endedPartial)
 	r.requireDelivered(aNewOutage, "New outage: TV\n", "Movies was not searched: ", "TV was not searched: ")
 
 	r.hold("Music", "Song1")
-	r.tick(partial)
+	r.tick(endedPartial)
 	r.requireDelivered(aSummary, "Cross-seeds added: 1", "Movies was not searched: ")
 
 	r.up("Movies")
-	r.tick(partial)
-	r.requireDelivered(nothing)
+	r.tick(endedPartial)
+	r.requireDelivered(noMessages)
 	r.down("Movies")
-	r.tick(partial)
+	r.tick(endedPartial)
 	r.requireDelivered(aNewOutage, "New outage: Movies\n")
 
 	r.schedule("TV", "Music")
-	r.tick(partial)
-	r.requireDelivered(nothing)
+	r.tick(endedPartial)
+	r.requireDelivered(noMessages)
 	r.schedule("Movies", "TV", "Music")
-	r.tick(partial)
+	r.tick(endedPartial)
 	r.requireDelivered(aNewOutage, "New outage: Movies\n")
 
 	r.turnOff("TV")
 	r.up("Movies")
-	run = r.tick(success)
+	run = r.tick(endedSuccess)
 	require.Equal(t, models.SearchSourceDisabled, run.Sources[1].State)
-	r.requireDelivered(nothing)
+	r.requireDelivered(noMessages)
 }
 
 func TestLibraryScanAlerts_AnotherClientOfTheSameInstanceIsAnotherOutage(t *testing.T) {
@@ -267,20 +267,20 @@ func TestLibraryScanAlerts_AnotherClientOfTheSameInstanceIsAnotherOutage(t *test
 	r.schedule("Movies", "TV")
 
 	r.down("Seeds")
-	r.tick(partial)
+	r.tick(endedPartial)
 	r.requireDelivered(aNewOutage, "Movies was not searched because Seeds is unavailable: ")
 	r.up("Seeds")
 	r.down("Movies")
-	r.tick(partial)
+	r.tick(endedPartial)
 	r.requireDelivered(aNewOutage, "Movies was not searched: ")
-	r.tick(partial)
-	r.requireDelivered(nothing)
+	r.tick(endedPartial)
+	r.requireDelivered(noMessages)
 
 	r.up("Movies")
 	r.turnOff("Seeds")
-	run := r.tick(partial)
+	run := r.tick(endedPartial)
 	require.Contains(t, *run.ErrorMessage, "Seeds is unavailable: ")
-	r.requireDelivered(nothing)
+	r.requireDelivered(noMessages)
 }
 
 func TestLibraryScanAlerts_ADropAfterARecoveryIsNew(t *testing.T) {
@@ -288,7 +288,7 @@ func TestLibraryScanAlerts_ADropAfterARecoveryIsNew(t *testing.T) {
 	r.hold("TV", "Show1")
 	r.schedule("Movies", "TV")
 	r.down("Movies")
-	r.tick(partial)
+	r.tick(endedPartial)
 	r.requireDelivered(aNewOutage, "TV: completed, 1 of 1 processed, 1 added")
 
 	r.up("Movies")
@@ -296,7 +296,7 @@ func TestLibraryScanAlerts_ADropAfterARecoveryIsNew(t *testing.T) {
 	r.hold("Movies", "Movie1", "Movie2", "Movie3")
 	r.hold("TV", "Show2")
 	r.site.during("Show2", func() { r.down("Movies") })
-	r.tick(partial)
+	r.tick(endedPartial)
 	r.requireDelivered(aNewOutage, "Movies was interrupted: ", "2 of its 3 torrents wait for the next run", "Movies: interrupted, 1 of 3 processed, 1 added")
 }
 
@@ -310,17 +310,17 @@ func TestLibraryScanAlerts_ADeselectionEndsTheOutage(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	r.tick(partial)
+	r.tick(endedPartial)
 	r.requireDelivered(aNewOutage, "New outage: Movies\n")
 
 	r.schedule("Movies", "TV")
-	r.tick(partial)
+	r.tick(endedPartial)
 	r.requireDelivered(aNewOutage, "New outage: Movies\n")
 
 	r.schedule("TV")
 	_, err := r.svc.StartSearchRun(t.Context(), SearchRunOptions{InstanceIDs: r.selection("Movies", "TV"), SitePick: r.settings.SitePick})
 	require.NoError(t, err)
-	r.ended(partial)
+	r.ended(endedPartial)
 	r.requireDelivered(aNewOutage, "Kind: manual", "New outage: Movies\n")
 }
 
@@ -331,7 +331,7 @@ func TestLibraryScanAlerts_EveryStartOfARunSharesTheAlerts(t *testing.T) {
 	r.due()
 	_, err := r.svc.RunScheduledSearchNow(t.Context())
 	require.NoError(t, err)
-	r.ended(partial)
+	r.ended(endedPartial)
 	r.requireDelivered(aNewOutage, "Kind: scheduled")
 
 	manual := func() {
@@ -340,26 +340,26 @@ func TestLibraryScanAlerts_EveryStartOfARunSharesTheAlerts(t *testing.T) {
 		require.NoError(t, err)
 	}
 	manual()
-	r.ended(partial)
+	r.ended(endedPartial)
 	r.requireDelivered(aSummary, "Kind: manual", "Movies was not searched: ")
 
 	r.up("Movies")
 	manual()
-	r.ended(success)
+	r.ended(endedSuccess)
 	r.requireDelivered(aSummary, "Kind: manual")
 	r.down("Movies")
 	manual()
-	r.ended(partial)
+	r.ended(endedPartial)
 	r.requireDelivered(aNewOutage, "Kind: manual")
-	r.tick(partial)
-	r.requireDelivered(nothing)
+	r.tick(endedPartial)
+	r.requireDelivered(noMessages)
 
 	r.up("Movies")
 	r.hold("TV", "Show1", "Show2")
 	r.site.during("Show1", r.svc.CancelSearchRun)
 	manual()
 	r.ended(models.CrossSeedSearchRunStatusCanceled)
-	r.requireDelivered(map[string]string{failures: failed, both: failed, unset: failed}, "Status: canceled")
+	r.requireDelivered(map[string]string{failureTarget: runFailedEvent, failureAndNoticeTarget: runFailedEvent, everyEventTarget: runFailedEvent}, "Status: canceled")
 }
 
 func TestLibraryScanAlerts_ABlockedScheduleAlertsOnceForEachOutage(t *testing.T) {
@@ -375,29 +375,29 @@ func TestLibraryScanAlerts_ABlockedScheduleAlertsOnceForEachOutage(t *testing.T)
 	r.blockedTick(scheduleBlockedInstancesUnavailable)
 	r.requireDelivered(aNewBlock, "TV was not searched: ")
 	r.blockedTick(scheduleBlockedInstancesUnavailable)
-	r.requireDelivered(nothing)
+	r.requireDelivered(noMessages)
 	r.restart(string(experimental.MultiInstanceLibraryScan))
 	r.blockedTick(scheduleBlockedInstancesUnavailable)
-	r.requireDelivered(nothing)
+	r.requireDelivered(noMessages)
 
 	r.turnOn("Movies")
 	r.down("Movies")
 	_, err := r.svc.RunScheduledSearchNow(t.Context())
 	require.ErrorIs(t, err, ErrInvalidRequest)
-	r.requireDelivered(nothing, "the answer tells who pressed the button")
+	r.requireDelivered(noMessages, "the answer tells who pressed the button")
 	r.blockedTick(scheduleBlockedInstancesUnavailable)
 	r.requireDelivered(aNewBlock, "Movies was not searched: ")
 
 	r.up("TV")
-	r.tick(partial)
-	r.requireDelivered(nothing)
+	r.tick(endedPartial)
+	r.requireDelivered(noMessages)
 	r.down("TV")
 	r.blockedTick(scheduleBlockedInstancesUnavailable)
 	r.requireDelivered(aNewBlock)
 
 	r.up("TV")
-	r.tick(partial)
-	r.requireDelivered(nothing)
+	r.tick(endedPartial)
+	r.requireDelivered(noMessages)
 	r.turnOff("TV")
 	r.blockedTick(scheduleBlockedInstancesUnavailable)
 	r.requireDelivered(aNotice)
@@ -411,13 +411,13 @@ func TestLibraryScanAlerts_OneSelectedInstance(t *testing.T) {
 			r.route("Movies", "Seeds")
 			r.schedule("Movies")
 			r.down(down)
-			for _, want := range []map[string]string{aNewBlock, nothing} {
+			for _, want := range []map[string]string{aNewBlock, noMessages} {
 				r.blockedTick(scheduleBlockedInstancesUnavailable)
 				r.requireDelivered(want)
 			}
 			r.up(down)
-			r.tick(success)
-			r.requireDelivered(nothing)
+			r.tick(endedSuccess)
+			r.requireDelivered(noMessages)
 			r.drop(down)
 			r.blockedTick(scheduleBlockedInstancesUnavailable)
 			r.requireDelivered(aNewBlock)
@@ -447,7 +447,7 @@ func TestLibraryScanAlerts_OneSelectedInstance(t *testing.T) {
 	r.sync.lookup = func() error { return fmt.Errorf("%w: database is locked", qbittorrent.ErrLoadInstance) }
 	r.due()
 	require.Equal(t, libraryScheduleRetryDelay, r.failedTick(t))
-	r.requireDelivered(map[string]string{failures: failed, both: failed, unset: failed}, "database is locked")
+	r.requireDelivered(map[string]string{failureTarget: runFailedEvent, failureAndNoticeTarget: runFailedEvent, everyEventTarget: runFailedEvent}, "database is locked")
 }
 
 func TestLibraryScanAlerts_ACanceledScanStillShowsTheRecovery(t *testing.T) {
@@ -478,7 +478,7 @@ func TestLibraryScanAlerts_TheFeatureOffKeepsItsNotifications(t *testing.T) {
 		ScheduleEnabled: new(true), ScheduleIntervalHours: new(6),
 	})
 	r.hold("Movies", "Movie1")
-	offline := map[string]string{failures: failed, both: failed, unset: failed}
+	offline := map[string]string{failureTarget: runFailedEvent, failureAndNoticeTarget: runFailedEvent, everyEventTarget: runFailedEvent}
 
 	r.down("Movies")
 	r.due()
@@ -486,7 +486,7 @@ func TestLibraryScanAlerts_TheFeatureOffKeepsItsNotifications(t *testing.T) {
 	r.requireDelivered(offline, "The Library Scan schedule could not start a run: ")
 	r.due()
 	require.Equal(t, libraryScheduleRetryDelay, r.failedTick(t))
-	r.requireDelivered(nothing)
+	r.requireDelivered(noMessages)
 	r.restart()
 	r.due()
 	require.Equal(t, libraryScheduleRetryDelay, r.failedTick(t))
@@ -499,7 +499,7 @@ func TestLibraryScanAlerts_TheFeatureOffKeepsItsNotifications(t *testing.T) {
 	r.waitRunEnd(t)
 	end := r.delivered()
 	require.Len(t, end, 2)
-	for _, target := range []string{results, unset} {
+	for _, target := range []string{resultTarget, everyEventTarget} {
 		require.Len(t, end[target], 1)
 		require.Equal(t, "Cross-seed seeded search completed", end[target][0].Data.Subject)
 		require.Equal(t, r.clients["Movies"].id, *end[target][0].Data.InstanceID)
@@ -550,14 +550,14 @@ func TestLibraryScanAlerts_AnAlertThatIsNotSavedComesAgain(t *testing.T) {
 	_, err := r.db.ExecContext(t.Context(), `CREATE TRIGGER full_disk BEFORE UPDATE OF outage_alerts ON cross_seed_search_settings BEGIN SELECT RAISE(ABORT, 'disk full'); END`)
 	require.NoError(t, err)
 	r.down("Movies")
-	r.tick(partial)
+	r.tick(endedPartial)
 	r.requireDelivered(aNewOutage)
-	r.tick(partial)
+	r.tick(endedPartial)
 	r.requireDelivered(aNewOutage)
 	_, err = r.db.ExecContext(t.Context(), "DROP TRIGGER full_disk")
 	require.NoError(t, err)
-	r.tick(partial)
+	r.tick(endedPartial)
 	r.requireDelivered(aNewOutage)
-	r.tick(partial)
-	r.requireDelivered(nothing)
+	r.tick(endedPartial)
+	r.requireDelivered(noMessages)
 }
