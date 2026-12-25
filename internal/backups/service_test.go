@@ -1471,6 +1471,7 @@ func checkApplyRetentionKeepsNewestSuccessfulRuns(t *testing.T, db *database.DB)
 	instances, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
 	require.NoError(t, err)
 	store := models.NewBackupStore(db)
+	wantIDsByInstance := map[int][]int64{}
 
 	for _, tt := range []struct {
 		name       string
@@ -1509,9 +1510,22 @@ func checkApplyRetentionKeepsNewestSuccessfulRuns(t *testing.T, db *database.DB)
 			{3, hourly, success, false},
 			{4, hourly, success, true},
 		}},
-		{"successful runs requested at the same time", 1, []run{
+		{"runs requested at the same time", 2, []run{
 			{1, hourly, success, false},
+			{1, hourly, failed, false},
 			{1, hourly, success, true},
+			{1, hourly, failed, true},
+			{1, hourly, success, true},
+		}},
+		{"each schedule has its own slots and other runs have none", 1, []run{
+			{1, models.BackupRunKindManual, success, true},
+			{2, models.BackupRunKindManual, failed, true},
+			{3, hourly, success, false},
+			{4, models.BackupRunKindDaily, success, false},
+			{5, hourly, success, true},
+			{6, models.BackupRunKindDaily, success, true},
+			{7, models.BackupRunKindWeekly, failed, true},
+			{8, models.BackupRunKindManual, success, true},
 		}},
 		{"zero slots delete every finished run", 0, []run{
 			{1, hourly, pending, true},
@@ -1539,7 +1553,7 @@ func checkApplyRetentionKeepsNewestSuccessfulRuns(t *testing.T, db *database.DB)
 			for i, r := range tt.runs {
 				at := time.Unix(0, 0).UTC().Add(time.Duration(r.hour) * time.Hour)
 				row := &models.BackupRun{InstanceID: instance.ID, Kind: r.kind, Status: r.status, RequestedBy: "tester", RequestedAt: at,
-					ManifestPath: file(fmt.Sprintf("run-%d.json", i)), ArchivePath: file(fmt.Sprintf("run-%d.zip", i))}
+					ManifestPath: file(fmt.Sprintf("%d/run-%d.json", instance.ID, i)), ArchivePath: file(fmt.Sprintf("%d/run-%d.zip", instance.ID, i))}
 				require.NoError(t, store.CreateRun(ctx, row))
 				paths := []string{*row.ManifestPath, *row.ArchivePath}
 				if r.kept {
@@ -1550,11 +1564,12 @@ func checkApplyRetentionKeepsNewestSuccessfulRuns(t *testing.T, db *database.DB)
 				}
 			}
 
-			require.NoError(t, svc.applyRetention(ctx, instance.ID, &models.BackupSettings{KeepHourly: tt.keepHourly, KeepDaily: 1}))
+			require.NoError(t, svc.applyRetention(ctx, instance.ID, &models.BackupSettings{KeepHourly: tt.keepHourly, KeepDaily: 1, KeepWeekly: 1}))
 
 			runIDs, err := store.ListRunIDs(ctx, instance.ID)
 			require.NoError(t, err)
 			require.ElementsMatch(t, wantIDs, runIDs)
+			wantIDsByInstance[instance.ID] = wantIDs
 			for _, rel := range wantFiles {
 				require.FileExists(t, filepath.Join(dataDir, filepath.FromSlash(rel)))
 			}
@@ -1562,6 +1577,12 @@ func checkApplyRetentionKeepsNewestSuccessfulRuns(t *testing.T, db *database.DB)
 				require.NoFileExists(t, filepath.Join(dataDir, filepath.FromSlash(rel)))
 			}
 		})
+	}
+
+	for instanceID, wantIDs := range wantIDsByInstance {
+		runIDs, err := store.ListRunIDs(t.Context(), instanceID)
+		require.NoError(t, err)
+		require.ElementsMatch(t, wantIDs, runIDs, "retention of another instance leaves the runs of this one")
 	}
 }
 

@@ -1387,24 +1387,17 @@ func (s *Service) scheduleDueBackups(ctx context.Context) error {
 }
 
 func (s *Service) applyRetention(ctx context.Context, instanceID int, settings *models.BackupSettings) error {
-	kinds := []struct {
-		kind models.BackupRunKind
-		keep int
-	}{
-		{models.BackupRunKindHourly, settings.KeepHourly},
-		{models.BackupRunKindDaily, settings.KeepDaily},
-		{models.BackupRunKindWeekly, settings.KeepWeekly},
-		{models.BackupRunKindMonthly, settings.KeepMonthly},
+	runIDs, err := s.store.ListExpiredRuns(ctx, instanceID, map[models.BackupRunKind]int{
+		models.BackupRunKindHourly:  settings.KeepHourly,
+		models.BackupRunKindDaily:   settings.KeepDaily,
+		models.BackupRunKindWeekly:  settings.KeepWeekly,
+		models.BackupRunKindMonthly: settings.KeepMonthly,
+	})
+	if err != nil {
+		return err
 	}
-
-	for _, cfg := range kinds {
-		runIDs, err := s.store.DeleteRunsOlderThan(ctx, instanceID, cfg.kind, cfg.keep)
-		if err != nil {
-			return err
-		}
-		if err := s.cleanupRunFiles(ctx, runIDs); err != nil {
-			log.Warn().Err(err).Int("instanceID", instanceID).Msg("Failed to cleanup old backup files")
-		}
+	if err := s.cleanupRunFiles(ctx, runIDs); err != nil {
+		log.Warn().Err(err).Int("instanceID", instanceID).Msg("Failed to cleanup old backup files")
 	}
 
 	return nil
@@ -1420,11 +1413,9 @@ func (s *Service) cleanupRunFiles(ctx context.Context, runIDs []int64) error {
 		return err
 	}
 
-	runMap := make(map[int64]*models.BackupRun)
-	for _, run := range runs {
-		if run != nil {
-			runMap[run.ID] = run
-		}
+	filesByRun, err := s.filesOnlyUsedBy(ctx, runs)
+	if err != nil {
+		return err
 	}
 
 	blobPaths, err := s.store.ListTorrentBlobPathsForRuns(ctx, runIDs)
@@ -1433,39 +1424,65 @@ func (s *Service) cleanupRunFiles(ctx context.Context, runIDs []int64) error {
 		blobPaths = nil
 	}
 
-	var filesToDelete []string
-
+	removedRunIDs := make([]int64, 0, len(runIDs))
 	for _, runID := range runIDs {
-		run, exists := runMap[runID]
-		if !exists {
-			continue
-		}
-
-		if run.ManifestPath != nil {
-			if abs := s.ResolveBackupPath(*run.ManifestPath); abs != "" {
-				filesToDelete = append(filesToDelete, abs)
-			} else {
-				log.Warn().Str("path", *run.ManifestPath).Msg("Skipping manifest with unresolvable path during cleanup")
-			}
-		}
-		if run.ArchivePath != nil {
-			if abs := s.ResolveBackupPath(*run.ArchivePath); abs != "" {
-				filesToDelete = append(filesToDelete, abs)
-			} else {
-				log.Warn().Str("path", *run.ArchivePath).Msg("Skipping archive with unresolvable path during cleanup")
-			}
+		if s.deleteFilesParallel(ctx, filesByRun[runID]) {
+			removedRunIDs = append(removedRunIDs, runID)
 		}
 	}
 
-	s.deleteFilesParallel(ctx, filesToDelete)
-
-	if err := s.store.CleanupRuns(ctx, runIDs); err != nil {
-		log.Warn().Err(err).Msg("Failed to cleanup runs from database")
+	if err := s.store.CleanupRuns(ctx, removedRunIDs); err != nil {
+		return fmt.Errorf("remove expired backup runs: %w", err)
 	}
 
 	s.cleanupTorrentBlobs(ctx, blobPaths)
 
 	return nil
+}
+
+func (s *Service) filesOnlyUsedBy(ctx context.Context, runs []*models.BackupRun) (map[int64][]string, error) {
+	filesByRun := make(map[int64][]string, len(runs))
+	var storedPaths []string
+	for _, run := range runs {
+		filesByRun[run.ID] = nil
+		for _, stored := range []*string{run.ManifestPath, run.ArchivePath} {
+			if stored == nil {
+				continue
+			}
+			abs := s.ResolveBackupPath(*stored)
+			if abs == "" {
+				log.Warn().Str("path", *stored).Msg("Skipping backup file with unresolvable path during cleanup")
+				continue
+			}
+			filesByRun[run.ID] = append(filesByRun[run.ID], abs)
+			storedPaths = append(storedPaths, storedPathForms(*stored)...)
+		}
+	}
+
+	slices.Sort(storedPaths)
+	runIDsByPath, err := s.store.ListRunsByFilePath(ctx, slices.Compact(storedPaths))
+	if err != nil {
+		return nil, fmt.Errorf("find other backup runs that use the expired files: %w", err)
+	}
+
+	usedByOthers := make(map[string]bool)
+	for stored, runIDs := range runIDsByPath {
+		for _, runID := range runIDs {
+			if _, expired := filesByRun[runID]; !expired {
+				usedByOthers[s.ResolveBackupPath(stored)] = true
+			}
+		}
+	}
+	for runID, files := range filesByRun {
+		filesByRun[runID] = slices.DeleteFunc(files, func(file string) bool { return usedByOthers[file] })
+	}
+	return filesByRun, nil
+}
+
+func storedPathForms(stored string) []string {
+	rel := backupRelPath(stored)
+	rooted := "backups/" + rel
+	return []string{stored, rel, rooted, strings.ReplaceAll(rel, "/", `\`), strings.ReplaceAll(rooted, "/", `\`)}
 }
 
 func (s *Service) GetSettings(ctx context.Context, instanceID int) (*models.BackupSettings, error) {
@@ -2022,21 +2039,18 @@ func (s *Service) cleanupTorrentBlobs(ctx context.Context, blobPaths []string) {
 	s.deleteFilesParallel(ctx, blobsToDelete)
 }
 
-func (s *Service) deleteFilesParallel(ctx context.Context, paths []string) {
-	if len(paths) == 0 {
-		return
-	}
-
+func (s *Service) deleteFilesParallel(ctx context.Context, paths []string) bool {
+	removed := true
 	for _, path := range paths {
-		select {
-		case <-ctx.Done():
-			return
-		default:
+		if ctx.Err() != nil {
+			return false
 		}
 		if err := removeFile(path); err != nil && !os.IsNotExist(err) {
 			log.Warn().Err(err).Str("path", path).Msg("Failed to remove file during bulk cleanup")
+			removed = false
 		}
 	}
+	return removed
 }
 
 func trackerDomainFromTorrent(t qbt.Torrent) string {
