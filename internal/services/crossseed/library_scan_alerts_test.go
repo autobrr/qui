@@ -478,7 +478,7 @@ func TestLibraryScanAlerts_OneSelectedInstance(t *testing.T) {
 	r.requireDelivered(aNewBlock)
 	r.sync.lookup = func() error { return fmt.Errorf("%w: database is locked", qbittorrent.ErrLoadInstance) }
 	r.due()
-	require.Equal(t, libraryScheduleRetryDelay, r.failedTick(t))
+	require.Equal(t, libraryScheduleRetryDelay, r.svc.libraryScheduleTick(t.Context()))
 	r.requireDelivered(map[string]string{failureTarget: runFailedEvent, failureAndNoticeTarget: runFailedEvent, everyEventTarget: runFailedEvent}, "database is locked")
 }
 

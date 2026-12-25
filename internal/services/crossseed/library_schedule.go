@@ -25,6 +25,7 @@ const (
 	libraryScheduleIdleDelay  = time.Hour
 	maxScheduleIntervalHours  = 100 * 365 * 24
 	maxScheduleMaxAgeDays     = 100 * 365
+	scheduleActivityID        = "library-schedule"
 )
 
 var errScheduleNoInstance = fmt.Errorf("%w: the saved Library settings name no instance", ErrInvalidRequest)
@@ -213,7 +214,7 @@ func (s *Service) scheduledStartFailed(ctx context.Context, err error) {
 	notified := s.scheduleFailureNotified
 	s.scheduleFailureNotified = notified || !noSource
 	s.scheduleMu.Unlock()
-	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch})
+	defer s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, ResourceID: scheduleActivityID})
 
 	var push systemnotice.Push
 	if noSource {
@@ -246,7 +247,11 @@ func (s *Service) endScheduleOutage() {
 	s.scheduleRetryAt = time.Time{}
 	s.scheduleFailureNotified = false
 	s.scheduleMu.Unlock()
+	if _, blocked := s.systemNotices.Opening(systemnotice.LibraryScanScheduleBlocked); !blocked {
+		return
+	}
 	s.systemNotices.Close(systemnotice.LibraryScanScheduleBlocked)
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, ResourceID: scheduleActivityID})
 }
 
 func scheduleBlockedReason(err error) string {

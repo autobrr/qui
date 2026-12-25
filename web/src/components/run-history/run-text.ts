@@ -55,9 +55,11 @@ export function useRunText() {
   const part = (value: OutcomePart) => t(PART_KEY[value.kind], { count: value.count })
   return {
     trigger: (facts: RunFacts) => t(TRIGGER_KEY[facts.trigger]),
-    checked: (facts: RunFacts) => facts.total === undefined
-      ? t("runHistory.checked", { count: facts.checked })
-      : t("runHistory.searched", { count: facts.total, searched: facts.checked }),
+    checked: (facts: RunFacts) => {
+      if (facts.total === undefined) return t("runHistory.checked", { count: facts.checked })
+      if (facts.total === 0 && facts.library?.source) return ""
+      return t("runHistory.searched", { count: facts.total, searched: facts.checked })
+    },
     part,
     outcome: (facts: RunFacts): string => {
       const outcome = runOutcome(facts)

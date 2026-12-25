@@ -90,7 +90,7 @@ async function openHistory(client: QueryClient, instanceId?: number) {
   )
   fireEvent.click(await screen.findByRole("button", { name: /Recent Library Scan runs/ }))
   if (instanceId !== undefined) {
-    await screen.findByRole("button", { name: /Movies|TV/ })
+    await screen.findByRole("list")
     fireEvent.mouseDown(screen.getByRole("tab", { name: instanceId === MOVIES ? "Movies" : "TV" }), { button: 0 })
     await waitFor(() => expect(within(screen.getByRole("list")).queryByText(/Movies|TV/)).toBeNull())
   }
@@ -183,6 +183,14 @@ describe("a run over several instances in the history of one instance", () => {
   })
 })
 
+it("names the instance of a run without a record per instance, in the row and in the dialog", async () => {
+  sources = undefined
+  const row = await openHistory(newClient())
+  expect(row.textContent).toMatch(/ScheduledTV/)
+  fireEvent.click(row)
+  expect((await screen.findByRole("dialog")).textContent).toMatch(/Scheduled·TV·Nothing new/)
+})
+
 describe("a run over several instances that lost one of them", () => {
   const outage = "dial tcp 192.0.2.7:8080: connect: connection refused"
 
@@ -203,12 +211,14 @@ describe("a run over several instances that lost one of them", () => {
     const row = await openHistory(newClient(), instanceId)
     expect(row.textContent).toMatch(outcome)
     expect(screen.getByRole("tab", { name: /^Failed/ }).textContent).toBe("Failed or warnings 0")
+    const named = instanceId && INSTANCES.find(({ id }) => id === instanceId)?.name
+    expect(screen.getByRole("button", { name: /^Recent Library Scan runs/ }).textContent).toMatch(`runs${named ? `${named} · ` : ""}Last run`)
   })
 
   it("says one time in the dialog which instance was unavailable and why, and keeps every other warning", async () => {
     const dialog = await openRun(newClient())
     const lines = within(dialog.getByRole("list", { name: "Instances" })).getAllByRole("listitem").map(line => line.textContent)
-    expect(lines).toEqual([`Movies · Not searchedMovies is unavailable: ${outage}`, "TV · Nothing due"])
+    expect(lines).toEqual([`Movies · Not searched${outage}`, "TV · Nothing due"])
     expect(dialog.getByText(/^Warning:/).textContent).toBe("Warning: the fair turn was not saved")
   })
 
@@ -216,6 +226,13 @@ describe("a run over several instances that lost one of them", () => {
     const dialog = await openRun(newClient(), MOVIES)
     expect(dialog.getByText(`Movies is unavailable: ${outage}`)).toBeTruthy()
     expect(dialog.queryByText(/^Warning:/)).toBeNull()
+  })
+
+  it("shows only the problem of the whole run in the dialog of an instance that the problem stopped", async () => {
+    status = "partial"
+    sources = sources?.map(source => source.instanceId === TV ? { ...source, state: "stopped" } : source)
+    const dialog = await openRun(newClient(), TV)
+    expect(dialog.getByText(/^Warning:/).textContent).toBe("Warning: the fair turn was not saved")
   })
 
   it("keeps the word Failed for a run where no instance finished", async () => {

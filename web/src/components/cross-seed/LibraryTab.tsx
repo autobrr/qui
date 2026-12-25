@@ -39,7 +39,7 @@ import { normalizeNumberList, normalizeStringList, parseNonNegativeInt, searchRu
 import { patchCache } from "@/lib/optimistic"
 import { cn } from "@/lib/utils"
 import { useIncognito } from "@/lib/incognito"
-import { libraryRunState } from "@/lib/run-state"
+import { libraryRunState, type InstanceSelection } from "@/lib/run-state"
 import { redOpsOnlyPick, redOpsPickWithoutKey, sitePickChange, sitePickForSave, sitePickSelected, useSitePickOptions } from "@/lib/site-pick"
 import type {
   CrossSeedAutomationSettings,
@@ -102,7 +102,7 @@ function instanceNames(instances: readonly Instance[]): string {
   return instances.map(instance => instance.name).join(", ")
 }
 
-function selectionState(selected: readonly Instance[]) {
+function selectionState(selected: readonly Instance[]): InstanceSelection {
   if (selected.length === 0) return "none"
   return selected.some(instance => instance.isActive) ? "ready" : "disabled"
 }
@@ -563,7 +563,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
             checked={scheduleEnabled}
             onCheckedChange={value => setScheduleEnabled(!!value)}
           />
-          {searchSettings.scheduleEnabled && <LibraryScheduleAlert savedInstances={savedInstances} />}
+          {searchSettings.scheduleEnabled && <LibraryScheduleAlert savedSelection={savedSelection} />}
           {scheduleEnabled && (
             <div className="grid gap-4 md:grid-cols-3">
               <ScheduleNumberField

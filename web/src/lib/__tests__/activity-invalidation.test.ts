@@ -40,16 +40,18 @@ describe("activityQueryKeys", () => {
     expect(activityQueryKeys(ev({ kind: "dirscan.run" }))).toEqual([["dir-scan"]])
   })
 
-  it("loads again the search status, the Library run lists, and the live Library queries for a search event", () => {
+  it("loads again the search status, the Library run lists, the live Library queries, and the System notices for a search event", () => {
     expect(activityQueryKeys(ev({ kind: "crossseed.search" }))).toEqual([
       ["cross-seed", "search-status"],
       ["cross-seed", "search-runs", "list"],
       ["cross-seed", "search-runs", "live"],
+      ["system-notices"],
     ])
     expect(activityQueryKeys(ev({ kind: "crossseed.search", instanceId: 3 }))).toEqual([
       ["cross-seed", "search-status"],
       ["cross-seed", "search-runs", "list"],
       ["cross-seed", "search-runs", "live"],
+      ["system-notices"],
     ])
   })
 
@@ -93,12 +95,13 @@ describe("invalidateForActivity", () => {
 
     invalidateForActivity(queryClient, ev({ kind: "crossseed.search" }))
 
-    expect(invalidateQueries).toHaveBeenCalledTimes(3)
+    expect(invalidateQueries).toHaveBeenCalledTimes(4)
     const calledKeys = invalidateQueries.mock.calls.map(([arg]) => (arg as { queryKey: QueryKey }).queryKey)
     expect(calledKeys).toEqual([
       ["cross-seed", "search-status"],
       ["cross-seed", "search-runs", "list"],
       ["cross-seed", "search-runs", "live"],
+      ["system-notices"],
     ])
   })
 

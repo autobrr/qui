@@ -35,7 +35,7 @@ const ACTIVITY_REFRESH: Record<ActivityEventKind, (event: ActivityEvent) => Quer
   "orphanscan.run": ({ instanceId: id }) => id ? [["orphan-scan", id]] : [["orphan-scan"]],
   "discscan.run": ({ instanceId: id }) => id ? [["disc-scans", id]] : [["disc-scans"]],
   "crossseed.status": () => [["cross-seed", "status"], RSS_RUN_LIST, RSS_RUN_LIVE],
-  "crossseed.search": () => [["cross-seed", "search-status"], LIBRARY_RUN_LIST, LIBRARY_RUN_LIVE],
+  "crossseed.search": () => [["cross-seed", "search-status"], LIBRARY_RUN_LIST, LIBRARY_RUN_LIVE, ["system-notices"]],
   "runhistory.results": ({ resourceId }) => runHistoryKeys(resourceId),
   "reannounce.activity": ({ instanceId: id }) => id ? [["instance-reannounce-activity", id]] : [["instance-reannounce-activity"]],
   "automation.activity": ({ instanceId: id }) => [
@@ -116,6 +116,7 @@ export const ACTIVITY_FEATURE_PREFIXES: QueryKey[] = [
   ["custom-themes"],
   ["client-settings"],
   ["nav-status"],
+  ["system-notices"],
 ]
 
 export function invalidateAllActivity(queryClient: QueryClient): void {

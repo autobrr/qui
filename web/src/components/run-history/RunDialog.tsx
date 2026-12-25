@@ -34,6 +34,7 @@ interface RunDialogProps {
   source: RunSource
   facts: RunFacts
   title: string
+  instances?: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -44,7 +45,7 @@ interface Counts {
   reasons: CrossSeedResultReasonCounts
 }
 
-export function RunDialog({ source, facts, title, open, onOpenChange }: RunDialogProps) {
+export function RunDialog({ source, facts, title, instances, open, onOpenChange }: RunDialogProps) {
   const { t } = useTranslation("crossseed")
   const incognito = useIncognito()
   const text = useRunText()
@@ -82,16 +83,27 @@ export function RunDialog({ source, facts, title, open, onOpenChange }: RunDialo
   }
 
   const error = runErrorBesideOutages(facts)
+  const checked = text.checked(facts)
   const partial = facts.library !== undefined && facts.status === "partial"
   const head = (
     <span className="flex flex-col gap-1">
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span>{text.trigger(facts)}</span>
+        {instances && facts.library?.sources.length === 0 && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="[overflow-wrap:anywhere]">{instances}</span>
+          </>
+        )}
         {facts.dryRun && <Badge variant="outline" size="sm">{t("runHistory.dryRun")}</Badge>}
         <span aria-hidden="true">·</span>
         <RunOutcome facts={facts} />
-        <span aria-hidden="true">·</span>
-        <span className="tabular-nums">{text.checked(facts)}</span>
+        {checked && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">{checked}</span>
+          </>
+        )}
       </span>
       {error && (
         <span className={cn("[overflow-wrap:anywhere]", partial ? "text-warning" : "text-destructive")}>

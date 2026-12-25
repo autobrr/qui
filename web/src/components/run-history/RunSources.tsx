@@ -19,7 +19,7 @@ export function RunSources({ sources }: { sources: readonly CrossSeedSearchSourc
           <span aria-hidden="true" className="text-muted-foreground"> · </span>
           <span className={SOURCE_STATE_TONE[source.state]}>{t(SOURCE_STATE_KEY[source.state])}</span>
           <SourceCounts source={source} />
-          <SourceOutage source={source} />
+          <SourceOutage source={source} alreadyNamed={source.unavailableInstanceId === source.instanceId} />
         </li>
       ))}
     </ul>
@@ -39,13 +39,14 @@ function SourceCounts({ source }: { source: CrossSeedSearchSource }) {
   return <span className="tabular-nums text-muted-foreground"> · {counts.join(" · ")}</span>
 }
 
-export function SourceOutage({ source }: { source: CrossSeedSearchSource }) {
+export function SourceOutage({ source, alreadyNamed }: { source: CrossSeedSearchSource; alreadyNamed?: boolean }) {
   const { t } = useTranslation("crossseed")
   const incognito = useIncognito()
   if (!source.unavailableInstanceName || (source.state !== "unavailable" && source.state !== "interrupted")) return null
+  const cause = incognito.reason(source.unavailableCause ?? "")
   return (
     <span className="block text-warning [overflow-wrap:anywhere]">
-      {t("runHistory.source.outage", { instance: source.unavailableInstanceName, cause: incognito.reason(source.unavailableCause ?? "") })}
+      {alreadyNamed ? cause : t("runHistory.source.outage", { instance: source.unavailableInstanceName, cause })}
     </span>
   )
 }

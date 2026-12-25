@@ -15,6 +15,7 @@ export interface LibraryRunDetails {
   instanceId?: number
   sources: CrossSeedSearchSource[]
   source?: CrossSeedSearchSource
+  outages: CrossSeedSearchSource[]
 }
 
 export interface RunFacts extends CrossSeedRunCounts {
@@ -71,12 +72,13 @@ export function libraryRunFacts(run: LibraryRunListItem, instanceId?: number): R
       instanceId: run.instanceId,
       sources: source ? [] : run.sources ?? [],
       source,
+      outages: run.sources?.filter(({ unavailableCause }) => unavailableCause) ?? [],
     },
   }
 }
 
 export function runErrorBesideOutages(facts: RunFacts): string {
-  const outages = facts.library?.sources.filter(({ unavailableCause }) => unavailableCause) ?? []
+  const outages = facts.library?.outages ?? []
   const shownBySource = (problem: string) => outages.some(({ instanceName, unavailableCause }) => (
     problem.startsWith(instanceName) && problem.includes(unavailableCause ?? "")
   ))

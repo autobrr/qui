@@ -34,19 +34,10 @@ func (f *scheduleFixture) lastStart(t *testing.T) time.Time {
 	return last
 }
 
-func (f *scheduleFixture) failedTick(t *testing.T) time.Duration {
-	t.Helper()
-	wait := f.svc.libraryScheduleTick(t.Context())
-	f.activity.mu.Lock()
-	defer f.activity.mu.Unlock()
-	f.activity.runStartsAndEnds = 0
-	return wait
-}
-
 func (f *scheduleFixture) requireBlockedTick(t *testing.T, reason string) {
 	t.Helper()
 	before := f.runs(t)
-	wait := f.failedTick(t)
+	wait := f.svc.libraryScheduleTick(t.Context())
 	require.Equal(t, libraryScheduleRetryDelay, wait)
 	require.Equal(t, before, f.runs(t))
 	notices := f.notices.List()

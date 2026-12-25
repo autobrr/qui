@@ -61,8 +61,10 @@ export interface LibraryRunProgress {
   eta?: string
 }
 
+export type InstanceSelection = "none" | "disabled" | "ready"
+
 export interface LibraryRunInput {
-  selection: "none" | "disabled" | "ready"
+  selection: InstanceSelection
   startPending: boolean
   running: boolean
   cancelPending: boolean

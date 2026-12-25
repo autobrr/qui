@@ -44,11 +44,12 @@ export interface RunHistoryProps {
   dialogTitle: (time: string) => string
   pendingRun?: RunFacts
   scopeFilter?: ReactNode
+  scopeName?: string
   failedLabel?: string
   instancesOf?: (facts: RunFacts) => string | undefined
 }
 
-export function RunHistory({ source, title, dialogTitle, pendingRun, scopeFilter, failedLabel, instancesOf }: RunHistoryProps) {
+export function RunHistory({ source, title, dialogTitle, pendingRun, scopeFilter, scopeName, failedLabel, instancesOf }: RunHistoryProps) {
   const { t } = useTranslation("crossseed")
   const text = useRunText()
   const client = useQueryClient()
@@ -59,7 +60,7 @@ export function RunHistory({ source, title, dialogTitle, pendingRun, scopeFilter
   const runs = useInfiniteQuery(runListQuery(source, filter.value))
   const pages = runs.data?.pages ?? []
   const first: RunList<RunFacts> | undefined = pages.at(0)
-  const runningId = [first?.summary.lastRun, ...pages.flatMap(page => page.runs)].find(run => run && isRunning(run))?.id
+  const runningId = runs.isPlaceholderData ? undefined : [first?.summary.lastRun, ...pages.flatMap(page => page.runs)].find(run => run && isRunning(run))?.id
   useQuery(runningRunHeadQuery(client, source, filter.value, runningId))
   const facts = uniqueRuns(pages.flatMap(page => page.runs))
   const lastRun = first?.summary.lastRun ?? undefined
@@ -79,17 +80,18 @@ export function RunHistory({ source, title, dialogTitle, pendingRun, scopeFilter
     if (open && touch && lastRun) preload(lastRun)
   }
 
+  const scoped = (text: string) => scopeName ? `${scopeName} · ${text}` : text
   const summary = () => {
     if (lastRun) {
       return (
         <>
-          <span className="block tabular-nums sm:inline">{t("runHistory.lastRun", { time: formatClockTime(new Date(lastRun.startedAt)), outcome: text.outcome(lastRun) })}</span>
+          <span className="block tabular-nums sm:inline">{scoped(t("runHistory.lastRun", { time: formatClockTime(new Date(lastRun.startedAt)), outcome: text.outcome(lastRun) }))}</span>
           <span aria-hidden="true" className="hidden sm:inline"> · </span>
           <span className="block truncate tabular-nums sm:inline">{t("runHistory.addedInWeek", { count: first?.summary.added7Days ?? 0 })}</span>
         </>
       )
     }
-    if (first) return t("runHistory.noRuns")
+    if (first) return scoped(t("runHistory.noRuns"))
     return runs.isError ? t("runHistory.loadFailed") : undefined
   }
 
@@ -146,6 +148,7 @@ export function RunHistory({ source, title, dialogTitle, pendingRun, scopeFilter
           source={source}
           facts={facts.find(run => run.id === openRun.facts.id) ?? openRun.facts}
           title={dialogTitle(formatDate(new Date(openRun.facts.startedAt)))}
+          instances={instancesOf?.(openRun.facts)}
           open={openRun.open}
           onOpenChange={open => setOpenRun(previous => previous && { ...previous, open })}
         />
