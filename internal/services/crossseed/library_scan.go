@@ -118,6 +118,7 @@ type searchSource struct {
 	loaded, matched  bool
 	searched         bool
 	blocked, suspect bool
+	turnedOff        bool
 	failedOn         int
 	blockedOn        clientKey
 }
@@ -146,6 +147,8 @@ type searchRunState struct {
 	nextWake         time.Time
 	lastError        error
 	lastCandidateErr error
+	outages          []string
+	newOutages       []string
 
 	resolvedTorznabIndexerIDs []int
 	torznabErr                error
@@ -743,6 +746,7 @@ func (s *Service) finalizeSearchRun(state *searchRunState, canceled bool) {
 	} else if err := s.updateSearchRunWithRetry(context.Background(), state.run); err != nil {
 		log.Warn().Err(err).Msg("failed to persist search run state")
 	}
+	s.settleOutageAlerts(context.Background(), state)
 
 	s.searchMu.Lock()
 	if s.searchState == state {

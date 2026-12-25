@@ -45,6 +45,17 @@ func (source *searchSource) setOutage(blocker *sourceBlocker) {
 
 type NoSearchSourceError struct {
 	Sources []models.SearchRunSource
+	outages map[int]int
+}
+
+func (e *NoSearchSourceError) add(source *searchSource) {
+	e.Sources = append(e.Sources, source.status)
+	if unavailable, lost := source.lostInstance(); lost {
+		if e.outages == nil {
+			e.outages = map[int]int{}
+		}
+		e.outages[source.instanceID] = unavailable
+	}
 }
 
 func (e *NoSearchSourceError) Error() string {
@@ -116,9 +127,15 @@ func isOutage(ctx context.Context, err error) bool {
 func noSingleSource(source, unavailable *models.Instance, err error) error {
 	log.Warn().Err(err).Int("instanceID", source.ID).Int("unavailableInstanceID", unavailable.ID).
 		Msg("[CROSSSEED-SCHEDULE] The selected instance cannot be searched")
-	refused := searchSource{status: models.SearchRunSource{InstanceID: source.ID, InstanceName: source.Name, State: models.SearchSourceUnavailable}}
-	refused.setOutage(blockedBy(unavailable, err))
-	return &NoSearchSourceError{Sources: []models.SearchRunSource{refused.status}}
+	blocker := blockedBy(unavailable, err)
+	lost := &searchSource{
+		instanceID: source.ID, blocked: true, turnedOff: blocker.turnedOff,
+		status: models.SearchRunSource{InstanceID: source.ID, InstanceName: source.Name, State: models.SearchSourceUnavailable},
+	}
+	lost.setOutage(blocker)
+	refused := &NoSearchSourceError{}
+	refused.add(lost)
+	return refused
 }
 
 type sourceNeeds struct {
@@ -167,6 +184,7 @@ type sourceBlocker struct {
 	instanceID   int
 	instanceName string
 	disabled     bool
+	turnedOff    bool
 	backoff      bool
 	pending      bool
 	cause        string
@@ -180,7 +198,7 @@ func blockedBy(instance *models.Instance, err error) *sourceBlocker {
 		cause = "qBittorrent did not answer in time"
 	}
 	return &sourceBlocker{
-		instanceID: instance.ID, instanceName: instance.Name, cause: cause,
+		instanceID: instance.ID, instanceName: instance.Name, cause: cause, turnedOff: errors.Is(err, qbittorrent.ErrInstanceDisabled),
 		backoff: errors.Is(err, qbittorrent.ErrInstanceInBackoff), pending: errors.Is(err, errNoAnswerYet),
 	}
 }
@@ -205,7 +223,7 @@ func (s *Service) blockerOf(clients *clientChecks, source *searchSource, needs *
 	}
 	s.searchMu.Unlock()
 	if !needs.source.IsActive {
-		return &sourceBlocker{instanceID: needs.source.ID, instanceName: needs.source.Name, disabled: true}
+		return &sourceBlocker{instanceID: needs.source.ID, instanceName: needs.source.Name, disabled: true, turnedOff: true}
 	}
 	client, err := clients.outageOf(needs.clients)
 	if err == nil {
@@ -248,7 +266,7 @@ func (s *Service) checkSourcesBeforeStart(ctx context.Context, opts *SearchRunOp
 	for i, source := range sources {
 		s.noteBlocker(source, s.blockerOf(clients, source, &needs[i]))
 		if source.blocked {
-			refused.Sources = append(refused.Sources, source.status)
+			refused.add(source)
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -388,6 +406,7 @@ func (s *Service) noteBlocker(source *searchSource, blocker *sourceBlocker) {
 	wasBlocked := source.blocked
 	keepsCause := blocker != nil && blocker.pending && source.status.UnavailableInstanceID == blocker.instanceID && (wasBlocked || source.failedOn == blocker.instanceID)
 	source.blocked, source.suspect, source.failedOn, source.blockedOn = blocker != nil, false, 0, clientKey{}
+	source.turnedOff = blocker != nil && blocker.turnedOff
 	if blocker != nil {
 		source.blockedOn = blocker.client
 	}
@@ -487,6 +506,8 @@ func (state *searchRunState) closeSources(canceled bool) {
 		finished = finished || status.State.Finished()
 		idle = idle || status.State.Finished() && status.Processed == 0
 		if outage := sourceOutage(status); outage != "" {
+			outage += source.outageEffect()
+			state.outages = append(state.outages, outage)
 			addRunError(state.run, outage)
 			lost = true
 		}

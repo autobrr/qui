@@ -116,6 +116,19 @@ type Notice struct {
 	OpenedAt    time.Time `json:"openedAt"`
 }
 
+type PushWhen int
+
+const (
+	PushOnOpen PushWhen = iota
+	PushAlways
+	PushNever
+)
+
+type Push struct {
+	When      PushWhen
+	Otherwise *notifications.Event
+}
+
 type Module struct {
 	notifier notifications.Notifier
 
@@ -135,7 +148,19 @@ func (m *Module) Open(kind Kind, cause string) {
 }
 
 func (m *Module) OpenWithReason(kind Kind, reason, cause string) {
+	m.OpenWithPush(kind, reason, cause, Push{})
+}
+
+func (m *Module) OpenWithPush(kind Kind, reason, cause string, push Push) {
+	notice, opened := m.set(kind, reason, cause)
+	if push.When == PushAlways || push.When == PushOnOpen && opened {
+		m.send(notice, push.Otherwise)
+	}
+}
+
+func (m *Module) set(kind Kind, reason, cause string) (notice Notice, opened bool) {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	notice, isOpen := m.open[kind]
 	if !isOpen {
 		m.openings++
@@ -146,10 +171,7 @@ func (m *Module) OpenWithReason(kind Kind, reason, cause string) {
 	notice.Reason = reason
 	notice.Cause = cause
 	m.open[kind] = notice
-	m.mu.Unlock()
-	if !isOpen {
-		m.send(notice)
-	}
+	return notice, !isOpen
 }
 
 func (m *Module) Close(kind Kind) {
@@ -197,7 +219,7 @@ func (m *Module) List() []Notice {
 	return notices
 }
 
-func (m *Module) send(notice Notice) {
+func (m *Module) send(notice Notice, otherwise *notifications.Event) {
 	if m.notifier == nil {
 		return
 	}
@@ -209,6 +231,7 @@ func (m *Module) send(notice Notice) {
 		Title:        def.title,
 		Message:      def.fix(notice.Reason) + "\nCause: " + notice.Cause,
 		ErrorMessage: notice.Cause,
+		Otherwise:    otherwise,
 	})
 }
 
