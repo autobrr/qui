@@ -602,7 +602,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [crossseed, api, database-even, database-odd, transfer, rest]
+        shard: [crossseed, api, rest]
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -640,17 +640,13 @@ jobs:
         run: |
           # These packages run most tests one after another, on about one core.
           # The number is the parts that share the cores of the runner.
-          crossseed=(./internal/services/crossseed=8)
-          api=(./internal/api=8)
-          database=(./internal/database=8)
-          transfer=(./internal/services/transfer=8 ./internal/api/handlers=4)
+          crossseed=(./internal/services/crossseed=8 ./internal/services/transfer=8 ./internal/api/handlers=4)
+          api=(./internal/api=8 ./internal/database=8)
           case "$SHARD" in
             crossseed) parts=("${crossseed[@]}") ;;
             api) parts=("${api[@]}") ;;
-            database-*) parts=("${database[@]/%//${SHARD#database-}}") ;;
-            transfer) parts=("${transfer[@]}") ;;
             rest)
-              split=("${crossseed[@]}" "${api[@]}" "${database[@]}" "${transfer[@]}")
+              split=("${crossseed[@]}" "${api[@]}")
               all=$(go list ./...)
               sharded=$(go list "${split[@]%=*}")
               mapfile -t packages < <(grep -vxF "$sharded" <<<"$all")
