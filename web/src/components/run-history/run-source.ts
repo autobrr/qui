@@ -25,7 +25,6 @@ export interface RunSource {
   listKey: readonly unknown[]
   liveKey: readonly unknown[]
   scope: readonly unknown[]
-  resultsScope: readonly unknown[]
   listRuns: (params: RunListParams) => Promise<RunList<RunFacts>>
   listResults: (runId: number, params: RunResultsParams) => Promise<CrossSeedRunResultsPage>
 }
@@ -47,12 +46,11 @@ export const rssRunSource: RunSource = {
   listKey: CROSS_SEED_RUN_LIST_KEY,
   liveKey: CROSS_SEED_RUN_LIVE_KEY,
   scope: [],
-  resultsScope: [],
   listRuns: async params => factsOf(await api.listCrossSeedRuns(params), rssRunFacts),
   listResults: (runId, params) => api.listCrossSeedRunResults(runId, params),
 }
 
-export function libraryRunSource(instanceId: number, ownResults: boolean): RunSource {
+export function libraryRunSource(instanceId: number): RunSource {
   return {
     kind: "library",
     filterId: "cross-seed-library-runs",
@@ -60,8 +58,7 @@ export function libraryRunSource(instanceId: number, ownResults: boolean): RunSo
     listKey: [...LIBRARY_RUN_LIST_KEY, instanceId],
     liveKey: LIBRARY_RUN_LIVE_KEY,
     scope: [instanceId],
-    resultsScope: ownResults ? [instanceId] : [],
-    listRuns: async params => factsOf(await api.listCrossSeedSearchRuns(instanceId, params), libraryRunFacts),
-    listResults: (runId, params) => api.listCrossSeedSearchRunResults(runId, ownResults ? { ...params, instanceId } : params),
+    listRuns: async params => factsOf(await api.listCrossSeedSearchRuns(instanceId, params), run => libraryRunFacts(run, instanceId)),
+    listResults: (runId, params) => api.listCrossSeedSearchRunResults(runId, params),
   }
 }

@@ -72,6 +72,7 @@ export type ResultView =
 export interface RunResultsRequest {
   source: RunSource
   runId: number
+  instanceId: number | undefined
   live: boolean
   view: ResultView
   unfoldedHint: number
@@ -110,12 +111,12 @@ function sameFilter(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.slice(0, -1).every((part, index) => part === b[index])
 }
 
-function resultsKey({ source, runId, live, view }: Pick<RunResultsRequest, "source" | "runId" | "live" | "view">) {
-  return [...source.runsKey, "results", runId, live ? "live" : "done", ...source.resultsScope, ...viewKey(view)] as const
+function resultsKey({ source, runId, instanceId, live, view }: Omit<RunResultsRequest, "unfoldedHint">) {
+  return [...source.runsKey, "results", runId, live ? "live" : "done", instanceId, ...viewKey(view)] as const
 }
 
 export function runResultsQuery(request: RunResultsRequest) {
-  const { source, runId, view } = request
+  const { source, runId, instanceId, view } = request
   const first: Cursor = { offset: 0, limit: firstLimit(request) }
   const queryKey = resultsKey(request)
   return infiniteQueryOptions({
@@ -127,6 +128,7 @@ export function runResultsQuery(request: RunResultsRequest) {
       class: view.kind === "class" ? view.resultClass : undefined,
       reason: view.kind === "class" ? view.reason : undefined,
       q: view.search || undefined,
+      instanceId,
     }),
     initialPageParam: first,
     getNextPageParam: (lastPage, pages, lastParam): Cursor | undefined => {
@@ -138,15 +140,16 @@ export function runResultsQuery(request: RunResultsRequest) {
   })
 }
 
-export function newResultsQuery(source: RunSource, runId: number, view: ResultView, shown: CrossSeedRunResultsPage | undefined) {
+export function newResultsQuery({ source, runId, instanceId, view }: Omit<RunResultsRequest, "live" | "unfoldedHint">, shown: CrossSeedRunResultsPage | undefined) {
   return queryOptions({
-    queryKey: [...source.liveKey, runId, ...source.resultsScope, ...viewKey(view), shown?.upTo ?? -1] as const,
+    queryKey: [...source.liveKey, runId, instanceId, ...viewKey(view), shown?.upTo ?? -1] as const,
     queryFn: shown ? () => source.listResults(runId, {
       limit: 1,
       upTo: shown.upTo || undefined,
       class: view.kind === "class" ? view.resultClass : undefined,
       reason: view.kind === "class" ? view.reason : undefined,
       q: view.search || undefined,
+      instanceId,
     }) : skipToken,
     initialData: shown,
     staleTime: 0,
@@ -161,7 +164,7 @@ export function newResultCount(view: ResultView, shownUpTo: number, latest: Cros
   return view.kind === "unfolded" ? latest.newResults - foldedOf(latest.newReasonCounts) : latest.newResults
 }
 
-export function showNewResults(client: QueryClient, request: Pick<RunResultsRequest, "source" | "runId" | "live" | "view">) {
+export function showNewResults(client: QueryClient, request: Omit<RunResultsRequest, "unfoldedHint">) {
   const queryKey = resultsKey(request)
   client.setQueryData<InfiniteData<CrossSeedRunResultsPage, Cursor>>(queryKey, data => data && {
     pages: data.pages.slice(0, 1),
