@@ -156,8 +156,8 @@ mutation-go:
 		case $$? in 0) echo "No committed Go source changes against $(MUTATION_BASE)."; exit 0;; 1) ;; *) exit 1;; esac; \
 		$(MUTATION_WORKTREE) || exit 1; \
 		mkdir "$$run/tmp"; \
-		git diff --name-only --diff-filter=d --merge-base $(MUTATION_BASE) HEAD -- '*.go' ':!*_test.go' > "$$run/changed"; \
-		git ls-files -- '*_test.go' | awk -v root="$$run/wt/" ' \
+		git -c core.quotePath=false diff --name-only --diff-filter=d --merge-base $(MUTATION_BASE) HEAD -- '*.go' ':!*_test.go' > "$$run/changed"; \
+		git -c core.quotePath=false ls-files -- '*_test.go' | awk -v root="$$run/wt/" ' \
 			function dir(file) { return sub(/\/[^\/]*$$/, "", file) ? file : "." } \
 			BEGIN { printf "{\"Replace\": {" } \
 			FNR == NR { keep[dir($$0)]; next } \
