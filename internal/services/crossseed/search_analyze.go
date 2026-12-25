@@ -194,6 +194,7 @@ func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID i
 		ContentMatches:        make([]string, 0),
 		contentType:           contentInfo.ContentType,
 		torznabErr:            torznabErr,
+		completed:             make(chan struct{}),
 	}
 
 	result := &AsyncTorrentAnalysis{
@@ -260,7 +261,10 @@ func (s *Service) filterAnalysisIndexers(ctx context.Context, instanceID int, ha
 
 		if enableContentFiltering {
 			if len(capabilityIndexers) > 0 {
-				go s.performAsyncContentFiltering(context.Background(), instanceID, hash, capabilityIndexers, indexerInfo, filteringState) //nolint:gosec // G118: async filtering must outlive the request that queued it
+				go func() {
+					defer close(filteringState.completed)
+					s.performAsyncContentFiltering(context.WithoutCancel(ctx), instanceID, hash, capabilityIndexers, indexerInfo, filteringState)
+				}()
 			} else {
 				filteringState.Lock()
 				filteringState.FilteredIndexers = []int{}
@@ -797,6 +801,10 @@ func (c *gazelleClientSet) deniedErr(host string) error {
 	return c.denied[host]
 }
 
+func (c *gazelleClientSet) canAsk(host string) bool {
+	return c.keyErrs[host] == nil && c.deniedErr(host) == nil
+}
+
 func (c *gazelleClientSet) deny(host string, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -859,6 +867,8 @@ func (s *Service) waitForContentFilteringCompletion(ctx context.Context, state *
 		}
 
 		select {
+		case <-state.completed:
+			return true, time.Since(start), false
 		case <-ticker.C:
 			state.RLock()
 			completed := state.ContentCompleted

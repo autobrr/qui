@@ -91,6 +91,7 @@ type AddFacts struct {
 	recovery             recoveryLayout
 	RecoverMissingFiles  bool
 	ManualAssembly       bool
+	LinkedReads          *linkedReads
 	SeasonPackLinked     float64
 	SeasonPackRun        *models.SeasonPackRun
 
@@ -201,8 +202,9 @@ func (f AddFacts) settleGate(verify, disc, linkRecheck, sizeOnlyAlbum, dirScanPe
 }
 
 type PreAddCheck struct {
-	instanceID int
-	hashes     []infohash.Hash
+	instanceID  int
+	hashes      []infohash.Hash
+	linkedReads *linkedReads
 }
 
 type AddOutcome int
@@ -231,8 +233,11 @@ type AddResult struct {
 const blocklistCheckFailed = "Failed to check cross-seed blocklist"
 
 func (a *Adder) Check(ctx context.Context, instanceID int, facts AddFacts, hashes ...infohash.Hash) (PreAddCheck, *AddResult) {
-	check := PreAddCheck{instanceID: instanceID, hashes: infohash.NewSet(hashes...).Hashes()}
+	check := PreAddCheck{instanceID: instanceID, hashes: infohash.NewSet(hashes...).Hashes(), linkedReads: facts.LinkedReads}
 
+	if err := facts.LinkedReads.refresh(ctx, a.routes, instanceID); err != nil {
+		return PreAddCheck{}, &AddResult{Status: runresult.Error, Message: err.Error(), Err: err}
+	}
 	existing, exists, err := a.sync.HasTorrentByAnyHash(ctx, instanceID, check.hashes)
 	if err != nil {
 		return PreAddCheck{}, &AddResult{Status: runresult.Error, Message: fmt.Sprintf("Failed to check existing torrents: %v", err), Err: err}
@@ -345,6 +350,7 @@ func (a *Adder) Add(ctx context.Context, req AddRequest) AddResult {
 			Int("instanceID", instanceID).
 			Strs("torrentHashes", hashStrings(req.Check.hashes)).
 			Msg("Failed to add cross-seed torrent")
+		req.Check.linkedReads.noteAdd(ctx, err)
 		return AddResult{Status: runresult.Error, Message: fmt.Sprintf("Failed to add torrent: %v", err), Err: err}
 	}
 	ctx = context.WithoutCancel(ctx)

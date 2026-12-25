@@ -16091,6 +16091,9 @@ components:
     CrossSeedSearchCandidate:
       type: object
       properties:
+        instanceId:
+          type: integer
+          description: The instance of the current candidate. Set only for a run over more than one instance.
         torrentHash:
           type: string
         torrentName:
@@ -16131,6 +16134,68 @@ components:
           format: date-time
           nullable: true
           description: When the Library Scan schedule starts its next run. Set only while the schedule is on. A time in the past means that the run is due and waits for the active run to end, or for the hourly retry.
+        sources:
+          type: array
+          description: The progress of each instance. Set only while a run over more than one instance is active.
+          items:
+            $ref: '#/components/schemas/CrossSeedSearchSource'
+
+    CrossSeedSearchSource:
+      type: object
+      required:
+        - instanceId
+        - instanceName
+        - state
+        - totalTorrents
+        - processed
+        - torrentsWithCrossSeeds
+        - crossSeedsAdded
+        - torrentsFailed
+        - torrentsSkipped
+        - waitingTorrents
+        - reasonCounts
+      properties:
+        instanceId:
+          type: integer
+        instanceName:
+          type: string
+        state:
+          type: string
+          enum: [pending, searching, completed, nothing_due, no_matches, unavailable, interrupted, disabled, stopped]
+          description: What the run did with this instance. unavailable means that it was never searched, and interrupted means that qui lost it during the run. disabled means that the instance is turned off in qui.
+        crossSeedInstanceId:
+          type: integer
+          description: The Cross-seed instance that receives the adds. Absent when they stay on this instance.
+        crossSeedInstanceName:
+          type: string
+        unavailableInstanceId:
+          type: integer
+          description: The instance that last blocked this one. It can be this instance, its Cross-seed instance, or another Source instance of that Cross-seed instance. It stays set after a recovery.
+        unavailableInstanceName:
+          type: string
+        unavailableCause:
+          type: string
+        totalTorrents:
+          type: integer
+          description: Search candidates of this instance that are due
+        processed:
+          type: integer
+        torrentsWithCrossSeeds:
+          type: integer
+        crossSeedsAdded:
+          type: integer
+        torrentsFailed:
+          type: integer
+        torrentsSkipped:
+          type: integer
+        waitingTorrents:
+          type: integer
+          description: Search candidates that the shared limit left for the next run. They count as neither skipped nor failed.
+        reasonCounts:
+          type: object
+          description: The number of results for each result reason
+          additionalProperties:
+            type: integer
 
     CrossSeedRunRequest:
       type: object

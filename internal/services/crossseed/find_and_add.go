@@ -192,7 +192,7 @@ func (s *singleAdd) process(
 	torrentInfo *metainfo.Info,
 	addedTo map[int]struct{},
 ) InstanceCrossSeedResult {
-	route, routeErr := s.placement.routeOf(ctx, candidate.InstanceID)
+	route, routeErr := s.placement.routeOf(ctx, candidate.InstanceID, req.linkedReads)
 	candidate.route = route
 	result := candidate.newResult(runresult.Error, "")
 	if routeErr != nil {
@@ -206,7 +206,7 @@ func (s *singleAdd) process(
 		result.Message = "Torrent already added to " + receiverName + " in this run"
 		return result
 	}
-	check, refusal := s.adder.Check(ctx, receiverID, AddFacts{}, torrentHash, torrentHashV2)
+	check, refusal := s.adder.Check(ctx, receiverID, AddFacts{LinkedReads: req.linkedReads}, torrentHash, torrentHashV2)
 	if refusal != nil {
 		candidate.refuse(&result, *refusal)
 		return result

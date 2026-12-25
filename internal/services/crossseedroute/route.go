@@ -81,6 +81,38 @@ func (s *Service) CheckAvailable(ctx context.Context, instanceID int, forListing
 	return nil
 }
 
+func (s *Service) CheckReachable(ctx context.Context, instance *models.Instance, forListing bool, freshness qbittorrent.TorrentFreshness) error {
+	if err := s.CheckAvailable(ctx, instance.ID, forListing); err != nil {
+		return err
+	}
+	if _, err := s.syncManager.TorrentRefsByHash(ctx, instance.ID, nil, freshness); err != nil {
+		return fmt.Errorf("%w: %s: %w", ErrUnavailable, instance.Name, err)
+	}
+	return nil
+}
+
+func (s *Service) Instance(ctx context.Context, id int) (*models.Instance, error) {
+	return s.instances.Get(ctx, id)
+}
+
+func (s *Service) EnabledSources(ctx context.Context, crossSeedInstanceID int) ([]*models.Instance, error) {
+	ids, err := s.ListSources(ctx, crossSeedInstanceID)
+	if err != nil {
+		return nil, fmt.Errorf("read cross-seed routes: %w", err)
+	}
+	enabled := make([]*models.Instance, 0, len(ids))
+	for _, id := range ids {
+		instance, err := s.instances.Get(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("load instance: %w", err)
+		}
+		if instance.IsActive {
+			enabled = append(enabled, instance)
+		}
+	}
+	return enabled, nil
+}
+
 func (s *Service) Get(ctx context.Context, sourceInstanceID int) (*models.CrossSeedRoute, error) {
 	route, err := s.CrossSeedRouteStore.Get(ctx, sourceInstanceID)
 	if err != nil || route == nil {

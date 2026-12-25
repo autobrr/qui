@@ -124,6 +124,7 @@ type seasonPackPrep struct {
 	manual         bool
 	heldOnly       bool
 	skipAutoResume bool
+	linkedReads    *linkedReads
 	rejected       map[string]string
 	settings       *models.CrossSeedAutomationSettings
 	packName       string
@@ -324,6 +325,7 @@ func (s *Service) applySeasonPack(ctx context.Context, req seasonPackRequest) (*
 		return &seasonPackApplyResult{outcome: refusal, message: message}, nil
 	}
 
+	prep.linkedReads = req.linkedReads
 	return s.applyPreparedSeasonPack(ctx, prep, req.indexer)
 }
 
@@ -343,7 +345,7 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 	unblocked := make([]*models.Instance, 0, len(prep.eligible))
 	blockedID := 0
 	for _, inst := range prep.eligible {
-		route, routeErr := s.placement.routeOf(ctx, inst.ID)
+		route, routeErr := s.placement.routeOf(ctx, inst.ID, prep.linkedReads)
 		if routeErr != nil {
 			status, message := routeFailure(routeErr)
 			outcome := seasonPackRouteOutcome(status)
@@ -352,7 +354,7 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 		}
 		receiverID := route.receiverOf(inst.ID)
 		routes[inst.ID] = route
-		check, refusal := s.adder.Check(ctx, receiverID, AddFacts{}, hashes...)
+		check, refusal := s.adder.Check(ctx, receiverID, AddFacts{LinkedReads: prep.linkedReads}, hashes...)
 		if refusal == nil && pack.addedTo[receiverID] {
 			refusal = &AddResult{Status: runresult.Exists, Message: existsInThisInstance}
 		}
@@ -1007,6 +1009,7 @@ func (s *Service) computeCoverage(ctx context.Context, prep *seasonPackPrep, loo
 	for _, inst := range prep.eligible {
 		torrents, err := torrentsOf(inst.ID)
 		if err != nil {
+			prep.linkedReads.note(ctx, inst, err)
 			return nil, nil, false, fmt.Errorf("load cached torrents for instance %d: %w", inst.ID, err)
 		}
 

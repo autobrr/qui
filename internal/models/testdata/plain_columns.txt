@@ -101,6 +101,8 @@ cross_seed_feed_items.info_hash
 cross_seed_feed_items.last_seen_at
 cross_seed_feed_items.last_status
 cross_seed_feed_items.title
+cross_seed_library_scan_turns.instance_id
+cross_seed_library_scan_turns.queue
 cross_seed_partial_pool_member_files.created_at
 cross_seed_partial_pool_member_files.file_index
 cross_seed_partial_pool_member_files.id

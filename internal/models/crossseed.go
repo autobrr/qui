@@ -1234,11 +1234,15 @@ func (s *CrossSeedStore) LastScheduledSearchRun(ctx context.Context) (time.Time,
 }
 
 func (s *CrossSeedStore) SetLastScheduledSearchRun(ctx context.Context, startedAt time.Time) error {
+	return saveLastScheduledSearchRun(ctx, s.db, startedAt)
+}
+
+func saveLastScheduledSearchRun(ctx context.Context, db searchRunDB, startedAt time.Time) error {
 	const query = `
 		INSERT INTO cross_seed_search_settings (id, last_scheduled_run_at) VALUES (1, ?)
 		ON CONFLICT(id) DO UPDATE SET last_scheduled_run_at = excluded.last_scheduled_run_at
 	`
-	if _, err := s.db.ExecContext(ctx, query, startedAt); err != nil {
+	if _, err := db.ExecContext(ctx, query, startedAt); err != nil {
 		return fmt.Errorf("save last scheduled search run: %w", err)
 	}
 	return nil
@@ -1440,11 +1444,19 @@ func (s *CrossSeedStore) RunTotalsSince(ctx context.Context, since time.Time) (a
 }
 
 func (s *CrossSeedStore) CreateSearchRun(ctx context.Context, run *CrossSeedSearchRun) (*CrossSeedSearchRun, error) {
+	id, err := insertSearchRun(ctx, s.db, run)
+	if err != nil {
+		return nil, err
+	}
+	return s.GetSearchRun(ctx, id)
+}
+
+func insertSearchRun(ctx context.Context, db searchRunDB, run *CrossSeedSearchRun) (int64, error) {
 	if run == nil {
-		return nil, errors.New("run cannot be nil")
+		return 0, errors.New("run cannot be nil")
 	}
 	if run.InstanceID <= 0 {
-		return nil, errors.New("instance id must be positive")
+		return 0, errors.New("instance id must be positive")
 	}
 	if run.StartedAt.IsZero() {
 		run.StartedAt = time.Now().UTC()
@@ -1455,15 +1467,15 @@ func (s *CrossSeedStore) CreateSearchRun(ctx context.Context, run *CrossSeedSear
 
 	filtersJSON, err := encodeSearchFilters(run.Filters)
 	if err != nil {
-		return nil, fmt.Errorf("encode filters: %w", err)
+		return 0, fmt.Errorf("encode filters: %w", err)
 	}
 	indexersJSON, err := encodeIntSlice(run.IndexerIDs)
 	if err != nil {
-		return nil, fmt.Errorf("encode indexers: %w", err)
+		return 0, fmt.Errorf("encode indexers: %w", err)
 	}
 	gazelleJSON, err := encodeGazelleSummary(run.GazelleSummary)
 	if err != nil {
-		return nil, fmt.Errorf("encode RED/OPS summary: %w", err)
+		return 0, fmt.Errorf("encode RED/OPS summary: %w", err)
 	}
 
 	const query = `
@@ -1477,7 +1489,7 @@ func (s *CrossSeedStore) CreateSearchRun(ctx context.Context, run *CrossSeedSear
 	`
 
 	var insertedID int64
-	err = s.db.QueryRowContext(ctx, query,
+	err = db.QueryRowContext(ctx, query,
 		run.InstanceID,
 		run.Kind,
 		run.Status,
@@ -1499,10 +1511,10 @@ func (s *CrossSeedStore) CreateSearchRun(ctx context.Context, run *CrossSeedSear
 		run.WaitingTorrents,
 	).Scan(&insertedID)
 	if err != nil {
-		return nil, fmt.Errorf("insert search run: %w", err)
+		return 0, fmt.Errorf("insert search run: %w", err)
 	}
 
-	return s.GetSearchRun(ctx, insertedID)
+	return insertedID, nil
 }
 
 func (s *CrossSeedStore) UpdateSearchRun(ctx context.Context, run *CrossSeedSearchRun) error {
@@ -1616,6 +1628,10 @@ func (s *CrossSeedStore) UpdateSearchRunProgress(ctx context.Context, run *Cross
 }
 
 func (s *CrossSeedStore) GetSearchRun(ctx context.Context, id int64) (*CrossSeedSearchRun, error) {
+	return getSearchRun(ctx, s.db, id)
+}
+
+func getSearchRun(ctx context.Context, db searchRunDB, id int64) (*CrossSeedSearchRun, error) {
 	const query = `
 		SELECT id, instance_id, kind, status, started_at, completed_at,
 		       total_torrents, processed, torrents_with_cross_seeds, cross_seeds_added,
@@ -1626,7 +1642,7 @@ func (s *CrossSeedStore) GetSearchRun(ctx context.Context, id int64) (*CrossSeed
 		WHERE id = ?
 	`
 
-	row := s.db.QueryRowContext(ctx, query, id)
+	row := db.QueryRowContext(ctx, query, id)
 	return scanCrossSeedSearchRun(row)
 }
 

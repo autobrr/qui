@@ -28,10 +28,11 @@ func TestFinishSearchCandidate_BucketsReconcileWithProcessed(t *testing.T) {
 		{crossSeedsAdded: 0, failed: true},
 		{crossSeedsAdded: 0, failed: false},
 	}
+	source := &searchSource{}
 	for _, c := range candidates {
 		state.run.Processed++
 		state.run.CrossSeedsAdded += c.crossSeedsAdded
-		service.finishSearchCandidate(t.Context(), state, c.crossSeedsAdded, c.failed)
+		service.finishSearchCandidate(t.Context(), state, source, c.crossSeedsAdded, c.failed)
 	}
 
 	run := state.run
@@ -39,6 +40,7 @@ func TestFinishSearchCandidate_BucketsReconcileWithProcessed(t *testing.T) {
 	require.Equal(t, 2, run.TorrentsWithCrossSeeds)
 	require.Equal(t, 1, run.TorrentsFailed, "a candidate with one add and one failure is not a failed candidate")
 	require.Equal(t, 1, run.TorrentsSkipped)
+	require.Equal(t, SearchSourceStatus{TorrentsWithCrossSeeds: 2, TorrentsFailed: 1, TorrentsSkipped: 1}, source.status)
 	require.Equal(t, run.Processed, run.TorrentsWithCrossSeeds+run.TorrentsFailed+run.TorrentsSkipped)
 }
 
@@ -63,14 +65,16 @@ func TestApplyEnsembleSearchResults_AddAfterFailureCountsAsAdded(t *testing.T) {
 		{Indexer: "Example", IndexerID: 10, Title: "Show.Title.S01.1080p.WEB.H264-A", GUID: "a", DownloadURL: baseURL + "/a.torrent"},
 		{Indexer: "Other", IndexerID: 11, Title: "Show.Title.S01.720p.WEB.H264-B", GUID: "b", DownloadURL: baseURL + "/b.torrent"},
 	}
+	source := &searchSource{instanceID: state.opts.InstanceID}
 	state.run.Processed++
-	service.applyEnsembleSearchResults(ctx, state, group, key, "query", &jackett.SearchResponse{JobID: jobID, Results: results}, time.Now().UTC())
+	service.applyEnsembleSearchResults(ctx, state, searchCandidate{source, group}, key, "query", &jackett.SearchResponse{JobID: jobID, Results: results}, time.Now().UTC())
 
 	run := state.run
 	require.Equal(t, 2, applies)
 	require.Equal(t, map[int]string{10: "failed", 11: "added"}, historyBadges(t, indexers, jobID))
 	require.Equal(t, 1, run.CrossSeedsAdded)
 	require.Equal(t, 1, run.TorrentsWithCrossSeeds)
+	require.Equal(t, 1, source.status.CrossSeedsAdded)
 	require.Equal(t, 0, run.TorrentsFailed)
 	require.Equal(t, 0, run.TorrentsSkipped)
 	require.Equal(t, run.Processed, run.TorrentsWithCrossSeeds+run.TorrentsFailed+run.TorrentsSkipped)
