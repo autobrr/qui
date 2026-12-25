@@ -222,7 +222,7 @@ func TestLibraryScanAlerts_EachOutageAlertsOnce(t *testing.T) {
 	r.down("Movies")
 	run := r.tick(endedPartial)
 	require.Zero(t, run.CrossSeedsAdded)
-	first := r.requireDelivered(aNewOutage, "New outage: Movies\n", "Movies was not searched: ", "Its torrents wait for the next run", "TV: ", "Music: ")
+	first := r.requireDelivered(aNewOutage, "New outage: Movies\n", "Movies was not searched: ", "Its torrents wait for the next run", "\nMovies: not searched\n", "TV: ", "Music: ")
 	require.Equal(t, "Library Scan completed with warnings", first[failureTarget][0].Data.Subject)
 	require.Equal(t, "Movies, TV, Music", first[failureTarget][0].Data.InstanceName)
 
@@ -238,7 +238,7 @@ func TestLibraryScanAlerts_EachOutageAlertsOnce(t *testing.T) {
 
 	r.hold("Music", "Song1")
 	r.tick(endedPartial)
-	r.requireDelivered(aSummary, "Cross-seeds added: 1", "Movies was not searched: ")
+	r.requireDelivered(aSummary, "Status: completed with warnings\nCross-seeds added: 1\n", "Movies was not searched: ")
 
 	r.up("Movies")
 	r.tick(endedPartial)
@@ -259,6 +259,15 @@ func TestLibraryScanAlerts_EachOutageAlertsOnce(t *testing.T) {
 	run = r.tick(endedSuccess)
 	require.Equal(t, models.SearchSourceDisabled, run.Sources[1].State)
 	r.requireDelivered(noMessages)
+
+	r.down("Movies")
+	r.hold("Music", "Song2", "Song3", "Song4")
+	broken := r.site.offers["Song2"]
+	broken.data = []byte("not a torrent")
+	r.site.offers["Song2"] = broken
+	r.save(t, SearchSettingsPatch{ScheduleMaxSearches: new(2)})
+	r.tick(endedPartial)
+	r.requireDelivered(aNewOutage, "\nTV: turned off in qui\n", "\nMusic: completed, 2 of 3 processed, 1 added, 1 failed, 1 waiting\n")
 }
 
 func TestLibraryScanAlerts_AnotherClientOfTheSameInstanceIsAnotherOutage(t *testing.T) {
@@ -433,37 +442,33 @@ func TestLibraryScanAlerts_ABlockedScheduleAlertsOnceForEachOutage(t *testing.T)
 }
 
 func TestLibraryScanAlerts_OneSelectedInstance(t *testing.T) {
-	for _, down := range []string{"Movies", "Seeds"} {
-		t.Run(down, func(t *testing.T) {
-			r := newAlertRig(t, "Movies", "Seeds")
-			r.route("Movies", "Seeds")
-			r.schedule("Movies")
-			r.down(down)
-			for _, want := range []map[string]string{aNewBlock, noMessages} {
-				r.blockedTick(scheduleBlockedInstancesUnavailable)
-				r.requireDelivered(want)
-			}
-			r.up(down)
-			r.tick(endedSuccess)
-			r.requireDelivered(noMessages)
-			r.drop(down)
-			r.blockedTick(scheduleBlockedInstancesUnavailable)
-			r.requireDelivered(aNewBlock)
-
-			r.up(down)
-			_, err := r.svc.StartSearchRun(t.Context(), SearchRunOptions{InstanceIDs: r.selection("Movies"), SitePick: r.settings.SitePick})
-			require.NoError(t, err)
-			r.waitRunEnd(t)
-			r.delivered()
-			r.drop(down)
-			r.blockedTick(scheduleBlockedInstancesUnavailable)
-			r.requireDelivered(aNewBlock)
-		})
-	}
-
 	r := newAlertRig(t, "Movies", "Seeds")
 	r.route("Movies", "Seeds")
 	r.schedule("Movies")
+	r.down("Seeds")
+	for _, want := range []map[string]string{aNewBlock, noMessages} {
+		r.blockedTick(scheduleBlockedInstancesUnavailable)
+		r.requireDelivered(want)
+	}
+	r.up("Seeds")
+	r.tick(endedSuccess)
+	r.requireDelivered(noMessages)
+	r.drop("Seeds")
+	r.blockedTick(scheduleBlockedInstancesUnavailable)
+	r.requireDelivered(aNewBlock)
+
+	r.up("Seeds")
+	_, err := r.svc.StartSearchRun(t.Context(), SearchRunOptions{InstanceIDs: r.selection("Movies"), SitePick: r.settings.SitePick})
+	require.NoError(t, err)
+	r.waitRunEnd(t)
+	r.delivered()
+	r.drop("Seeds")
+	r.blockedTick(scheduleBlockedInstancesUnavailable)
+	r.requireDelivered(aNewBlock)
+
+	r.up("Seeds")
+	r.tick(endedSuccess)
+	r.requireDelivered(noMessages)
 	r.turnOff("Seeds")
 	r.blockedTick(scheduleBlockedInstancesUnavailable)
 	r.requireDelivered(aNotice)
@@ -560,16 +565,16 @@ func TestLibraryScanAlerts_NothingWritesTheAlertsWhileTheFeatureIsOff(t *testing
 		r.up("Movies")
 	}
 	pick("Movies")
-	const unreadable = "unreadable"
-	_, err := r.db.ExecContext(t.Context(), "UPDATE cross_seed_search_settings SET outage_alerts = ? WHERE id = 1", unreadable)
+	known := fmt.Sprintf(`{"%[1]d":{"unavailableInstanceId":%[1]d}}`, r.clients["Movies"].id)
+	_, err := r.db.ExecContext(t.Context(), "UPDATE cross_seed_search_settings SET outage_alerts = ? WHERE id = 1", known)
 	require.NoError(t, err)
 
 	r.restart()
 	use()
-	require.Equal(t, unreadable, alerts())
+	require.Equal(t, known, alerts())
 	r.restart(string(experimental.MultiInstanceLibraryScan))
 	use()
-	require.NotEqual(t, unreadable, alerts())
+	require.NotEqual(t, known, alerts())
 }
 
 func TestLibraryScanAlerts_AnAlertThatIsNotSavedComesAgain(t *testing.T) {

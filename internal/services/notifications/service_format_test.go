@@ -209,14 +209,18 @@ func TestFormatEventSystemNoticeNamesNoInstance(t *testing.T) {
 	require.Equal(t, "qui cannot write the Transfer history.\nCause: disk I/O error", message)
 }
 
-func TestDiscordColorsALibraryScanSummaryByItsOutcome(t *testing.T) {
+func TestDiscordColorsASummaryByItsOutcome(t *testing.T) {
 	t.Parallel()
-	for want, event := range map[int]Event{
-		discordColorWarning: {Type: EventCrossSeedSearchSucceeded, ShownAs: EventCrossSeedSearchFailed, LibraryScanWarnings: true},
-		discordColorError:   {Type: EventCrossSeedSearchSucceeded, ShownAs: EventCrossSeedSearchFailed},
+	for _, tt := range []struct {
+		event Event
+		want  int
+	}{
+		{Event{Type: EventCrossSeedSearchSucceeded, ShownAs: EventCrossSeedSearchFailed, LibraryScanWarnings: true}, discordColorWarning},
+		{Event{Type: EventCrossSeedSearchSucceeded, ShownAs: EventCrossSeedSearchFailed}, discordColorError},
+		{Event{Type: EventOrphanScanCompleted, OrphanScanPartial: true}, discordColorWarning},
 	} {
-		payload, err := buildDiscordPayload(nil, event, "Library Scan", "Run: 1")
+		payload, err := buildDiscordPayload(nil, tt.event, "Scan", "Run: 1")
 		require.NoError(t, err)
-		require.Equal(t, want, payload.Embeds[0].Color)
+		require.Equal(t, tt.want, payload.Embeds[0].Color)
 	}
 }
