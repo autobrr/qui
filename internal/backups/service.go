@@ -33,6 +33,7 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/torrentname"
 )
 
@@ -868,7 +869,9 @@ func (s *Service) executeBackup(ctx context.Context, j job) (*backupResult, erro
 			manifestItem.SavePath = storeSavePath
 		}
 		manifestItems = append(manifestItems, manifestItem)
-		counters = append(counters, countersOf(torrent))
+		if hash, err := infohash.Parse(torrent.Hash); err == nil {
+			counters = append(counters, countersOf(torrent, hash))
+		}
 	}
 
 	var savedCounters *models.LifetimeCounters

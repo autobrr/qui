@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/klauspost/compress/zstd"
@@ -24,6 +23,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 const (
@@ -87,9 +87,9 @@ type torrentCounters struct {
 	LastActivityAt     int64  `json:"lastActivityAt"`
 }
 
-func countersOf(torrent *qbt.Torrent) torrentCounters {
+func countersOf(torrent *qbt.Torrent, hash infohash.Hash) torrentCounters {
 	return torrentCounters{
-		Hash:               counterHash(torrent.Hash),
+		Hash:               hash.String(),
 		UploadedBytes:      torrent.Uploaded,
 		DownloadedBytes:    torrent.Downloaded,
 		ActiveSeconds:      torrent.TimeActive,
@@ -108,10 +108,6 @@ func knownTimestamp(ts int64) *int64 {
 	return nil
 }
 
-func counterHash(hash string) string {
-	return strings.ToLower(strings.TrimSpace(hash))
-}
-
 func encodeLifetimeCounters(torrents []torrentCounters) ([]byte, error) {
 	var buf bytes.Buffer
 	zw, err := zstd.NewWriter(&buf, zstd.WithEncoderConcurrency(1))
@@ -124,7 +120,7 @@ func encodeLifetimeCounters(torrents []torrentCounters) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func decodeLifetimeCounters(data []byte, hashes map[string]struct{}) ([]torrentCounters, error) {
+func decodeLifetimeCounters(data []byte, hashes *infohash.Set) ([]torrentCounters, error) {
 	zr, err := zstd.NewReader(bytes.NewReader(data), zstd.WithDecoderConcurrency(1))
 	if err != nil {
 		return nil, fmt.Errorf("open lifetime counters: %w", err)
@@ -139,33 +135,37 @@ func decodeLifetimeCounters(data []byte, hashes map[string]struct{}) ([]torrentC
 		return nil, fmt.Errorf("unsupported lifetime counters version %d", file.Version)
 	}
 
-	seen := make(map[string]struct{}, len(file.Torrents))
+	seen := infohash.NewSet()
 	torrents := make([]torrentCounters, 0, len(file.Torrents))
 	for i := range file.Torrents {
 		torrent, err := file.Torrents[i].complete()
 		if err != nil {
 			return nil, err
 		}
-		if _, ok := hashes[torrent.Hash]; !ok {
+		hash, err := infohash.Parse(torrent.Hash)
+		if err != nil {
+			return nil, fmt.Errorf("lifetime counters record: %w", err)
+		}
+		if !hashes.Has(hash) {
 			return nil, errors.New("lifetime counters name a torrent that is not in the backup")
 		}
-		if _, ok := seen[torrent.Hash]; ok {
+		if !seen.Add(hash) {
 			return nil, errors.New("lifetime counters name a torrent twice")
 		}
-		seen[torrent.Hash] = struct{}{}
+		torrent.Hash = hash.String()
 		torrents = append(torrents, torrent)
 	}
-	if len(seen) != len(hashes) {
-		return nil, fmt.Errorf("lifetime counters cover %d of %d torrents", len(seen), len(hashes))
+	if seen.Len() != hashes.Len() {
+		return nil, fmt.Errorf("lifetime counters cover %d of %d torrents", seen.Len(), hashes.Len())
 	}
 	return torrents, nil
 }
 
-func manifestHashes(items []ManifestItem) map[string]struct{} {
-	hashes := make(map[string]struct{}, len(items))
-	for _, item := range items {
-		if hash := counterHash(item.Hash); hash != "" {
-			hashes[hash] = struct{}{}
+func manifestHashes(items []ManifestItem) *infohash.Set {
+	hashes := infohash.NewSet()
+	for i := range items {
+		if hash, err := infohash.Parse(items[i].Hash); err == nil {
+			hashes.Add(hash)
 		}
 	}
 	return hashes
@@ -251,13 +251,15 @@ func (s *Service) importLifetimeCounters(ctx context.Context, runID int64, manif
 		return unavailable, ""
 	}
 
-	imported := make(map[string]struct{}, len(items))
+	imported := infohash.NewSet()
 	for i := range items {
-		imported[counterHash(items[i].TorrentHash)] = struct{}{}
+		if hash, err := infohash.Parse(items[i].TorrentHash); err == nil {
+			imported.Add(hash)
+		}
 	}
 	torrents = slices.DeleteFunc(torrents, func(torrent torrentCounters) bool {
-		_, ok := imported[torrent.Hash]
-		return !ok
+		hash, err := infohash.Parse(torrent.Hash)
+		return err != nil || !imported.Has(hash)
 	})
 	return s.saveLifetimeCounters(ctx, runID, torrents)
 }
