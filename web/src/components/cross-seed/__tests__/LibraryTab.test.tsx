@@ -779,7 +779,7 @@ describe("LibraryTab source instances", () => {
 
   it.each([
     { name: "no instance", instanceIds: [] as number[], problem: "scan.schedule.runNowNoInstance" },
-    { name: "only a disabled instance", instanceIds: [2], problem: "scan.selectionDisabled" },
+    { name: "only a disabled instance", instanceIds: [2], problem: "reasons.instances_disabled.fix" },
   ])("says why a schedule with $name cannot run, and blocks Run schedule now", async ({ instanceIds, problem }) => {
     mocks.instances = [movies, disabledTv]
     mocks.searchSettings = { ...defaultSearchSettings, instanceIds, scheduleEnabled: true }
