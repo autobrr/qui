@@ -2264,11 +2264,13 @@
         "categories": "Restoring categories…",
         "tags": "Restoring tags…",
         "torrents": "Restoring torrents: {{done}} of {{total}}"
-      }
+      },
+      "lifetimeCountersNotApplied": "This backup includes lifetime counters. This version of qui cannot restore them, so added torrents start at zero. Existing torrents keep their current counters.",
+      "lifetimeCountersUnavailable": "qui could not save or read the lifetime counters for this backup. Torrents added by this restore start at zero."
     },
     "import": {
       "title": "Import backup",
-      "description": "Upload a backup archive (with torrent files) or manifest.json (metadata only). Archive formats: zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
+      "description": "Upload a backup archive to import torrent files and any saved lifetime counters. Uploading manifest.json alone imports only metadata, without torrent files or lifetime counters. Supported formats are zip, tar.gz, tar.zst, tar.br, tar.xz, and tar.",
       "fileLabel": "Backup file",
       "selectedFile": "Selected: {{name}} ({{size}} KB)",
       "cancel": "Cancel",
@@ -2350,7 +2352,9 @@
         "size": "Size",
         "cachedTorrent": "Cached Torrent"
       },
-      "showFewer": "Show fewer"
+      "showFewer": "Show fewer",
+      "lifetimeCounters": "Lifetime counters included ({{size}})",
+      "lifetimeCountersUnavailable": "qui could not save or read the lifetime counters for this backup. You can still restore the torrents."
     },
     "toasts": {
       "settingsUpdated": "Backup settings updated",

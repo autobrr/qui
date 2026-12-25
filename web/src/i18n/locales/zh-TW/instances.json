@@ -2217,11 +2217,13 @@
         "categories": "正在還原分類…",
         "tags": "正在還原標籤…",
         "torrents": "正在還原種子：{{done}} / {{total}}"
-      }
+      },
+      "lifetimeCountersNotApplied": "此備份包含累計計數。此版本的 qui 無法還原這些計數，因此新增的種子將從零開始。現有種子保留其目前計數。",
+      "lifetimeCountersUnavailable": "qui 無法儲存或讀取此備份的累計計數。此次還原新增的種子將從零開始。"
     },
     "import": {
       "title": "匯入備份",
-      "description": "上傳備份封存（包含種子檔案）或 manifest.json（僅中繼資料）。封存格式：zip、tar.gz、tar.zst、tar.br、tar.xz、tar。",
+      "description": "上傳備份封存以匯入種子檔案和已儲存的累計計數。單獨上傳 manifest.json 僅匯入中繼資料，不包含種子檔案和累計計數。封存格式：zip、tar.gz、tar.zst、tar.br、tar.xz、tar。",
       "fileLabel": "備份檔案",
       "selectedFile": "已選擇：{{name}}（{{size}} KB）",
       "cancel": "取消",
@@ -2302,7 +2304,9 @@
         "size": "大小",
         "cachedTorrent": "快取種子"
       },
-      "showFewer": "收合"
+      "showFewer": "收合",
+      "lifetimeCounters": "包含累計計數（{{size}}）",
+      "lifetimeCountersUnavailable": "qui 無法儲存或讀取此備份的累計計數。您仍然可以還原種子。"
     },
     "toasts": {
       "settingsUpdated": "備份設定已更新",

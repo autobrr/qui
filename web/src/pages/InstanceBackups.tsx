@@ -1215,6 +1215,14 @@ export function InstanceBackups() {
                   </p>
                 ) : null}
 
+                {restorePlan.lifetimeCounters && (restorePlanCounts?.torrents.added ?? 0) > 0 ? (
+                  <p className="rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+                    {restorePlan.lifetimeCounters.state === "available"
+                      ? t("backups.restore.lifetimeCountersNotApplied")
+                      : t("backups.restore.lifetimeCountersUnavailable")}
+                  </p>
+                ) : null}
+
                 {restorePlanHasActions ? (
                   <>
                     <section className="space-y-2">
@@ -1752,7 +1760,15 @@ export function InstanceBackups() {
                 )}
                 {manifestTags.length > 0 && <span>{t("backups.manifest.tagsCount", { count: manifestTags.length })}</span>}
                 <span>{t("backups.manifest.generated", { timestamp: formatDateSafe(manifest.generatedAt, formatDate) })}</span>
+                {manifest.lifetimeCounters?.state === "available" && (
+                  <span>{t("backups.manifest.lifetimeCounters", { size: formatBytes(manifest.lifetimeCounters.sizeBytes) })}</span>
+                )}
               </div>
+              {manifest.lifetimeCounters?.state === "unavailable" && (
+                <p className="rounded-md border border-warning/30 bg-warning/10 p-3 text-warning">
+                  {t("backups.manifest.lifetimeCountersUnavailable")}
+                </p>
+              )}
               {manifestCategoryEntries.length > 0 && (
                 <div>
                   <p className="font-medium text-foreground mb-2">{t("backups.manifest.categories")}</p>

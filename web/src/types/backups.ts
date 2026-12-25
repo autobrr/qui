@@ -27,6 +27,11 @@ export interface BackupSettings {
   updatedAt?: string
 }
 
+export interface BackupLifetimeCounters {
+  state: "available" | "unavailable"
+  sizeBytes: number
+}
+
 export interface BackupRun {
   id: number
   instanceId: number
@@ -43,6 +48,7 @@ export interface BackupRun {
   categories?: Record<string, BackupCategorySnapshot>
   tags?: TorrentTag[]
   errorMessage?: string | null
+  lifetimeCounters?: BackupLifetimeCounters
   progressCurrent?: number
   progressTotal?: number
   progressPercentage?: number
@@ -88,6 +94,7 @@ export interface BackupManifest {
   categories?: Record<string, BackupCategorySnapshot>
   tags?: TorrentTag[]
   items: BackupManifestItem[]
+  lifetimeCounters?: BackupLifetimeCounters
 }
 
 export type RestoreMode = "incremental" | "overwrite" | "complete"
@@ -150,6 +157,7 @@ export interface RestorePlan {
     update?: RestorePlanTorrentUpdate[]
     delete?: string[]
   }
+  lifetimeCounters?: BackupLifetimeCounters
 }
 
 export interface RestoreAppliedCategories {

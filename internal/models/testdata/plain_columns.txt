@@ -407,6 +407,9 @@ instance_backup_runs.id
 instance_backup_runs.instance_id
 instance_backup_runs.items_seq
 instance_backup_runs.kind_id
+instance_backup_runs.lifetime_counters_bytes
+instance_backup_runs.lifetime_counters_path
+instance_backup_runs.lifetime_counters_state
 instance_backup_runs.manifest_path_id
 instance_backup_runs.requested_at
 instance_backup_runs.requested_by_id

@@ -2217,11 +2217,13 @@
         "categories": "카테고리를 복원하는 중…",
         "tags": "태그를 복원하는 중…",
         "torrents": "토렌트 복원 중: {{total}}개 중 {{done}}개"
-      }
+      },
+      "lifetimeCountersNotApplied": "이 백업에는 누적 카운터가 포함되어 있습니다. 이 버전의 qui는 이를 복원할 수 없으므로 추가된 토렌트는 0부터 시작합니다. 기존 토렌트는 현재 카운터를 유지합니다.",
+      "lifetimeCountersUnavailable": "qui가 이 백업의 누적 카운터를 저장하거나 읽지 못했습니다. 이 복원으로 추가되는 토렌트는 0부터 시작합니다."
     },
     "import": {
       "title": "백업 가져오기",
-      "description": "백업 아카이브(토렌트 파일 포함) 또는 manifest.json(메타데이터만)을 업로드하세요. 아카이브 형식: zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
+      "description": "백업 아카이브를 업로드하면 토렌트 파일과 저장된 누적 카운터를 가져옵니다. manifest.json만 업로드하면 토렌트 파일과 누적 카운터 없이 메타데이터만 가져옵니다. 아카이브 형식: zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
       "fileLabel": "백업 파일",
       "selectedFile": "선택됨: {{name}} ({{size}} KB)",
       "cancel": "취소",
@@ -2302,7 +2304,9 @@
         "size": "크기",
         "cachedTorrent": "캐시된 토렌트"
       },
-      "showFewer": "간단히 보기"
+      "showFewer": "간단히 보기",
+      "lifetimeCounters": "누적 카운터 포함({{size}})",
+      "lifetimeCountersUnavailable": "qui가 이 백업의 누적 카운터를 저장하거나 읽지 못했습니다. 토렌트는 여전히 복원할 수 있습니다."
     },
     "toasts": {
       "settingsUpdated": "백업 설정이 업데이트되었습니다",

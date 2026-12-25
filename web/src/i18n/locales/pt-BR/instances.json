@@ -2264,11 +2264,13 @@
         "categories": "Restaurando categorias…",
         "tags": "Restaurando tags…",
         "torrents": "Restaurando torrents: {{done}} de {{total}}"
-      }
+      },
+      "lifetimeCountersNotApplied": "Este backup inclui os contadores acumulados. Esta versão do qui não pode restaurá-los, então os torrents adicionados começam do zero. Os torrents existentes mantêm os contadores atuais.",
+      "lifetimeCountersUnavailable": "O qui não conseguiu salvar ou ler os contadores acumulados deste backup. Os torrents adicionados por esta restauração começam do zero."
     },
     "import": {
       "title": "Importar backup",
-      "description": "Envie um arquivo de backup (com arquivos torrent) ou manifest.json (apenas metadados). Formatos suportados: zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
+      "description": "Envie um arquivo de backup para importar os arquivos torrent e os contadores acumulados salvos. Um manifest.json sozinho importa apenas os metadados, sem arquivos torrent nem contadores acumulados. Formatos suportados: zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
       "fileLabel": "Arquivo de backup",
       "selectedFile": "Selecionado: {{name}} ({{size}} KB)",
       "cancel": "Cancelar",
@@ -2350,7 +2352,9 @@
         "size": "Tamanho",
         "cachedTorrent": "Torrent em cache"
       },
-      "showFewer": "Mostrar menos"
+      "showFewer": "Mostrar menos",
+      "lifetimeCounters": "Contadores acumulados incluídos ({{size}})",
+      "lifetimeCountersUnavailable": "O qui não conseguiu salvar ou ler os contadores acumulados deste backup. Você ainda pode restaurar os torrents."
     },
     "toasts": {
       "settingsUpdated": "Configurações de backup atualizadas",

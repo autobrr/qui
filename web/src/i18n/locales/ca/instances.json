@@ -2264,11 +2264,13 @@
         "categories": "S'estan restaurant les categories…",
         "tags": "S'estan restaurant les etiquetes…",
         "torrents": "S'estan restaurant els torrents: {{done}} de {{total}}"
-      }
+      },
+      "lifetimeCountersNotApplied": "Aquesta còpia de seguretat inclou els comptadors acumulats. Aquesta versió de qui no els pot restaurar, de manera que els torrents afegits comencen de zero. Els torrents existents conserven els comptadors actuals.",
+      "lifetimeCountersUnavailable": "qui no ha pogut desar o llegir els comptadors acumulats d'aquesta còpia de seguretat. Els torrents que afegeixi aquesta restauració comencen de zero."
     },
     "import": {
       "title": "Importa una còpia de seguretat",
-      "description": "Puja un arxiu de còpia de seguretat (amb els fitxers torrent) o un manifest.json (només metadades). Formats d'arxiu: zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
+      "description": "Puja un arxiu de còpia de seguretat per importar els fitxers torrent i els comptadors acumulats desats. Un manifest.json sol importa només les metadades, sense fitxers torrent ni comptadors acumulats. Formats d'arxiu: zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
       "fileLabel": "Fitxer de còpia de seguretat",
       "selectedFile": "Seleccionat: {{name}} ({{size}} KB)",
       "cancel": "Cancel·la",
@@ -2350,7 +2352,9 @@
         "size": "Mida",
         "cachedTorrent": "Torrent a la memòria cau"
       },
-      "showFewer": "Mostra'n menys"
+      "showFewer": "Mostra'n menys",
+      "lifetimeCounters": "Comptadors acumulats inclosos ({{size}})",
+      "lifetimeCountersUnavailable": "qui no ha pogut desar o llegir els comptadors acumulats d'aquesta còpia de seguretat. Encara pots restaurar els torrents."
     },
     "toasts": {
       "settingsUpdated": "S'ha actualitzat la configuració de les còpies de seguretat",

@@ -2257,11 +2257,13 @@
         "categories": "Ripristino delle categorie…",
         "tags": "Ripristino dei tag…",
         "torrents": "Ripristino dei torrent: {{done}} di {{total}}"
-      }
+      },
+      "lifetimeCountersNotApplied": "Questo backup include i contatori complessivi. Questa versione di qui non può ripristinarli, quindi i torrent aggiunti partono da zero. I torrent esistenti mantengono i contatori attuali.",
+      "lifetimeCountersUnavailable": "qui non è riuscito a salvare o leggere i contatori complessivi di questo backup. I torrent aggiunti da questo ripristino partono da zero."
     },
     "import": {
       "title": "Importa backup",
-      "description": "Carica un archivio di backup (con file torrent) o manifest.json (solo metadati). Formati di archivio: zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
+      "description": "Carica un archivio di backup per importare i file torrent e i contatori complessivi salvati. Il solo manifest.json importa solo i metadati, senza file torrent né contatori complessivi. Formati di archivio: zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
       "fileLabel": "File di backup",
       "selectedFile": "Selezionato: {{name}} ({{size}} KB)",
       "cancel": "Annulla",
@@ -2343,7 +2345,9 @@
         "size": "Dimensione",
         "cachedTorrent": "Torrent in cache"
       },
-      "showFewer": "Mostra meno"
+      "showFewer": "Mostra meno",
+      "lifetimeCounters": "Contatori complessivi inclusi ({{size}})",
+      "lifetimeCountersUnavailable": "qui non è riuscito a salvare o leggere i contatori complessivi di questo backup. Puoi comunque ripristinare i torrent."
     },
     "toasts": {
       "settingsUpdated": "Impostazioni di backup aggiornate",

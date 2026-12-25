@@ -2337,11 +2337,13 @@
         "categories": "Obnovují se kategorie…",
         "tags": "Obnovují se štítky…",
         "torrents": "Obnovují se torrenty: {{done}} z {{total}}"
-      }
+      },
+      "lifetimeCountersNotApplied": "Tato záloha obsahuje celkové čítače. Tato verze qui je neumí obnovit, takže přidané torrenty začínají od nuly. Existující torrenty si ponechají své aktuální čítače.",
+      "lifetimeCountersUnavailable": "qui nemohl uložit nebo přečíst celkové čítače této zálohy. Torrenty přidané touto obnovou začínají od nuly."
     },
     "import": {
       "title": "Importovat zálohu",
-      "description": "Nahrajte archiv zálohy (s torrent soubory) nebo manifest.json (jen metadata). Formáty archivů: zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
+      "description": "Nahrajte archiv zálohy a importujte torrent soubory a uložené celkové čítače. Samotný manifest.json importuje jen metadata, bez torrent souborů a celkových čítačů. Formáty archivů: zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
       "fileLabel": "Soubor zálohy",
       "selectedFile": "Vybráno: {{name}} ({{size}} KB)",
       "cancel": "Zrušit",
@@ -2425,7 +2427,9 @@
         "size": "Velikost",
         "cachedTorrent": "Zachovaný torrent"
       },
-      "showFewer": "Zobrazit méně"
+      "showFewer": "Zobrazit méně",
+      "lifetimeCounters": "Obsahuje celkové čítače ({{size}})",
+      "lifetimeCountersUnavailable": "qui nemohl uložit nebo přečíst celkové čítače této zálohy. Torrenty můžete i tak obnovit."
     },
     "toasts": {
       "settingsUpdated": "Nastavení zálohy aktualizována",

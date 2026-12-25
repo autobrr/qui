@@ -2264,11 +2264,13 @@
         "categories": "Kategorien werden wiederhergestellt…",
         "tags": "Tags werden wiederhergestellt…",
         "torrents": "Torrents werden wiederhergestellt: {{done}} von {{total}}"
-      }
+      },
+      "lifetimeCountersNotApplied": "Dieses Backup enthält Gesamtzähler. Diese Version von qui kann sie nicht wiederherstellen, daher beginnen hinzugefügte Torrents bei null. Vorhandene Torrents behalten ihre aktuellen Zähler.",
+      "lifetimeCountersUnavailable": "qui konnte die Gesamtzähler dieses Backups nicht speichern oder lesen. Torrents, die diese Wiederherstellung hinzufügt, beginnen bei null."
     },
     "import": {
       "title": "Backup importieren",
-      "description": "Lade ein Backup-Archiv (mit Torrent-Dateien) oder eine manifest.json (nur Metadaten) hoch. Archivformate: zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
+      "description": "Lade ein Backup-Archiv hoch, um Torrent-Dateien und gespeicherte Gesamtzähler zu importieren. Eine manifest.json allein importiert nur Metadaten, ohne Torrent-Dateien und Gesamtzähler. Archivformate: zip, tar.gz, tar.zst, tar.br, tar.xz, tar.",
       "fileLabel": "Backup-Datei",
       "selectedFile": "Ausgewählt: {{name}} ({{size}} KB)",
       "cancel": "Abbrechen",
@@ -2350,7 +2352,9 @@
         "size": "Größe",
         "cachedTorrent": "Zwischengespeichertes Torrent"
       },
-      "showFewer": "Weniger anzeigen"
+      "showFewer": "Weniger anzeigen",
+      "lifetimeCounters": "Gesamtzähler enthalten ({{size}})",
+      "lifetimeCountersUnavailable": "qui konnte die Gesamtzähler dieses Backups nicht speichern oder lesen. Du kannst die Torrents trotzdem wiederherstellen."
     },
     "toasts": {
       "settingsUpdated": "Backup-Einstellungen aktualisiert",
