@@ -267,6 +267,7 @@ func (s *Service) PatchSearchSettings(ctx context.Context, patch SearchSettingsP
 		return nil, err
 	}
 
+	selected := settings.InstanceIDs
 	turnedOn := patch.ScheduleEnabled != nil && *patch.ScheduleEnabled && !settings.ScheduleEnabled
 	patch.apply(settings)
 
@@ -289,6 +290,7 @@ func (s *Service) PatchSearchSettings(ctx context.Context, patch SearchSettingsP
 	if err != nil {
 		return nil, err
 	}
+	s.forgetDeselectedOutages(ctx, selected, selection)
 	s.librarySettingsSaved()
 	return s.visibleSearchSettings(saved), nil
 }

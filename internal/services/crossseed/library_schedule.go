@@ -211,13 +211,18 @@ func (s *Service) scheduledStartFailed(ctx context.Context, err error) {
 	reason := scheduleBlockedReason(err)
 	log.Warn().Err(err).Str("reason", reason).Msg("[CROSSSEED-SCHEDULE] A scheduled Library Scan run could not start; trying again in an hour")
 
+	refused, noSource := errors.AsType[*NoSearchSourceError](err)
 	s.scheduleMu.Lock()
 	s.scheduleRetryAt = time.Now().UTC().Add(libraryScheduleRetryDelay)
 	notified := s.scheduleFailureNotified
-	s.scheduleFailureNotified = true
+	s.scheduleFailureNotified = notified || !noSource
 	s.scheduleMu.Unlock()
 	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch})
 
+	if noSource {
+		s.openScheduleOutage(context.WithoutCancel(ctx), refused)
+		return
+	}
 	if reason != "" {
 		s.systemNotices.OpenWithReason(systemnotice.LibraryScanScheduleBlocked, reason, err.Error()) //nolint:contextcheck // the notification has its own timeout, as each System notice does
 		return
@@ -225,16 +230,19 @@ func (s *Service) scheduledStartFailed(ctx context.Context, err error) {
 	if notified {
 		return
 	}
-	msg := fmt.Sprintf("The Library Scan schedule could not start a run: %v. qui tries again every hour.", err)
-	s.notifier.Notify(context.WithoutCancel(ctx), notifications.Event{
+	s.notifier.Notify(context.WithoutCancel(ctx), scheduleFailedEvent(err))
+}
+
+func scheduleFailedEvent(err error) notifications.Event {
+	return notifications.Event{
 		Type:         notifications.EventCrossSeedSearchFailed,
 		InstanceName: "Library Scan schedule",
-		Message:      msg,
+		Message:      fmt.Sprintf("The Library Scan schedule could not start a run: %v. qui tries again every hour.", err),
 		ErrorMessage: err.Error(),
 		ErrorMessages: []string{
 			err.Error(),
 		},
-	})
+	}
 }
 
 func (s *Service) endScheduleOutage() {

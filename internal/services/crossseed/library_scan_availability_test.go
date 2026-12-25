@@ -36,7 +36,9 @@ func TestLibraryScanAvailability_ADeadLinkedSourceLeavesTheOtherSourcesAlone(t *
 
 	require.Equal(t, []string{"Show1", "Show2", "Show3", "Show4", "Show5", "Show6"}, first.searched)
 	require.Equal(t, models.CrossSeedSearchRunStatusPartial, first.run.Status)
-	require.Equal(t, 1, r.events(notifications.EventCrossSeedSearchSucceeded), "a run that did part of its work is no failure")
+	require.Len(t, r.notifier.Events(), 1)
+	require.Equal(t, notifications.EventCrossSeedSearchFailed, r.notifier.Events()[0].Type, "a new outage is an alert")
+	require.Equal(t, notifications.EventCrossSeedSearchSucceeded, r.notifier.Events()[0].Otherwise.Type, "and a summary for who asked for that only")
 	require.Equal(t, 6, first.run.CrossSeedsAdded)
 	require.Contains(t, first.message(), "Movies was not searched because Extra is unavailable: ")
 	require.Equal(t, map[string]models.SearchSourceState{"Movies": models.SearchSourceUnavailable, "TV": models.SearchSourceCompleted}, first.states())

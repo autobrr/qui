@@ -135,7 +135,23 @@ func (m *Module) Open(kind Kind, cause string) {
 }
 
 func (m *Module) OpenWithReason(kind Kind, reason, cause string) {
+	if notice, opened := m.set(kind, reason, cause); opened {
+		m.send(notice, nil)
+	}
+}
+
+func (m *Module) OpenSilently(kind Kind, reason, cause string) {
+	m.set(kind, reason, cause)
+}
+
+func (m *Module) Announce(kind Kind, reason, cause string, otherwise *notifications.Event) {
+	notice, _ := m.set(kind, reason, cause)
+	m.send(notice, otherwise)
+}
+
+func (m *Module) set(kind Kind, reason, cause string) (notice Notice, opened bool) {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	notice, isOpen := m.open[kind]
 	if !isOpen {
 		m.openings++
@@ -146,10 +162,7 @@ func (m *Module) OpenWithReason(kind Kind, reason, cause string) {
 	notice.Reason = reason
 	notice.Cause = cause
 	m.open[kind] = notice
-	m.mu.Unlock()
-	if !isOpen {
-		m.send(notice)
-	}
+	return notice, !isOpen
 }
 
 func (m *Module) Close(kind Kind) {
@@ -197,7 +210,7 @@ func (m *Module) List() []Notice {
 	return notices
 }
 
-func (m *Module) send(notice Notice) {
+func (m *Module) send(notice Notice, otherwise *notifications.Event) {
 	if m.notifier == nil {
 		return
 	}
@@ -209,6 +222,7 @@ func (m *Module) send(notice Notice) {
 		Title:        def.title,
 		Message:      def.fix(notice.Reason) + "\nCause: " + notice.Cause,
 		ErrorMessage: notice.Cause,
+		Otherwise:    otherwise,
 	})
 }
 

@@ -203,6 +203,7 @@ type Service struct {
 	scheduleLastStart       time.Time
 	scheduleRetryAt         time.Time
 	scheduleFailureNotified bool
+	outageAlertsMu          sync.Mutex
 
 	domainMappings map[string][]string
 

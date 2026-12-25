@@ -208,3 +208,12 @@ func TestFormatEventSystemNoticeNamesNoInstance(t *testing.T) {
 	require.Equal(t, "Recording stopped", title)
 	require.Equal(t, "qui cannot write the Transfer history.\nCause: disk I/O error", message)
 }
+
+func TestDiscordShowsALibraryScanWithWarningsAsAWarning(t *testing.T) {
+	t.Parallel()
+	for _, eventType := range []EventType{EventCrossSeedSearchFailed, EventCrossSeedSearchSucceeded} {
+		payload, err := buildDiscordPayload(nil, Event{Type: eventType, LibraryScanWarnings: true}, "Library Scan completed with warnings", "Run: 1")
+		require.NoError(t, err)
+		require.Equal(t, discordColorWarning, payload.Embeds[0].Color)
+	}
+}
