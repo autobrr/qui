@@ -91,6 +91,7 @@ type SearchCandidateStatus struct {
 type searchRunHistory interface {
 	Add(ctx context.Context, results ...runhistory.Result)
 	Progressed(ctx context.Context)
+	Commit(ctx context.Context) bool
 	Close(ctx context.Context)
 }
 
@@ -1832,14 +1833,14 @@ func (s *Service) persistSearchRun(ctx context.Context, state *searchRunState) {
 	if s.automationStore == nil {
 		return
 	}
-	if state.opts.combined() {
-		s.searchMu.Lock()
-		state.run.Sources = state.sourceStatuses()
-		s.searchMu.Unlock()
-	}
 	ctx = context.WithoutCancel(ctx)
+	saved := state.run.Sources
+	if state.opts.combined() {
+		s.setRunSources(state, s.sourcesWithResults(ctx, state))
+	}
 	if err := s.automationStore.UpdateSearchRunProgress(ctx, state.run); err != nil {
 		log.Debug().Err(err).Msg("failed to persist search run progress")
+		s.setRunSources(state, saved)
 	}
 	state.history.Progressed(ctx)
 }

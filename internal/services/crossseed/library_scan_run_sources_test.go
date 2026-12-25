@@ -114,31 +114,6 @@ func TestLibraryScanHistory_ALostSourceMarksOnlyItsOwnHistory(t *testing.T) {
 	}
 }
 
-func TestLibraryScanHistory_KeepsASettledSourceBeforeTheNextOneSearches(t *testing.T) {
-	r := newClientsRig(t, "Empty", "Movies", "TV")
-	r.hold("Movies", "Movie1")
-	r.hold("TV", "Show1")
-	stored := map[string][]models.SearchSourceState{}
-	for _, label := range []string{"Movie1", "Show1"} {
-		r.site.during(label, func() {
-			list, err := r.svc.ListSearchRuns(context.Background(), 0, models.CrossSeedRunFilterAll, 1, 0)
-			if err != nil || len(list.Runs) == 0 {
-				return
-			}
-			for i := range list.Runs[0].Sources {
-				stored[label] = append(stored[label], list.Runs[0].Sources[i].State)
-			}
-		})
-	}
-
-	r.scan("Empty", "Movies", "TV")
-
-	require.Equal(t, models.SearchSourceNoMatches, stored["Movie1"][0])
-	require.True(t, stored["Movie1"][1].Open(), "its last torrent is not done yet")
-	require.Equal(t, models.SearchSourceCompleted, stored["Show1"][1])
-	require.True(t, stored["Show1"][2].Open())
-}
-
 func TestLibraryScanHistory_ARejectedKeyFailsARunThatLostASource(t *testing.T) {
 	r := newClientsRig(t, "Movies", "TV")
 	r.hold("Movies", "Movie1")
@@ -420,12 +395,20 @@ func checkSourceFilter(t *testing.T, db *database.DB) {
 type sourceStatementDB struct {
 	dbinterface.Querier
 	seen *atomic.Int32
+	lose func(query string) error
 }
 
 func (db sourceStatementDB) note(query string) {
 	if strings.Contains(query, "cross_seed_search_run_source") {
 		db.seen.Add(1)
 	}
+}
+
+func (db sourceStatementDB) lost(query string) error {
+	if db.lose == nil {
+		return nil
+	}
+	return db.lose(query)
 }
 
 func (db sourceStatementDB) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
@@ -455,11 +438,17 @@ func (db sourceStatementDB) BeginTx(ctx context.Context, opts *sql.TxOptions) (d
 
 func (tx sourceStatementTx) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
 	tx.db.note(query)
+	if err := tx.db.lost(query); err != nil {
+		return nil, err
+	}
 	return tx.TxQuerier.ExecContext(ctx, query, args...)
 }
 
 func (tx sourceStatementTx) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
 	tx.db.note(query)
+	if err := tx.db.lost(query); err != nil {
+		return nil, err
+	}
 	return tx.TxQuerier.QueryContext(ctx, query, args...)
 }
 

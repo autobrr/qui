@@ -171,6 +171,13 @@ func (r *Recorder) Add(ctx context.Context, results ...Result) {
 	r.armTimer()
 }
 
+func (r *Recorder) Commit(ctx context.Context) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.flush(ctx)
+	return len(r.pending) == 0
+}
+
 func (r *Recorder) armTimer() {
 	if (len(r.pending) > 0 || r.unpublished) && r.timer == nil {
 		r.timer = time.AfterFunc(flushEvery, r.flushOnTimer)

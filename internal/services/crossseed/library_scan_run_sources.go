@@ -53,6 +53,25 @@ func (s *Service) countRunSources(ctx context.Context, runs []*models.CrossSeedS
 	return nil
 }
 
+func (s *Service) setRunSources(state *searchRunState, sources []models.SearchRunSource) {
+	s.searchMu.Lock()
+	defer s.searchMu.Unlock()
+	state.run.Sources = sources
+}
+
+func (s *Service) sourcesWithResults(ctx context.Context, state *searchRunState) []models.SearchRunSource {
+	s.searchMu.RLock()
+	sources := state.sourceStatuses()
+	s.searchMu.RUnlock()
+	for i := range state.run.Sources {
+		saved := state.run.Sources[i].State
+		if sources[i].State != saved && !sources[i].State.Open() && !state.history.Commit(ctx) {
+			sources[i].State = saved
+		}
+	}
+	return sources
+}
+
 func showSource(run *models.CrossSeedSearchRun, source *models.SearchRunSource) {
 	run.TotalTorrents, run.Processed = source.TotalTorrents, source.Processed
 	run.TorrentsWithCrossSeeds, run.CrossSeedsAdded = source.TorrentsWithCrossSeeds, source.CrossSeedsAdded
