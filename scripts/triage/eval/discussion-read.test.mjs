@@ -6,7 +6,8 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const script = join(dirname(fileURLToPath(import.meta.url)), "../../../.github/scripts/discussion-read.sh");
+const here = dirname(fileURLToPath(import.meta.url));
+const script = join(here, "../../../.github/scripts/discussion-read.sh");
 const dir = mkdtempSync(join(tmpdir(), "discussion-read-test-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 writeFileSync(join(dir, "gh"), `#!/usr/bin/env bash\ncat "${dir}/pages"\n`);
@@ -40,4 +41,18 @@ test("discussion-read leaves out hidden comments and replies on every page", () 
 
 test("discussion-read takes one number and nothing else", () => {
   for (const args of [[], ["7", "8"], ["autobrr/autobrr#7"], ["--help"]]) assert.equal(read([], args).status, 1);
+});
+
+test("the eval stand-in prints the same JSON as discussion-read", () => {
+  const nodes = [comment(post("reporter", "answer"), [post("other", "me too")])];
+  const real = JSON.parse(read([page(nodes)]).stdout);
+  const world = join(dir, "world.json");
+  const d = JSON.parse(page(nodes)).data.repository.discussion;
+  writeFileSync(world, JSON.stringify({ discussions: [{ ...d, labels: d.labels.nodes }] }));
+  const r = spawnSync(join(here, "discussion-read.sh"), ["7"], { encoding: "utf8", env: { PATH: "/usr/bin:/bin", QUI_EVAL_WORLD: world } });
+  assert.equal(r.status, 0, r.stderr);
+  const standIn = JSON.parse(r.stdout);
+  assert.deepEqual(standIn.comments, real.comments);
+  for (const key of ["number", "title", "body", "author", "closed", "category", "labels"]) assert.deepEqual(standIn[key], real[key], key);
+  assert.equal(spawnSync(join(here, "discussion-read.sh"), ["8"], { env: { PATH: "/usr/bin:/bin", QUI_EVAL_WORLD: world } }).status, 1);
 });
