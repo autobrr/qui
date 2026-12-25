@@ -311,6 +311,48 @@ func uniqueSizeParam(r *http.Request) bool {
 	return uniqueSize
 }
 
+type torrentFieldRequest struct {
+	Field          string                    `json:"field"`
+	Sort           string                    `json:"sort"`
+	Order          string                    `json:"order"`
+	Search         string                    `json:"search"`
+	Hashes         []string                  `json:"hashes"`
+	Targets        []BulkActionTarget        `json:"targets"`
+	SelectAll      bool                      `json:"selectAll"`
+	Filters        qbittorrent.FilterOptions `json:"filters"`
+	InstanceIDs    []int                     `json:"instanceIds"`
+	ExcludeHashes  []string                  `json:"excludeHashes"`
+	ExcludeTargets []BulkActionTarget        `json:"excludeTargets"`
+}
+
+func validateTorrentFieldRequest(w http.ResponseWriter, r *http.Request, req *torrentFieldRequest) bool {
+	normalizedInstanceIDs, instanceIDsErr := normalizeInstanceIDs(req.InstanceIDs)
+	if instanceIDsErr != nil {
+		RespondError(w, http.StatusBadRequest, instanceIDsErr.Error())
+		return false
+	}
+	req.InstanceIDs = normalizedInstanceIDs
+
+	if req.Field != "count" && len(req.ExcludeHashes) > 512 {
+		RespondError(w, http.StatusBadRequest, "Too many exclude hashes provided (maximum 512)")
+		return false
+	}
+	if req.SelectAll && (len(req.Hashes) > 0 || len(req.Targets) > 0) {
+		RespondError(w, http.StatusBadRequest, "Cannot specify hashes/targets together with selectAll")
+		return false
+	}
+
+	if req.Field == "count" && !req.SelectAll {
+		RespondError(w, http.StatusBadRequest, "Counting torrents requires selectAll")
+		return false
+	}
+	if req.Field != "count" && req.Field != "name" && req.Field != "hash" && req.Field != "full_path" && req.Field != "tags" && req.Field != "magnet_uri" {
+		RespondError(w, http.StatusBadRequest, "Invalid field: must be name, hash, full_path, tags, magnet_uri, or count")
+		return false
+	}
+	return req.Field != "magnet_uri" || middleware.HasPermission(w, r, models.AreaTorrents, models.LevelWrite)
+}
+
 func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request) {
 	instanceID, err := strconv.Atoi(chi.URLParam(r, "instanceID"))
 	if err != nil {
@@ -318,50 +360,13 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	var req struct {
-		Field          string                    `json:"field"`
-		Sort           string                    `json:"sort"`
-		Order          string                    `json:"order"`
-		Search         string                    `json:"search"`
-		Hashes         []string                  `json:"hashes"`
-		Targets        []BulkActionTarget        `json:"targets"`
-		SelectAll      bool                      `json:"selectAll"`
-		Filters        qbittorrent.FilterOptions `json:"filters"`
-		InstanceIDs    []int                     `json:"instanceIds"`
-		ExcludeHashes  []string                  `json:"excludeHashes"`
-		ExcludeTargets []BulkActionTarget        `json:"excludeTargets"`
-	}
-
+	var req torrentFieldRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		RespondError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
 
-	normalizedInstanceIDs, instanceIDsErr := normalizeInstanceIDs(req.InstanceIDs)
-	if instanceIDsErr != nil {
-		RespondError(w, http.StatusBadRequest, instanceIDsErr.Error())
-		return
-	}
-	req.InstanceIDs = normalizedInstanceIDs
-
-	if req.Field != "count" && len(req.ExcludeHashes) > 512 {
-		RespondError(w, http.StatusBadRequest, "Too many exclude hashes provided (maximum 512)")
-		return
-	}
-	if req.SelectAll && (len(req.Hashes) > 0 || len(req.Targets) > 0) {
-		RespondError(w, http.StatusBadRequest, "Cannot specify hashes/targets together with selectAll")
-		return
-	}
-
-	if req.Field == "count" && !req.SelectAll {
-		RespondError(w, http.StatusBadRequest, "Counting torrents requires selectAll")
-		return
-	}
-	if req.Field != "count" && req.Field != "name" && req.Field != "hash" && req.Field != "full_path" && req.Field != "tags" && req.Field != "magnet_uri" {
-		RespondError(w, http.StatusBadRequest, "Invalid field: must be name, hash, full_path, tags, magnet_uri, or count")
-		return
-	}
-	if req.Field == "magnet_uri" && !middleware.HasPermission(w, r, models.AreaTorrents, models.LevelWrite) {
+	if !validateTorrentFieldRequest(w, r, &req) {
 		return
 	}
 
@@ -373,80 +378,7 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 	}
 
 	if len(req.Targets) > 0 || len(req.Hashes) > 0 {
-		targetsByInstance := explicitTargets(instanceID, req.Targets, req.Hashes)
-
-		if instanceID == allInstancesID && len(req.Hashes) > 0 && len(req.Targets) == 0 {
-			seenTargets := make(map[int]map[string]struct{})
-			requestedHashes := buildExcludeHashSet(req.Hashes)
-			torrents, crossErr := selectAllTorrents(r, h.syncManager, selectionCached, allInstancesID, "", "", "", qbittorrent.FilterOptions{}, req.InstanceIDs, nil, nil)
-			if crossErr != nil {
-				respondTorrentFieldSelectionError(w, crossErr, req.Field, req.InstanceIDs)
-				return
-			}
-
-			for _, torrent := range torrents {
-				if !matchesRequestedHashSet(requestedHashes, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2) {
-					continue
-				}
-				addBulkTarget(targetsByInstance, seenTargets, torrent.InstanceID, resolvedTorrentFieldHash(torrent.Hash, torrent.InfohashV1, torrent.InfohashV2))
-			}
-		}
-
-		if len(targetsByInstance) == 0 {
-			RespondError(w, http.StatusBadRequest, "No torrents match the selection criteria")
-			return
-		}
-
-		targetInstanceIDs := make([]int, 0, len(targetsByInstance))
-		for targetInstanceID := range targetsByInstance {
-			targetInstanceIDs = append(targetInstanceIDs, targetInstanceID)
-		}
-		slices.Sort(targetInstanceIDs)
-
-		values := make([]string, 0, len(flattenTargetHashes(targetsByInstance)))
-		requestedCount := 0
-		resolvedCount := 0
-		for _, targetInstanceID := range targetInstanceIDs {
-			torrents, fieldErr := h.syncManager.GetTorrentRefs(r.Context(), targetInstanceID, qbittorrent.TorrentRefFilter{WithHelperTorrents: true})
-			if fieldErr != nil {
-				if instanceID != allInstancesID {
-					if respondIfInstanceDisabled(w, fieldErr, targetInstanceID, "torrents:metadata") {
-						return
-					}
-				}
-				log.Error().
-					Err(fieldErr).
-					Int("instanceID", targetInstanceID).
-					Str("field", req.Field).
-					Msg("Failed to get cached torrents for explicit field request")
-				RespondError(w, http.StatusInternalServerError, "Failed to get torrent field")
-				return
-			}
-
-			byHash := infohash.Compare(middleware.HasNoAudience(r))
-			slices.SortFunc(torrents, func(a, b *qbt.Torrent) int {
-				return cmp.Or(strings.Compare(a.Name, b.Name), byHash(a.Hash, b.Hash))
-			})
-			requestedHashes := buildExcludeHashSet(targetsByInstance[targetInstanceID])
-			requestedCount += len(targetsByInstance[targetInstanceID])
-			for _, torrent := range torrents {
-				if !matchesRequestedHashSet(requestedHashes, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2) {
-					continue
-				}
-
-				value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.MagnetURI) //nolint:forbidigo // a magnet_uri request without Torrents: write got its 403 above
-				if shouldIncludeTorrentFieldValue(req.Field, value) {
-					values = append(values, value)
-					resolvedCount++
-				}
-			}
-		}
-		if req.Field == "tags" && resolvedCount < requestedCount {
-			RespondError(w, http.StatusConflict, "Could not resolve the full tag baseline for the selected torrents")
-			return
-		}
-
-		respondTorrentField(w, r, req.Field, values)
+		h.respondExplicitTorrentField(w, r, instanceID, &req)
 		return
 	}
 
@@ -476,6 +408,97 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 	}
 
 	respondTorrentField(w, r, req.Field, values)
+}
+
+func (h *TorrentsHandler) respondExplicitTorrentField(w http.ResponseWriter, r *http.Request, instanceID int, req *torrentFieldRequest) {
+	targetsByInstance, err := h.explicitFieldTargets(r, instanceID, req)
+	if err != nil {
+		respondTorrentFieldSelectionError(w, err, req.Field, req.InstanceIDs)
+		return
+	}
+
+	if len(targetsByInstance) == 0 {
+		RespondError(w, http.StatusBadRequest, "No torrents match the selection criteria")
+		return
+	}
+
+	targetInstanceIDs := make([]int, 0, len(targetsByInstance))
+	for targetInstanceID := range targetsByInstance {
+		targetInstanceIDs = append(targetInstanceIDs, targetInstanceID)
+	}
+	slices.Sort(targetInstanceIDs)
+
+	values := make([]string, 0, len(flattenTargetHashes(targetsByInstance)))
+	requestedCount := 0
+	for _, targetInstanceID := range targetInstanceIDs {
+		hashes := targetsByInstance[targetInstanceID]
+		values, err = h.appendExplicitFieldValues(r, values, targetInstanceID, req.Field, hashes)
+		if err != nil {
+			if instanceID != allInstancesID && respondIfInstanceDisabled(w, err, targetInstanceID, "torrents:metadata") {
+				return
+			}
+			log.Error().
+				Err(err).
+				Int("instanceID", targetInstanceID).
+				Str("field", req.Field).
+				Msg("Failed to get cached torrents for explicit field request")
+			RespondError(w, http.StatusInternalServerError, "Failed to get torrent field")
+			return
+		}
+		requestedCount += len(hashes)
+	}
+	if req.Field == "tags" && len(values) < requestedCount {
+		RespondError(w, http.StatusConflict, "Could not resolve the full tag baseline for the selected torrents")
+		return
+	}
+
+	respondTorrentField(w, r, req.Field, values)
+}
+
+func (h *TorrentsHandler) explicitFieldTargets(r *http.Request, instanceID int, req *torrentFieldRequest) (map[int][]string, error) {
+	targetsByInstance := explicitTargets(instanceID, req.Targets, req.Hashes)
+	if instanceID != allInstancesID || len(req.Hashes) == 0 || len(req.Targets) > 0 {
+		return targetsByInstance, nil
+	}
+
+	seenTargets := make(map[int]map[string]struct{})
+	requestedHashes := buildExcludeHashSet(req.Hashes)
+	torrents, err := selectAllTorrents(r, h.syncManager, selectionCached, allInstancesID, "", "", "", qbittorrent.FilterOptions{}, req.InstanceIDs, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, torrent := range torrents {
+		if !matchesRequestedHashSet(requestedHashes, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2) {
+			continue
+		}
+		addBulkTarget(targetsByInstance, seenTargets, torrent.InstanceID, resolvedTorrentFieldHash(torrent.Hash, torrent.InfohashV1, torrent.InfohashV2))
+	}
+	return targetsByInstance, nil
+}
+
+func (h *TorrentsHandler) appendExplicitFieldValues(r *http.Request, values []string, instanceID int, field string, hashes []string) ([]string, error) {
+	torrents, err := h.syncManager.GetTorrentRefs(r.Context(), instanceID, qbittorrent.TorrentRefFilter{WithHelperTorrents: true})
+	if err != nil {
+		return nil, err
+	}
+
+	byHash := infohash.Compare(middleware.HasNoAudience(r))
+	slices.SortFunc(torrents, func(a, b *qbt.Torrent) int {
+		return cmp.Or(strings.Compare(a.Name, b.Name), byHash(a.Hash, b.Hash))
+	})
+	requestedHashes := buildExcludeHashSet(hashes)
+	for _, torrent := range torrents {
+		if !matchesRequestedHashSet(requestedHashes, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2) {
+			continue
+		}
+
+		value := torrentFieldValue(field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.MagnetURI) //nolint:forbidigo // a magnet_uri request without Torrents: write got its 403 above
+		if shouldIncludeTorrentFieldValue(field, value) {
+			values = append(values, value)
+		}
+	}
+	return values, nil
 }
 
 func respondTorrentField(w http.ResponseWriter, r *http.Request, field string, values []string) {
@@ -670,134 +693,208 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	type uploadedTorrent struct {
-		filename string
-		content  []byte
-	}
-	var torrentFiles []uploadedTorrent
-	var urls []string
 	var tally addTally
-
-	if r.MultipartForm != nil && r.MultipartForm.File != nil {
-		fileHeaders := r.MultipartForm.File["torrent"]
-		if len(fileHeaders) > 0 {
-			for _, fileHeader := range fileHeaders {
-				file, err := fileHeader.Open()
-				if err != nil {
-					log.Warn().Err(err).Str("filename", fileHeader.Filename).Msg("Failed to open torrent file")
-					tally.unread(fileHeader.Filename, "Failed to open file")
-					continue
-				}
-				defer file.Close()
-
-				fileContent, err := io.ReadAll(file)
-				if err != nil {
-					log.Warn().Err(err).Str("filename", fileHeader.Filename).Msg("Failed to read torrent file")
-					tally.unread(fileHeader.Filename, "Failed to read file")
-					continue
-				}
-				torrentFiles = append(torrentFiles, uploadedTorrent{filename: fileHeader.Filename, content: fileContent})
-			}
-		}
+	var torrentFiles []uploadedTorrent
+	if r.MultipartForm != nil {
+		torrentFiles = readUploadedTorrents(r.MultipartForm.File["torrent"], &tally)
 	}
 
+	var urls []string
 	var indexerID int
 	if len(torrentFiles) == 0 {
-		urlsParam := r.FormValue("urls")
-		if urlsParam != "" {
-			urlsParam = strings.ReplaceAll(urlsParam, "\n", ",")
-			urls = strings.Split(urlsParam, ",")
-		} else {
-			RespondError(w, http.StatusBadRequest, "Either torrent files or URLs are required")
+		var ok bool
+		urls, indexerID, ok = parseTorrentURLs(w, r.FormValue("urls"), r.FormValue("indexer_id"))
+		if !ok {
 			return
-		}
-
-		if indexerIDStr := r.FormValue("indexer_id"); indexerIDStr != "" {
-			var err error
-			indexerID, err = strconv.Atoi(indexerIDStr)
-			if err != nil {
-				log.Error().Err(err).Str("indexer_id", indexerIDStr).Msg("Invalid indexer_id provided")
-				RespondError(w, http.StatusBadRequest, fmt.Sprintf("Invalid indexer_id: %q is not a valid integer", indexerIDStr))
-				return
-			}
-			if indexerID <= 0 {
-				log.Error().Int("indexer_id", indexerID).Msg("Invalid indexer_id: must be positive")
-				RespondError(w, http.StatusBadRequest, "Invalid indexer_id: must be a positive integer")
-				return
-			}
 		}
 	}
 
+	run := &torrentAddRun{
+		w:          w,
+		instanceID: instanceID,
+		indexerID:  indexerID,
+		options: addTorrentOptions(&addTorrentForm{
+			category:           r.FormValue("category"),
+			tags:               r.FormValue("tags"),
+			paused:             r.FormValue("paused"),
+			skipChecking:       r.FormValue("skip_checking"),
+			sequentialDownload: r.FormValue("sequentialDownload"),
+			firstLastPiecePrio: r.FormValue("firstLastPiecePrio"),
+			upLimit:            r.FormValue("upLimit"),
+			dlLimit:            r.FormValue("dlLimit"),
+			ratioLimit:         r.FormValue("ratioLimit"),
+			seedingTimeLimit:   r.FormValue("seedingTimeLimit"),
+			contentLayout:      r.FormValue("contentLayout"),
+			rename:             r.FormValue("rename"),
+			savePath:           r.FormValue("savepath"),
+			useDownloadPath:    r.FormValue("useDownloadPath"),
+			downloadPath:       r.FormValue("downloadPath"),
+			autoTMM:            r.FormValue("autoTMM"),
+		}),
+		tally: &tally,
+	}
+	var answered bool
+	if len(torrentFiles) > 0 {
+		answered = h.addUploadedTorrents(ctx, run, torrentFiles)
+	} else {
+		answered = h.addTorrentURLs(ctx, run, urls)
+	}
+	if answered {
+		return
+	}
+
+	tally.respond(w, r, instanceID)
+}
+
+type uploadedTorrent struct {
+	filename string
+	content  []byte
+}
+
+type addTorrentForm struct {
+	category           string
+	tags               string
+	paused             string
+	skipChecking       string
+	sequentialDownload string
+	firstLastPiecePrio string
+	upLimit            string
+	dlLimit            string
+	ratioLimit         string
+	seedingTimeLimit   string
+	contentLayout      string
+	rename             string
+	savePath           string
+	useDownloadPath    string
+	downloadPath       string
+	autoTMM            string
+}
+
+type torrentAddRun struct {
+	w          http.ResponseWriter
+	instanceID int
+	indexerID  int
+	options    map[string]string
+	tally      *addTally
+}
+
+func readUploadedTorrents(fileHeaders []*multipart.FileHeader, tally *addTally) []uploadedTorrent {
+	var torrentFiles []uploadedTorrent
+	for _, fileHeader := range fileHeaders {
+		file, err := fileHeader.Open()
+		if err != nil {
+			log.Warn().Err(err).Str("filename", fileHeader.Filename).Msg("Failed to open torrent file")
+			tally.unread(fileHeader.Filename, "Failed to open file")
+			continue
+		}
+		defer file.Close()
+
+		fileContent, err := io.ReadAll(file)
+		if err != nil {
+			log.Warn().Err(err).Str("filename", fileHeader.Filename).Msg("Failed to read torrent file")
+			tally.unread(fileHeader.Filename, "Failed to read file")
+			continue
+		}
+		torrentFiles = append(torrentFiles, uploadedTorrent{filename: fileHeader.Filename, content: fileContent})
+	}
+	return torrentFiles
+}
+
+func parseTorrentURLs(w http.ResponseWriter, urlsParam, indexerIDStr string) (urls []string, indexerID int, ok bool) {
+	if urlsParam == "" {
+		RespondError(w, http.StatusBadRequest, "Either torrent files or URLs are required")
+		return nil, 0, false
+	}
+	urls = strings.Split(strings.ReplaceAll(urlsParam, "\n", ","), ",")
+
+	if indexerIDStr == "" {
+		return urls, 0, true
+	}
+	indexerID, err := strconv.Atoi(indexerIDStr)
+	if err != nil {
+		log.Error().Err(err).Str("indexer_id", indexerIDStr).Msg("Invalid indexer_id provided")
+		RespondError(w, http.StatusBadRequest, fmt.Sprintf("Invalid indexer_id: %q is not a valid integer", indexerIDStr))
+		return nil, 0, false
+	}
+	if indexerID <= 0 {
+		log.Error().Int("indexer_id", indexerID).Msg("Invalid indexer_id: must be positive")
+		RespondError(w, http.StatusBadRequest, "Invalid indexer_id: must be a positive integer")
+		return nil, 0, false
+	}
+	return urls, indexerID, true
+}
+
+func addTorrentOptions(form *addTorrentForm) map[string]string {
 	options := make(map[string]string)
 
-	if category := r.FormValue("category"); category != "" {
+	if category := form.category; category != "" {
 		options["category"] = category
 	}
 
-	if tags := r.FormValue("tags"); tags != "" {
+	if tags := form.tags; tags != "" {
 		options["tags"] = tags
 	}
 
-	if pausedStr := r.FormValue("paused"); pausedStr != "" {
+	if pausedStr := form.paused; pausedStr != "" {
 		paused := strconv.FormatBool(pausedStr == "true")
 		options["paused"] = paused
 		options["stopped"] = paused
 	}
 
-	if skipChecking := r.FormValue("skip_checking"); skipChecking == "true" {
+	if skipChecking := form.skipChecking; skipChecking == "true" {
 		options["skip_checking"] = "true"
 	}
 
-	if sequentialDownload := r.FormValue("sequentialDownload"); sequentialDownload == "true" {
+	if sequentialDownload := form.sequentialDownload; sequentialDownload == "true" {
 		options["sequentialDownload"] = "true"
 	}
 
-	if firstLastPiecePrio := r.FormValue("firstLastPiecePrio"); firstLastPiecePrio == "true" {
+	if firstLastPiecePrio := form.firstLastPiecePrio; firstLastPiecePrio == "true" {
 		options["firstLastPiecePrio"] = "true"
 	}
 
-	if upLimit := r.FormValue("upLimit"); upLimit != "" {
+	if upLimit := form.upLimit; upLimit != "" {
 		if upLimitInt, err := strconv.ParseInt(upLimit, 10, 64); err == nil && upLimitInt > 0 {
 			options["upLimit"] = strconv.FormatInt(upLimitInt*1024, 10)
 		}
 	}
 
-	if dlLimit := r.FormValue("dlLimit"); dlLimit != "" {
+	if dlLimit := form.dlLimit; dlLimit != "" {
 		if dlLimitInt, err := strconv.ParseInt(dlLimit, 10, 64); err == nil && dlLimitInt > 0 {
 			options["dlLimit"] = strconv.FormatInt(dlLimitInt*1024, 10)
 		}
 	}
 
-	if ratioLimit := r.FormValue("ratioLimit"); ratioLimit != "" {
+	if ratioLimit := form.ratioLimit; ratioLimit != "" {
 		options["ratioLimit"] = ratioLimit
 	}
 
-	if seedingTimeLimit := r.FormValue("seedingTimeLimit"); seedingTimeLimit != "" {
+	if seedingTimeLimit := form.seedingTimeLimit; seedingTimeLimit != "" {
 		options["seedingTimeLimit"] = seedingTimeLimit
 	}
 
-	if contentLayout := r.FormValue("contentLayout"); contentLayout != "" {
+	if contentLayout := form.contentLayout; contentLayout != "" {
 		options["contentLayout"] = contentLayout
 	}
 
-	if rename := r.FormValue("rename"); rename != "" {
+	if rename := form.rename; rename != "" {
 		options["rename"] = rename
 	}
 
-	if savePath := r.FormValue("savepath"); savePath != "" {
+	if savePath := form.savePath; savePath != "" {
 		options["savepath"] = savePath
 		options["autoTMM"] = "false"
 	}
 
-	if useDownloadPath := r.FormValue("useDownloadPath"); useDownloadPath != "" {
+	if useDownloadPath := form.useDownloadPath; useDownloadPath != "" {
 		options["useDownloadPath"] = useDownloadPath
 	}
 
-	if downloadPath := r.FormValue("downloadPath"); downloadPath != "" {
+	if downloadPath := form.downloadPath; downloadPath != "" {
 		options["downloadPath"] = downloadPath
 	}
 
-	if autoTMM := r.FormValue("autoTMM"); autoTMM != "" {
+	if autoTMM := form.autoTMM; autoTMM != "" {
 		options["autoTMM"] = autoTMM
 		if autoTMM == "true" {
 			delete(options, "savepath")
@@ -806,123 +903,106 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if len(torrentFiles) > 0 {
-		for i, torrentFile := range torrentFiles {
-			if ctx.Err() != nil {
-				log.Warn().Int("instanceID", instanceID).Msg("Request cancelled, stopping torrent additions")
-				break
-			}
+	return options
+}
 
-			_, err := h.torrentAdder.AddTorrent(ctx, instanceID, torrentFile.content, options)
-			if respondIfInstanceDisabled(w, err, instanceID, "torrents:add") {
-				return
-			}
-			if err != nil {
-				log.Debug().Err(err).Int("instanceID", instanceID).Int("fileIndex", i).Msg("Failed to add torrent file")
-			}
-			tally.file(torrentFile.filename, err)
+func (h *TorrentsHandler) addUploadedTorrents(ctx context.Context, run *torrentAddRun, torrentFiles []uploadedTorrent) (answered bool) {
+	for i, torrentFile := range torrentFiles {
+		if ctx.Err() != nil {
+			log.Warn().Int("instanceID", run.instanceID).Msg("Request cancelled, stopping torrent additions")
+			break
 		}
-	} else if len(urls) > 0 {
-		if indexerID > 0 {
-			if h.torrentDownloader == nil {
-				log.Error().Int("indexerID", indexerID).Int("instanceID", instanceID).
-					Msg("Indexer download requested but jackett service is not available")
-				RespondError(w, http.StatusServiceUnavailable,
-					"Indexer service is not available. Configure an indexer or remove indexer_id to use direct URL method.")
-				return
-			}
-			var skippedEmpty int
-			for _, url := range urls {
-				url = strings.TrimSpace(url)
-				if url == "" {
-					skippedEmpty++
-					continue
-				}
 
-				if ctx.Err() != nil {
-					tally.link(url, errURLNotTried)
-					continue
-				}
-
-				if strings.HasPrefix(strings.ToLower(url), "magnet:") {
-					_, err := h.torrentAdder.AddTorrentFromURL(ctx, instanceID, url, options)
-					if respondIfInstanceDisabled(w, err, instanceID, "torrents:addFromURLs") {
-						return
-					}
-					if err != nil {
-						log.Debug().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(url)).Msg("Failed to add magnet link")
-					}
-					tally.link(url, err)
-					continue
-				}
-
-				torrentBytes, err := h.torrentDownloader.DownloadTorrent(ctx, jackett.TorrentDownloadRequest{
-					IndexerID:   indexerID,
-					DownloadURL: url,
-				})
-				if err != nil {
-					var magnetErr *jackett.MagnetDownloadError
-					if errors.As(err, &magnetErr) && magnetErr.MagnetURL != "" {
-						magnetURL := strings.TrimSpace(magnetErr.MagnetURL)
-						_, err := h.torrentAdder.AddTorrentFromURL(ctx, instanceID, magnetURL, options)
-						if respondIfInstanceDisabled(w, err, instanceID, "torrents:addFromURLs") {
-							return
-						}
-						if err != nil {
-							log.Debug().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(magnetURL)).Msg("Failed to add magnet link from indexer redirect")
-						}
-						tally.link(url, err)
-						continue
-					}
-					log.Debug().Err(err).Int("indexerID", indexerID).Int("instanceID", instanceID).Str("url", redact.URLString(url)).Msg("Failed to download torrent from indexer")
-					tally.link(url, err)
-					continue
-				}
-
-				_, err = h.torrentAdder.AddTorrent(ctx, instanceID, torrentBytes, options)
-				if respondIfInstanceDisabled(w, err, instanceID, "torrents:add") {
-					return
-				}
-				if err != nil {
-					log.Debug().Err(err).Int("instanceID", instanceID).Int("indexerID", indexerID).Str("url", redact.URLString(url)).Msg("Failed to add downloaded torrent")
-				}
-				tally.link(url, err)
-			}
-			if skippedEmpty > 0 {
-				log.Debug().Int("skippedEmpty", skippedEmpty).Int("instanceID", instanceID).
-					Msg("Skipped empty URLs in add torrent request")
-			}
-		} else {
-			var skippedEmpty int
-			for _, url := range urls {
-				url = strings.TrimSpace(url)
-				if url == "" {
-					skippedEmpty++
-					continue
-				}
-
-				if ctx.Err() != nil {
-					tally.link(url, errURLNotTried)
-					continue
-				}
-
-				_, err := h.torrentAdder.AddTorrentFromURL(ctx, instanceID, url, options)
-				if respondIfInstanceDisabled(w, err, instanceID, "torrents:addFromURLs") {
-					return
-				}
-				if err != nil {
-					log.Debug().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(url)).Msg("Failed to add torrent from URL")
-				}
-				tally.link(url, err)
-			}
-			if skippedEmpty > 0 {
-				log.Debug().Int("skippedEmpty", skippedEmpty).Int("instanceID", instanceID).
-					Msg("Skipped empty URLs in add torrent request")
-			}
+		_, err := h.torrentAdder.AddTorrent(ctx, run.instanceID, torrentFile.content, run.options)
+		if respondIfInstanceDisabled(run.w, err, run.instanceID, "torrents:add") {
+			return true
 		}
+		if err != nil {
+			log.Debug().Err(err).Int("instanceID", run.instanceID).Int("fileIndex", i).Msg("Failed to add torrent file")
+		}
+		run.tally.file(torrentFile.filename, err)
+	}
+	return false
+}
+
+func (h *TorrentsHandler) addTorrentURLs(ctx context.Context, run *torrentAddRun, urls []string) (answered bool) {
+	if run.indexerID > 0 && h.torrentDownloader == nil {
+		log.Error().Int("indexerID", run.indexerID).Int("instanceID", run.instanceID).
+			Msg("Indexer download requested but jackett service is not available")
+		RespondError(run.w, http.StatusServiceUnavailable,
+			"Indexer service is not available. Configure an indexer or remove indexer_id to use direct URL method.")
+		return true
 	}
 
-	tally.respond(w, r, instanceID)
+	var skippedEmpty int
+	for _, url := range urls {
+		url = strings.TrimSpace(url)
+		if url == "" {
+			skippedEmpty++
+			continue
+		}
+
+		if ctx.Err() != nil {
+			run.tally.link(url, errURLNotTried)
+			continue
+		}
+
+		if run.indexerID > 0 {
+			answered = h.addIndexerURL(ctx, run, url)
+		} else {
+			answered = h.addDirectURL(ctx, run, url, url, "Failed to add torrent from URL")
+		}
+		if answered {
+			return true
+		}
+	}
+	if skippedEmpty > 0 {
+		log.Debug().Int("skippedEmpty", skippedEmpty).Int("instanceID", run.instanceID).
+			Msg("Skipped empty URLs in add torrent request")
+	}
+	return false
+}
+
+func (h *TorrentsHandler) addDirectURL(ctx context.Context, run *torrentAddRun, requestedURL, addURL, failureMessage string) (answered bool) {
+	_, err := h.torrentAdder.AddTorrentFromURL(ctx, run.instanceID, addURL, run.options)
+	if respondIfInstanceDisabled(run.w, err, run.instanceID, "torrents:addFromURLs") {
+		return true
+	}
+	if err != nil {
+		log.Debug().Err(err).Int("instanceID", run.instanceID).Str("url", redact.URLString(addURL)).Msg(failureMessage)
+	}
+	run.tally.link(requestedURL, err)
+	return false
+}
+
+func (h *TorrentsHandler) addIndexerURL(ctx context.Context, run *torrentAddRun, url string) (answered bool) {
+	if strings.HasPrefix(strings.ToLower(url), "magnet:") {
+		return h.addDirectURL(ctx, run, url, url, "Failed to add magnet link")
+	}
+
+	torrentBytes, err := h.torrentDownloader.DownloadTorrent(ctx, jackett.TorrentDownloadRequest{
+		IndexerID:   run.indexerID,
+		DownloadURL: url,
+	})
+	if err != nil {
+		var magnetErr *jackett.MagnetDownloadError
+		if errors.As(err, &magnetErr) && magnetErr.MagnetURL != "" {
+			return h.addDirectURL(ctx, run, url, strings.TrimSpace(magnetErr.MagnetURL), "Failed to add magnet link from indexer redirect")
+		}
+		log.Debug().Err(err).Int("indexerID", run.indexerID).Int("instanceID", run.instanceID).Str("url", redact.URLString(url)).Msg("Failed to download torrent from indexer")
+		run.tally.link(url, err)
+		return false
+	}
+
+	_, err = h.torrentAdder.AddTorrent(ctx, run.instanceID, torrentBytes, run.options)
+	if respondIfInstanceDisabled(run.w, err, run.instanceID, "torrents:add") {
+		return true
+	}
+	if err != nil {
+		log.Debug().Err(err).Int("instanceID", run.instanceID).Int("indexerID", run.indexerID).Str("url", redact.URLString(url)).Msg("Failed to add downloaded torrent")
+	}
+	run.tally.link(url, err)
+	return false
 }
 
 var errURLNotTried = errors.New("request timed out before qui tried this URL")
