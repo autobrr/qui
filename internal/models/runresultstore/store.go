@@ -128,52 +128,18 @@ func (s *Store) append(ctx context.Context, kind Kind, runID int64, rows []Row, 
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	returning := "reason, result_class"
-	if bySource {
-		returning += ", COALESCE(instance_id, 0)"
-	}
 	var counts, sourceCounts reasonTally
 	for start := 0; start < len(rows); start += appendChunk {
-		chunk := rows[start:min(start+appendChunk, len(rows))]
-		query := dbinterface.BuildQueryWithPlaceholders(`
-			INSERT INTO run_results (
-				run_kind, run_id, seq, result_class, reason, release_title, indexer_name,
-				torrent_hash, torrent_name, instance_id, instance_name,
-				crossseed_instance_id, crossseed_instance_name, detail, created_at, recheck, missing_bytes, recovery_estimate
-			) VALUES %s
-			ON CONFLICT (run_kind, run_id, seq) DO NOTHING
-			RETURNING `+returning, rowColumns, len(chunk))
-		args := make([]any, 0, len(chunk)*rowColumns)
-		for _, row := range chunk {
-			args = append(args, string(kind), runID, row.Seq, row.Class, row.Reason, row.ReleaseTitle, row.IndexerName,
-				row.TorrentHash, row.TorrentName, nullInt(row.InstanceID), row.InstanceName,
-				nullInt(row.CrossSeedInstanceID), row.CrossSeedInstanceName, row.Detail, row.CreatedAt.UTC(), row.Recheck, row.MissingBytes, row.RecoveryEstimate)
-		}
-		inserted, err := tx.QueryContext(ctx, query, args...)
+		inserted, err := insertRows(ctx, tx, kind, runID, rows[start:min(start+appendChunk, len(rows))], bySource)
 		if err != nil {
-			return fmt.Errorf("insert run results: %w", err)
+			return err
 		}
-		for inserted.Next() {
-			var count ReasonCount
-			into := []any{&count.Reason, &count.Class}
-			if bySource {
-				into = append(into, &count.SourceID)
-			}
-			if err := inserted.Scan(into...); err != nil {
-				inserted.Close()
-				return fmt.Errorf("scan inserted run result: %w", err)
-			}
+		for _, count := range inserted {
 			if bySource {
 				sourceCounts.add(count)
-				count.SourceID = 0
 			}
+			count.SourceID = 0
 			counts.add(count)
-		}
-		if err := inserted.Close(); err != nil {
-			return fmt.Errorf("close inserted run results: %w", err)
-		}
-		if err := inserted.Err(); err != nil {
-			return fmt.Errorf("insert run results: %w", err)
 		}
 	}
 	if len(counts) == 0 {
@@ -204,15 +170,58 @@ func (s *Store) append(ctx context.Context, kind Kind, runID int64, rows []Row, 
 	return nil
 }
 
+func insertRows(ctx context.Context, tx dbinterface.TxQuerier, kind Kind, runID int64, rows []Row, bySource bool) (reasonTally, error) {
+	returning := "reason, result_class"
+	if bySource {
+		returning += ", COALESCE(instance_id, 0)"
+	}
+	query := dbinterface.BuildQueryWithPlaceholders(`
+		INSERT INTO run_results (
+			run_kind, run_id, seq, result_class, reason, release_title, indexer_name,
+			torrent_hash, torrent_name, instance_id, instance_name,
+			crossseed_instance_id, crossseed_instance_name, detail, created_at, recheck, missing_bytes, recovery_estimate
+		) VALUES %s
+		ON CONFLICT (run_kind, run_id, seq) DO NOTHING
+		RETURNING `+returning, rowColumns, len(rows))
+	args := make([]any, 0, len(rows)*rowColumns)
+	for _, row := range rows {
+		args = append(args, string(kind), runID, row.Seq, row.Class, row.Reason, row.ReleaseTitle, row.IndexerName,
+			row.TorrentHash, row.TorrentName, nullInt(row.InstanceID), row.InstanceName,
+			nullInt(row.CrossSeedInstanceID), row.CrossSeedInstanceName, row.Detail, row.CreatedAt.UTC(), row.Recheck, row.MissingBytes, row.RecoveryEstimate)
+	}
+	inserted, err := tx.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("insert run results: %w", err)
+	}
+	defer inserted.Close()
+	var counts reasonTally
+	for inserted.Next() {
+		var count ReasonCount
+		into := []any{&count.Reason, &count.Class}
+		if bySource {
+			into = append(into, &count.SourceID)
+		}
+		if err := inserted.Scan(into...); err != nil {
+			return nil, fmt.Errorf("scan inserted run result: %w", err)
+		}
+		count.Count = 1
+		counts.add(count)
+	}
+	if err := inserted.Err(); err != nil {
+		return nil, fmt.Errorf("insert run results: %w", err)
+	}
+	return counts, nil
+}
+
 type reasonTally []ReasonCount
 
 func (t *reasonTally) add(one ReasonCount) {
 	at := slices.IndexFunc(*t, func(count ReasonCount) bool { return count.SourceID == one.SourceID && count.Reason == one.Reason })
 	if at < 0 {
 		*t = append(*t, one)
-		at = len(*t) - 1
+		return
 	}
-	(*t)[at].Count++
+	(*t)[at].Count += one.Count
 }
 
 func addSourceCounts(ctx context.Context, tx dbinterface.TxQuerier, runID int64, counts reasonTally) error {
