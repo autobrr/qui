@@ -88,7 +88,7 @@ jobs:
         query($q:String!,$endCursor:String){search(query:$q,type:DISCUSSION,first:25,after:$endCursor){pageInfo{hasNextPage endCursor}
         nodes{... on Discussion{id number updatedAt createdAt lastEditedAt author{login} category{slug}
         comments(last:100){nodes{author{__typename login} authorAssociation body url createdAt lastEditedAt
-        replies(last:20){nodes{author{__typename login} authorAssociation createdAt lastEditedAt}}}}}}}}
+        replies(last:100){nodes{author{__typename login} authorAssociation createdAt lastEditedAt}}}}}}}}
       SWEEP_JQ: |
         def maintainer: .authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR");
         def asked($marker): [.comments.nodes[] | select((.author.__typename == "Bot" or maintainer) and (.body | sub("\\s+$"; "") | endswith("<!-- qui-triage:\($marker) -->")))] | last;
