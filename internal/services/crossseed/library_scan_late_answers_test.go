@@ -120,6 +120,12 @@ func TestLibraryScanAvailability_AnAnswerDuringTheLastCheckCounts(t *testing.T) 
 			t.Cleanup(answers)
 			var probe chan clientAnswer
 			seeds := neededClient{instance: &models.Instance{ID: r.clients["Seeds"].id}, lists: true}
+			slow := []neededClient{seeds}
+			if tt.rules != nil {
+				needs, err := r.svc.placement.needsOf(t.Context(), r.clients["Movies"].id)
+				require.NoError(t, err)
+				slow = append(slow, needs.routeRules())
+			}
 			r.site.during("Movie2", func() {
 				checks := r.svc.searchState.clients
 				check := checks.check
@@ -143,12 +149,6 @@ func TestLibraryScanAvailability_AnAnswerDuringTheLastCheckCounts(t *testing.T) 
 				}
 				noWait, cancel := context.WithCancel(t.Context())
 				cancel()
-				slow := []neededClient{seeds}
-				if tt.rules != nil {
-					needs, err := r.svc.placement.needsOf(t.Context(), r.clients["Movies"].id)
-					assert.NoError(t, err)
-					slow = append(slow, needs.routeRules())
-				}
 				checks.ask(t.Context(), noWait, []sourceNeeds{{clients: slow}}, true, true)
 				r.clients["Seeds"].loseAdd.Store(true)
 			})
