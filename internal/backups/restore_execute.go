@@ -184,32 +184,47 @@ func (s *Service) applyCategoryPlan(ctx context.Context, plan *RestorePlan, appl
 }
 
 func (s *Service) applyTagPlan(ctx context.Context, plan *RestorePlan, applied *RestoreApplied, errs *[]RestoreError) error {
+	if err := s.createPlannedTags(ctx, plan, applied, errs); err != nil {
+		return err
+	}
+	return s.deletePlannedTags(ctx, plan, applied, errs)
+}
+
+func (s *Service) createPlannedTags(ctx context.Context, plan *RestorePlan, applied *RestoreApplied, errs *[]RestoreError) error {
 	instanceID := plan.InstanceID
 
-	if len(plan.Tags.Create) > 0 {
-		tags := make([]string, 0, len(plan.Tags.Create))
-		for _, spec := range plan.Tags.Create {
-			tags = append(tags, spec.Name)
-		}
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if err := s.tagWriter.CreateTags(ctx, instanceID, tags); err != nil {
-			log.Warn().Err(err).Int("instanceID", instanceID).Strs("tags", tags).Msg("Restore: batch tag creation failed, retry individually")
-			for _, tag := range tags {
-				if err := ctx.Err(); err != nil {
-					return err
-				}
-				if err := s.tagWriter.CreateTags(ctx, instanceID, []string{tag}); err != nil {
-					appendRestoreError(errs, "create_tag", tag, err)
-					continue
-				}
-				applied.Tags.Created = append(applied.Tags.Created, tag)
-			}
-		} else {
-			applied.Tags.Created = append(applied.Tags.Created, tags...)
-		}
+	if len(plan.Tags.Create) == 0 {
+		return nil
 	}
+
+	tags := make([]string, 0, len(plan.Tags.Create))
+	for _, spec := range plan.Tags.Create {
+		tags = append(tags, spec.Name)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := s.tagWriter.CreateTags(ctx, instanceID, tags); err != nil {
+		log.Warn().Err(err).Int("instanceID", instanceID).Strs("tags", tags).Msg("Restore: batch tag creation failed, retry individually")
+		for _, tag := range tags {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := s.tagWriter.CreateTags(ctx, instanceID, []string{tag}); err != nil {
+				appendRestoreError(errs, "create_tag", tag, err)
+				continue
+			}
+			applied.Tags.Created = append(applied.Tags.Created, tag)
+		}
+	} else {
+		applied.Tags.Created = append(applied.Tags.Created, tags...)
+	}
+
+	return nil
+}
+
+func (s *Service) deletePlannedTags(ctx context.Context, plan *RestorePlan, applied *RestoreApplied, errs *[]RestoreError) error {
+	instanceID := plan.InstanceID
 
 	if len(plan.Tags.Delete) == 0 {
 		return nil
@@ -238,179 +253,232 @@ func (s *Service) applyTagPlan(ctx context.Context, plan *RestorePlan, applied *
 	return nil
 }
 
+type torrentRestore struct {
+	svc             *Service
+	plan            *RestorePlan
+	applied         *RestoreApplied
+	errs            *[]RestoreError
+	skip            func(hash string) bool
+	opts            RestoreOptions
+	tracker         *restoreTracker
+	warnings        []string
+	pendingResume   []string
+	pinnedSavePaths int
+}
+
 func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, applied *RestoreApplied, errs *[]RestoreError, exclude map[infohash.Hash]struct{}, opts RestoreOptions, tracker *restoreTracker) ([]string, error) {
-	instanceID := plan.InstanceID
-	var warnings []string
-	var pendingResume []string
-	pinnedSavePaths := 0
-
-	for i, spec := range plan.Torrents.Add {
-		tracker.reached(i)
-		if err := ctx.Err(); err != nil {
-			return warnings, err
-		}
-
-		if shouldSkipTorrent(spec.Manifest.Hash, exclude) {
-			continue
-		}
-
-		blobPath := strings.TrimSpace(spec.Manifest.TorrentBlob)
-		if blobPath == "" {
-			msg := fmt.Sprintf("Torrent %s missing cached blob reference", spec.Manifest.Hash)
-			warnings = append(warnings, msg)
-			appendRestoreError(errs, "add_torrent", spec.Manifest.Hash, errors.New("missing torrent blob"))
-			continue
-		}
-
-		payload, err := s.loadTorrentBlobData(blobPath)
-		if err != nil {
-			appendRestoreError(errs, "add_torrent", spec.Manifest.Hash, err)
-			log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", spec.Manifest.Hash).Msg("Restore: failed to load torrent blob")
-			continue
-		}
-
-		options := map[string]string{}
-		paused := "false"
-		stopped := "false"
-		if opts.StartPaused || opts.SkipHashCheck {
-			paused = "true"
-			stopped = "true"
-		}
-		options["paused"] = paused
-		options["stopped"] = stopped
-		if opts.SkipHashCheck {
-			options["skip_checking"] = "true"
-		}
-		categoryManaged := false
-		if spec.Manifest.Category != nil {
-			category := strings.TrimSpace(*spec.Manifest.Category)
-			if category != "" {
-				options["category"] = category
-				categoryManaged = true
-			}
-		}
-		if len(spec.Manifest.Tags) > 0 {
-			options["tags"] = strings.Join(spec.Manifest.Tags, ",")
-		}
-
-		pinned := false
-		if savePath := strings.TrimSpace(spec.Manifest.SavePath); savePath != "" {
-			options["autoTMM"] = "false"
-			options["savepath"] = savePath
-			pinned = true
-		} else if categoryManaged {
-			options["autoTMM"] = "true"
-		}
-
-		if _, err := s.torrentWriter.AddTorrent(ctx, instanceID, payload, options); err != nil {
-			appendRestoreError(errs, "add_torrent", spec.Manifest.Hash, err)
-			log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", spec.Manifest.Hash).Msg("Restore: add torrent failed")
-			continue
-		}
-		if pinned {
-			pinnedSavePaths++
-		}
-
-		applied.Torrents.Added = append(applied.Torrents.Added, spec.Manifest.Hash)
-
-		if opts.SkipHashCheck && opts.AutoResumeVerified {
-			pendingResume = append(pendingResume, spec.Manifest.Hash)
-		}
+	r := &torrentRestore{
+		svc:     s,
+		plan:    plan,
+		applied: applied,
+		errs:    errs,
+		skip:    func(hash string) bool { return shouldSkipTorrent(hash, exclude) },
+		opts:    opts,
+		tracker: tracker,
 	}
 
-	if pinnedSavePaths > 0 {
-		warnings = append(warnings, fmt.Sprintf("%d torrent(s) were placed at their saved path with Auto TMM disabled; ensure those locations exist on this host", pinnedSavePaths))
+	if err := r.addAll(ctx); err != nil {
+		return r.warnings, err
+	}
+	if err := r.updateAll(ctx); err != nil {
+		return r.warnings, err
 	}
 
-	for i, update := range plan.Torrents.Update {
-		tracker.reached(len(plan.Torrents.Add) + i)
+	if len(r.pendingResume) > 0 && s.torrentWriter != nil {
+		s.torrentWriter.ResumeWhenComplete(plan.InstanceID, r.pendingResume, qbittorrent.ResumeWhenCompleteOptions{})
+	}
+
+	err := r.deleteAll(ctx)
+	return r.warnings, err
+}
+
+func (r *torrentRestore) addAll(ctx context.Context) error {
+	for i := range r.plan.Torrents.Add {
+		r.tracker.reached(i)
 		if err := ctx.Err(); err != nil {
-			return warnings, err
+			return err
 		}
 
-		if shouldSkipTorrent(update.Hash, exclude) {
+		manifest := &r.plan.Torrents.Add[i].Manifest
+		if r.skip(manifest.Hash) {
+			continue
+		}
+		r.add(ctx, manifest)
+	}
+
+	if r.pinnedSavePaths > 0 {
+		r.warnings = append(r.warnings, fmt.Sprintf("%d torrent(s) were placed at their saved path with Auto TMM disabled; ensure those locations exist on this host", r.pinnedSavePaths))
+	}
+	return nil
+}
+
+func (r *torrentRestore) add(ctx context.Context, manifest *ManifestItem) {
+	instanceID := r.plan.InstanceID
+
+	blobPath := strings.TrimSpace(manifest.TorrentBlob)
+	if blobPath == "" {
+		r.warnings = append(r.warnings, fmt.Sprintf("Torrent %s missing cached blob reference", manifest.Hash))
+		appendRestoreError(r.errs, "add_torrent", manifest.Hash, errors.New("missing torrent blob"))
+		return
+	}
+
+	payload, err := r.svc.loadTorrentBlobData(blobPath)
+	if err != nil {
+		appendRestoreError(r.errs, "add_torrent", manifest.Hash, err)
+		log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", manifest.Hash).Msg("Restore: failed to load torrent blob")
+		return
+	}
+
+	options, pinned := restoreAddOptions(manifest, r.opts)
+	if _, err := r.svc.torrentWriter.AddTorrent(ctx, instanceID, payload, options); err != nil {
+		appendRestoreError(r.errs, "add_torrent", manifest.Hash, err)
+		log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", manifest.Hash).Msg("Restore: add torrent failed")
+		return
+	}
+	if pinned {
+		r.pinnedSavePaths++
+	}
+
+	r.applied.Torrents.Added = append(r.applied.Torrents.Added, manifest.Hash)
+
+	if r.opts.SkipHashCheck && r.opts.AutoResumeVerified {
+		r.pendingResume = append(r.pendingResume, manifest.Hash)
+	}
+}
+
+func restoreAddOptions(manifest *ManifestItem, opts RestoreOptions) (options map[string]string, pinned bool) {
+	options = map[string]string{}
+	stopped := "false"
+	if opts.StartPaused || opts.SkipHashCheck {
+		stopped = "true"
+	}
+	options["paused"] = stopped
+	options["stopped"] = stopped
+	if opts.SkipHashCheck {
+		options["skip_checking"] = "true"
+	}
+
+	categoryManaged := false
+	if manifest.Category != nil {
+		category := strings.TrimSpace(*manifest.Category)
+		if category != "" {
+			options["category"] = category
+			categoryManaged = true
+		}
+	}
+	if len(manifest.Tags) > 0 {
+		options["tags"] = strings.Join(manifest.Tags, ",")
+	}
+
+	if savePath := strings.TrimSpace(manifest.SavePath); savePath != "" {
+		options["autoTMM"] = "false"
+		options["savepath"] = savePath
+		pinned = true
+	} else if categoryManaged {
+		options["autoTMM"] = "true"
+	}
+	return options, pinned
+}
+
+func (r *torrentRestore) updateAll(ctx context.Context) error {
+	for i := range r.plan.Torrents.Update {
+		r.tracker.reached(len(r.plan.Torrents.Add) + i)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
+		update := &r.plan.Torrents.Update[i]
+		if r.skip(update.Hash) {
 			continue
 		}
 
 		supportedApplied := false
-
 		for _, change := range update.Changes {
-			if !change.Supported {
-				message := change.Message
-				if message == "" {
-					message = "manual intervention required"
-				}
-				warnings = append(warnings, fmt.Sprintf("%s: %s (%s)", update.Hash, change.Field, message))
-				continue
-			}
-
-			switch change.Field {
-			case "category":
-				desired := normalizeCategoryPtr(asString(change.Desired))
-				if err := s.torrentWriter.SetCategory(ctx, instanceID, []string{update.Hash}, desired, restoreActor); err != nil {
-					appendRestoreError(errs, "set_category", update.Hash, err)
-				} else {
-					supportedApplied = true
-				}
-			case "tags":
-				desiredTags := asStringSlice(change.Desired)
-				tagPayload := strings.Join(desiredTags, ",")
-				if err := s.torrentWriter.SetTags(ctx, instanceID, []string{update.Hash}, tagPayload); err != nil {
-					appendRestoreError(errs, "set_tags", update.Hash, err)
-				} else {
-					supportedApplied = true
-				}
+			if r.applyChange(ctx, update.Hash, change) {
+				supportedApplied = true
 			}
 		}
 
 		if supportedApplied {
-			applied.Torrents.Updated = append(applied.Torrents.Updated, update.Hash)
+			r.applied.Torrents.Updated = append(r.applied.Torrents.Updated, update.Hash)
 		}
 	}
+	return nil
+}
 
-	if len(pendingResume) > 0 && s.torrentWriter != nil {
-		s.torrentWriter.ResumeWhenComplete(instanceID, pendingResume, qbittorrent.ResumeWhenCompleteOptions{})
+func (r *torrentRestore) applyChange(ctx context.Context, hash string, change DiffChange) bool {
+	if !change.Supported {
+		message := change.Message
+		if message == "" {
+			message = "manual intervention required"
+		}
+		r.warnings = append(r.warnings, fmt.Sprintf("%s: %s (%s)", hash, change.Field, message))
+		return false
 	}
 
-	tracker.reached(len(plan.Torrents.Add) + len(plan.Torrents.Update))
-	if len(plan.Torrents.Delete) == 0 {
-		return warnings, nil
+	switch change.Field {
+	case "category":
+		desired := normalizeCategoryPtr(asString(change.Desired))
+		if err := r.svc.torrentWriter.SetCategory(ctx, r.plan.InstanceID, []string{hash}, desired, restoreActor); err != nil {
+			appendRestoreError(r.errs, "set_category", hash, err)
+			return false
+		}
+		return true
+	case "tags":
+		tagPayload := strings.Join(asStringSlice(change.Desired), ",")
+		if err := r.svc.torrentWriter.SetTags(ctx, r.plan.InstanceID, []string{hash}, tagPayload); err != nil {
+			appendRestoreError(r.errs, "set_tags", hash, err)
+			return false
+		}
+		return true
+	default:
+		return false
+	}
+}
+
+func (r *torrentRestore) deleteAll(ctx context.Context) error {
+	instanceID := r.plan.InstanceID
+	stepsBefore := len(r.plan.Torrents.Add) + len(r.plan.Torrents.Update)
+
+	r.tracker.reached(stepsBefore)
+	if len(r.plan.Torrents.Delete) == 0 {
+		return nil
 	}
 
 	if err := ctx.Err(); err != nil {
-		return warnings, err
+		return err
 	}
 
-	deleteTargets := make([]string, 0, len(plan.Torrents.Delete))
-	for _, hash := range plan.Torrents.Delete {
-		if shouldSkipTorrent(hash, exclude) {
+	targets := make([]string, 0, len(r.plan.Torrents.Delete))
+	for _, hash := range r.plan.Torrents.Delete {
+		if r.skip(hash) {
 			continue
 		}
-		deleteTargets = append(deleteTargets, hash)
+		targets = append(targets, hash)
 	}
 
-	if len(deleteTargets) == 0 {
-		return warnings, nil
+	if len(targets) == 0 {
+		return nil
 	}
 
-	if err := s.torrentWriter.DeleteTorrents(ctx, instanceID, deleteTargets, false, restoreActor); err != nil {
-		log.Warn().Err(err).Int("instanceID", instanceID).Strs("hashes", deleteTargets).Msg("Restore: bulk torrent delete failed, retry individually")
-		for i, hash := range deleteTargets {
-			tracker.reached(len(plan.Torrents.Add) + len(plan.Torrents.Update) + i)
+	if err := r.svc.torrentWriter.DeleteTorrents(ctx, instanceID, targets, false, restoreActor); err != nil {
+		log.Warn().Err(err).Int("instanceID", instanceID).Strs("hashes", targets).Msg("Restore: bulk torrent delete failed, retry individually")
+		for i, hash := range targets {
+			r.tracker.reached(stepsBefore + i)
 			if err := ctx.Err(); err != nil {
-				return warnings, err
+				return err
 			}
-			if err := s.torrentWriter.DeleteTorrents(ctx, instanceID, []string{hash}, false, restoreActor); err != nil {
-				appendRestoreError(errs, "delete_torrent", hash, err)
+			if err := r.svc.torrentWriter.DeleteTorrents(ctx, instanceID, []string{hash}, false, restoreActor); err != nil {
+				appendRestoreError(r.errs, "delete_torrent", hash, err)
 				continue
 			}
-			applied.Torrents.Deleted = append(applied.Torrents.Deleted, hash)
+			r.applied.Torrents.Deleted = append(r.applied.Torrents.Deleted, hash)
 		}
 	} else {
-		applied.Torrents.Deleted = append(applied.Torrents.Deleted, deleteTargets...)
+		r.applied.Torrents.Deleted = append(r.applied.Torrents.Deleted, targets...)
 	}
 
-	return warnings, nil
+	return nil
 }
 
 func buildHashSet(items []string) map[infohash.Hash]struct{} {
