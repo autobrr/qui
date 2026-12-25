@@ -250,12 +250,12 @@ func checkSearchRunFilterCountsAndTotals(t *testing.T, db *database.DB) {
 		ids = append(ids, run.ID)
 	}
 
-	counts, err := store.CountSearchRuns(ctx, instance.ID)
+	counts, err := store.CountSearchRuns(ctx, models.SearchRunScope{InstanceID: instance.ID})
 	require.NoError(t, err)
 	assert.Equal(t, models.CrossSeedRunFilterCounts{All: 4, Added: 2, Failed: 2}, counts)
 
 	listIDs := func(filter models.CrossSeedRunFilter) []int64 {
-		runs, err := store.ListSearchRuns(ctx, instance.ID, filter, 10, 0)
+		runs, err := store.ListSearchRuns(ctx, models.SearchRunScope{InstanceID: instance.ID}, filter, 10, 0)
 		require.NoError(t, err)
 		out := make([]int64, 0, len(runs))
 		for _, run := range runs {
@@ -267,7 +267,7 @@ func checkSearchRunFilterCountsAndTotals(t *testing.T, db *database.DB) {
 	assert.Equal(t, []int64{ids[2], ids[0]}, listIDs(models.CrossSeedRunFilterAdded))
 	assert.Equal(t, []int64{ids[3], ids[2]}, listIDs(models.CrossSeedRunFilterFailed), "a run that failed as a whole counts as failed")
 
-	added, failed, err := store.SearchRunTotalsSince(ctx, instance.ID, now.Add(-7*24*time.Hour))
+	added, failed, err := store.SearchRunTotalsSince(ctx, models.SearchRunScope{InstanceID: instance.ID}, now.Add(-7*24*time.Hour))
 	require.NoError(t, err)
 	assert.Equal(t, 2, added, "the run from 10 days ago and the other instance are outside the sum")
 	assert.Equal(t, 1, failed)

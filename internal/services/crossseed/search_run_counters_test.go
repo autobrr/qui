@@ -11,6 +11,7 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
@@ -40,7 +41,7 @@ func TestFinishSearchCandidate_BucketsReconcileWithProcessed(t *testing.T) {
 	require.Equal(t, 2, run.TorrentsWithCrossSeeds)
 	require.Equal(t, 1, run.TorrentsFailed, "a candidate with one add and one failure is not a failed candidate")
 	require.Equal(t, 1, run.TorrentsSkipped)
-	require.Equal(t, SearchSourceStatus{TorrentsWithCrossSeeds: 2, TorrentsFailed: 1, TorrentsSkipped: 1}, source.status)
+	require.Equal(t, models.SearchRunSource{TorrentsWithCrossSeeds: 2, TorrentsFailed: 1, TorrentsSkipped: 1}, source.status)
 	require.Equal(t, run.Processed, run.TorrentsWithCrossSeeds+run.TorrentsFailed+run.TorrentsSkipped)
 }
 

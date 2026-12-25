@@ -22,13 +22,17 @@ const (
 )
 
 type runTable struct {
-	name  string
-	group string
+	name string
+	refs string
 }
 
 var runTables = map[Kind]runTable{
-	KindRSS:     {name: "cross_seed_runs", group: "0"},
-	KindLibrary: {name: "cross_seed_search_runs", group: "instance_id"},
+	KindRSS: {name: "cross_seed_runs", refs: `SELECT id, 1, started_at FROM cross_seed_runs`},
+	KindLibrary: {name: "cross_seed_search_runs", refs: `
+		SELECT run.id, COALESCE(instance.id, 0), run.started_at
+		FROM cross_seed_search_runs run
+		LEFT JOIN cross_seed_search_run_sources source ON source.run_id = run.id
+		LEFT JOIN instances instance ON instance.id = COALESCE(run.instance_id, source.instance_id)`},
 }
 
 func tableOf(kind Kind) (runTable, error) {
@@ -63,9 +67,10 @@ type RecheckResult struct {
 }
 
 type ReasonCount struct {
-	Reason string
-	Class  string
-	Count  int
+	SourceID int
+	Reason   string
+	Class    string
+	Count    int
 }
 
 type RunCounts struct {
@@ -84,6 +89,7 @@ type Filter struct {
 	Reason    string
 	Query     string
 	NamesOnly bool
+	SourceID  int
 	AfterSeq  int64
 	UpToSeq   int64
 }
@@ -101,6 +107,14 @@ const appendChunk = 200
 const rowColumns = 18
 
 func (s *Store) Append(ctx context.Context, kind Kind, runID int64, rows []Row) error {
+	return s.append(ctx, kind, runID, rows, "0")
+}
+
+func (s *Store) AppendBySource(ctx context.Context, kind Kind, runID int64, rows []Row) error {
+	return s.append(ctx, kind, runID, rows, "COALESCE(instance_id, 0)")
+}
+
+func (s *Store) append(ctx context.Context, kind Kind, runID int64, rows []Row, sourceID string) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -113,8 +127,12 @@ func (s *Store) Append(ctx context.Context, kind Kind, runID int64, rows []Row) 
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	counts := make(map[string]ReasonCount)
-	order := make([]string, 0)
+	type countKey struct {
+		sourceID int
+		reason   string
+	}
+	counts := make(map[countKey]ReasonCount)
+	order := make([]countKey, 0)
 	for start := 0; start < len(rows); start += appendChunk {
 		chunk := rows[start:min(start+appendChunk, len(rows))]
 		query := dbinterface.BuildQueryWithPlaceholders(`
@@ -124,7 +142,7 @@ func (s *Store) Append(ctx context.Context, kind Kind, runID int64, rows []Row) 
 				crossseed_instance_id, crossseed_instance_name, detail, created_at, recheck, missing_bytes, recovery_estimate
 			) VALUES %s
 			ON CONFLICT (run_kind, run_id, seq) DO NOTHING
-			RETURNING reason, result_class`, rowColumns, len(chunk))
+			RETURNING `+sourceID+`, reason, result_class`, rowColumns, len(chunk))
 		args := make([]any, 0, len(chunk)*rowColumns)
 		for _, row := range chunk {
 			args = append(args, string(kind), runID, row.Seq, row.Class, row.Reason, row.ReleaseTitle, row.IndexerName,
@@ -136,18 +154,19 @@ func (s *Store) Append(ctx context.Context, kind Kind, runID int64, rows []Row) 
 			return fmt.Errorf("insert run results: %w", err)
 		}
 		for inserted.Next() {
-			var reason, class string
-			if err := inserted.Scan(&reason, &class); err != nil {
+			var key countKey
+			var class string
+			if err := inserted.Scan(&key.sourceID, &key.reason, &class); err != nil {
 				inserted.Close()
 				return fmt.Errorf("scan inserted run result: %w", err)
 			}
-			count, seen := counts[reason]
+			count, seen := counts[key]
 			if !seen {
-				order = append(order, reason)
-				count = ReasonCount{Reason: reason, Class: class}
+				order = append(order, key)
+				count = ReasonCount{SourceID: key.sourceID, Reason: key.reason, Class: class}
 			}
 			count.Count++
-			counts[reason] = count
+			counts[key] = count
 		}
 		if err := inserted.Close(); err != nil {
 			return fmt.Errorf("close inserted run results: %w", err)
@@ -161,14 +180,14 @@ func (s *Store) Append(ctx context.Context, kind Kind, runID int64, rows []Row) 
 	}
 
 	query := dbinterface.BuildQueryWithPlaceholders(`
-		INSERT INTO run_result_counts (run_kind, run_id, reason, result_class, result_count)
+		INSERT INTO run_result_counts (run_kind, run_id, source_instance_id, reason, result_class, result_count)
 		VALUES %s
-		ON CONFLICT (run_kind, run_id, reason)
-		DO UPDATE SET result_count = run_result_counts.result_count + excluded.result_count`, 5, len(order))
-	args := make([]any, 0, len(order)*5)
-	for _, reason := range order {
-		count := counts[reason]
-		args = append(args, string(kind), runID, count.Reason, count.Class, count.Count)
+		ON CONFLICT (run_kind, run_id, source_instance_id, reason)
+		DO UPDATE SET result_count = run_result_counts.result_count + excluded.result_count`, 6, len(order))
+	args := make([]any, 0, len(order)*6)
+	for _, key := range order {
+		count := counts[key]
+		args = append(args, string(kind), runID, count.SourceID, count.Reason, count.Class, count.Count)
 	}
 	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
 		return fmt.Errorf("count run results: %w", err)
@@ -185,34 +204,33 @@ func nullInt(value int) sql.NullInt64 {
 }
 
 func (s *Store) Counts(ctx context.Context, kind Kind, runIDs []int64) (map[int64]RunCounts, error) {
-	return s.counts(ctx, kind, runIDs, true)
+	bySource, err := s.counts(ctx, kind, runIDs, "0", "0")
+	out := make(map[int64]RunCounts, len(bySource))
+	for runID, sources := range bySource {
+		out[runID] = sources[0]
+	}
+	return out, err
 }
 
-func (s *Store) ReasonCounts(ctx context.Context, kind Kind, runID int64) ([]ReasonCount, error) {
-	counts, err := s.counts(ctx, kind, []int64{runID}, false)
-	return counts[runID].Reasons, err
+func (s *Store) CountsBySource(ctx context.Context, kind Kind, runIDs []int64) (map[int64]map[int]RunCounts, error) {
+	return s.counts(ctx, kind, runIDs, "source_instance_id", "COALESCE(instance_id, 0)")
 }
 
-func (s *Store) counts(ctx context.Context, kind Kind, runIDs []int64, withRechecks bool) (map[int64]RunCounts, error) {
-	out := make(map[int64]RunCounts, len(runIDs))
+func (s *Store) counts(ctx context.Context, kind Kind, runIDs []int64, reasonSource, recheckSource string) (map[int64]map[int]RunCounts, error) {
+	out := make(map[int64]map[int]RunCounts, len(runIDs))
 	if len(runIDs) == 0 {
 		return out, nil
 	}
 	in, args := idList(kind, runIDs)
-	query := `
-		SELECT run_id, reason, result_class, result_count, '' AS recheck
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT run_id, `+reasonSource+`, reason, result_class, result_count, '' AS recheck
 		FROM run_result_counts
-		WHERE run_kind = ? AND run_id IN (` + in + `)`
-	if withRechecks {
-		query += `
-			UNION ALL
-			SELECT run_id, '', '', COUNT(*), recheck
-			FROM run_results
-			WHERE run_kind = ? AND run_id IN (` + in + `) AND recheck <> ''
-			GROUP BY run_id, recheck`
-		args = append(args, args...)
-	}
-	rows, err := s.db.QueryContext(ctx, query, args...)
+		WHERE run_kind = ? AND run_id IN (`+in+`)
+		UNION ALL
+		SELECT run_id, `+recheckSource+`, '', '', COUNT(*), recheck
+		FROM run_results
+		WHERE run_kind = ? AND run_id IN (`+in+`) AND recheck <> ''
+		GROUP BY 1, 2, recheck`, append(args, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("read run result counts: %w", err)
 	}
@@ -221,10 +239,13 @@ func (s *Store) counts(ctx context.Context, kind Kind, runIDs []int64, withReche
 		var runID int64
 		var count ReasonCount
 		var recheck string
-		if err := rows.Scan(&runID, &count.Reason, &count.Class, &count.Count, &recheck); err != nil {
+		if err := rows.Scan(&runID, &count.SourceID, &count.Reason, &count.Class, &count.Count, &recheck); err != nil {
 			return nil, fmt.Errorf("scan run result count: %w", err)
 		}
-		run := out[runID]
+		if out[runID] == nil {
+			out[runID] = make(map[int]RunCounts)
+		}
+		run := out[runID][count.SourceID]
 		if recheck == "" {
 			run.Reasons = append(run.Reasons, count)
 		} else {
@@ -233,12 +254,22 @@ func (s *Store) counts(ctx context.Context, kind Kind, runIDs []int64, withReche
 			}
 			run.Rechecks[recheck] = count.Count
 		}
-		out[runID] = run
+		out[runID][count.SourceID] = run
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate run result counts: %w", err)
 	}
 	return out, nil
+}
+
+func (s *Store) ReasonCounts(ctx context.Context, kind Kind, runID int64, sourceID int) ([]ReasonCount, error) {
+	query := `SELECT reason, result_class, result_count FROM run_result_counts WHERE run_kind = ? AND run_id = ?`
+	args := []any{string(kind), runID}
+	if sourceID != 0 {
+		query += ` AND source_instance_id = ?`
+		args = append(args, sourceID)
+	}
+	return s.reasonCounts(ctx, query, args)
 }
 
 func (s *Store) FinishRecheck(ctx context.Context, kind Kind, runID, seq int64, result RecheckResult) error {
@@ -265,17 +296,15 @@ func (s *Store) MaxSeq(ctx context.Context, kind Kind, runID int64) (int64, erro
 	return seq.Int64, nil
 }
 
-func (s *Store) HasClass(ctx context.Context, kind Kind, runID int64, class string) (bool, error) {
+func (s *Store) HasMatch(ctx context.Context, kind Kind, runID int64, filter Filter) (bool, error) {
+	where, args := filterClause(kind, runID, filter)
 	var found int
-	err := s.db.QueryRowContext(ctx, `
-		SELECT 1 FROM run_results
-		WHERE run_kind = ? AND run_id = ? AND result_class = ?
-		LIMIT 1`, string(kind), runID, class).Scan(&found)
+	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM run_results WHERE `+where+` LIMIT 1`, args...).Scan(&found)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("look up run results of class %s: %w", class, err)
+		return false, fmt.Errorf("look up run results: %w", err)
 	}
 	return true, nil
 }
@@ -344,6 +373,10 @@ func filterClause(kind Kind, runID int64, filter Filter) (string, []any) {
 		clauses = append(clauses, "reason = ?")
 		args = append(args, filter.Reason)
 	}
+	if filter.SourceID != 0 {
+		clauses = append(clauses, "instance_id = ?")
+		args = append(args, filter.SourceID)
+	}
 	if filter.AfterSeq > 0 {
 		clauses = append(clauses, "seq > ?")
 		args = append(args, filter.AfterSeq)
@@ -381,7 +414,7 @@ func (s *Store) Runs(ctx context.Context, kind Kind) ([]RunRef, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, `+table.group+`, started_at FROM `+table.name)
+	rows, err := s.db.QueryContext(ctx, table.refs)
 	if err != nil {
 		return nil, fmt.Errorf("list %s runs: %w", kind, err)
 	}
@@ -461,26 +494,30 @@ func idList(kind Kind, ids []int64) (string, []any) {
 
 func (s *Store) MatchCounts(ctx context.Context, kind Kind, runID int64, filter Filter) ([]ReasonCount, error) {
 	where, args := filterClause(kind, runID, filter)
-	rows, err := s.db.QueryContext(ctx, `
+	return s.reasonCounts(ctx, `
 		SELECT reason, result_class, COUNT(*)
 		FROM run_results
 		WHERE `+where+`
 		GROUP BY reason, result_class
-		ORDER BY reason`, args...)
+		ORDER BY reason`, args)
+}
+
+func (s *Store) reasonCounts(ctx context.Context, query string, args []any) ([]ReasonCount, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("count matching run results: %w", err)
+		return nil, fmt.Errorf("count run results by reason: %w", err)
 	}
 	defer rows.Close()
 	var out []ReasonCount
 	for rows.Next() {
 		var count ReasonCount
 		if err := rows.Scan(&count.Reason, &count.Class, &count.Count); err != nil {
-			return nil, fmt.Errorf("scan matching run result count: %w", err)
+			return nil, fmt.Errorf("scan run result count: %w", err)
 		}
 		out = append(out, count)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate matching run result counts: %w", err)
+		return nil, fmt.Errorf("iterate run result counts: %w", err)
 	}
 	return out, nil
 }

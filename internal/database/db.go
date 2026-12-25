@@ -1240,6 +1240,7 @@ func (db *DB) applyMigrationPlan(ctx context.Context, migrationSet fs.FS, plan m
 	needsForeignKeysOff := map[string]bool{
 		"010_add_files_cache_and_string_interning.sql": true,
 		"142_allow_global_automation_rules.sql":        true,
+		"155_add_library_scan_run_sources.sql":         true,
 	}
 
 	tx, err := db.writerConn.BeginTx(ctx, nil)

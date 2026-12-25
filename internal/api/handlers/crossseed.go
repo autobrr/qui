@@ -1402,14 +1402,12 @@ func (h *CrossSeedHandler) GetSearchRunStatus(w http.ResponseWriter, r *http.Req
 }
 
 func (h *CrossSeedHandler) ListSearchRunHistory(w http.ResponseWriter, r *http.Request) {
-	instanceStr := r.URL.Query().Get("instanceId")
-	if strings.TrimSpace(instanceStr) == "" {
-		RespondError(w, http.StatusBadRequest, "instanceId query parameter is required")
+	instanceID, ok := librarySourceQuery(w, r)
+	if !ok {
 		return
 	}
-	instanceID, err := strconv.Atoi(instanceStr)
-	if err != nil || instanceID <= 0 {
-		RespondError(w, http.StatusBadRequest, "instanceId must be a positive integer")
+	if instanceID == 0 && !h.service.MultiInstanceLibraryScan() {
+		RespondError(w, http.StatusBadRequest, "instanceId query parameter is required")
 		return
 	}
 
@@ -1433,10 +1431,29 @@ func (h *CrossSeedHandler) ListSearchRunHistory(w http.ResponseWriter, r *http.R
 	RespondJSON(w, r, http.StatusOK, runs)
 }
 
+func librarySourceQuery(w http.ResponseWriter, r *http.Request) (int, bool) {
+	raw := strings.TrimSpace(r.URL.Query().Get("instanceId"))
+	if raw == "" {
+		return 0, true
+	}
+	instanceID, err := strconv.Atoi(raw)
+	if err != nil || instanceID <= 0 {
+		RespondError(w, http.StatusBadRequest, "instanceId must be a positive integer")
+		return 0, false
+	}
+	return instanceID, true
+}
+
 func (h *CrossSeedHandler) ListSearchRunResults(w http.ResponseWriter, r *http.Request) {
 	runID, query, ok := runResultsQuery(w, r)
 	if !ok {
 		return
+	}
+
+	if h.service.MultiInstanceLibraryScan() {
+		if query.SourceID, ok = librarySourceQuery(w, r); !ok {
+			return
+		}
 	}
 
 	page, err := h.service.SearchRunResults(r.Context(), runID, query)

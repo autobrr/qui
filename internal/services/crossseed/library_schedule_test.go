@@ -429,7 +429,7 @@ func (f *scheduleFixture) stopRunAtEnd(t *testing.T) {
 
 func (f *scheduleFixture) runs(t *testing.T) []*models.CrossSeedSearchRun {
 	t.Helper()
-	runs, err := f.store.ListSearchRuns(t.Context(), f.instanceID, models.CrossSeedRunFilterAll, 50, 0)
+	runs, err := f.store.ListSearchRuns(t.Context(), models.SearchRunScope{InstanceID: f.instanceID, Combined: f.svc.MultiInstanceLibraryScan()}, models.CrossSeedRunFilterAll, 50, 0)
 	require.NoError(t, err)
 	return runs
 }

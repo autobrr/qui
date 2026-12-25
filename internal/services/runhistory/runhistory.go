@@ -109,6 +109,14 @@ func (h *History) Record(kind Kind, runID int64) *Recorder {
 	}
 }
 
+func (h *History) RecordBySource(kind Kind, runID int64) *Recorder {
+	r := h.Record(kind, runID)
+	r.save = func(ctx context.Context, rows []runresultstore.Row) error {
+		return h.store.AppendBySource(ctx, kind.store(), runID, rows)
+	}
+	return r
+}
+
 func (r *Recorder) WithRowFacts(save func(context.Context, ClassCounts) error) *Recorder {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -279,10 +287,14 @@ func (h *History) Prune(ctx context.Context, kind Kind) error {
 
 func retention(runs []runresultstore.RunRef, now time.Time) (drop, dropSkipped []int64) {
 	groups := make(map[int64][]runresultstore.RunRef)
+	startedAt := make(map[int64]time.Time)
 	for _, run := range runs {
-		groups[run.Group] = append(groups[run.Group], run)
+		startedAt[run.ID] = run.StartedAt
+		if run.Group != 0 {
+			groups[run.Group] = append(groups[run.Group], run)
+		}
 	}
-	cutoff := now.Add(-KeepFor)
+	newest := make(map[int64]bool)
 	for _, group := range groups {
 		slices.SortFunc(group, func(a, b runresultstore.RunRef) int {
 			if c := b.StartedAt.Compare(a.StartedAt); c != 0 {
@@ -290,15 +302,18 @@ func retention(runs []runresultstore.RunRef, now time.Time) (drop, dropSkipped [
 			}
 			return cmp.Compare(b.ID, a.ID)
 		})
-		for rank, run := range group {
-			if rank < keepNewest {
-				continue
-			}
-			if run.StartedAt.Before(cutoff) {
-				drop = append(drop, run.ID)
-			} else {
-				dropSkipped = append(dropSkipped, run.ID)
-			}
+		for _, run := range group[:min(len(group), keepNewest)] {
+			newest[run.ID] = true
+		}
+	}
+	cutoff := now.Add(-KeepFor)
+	for id, started := range startedAt {
+		switch {
+		case newest[id]:
+		case started.Before(cutoff):
+			drop = append(drop, id)
+		default:
+			dropSkipped = append(dropSkipped, id)
 		}
 	}
 	slices.Sort(drop)
@@ -362,10 +377,28 @@ func (h *History) RunCounts(ctx context.Context, kind Kind, runIDs []int64) (map
 	}
 	out := make(map[int64]RunCounts, len(runIDs))
 	for _, runID := range runIDs {
-		count := counts[runID]
-		run := RunCounts{RecheckCounts: count.Rechecks}
-		run.add(count.Reasons)
-		out[runID] = run
+		out[runID] = runCounts(counts[runID])
+	}
+	return out, nil
+}
+
+func runCounts(count runresultstore.RunCounts) RunCounts {
+	run := RunCounts{RecheckCounts: count.Rechecks}
+	run.add(count.Reasons)
+	return run
+}
+
+func (h *History) SourceCounts(ctx context.Context, kind Kind, runIDs []int64) (map[int64]map[int]RunCounts, error) {
+	counts, err := h.store.CountsBySource(ctx, kind.store(), runIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]map[int]RunCounts, len(counts))
+	for runID, sources := range counts {
+		out[runID] = make(map[int]RunCounts, len(sources))
+		for sourceID, count := range sources {
+			out[runID][sourceID] = runCounts(count)
+		}
 	}
 	return out, nil
 }
@@ -391,6 +424,7 @@ type Query struct {
 	Reason    string
 	Search    string
 	NamesOnly bool
+	SourceID  int
 	Limit     int
 	Offset    int
 	UpTo      int64
@@ -443,7 +477,7 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	}
 	page.UpTo = upTo
 
-	counts, err := h.store.ReasonCounts(ctx, kind.store(), runID)
+	counts, err := h.store.ReasonCounts(ctx, kind.store(), runID, query.SourceID)
 	if err != nil {
 		return nil, err
 	}
@@ -452,7 +486,7 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	page.ClassCounts = run.Counts
 
 	if run.Counts.Skipped > 0 {
-		kept, err := h.store.HasClass(ctx, kind.store(), runID, string(runresult.ClassSkipped))
+		kept, err := h.store.HasMatch(ctx, kind.store(), runID, runresultstore.Filter{Class: string(runresult.ClassSkipped), SourceID: query.SourceID})
 		if err != nil {
 			return nil, err
 		}
@@ -460,7 +494,7 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	}
 
 	if query.Search != "" {
-		matching, err := h.store.MatchCounts(ctx, kind.store(), runID, runresultstore.Filter{Query: query.Search, NamesOnly: query.NamesOnly})
+		matching, err := h.store.MatchCounts(ctx, kind.store(), runID, runresultstore.Filter{Query: query.Search, NamesOnly: query.NamesOnly, SourceID: query.SourceID})
 		if err != nil {
 			return nil, err
 		}
@@ -473,7 +507,7 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 		return page, nil
 	}
 
-	filter := runresultstore.Filter{Class: string(query.Class), Reason: query.Reason, Query: query.Search, NamesOnly: query.NamesOnly, UpToSeq: upTo}
+	filter := runresultstore.Filter{Class: string(query.Class), Reason: query.Reason, Query: query.Search, NamesOnly: query.NamesOnly, SourceID: query.SourceID, UpToSeq: upTo}
 	limit := query.Limit
 	if limit <= 0 {
 		limit = DefaultPageLimit

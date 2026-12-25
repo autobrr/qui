@@ -337,12 +337,12 @@ func (r *clientsRig) crossSeeds(name string) []string {
 
 type scanEnd struct {
 	run      *models.CrossSeedSearchRun
-	sources  map[string]SearchSourceStatus
+	sources  map[string]models.SearchRunSource
 	searched []string
 }
 
-func (e *scanEnd) states() map[string]SearchSourceState {
-	states := map[string]SearchSourceState{}
+func (e *scanEnd) states() map[string]models.SearchSourceState {
+	states := map[string]models.SearchSourceState{}
 	for name := range e.sources {
 		states[name] = e.sources[name].State
 	}
@@ -375,12 +375,27 @@ func (r *clientsRig) scan(names ...string) *scanEnd {
 	close(gate)
 	r.waitRunEnd(r.t)
 	r.sync.reading = reading
-	run, err = r.store.GetSearchRun(r.t.Context(), run.ID)
+	list, err := r.svc.ListSearchRuns(r.t.Context(), 0, models.CrossSeedRunFilterAll, 1, 0)
 	require.NoError(r.t, err)
-	end := &scanEnd{run: run, sources: map[string]SearchSourceStatus{}, searched: r.site.searched}
-	for _, status := range state.sourceStatuses() {
-		end.sources[status.InstanceName] = status
+	require.Equal(r.t, run.ID, list.Runs[0].ID)
+	run = list.Runs[0].CrossSeedSearchRun
+	require.Equal(r.t, state.sourceStatuses(), run.Sources, "Run history keeps what the run knew of each source")
+	end := &scanEnd{run: run, sources: map[string]models.SearchRunSource{}, searched: r.site.searched}
+	var totals models.SearchRunSource
+	for _, source := range run.Sources {
+		end.sources[source.InstanceName] = source
+		totals.TotalTorrents += source.TotalTorrents
+		totals.Processed += source.Processed
+		totals.TorrentsWithCrossSeeds += source.TorrentsWithCrossSeeds
+		totals.CrossSeedsAdded += source.CrossSeedsAdded
+		totals.TorrentsFailed += source.TorrentsFailed
+		totals.TorrentsSkipped += source.TorrentsSkipped
+		totals.WaitingTorrents += source.WaitingTorrents
 	}
+	require.Equal(r.t, models.SearchRunSource{
+		TotalTorrents: run.TotalTorrents, Processed: run.Processed, TorrentsWithCrossSeeds: run.TorrentsWithCrossSeeds, CrossSeedsAdded: run.CrossSeedsAdded,
+		TorrentsFailed: run.TorrentsFailed, TorrentsSkipped: run.TorrentsSkipped, WaitingTorrents: run.WaitingTorrents,
+	}, totals, "the totals of the run are the sums over its sources")
 	r.site.searched = nil
 	return end
 }

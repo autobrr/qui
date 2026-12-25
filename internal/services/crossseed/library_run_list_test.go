@@ -62,7 +62,7 @@ func (r *libraryRunListRig) runningState(t *testing.T) *searchRunState {
 		StartedAt:  time.Now().UTC(),
 	})
 	require.NoError(t, err)
-	state := &searchRunState{run: run, history: r.svc.libraryRunHistory(run.ID), opts: SearchRunOptions{InstanceID: r.instanceID}}
+	state := &searchRunState{run: run, history: r.svc.libraryRunHistory(run), opts: SearchRunOptions{InstanceID: r.instanceID}}
 	t.Cleanup(func() { state.history.Close(context.Background()) })
 	r.svc.searchMu.Lock()
 	r.svc.searchState = state
