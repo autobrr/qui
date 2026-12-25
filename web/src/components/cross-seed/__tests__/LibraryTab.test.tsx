@@ -778,15 +778,15 @@ describe("LibraryTab source instances", () => {
   })
 
   it.each([
-    { name: "no instance", instanceIds: [] as number[], reason: "instance_missing" },
-    { name: "only a disabled instance", instanceIds: [2], reason: "instances_disabled" },
-  ])("says why a schedule with $name cannot run, and blocks Run schedule now", async ({ instanceIds, reason }) => {
+    { name: "no instance", instanceIds: [] as number[], problem: "scan.schedule.runNowNoInstance" },
+    { name: "only a disabled instance", instanceIds: [2], problem: "scan.selectionDisabled" },
+  ])("says why a schedule with $name cannot run, and blocks Run schedule now", async ({ instanceIds, problem }) => {
     mocks.instances = [movies, disabledTv]
     mocks.searchSettings = { ...defaultSearchSettings, instanceIds, scheduleEnabled: true }
     renderTab()
 
     const alert = await screen.findByRole("alert")
-    expect(alert.textContent).toContain(`systemNotice.kinds.library_scan_schedule_blocked.reasons.${reason}.fix`)
+    expect(alert.textContent).toContain(problem)
     expect(screen.getByRole("button", { name: "scan.schedule.runNow" }).hasAttribute("disabled")).toBe(true)
   })
 

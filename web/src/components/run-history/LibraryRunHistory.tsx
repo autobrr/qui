@@ -35,15 +35,17 @@ export function LibraryRunHistory({ instances }: { instances: readonly Pick<Inst
       failedLabel={several ? t("runHistory.filters.failedOrWarnings") : undefined}
       instancesOf={instancesOf}
       scopeName={pickedInstance?.name}
-      scopeFilter={several && (
+      withScopeFilter={several ? outcomeFilter => (
         <ListFilter
           filter={filter}
           label={t("runHistory.source.filterLabel")}
           allLabel={t("runHistory.source.all")}
           phoneDropdown
           options={instances.map(instance => ({ value: String(instance.id), label: instance.name }))}
-        />
-      )}
+        >
+          {outcomeFilter && <div className="min-w-0 grow">{outcomeFilter}</div>}
+        </ListFilter>
+      ) : undefined}
     />
   )
 }

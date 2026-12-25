@@ -41,16 +41,17 @@ export function RunRow({ facts, instances, onOpen, onPreload }: RunRowProps) {
         onPointerEnter={preloadOn(["mouse"])}
         onPointerDown={preloadOn(["touch", "pen"])}
         className={cn(
-          "grid h-16 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-3 rounded-md px-2 text-left text-sm transition-colors enabled:hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @xl:h-11 @xl:grid-rows-1",
-          searched ? "@xl:grid-cols-[6.5rem_6rem_minmax(0,1fr)_11rem]" : "@xl:grid-cols-[6.5rem_6rem_4.5rem_minmax(0,1fr)_8rem]",
-          instances && "@xl:grid-cols-[6.5rem_6rem_minmax(0,2fr)_minmax(0,3fr)_11rem]",
-          wraps && "h-auto min-h-16 py-2 @xl:h-auto @xl:min-h-11",
-          stacked ? "@max-xl:flex @max-xl:flex-wrap @max-xl:justify-between" : wraps && "@max-xl:grid-rows-[auto_auto] @max-xl:gap-y-1"
+          "grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 text-left text-sm transition-colors enabled:hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          instances ? "@3xl:grid-cols-[6.5rem_6rem_minmax(0,2fr)_minmax(0,3fr)_11rem] @3xl:grid-rows-1" : "@xl:grid-rows-1",
+          !instances && (searched ? "@xl:grid-cols-[6.5rem_6rem_minmax(0,1fr)_11rem]" : "@xl:grid-cols-[6.5rem_6rem_4.5rem_minmax(0,1fr)_8rem]"),
+          wraps ? "h-auto min-h-16 py-2" : "h-16 grid-rows-2",
+          wraps && (instances ? "gap-y-1 @3xl:min-h-11" : "@max-xl:flex @max-xl:flex-wrap @max-xl:justify-between @xl:min-h-11"),
+          !wraps && (instances ? "@3xl:h-11" : "@xl:h-11")
         )}
       >
-        <span className={cn("flex min-w-0 items-center gap-2 @xl:contents", !stacked && "col-span-2 self-end")}>
+        <span className={cn("flex min-w-0 items-center gap-2", instances ? "@3xl:contents" : "@xl:contents", !stacked && "col-span-2 self-end")}>
           <span className="shrink-0 truncate tabular-nums text-foreground">{formatClockTime(new Date(facts.startedAt))}</span>
-          <span className="min-w-0 truncate text-muted-foreground">{text.trigger(facts)}</span>
+          <span className={cn("truncate text-muted-foreground", instances ? "shrink-0" : "min-w-0")}>{text.trigger(facts)}</span>
           {instances && <span className="min-w-0 truncate text-muted-foreground">{instances}</span>}
           {!searched && (
             <span className="flex min-w-0 items-center">
@@ -58,8 +59,8 @@ export function RunRow({ facts, instances, onOpen, onPreload }: RunRowProps) {
             </span>
           )}
         </span>
-        <RunOutcome facts={facts} className={cn("min-w-0", wraps ? "[overflow-wrap:anywhere]" : "truncate", stacked ? "@max-xl:order-last @max-xl:w-full" : "self-start @xl:self-auto")} />
-        <span className={cn("truncate text-right tabular-nums text-muted-foreground", !stacked && "self-start @xl:self-auto")}>
+        <RunOutcome facts={facts} className={cn("min-w-0", wraps ? "[overflow-wrap:anywhere]" : "truncate", stacked ? "@max-xl:order-last @max-xl:w-full" : ["self-start", instances ? "@3xl:self-auto" : "@xl:self-auto"])} />
+        <span className={cn("truncate text-right tabular-nums text-muted-foreground", !stacked && ["self-start", instances ? "@3xl:self-auto" : "@xl:self-auto"])}>
           {text.checked(facts)}
         </span>
       </button>

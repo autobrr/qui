@@ -43,13 +43,13 @@ export interface RunHistoryProps {
   title: string
   dialogTitle: (time: string) => string
   pendingRun?: RunFacts
-  scopeFilter?: ReactNode
+  withScopeFilter?: (outcomeFilter: ReactNode) => ReactNode
   scopeName?: string
   failedLabel?: string
   instancesOf?: (facts: RunFacts) => string | undefined
 }
 
-export function RunHistory({ source, title, dialogTitle, pendingRun, scopeFilter, scopeName, failedLabel, instancesOf }: RunHistoryProps) {
+export function RunHistory({ source, title, dialogTitle, pendingRun, withScopeFilter, scopeName, failedLabel, instancesOf }: RunHistoryProps) {
   const { t } = useTranslation("crossseed")
   const text = useRunText()
   const client = useQueryClient()
@@ -95,19 +95,20 @@ export function RunHistory({ source, title, dialogTitle, pendingRun, scopeFilter
     return runs.isError ? t("runHistory.loadFailed") : undefined
   }
 
+  const outcomeFilter = first && first.filterCounts.all > 0 && (
+    <ListFilter
+      filter={filter}
+      label={t("runHistory.filterLabel")}
+      allCount={first.filterCounts.all}
+      phoneDropdown
+      options={RUN_FILTERS.map(value => ({ value, label: value === "failed" && failedLabel ? failedLabel : t(FILTER_KEY[value]), count: first.filterCounts[value] }))}
+    />
+  )
+
   return (
     <>
       <Disclosure title={title} summary={summary()} onOpenChange={preloadOnTouch}>
-        {scopeFilter}
-        {first && first.filterCounts.all > 0 && (
-          <ListFilter
-            filter={filter}
-            label={t("runHistory.filterLabel")}
-            allCount={first.filterCounts.all}
-            phoneDropdown
-            options={RUN_FILTERS.map(value => ({ value, label: value === "failed" && failedLabel ? failedLabel : t(FILTER_KEY[value]), count: first.filterCounts[value] }))}
-          />
-        )}
+        {withScopeFilter ? withScopeFilter(outcomeFilter) : outcomeFilter}
         {runs.isError && !first ? (
           <div role="alert" className="flex items-center justify-center gap-3 py-2 text-sm text-muted-foreground">
             <span>{t("runHistory.loadFailed")}</span>

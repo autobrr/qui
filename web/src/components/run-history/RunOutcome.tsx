@@ -56,7 +56,7 @@ export function RunOutcome({ facts, className }: { facts: RunFacts; className?: 
     case "warnings":
       return headed(t("runHistory.outcome.warnings"), "text-warning", outcome.parts, true)
     case "source":
-      return headed(t(SOURCE_STATE_KEY[outcome.state]), SOURCE_STATE_TONE[outcome.state], outcome.parts)
+      return headed(t(SOURCE_STATE_KEY[outcome.state]), outcome.state === "stopped" ? "text-warning" : SOURCE_STATE_TONE[outcome.state], outcome.parts)
     case "counts":
       return <span className={cn("font-medium tabular-nums", className)}>{parts(outcome.parts)}</span>
   }

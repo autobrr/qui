@@ -627,14 +627,14 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
                 </TooltipContent>
               </Tooltip>
             )}
+            {savedSelection === "ready" && searchStatus?.nextScheduledRunAt && <NextScheduledRun at={searchStatus.nextScheduledRunAt} running={searchRunning} />}
             {searchSettings.scheduleEnabled && dirty && savedSelection === "ready" && (
-              <span className="text-xs text-muted-foreground">{t("scan.schedule.runNowSaved", { instances: instanceNames(savedInstances) })}</span>
+              <span className="basis-full text-xs text-muted-foreground">{t("scan.schedule.runNowSaved", { instances: instanceNames(savedInstances) })}</span>
             )}
-            {searchStatus?.nextScheduledRunAt && <NextScheduledRun at={searchStatus.nextScheduledRunAt} running={searchRunning} />}
           </>
         }
       >
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3 xl:shrink-0 xl:flex-nowrap">
           {dirty && <UnsavedMark />}
           <Button className="min-h-11 md:min-h-9" onClick={handleSave} pending={saveMutation.isPending}>
             {t("rules.saveChanges")}
