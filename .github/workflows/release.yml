@@ -221,18 +221,16 @@ jobs:
           if-no-files-found: error
 
   # A separate job, so the Docker builds do not wait for the frontend tests.
-  web-test:
-    name: Run frontend tests
+  web-test-shard:
+    name: Frontend tests (${{ matrix.shard }})
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'failure' || (needs.changes.result == 'success' && needs.changes.outputs.web == 'true')) }}
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
-      - name: Check change detection
-        if: needs.changes.result != 'success'
-        run: |
-          echo "::error::Find code changes ended with: ${{ needs.changes.result }}"
-          exit 1
-
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
@@ -278,7 +276,25 @@ jobs:
 
       - name: Run frontend tests
         working-directory: web
-        run: '"$RUNNER_TEMP/noegress" pnpm test'
+        run: '"$RUNNER_TEMP/noegress" pnpm test --shard=${{ matrix.shard }}/${{ strategy.job-total }}'
+
+  web-test:
+    name: Run frontend tests
+    needs: [changes, web-test-shard]
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || (needs.changes.result == 'success' && needs.changes.outputs.web == 'true')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check change detection
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::Find code changes ended with: ${{ needs.changes.result }}"
+          exit 1
+
+      - name: Check the test shards
+        if: needs.web-test-shard.result != 'success'
+        run: |
+          echo "::error::A frontend test shard ended with: ${{ needs.web-test-shard.result }}"
+          exit 1
 
   # A tag publishes the release, so it waits for every test. A develop
   # snapshot publishes nothing and builds alongside the tests.
