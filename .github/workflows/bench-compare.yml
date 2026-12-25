@@ -69,7 +69,7 @@ jobs:
           name: bench-part-${{ matrix.part }}
           path: ${{ runner.temp }}/${{ matrix.part }}.md
           if-no-files-found: ignore
-          retention-days: 1
+          retention-days: 30
 
   compare:
     name: Benchmarks against the merge base
@@ -85,10 +85,16 @@ jobs:
           path: ${{ runner.temp }}/parts
           merge-multiple: true
       - name: Join the reports of the parts
+        id: join
         run: |
           for part in webhook crossseed rest; do
             printf '## Benchmarks against the merge base (%s)\n\n' "$part"
-            cat "$RUNNER_TEMP/parts/$part.md" || echo "This part gave no report. Its job log has the reason."
+            if [ -s "$RUNNER_TEMP/parts/$part.md" ]; then
+              cat "$RUNNER_TEMP/parts/$part.md"
+            else
+              echo "This part gave no report. Its job log has the reason."
+              echo "missing=true" >> "$GITHUB_OUTPUT"
+            fi
             echo
           done > "$RUNNER_TEMP/report.md"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
@@ -97,8 +103,8 @@ jobs:
           name: bench-compare
           path: ${{ runner.temp }}/report.md
           retention-days: 30
-      - name: Fail when a part failed
-        if: needs.measure.result != 'success'
+      - name: Fail when a part failed or gave no report
+        if: needs.measure.result != 'success' || steps.join.outputs.missing == 'true'
         run: |
-          echo "::error::A part of the benchmark comparison ended with: ${{ needs.measure.result }}"
+          echo "::error::A part of the benchmark comparison failed or gave no report. The parts ended with: ${{ needs.measure.result }}"
           exit 1
