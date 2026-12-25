@@ -374,11 +374,11 @@ func checkSourceFilter(t *testing.T, db *database.DB) {
 
 	saved := r.start(time.Minute, "Movies", "TV")
 	saved.Sources[0].State = models.SearchSourceCompleted
-	require.NoError(t, r.store.UpdateSearchRunProgress(t.Context(), saved))
 	recorder := r.svc.libraryRunHistory(saved)
 	t.Cleanup(func() { recorder.Close(context.Background()) })
 	batch := slices.Repeat([]runhistory.Result{{Reason: runresult.DownloadFailed, InstanceID: r.ids["Movies"]}, {Reason: runresult.PauseFailed, InstanceID: r.ids["Movies"]}}, 50)
 	recorder.Add(t.Context(), batch...)
+	require.True(t, recorder.Commit(t.Context()))
 	_, err = r.store.MarkInterruptedSearchRuns(t.Context(), time.Now(), "qui stopped before it saved anything else")
 	require.NoError(t, err)
 	for name, want := range map[string]struct{ failedRuns, failed7Days int }{"": {3, 1 + len(batch)}, "Movies": {1, len(batch)}, "TV": {3, 1}} {

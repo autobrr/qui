@@ -20,6 +20,7 @@ import (
 	"github.com/cespare/xxhash/v2"
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/activity"
@@ -110,6 +111,7 @@ type searchSource struct {
 	firstSearch          firstSearchCheck
 	status               models.SearchRunSource
 
+	unsavedResults   bool
 	loaded, matched  bool
 	searched         bool
 	blocked, suspect bool
@@ -132,6 +134,7 @@ type searchRunState struct {
 	turns   map[models.LibraryScanQueue]int
 	unsaved map[models.LibraryScanQueue]int
 
+	uncommitted      bool
 	currentCandidate *SearchCandidateStatus
 	unfinished       *searchSource
 	recentResults    []models.CrossSeedSearchResult
@@ -319,7 +322,9 @@ func (s *Service) libraryRunHistory(run *models.CrossSeedSearchRun) *runhistory.
 			return s.automationStore.SaveSearchRunFailedResults(ctx, run.ID, saved.Failed+saved.Stranded)
 		})
 	}
-	return s.runHistory.RecordBySource(run.ID)
+	return s.runHistory.RecordBySource(run.ID, func(ctx context.Context, tx dbinterface.TxQuerier) error {
+		return s.automationStore.SaveCombinedRun(ctx, tx, run)
+	})
 }
 
 func (s *Service) CancelSearchRun() {
@@ -723,7 +728,9 @@ func (s *Service) finalizeSearchRun(state *searchRunState, canceled bool) {
 	s.searchMu.Unlock()
 
 	state.history.Close(context.Background())
-	if err := s.updateSearchRunWithRetry(context.Background(), state.run); err != nil {
+	if state.opts.combined() {
+		s.endCombinedRun(context.Background(), state)
+	} else if err := s.updateSearchRunWithRetry(context.Background(), state.run); err != nil {
 		log.Warn().Err(err).Msg("failed to persist search run state")
 	}
 
@@ -1799,6 +1806,7 @@ func (s *Service) appendSearchResult(ctx context.Context, state *searchRunState,
 func (s *Service) appendSearchAttempt(ctx context.Context, state *searchRunState, source *searchSource, result models.CrossSeedSearchResult, recheck *runhistory.Recheck) {
 	if state.opts.combined() {
 		result.InstanceID, result.InstanceName = source.instanceID, source.status.InstanceName
+		source.unsavedResults = true
 	}
 	state.history.Add(context.WithoutCancel(ctx), runhistory.Result{
 		Recheck:               recheck,
@@ -1834,13 +1842,10 @@ func (s *Service) persistSearchRun(ctx context.Context, state *searchRunState) {
 		return
 	}
 	ctx = context.WithoutCancel(ctx)
-	saved := state.run.Sources
 	if state.opts.combined() {
-		s.setRunSources(state, s.sourcesWithResults(ctx, state))
-	}
-	if err := s.automationStore.UpdateSearchRunProgress(ctx, state.run); err != nil {
+		s.checkpoint(ctx, state)
+	} else if err := s.automationStore.UpdateSearchRunProgress(ctx, state.run); err != nil {
 		log.Debug().Err(err).Msg("failed to persist search run progress")
-		s.setRunSources(state, saved)
 	}
 	state.history.Progressed(ctx)
 }

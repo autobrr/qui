@@ -4,6 +4,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json/v2"
 	"io"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/activity"
@@ -319,7 +321,9 @@ func (rig *crossSeedRunsRig) combinedRun(t *testing.T) int64 {
 		},
 	})
 	require.NoError(t, err)
-	recorder := runhistory.New(rig.authDB, nil).RecordBySource(run.ID)
+	recorder := runhistory.New(rig.authDB, nil).RecordBySource(run.ID, func(ctx context.Context, tx dbinterface.TxQuerier) error {
+		return store.SaveCombinedRun(ctx, tx, run)
+	})
 	for range 3 {
 		recorder.Add(t.Context(), runhistory.Result{Reason: runresult.Added, TorrentName: "Quiet.Fields.2021.1080p.WEB-DL.H.264-KIRI", InstanceID: 1, InstanceName: "Movies", CrossSeedInstanceID: 3, CrossSeedInstanceName: "Seeds"})
 	}

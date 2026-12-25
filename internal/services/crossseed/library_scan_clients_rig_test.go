@@ -26,6 +26,7 @@ import (
 	"github.com/autobrr/go-torrent/metainfo"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
@@ -183,13 +184,17 @@ type clientsRig struct {
 
 func newClientsRig(t *testing.T, names ...string) *clientsRig {
 	t.Helper()
+	return newClientsRigOn(t, testdb.NewMigratedSQLite(t, "library-scan-clients"), names...)
+}
+
+func newClientsRigOn(t *testing.T, db *database.DB, names ...string) *clientsRig {
+	t.Helper()
 	r := &clientsRig{
 		t: t, dir: t.TempDir(), clients: map[string]*scanClient{}, settings: models.DefaultCrossSeedSearchSettings(),
 		site: &scanSite{offers: map[string]offer{}},
 	}
 	r.settings.GazelleSites = []string{opsHost}
 	r.settings.ScheduleMaxSearches = 50
-	db := testdb.NewMigratedSQLite(t, "library-scan-clients")
 	store, err := models.NewCrossSeedStore(db, make([]byte, 32))
 	require.NoError(t, err)
 	_, err = store.UpsertSettings(t.Context(), &models.CrossSeedAutomationSettings{GazelleEnabled: true, OrpheusAPIKey: "ops-key"})

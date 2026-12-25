@@ -4,9 +4,14 @@
 package crossseed
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
+	"strings"
+
+	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
@@ -53,23 +58,81 @@ func (s *Service) countRunSources(ctx context.Context, runs []*models.CrossSeedS
 	return nil
 }
 
-func (s *Service) setRunSources(state *searchRunState, sources []models.SearchRunSource) {
+func (s *Service) checkpoint(ctx context.Context, state *searchRunState) {
 	s.searchMu.Lock()
-	defer s.searchMu.Unlock()
-	state.run.Sources = sources
+	state.run.Sources = state.sourceStatuses()
+	s.searchMu.Unlock()
+	state.uncommitted = !state.history.Commit(ctx)
+	if state.uncommitted {
+		return
+	}
+	for _, source := range state.sources {
+		source.unsavedResults = false
+	}
 }
 
-func (s *Service) sourcesWithResults(ctx context.Context, state *searchRunState) []models.SearchRunSource {
-	s.searchMu.RLock()
-	sources := state.sourceStatuses()
-	s.searchMu.RUnlock()
-	for i := range state.run.Sources {
-		saved := state.run.Sources[i].State
-		if sources[i].State != saved && !sources[i].State.Open() && !state.history.Commit(ctx) {
-			sources[i].State = saved
+func (s *Service) endCombinedRun(ctx context.Context, state *searchRunState) {
+	if state.history.Commit(ctx) {
+		return
+	}
+	err := s.dropUnsavedResults(ctx, state)
+	if err == nil {
+		err = s.updateSearchRunWithRetry(ctx, state.run)
+	}
+	if err != nil {
+		log.Warn().Err(err).Msg("failed to persist search run state")
+		s.searchMu.Lock()
+		state.endUnsaved("failed to save the end of the run")
+		s.searchMu.Unlock()
+	}
+}
+
+func (s *Service) dropUnsavedResults(ctx context.Context, state *searchRunState) error {
+	if !slices.ContainsFunc(state.sources, func(source *searchSource) bool { return source.unsavedResults }) {
+		return nil
+	}
+	saved, err := s.automationStore.GetSearchRun(ctx, state.run.ID)
+	if err != nil {
+		return err
+	}
+	s.searchMu.Lock()
+	defer s.searchMu.Unlock()
+	state.keepSaved(saved)
+	return nil
+}
+
+func (state *searchRunState) keepSaved(saved *models.CrossSeedSearchRun) {
+	run := state.run
+	run.Processed, run.TorrentsWithCrossSeeds, run.CrossSeedsAdded = saved.Processed, saved.TorrentsWithCrossSeeds, saved.CrossSeedsAdded
+	run.TorrentsFailed, run.TorrentsSkipped, run.GazelleSummary = saved.TorrentsFailed, saved.TorrentsSkipped, saved.GazelleSummary
+	var lost []string
+	for i, source := range state.sources {
+		status, last := &source.status, &saved.Sources[i]
+		status.Processed, status.TorrentsWithCrossSeeds, status.CrossSeedsAdded = last.Processed, last.TorrentsWithCrossSeeds, last.CrossSeedsAdded
+		status.TorrentsFailed, status.TorrentsSkipped, status.GazelleSummary = last.TorrentsFailed, last.TorrentsSkipped, last.GazelleSummary
+		if !source.unsavedResults {
+			continue
+		}
+		lost = append(lost, status.InstanceName)
+		status.ReasonCounts = last.ReasonCounts
+		if status.State.Finished() {
+			status.State = models.SearchSourceStopped
 		}
 	}
-	return sources
+	state.endUnsaved("failed to save the last results of " + strings.Join(lost, ", "))
+	run.Sources = state.sourceStatuses()
+}
+
+func (state *searchRunState) endUnsaved(problem string) {
+	addRunError(state.run, problem)
+	state.lastError = cmp.Or(state.lastError, errors.New(problem))
+	if state.run.Status != models.CrossSeedSearchRunStatusSuccess && state.run.Status != models.CrossSeedSearchRunStatusPartial {
+		return
+	}
+	state.run.Status = models.CrossSeedSearchRunStatusFailed
+	if slices.ContainsFunc(state.sources, func(source *searchSource) bool { return source.status.State.Finished() }) {
+		state.run.Status = models.CrossSeedSearchRunStatusPartial
+	}
 }
 
 func showSource(run *models.CrossSeedSearchRun, source *models.SearchRunSource) {

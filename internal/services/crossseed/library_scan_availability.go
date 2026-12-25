@@ -258,7 +258,7 @@ func (s *Service) saveSettled(ctx context.Context, state *searchRunState, search
 	}
 	s.completeSources(state, searching)
 	s.searchMu.RLock()
-	saved := slices.EqualFunc(state.run.Sources, state.sources, func(stored models.SearchRunSource, source *searchSource) bool {
+	saved := !state.uncommitted && slices.EqualFunc(state.run.Sources, state.sources, func(stored models.SearchRunSource, source *searchSource) bool {
 		return stored.State == source.status.State || stored.State.Open() && source.status.State.Open()
 	})
 	s.searchMu.RUnlock()

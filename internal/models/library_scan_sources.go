@@ -142,11 +142,22 @@ func (s *CrossSeedStore) saveSearchRun(ctx context.Context, run *CrossSeedSearch
 		return update(ctx, s.db, run)
 	}
 	return s.inSearchRunTx(ctx, func(tx searchRunDB) error {
-		if err := update(ctx, tx, run); err != nil {
-			return err
-		}
-		return saveSearchRunSources(ctx, tx, run.ID, run.Sources)
+		return saveCombinedRun(ctx, tx, run, update)
 	})
+}
+
+func saveCombinedRun(ctx context.Context, tx searchRunDB, run *CrossSeedSearchRun, update func(context.Context, searchRunDB, *CrossSeedSearchRun) error) error {
+	if err := update(ctx, tx, run); err != nil {
+		return err
+	}
+	return saveSearchRunSources(ctx, tx, run.ID, run.Sources)
+}
+
+func (s *CrossSeedStore) SaveCombinedRun(ctx context.Context, tx dbinterface.TxQuerier, run *CrossSeedSearchRun) error {
+	if run.CompletedAt != nil {
+		return saveCombinedRun(ctx, tx, run, updateSearchRun)
+	}
+	return saveCombinedRun(ctx, tx, run, updateSearchRunProgress)
 }
 
 func nullableID(id int) sql.NullInt64 {

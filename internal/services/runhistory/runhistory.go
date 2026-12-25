@@ -81,6 +81,7 @@ type Recorder struct {
 	prune    func(context.Context) error
 	publish  func()
 	rowFacts func(context.Context, ClassCounts) error
+	bySource bool
 
 	mu           sync.Mutex
 	seq          int64
@@ -109,10 +110,11 @@ func (h *History) Record(kind Kind, runID int64) *Recorder {
 	}
 }
 
-func (h *History) RecordBySource(runID int64) *Recorder {
+func (h *History) RecordBySource(runID int64, checkpoint runresultstore.Checkpoint) *Recorder {
 	r := h.Record(Library, runID)
+	r.bySource = true
 	r.save = func(ctx context.Context, rows []runresultstore.Row) error {
-		return h.store.AppendBySource(ctx, runID, rows)
+		return h.store.AppendBySource(ctx, runID, rows, checkpoint)
 	}
 	return r.WithRowFacts(func(context.Context, ClassCounts) error { return nil })
 }
@@ -165,7 +167,7 @@ func (r *Recorder) Add(ctx context.Context, results ...Result) {
 		r.pending = append(r.pending, row)
 	}
 	r.flushCtx = context.WithoutCancel(ctx)
-	if len(r.pending) >= batchSize && !r.failing {
+	if len(r.pending) >= batchSize && !r.failing && !r.bySource {
 		r.flush(ctx)
 	}
 	r.armTimer()
@@ -174,12 +176,18 @@ func (r *Recorder) Add(ctx context.Context, results ...Result) {
 func (r *Recorder) Commit(ctx context.Context) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.flush(ctx)
-	return len(r.pending) == 0
+	if !r.closed {
+		r.flush(ctx)
+	}
+	return !r.unsaved()
+}
+
+func (r *Recorder) unsaved() bool {
+	return len(r.pending) > 0 || r.bySource && r.failing
 }
 
 func (r *Recorder) armTimer() {
-	if (len(r.pending) > 0 || r.unpublished) && r.timer == nil {
+	if (len(r.pending) > 0 && !r.bySource || r.unpublished) && r.timer == nil {
 		r.timer = time.AfterFunc(flushEvery, r.flushOnTimer)
 	}
 }
@@ -191,7 +199,9 @@ func (r *Recorder) flushOnTimer() {
 	if r.closed {
 		return
 	}
-	r.flush(r.flushCtx)
+	if !r.bySource {
+		r.flush(r.flushCtx)
+	}
 	r.announce(r.flushCtx)
 	r.armTimer()
 }
@@ -217,12 +227,12 @@ func storable(text string) string {
 }
 
 func (r *Recorder) flush(ctx context.Context) {
-	if len(r.pending) == 0 {
+	if len(r.pending) == 0 && !r.bySource {
 		return
 	}
 	if err := r.save(ctx, r.pending); err != nil {
 		if !r.failing {
-			log.Warn().Err(err).Str("kind", string(r.kind)).Int64("runID", r.runID).Int("results", len(r.pending)).Msg("Failed to save run results, will retry once a second")
+			log.Warn().Err(err).Str("kind", string(r.kind)).Int64("runID", r.runID).Int("results", len(r.pending)).Msg("Failed to save run results, will retry")
 		}
 		r.failing = true
 		return
@@ -250,12 +260,12 @@ func (r *Recorder) Close(ctx context.Context) {
 	}
 	r.flush(ctx)
 	for _, wait := range lastSaveRetryWaits {
-		if len(r.pending) == 0 || !sleep(ctx, wait) {
+		if !r.unsaved() || !sleep(ctx, wait) {
 			break
 		}
 		r.flush(ctx)
 	}
-	if len(r.pending) > 0 {
+	if r.unsaved() {
 		log.Error().Str("kind", string(r.kind)).Int64("runID", r.runID).Int("results", len(r.pending)).Msg("Run results were not saved")
 	}
 	r.announce(ctx)

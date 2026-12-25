@@ -108,26 +108,44 @@ const appendChunk = 200
 const rowColumns = 18
 
 func (s *Store) Append(ctx context.Context, kind Kind, runID int64, rows []Row) error {
-	return s.append(ctx, kind, runID, rows, false)
-}
-
-func (s *Store) AppendBySource(ctx context.Context, runID int64, rows []Row) error {
-	return s.append(ctx, KindLibrary, runID, rows, true)
-}
-
-func (s *Store) append(ctx context.Context, kind Kind, runID int64, rows []Row, bySource bool) error {
 	if len(rows) == 0 {
 		return nil
 	}
 	if _, err := tableOf(kind); err != nil {
 		return err
 	}
+	return s.inTx(ctx, func(tx dbinterface.TxQuerier) error {
+		return appendRows(ctx, tx, kind, runID, rows, false)
+	})
+}
+
+type Checkpoint func(ctx context.Context, tx dbinterface.TxQuerier) error
+
+func (s *Store) AppendBySource(ctx context.Context, runID int64, rows []Row, checkpoint Checkpoint) error {
+	return s.inTx(ctx, func(tx dbinterface.TxQuerier) error {
+		if err := appendRows(ctx, tx, KindLibrary, runID, rows, true); err != nil {
+			return err
+		}
+		return checkpoint(ctx, tx)
+	})
+}
+
+func (s *Store) inTx(ctx context.Context, save func(tx dbinterface.TxQuerier) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin run results append: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := save(tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit run results append: %w", err)
+	}
+	return nil
+}
 
+func appendRows(ctx context.Context, tx dbinterface.TxQuerier, kind Kind, runID int64, rows []Row, bySource bool) error {
 	var counts, sourceCounts reasonTally
 	for start := 0; start < len(rows); start += appendChunk {
 		inserted, err := insertRows(ctx, tx, kind, runID, rows[start:min(start+appendChunk, len(rows))], bySource)
@@ -143,7 +161,7 @@ func (s *Store) append(ctx context.Context, kind Kind, runID int64, rows []Row, 
 		}
 	}
 	if len(counts) == 0 {
-		return tx.Commit()
+		return nil
 	}
 
 	query := dbinterface.BuildQueryWithPlaceholders(`
@@ -159,13 +177,7 @@ func (s *Store) append(ctx context.Context, kind Kind, runID int64, rows []Row, 
 		return fmt.Errorf("count run results: %w", err)
 	}
 	if bySource {
-		if err := addSourceCounts(ctx, tx, runID, sourceCounts); err != nil {
-			return err
-		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit run results append: %w", err)
+		return addSourceCounts(ctx, tx, runID, sourceCounts)
 	}
 	return nil
 }
