@@ -2077,7 +2077,8 @@ class ApiClient {
   }
 
   async startCrossSeedSearchRun(payload: SitePick & {
-    instanceId: number
+    instanceId?: number
+    instanceIds?: number[]
     categories: string[]
     tags: string[]
     excludeCategories: string[]
@@ -2086,6 +2087,8 @@ class ApiClient {
     cooldownMinutes: number
     skipIndividualEpisodes?: boolean
     maxAddedAgeDays?: number
+    seededSearchTags?: string[]
+    skipAutoResumeSeededSearch?: boolean
   }): Promise<CrossSeedSearchRun> {
     return this.request<CrossSeedSearchRun>("/cross-seed/search/run", {
       method: "POST",

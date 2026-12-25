@@ -57,6 +57,70 @@ func (e *NoSearchSourceError) Error() string {
 
 func (e *NoSearchSourceError) Unwrap() error { return ErrInvalidRequest }
 
+func (e *NoSearchSourceError) blockedReason() string {
+	if slices.ContainsFunc(e.Sources, func(source models.SearchRunSource) bool { return source.State != models.SearchSourceDisabled }) {
+		return scheduleBlockedInstancesUnavailable
+	}
+	return scheduleBlockedInstancesDisabled
+}
+
+func (s *Service) refuseDisabledSource(instance *models.Instance) error {
+	if instance.IsActive || !s.MultiInstanceLibraryScan() {
+		return nil
+	}
+	return &NoSearchSourceError{Sources: []models.SearchRunSource{{InstanceID: instance.ID, InstanceName: instance.Name, State: models.SearchSourceDisabled}}}
+}
+
+func (s *Service) readSingleSource(ctx context.Context, instanceID int) error {
+	var source *models.Instance
+	if s.MultiInstanceLibraryScan() {
+		instance, err := s.instanceStore.Get(ctx, instanceID)
+		if err != nil {
+			return fmt.Errorf("load instance %d: %w", instanceID, err)
+		}
+		if err := s.refuseDisabledSource(instance); err != nil {
+			return err
+		}
+		source = instance
+	}
+	read := s.syncManager.GetTorrentRefs
+	if fresh, ok := s.syncManager.(freshTorrentReader); ok {
+		read = fresh.GetTorrentRefsFresh
+	}
+	_, err := read(ctx, instanceID, qbittorrent.TorrentRefFilter{})
+	if err == nil {
+		return nil
+	}
+	if source == nil || !isOutage(ctx, err) {
+		return fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
+	}
+	return noSingleSource(source, source, err)
+}
+
+func (s *Service) singleSourceRouteOutage(ctx context.Context, opts *SearchRunOptions, err error) error {
+	outage, refused := errors.AsType[*crossseedroute.RuleError](err)
+	if !refused || opts.combined() || !s.MultiInstanceLibraryScan() || !errors.Is(err, crossseedroute.ErrUnavailable) || !isOutage(ctx, err) {
+		return err
+	}
+	needs, needsErr := s.placement.needsOf(ctx, opts.InstanceID)
+	if needsErr != nil || needs.crossSeed == nil {
+		return err
+	}
+	return noSingleSource(needs.source, needs.crossSeed, outage.Err)
+}
+
+func isOutage(ctx context.Context, err error) bool {
+	return ctx.Err() == nil && !errors.Is(err, qbittorrent.ErrLoadInstance)
+}
+
+func noSingleSource(source, unavailable *models.Instance, err error) error {
+	log.Warn().Err(err).Int("instanceID", source.ID).Int("unavailableInstanceID", unavailable.ID).
+		Msg("[CROSSSEED-SCHEDULE] The selected instance cannot be searched")
+	refused := searchSource{status: models.SearchRunSource{InstanceID: source.ID, InstanceName: source.Name, State: models.SearchSourceUnavailable}}
+	refused.setOutage(blockedBy(unavailable, err))
+	return &NoSearchSourceError{Sources: []models.SearchRunSource{refused.status}}
+}
+
 type sourceNeeds struct {
 	source    *models.Instance
 	crossSeed *models.Instance

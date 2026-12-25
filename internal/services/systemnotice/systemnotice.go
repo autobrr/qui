@@ -87,6 +87,8 @@ var definitions = map[Kind]definition{
 			"gazelle_pick_no_key":     "The Library Scan settings pick only RED or OPS, and no picked site has an API key. Add the key in the Gazelle (OPS/RED) settings, or pick other sites in the Library Scan settings. qui tries again every hour.",
 			"no_indexer":              "No indexer is enabled. Enable a Torznab indexer, or add a RED or OPS key in the Gazelle (OPS/RED) settings. qui tries again every hour.",
 			"instance_missing":        "The instance in the saved Library Scan settings does not exist. Pick an instance in the Library Scan settings, then save. qui tries again every hour.",
+			"instances_disabled":      "Each instance in the saved Library Scan settings is turned off in qui. Turn on an instance, or pick another one in the Library Scan settings. qui tries again every hour.",
+			"instances_unavailable":   "qui cannot search any instance in the saved Library Scan settings. Make sure that qBittorrent runs and that qui can connect to it, also for the Cross-seed instance. qui tries again every hour.",
 		},
 	},
 	RedactedKeyRejected: keyRejected("Redacted"),

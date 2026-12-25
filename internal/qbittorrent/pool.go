@@ -337,7 +337,7 @@ func (cp *ClientPool) createClientWithTimeout(ctx context.Context, instanceID in
 
 	instance, err := cp.instanceStore.Get(ctx, instanceID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get instance: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrLoadInstance, err)
 	}
 
 	if !instance.IsActive {

@@ -495,6 +495,7 @@ export interface SitePick {
 
 export interface CrossSeedSearchSettings extends SitePick {
   instanceId?: number | null
+  instanceIds?: number[]
   categories: string[]
   tags: string[]
   excludeCategories: string[]
@@ -535,6 +536,7 @@ export type CrossSeedSearchRunKind = "scheduled" | "manual"
 export interface CrossSeedSearchRun {
   id: number
   instanceId?: number
+  instanceIds?: number[]
   kind: CrossSeedSearchRunKind
   status: "running" | "success" | "partial" | "failed" | "canceled"
   startedAt: string
