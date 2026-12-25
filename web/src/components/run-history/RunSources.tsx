@@ -12,7 +12,7 @@ import { SOURCE_STATE_KEY, SOURCE_STATE_TONE } from "./run-text"
 export function RunSources({ sources }: { sources: readonly CrossSeedSearchSource[] }) {
   const { t } = useTranslation("crossseed")
   return (
-    <ul aria-label={t("runHistory.source.listLabel")} className="space-y-1.5 text-xs">
+    <ul aria-label={t("runHistory.source.listLabel")} className="space-y-1">
       {sources.map(source => (
         <li key={source.instanceId} className="[overflow-wrap:anywhere]">
           <span className="font-medium text-foreground">{source.instanceName}</span>

@@ -21,8 +21,8 @@ const PART_TONE: Record<OutcomePart["kind"], string> = {
   stranded: "text-warning",
 }
 
-function Separator() {
-  return <span aria-hidden="true" className="text-muted-foreground"> · </span>
+function Separator({ className }: { className?: string }) {
+  return <span aria-hidden="true" className={cn("text-muted-foreground", className)}> · </span>
 }
 
 export function RunOutcome({ facts, className }: { facts: RunFacts; className?: string }) {
@@ -36,10 +36,10 @@ export function RunOutcome({ facts, className }: { facts: RunFacts; className?: 
     </Fragment>
   ))
 
-  const headed = (heading: string, tone: string, list: OutcomePart[], bold = false) => (
+  const headed = (heading: string, tone: string, list: OutcomePart[], bold = false, breaks = false) => (
     <span className={cn("tabular-nums", bold && "font-medium", className)}>
-      <span className={tone}>{heading}</span>
-      {list.length > 0 && <Separator />}
+      <span className={cn(tone, breaks && "@max-sm:block")}>{heading}</span>
+      {list.length > 0 && <Separator className={cn(breaks && "@max-sm:hidden")} />}
       {parts(list)}
     </span>
   )
@@ -54,7 +54,7 @@ export function RunOutcome({ facts, className }: { facts: RunFacts; className?: 
     case "canceled":
       return headed(t("runHistory.outcome.canceled"), "text-muted-foreground", outcome.parts)
     case "warnings":
-      return headed(t("runHistory.outcome.warnings"), "text-warning", outcome.parts, true)
+      return headed(t("runHistory.outcome.warnings"), "text-warning", outcome.parts, true, true)
     case "source":
       return headed(t(SOURCE_STATE_KEY[outcome.state]), outcome.state === "stopped" ? "text-warning" : SOURCE_STATE_TONE[outcome.state], outcome.parts)
     case "counts":

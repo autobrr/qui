@@ -77,7 +77,7 @@ export function LibraryRunStatus({ run, status, running, eta }: LibraryRunStatus
         )}
       </div>
       {sources.length > 0 && (
-        <div className="border-t pt-3">
+        <div className="border-t pt-3 text-xs">
           <RunSources sources={sources} />
         </div>
       )}

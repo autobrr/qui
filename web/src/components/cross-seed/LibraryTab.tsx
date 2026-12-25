@@ -285,6 +285,12 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
       eta: runEta ? formatDateValue(runEta.eta) : undefined,
     } : undefined,
   }, t)
+  const instancesHelp = (() => {
+    if (instances.length === 0) return t("scan.addInstanceToSearch")
+    if (selection === "none") return t("automation.pickInstance")
+    if (selection === "disabled") return t("scan.selectionDisabled")
+    return t("automation.instancesSelected", { count: instanceIds.length })
+  })()
   const runScheduleNowHelp = (() => {
     if (searchRunning) return t("scan.schedule.runNowBusy")
     if (savedSelection === "none") return t("scan.schedule.runNowNoInstance")
@@ -401,7 +407,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
           <Field
             label={t("scan.sourceInstances")}
             help={t("scan.sourceInstancesHelp")}
-            description={instances.length === 0 ? t("scan.addInstanceToSearch") : selection === "none" ? t("automation.pickInstance") : t("automation.instancesSelected", { count: instanceIds.length })}
+            description={instancesHelp}
             error={validationErrors.instanceIds || undefined}
           >
             {control => (
@@ -627,10 +633,10 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
                 </TooltipContent>
               </Tooltip>
             )}
-            {savedSelection === "ready" && searchStatus?.nextScheduledRunAt && <NextScheduledRun at={searchStatus.nextScheduledRunAt} running={searchRunning} />}
             {searchSettings.scheduleEnabled && dirty && savedSelection === "ready" && (
               <span className="basis-full text-xs text-muted-foreground">{t("scan.schedule.runNowSaved", { instances: instanceNames(savedInstances) })}</span>
             )}
+            {savedSelection === "ready" && searchStatus?.nextScheduledRunAt && <NextScheduledRun at={searchStatus.nextScheduledRunAt} running={searchRunning} />}
           </>
         }
       >

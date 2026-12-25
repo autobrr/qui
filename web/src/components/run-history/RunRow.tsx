@@ -52,6 +52,7 @@ export function RunRow({ facts, instances, onOpen, onPreload }: RunRowProps) {
         <span className={cn("flex min-w-0 items-center gap-2", instances ? "@3xl:contents" : "@xl:contents", !stacked && "col-span-2 self-end")}>
           <span className="shrink-0 truncate tabular-nums text-foreground">{formatClockTime(new Date(facts.startedAt))}</span>
           <span className={cn("truncate text-muted-foreground", instances ? "shrink-0" : "min-w-0")}>{text.trigger(facts)}</span>
+          {instances && <span aria-hidden="true" className="text-muted-foreground @3xl:hidden">·</span>}
           {instances && <span className="min-w-0 truncate text-muted-foreground">{instances}</span>}
           {!searched && (
             <span className="flex min-w-0 items-center">

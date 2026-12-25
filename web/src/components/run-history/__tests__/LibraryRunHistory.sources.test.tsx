@@ -189,7 +189,7 @@ describe("a run over several instances in the history of one instance", () => {
 it("names the instance of a run without a record per instance, in the row and in the dialog", async () => {
   sources = undefined
   const row = await openHistory(newClient())
-  expect(row.textContent).toMatch(/ScheduledTV/)
+  expect(row.textContent).toMatch(/Scheduled·TV/)
   fireEvent.click(row)
   expect((await screen.findByRole("dialog")).textContent).toMatch(/Scheduled·TV·Nothing new/)
 })
