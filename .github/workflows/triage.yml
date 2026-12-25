@@ -394,12 +394,12 @@ jobs:
           # shellcheck disable=SC2016 # GraphQL variables, not shell vars
           posts=$(gh api graphql --paginate \
             -f owner="${GITHUB_REPOSITORY%%/*}" -f name="${GITHUB_REPOSITORY##*/}" -F n="$DISCUSSION_NUMBER" \
-            -f query='query($owner:String!,$name:String!,$n:Int!,$endCursor:String){repository(owner:$owner,name:$name){discussion(number:$n){id ...post comments(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{...post replies(first:100){nodes{...post}}}}}}} fragment post on Comment{author{__typename login} authorAssociation body ... on Discussion{url} ... on DiscussionComment{url}}' \
+            -f query='query($owner:String!,$name:String!,$n:Int!,$endCursor:String){repository(owner:$owner,name:$name){discussion(number:$n){id ...post comments(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{...post replies(last:100){nodes{...post}}}}}}} fragment post on Comment{author{__typename login} authorAssociation body createdAt ... on Discussion{url} ... on DiscussionComment{url}}' \
             --jq '.data.repository.discussion | .id as $id | (., .comments.nodes[], .comments.nodes[].replies.nodes[])
-              | {id: $id, type: .author.__typename, login: (.author.login // "" | ascii_downcase), role: .authorAssociation, url, body}')
+              | {id: $id, type: .author.__typename, login: (.author.login // "" | ascii_downcase), role: .authorAssociation, at: .createdAt, url, body}')
           id=$(jq -rs '.[0].id' <<<"$posts")
           for login in $FLAGGED; do
-            url=$(jq -rs --arg l "$login" '[.[] | select(.login == $l and .type == "User" and (.role | IN("OWNER", "MEMBER", "COLLABORATOR") | not)) | .url] | last // empty' <<<"$posts")
+            url=$(jq -rs --arg l "$login" '[.[] | select(.login == $l and .type == "User" and (.role | IN("OWNER", "MEMBER", "COLLABORATOR") | not))] | sort_by(.at) | last.url // empty' <<<"$posts")
             if [[ -z "$url" ]]; then
               echo "::warning::Triage reported $login, who is not an outside user in this discussion."
               continue
