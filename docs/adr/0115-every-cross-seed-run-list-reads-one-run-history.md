@@ -19,3 +19,7 @@ A Result reason is created with its Result class, so a reason without a class do
 - The run lists of the API no longer hold `results`. A client reads them from the results route of a run.
 - Run results from before the change are not converted. An older run keeps its counters.
 - Dir Scan keeps its own run list. It can join by handing its results to the run history.
+
+## Keep combined Library Scan runs whole
+
+A Library Scan run can span several sources. Run history owns the combined run and its per-source results. Each source contributes to retention, and the last qualifying source determines when the combined run expires. Pruning sources independently changes historical totals. A single global newest-ten list lets a busy client displace a quiet client's history. Keeping the combined run whole costs additional storage and preserves the totals the user originally saw.

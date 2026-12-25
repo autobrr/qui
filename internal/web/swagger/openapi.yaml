@@ -7189,15 +7189,14 @@ paths:
       tags:
         - Cross-Seed
       summary: List Library Scan runs
-      description: Returns the Library Scan runs of one instance, newest first, with the counts of each run per Result class. The list holds no Run results; read them from the results route of a run.
+      description: Returns the Library Scan runs, newest first, with the counts of each run per Result class. With instanceId, the counters, the filters, the counts, and the summary of a run over several instances cover only that instance. The list holds no Run results; read them from the results route of a run.
       parameters:
         - name: instanceId
           in: query
-          required: true
           schema:
             type: integer
             minimum: 1
-          description: The instance whose runs to list
+          description: The instance whose runs to list. Without it, the list holds the runs of every instance. Required while the experimental feature multiInstanceLibraryScan is off.
         - name: limit
           in: query
           schema:
@@ -7228,7 +7227,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LibraryRunList'
         '400':
-          description: The instance is missing or the filter is not all, added, or failed
+          description: The instance is missing or not a positive number, or the filter is not all, added, or failed
         '500':
           description: Failed to list search runs
 
@@ -7247,6 +7246,12 @@ paths:
           schema:
             type: integer
             minimum: 1
+        - name: instanceId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+          description: Only results of this instance. Ignored while the experimental feature multiInstanceLibraryScan is off.
         - name: limit
           in: query
           schema:
@@ -14870,10 +14875,10 @@ components:
               nullable: true
             added7Days:
               type: integer
-              description: The cross-seeds that Library Scan runs of the instance added in the last 7 days.
+              description: The cross-seeds that the listed Library Scan runs added in the last 7 days, whatever the page and the filter.
             failed7Days:
               type: integer
-              description: The failed and stranded results of Library Scan runs of the instance in the last 7 days.
+              description: The failed and stranded results of the listed Library Scan runs in the last 7 days, whatever the page and the filter.
         hasOlder:
           type: boolean
           description: True when older runs exist after this page.
@@ -15961,8 +15966,10 @@ components:
       enum:
         - running
         - success
+        - partial
         - failed
         - canceled
+      description: partial means that a run over several instances finished at least one of them and lost another.
 
     CrossSeedSearchFilters:
       type: object
@@ -16024,6 +16031,7 @@ components:
           type: integer
         instanceId:
           type: integer
+          description: The instance of the run. Not set for a run over several instances.
         kind:
           type: string
           enum:
@@ -16084,6 +16092,11 @@ components:
         waitingTorrents:
           type: integer
           description: Torrents that were still due when a scheduled run stopped at its cap. Not set when the run did not stop at the cap.
+        sources:
+          type: array
+          description: The part of each instance in a run over several instances. An instance stays here after it is deleted.
+          items:
+            $ref: '#/components/schemas/CrossSeedSearchSource'
         createdAt:
           type: string
           format: date-time
@@ -16196,6 +16209,10 @@ components:
           description: The number of results for each result reason
           additionalProperties:
             type: integer
+        gazelleSummary:
+          type: array
+          items:
+            $ref: '#/components/schemas/CrossSeedGazelleSiteSummary'
 
     CrossSeedRunRequest:
       type: object
