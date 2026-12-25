@@ -63,7 +63,7 @@ func (s *Service) settleOutageAlerts(ctx context.Context, state *searchRunState)
 	scheduled := state.opts.Kind == models.CrossSeedSearchRunKindScheduled
 	s.updateOutageAlerts(ctx, func(alerts outageAlerts) {
 		if !state.opts.combined() {
-			if scheduled || state.run.Status == models.CrossSeedSearchRunStatusSuccess {
+			if scheduled || slices.ContainsFunc(state.sources, func(source *searchSource) bool { return source.loaded }) {
 				delete(alerts, state.opts.InstanceID)
 			}
 			return

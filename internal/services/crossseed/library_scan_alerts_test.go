@@ -450,6 +450,26 @@ func TestLibraryScanAlerts_OneSelectedInstance(t *testing.T) {
 	r.requireDelivered(map[string]string{failures: failed, both: failed, unset: failed}, "database is locked")
 }
 
+func TestLibraryScanAlerts_ACanceledScanStillShowsTheRecovery(t *testing.T) {
+	r := newAlertRig(t, "Movies")
+	r.hold("Movies", "Movie1", "Movie2")
+	r.schedule("Movies")
+	r.down("Movies")
+	r.blockedTick(scheduleBlockedInstancesUnavailable)
+	r.requireDelivered(aNewBlock)
+
+	r.up("Movies")
+	r.site.during("Movie1", r.svc.CancelSearchRun)
+	_, err := r.svc.StartSearchRun(t.Context(), SearchRunOptions{InstanceIDs: r.selection("Movies"), SitePick: r.settings.SitePick})
+	require.NoError(t, err)
+	r.ended(models.CrossSeedSearchRunStatusCanceled)
+	r.delivered()
+
+	r.drop("Movies")
+	r.blockedTick(scheduleBlockedInstancesUnavailable)
+	r.requireDelivered(aNewBlock)
+}
+
 func TestLibraryScanAlerts_TheFeatureOffKeepsItsNotifications(t *testing.T) {
 	r := newAlertRig(t, "Movies")
 	r.restart()
