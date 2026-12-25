@@ -493,7 +493,7 @@ func (h *TorrentsHandler) appendExplicitFieldValues(r *http.Request, values []st
 			continue
 		}
 
-		value := torrentFieldValue(field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.MagnetURI) //nolint:forbidigo // validateTorrentFieldRequest answers 403 to a magnet_uri request without Torrents: write
+		value := torrentFieldValue(field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.MagnetURI) //nolint:forbidigo // a magnet_uri request without Torrents: write got its 403 above
 		if shouldIncludeTorrentFieldValue(field, value) {
 			values = append(values, value)
 		}
@@ -694,13 +694,16 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var tally addTally
-	torrentFiles := readUploadedTorrents(r, &tally)
+	var torrentFiles []uploadedTorrent
+	if r.MultipartForm != nil {
+		torrentFiles = readUploadedTorrents(r.MultipartForm.File["torrent"], &tally)
+	}
 
 	var urls []string
 	var indexerID int
 	if len(torrentFiles) == 0 {
 		var ok bool
-		urls, indexerID, ok = parseTorrentURLs(w, r)
+		urls, indexerID, ok = parseTorrentURLs(w, r.FormValue("urls"), r.FormValue("indexer_id"))
 		if !ok {
 			return
 		}
@@ -710,8 +713,25 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 		w:          w,
 		instanceID: instanceID,
 		indexerID:  indexerID,
-		options:    addTorrentOptions(r),
-		tally:      &tally,
+		options: addTorrentOptions(&addTorrentForm{
+			category:           r.FormValue("category"),
+			tags:               r.FormValue("tags"),
+			paused:             r.FormValue("paused"),
+			skipChecking:       r.FormValue("skip_checking"),
+			sequentialDownload: r.FormValue("sequentialDownload"),
+			firstLastPiecePrio: r.FormValue("firstLastPiecePrio"),
+			upLimit:            r.FormValue("upLimit"),
+			dlLimit:            r.FormValue("dlLimit"),
+			ratioLimit:         r.FormValue("ratioLimit"),
+			seedingTimeLimit:   r.FormValue("seedingTimeLimit"),
+			contentLayout:      r.FormValue("contentLayout"),
+			rename:             r.FormValue("rename"),
+			savePath:           r.FormValue("savepath"),
+			useDownloadPath:    r.FormValue("useDownloadPath"),
+			downloadPath:       r.FormValue("downloadPath"),
+			autoTMM:            r.FormValue("autoTMM"),
+		}),
+		tally: &tally,
 	}
 	var answered bool
 	if len(torrentFiles) > 0 {
@@ -731,6 +751,25 @@ type uploadedTorrent struct {
 	content  []byte
 }
 
+type addTorrentForm struct {
+	category           string
+	tags               string
+	paused             string
+	skipChecking       string
+	sequentialDownload string
+	firstLastPiecePrio string
+	upLimit            string
+	dlLimit            string
+	ratioLimit         string
+	seedingTimeLimit   string
+	contentLayout      string
+	rename             string
+	savePath           string
+	useDownloadPath    string
+	downloadPath       string
+	autoTMM            string
+}
+
 type torrentAddRun struct {
 	w          http.ResponseWriter
 	instanceID int
@@ -739,13 +778,9 @@ type torrentAddRun struct {
 	tally      *addTally
 }
 
-func readUploadedTorrents(r *http.Request, tally *addTally) []uploadedTorrent {
-	if r.MultipartForm == nil {
-		return nil
-	}
-
+func readUploadedTorrents(fileHeaders []*multipart.FileHeader, tally *addTally) []uploadedTorrent {
 	var torrentFiles []uploadedTorrent
-	for _, fileHeader := range r.MultipartForm.File["torrent"] {
+	for _, fileHeader := range fileHeaders {
 		file, err := fileHeader.Open()
 		if err != nil {
 			log.Warn().Err(err).Str("filename", fileHeader.Filename).Msg("Failed to open torrent file")
@@ -765,15 +800,13 @@ func readUploadedTorrents(r *http.Request, tally *addTally) []uploadedTorrent {
 	return torrentFiles
 }
 
-func parseTorrentURLs(w http.ResponseWriter, r *http.Request) (urls []string, indexerID int, ok bool) {
-	urlsParam := r.FormValue("urls")
+func parseTorrentURLs(w http.ResponseWriter, urlsParam, indexerIDStr string) (urls []string, indexerID int, ok bool) {
 	if urlsParam == "" {
 		RespondError(w, http.StatusBadRequest, "Either torrent files or URLs are required")
 		return nil, 0, false
 	}
 	urls = strings.Split(strings.ReplaceAll(urlsParam, "\n", ","), ",")
 
-	indexerIDStr := r.FormValue("indexer_id")
 	if indexerIDStr == "" {
 		return urls, 0, true
 	}
@@ -791,77 +824,77 @@ func parseTorrentURLs(w http.ResponseWriter, r *http.Request) (urls []string, in
 	return urls, indexerID, true
 }
 
-func addTorrentOptions(r *http.Request) map[string]string {
+func addTorrentOptions(form *addTorrentForm) map[string]string {
 	options := make(map[string]string)
 
-	if category := r.FormValue("category"); category != "" {
+	if category := form.category; category != "" {
 		options["category"] = category
 	}
 
-	if tags := r.FormValue("tags"); tags != "" {
+	if tags := form.tags; tags != "" {
 		options["tags"] = tags
 	}
 
-	if pausedStr := r.FormValue("paused"); pausedStr != "" {
+	if pausedStr := form.paused; pausedStr != "" {
 		paused := strconv.FormatBool(pausedStr == "true")
 		options["paused"] = paused
 		options["stopped"] = paused
 	}
 
-	if skipChecking := r.FormValue("skip_checking"); skipChecking == "true" {
+	if skipChecking := form.skipChecking; skipChecking == "true" {
 		options["skip_checking"] = "true"
 	}
 
-	if sequentialDownload := r.FormValue("sequentialDownload"); sequentialDownload == "true" {
+	if sequentialDownload := form.sequentialDownload; sequentialDownload == "true" {
 		options["sequentialDownload"] = "true"
 	}
 
-	if firstLastPiecePrio := r.FormValue("firstLastPiecePrio"); firstLastPiecePrio == "true" {
+	if firstLastPiecePrio := form.firstLastPiecePrio; firstLastPiecePrio == "true" {
 		options["firstLastPiecePrio"] = "true"
 	}
 
-	if upLimit := r.FormValue("upLimit"); upLimit != "" {
+	if upLimit := form.upLimit; upLimit != "" {
 		if upLimitInt, err := strconv.ParseInt(upLimit, 10, 64); err == nil && upLimitInt > 0 {
 			options["upLimit"] = strconv.FormatInt(upLimitInt*1024, 10)
 		}
 	}
 
-	if dlLimit := r.FormValue("dlLimit"); dlLimit != "" {
+	if dlLimit := form.dlLimit; dlLimit != "" {
 		if dlLimitInt, err := strconv.ParseInt(dlLimit, 10, 64); err == nil && dlLimitInt > 0 {
 			options["dlLimit"] = strconv.FormatInt(dlLimitInt*1024, 10)
 		}
 	}
 
-	if ratioLimit := r.FormValue("ratioLimit"); ratioLimit != "" {
+	if ratioLimit := form.ratioLimit; ratioLimit != "" {
 		options["ratioLimit"] = ratioLimit
 	}
 
-	if seedingTimeLimit := r.FormValue("seedingTimeLimit"); seedingTimeLimit != "" {
+	if seedingTimeLimit := form.seedingTimeLimit; seedingTimeLimit != "" {
 		options["seedingTimeLimit"] = seedingTimeLimit
 	}
 
-	if contentLayout := r.FormValue("contentLayout"); contentLayout != "" {
+	if contentLayout := form.contentLayout; contentLayout != "" {
 		options["contentLayout"] = contentLayout
 	}
 
-	if rename := r.FormValue("rename"); rename != "" {
+	if rename := form.rename; rename != "" {
 		options["rename"] = rename
 	}
 
-	if savePath := r.FormValue("savepath"); savePath != "" {
+	if savePath := form.savePath; savePath != "" {
 		options["savepath"] = savePath
 		options["autoTMM"] = "false"
 	}
 
-	if useDownloadPath := r.FormValue("useDownloadPath"); useDownloadPath != "" {
+	if useDownloadPath := form.useDownloadPath; useDownloadPath != "" {
 		options["useDownloadPath"] = useDownloadPath
 	}
 
-	if downloadPath := r.FormValue("downloadPath"); downloadPath != "" {
+	if downloadPath := form.downloadPath; downloadPath != "" {
 		options["downloadPath"] = downloadPath
 	}
 
-	if autoTMM := r.FormValue("autoTMM"); autoTMM != "" {
+	if autoTMM := form.autoTMM; autoTMM != "" {
 		options["autoTMM"] = autoTMM
 		if autoTMM == "true" {
 			delete(options, "savepath")
