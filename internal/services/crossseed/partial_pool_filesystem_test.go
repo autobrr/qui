@@ -1839,6 +1839,7 @@ func testPartialPoolCompletedFilesPropagateAndSettleEveryDeferredMember(t *testi
 	stateRefreshes := make(map[int64]int, len(pool.Members))
 	service := &partialPoolCoordinator{
 		automationStore: store,
+		partialPoolWake: make(chan partialPoolWake, 10),
 		partialPoolTorrentRefresher: func(ctx context.Context, snapshots map[int64]*partialPoolMemberSnapshot, members ...*models.CrossSeedPartialPoolMember) bool {
 			for _, member := range members {
 				stateRefreshes[member.ID]++
@@ -1888,6 +1889,8 @@ func testPartialPoolCompletedFilesPropagateAndSettleEveryDeferredMember(t *testi
 	sync.filesCalls = 0
 	clear(stateRefreshes)
 	requirePartialPoolReconciled(t, service, reconcileAt.Add(time.Second), pool, snapshots, 1<<20)
+	require.Len(t, service.partialPoolWake, len(targetKeys), "each member that received files must queue another pass")
+	require.Equal(t, partialPoolWake{poolID: pool.ID}, <-service.partialPoolWake)
 	require.Equal(t, len(pool.Members), sync.filesCalls, "each participating member file list is refreshed once per reconciliation")
 	for _, member := range pool.Members {
 		require.Equal(t, 1, stateRefreshes[member.ID], "member %d torrent state refreshed more than once", member.ID)
