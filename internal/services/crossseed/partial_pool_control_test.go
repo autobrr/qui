@@ -27,6 +27,7 @@ type partialPoolAuditRig struct {
 	instance *models.Instance
 	client   *scopedPartialPoolSyncManager
 	db       *database.DB
+	limitMB  int
 }
 
 func newPartialPoolAuditRig(t *testing.T) *partialPoolAuditRig {
@@ -71,7 +72,7 @@ func (r *partialPoolAuditRig) coordinator(enabled bool) *partialPoolCoordinator 
 	return &partialPoolCoordinator{
 		instanceStore: newOrderedInstanceStore(r.instance), automationStore: r.store, syncManager: r.client,
 		settings: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: enabled}, nil
+			return &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: enabled, AutoResumeMaxDownloadMB: r.limitMB}, nil
 		},
 	}
 }
