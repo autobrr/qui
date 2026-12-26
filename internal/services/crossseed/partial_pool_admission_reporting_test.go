@@ -337,6 +337,10 @@ func TestPartialPoolCoordinatorKeepsResumeDataPendingUntilStopped(t *testing.T) 
 			reconcile(qbt.TorrentStateStoppedDl)
 			require.Equal(t, models.PartialPoolReasonRecheckRequested, member.Reason.Kind())
 			require.Equal(t, []string{"recheck:" + fakeHash(status)}, sync.bulkActions)
+
+			reconcile(qbt.TorrentStateCheckingDl)
+			reconcile(qbt.TorrentStateCheckingResumeData)
+			require.Equal(t, models.PartialPoolReasonRecheckPending, member.Reason.Kind(), "resume data checked after a data check must start a new recheck")
 		})
 	}
 }

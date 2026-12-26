@@ -152,6 +152,7 @@ func TestPartialPoolRestartsFromSavedMessage(t *testing.T) {
 		name, status, saved string
 		pausePending        bool
 		complete, running   bool
+		linked, windowOpen  bool
 		wantStatus          string
 		wantText            string
 		wantActions         []string
@@ -166,6 +167,14 @@ func TestPartialPoolRestartsFromSavedMessage(t *testing.T) {
 			wantStatus: "verifying", wantText: "partial pool recheck requested", wantActions: []string{"recheck"}},
 		{name: "first check with an empty message", status: "verifying",
 			wantStatus: "verifying", wantText: "partial pool recheck requested", wantActions: []string{"recheck"}},
+		{name: "first check while new members can join", status: "verifying", saved: "partial pool recheck pending", linked: true, windowOpen: true,
+			wantStatus: "verifying", wantText: "partial pool recheck pending"},
+		{name: "later check while new members can join", status: "rechecking", saved: "partial pool recheck pending", linked: true, windowOpen: true,
+			wantStatus: "rechecking", wantText: "partial pool recheck pending"},
+		{name: "later check with an empty message", status: "rechecking", linked: true,
+			wantStatus: "rechecking", wantText: "partial pool recheck requested", wantActions: []string{"recheck"}},
+		{name: "blocked and now within the limit", status: "blocked", saved: "post-recheck missing bytes exceed the auto-start budget",
+			wantStatus: "acquiring", wantActions: []string{"resume"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			r := newPartialPoolAuditRig(t)
@@ -179,8 +188,15 @@ func TestPartialPoolRestartsFromSavedMessage(t *testing.T) {
 			}
 			r.exec(t, "UPDATE cross_seed_partial_pool_members SET status = ?, last_error = ?, review_pause_pending = ? WHERE id = ?",
 				test.status, test.saved, models.BoolToSQLite(test.pausePending), member.ID)
+			if test.linked {
+				r.exec(t, "UPDATE cross_seed_partial_pool_member_files SET status = 'verifying' WHERE id = ?", member.Files[1].ID)
+			}
+			now := member.CreatedAt
+			if !test.windowOpen {
+				now = now.Add(time.Hour)
+			}
 
-			r.audit(t, member.CreatedAt.Add(time.Hour), true)
+			r.audit(t, now, true)
 
 			r.requireSavedMember(t, member.ID, test.wantStatus, test.wantText)
 			var want []string
@@ -303,4 +319,39 @@ func TestPartialPoolRollsBackHardlinkFromRemovedMember(t *testing.T) {
 			require.Empty(t, r.client.recordedActions())
 		})
 	}
+}
+
+func TestPartialPoolEmptyFileStartsNoSourceLookup(t *testing.T) {
+	store, instances, db := newPartialPoolCoordinatorStore(t, "target", "source")
+	instances[0].UseReflinks = true
+	client := &scopedPartialPoolSyncManager{}
+	r := &partialPoolAuditRig{store: store, instance: instances[0], client: client, db: db, limitMB: 10}
+	source := partialPoolFilesystemRegistration(instances[1].ID, "source", models.CrossSeedPartialPoolModeReflink, t.TempDir(),
+		models.CrossSeedPartialPoolMemberStatusComplete, models.CrossSeedPartialPoolFileStatusAvailable, nil)
+	_, _, err := store.RegisterPartialPoolMember(t.Context(), source)
+	require.NoError(t, err)
+	reg := partialPoolFilesystemRegistration(r.instance.ID, "target", models.CrossSeedPartialPoolModeReflink, t.TempDir(),
+		models.CrossSeedPartialPoolMemberStatusVerifying, models.CrossSeedPartialPoolFileStatusPresent, nil)
+	reg.SourceInstanceID, reg.MatchedInstanceID = instances[1].ID, instances[1].ID
+	reg.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckObserved)
+	reg.Files[0].MaterializedAtAdd = true
+	reg.Files = append(reg.Files, models.CrossSeedPartialPoolMemberFile{
+		FileIndex: 1, RelativePath: "Synthetic.Release/empty.txt", WantedAtAdmission: true, Status: models.CrossSeedPartialPoolFileStatusMissing,
+	})
+	pool, target, err := store.RegisterPartialPoolMember(t.Context(), reg)
+	require.NoError(t, err)
+	pool, err = store.GetPartialPool(t.Context(), pool.ID)
+	require.NoError(t, err)
+	require.Len(t, pool.Members, 2)
+	snapshot := partialPoolTestSnapshot(target, 8)
+	snapshot.torrent.Hash = target.TorrentKey
+	snapshot.files[0].Progress, snapshot.files[1].Progress = 0.5, 1
+	snapshot.fileByIndex[0], snapshot.fileByIndex[1] = snapshot.files[0], snapshot.files[1]
+	client.torrents = []qbt.Torrent{snapshot.torrent}
+	client.filesByHash = map[string]qbt.TorrentFiles{target.TorrentKey: snapshot.files}
+
+	requirePartialPoolReconciled(t, r.coordinator(true), target.CreatedAt.Add(time.Hour), pool, map[int64]*partialPoolMemberSnapshot{target.ID: snapshot}, 10<<20)
+
+	r.requireSavedMember(t, target.ID, "acquiring", "")
+	require.Equal(t, []string{"resume:" + target.TorrentKey}, client.recordedActions(), "a source instance that cannot be read must not hold back the download")
 }
