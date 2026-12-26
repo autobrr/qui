@@ -194,18 +194,26 @@ func TestRequireSetup_AuthDisabled(t *testing.T) {
 	assert.Equal(t, "OK", resp.Body.String())
 }
 
-func TestRequireSetup_ThemeCatalogAllowedBeforeSetup(t *testing.T) {
+func TestRequireSetup_BeforeFirstAccount(t *testing.T) {
+	db := testdb.NewMigratedSQLite(t, "middleware-auth")
 	inner := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusTeapot)
 	})
+	handler := RequireSetup(auth.NewService(db), &domain.Config{})(inner)
 
-	handler := RequireSetup(nil, &domain.Config{})(inner)
-
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/themes", nil)
-	resp := httptest.NewRecorder()
-	handler.ServeHTTP(resp, req)
-
-	assert.Equal(t, http.StatusTeapot, resp.Code)
+	for _, tc := range []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodGet, "/api/themes", http.StatusTeapot},
+		{http.MethodGet, "/qui/api/auth/pair", http.StatusTeapot},
+		{http.MethodPost, "/qui/api/auth/pair/exchange", http.StatusPreconditionRequired},
+	} {
+		req := httptest.NewRequestWithContext(t.Context(), tc.method, tc.path, nil)
+		resp := httptest.NewRecorder()
+		handler.ServeHTTP(resp, req)
+		assert.Equal(t, tc.want, resp.Code, "%s %s", tc.method, tc.path)
+	}
 }
 
 func TestIsAuthenticated_AuthDisabledWithoutConfirmation(t *testing.T) {

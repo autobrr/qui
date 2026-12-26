@@ -218,7 +218,7 @@ paths:
       tags:
         - Authentication
       summary: Check pairing support
-      description: Tell a native app whether it can connect through the browser sign-in. A qui without this route answers 404.
+      description: Check whether the app can connect through browser sign-in. This check works before initial setup so the user can create an account in the browser. Older versions of qui without this route return 404.
       security: []
       responses:
         '200':
@@ -255,6 +255,8 @@ paths:
           description: Not signed in, called with an API key, or authentication is disabled
         '415':
           description: Content-Type is not application/json
+        '428':
+          description: Complete initial setup in the browser before approving a connection
         '429':
           description: Too many approved codes wait for their exchange
 
@@ -284,6 +286,8 @@ paths:
           description: Authentication is disabled
         '415':
           description: Content-Type is not application/json
+        '428':
+          description: Complete initial setup in the browser before exchanging a code
         '429':
           description: Too many sign-in requests at the same time. The code is not spent.
 

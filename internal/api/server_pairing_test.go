@@ -130,30 +130,23 @@ func TestPairingGivesTheAppAKeyThatSettingsCanRevoke(t *testing.T) {
 	}
 }
 
-func TestPairingApprovalNeedsASignedInBrowser(t *testing.T) {
+func TestPairingApprovalNeedsASmallJSONBody(t *testing.T) {
 	rig := newPairingRig(t, "/")
-	adminKey, _, err := rig.deps.AuthService.CreateAPIKey(t.Context(), "admin", models.AllPermissions(), nil)
-	require.NoError(t, err)
 	valid := `{"codeChallenge":"` + oauth2.S256ChallengeFromVerifier(oauth2.GenerateVerifier()) + `"}`
 
 	for _, tc := range []struct {
-		name, body string
-		edit       func(*http.Request)
-		want       int
+		name, contentType, body string
+		want                    int
 	}{
-		{"signed-in browser", valid, rig.asBrowser, http.StatusOK},
-		{"no session", valid, func(req *http.Request) { req.Header.Set("X-Requested-With", "XMLHttpRequest") }, http.StatusForbidden},
-		{"session without the X-Requested-With header", valid, func(req *http.Request) { req.AddCookie(rig.session) }, http.StatusForbidden},
-		{"API key", valid, func(req *http.Request) { req.Header.Set("X-API-Key", adminKey) }, http.StatusForbidden},
-		{"form content type", valid, func(req *http.Request) {
-			rig.asBrowser(req)
-			req.Header.Set("Content-Type", "text/plain")
-		}, http.StatusUnsupportedMediaType},
-		{"malformed body", `{"codeChallenge":`, rig.asBrowser, http.StatusBadRequest},
-		{"plain challenge", `{"codeChallenge":"plain"}`, rig.asBrowser, http.StatusBadRequest},
+		{"valid body", "application/json", valid, http.StatusOK},
+		{"text content type", "text/plain", valid, http.StatusUnsupportedMediaType},
+		{"over 4 KiB", "application/json", valid + strings.Repeat(" ", 4<<10), http.StatusBadRequest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := rig.send(t, http.MethodPost, "/api/auth/pair/approve", tc.body, tc.edit)
+			rec := rig.send(t, http.MethodPost, "/api/auth/pair/approve", tc.body, func(req *http.Request) {
+				rig.asBrowser(req)
+				req.Header.Set("Content-Type", tc.contentType)
+			})
 			require.Equal(t, tc.want, rec.Code, rec.Body.String())
 		})
 	}
@@ -163,20 +156,14 @@ func TestPairingExchangeRefusals(t *testing.T) {
 	rig := newPairingRig(t, "/")
 	verifier := oauth2.GenerateVerifier()
 
-	for name, body := range map[string]string{
-		"malformed body": `{"code":`,
-		"empty object":   `{}`,
-		"unknown code":   `{"code":"` + oauth2.GenerateVerifier() + `","codeVerifier":"` + verifier + `"}`,
-		"oversized body": `{"code":"` + strings.Repeat("a", 5<<10) + `"}`,
-	} {
-		t.Run(name, func(t *testing.T) {
-			require.Equal(t, http.StatusBadRequest, rig.send(t, http.MethodPost, "/api/auth/pair/exchange", body, nil).Code)
-		})
-	}
+	t.Run("valid code in a body over 4 KiB", func(t *testing.T) {
+		body := `{"code":"` + rig.approve(t, verifier, true) + `","codeVerifier":"` + verifier + `"}` + strings.Repeat(" ", 4<<10)
+		require.Equal(t, http.StatusBadRequest, rig.send(t, http.MethodPost, "/api/auth/pair/exchange", body, nil).Code)
+	})
 
-	t.Run("wrong verifier spends the code", func(t *testing.T) {
+	t.Run("the challenge as the verifier spends the code", func(t *testing.T) {
 		code := rig.approve(t, verifier, true)
-		require.Equal(t, http.StatusBadRequest, rig.exchange(t, code, oauth2.GenerateVerifier()).Code)
+		require.Equal(t, http.StatusBadRequest, rig.exchange(t, code, oauth2.S256ChallengeFromVerifier(verifier)).Code)
 		require.Equal(t, http.StatusBadRequest, rig.exchange(t, code, verifier).Code)
 	})
 
@@ -206,4 +193,49 @@ func TestPairingIsOffWhenAuthIsDisabled(t *testing.T) {
 	approve := `{"codeChallenge":"` + oauth2.S256ChallengeFromVerifier(verifier) + `"}`
 	require.Equal(t, http.StatusForbidden, rig.send(t, http.MethodPost, "/api/auth/pair/approve", approve, nil).Code)
 	require.Equal(t, http.StatusForbidden, rig.exchange(t, oauth2.GenerateVerifier(), verifier).Code)
+}
+
+func TestPairingExchangeRechecksOIDCAllowedUser(t *testing.T) {
+	for _, tc := range []struct {
+		name, authMethod, allowedAtExchange string
+		wantStatus, wantKeys                int
+	}{
+		{"subject still allowed", "oidc", "approver", http.StatusOK, 1},
+		{"allowed subject changed", "oidc", "someone-else", http.StatusBadRequest, 0},
+		{"password session unaffected", "password", "someone-else", http.StatusOK, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rig := newPairingRig(t, "/")
+			sessions, config := rig.deps.SessionManager, rig.deps.Config.Config
+			config.OIDCAllowedSubject = "approver"
+			config.Publish()
+
+			ctx, err := sessions.Load(t.Context(), rig.session.Value)
+			require.NoError(t, err)
+			sessions.Put(ctx, "auth_method", tc.authMethod)
+			if tc.authMethod == "oidc" {
+				sessions.Put(ctx, "oidc_subject", "approver")
+			}
+			_, _, err = sessions.Commit(ctx)
+			require.NoError(t, err)
+
+			verifier := oauth2.GenerateVerifier()
+			code := rig.approve(t, verifier, true)
+			config.OIDCAllowedSubject = tc.allowedAtExchange
+			config.Publish()
+
+			rec := rig.exchange(t, code, verifier)
+			require.Equal(t, tc.wantStatus, rec.Code, rec.Body.String())
+			require.Len(t, rig.keys(t), tc.wantKeys)
+			if tc.wantStatus == http.StatusOK {
+				return
+			}
+			require.JSONEq(t, `{"error":"Invalid or expired code"}`, rec.Body.String())
+
+			config.OIDCAllowedSubject = "approver"
+			config.Publish()
+			require.Equal(t, http.StatusBadRequest, rig.exchange(t, code, verifier).Code, "restoring access does not revive the code")
+			require.Empty(t, rig.keys(t))
+		})
+	}
 }

@@ -10,10 +10,10 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Logo } from "@/components/ui/Logo"
 import { useAuth } from "@/hooks/useAuth"
-import { api } from "@/lib/api"
-import { parsePairingRequest, returnToApp, storePairingRequest, type PairingRequest } from "@/lib/pairing"
+import { api, SessionExpiredError } from "@/lib/api"
+import { clearPairingRequest, parsePairingRequest, returnToApp, storePairingRequest, type PairingRequest } from "@/lib/pairing"
 import { useMutation } from "@tanstack/react-query"
-import { getRouteApi, Navigate } from "@tanstack/react-router"
+import { getRouteApi, Navigate, useRouter } from "@tanstack/react-router"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -26,6 +26,9 @@ function ApprovalForm({ request }: { request: PairingRequest }) {
     onMutate: () => storePairingRequest(request),
     mutationFn: () => api.approvePairing(request.code_challenge, manageTorrents),
     onSuccess: ({ code }) => returnToApp(request.state, { code }),
+    onError: (error) => {
+      if (!(error instanceof SessionExpiredError)) clearPairingRequest()
+    },
   })
 
   if (approval.isSuccess) {
@@ -75,10 +78,11 @@ function CancelButton({ state, disabled = false }: { state: string; disabled?: b
 export function Pair() {
   const { t } = useTranslation("auth")
   const request = parsePairingRequest(route.useSearch())
-  const { user, isAuthenticated, isLoading, serverUnreachable, isCheckingAuth, retryAuthCheck } = useAuth()
+  const { user, isAuthenticated, isLoading, serverUnreachable, isCheckingAuth } = useAuth()
+  const router = useRouter()
 
   if (request && serverUnreachable) {
-    return <ServerUnreachable retrying={isCheckingAuth} onRetry={retryAuthCheck} />
+    return <ServerUnreachable retrying={isCheckingAuth} onRetry={() => void router.invalidate()} />
   }
   if (request && isLoading) return null
   if (request && !isAuthenticated) return <Navigate to="/login" replace />

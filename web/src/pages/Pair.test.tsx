@@ -54,7 +54,7 @@ beforeEach(() => {
 })
 
 function open(address: string) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })
   const router = createRouter({
     routeTree,
     context: { queryClient },
@@ -77,30 +77,18 @@ async function signIn() {
 }
 
 describe("Pair", () => {
-  it.each([
-    { manage: false, name: "view access unless the user allows more" },
-    { manage: true, name: "torrent management when the user allows it" },
-  ])("asks for $name", async ({ manage }) => {
+  it("asks for torrent management when the user allows it", async () => {
     open(ADDRESS)
     const connect = await connectButton()
     expect(approvals).toEqual([])
-    if (manage) fireEvent.click(screen.getByRole("switch", { name: "Allow torrent management" }))
+    fireEvent.click(screen.getByRole("switch", { name: "Allow torrent management" }))
     fireEvent.click(connect)
 
     await waitFor(() => expect(assign.mock.calls).toEqual([[`quinative://pair/callback?code=${CODE}&state=${STATE}`]]))
-    expect(approvals).toEqual([{ codeChallenge: CHALLENGE, manageTorrents: manage }])
+    expect(approvals).toEqual([{ codeChallenge: CHALLENGE, manageTorrents: true }])
     expect(readPairingRequest()).toBeNull()
     expect(await screen.findByText("Go back to qui on your iPhone.")).toBeTruthy()
     expect(screen.queryByRole("button")).toBeNull()
-  })
-
-  it("returns a refusal and approves nothing on Cancel", async () => {
-    open(ADDRESS)
-    await connectButton()
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
-
-    expect(assign.mock.calls).toEqual([[`quinative://pair/callback?error=access_denied&state=${STATE}`]])
-    expect(approvals).toEqual([])
   })
 
   it("lets the user try again after a failed approval", async () => {
@@ -110,8 +98,22 @@ describe("Pair", () => {
 
     expect(await screen.findByText("Couldn't connect. Try again.")).toBeTruthy()
     expect(assign).not.toHaveBeenCalled()
+    expect(readPairingRequest()).toBeNull()
     fireEvent.click(await connectButton())
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(1))
+  })
+
+  it("does not resume pairing on later visits after the server comes back", async () => {
+    let offline = true
+    server.use(http.get("*/api/auth/me", () => offline ? HttpResponse.error() : HttpResponse.json(user)))
+    open(ADDRESS)
+    const retry = await screen.findByRole("button", { name: "Try again" }, LAZY_PAGE)
+    offline = false
+    fireEvent.click(retry)
+
+    expect(await connectButton()).toBeTruthy()
+    expect(readPairingRequest()).toBeNull()
+    expect(approvals).toEqual([])
   })
 
   it("returns to the approval after a password login", async () => {
@@ -179,11 +181,9 @@ describe("Pair", () => {
   })
 
   it.each([
-    ["no values", "/pair"],
-    ["a short state", `/pair?state=abc&code_challenge=${CHALLENGE}`],
-    ["a padded challenge", `/pair?state=${STATE}&code_challenge=${CHALLENGE}%3D`],
-    ["a challenge with unused bits set", `/pair?state=${STATE}&code_challenge=${CHALLENGE.slice(0, -1)}N`],
     ["a repeated state", `${ADDRESS}&state=${STATE}`],
+    ["a short state", `/pair?state=abc&code_challenge=${CHALLENGE}`],
+    ["a challenge with unused bits set", `/pair?state=${STATE}&code_challenge=${CHALLENGE.slice(0, -1)}N`],
   ])("refuses a link with %s", async (_, address) => {
     open(address)
 

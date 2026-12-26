@@ -4,11 +4,13 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/api/middleware"
 	"github.com/autobrr/qui/internal/api/shape"
 	"github.com/autobrr/qui/internal/auth"
 	"github.com/autobrr/qui/internal/models"
@@ -100,12 +102,14 @@ func (h *AuthHandler) ExchangePairing(w http.ResponseWriter, r *http.Request, en
 
 	pairing, ok := h.pairings.Redeem(req.Code, req.CodeVerifier)
 	if ok {
-		_, ok, err = h.sessionManager.Store.Find(pairing.SessionToken)
+		approver, err := h.sessionManager.Load(context.Background(), pairing.SessionToken)
 		if err != nil {
 			log.Error().Err(err).Msg("Failed to check the session that approved a pairing")
 			RespondError(w, http.StatusInternalServerError, "Failed to create API key")
 			return
 		}
+		ok = h.sessionManager.GetBool(approver, "authenticated") &&
+			middleware.OIDCSessionAllowed(r.WithContext(approver), h.sessionManager, h.config)
 	}
 	if !ok {
 		RespondError(w, http.StatusBadRequest, "Invalid or expired code")
