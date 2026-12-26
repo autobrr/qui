@@ -987,6 +987,7 @@
       "listLabel": "인스턴스",
       "filterLabel": "인스턴스",
       "all": "모든 인스턴스",
+      "count_other": "인스턴스 {{count}}개",
       "outage": "{{instance}}을(를) 사용할 수 없습니다: {{cause}}",
       "waiting_other": "{{count, number}}개 대기 중",
       "states": {

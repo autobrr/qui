@@ -28,6 +28,7 @@ export function LibraryRunHistory({ instances, currentInstanceId }: LibraryRunHi
   const source = useMemo(() => libraryRunSource(picked), [picked])
   const instancesOf = ({ library }: RunFacts) => {
     if (!library || library.source || picked !== undefined) return undefined
+    if (library.sources.length > 2) return t("runHistory.source.count", { count: library.sources.length })
     if (library.sources.length > 0) return library.sources.map(({ instanceName }) => instanceName).join(", ")
     return several ? instances.find(instance => instance.id === library.instanceId)?.name : undefined
   }

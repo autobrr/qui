@@ -987,6 +987,7 @@
       "listLabel": "實例",
       "filterLabel": "實例",
       "all": "所有實例",
+      "count_other": "{{count}} 個實例",
       "outage": "{{instance}} 無法使用：{{cause}}",
       "waiting_other": "{{count, number}} 個等待中",
       "states": {

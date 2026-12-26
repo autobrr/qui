@@ -1008,6 +1008,8 @@
       "listLabel": "Istanze",
       "filterLabel": "Istanza",
       "all": "Tutte le istanze",
+      "count_one": "{{count}} istanza",
+      "count_other": "{{count}} istanze",
       "outage": "{{instance}} non è disponibile: {{cause}}",
       "waiting_one": "{{count, number}} in attesa",
       "waiting_other": "{{count, number}} in attesa",

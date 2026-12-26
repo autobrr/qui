@@ -186,6 +186,15 @@ describe("a run over several instances in the history of one instance", () => {
   })
 })
 
+it("counts three or more instances in the row and names each one in the dialog", async () => {
+  sources = [sourceOf(MOVIES, "Movies"), sourceOf(TV, "TV"), sourceOf(3, "Music")]
+  const row = await openHistory(newClient())
+  expect(row.textContent).toContain("Scheduled·3 instances")
+  fireEvent.click(row)
+  const dialog = within(await screen.findByRole("dialog"))
+  for (const source of sources) dialog.getByText(source.instanceName)
+})
+
 it("names the instance of a run without a record per instance, in the row and in the dialog", async () => {
   sources = undefined
   const row = await openHistory(newClient())

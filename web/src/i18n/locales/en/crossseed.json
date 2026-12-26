@@ -1008,6 +1008,8 @@
       "listLabel": "Instances",
       "filterLabel": "Instance",
       "all": "All instances",
+      "count_one": "{{count}} instance",
+      "count_other": "{{count}} instances",
       "outage": "{{instance}} is unavailable: {{cause}}",
       "waiting_one": "{{count, number}} waiting",
       "waiting_other": "{{count, number}} waiting",

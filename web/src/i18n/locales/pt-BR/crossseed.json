@@ -1008,6 +1008,8 @@
       "listLabel": "Instâncias",
       "filterLabel": "Instância",
       "all": "Todas as instâncias",
+      "count_one": "{{count}} instância",
+      "count_other": "{{count}} instâncias",
       "outage": "{{instance}} não está disponível: {{cause}}",
       "waiting_one": "{{count, number}} aguardando",
       "waiting_other": "{{count, number}} aguardando",
