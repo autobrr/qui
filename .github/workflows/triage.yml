@@ -317,7 +317,7 @@ jobs:
       - name: Create the app token for the rls-review mention
         id: app-token
         continue-on-error: true
-        uses: actions/create-github-app-token@v3.4.0
+        uses: actions/create-github-app-token@v3.5.0
         with:
           app-id: ${{ vars.RATCHET_APP_ID }}
           private-key: ${{ secrets.RATCHET_APP_PRIVATE_KEY }}
@@ -401,7 +401,7 @@ jobs:
     steps:
       - name: Create the app token for the mention
         id: app-token
-        uses: actions/create-github-app-token@v3.4.0
+        uses: actions/create-github-app-token@v3.5.0
         with:
           app-id: ${{ vars.RATCHET_APP_ID }}
           private-key: ${{ secrets.RATCHET_APP_PRIVATE_KEY }}
