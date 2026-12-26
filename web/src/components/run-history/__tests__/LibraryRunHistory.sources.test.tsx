@@ -81,6 +81,8 @@ function newClient() {
 
 const INSTANCES = [{ id: MOVIES, name: "Movies" }, { id: TV, name: "TV" }]
 
+const titleLine = () => screen.getByRole("button", { name: /^Recent Library Scan runs/ }).textContent
+
 const pickInstance = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 })
 
 async function openHistory(client: QueryClient, instanceId?: number, currentInstanceId?: number) {
@@ -94,8 +96,9 @@ async function openHistory(client: QueryClient, instanceId?: number, currentInst
   fireEvent.click(await screen.findByRole("button", { name: /Recent Library Scan runs/ }))
   if (instanceId !== undefined) {
     await screen.findByRole("list")
-    pickInstance(instanceId === MOVIES ? "Movies" : "TV")
-    await waitFor(() => expect(within(screen.getByRole("list")).queryByText(/Movies|TV/)).toBeNull())
+    const name = instanceId === MOVIES ? "Movies" : "TV"
+    pickInstance(name)
+    await waitFor(() => expect(titleLine()).toMatch(`runs${name} · Last run`))
   }
   return within(await screen.findByRole("list")).findByRole("button")
 }
@@ -218,17 +221,19 @@ it("shows a starting run in the history of all instances and of each instance th
   expect(rows()).toHaveLength(2)
 })
 
-it("opens no run of the instance before while the runs of the picked instance load", async () => {
+it("keeps the name of the instance before in the title line, and opens none of its runs, while the runs of the picked instance load", async () => {
   await openHistory(newClient(), MOVIES)
   let answer = () => {}
   const hold = new Promise<void>(resolve => { answer = resolve })
   server.use(http.get("*/api/cross-seed/search/runs", async () => { await hold }))
   pickInstance("TV")
   const row = () => within(screen.getByRole("list")).getByRole("button")
+  expect(titleLine()).toMatch(/runsMovies · Last run/)
   fireEvent.click(row())
   expect(screen.queryByRole("dialog")).toBeNull()
   answer()
   await waitFor(() => expect(row().hasAttribute("disabled")).toBe(false))
+  expect(titleLine()).toMatch(/runsTV · Last run/)
   fireEvent.click(row())
   expect(await screen.findByRole("dialog")).toBeTruthy()
 })
@@ -277,7 +282,7 @@ describe("a run over several instances that lost one of them", () => {
     expect(row.textContent).toMatch(outcome)
     expect(screen.getByRole("tab", { name: /^Failed/ }).textContent).toBe("Failed or warnings 0")
     const named = instanceId && INSTANCES.find(({ id }) => id === instanceId)?.name
-    expect(screen.getByRole("button", { name: /^Recent Library Scan runs/ }).textContent).toMatch(`runs${named ? `${named} · ` : ""}Last run`)
+    expect(titleLine()).toMatch(`runs${named ? `${named} · ` : ""}Last run`)
   })
 
   it("says one time in the dialog which instance was unavailable and why, and keeps every other warning", async () => {

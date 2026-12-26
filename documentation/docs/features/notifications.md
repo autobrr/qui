@@ -38,7 +38,7 @@ Notes:
 | `cross_seed_automation_succeeded` | RSS cross-seed automation completes (summary counts and samples). |
 | `cross_seed_automation_failed` | RSS cross-seed automation fails or completes with errors (summary). |
 | `cross_seed_search_succeeded` | A Library Scan run completes, also with warnings (summary counts and samples). A scheduled run sends it only when it adds a cross-seed, when a torrent fails, or when the run records an error other than an outage that qui already reported. |
-| `cross_seed_search_failed` | A Library Scan run fails or cancels (summary). qui also sends it once for each new outage of a picked instance during a run (also when the run completes with warnings), and once when the schedule cannot start because of a new outage. The same outage sends nothing again until the instance is back or no longer picked. A disabled instance sends no alert. |
+| `cross_seed_search_failed` | A Library Scan run fails or cancels (summary). qui also sends it once for each new outage of a picked instance during a run (also when the run completes with warnings), and once when the schedule cannot start because of a new outage. In that case, a target that also selects `system_notice` gets only `system_notice`. The same outage sends nothing again until the instance is back or no longer picked. A disabled instance sends no alert. |
 | `cross_seed_completion_succeeded` | Completion search run completes (summary counts and samples). |
 | `cross_seed_completion_failed` | Completion search run fails. |
 | `cross_seed_webhook_succeeded` | Webhook apply adds one or more torrents. No-op checks and applies do not notify. |

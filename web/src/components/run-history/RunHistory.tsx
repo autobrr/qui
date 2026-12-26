@@ -65,9 +65,9 @@ export function RunHistory({ source, title, dialogTitle, pendingRun, withScopeFi
   useQuery(runningRunHeadQuery(client, source, filter.value, runningId))
   const facts = uniqueRuns(pages.flatMap(page => page.runs)).map(shownAs)
   const lastRun = first?.summary.lastRun ? shownAs(first.summary.lastRun) : undefined
-  const [listedSource, setListedSource] = useState(source)
-  if (listedSource !== source && !runs.isPlaceholderData) setListedSource(source)
-  const fromOtherSource = listedSource !== source && runs.isPlaceholderData
+  const [listed, setListed] = useState({ source, scopeName })
+  if (listed.source !== source && !runs.isPlaceholderData) setListed({ source, scopeName })
+  const fromOtherSource = listed.source !== source && runs.isPlaceholderData
   const [listedStart, setListedStart] = useState<string>()
   if (pendingRun && pendingRun.startedAt !== listedStart && facts.some(isRunning)) setListedStart(pendingRun.startedAt)
   const startingRun = pendingRun && pendingRun.startedAt !== listedStart && filter.value === LIST_FILTER_ALL ? pendingRun : undefined
@@ -84,7 +84,8 @@ export function RunHistory({ source, title, dialogTitle, pendingRun, withScopeFi
     if (open && touch && lastRun && !fromOtherSource) preload(lastRun)
   }
 
-  const scoped = (text: string) => scopeName ? `${scopeName} · ${text}` : text
+  const listedScope = fromOtherSource ? listed.scopeName : scopeName
+  const scoped = (text: string) => listedScope ? `${listedScope} · ${text}` : text
   const summary = () => {
     if (lastRun) {
       return (
