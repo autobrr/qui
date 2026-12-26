@@ -246,6 +246,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Piece boundary check**: The check that refuses an add when a Pending file shares a torrent piece with a file on disk, because the download can change that file. A setting turns it off, but not after a link mode fallback. Reflink mode does not need it. _Avoid_: piece check, unsafe extras.
 - **Partial pool**: Related partial cross-seeds that share one Existing torrent. qui lets one member download at a time and links each completed file into the other members. _Avoid_: Pooled group.
 - **Pool member**: One torrent in a partial pool.
+- **Pool reason**: Why a Pool member or one of its files is in its current status, from a fixed list, for example a requested recheck or a changed save path. A reason outside the list is kept as text and starts no action by itself. _Avoid_: last error, error text.
 - **Pool admission**: The step that makes a new partial add a pool member, and the window after it during which more members can join. _Avoid_: Admission alone (see Admitted Execution and Pre-add check).
 
 ## Cross-seed instance

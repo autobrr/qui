@@ -221,6 +221,34 @@ func TestPartialPoolRestartsFromSavedFileReview(t *testing.T) {
 	}
 }
 
+func TestPartialPoolRestartsFromSavedSharingPause(t *testing.T) {
+	r := newPartialPoolAuditRig(t)
+	r.limitMB = 10
+	source := r.add(t, "source", models.CrossSeedPartialPoolModeHardlink)
+	reg := partialPoolFilesystemRegistration(r.instance.ID, "target", models.CrossSeedPartialPoolModeHardlink, t.TempDir(),
+		models.CrossSeedPartialPoolMemberStatusWaiting, models.CrossSeedPartialPoolFileStatusMissing, nil)
+	pool, target, err := r.store.RegisterPartialPoolMember(t.Context(), reg)
+	require.NoError(t, err)
+	require.Equal(t, source.PoolID, target.PoolID)
+	r.exec(t, "UPDATE cross_seed_partial_pool_members SET last_error = 'partial pool propagation pause pending' WHERE id = ?", target.ID)
+	r.client.torrents = append(r.client.torrents, qbt.Torrent{
+		Hash: target.TorrentKey, SavePath: target.RootPath, State: qbt.TorrentStateUploading, AmountLeft: reg.Files[0].SizeBytes,
+	})
+	r.client.filesByHash[target.TorrentKey] = qbt.TorrentFiles{{Index: 0, Name: reg.Files[0].RelativePath, Size: reg.Files[0].SizeBytes, Priority: 1}}
+
+	r.audit(t, target.CreatedAt.Add(time.Hour), true)
+
+	r.requireSavedMember(t, target.ID, "waiting", "partial pool propagation pause pending")
+	actions := r.client.recordedActions()
+	require.NotEmpty(t, actions)
+	for _, action := range actions {
+		require.Equal(t, "pause:"+target.TorrentKey, action)
+	}
+	pool, err = r.store.GetPartialPool(t.Context(), pool.ID)
+	require.NoError(t, err)
+	require.Equal(t, models.CrossSeedPartialPoolStatusActive, pool.Status)
+}
+
 func TestPartialPoolRollsBackHardlinkFromRemovedMember(t *testing.T) {
 	for _, test := range []struct {
 		name, saved string
