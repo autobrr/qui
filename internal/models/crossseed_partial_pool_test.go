@@ -112,7 +112,7 @@ func TestCrossSeedPartialPoolReAdmissionReplacesStaleState(t *testing.T) {
 		ReviewPausePending: &staleReviewPause,
 		ResumeAttempts:     models.NullableInt64Update{Set: true, Value: &staleResumeAttempts},
 		RecoveryAttempts:   models.NullableInt64Update{Set: true, Value: &staleRecoveryAttempts},
-		LastError:          &staleReason,
+		Reason:             new(models.PartialPoolReasonFromText(staleReason)),
 	})
 	require.NoError(t, err)
 	require.True(t, changed)
@@ -133,7 +133,7 @@ func TestCrossSeedPartialPoolReAdmissionReplacesStaleState(t *testing.T) {
 	reAdmission.Member.Mode = models.CrossSeedPartialPoolModeReflink
 	reAdmission.Member.RootPath = filepath.Join(t.TempDir(), "new-pool")
 	reAdmission.Member.MissingBytes = 77
-	reAdmission.Member.LastError = models.CrossSeedPartialPoolRecheckPending
+	reAdmission.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 	reAdmission.Files = []models.CrossSeedPartialPoolMemberFile{{
 		FileIndex:         7,
 		RelativePath:      "Synthetic.Release/new-extra.nfo",
@@ -157,14 +157,14 @@ func TestCrossSeedPartialPoolReAdmissionReplacesStaleState(t *testing.T) {
 	require.False(t, reloaded.ReviewPausePending)
 	require.Nil(t, reloaded.ResumeAttempts)
 	require.Nil(t, reloaded.RecoveryAttempts)
-	require.Equal(t, models.CrossSeedPartialPoolRecheckPending, reloaded.LastError)
+	require.Equal(t, models.PartialPoolReasonRecheckPending, reloaded.Reason.Kind())
 	require.Len(t, reloaded.Files, 1)
 	require.Equal(t, 7, reloaded.Files[0].FileIndex)
 	require.Equal(t, "Synthetic.Release/new-extra.nfo", reloaded.Files[0].RelativePath)
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusMissing, reloaded.Files[0].Status)
 	require.NotContains(t, oldFileIDs, reloaded.Files[0].ID)
 	require.NotEqual(t, member.CreatedAt, reloaded.CreatedAt)
-	require.NoError(t, store.MarkPartialPoolMemberRemoved(t.Context(), member.PoolID, member.ID, member.CreatedAt, "stale removal"))
+	require.NoError(t, store.MarkPartialPoolMemberRemoved(t.Context(), member.PoolID, member.ID, member.CreatedAt, models.PartialPoolReasonFromText("stale removal")))
 	reloadedPool, err = store.GetPartialPool(t.Context(), pool.ID)
 	require.NoError(t, err)
 	for _, candidate := range reloadedPool.Members {
@@ -185,10 +185,10 @@ func TestCrossSeedPartialPoolReAdmissionReplacesStaleState(t *testing.T) {
 	require.NotNil(t, reloadedDependent)
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, reloadedDependent.Status)
 	require.True(t, reloadedDependent.ReviewPausePending)
-	require.Equal(t, "propagation source was replaced during re-admission", reloadedDependent.LastError)
+	require.Equal(t, models.PartialPoolReasonFromText("propagation source was replaced during re-admission"), reloadedDependent.Reason)
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusManual, reloadedDependent.Files[1].Status)
 	require.Nil(t, reloadedDependent.Files[1].SourceFileID)
-	require.Equal(t, "propagation source was replaced during re-admission", reloadedDependent.Files[1].LastError)
+	require.Equal(t, models.PartialPoolReasonFromText("propagation source was replaced during re-admission"), reloadedDependent.Files[1].Reason)
 }
 
 func TestCrossSeedPartialPoolTransitionsRejectStaleAdmission(t *testing.T) {
@@ -358,10 +358,10 @@ func TestCrossSeedPartialPoolReAdmissionQuarantinesHardlinkDependencyChain(t *te
 		require.NotNil(t, dependent)
 		require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, dependent.Status)
 		require.True(t, dependent.ReviewPausePending)
-		require.Equal(t, reason, dependent.LastError)
+		require.Equal(t, models.PartialPoolReasonFromText(reason), dependent.Reason)
 		require.Equal(t, models.CrossSeedPartialPoolFileStatusManual, dependent.Files[1].Status)
 		require.Nil(t, dependent.Files[1].SourceFileID)
-		require.Equal(t, reason, dependent.Files[1].LastError)
+		require.Equal(t, models.PartialPoolReasonFromText(reason), dependent.Files[1].Reason)
 	}
 
 	reloadedReflink := func() *models.CrossSeedPartialPoolMember {
@@ -376,7 +376,7 @@ func TestCrossSeedPartialPoolReAdmissionQuarantinesHardlinkDependencyChain(t *te
 	require.NotEqual(t, models.CrossSeedPartialPoolMemberStatusManual, reloadedReflink.Status)
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusMissing, reloadedReflink.Files[1].Status)
 	require.Nil(t, reloadedReflink.Files[1].SourceFileID)
-	require.Empty(t, reloadedReflink.Files[1].LastError)
+	require.Empty(t, reloadedReflink.Files[1].Reason)
 }
 
 func TestCrossSeedPartialPoolReAdmissionKeepsHardlinkSource(t *testing.T) {
@@ -501,8 +501,7 @@ func TestCrossSeedPartialPoolClaimsAndTransitionsPersist(t *testing.T) {
 	claimed, err = store.ClaimPartialPoolDownloader(ctx, member.ID, 321, member.CreatedAt, now, now.Add(time.Hour))
 	require.NoError(t, err)
 	require.False(t, claimed, "one verification-owned peer holds every downloader")
-	deferred := models.CrossSeedPartialPoolRecheckPending
-	changed, err = store.TransitionPartialPoolMember(ctx, peer.ID, peer.CreatedAt, []string{models.CrossSeedPartialPoolMemberStatusVerifying}, models.CrossSeedPartialPoolMemberStatusVerifying, models.PartialPoolMemberMutation{LastError: &deferred})
+	changed, err = store.TransitionPartialPoolMember(ctx, peer.ID, peer.CreatedAt, []string{models.CrossSeedPartialPoolMemberStatusVerifying}, models.CrossSeedPartialPoolMemberStatusVerifying, models.PartialPoolMemberMutation{Reason: new(models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending))})
 	require.NoError(t, err)
 	require.True(t, changed)
 	changed, err = store.TransitionPartialPoolFile(ctx, peer.Files[1].ID, peer.Files[1].CreatedAt, []string{models.CrossSeedPartialPoolFileStatusMissing}, models.CrossSeedPartialPoolFileStatusPropagating, models.PartialPoolFileMutation{})
@@ -550,7 +549,7 @@ func TestCrossSeedPartialPoolClaimsAndTransitionsPersist(t *testing.T) {
 	reason := "manual"
 	changed, err = store.TransitionPartialPoolMember(ctx, member.ID, member.CreatedAt, []string{models.CrossSeedPartialPoolMemberStatusAcquiring}, models.CrossSeedPartialPoolMemberStatusManual, models.PartialPoolMemberMutation{
 		StartedByPool: &requestedTrue,
-		LastError:     &reason,
+		Reason:        new(models.PartialPoolReasonFromText(reason)),
 	})
 	require.NoError(t, err)
 	require.True(t, changed)
@@ -593,7 +592,7 @@ func TestCrossSeedPartialPoolHardlinkRollbackTransitionIsAtomic(t *testing.T) {
 	_, member, err = store.ResolvePartialPoolMember(ctx, secondID, "member")
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusVerifying, member.Status)
-	require.Empty(t, member.LastError)
+	require.Empty(t, member.Reason)
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusVerifying, member.Files[1].Status, "the file update must roll back when the member CAS fails")
 	require.NotNil(t, member.Files[1].SourceFileID)
 
@@ -603,7 +602,7 @@ func TestCrossSeedPartialPoolHardlinkRollbackTransitionIsAtomic(t *testing.T) {
 	_, member, err = store.ResolvePartialPoolMember(ctx, secondID, "member")
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusVerifying, member.Status)
-	require.Equal(t, models.CrossSeedPartialPoolRecheckPending, member.LastError)
+	require.Equal(t, models.PartialPoolReasonRecheckPending, member.Reason.Kind())
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusMissing, member.Files[1].Status)
 	require.Nil(t, member.Files[1].SourceFileID)
 }
@@ -724,7 +723,7 @@ func TestCrossSeedPartialPoolRemovalPreservesOtherMembers(t *testing.T) {
 	_, secondMember, err := store.RegisterPartialPoolMember(ctx, secondRegistration)
 	require.NoError(t, err)
 
-	require.NoError(t, store.MarkPartialPoolMemberRemoved(ctx, firstMember.PoolID, firstMember.ID, firstMember.CreatedAt, "missing"))
+	require.NoError(t, store.MarkPartialPoolMemberRemoved(ctx, firstMember.PoolID, firstMember.ID, firstMember.CreatedAt, models.PartialPoolReasonFromText("missing")))
 	reloaded, err := store.GetPartialPool(ctx, pool.ID)
 	require.NoError(t, err)
 	require.Len(t, reloaded.Members, 1)
@@ -738,8 +737,8 @@ func TestCrossSeedPartialPoolRemovalPreservesOtherMembers(t *testing.T) {
 	require.NotEqual(t, firstMember.ID, readdedMember.ID)
 	require.Len(t, readdedPool.Members, 2)
 
-	require.NoError(t, store.MarkPartialPoolMemberRemoved(ctx, secondMember.PoolID, secondMember.ID, secondMember.CreatedAt, "missing"))
-	require.NoError(t, store.MarkPartialPoolMemberRemoved(ctx, readdedMember.PoolID, readdedMember.ID, readdedMember.CreatedAt, "missing"))
+	require.NoError(t, store.MarkPartialPoolMemberRemoved(ctx, secondMember.PoolID, secondMember.ID, secondMember.CreatedAt, models.PartialPoolReasonFromText("missing")))
+	require.NoError(t, store.MarkPartialPoolMemberRemoved(ctx, readdedMember.PoolID, readdedMember.ID, readdedMember.CreatedAt, models.PartialPoolReasonFromText("missing")))
 	_, err = store.GetPartialPool(ctx, pool.ID)
 	require.Error(t, err)
 }
@@ -781,7 +780,7 @@ func TestCrossSeedPartialPoolRecheckObservationListing(t *testing.T) {
 		t.Helper()
 		registration := partialPoolRegistration(t, secondID, firstID, torrentKey, torrentKey, "", sourceKey)
 		registration.Member.Status = status
-		registration.Member.LastError = lastError
+		registration.Member.Reason = models.PartialPoolReasonFromText(lastError)
 		_, member, err := store.RegisterPartialPoolMember(t.Context(), registration)
 		require.NoError(t, err)
 		return member
@@ -791,7 +790,7 @@ func TestCrossSeedPartialPoolRecheckObservationListing(t *testing.T) {
 	rechecking := register("rechecking", "rechecking-source", models.CrossSeedPartialPoolMemberStatusRechecking, "partial pool recheck requested")
 	register("complete", "complete-source", models.CrossSeedPartialPoolMemberStatusComplete, "partial pool recheck requested")
 	register("manual", "manual-source", models.CrossSeedPartialPoolMemberStatusManual, "partial pool recheck requested")
-	register("pending", "pending-source", models.CrossSeedPartialPoolMemberStatusVerifying, models.CrossSeedPartialPoolRecheckPending)
+	register("pending", "pending-source", models.CrossSeedPartialPoolMemberStatusVerifying, "partial pool recheck pending")
 
 	members, err := store.ListPartialPoolMembersAwaitingRecheckObservation(t.Context())
 	require.NoError(t, err)
@@ -900,7 +899,7 @@ func TestCrossSeedPartialPoolMemberAdmittedBeforeTimeFormMigrationStillMatches(t
 	require.NoError(t, err)
 	require.True(t, claimed, "a claim after the admission hold succeeds")
 
-	require.NoError(t, store.MarkPartialPoolMemberRemoved(ctx, pool.ID, member.ID, member.CreatedAt, "removed"))
+	require.NoError(t, store.MarkPartialPoolMemberRemoved(ctx, pool.ID, member.ID, member.CreatedAt, models.PartialPoolReasonFromText("removed")))
 	_, err = store.GetPartialPool(ctx, pool.ID)
 	require.Error(t, err, "the removal of the last member deletes the pool")
 }

@@ -75,6 +75,17 @@ func checkPartialPoolSavedReasonRules(t *testing.T, db *database.DB) {
 					return found.ID == member.ID
 				}))
 
+				pool, err := store.GetPartialPool(ctx, member.PoolID)
+				require.NoError(t, err)
+				at := slices.IndexFunc(pool.Members, func(loaded *models.CrossSeedPartialPoolMember) bool { return loaded.ID == member.ID })
+				if test.status == "removed" {
+					require.Negative(t, at)
+				} else {
+					loaded := pool.Members[at]
+					require.Equal(t, slices.Contains(test.lookedUp, text), loaded.AwaitsRecheckStart())
+					require.Equal(t, test.status == "verifying" && slices.Contains(test.claimable, text), loaded.LeavesDownloadSlotFree())
+				}
+
 				now := candidate.CreatedAt.Add(time.Hour)
 				claimed, err := store.ClaimPartialPoolDownloader(ctx, candidate.ID, 0, candidate.CreatedAt, now, now.Add(-time.Minute))
 				require.NoError(t, err)

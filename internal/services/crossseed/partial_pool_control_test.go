@@ -96,7 +96,7 @@ func testChangedSeedRollback(t *testing.T, releaseWhileChecking bool) {
 	targetRoot := filepath.Join(source.RootPath, "target")
 	reg := partialPoolFilesystemRegistration(r.instance.ID, "target", models.CrossSeedPartialPoolModeHardlink, targetRoot,
 		models.CrossSeedPartialPoolMemberStatusRechecking, models.CrossSeedPartialPoolFileStatusVerifying, &video.ID)
-	reg.Member.LastError = partialPoolRecheckRequested
+	reg.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckRequested)
 	_, target, err := r.store.RegisterPartialPoolMember(t.Context(), reg)
 	require.NoError(t, err)
 	plan, err := hardlinktree.BuildSingleFilePlan(fsops.HostPaths, targetRoot, video.RelativePath, sourcePath)
@@ -206,14 +206,14 @@ func TestPartialPoolRestartsWithReview(t *testing.T) {
 		{name: "old stop pending", reason: "qBittorrent files or priorities no longer match admission", pending: true},
 		{name: "pooling switched off", reason: "qBittorrent save path no longer matches admitted root", pending: true, disabled: true},
 		{name: "unrelated safety stop", reason: "propagation target could not be paused: synthetic pause failure", pending: true, protect: true},
-		{name: "resumed after losing local access", reason: partialPoolLocalAccessLost, protect: true},
+		{name: "resumed after losing local access", reason: "link mode or local filesystem access was disabled", protect: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			r := newPartialPoolAuditRig(t)
 			m := r.add(t, "source", models.CrossSeedPartialPoolModeReflink)
 			changed, err := r.store.TransitionPartialPoolMember(t.Context(), m.ID, m.CreatedAt, []string{m.Status},
 				models.CrossSeedPartialPoolMemberStatusManual, models.PartialPoolMemberMutation{
-					LastError: &test.reason, ReviewPausePending: &test.pending,
+					Reason: new(models.PartialPoolReasonFromText(test.reason)), ReviewPausePending: &test.pending,
 				})
 			require.NoError(t, err)
 			require.True(t, changed)
@@ -228,7 +228,7 @@ func TestPartialPoolRestartsWithReview(t *testing.T) {
 				require.Equal(t, []string{"pause:" + m.TorrentKey}, r.client.recordedActions())
 				require.Len(t, pools, 1)
 				require.Len(t, pools[0].Members, 1)
-				require.Equal(t, test.reason, pools[0].Members[0].LastError)
+				require.Equal(t, models.PartialPoolReasonFromText(test.reason), pools[0].Members[0].Reason)
 				require.True(t, pools[0].Members[0].ReviewPausePending)
 				if test.pending {
 					require.True(t, pools[0].Members[0].UpdatedAt.Equal(savedAt), "retrying an unchanged pause must not rewrite the saved review")
@@ -330,7 +330,7 @@ func TestPartialPoolFreshWantedFilesOverrideCompletedTorrent(t *testing.T) {
 			reg.Files = append(reg.Files, models.CrossSeedPartialPoolMemberFile{FileIndex: 1, RelativePath: "Synthetic.Release/credits.mkv", SizeBytes: 42})
 			if test.pending {
 				reg.Member.Status = models.CrossSeedPartialPoolMemberStatusManual
-				reg.Member.LastError = string(partialPoolFilesChanged)
+				reg.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonFileSelectionChanged)
 				reg.Member.ReviewPausePending = true
 			}
 			_, member, err := r.store.RegisterPartialPoolMember(t.Context(), reg)

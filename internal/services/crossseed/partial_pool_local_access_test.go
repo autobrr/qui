@@ -65,7 +65,7 @@ func TestPartialPoolPassSettlesHardlinkRecheckOnlyWithLocalAccess(t *testing.T) 
 				instanceID, "target", models.CrossSeedPartialPoolModeHardlink, targetRoot,
 				models.CrossSeedPartialPoolMemberStatusVerifying, models.CrossSeedPartialPoolFileStatusVerifying, &source.Files[0].ID,
 			)
-			targetRegistration.Member.LastError = partialPoolRecheckObserved
+			targetRegistration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckObserved)
 			_, target, err := store.RegisterPartialPoolMember(t.Context(), targetRegistration)
 			require.NoError(t, err)
 
@@ -114,7 +114,7 @@ func TestPartialPoolPassSettlesHardlinkRecheckOnlyWithLocalAccess(t *testing.T) 
 				require.FileExists(t, targetPath, "a pass without local access must not touch the remote member's files")
 				require.Equal(t, models.CrossSeedPartialPoolFileStatusManual, target.Files[0].Status)
 				require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, target.Status)
-				require.Equal(t, "link mode or local filesystem access was disabled", target.LastError)
+				require.Equal(t, models.PartialPoolReasonFromText("link mode or local filesystem access was disabled"), target.Reason)
 				require.Nil(t, service.loadPartialPoolCreated(target.Files[0].ID))
 				require.Equal(t, models.CrossSeedPartialPoolStatusDormant, pool.Status, "a member in manual review leaves no verification work")
 			}
@@ -310,7 +310,7 @@ func TestPartialPoolPassFinishesFilesOfMemberInReviewForLostLocalAccess(t *testi
 				instanceID, "target", models.CrossSeedPartialPoolModeHardlink, targetRoot,
 				models.CrossSeedPartialPoolMemberStatusManual, models.CrossSeedPartialPoolFileStatusVerifying, &source.Files[0].ID,
 			)
-			targetRegistration.Member.LastError = "link mode or local filesystem access was disabled"
+			targetRegistration.Member.Reason = models.PartialPoolReasonFromText("link mode or local filesystem access was disabled")
 			_, target, err := store.RegisterPartialPoolMember(t.Context(), targetRegistration)
 			require.NoError(t, err)
 
