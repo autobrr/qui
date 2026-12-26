@@ -790,19 +790,18 @@ func scanPartialPoolMember(scanner rowScanner) (*CrossSeedPartialPoolMember, err
 	var started, reviewPausePending int
 	var lastDownloaded, resumeAttempts, recoveryAttempts sql.NullInt64
 	var lastProgress, retryAfter sql.NullTime
-	var savedReason string
 	err := scanner.Scan(
 		&member.ID, &member.PoolID, &member.InstanceID, &member.TorrentKey,
 		&member.InfoHashV1, &member.InfoHashV2, &member.Mode, &member.RootPath,
 		&member.Status, &member.MissingBytes, &started,
 		&lastDownloaded, &lastProgress, &retryAfter, &reviewPausePending,
-		&resumeAttempts, &recoveryAttempts, &savedReason,
+		&resumeAttempts, &recoveryAttempts, &member.Reason.text,
 		&member.CreatedAt, &member.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("scan partial pool member: %w", err)
 	}
-	member.Reason = PartialPoolReasonFromText(savedReason)
+	member.Reason = PartialPoolReasonFromText(member.Reason.text)
 	member.StartedByPool = SQLiteIntToBool(started)
 	member.ReviewPausePending = SQLiteIntToBool(reviewPausePending)
 	if lastDownloaded.Valid {
@@ -833,11 +832,10 @@ func scanPartialPoolFile(scanner rowScanner) (*CrossSeedPartialPoolMemberFile, e
 	var piecesRoot sql.NullString
 	var wanted, materialized, replaceable int
 	var sourceFileID sql.NullInt64
-	var savedReason string
 	err := scanner.Scan(
 		&file.ID, &file.MemberID, &file.FileIndex, &file.RelativePath,
 		&file.SizeBytes, &piecesRoot, &wanted, &materialized, &replaceable, &file.Status,
-		&sourceFileID, &savedReason, &file.CreatedAt, &file.UpdatedAt,
+		&sourceFileID, &file.Reason.text, &file.CreatedAt, &file.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("scan partial pool file: %w", err)
@@ -845,7 +843,7 @@ func scanPartialPoolFile(scanner rowScanner) (*CrossSeedPartialPoolMemberFile, e
 	if piecesRoot.Valid {
 		file.PiecesRoot = piecesRoot.String
 	}
-	file.Reason = PartialPoolReasonFromText(savedReason)
+	file.Reason = PartialPoolReasonFromText(file.Reason.text)
 	file.WantedAtAdmission = SQLiteIntToBool(wanted)
 	file.MaterializedAtAdd = SQLiteIntToBool(materialized)
 	file.ReplaceableAtAdd = SQLiteIntToBool(replaceable)
@@ -1198,7 +1196,6 @@ func (s *CrossSeedStore) TransitionPartialPoolFile(ctx context.Context, fileID i
 func (s *CrossSeedStore) GetRemovedPartialPoolHardlinkSource(ctx context.Context, poolID int64, target *CrossSeedPartialPoolMemberFile) (*CrossSeedPartialPoolMember, *CrossSeedPartialPoolMemberFile, error) {
 	var member CrossSeedPartialPoolMember
 	var file CrossSeedPartialPoolMemberFile
-	var savedReason string
 	err := s.db.QueryRowContext(ctx, `
 		SELECT m.id, m.root_path, m.last_error, m.created_at, src.id, src.relative_path, src.created_at
 		FROM cross_seed_partial_pool_member_files dst
@@ -1208,14 +1205,14 @@ func (s *CrossSeedStore) GetRemovedPartialPoolHardlinkSource(ctx context.Context
 		  AND src.id = ? AND m.pool_id = ? AND m.status = ?
 	`, target.ID, target.CreatedAt, CrossSeedPartialPoolFileStatusVerifying,
 		target.SourceFileID, poolID, CrossSeedPartialPoolMemberStatusRemoved,
-	).Scan(&member.ID, &member.RootPath, &savedReason, &member.CreatedAt, &file.ID, &file.RelativePath, &file.CreatedAt)
+	).Scan(&member.ID, &member.RootPath, &member.Reason.text, &member.CreatedAt, &file.ID, &file.RelativePath, &file.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, nil
 	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("load removed partial pool hardlink source: %w", err)
 	}
-	member.Reason = PartialPoolReasonFromText(savedReason)
+	member.Reason = PartialPoolReasonFromText(member.Reason.text)
 	return &member, &file, nil
 }
 
