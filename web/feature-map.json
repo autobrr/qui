@@ -290,6 +290,21 @@
         "Open /login on an install that has no user yet. qui opens /setup."
       ]
     },
+    "/pair": {
+      "url": "/pair",
+      "source": "web/src/routes/pair.tsx",
+      "search": {
+        "code_challenge": "string",
+        "state": "string"
+      },
+      "steps": [
+        "Start the connection in the qui app on an iPhone. The app opens /pair with a state and a code challenge.",
+        "Open such a link while signed out. qui opens /login, and opens /pair again after you sign in.",
+        "Turn on \"Allow torrent management\" to let the app change torrents.",
+        "Click \"Connect iPhone\" to return to the app with a code, or \"Cancel\" to return with a refusal.",
+        "Open /pair with a value that is missing or not valid. qui shows no button."
+      ]
+    },
     "/setup": {
       "url": "/setup",
       "source": "web/src/routes/setup.tsx",

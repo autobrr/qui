@@ -684,6 +684,8 @@ function isGlobalRunResult(data: unknown): data is GlobalRunResult {
   return typeof data === "object" && data !== null && "instances" in data && Array.isArray(data.instances)
 }
 
+export class SessionExpiredError extends Error {}
+
 export class APIError extends Error {
   status: number
   data?: unknown
@@ -842,7 +844,7 @@ class ApiClient {
     setSignedInHint(false)
     clearBootCache()
     window.location.href = withBasePath("/login")
-    throw new Error("Session expired")
+    throw new SessionExpiredError("Session expired")
   }
 
   private shouldForceLogout(status: number, endpoint: string, errorMessage: string): boolean {
@@ -895,6 +897,13 @@ class ApiClient {
     return this.request<AuthResponse>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ username, password, remember_me: rememberMe }),
+    })
+  }
+
+  async approvePairing(codeChallenge: string, manageTorrents: boolean): Promise<{ code: string }> {
+    return this.request("/auth/pair/approve", {
+      method: "POST",
+      body: JSON.stringify({ codeChallenge, manageTorrents }),
     })
   }
 

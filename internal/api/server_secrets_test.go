@@ -59,6 +59,7 @@ var walkCannotAnswer = map[routeKey]string{
 	{http.MethodGet, "/api/auth/me"}:                                                            "answers a browser session only",
 	{http.MethodGet, "/api/auth/validate"}:                                                      "answers a browser session only",
 	{http.MethodPost, "/api/auth/login"}:                                                        "needs the password of the account",
+	{http.MethodPost, "/api/auth/pair/exchange"}:                                                "needs a code that a signed-in browser approved",
 	{http.MethodPost, "/api/auth/setup"}:                                                        "the account exists",
 	{http.MethodPost, "/api/stream/subscriptions"}:                                              "needs the connection of an open stream",
 	{http.MethodGet, "/api/themes/custom"}:                                                      "needs a license",

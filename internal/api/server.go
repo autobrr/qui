@@ -601,6 +601,8 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.Post("/login", authHandler.Login)
 			r.Get("/check-setup", authHandler.CheckSetupRequired)
 			r.Get("/validate", authHandler.Validate)
+			r.Method(http.MethodGet, "/pair", handlers.Stated(authHandler.GetPairingStatus))
+			r.Method(http.MethodPost, "/pair/exchange", handlers.Stated(authHandler.ExchangePairing))
 
 			if s.config.Config.OIDCEnabled && authHandler.GetOIDCHandler() != nil {
 				r.Route("/oidc", authHandler.GetOIDCHandler().Routes)
@@ -633,6 +635,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.With(browserOnly).Post("/auth/logout", authHandler.Logout)
 			r.Get("/auth/me", authHandler.GetCurrentUser)
 			r.With(browserOnly).Put("/auth/change-password", authHandler.ChangePassword)
+			r.With(browserOnly).Method(http.MethodPost, "/auth/pair/approve", handlers.Stated(authHandler.ApprovePairing))
 
 			r.With(browserOnly).Route("/license", licenseHandler.Routes)
 

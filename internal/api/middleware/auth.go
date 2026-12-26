@@ -53,7 +53,7 @@ func IsAuthenticated(authService *auth.Service, sessionManager *scs.SessionManag
 				return
 			}
 
-			if cfg != nil && !oidcSessionAllowed(r, sessionManager, cfg) {
+			if cfg != nil && !OIDCSessionAllowed(r, sessionManager, cfg) {
 				http.Error(w, "Unauthorized", http.StatusForbidden)
 				return
 			}
@@ -173,7 +173,7 @@ func AllInstances(next http.Handler) http.Handler {
 	})
 }
 
-func oidcSessionAllowed(r *http.Request, sessionManager *scs.SessionManager, cfg *domain.Config) bool {
+func OIDCSessionAllowed(r *http.Request, sessionManager *scs.SessionManager, cfg *domain.Config) bool {
 	if sessionManager.GetString(r.Context(), "auth_method") != "oidc" {
 		return true
 	}
@@ -206,7 +206,9 @@ func RequireSetup(authService *auth.Service, cfg *domain.Config) func(http.Handl
 				return
 			}
 
-			if r.Method == http.MethodGet && (strings.HasSuffix(r.URL.Path, "/themes") || strings.HasSuffix(r.URL.Path, "/themes/settings")) {
+			if r.Method == http.MethodGet && (strings.HasSuffix(r.URL.Path, "/themes") ||
+				strings.HasSuffix(r.URL.Path, "/themes/settings") ||
+				strings.HasSuffix(r.URL.Path, "/auth/pair")) {
 				next.ServeHTTP(w, r)
 				return
 			}
