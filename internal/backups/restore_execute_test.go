@@ -9,6 +9,8 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -170,4 +172,109 @@ func TestApplyTorrentPlanDeletesAsBackupRestore(t *testing.T) {
 			require.Equal(t, tt.want, writer.deletes)
 		})
 	}
+}
+
+func TestApplyTagPlanRecordsCreatedAndDeletedTags(t *testing.T) {
+	t.Parallel()
+
+	svc := &Service{tagWriter: &steppedRestoreClient{}}
+	plan := &RestorePlan{InstanceID: 1, Tags: TagPlan{
+		Create: []TagSpec{{Name: "new"}},
+		Delete: []string{"old"},
+	}}
+	var applied RestoreApplied
+	var errs []RestoreError
+	require.NoError(t, svc.applyTagPlan(t.Context(), plan, &applied, &errs))
+	require.Empty(t, errs)
+	require.Equal(t, TagApplied{Created: []string{"new"}, Deleted: []string{"old"}}, applied.Tags)
+}
+
+type retryTagWriter struct {
+	steppedRestoreClient
+	batches [][]string
+}
+
+func (w *retryTagWriter) CreateTags(_ context.Context, _ int, tags []string) error {
+	w.batches = append(w.batches, slices.Clone(tags))
+	if slices.Contains(tags, "blocked") {
+		return errors.New("tag refused")
+	}
+	return nil
+}
+
+func TestApplyTagPlanRetriesFailedBatch(t *testing.T) {
+	t.Parallel()
+
+	writer := &retryTagWriter{}
+	svc := &Service{tagWriter: writer}
+	plan := &RestorePlan{InstanceID: 1, Tags: TagPlan{
+		Create: []TagSpec{{Name: "blocked"}, {Name: "movies"}},
+	}}
+	var applied RestoreApplied
+	var errs []RestoreError
+	require.NoError(t, svc.applyTagPlan(t.Context(), plan, &applied, &errs))
+	require.Equal(t, []string{"movies"}, applied.Tags.Created)
+	require.Equal(t, []RestoreError{{Operation: "create_tag", Target: "blocked", Message: "tag refused"}}, errs)
+	require.Equal(t, [][]string{{"blocked", "movies"}, {"blocked"}, {"movies"}}, writer.batches)
+}
+
+type resumeRecorder struct {
+	captureTorrentWriter
+	batches [][]string
+}
+
+func (w *resumeRecorder) ResumeWhenComplete(_ int, hashes []string, _ qbittorrent.ResumeWhenCompleteOptions) {
+	w.batches = append(w.batches, hashes)
+}
+
+func TestApplyTorrentPlanResumesOnlyVerifiedAdds(t *testing.T) {
+	t.Parallel()
+
+	hash := strings.Repeat("a", 40)
+	for _, tt := range []struct {
+		name   string
+		resume bool
+		want   [][]string
+	}{
+		{name: "leave paused"},
+		{name: "resume after verification", resume: true, want: [][]string{{hash}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			writer := &resumeRecorder{}
+			svc := NewService(nil, writer, Config{BackupDir: t.TempDir()}, nil)
+			const blob = "example.torrent"
+			require.NoError(t, os.WriteFile(filepath.Join(svc.root, blob), []byte("torrent-bytes"), 0o600))
+			plan := &RestorePlan{InstanceID: 1, Torrents: TorrentPlan{
+				Add: []TorrentSpec{{Manifest: ManifestItem{Hash: hash, TorrentBlob: blob}}},
+			}}
+			opts := RestoreOptions{SkipHashCheck: true, AutoResumeVerified: tt.resume}
+			var applied RestoreApplied
+			var errs []RestoreError
+			_, err := svc.applyTorrentPlan(t.Context(), plan, &applied, &errs, nil, opts, newTracker(t, svc, 1))
+			require.NoError(t, err)
+			require.Empty(t, errs)
+			require.Equal(t, []string{hash}, applied.Torrents.Added)
+			require.Len(t, writer.addOptions, 1)
+			require.NotContains(t, writer.addOptions[0], "tags")
+			require.Equal(t, tt.want, writer.batches)
+		})
+	}
+}
+
+func TestApplyTorrentPlanRecordsCategoryUpdate(t *testing.T) {
+	t.Parallel()
+
+	hash := strings.Repeat("b", 40)
+	svc := NewService(nil, &captureTorrentWriter{}, Config{}, nil)
+	plan := &RestorePlan{InstanceID: 1, Torrents: TorrentPlan{
+		Update: []TorrentUpdate{{Hash: hash, Changes: []DiffChange{
+			{Field: "category", Supported: true, Desired: "movies"},
+		}}},
+	}}
+	var applied RestoreApplied
+	var errs []RestoreError
+	_, err := svc.applyTorrentPlan(t.Context(), plan, &applied, &errs, nil, RestoreOptions{}, newTracker(t, svc, 1))
+	require.NoError(t, err)
+	require.Empty(t, errs)
+	require.Equal(t, []string{hash}, applied.Torrents.Updated)
 }

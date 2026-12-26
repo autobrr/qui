@@ -101,7 +101,6 @@
     "internal/api/handlers/version.go": 3
   },
   "gocognit": {
-    "internal/backups/restore_execute.go": 2,
     "internal/backups/service.go": 3,
     "internal/models/automation.go": 2,
     "internal/qbittorrent/sync_manager.go": 5,
