@@ -16,13 +16,6 @@ import (
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
-type partialPoolReviewReason string
-
-const (
-	partialPoolRootChanged  partialPoolReviewReason = "qBittorrent save path no longer matches admitted root"
-	partialPoolFilesChanged partialPoolReviewReason = "qBittorrent files or priorities no longer match admission"
-)
-
 type partialPoolReviewAction uint8
 
 const (
@@ -32,18 +25,14 @@ const (
 	releaseSeed
 )
 
-func (reason partialPoolReviewReason) admissionChanged() bool {
-	return reason == partialPoolRootChanged || reason == partialPoolFilesChanged
-}
-
-func (reason partialPoolReviewReason) action(member *models.CrossSeedPartialPoolMember, torrent qbt.Torrent, files qbt.TorrentFiles) partialPoolReviewAction {
-	if !reason.admissionChanged() {
+func partialPoolReviewActionFor(reason models.PartialPoolReason, member *models.CrossSeedPartialPoolMember, torrent qbt.Torrent, files qbt.TorrentFiles) partialPoolReviewAction {
+	if !reason.AdmissionChanged() {
 		return stopForReview
 	}
 	if member.Status != models.CrossSeedPartialPoolMemberStatusComplete && member.Status != models.CrossSeedPartialPoolMemberStatusManual {
 		return stopForReview
 	}
-	if partialPoolMemberHasVerificationWork(member) || partialPoolRecoveryPending(member) {
+	if member.HasFileVerificationWork() || partialPoolRecoveryPending(member) {
 		return stopForReview
 	}
 	if partialPoolCheckingOrMoving(torrent.State) {
@@ -66,34 +55,33 @@ func (reason partialPoolReviewReason) action(member *models.CrossSeedPartialPool
 	return stopForReview
 }
 
-func (s *partialPoolCoordinator) reviewPartialPoolMember(ctx context.Context, member *models.CrossSeedPartialPoolMember, snapshot *partialPoolMemberSnapshot, reason partialPoolReviewReason, files qbt.TorrentFiles) {
+func (s *partialPoolCoordinator) reviewPartialPoolMember(ctx context.Context, member *models.CrossSeedPartialPoolMember, snapshot *partialPoolMemberSnapshot, reason models.PartialPoolReason, files qbt.TorrentFiles) {
 	snapshot.reviewPauseHandled = true
 	if ctx.Err() != nil {
 		snapshot.stateRetryPending = true
 		return
 	}
-	if member.Status == models.CrossSeedPartialPoolMemberStatusManual && member.LastError != "" {
-		reason = partialPoolReviewReason(member.LastError)
+	if member.Status == models.CrossSeedPartialPoolMemberStatusManual && member.Reason.Kind() != models.PartialPoolReasonNone {
+		reason = member.Reason
 	}
-	detail := string(reason)
-	switch reason.action(member, snapshot.torrent, files) {
+	switch partialPoolReviewActionFor(reason, member, snapshot.torrent, files) {
 	case waitForStableState, checkWantedFiles:
 		snapshot.stateRetryPending = true
 	case releaseSeed:
-		err := s.removePartialPoolMember(ctx, member, detail)
+		err := s.removePartialPoolMember(ctx, member, reason)
 		snapshot.stateRetryPending = err != nil
-		snapshot.activity.record(member, partialPoolRelease, detail, err)
+		snapshot.activity.record(member, partialPoolRelease, reason.LogText(), err)
 	case stopForReview:
 		state := snapshot.torrent.State
 		pending := !isPausedOrStopped(state) && state != qbt.TorrentStateError && state != qbt.TorrentStateMissingFiles
 		if pending {
-			_ = s.pausePoolMember(ctx, member, snapshot, detail)
+			_ = s.pausePoolMember(ctx, member, snapshot, reason.LogText())
 		}
 		snapshot.stateRetryPending = pending
-		if member.Status == models.CrossSeedPartialPoolMemberStatusManual && member.LastError == detail && member.ReviewPausePending == pending {
+		if member.Status == models.CrossSeedPartialPoolMemberStatusManual && member.Reason == reason && member.ReviewPausePending == pending {
 			return
 		}
-		if !s.markPartialPoolMemberManualWithPause(ctx, member, detail, pending) {
+		if !s.markPartialPoolMemberManualWithPause(ctx, member, reason, pending) {
 			snapshot.stateRetryPending = true
 		}
 	}
