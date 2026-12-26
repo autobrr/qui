@@ -44,6 +44,14 @@ type PairedKey struct {
 	CanManageTorrents bool   `json:"canManageTorrents"`
 }
 
+type requestLifetime struct{ context.Context }
+
+func (requestLifetime) Value(any) any { return nil }
+
+func (h *AuthHandler) loadApprovingSession(ctx context.Context, token string) (context.Context, error) {
+	return h.sessionManager.Load(requestLifetime{ctx}, token)
+}
+
 func pairedKeyPermissions(manageTorrents bool) []models.Permission {
 	torrents := models.LevelRead
 	if manageTorrents {
@@ -102,7 +110,7 @@ func (h *AuthHandler) ExchangePairing(w http.ResponseWriter, r *http.Request, en
 
 	pairing, ok := h.pairings.Redeem(req.Code, req.CodeVerifier)
 	if ok {
-		approver, err := h.sessionManager.Load(context.Background(), pairing.SessionToken)
+		approver, err := h.loadApprovingSession(r.Context(), pairing.SessionToken)
 		if err != nil {
 			log.Error().Err(err).Msg("Failed to check the session that approved a pairing")
 			RespondError(w, http.StatusInternalServerError, "Failed to create API key")
