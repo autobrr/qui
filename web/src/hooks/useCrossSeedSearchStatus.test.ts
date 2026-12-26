@@ -15,20 +15,20 @@ vi.mock("@/lib/api", () => ({ api: { getCrossSeedSearchStatus: mocks.getCrossSee
 
 import { crossSeedSearchStatusQuery } from "@/hooks/useCrossSeedSettings"
 
-function running(instanceId?: number): CrossSeedSearchStatus {
+function running(instanceId: number): CrossSeedSearchStatus {
   return { running: true, run: { instanceId } } as CrossSeedSearchStatus
 }
 
 const idle = { running: false } as CrossSeedSearchStatus
 
-function runsInvalidated(client: QueryClient, instanceId: number): boolean | undefined {
-  return client.getQueryState(["cross-seed", "search-runs", "list", instanceId, "all"])?.isInvalidated
+function runsInvalidated(client: QueryClient, scope: number | "all"): boolean | undefined {
+  return client.getQueryState(["cross-seed", "search-runs", "list", scope, "all"])?.isInvalidated
 }
 
 async function poll(before: CrossSeedSearchStatus | undefined, after: CrossSeedSearchStatus): Promise<QueryClient> {
   const client = new QueryClient()
   client.setQueryData(["cross-seed", "search-runs", "list", 1, "all"], [])
-  client.setQueryData(["cross-seed", "search-runs", "list", 2, "all"], [])
+  client.setQueryData(["cross-seed", "search-runs", "list", "all", "all"], [])
   if (before) client.setQueryData(crossSeedSearchStatusQuery.queryKey, before)
   mocks.getCrossSeedSearchStatus.mockResolvedValue(after)
   await client.fetchQuery(crossSeedSearchStatusQuery)
@@ -40,16 +40,10 @@ beforeEach(() => {
 })
 
 describe("crossSeedSearchStatusQuery", () => {
-  it("marks the runs of the instance stale when its search run ends", async () => {
+  it("marks every run list stale when a search run ends", async () => {
     const client = await poll(running(1), idle)
     expect(runsInvalidated(client, 1)).toBe(true)
-    expect(runsInvalidated(client, 2)).toBe(false)
-  })
-
-  it("marks the runs of every instance stale when a run over several instances ends", async () => {
-    const client = await poll(running(), idle)
-    expect(runsInvalidated(client, 1)).toBe(true)
-    expect(runsInvalidated(client, 2)).toBe(true)
+    expect(runsInvalidated(client, "all")).toBe(true)
   })
 
   it("leaves the runs alone while the search run goes on", async () => {

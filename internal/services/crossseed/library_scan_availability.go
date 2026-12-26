@@ -75,34 +75,30 @@ func (e *NoSearchSourceError) blockedReason() string {
 	return scheduleBlockedInstancesDisabled
 }
 
-func (s *Service) refuseDisabledSource(instance *models.Instance) error {
-	if instance.IsActive || !s.MultiInstanceLibraryScan() {
+func refuseDisabledSource(instance *models.Instance) error {
+	if instance.IsActive {
 		return nil
 	}
 	return &NoSearchSourceError{Sources: []models.SearchRunSource{{InstanceID: instance.ID, InstanceName: instance.Name, State: models.SearchSourceDisabled}}}
 }
 
 func (s *Service) readSingleSource(ctx context.Context, instanceID int) error {
-	var source *models.Instance
-	if s.MultiInstanceLibraryScan() {
-		instance, err := s.instanceStore.Get(ctx, instanceID)
-		if err != nil {
-			return fmt.Errorf("load instance %d: %w", instanceID, err)
-		}
-		if err := s.refuseDisabledSource(instance); err != nil {
-			return err
-		}
-		source = instance
+	source, err := s.instanceStore.Get(ctx, instanceID)
+	if err != nil {
+		return fmt.Errorf("load instance %d: %w", instanceID, err)
+	}
+	if err := refuseDisabledSource(source); err != nil {
+		return err
 	}
 	read := s.syncManager.GetTorrentRefs
 	if fresh, ok := s.syncManager.(freshTorrentReader); ok {
 		read = fresh.GetTorrentRefsFresh
 	}
-	_, err := read(ctx, instanceID, qbittorrent.TorrentRefFilter{})
+	_, err = read(ctx, instanceID, qbittorrent.TorrentRefFilter{})
 	if err == nil {
 		return nil
 	}
-	if source == nil || !isOutage(ctx, err) {
+	if !isOutage(ctx, err) {
 		return fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
 	}
 	return noSingleSource(source, source, err)
@@ -110,7 +106,7 @@ func (s *Service) readSingleSource(ctx context.Context, instanceID int) error {
 
 func (s *Service) singleSourceRouteOutage(ctx context.Context, opts *SearchRunOptions, err error) error {
 	outage, refused := errors.AsType[*crossseedroute.RuleError](err)
-	if !refused || opts.combined() || !s.MultiInstanceLibraryScan() || !errors.Is(err, crossseedroute.ErrUnavailable) || !isOutage(ctx, err) {
+	if !refused || opts.combined() || !errors.Is(err, crossseedroute.ErrUnavailable) || !isOutage(ctx, err) {
 		return err
 	}
 	needs, needsErr := s.placement.needsOf(ctx, opts.InstanceID)

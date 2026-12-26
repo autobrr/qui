@@ -12,13 +12,6 @@ import (
 	"github.com/autobrr/qui/internal/models"
 )
 
-func (s *Service) visibleSearchSettings(settings *models.CrossSeedSearchSettings) *models.CrossSeedSearchSettings {
-	if !s.MultiInstanceLibraryScan() {
-		settings.InstanceIDs = nil
-	}
-	return settings
-}
-
 func (s *Service) knownInstances(ctx context.Context, ids []int) ([]int, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -69,10 +62,7 @@ func (patch SearchSettingsPatch) selection(saved *models.CrossSeedSearchSettings
 	}
 }
 
-func (s *Service) nameRunInstances(runs ...*models.CrossSeedSearchRun) {
-	if !s.MultiInstanceLibraryScan() {
-		return
-	}
+func nameRunInstances(runs ...*models.CrossSeedSearchRun) {
 	for _, run := range runs {
 		run.InstanceIDs = nil
 		if run.InstanceID != 0 {

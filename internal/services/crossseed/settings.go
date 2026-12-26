@@ -200,7 +200,7 @@ func (s *Service) GetSearchSettings(ctx context.Context) (*models.CrossSeedSearc
 	if err != nil {
 		return nil, err
 	}
-	return s.visibleSearchSettings(settings), nil
+	return settings, nil
 }
 
 func settingsQueryContext(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -277,7 +277,7 @@ func (s *Service) PatchSearchSettings(ctx context.Context, patch SearchSettingsP
 		return nil, err
 	}
 	settings.SelectInstances(selection)
-	if turnedOn && len(selection) == 0 && s.MultiInstanceLibraryScan() {
+	if turnedOn && len(selection) == 0 {
 		return nil, fmt.Errorf("%w: select at least one instance before you turn on the schedule", ErrInvalidRequest)
 	}
 
@@ -292,7 +292,7 @@ func (s *Service) PatchSearchSettings(ctx context.Context, patch SearchSettingsP
 	}
 	s.forgetDeselectedOutages(ctx, selected, selection)
 	s.librarySettingsSaved()
-	return s.visibleSearchSettings(saved), nil
+	return saved, nil
 }
 
 func (patch SearchSettingsPatch) apply(settings *models.CrossSeedSearchSettings) {

@@ -582,8 +582,16 @@
             "menuFix": "Attiva un indexer"
           },
           "instance_missing": {
-            "fix": "L'istanza nelle impostazioni salvate della scansione della libreria non esiste. Scegli un'istanza nelle impostazioni della scansione della libreria, poi salva. qui riprova ogni ora.",
+            "fix": "Nelle impostazioni salvate della scansione della libreria non è scelta nessuna istanza di origine, o quelle scelte non esistono più. Scegli almeno un'istanza nelle impostazioni della scansione della libreria, poi salva. qui riprova ogni ora.",
             "menuFix": "Scegli un'istanza, poi salva"
+          },
+          "instances_disabled": {
+            "fix": "Tutte le istanze nelle impostazioni salvate della scansione della libreria sono disabilitate in qui. Abilitane almeno una, o scegli un'istanza abilitata nelle impostazioni della scansione della libreria e salva. qui riprova ogni ora.",
+            "menuFix": "Abilita un'istanza o scegline un'altra"
+          },
+          "instances_unavailable": {
+            "fix": "Non è possibile cercare in nessuna istanza delle impostazioni salvate della scansione della libreria. Controlla che qBittorrent e ogni istanza di cross-seed siano online, o scegli un'altra istanza nelle impostazioni della scansione della libreria e salva. qui riprova ogni ora.",
+            "menuFix": "Controlla che qBittorrent sia online"
           }
         }
       }

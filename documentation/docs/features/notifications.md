@@ -37,15 +37,15 @@ Notes:
 | `orphan_scan_failed` | An orphan scan run fails. |
 | `cross_seed_automation_succeeded` | RSS cross-seed automation completes (summary counts and samples). |
 | `cross_seed_automation_failed` | RSS cross-seed automation fails or completes with errors (summary). |
-| `cross_seed_search_succeeded` | A Library Scan run completes (summary counts and samples). A scheduled run sends it only when it adds a cross-seed, when a torrent fails, or when the run records an error, for example when qui could not load the Torznab indexers. |
-| `cross_seed_search_failed` | A Library Scan run fails or cancels (summary). qui also sends it one time when the Library Scan schedule cannot start a run for a cause that clears without you, for example when qBittorrent is offline. qui tries again every hour and does not send it again for each try. |
+| `cross_seed_search_succeeded` | A Library Scan run completes, also with warnings (summary counts and samples). A scheduled run sends it only when it adds a cross-seed, when a torrent fails, or when the run records an error other than an outage that qui already reported. |
+| `cross_seed_search_failed` | A Library Scan run fails or cancels (summary). qui also sends it once for each new outage of a picked instance during a run (also when the run completes with warnings), and once when the schedule cannot start because of a new outage. In that case, a target that also selects `system_notice` gets only `system_notice`. The same outage sends nothing again until the instance is back or no longer picked. A disabled instance sends no alert. |
 | `cross_seed_completion_succeeded` | Completion search run completes (summary counts and samples). |
 | `cross_seed_completion_failed` | Completion search run fails. |
 | `cross_seed_webhook_succeeded` | Webhook apply adds one or more torrents. No-op checks and applies do not notify. |
 | `cross_seed_webhook_failed` | Webhook check or apply fails. |
 | `automations_actions_applied` | Automation rules apply actions, or torrents start to wait for a delete (summary counts and samples, only if actions occur or torrents start to wait). The waiting torrents have their own count, apart from the applied count: **Waiting to delete** in the message and `waiting` in the Notifiarr data. |
 | `automations_run_failed` | Automation rules fail to run for an instance (system error). |
-| `system_notice` | A fault in qui needs an action from you. qui sends it one time when the notice opens, for example "Recording stopped" when qui cannot write the transfer history, "Shrink failed" when qui cannot shrink the database file, "Low disk" when the disk of the SQLite database has little free space, "Redacted rejected the API key" and "Orpheus rejected the API key" when a cross-seed search gets a refusal from that site, or "Library Scan schedule cannot run" when the saved Library settings make a scheduled run impossible. The message gives the cause and the fix. |
+| `system_notice` | A fault in qui needs an action from you. qui sends it one time when the notice opens, for example "Recording stopped" when qui cannot write the transfer history, "Shrink failed" when qui cannot shrink the database file, "Low disk" when the disk of the SQLite database has little free space, "Redacted rejected the API key" and "Orpheus rejected the API key" when a cross-seed search gets a refusal from that site, or "Library Scan schedule cannot run" when the saved Library settings make a scheduled run impossible or no selected instance can be searched. The message gives the cause and the fix. |
 
 ## Notifiarr API
 

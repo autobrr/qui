@@ -113,7 +113,7 @@
   },
   "scan": {
     "title": "Hledání ve sdílených",
-    "description": "Procházení torrentů, které již seedujete na vybrané instanci, zhustí identický obsah na nejstarší kopii a jednou se dotáže Torznab na unikátní release. Pokud je Gazelle zapnuto, RED/OPS API shodovaní také proběhne.",
+    "description": "Projde torrenty, které již seedujete na každé vybrané instanci, zhustí identický obsah na nejstarší kopii a jednou se dotáže Torznabu na každý unikátní release dané instance. Pokud je Gazelle zapnuto, proběhne také porovnání přes RED/OPS API.",
     "intervalLabel": "Interval mezi torrenty (sekundy)",
     "waitTimeDescription": "Čekání před hledáním dalšího seedovaného torrentu. Minimum {{min}} sekund.",
     "cooldownLabel": "Čekání (minuty)",
@@ -123,8 +123,8 @@
     "skipIndividualEpisodesAutomationOff": "Automatické sestavování balíků sezón je vypnuté. Tento běh balíky sezón nevyhledává.",
     "maxAddedAgeLabel": "Maximální stáří torrentu (dny)",
     "maxAddedAgeDescription": "Přeskočí torrenty přidané před více než tímto počtem dní. 0 limit vypne. Indexery, které torrent nikdy nehledaly, jsou vždy zahrnuty.",
-    "sourceInstance": "Zdrojová instance",
-    "selectAnInstance": "Vybrat instanci",
+    "selectInstances": "Vybrat instance",
+    "sourceInstances": "Zdrojové instance",
     "addInstanceToSearch": "Přidat instanci, aby hledala torrenty, které již seedujete.",
     "torznabIndexers": "Torznab indexery",
     "indexersAndRedOps": "Indexery a weby RED/OPS",
@@ -184,7 +184,7 @@
       "intervalLabel": "Spouštět každých (hodin)",
       "intervalHelp": "Doba od začátku jednoho plánovaného hledání do začátku dalšího. qui si tuto dobu pamatuje i po restartu.",
       "maxSearchesLabel": "Max. hledání na jedno spuštění",
-      "maxSearchesHelp": "Plánované hledání se zastaví, když tolik torrentů odeslalo hledání. Torrent, který přeskočí čekání nebo filtry, se nepočítá. Zbylé torrenty počkají na další spuštění.",
+      "maxSearchesHelp": "Plánované hledání se zastaví, když tolik torrentů odeslalo hledání. Všechny vybrané instance sdílejí tento limit. Torrent, který přeskočí čekání nebo filtry, se nepočítá. Zbylé torrenty počkají na další spuštění.",
       "maxAgeLabel": "Jen torrenty přidané za posledních (dní)",
       "maxAgeHelp": "Plánované hledání přeskočí každý torrent přidaný před více než tolika dny, i pro indexer, který ho nikdy nehledal. „Spustit hledání“ tento limit nepoužívá.",
       "runNow": "Spustit plán teď",
@@ -194,8 +194,11 @@
       "dueNow": "Plánované hledání je na řadě teď",
       "dueAfterCurrentRun": "Plánované hledání začne po aktuálním spuštění",
       "scheduledRunActive": "Běží plánované hledání.",
-      "runNowHelp": "Spustí prohledávání hned s uloženým nastavením plánu.",
-      "runNowBusy": "Probíhá prohledávání. Počkejte, až skončí, nebo ho zrušte."
+      "runNowHelp": "Spustí prohledávání hned s uloženým nastavením plánu. Instance: {{instances}}.",
+      "runNowBusy": "Probíhá prohledávání. Počkejte, až skončí, nebo ho zrušte.",
+      "runNowSaved": "Uložený plán: {{instances}}",
+      "runNowNoInstance": "V uloženém nastavení není žádná instance. Vyberte ji a uložte.",
+      "needsInstance": "Plán potřebuje alespoň jednu instanci."
     },
     "stoppedAtLimit_one": "Zastaveno na limitu {{limit}} hledání. {{count}} torrent čeká na další spuštění.",
     "stoppedAtLimit_few": "Zastaveno na limitu {{limit}} hledání. {{count}} torrenty čekají na další spuštění.",
@@ -209,7 +212,11 @@
     "advanced": "Pokročilé",
     "advancedSummary": "Čekat {{interval}} s mezi torrenty, prodleva {{cooldown}} min",
     "advancedSummaryNoInterval": "Prodleva {{cooldown}} min",
-    "startRunHelp": "Spustí prohledávání hned s nastavením v tomto formuláři."
+    "startRunHelp": "Spustí prohledávání hned s nastavením v tomto formuláři.",
+    "disabledInstance": "{{name}} (vypnuto)",
+    "selectionDisabled": "Všechny vybrané instance jsou vypnuté. Zapněte některou z nich, nebo vyberte jinou.",
+    "currentlyProcessingOn": "Aktuálně zpracováváno na instanci {{instance}}:",
+    "sourceInstancesHelp": "qui hledá torrenty, které seedujete, na každé instanci, kterou zde vyberete. Všechna nastavení této karty platí pro každou vybranou instanci. Když má instance instanci pro křížové sdílení, qui přidá křížová sdílení nalezená pro ni do této instance pro křížové sdílení. Spuštění přeskočí vybranou instanci, která je v qui vypnutá. Když instance nebo její instance pro křížové sdílení neodpovídá, qui ji vynechá a prohledá ostatní vybrané instance."
   },
   "rules": {
     "hardlinkReflink": "Hardlink / Reflink režim",
@@ -445,7 +452,6 @@
     "noIndexersConfigured": "Žádné Torznab indexery",
     "pickInstanceBeforeRunning": "Před spuštěním automatizace RSS vyberte alespoň jednu instanci k prohledání.",
     "saveSettingsFirst": "Uložte nastavení automatizace RSS, aby se před spuštěním použily aktualizované prohledávané instance.",
-    "selectInstanceToRun": "Vyberte instanci, proti které se má spustit",
     "seededSearchNeedsGazelle": "Vybrané weby RED/OPS nemají klíč API",
     "enableGazelleDescription": "Přidejte klíč API v nastavení Gazelle (OPS/RED), nebo vyberte jiné weby.",
     "seededSearchNeedsTorznabOrGazelle": "Hledání seedovaných torrentů vyžaduje Torznab nebo Gazelle",
@@ -944,7 +950,8 @@
     "someSet_one": "Nastaven {{count}} filtr",
     "someSet_few": "Nastaveny {{count}} filtry",
     "someSet_many": "Nastaveno {{count}} filtru",
-    "someSet_other": "Nastaveno {{count}} filtrů"
+    "someSet_other": "Nastaveno {{count}} filtrů",
+    "missingFrom": "Nepodařilo se načíst kategorie a štítky instancí: {{instances}}."
   },
   "runHistory": {
     "title": "Nedávné běhy RSS",
@@ -959,7 +966,8 @@
     "filterLabel": "Běhy",
     "filters": {
       "added": "Přidáno",
-      "failed": "Selhalo"
+      "failed": "Selhalo",
+      "failedOrWarnings": "Selhalo nebo s varováním"
     },
     "showOlder": "Zobrazit starší",
     "loadFailed": "Běhy se nepodařilo načíst",
@@ -1004,7 +1012,8 @@
       "stranded_one": "{{count, number}} uvízl",
       "stranded_few": "{{count, number}} uvízly",
       "stranded_many": "{{count, number}} uvízlo",
-      "stranded_other": "{{count, number}} uvízlo"
+      "stranded_other": "{{count, number}} uvízlo",
+      "warnings": "Dokončeno s varováním"
     },
     "checked_one": "{{count, number}} zkontrolována",
     "checked_few": "{{count, number}} zkontrolovány",
@@ -1031,7 +1040,8 @@
       "newResults_few": "{{count, number}} nové výsledky",
       "newResults_many": "{{count, number}} nového výsledku",
       "newResults_other": "{{count, number}} nových výsledků",
-      "showNew": "Zobrazit"
+      "showNew": "Zobrazit",
+      "warning": "Varování: {{message}}"
     },
     "detail": {
       "error": "Chyba",
@@ -1039,6 +1049,30 @@
       "route": "Trasa",
       "matches": "Odpovídá",
       "for": "Pro"
+    },
+    "source": {
+      "listLabel": "Instance",
+      "filterLabel": "Instance",
+      "all": "Všechny instance",
+      "count_one": "{{count}} instance",
+      "count_few": "{{count}} instance",
+      "count_other": "{{count}} instancí",
+      "outage": "Instance {{instance}} není dostupná: {{cause}}",
+      "waiting_one": "{{count, number}} čeká",
+      "waiting_few": "{{count, number}} čekají",
+      "waiting_many": "{{count, number}} čeká",
+      "waiting_other": "{{count, number}} čeká",
+      "states": {
+        "pending": "Čeká",
+        "searching": "Hledá",
+        "completed": "Dokončeno",
+        "nothingDue": "Nic k hledání",
+        "noMatches": "Filtrům neodpovídá žádný torrent",
+        "unavailable": "Neprohledáno",
+        "interrupted": "Přerušeno",
+        "disabled": "Vypnuto",
+        "stopped": "Zastaveno"
+      }
     }
   }
 }

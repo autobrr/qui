@@ -19,7 +19,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
@@ -142,11 +141,8 @@ func newSourcesRig(t *testing.T, site *cooldownSite, names ...string) *sourcesRi
 	return r
 }
 
-func (r *sourcesRig) open(t *testing.T, dbPath string, features ...string) {
+func (r *sourcesRig) open(t *testing.T, dbPath string) {
 	t.Helper()
-	if features == nil {
-		features = []string{string(experimental.MultiInstanceLibraryScan)}
-	}
 	db, err := database.New(dbPath, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
@@ -161,7 +157,6 @@ func (r *sourcesRig) open(t *testing.T, dbPath string, features ...string) {
 		Instances: instances, CrossSeedStore: store, Settings: store, RunHistory: runhistory.New(db, nil), Sync: r.sync,
 		Notifier: r.notifier, SystemNotices: r.notices, Activity: r.activity,
 		GazelleRoute: fakeGazelleRoute("http://ops.test", testutil.ServeInProcess(r.site)),
-		Experimental: experimental.New(features),
 	})
 	r.stopRunAtEnd(t)
 }

@@ -59,6 +59,6 @@ In the standalone app, `skipRecheck` adds the torrent without a recheck, except 
 
 qui has no equivalent for these standalone settings: symlink links, `action: save`, `excludeOlder`, `searchCadence`, and blocklist entries by name, tracker, or size.
 
-A Library Scan runs only when you start it. For continuous discovery, use RSS Automation, Auto-Search on Completion, or [autobrr](./autobrr.md).
+A Library Scan runs when you start it, or on a [schedule](./overview.md#library-scan-schedule) that you turn on. For continuous discovery, use RSS Automation, Auto-Search on Completion, or [autobrr](./autobrr.md).
 
 The standalone app also supports torrent clients other than qBittorrent. qui supports only qBittorrent.

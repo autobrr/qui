@@ -162,7 +162,7 @@ func DefaultCrossSeedAutomationSettings() *CrossSeedAutomationSettings {
 
 type CrossSeedSearchSettings struct {
 	InstanceID        *int     `json:"instanceId"`
-	InstanceIDs       []int    `json:"instanceIds,omitzero"`
+	InstanceIDs       []int    `json:"instanceIds"`
 	Categories        []string `json:"categories"`
 	Tags              []string `json:"tags"`
 	ExcludeCategories []string `json:"excludeCategories"`
@@ -1480,7 +1480,7 @@ func (s *CrossSeedStore) CreateSearchRun(ctx context.Context, run *CrossSeedSear
 		if err != nil {
 			return err
 		}
-		created, err = getSearchRun(ctx, tx, id, true)
+		created, err = getSearchRun(ctx, tx, id)
 		return err
 	})
 	return created, err
@@ -1674,14 +1674,10 @@ func updateSearchRunProgress(ctx context.Context, db searchRunDB, run *CrossSeed
 }
 
 func (s *CrossSeedStore) GetSearchRun(ctx context.Context, id int64) (*CrossSeedSearchRun, error) {
-	return getSearchRun(ctx, s.db, id, true)
+	return getSearchRun(ctx, s.db, id)
 }
 
-func (s *CrossSeedStore) GetVisibleSearchRun(ctx context.Context, id int64, combined bool) (*CrossSeedSearchRun, error) {
-	return getSearchRun(ctx, s.db, id, combined)
-}
-
-func getSearchRun(ctx context.Context, db searchRunDB, id int64, combined bool) (*CrossSeedSearchRun, error) {
+func getSearchRun(ctx context.Context, db searchRunDB, id int64) (*CrossSeedSearchRun, error) {
 	query := `
 		SELECT id, instance_id, kind, status, started_at, completed_at,
 		       total_torrents, processed, torrents_with_cross_seeds, cross_seeds_added,
@@ -1690,9 +1686,6 @@ func getSearchRun(ctx context.Context, db searchRunDB, id int64, combined bool) 
 		       results_kept, gazelle_summary_json, search_limit, waiting_torrents, created_at
 		FROM cross_seed_search_runs
 		WHERE id = ?`
-	if !combined {
-		query += ` AND instance_id IS NOT NULL`
-	}
 
 	run, err := scanCrossSeedSearchRun(db.QueryRowContext(ctx, query, id))
 	if err != nil {
@@ -1701,7 +1694,7 @@ func getSearchRun(ctx context.Context, db searchRunDB, id int64, combined bool) 
 	return run, loadSearchRunSources(ctx, db, run)
 }
 
-func (s *CrossSeedStore) ListSearchRuns(ctx context.Context, scope SearchRunScope, filter CrossSeedRunFilter, limit, offset int) ([]*CrossSeedSearchRun, error) {
+func (s *CrossSeedStore) ListSearchRuns(ctx context.Context, instanceID int, filter CrossSeedRunFilter, limit, offset int) ([]*CrossSeedSearchRun, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
@@ -1709,7 +1702,7 @@ func (s *CrossSeedStore) ListSearchRuns(ctx context.Context, scope SearchRunScop
 		offset = 0
 	}
 
-	rowsOf := scope.rows()
+	rowsOf := searchRunRowsOf(instanceID)
 	query := `
 		SELECT r.id, r.instance_id, r.kind, r.status, r.started_at, r.completed_at,
 		       r.total_torrents, r.processed, r.torrents_with_cross_seeds, r.cross_seeds_added,
@@ -1743,9 +1736,9 @@ func (s *CrossSeedStore) ListSearchRuns(ctx context.Context, scope SearchRunScop
 	return runs, loadSearchRunSources(ctx, s.db, runs...)
 }
 
-func (s *CrossSeedStore) CountSearchRuns(ctx context.Context, scope SearchRunScope) (CrossSeedRunFilterCounts, error) {
+func (s *CrossSeedStore) CountSearchRuns(ctx context.Context, instanceID int) (CrossSeedRunFilterCounts, error) {
 	var counts CrossSeedRunFilterCounts
-	rowsOf := scope.rows()
+	rowsOf := searchRunRowsOf(instanceID)
 	err := s.db.QueryRowContext(ctx, `
 		SELECT COUNT(*),
 		       COALESCE(SUM(CASE WHEN `+rowsOf.matching(CrossSeedRunFilterAdded)+` THEN 1 ELSE 0 END), 0),
@@ -1757,8 +1750,8 @@ func (s *CrossSeedStore) CountSearchRuns(ctx context.Context, scope SearchRunSco
 	return counts, nil
 }
 
-func (s *CrossSeedStore) SearchRunTotalsSince(ctx context.Context, scope SearchRunScope, since time.Time) (added, failed int, err error) {
-	rowsOf := scope.rows()
+func (s *CrossSeedStore) SearchRunTotalsSince(ctx context.Context, instanceID int, since time.Time) (added, failed int, err error) {
+	rowsOf := searchRunRowsOf(instanceID)
 	err = s.db.QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(`+rowsOf.added+`), 0), COALESCE(SUM(`+rowsOf.failed+`), 0)
 		`+rowsOf.from+` AND r.started_at >= ?`, append(rowsOf.args, since.UTC())...).Scan(&added, &failed)

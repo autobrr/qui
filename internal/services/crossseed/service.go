@@ -23,7 +23,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/rs/zerolog/log"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
@@ -239,7 +238,6 @@ type Service struct {
 	gazelleRoute func(gazellemusic.Site) gazellemusic.Route
 
 	activityPublisher activity.Publisher
-	experimental      *experimental.Features
 }
 
 type serviceSync interface {
@@ -288,7 +286,6 @@ type Parts struct {
 	BackendPool            *fsops.Pool
 	CrossSeedRoutes        *crossseedroute.Service
 	Activity               activity.Publisher
-	Experimental           *experimental.Features
 }
 
 func NewService(p Parts) *Service {
@@ -338,7 +335,6 @@ func NewService(p Parts) *Service {
 		gazelleSlots:                gazellemusic.NewRequestSlots(),
 		gazelleRoute:                p.GazelleRoute,
 		activityPublisher:           p.Activity,
-		experimental:                p.Experimental,
 		analyzeMediaFile:            analyzeMediaFile,
 	}
 	if sharedextents.Supported {

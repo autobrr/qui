@@ -582,8 +582,16 @@
             "menuFix": "Ativar um indexador"
           },
           "instance_missing": {
-            "fix": "A instância das configurações salvas da Busca na Biblioteca não existe. Escolha uma instância nas configurações da Busca na Biblioteca e salve. O qui tenta de novo a cada hora.",
+            "fix": "Nenhuma instância de origem está escolhida nas configurações salvas da Busca na Biblioteca, ou as escolhidas não existem mais. Escolha pelo menos uma instância nas configurações da Busca na Biblioteca e salve. O qui tenta de novo a cada hora.",
             "menuFix": "Escolher uma instância e salvar"
+          },
+          "instances_disabled": {
+            "fix": "Todas as instâncias das configurações salvas da Busca na Biblioteca estão desativadas no qui. Ative pelo menos uma delas, ou escolha uma instância ativada nas configurações da Busca na Biblioteca e salve. O qui tenta de novo a cada hora.",
+            "menuFix": "Ativar uma instância ou escolher outra"
+          },
+          "instances_unavailable": {
+            "fix": "Nenhuma instância das configurações salvas da Busca na Biblioteca pode ser buscada. Verifique se o qBittorrent e as instâncias de cross-seed estão online, ou escolha outra instância nas configurações da Busca na Biblioteca e salve. O qui tenta de novo a cada hora.",
+            "menuFix": "Verificar se o qBittorrent está online"
           }
         }
       }

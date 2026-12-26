@@ -286,7 +286,7 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 		return nil, err
 	}
 
-	s.nameRunInstances(storedRun)
+	nameRunInstances(storedRun)
 
 	state := &searchRunState{
 		run:           storedRun,
@@ -424,20 +424,19 @@ func (s *Service) ListSearchRuns(ctx context.Context, instanceID int, filter mod
 	if s.automationStore == nil {
 		return list, nil
 	}
-	scope := models.SearchRunScope{InstanceID: instanceID, Combined: s.MultiInstanceLibraryScan()}
-	runs, err := s.automationStore.ListSearchRuns(ctx, scope, filter, limit, offset)
+	runs, err := s.automationStore.ListSearchRuns(ctx, instanceID, filter, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("list library runs: %w", err)
 	}
-	if list.FilterCounts, err = s.automationStore.CountSearchRuns(ctx, scope); err != nil {
+	if list.FilterCounts, err = s.automationStore.CountSearchRuns(ctx, instanceID); err != nil {
 		return nil, fmt.Errorf("count library runs: %w", err)
 	}
-	if list.Summary.Added7Days, list.Summary.Failed7Days, err = s.automationStore.SearchRunTotalsSince(ctx, scope, time.Now().Add(-runhistory.KeepFor)); err != nil {
+	if list.Summary.Added7Days, list.Summary.Failed7Days, err = s.automationStore.SearchRunTotalsSince(ctx, instanceID, time.Now().Add(-runhistory.KeepFor)); err != nil {
 		return nil, fmt.Errorf("sum library runs: %w", err)
 	}
 	latest := runs
 	if offset > 0 || filter != models.CrossSeedRunFilterAll {
-		latest, err = s.automationStore.ListSearchRuns(ctx, scope, models.CrossSeedRunFilterAll, 1, 0)
+		latest, err = s.automationStore.ListSearchRuns(ctx, instanceID, models.CrossSeedRunFilterAll, 1, 0)
 		if err != nil {
 			return nil, fmt.Errorf("load latest library run: %w", err)
 		}
@@ -457,7 +456,7 @@ func (s *Service) ListSearchRuns(ctx context.Context, instanceID int, filter mod
 	if err := s.countRunSources(ctx, slices.Concat(runs, latest), instanceID, counts); err != nil {
 		return nil, err
 	}
-	s.nameRunInstances(slices.Concat(runs, latest)...)
+	nameRunInstances(slices.Concat(runs, latest)...)
 	withCounts := func(run *models.CrossSeedSearchRun) LibraryRun {
 		totals := counts[run.ID]
 		if !run.ResultsKept {
@@ -483,7 +482,7 @@ func (s *Service) SearchRunResults(ctx context.Context, runID int64, query runhi
 	if s.automationStore == nil {
 		return nil, ErrSearchRunNotFound
 	}
-	run, err := s.automationStore.GetVisibleSearchRun(ctx, runID, s.MultiInstanceLibraryScan())
+	run, err := s.automationStore.GetSearchRun(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrSearchRunNotFound
 	}
@@ -504,7 +503,7 @@ func (s *Service) validateSearchRunOptions(ctx context.Context, opts *SearchRunO
 	if opts == nil {
 		return fmt.Errorf("%w: options cannot be nil", ErrInvalidRequest)
 	}
-	if err := s.selectSearchInstances(opts); err != nil {
+	if err := selectSearchInstances(opts); err != nil {
 		return err
 	}
 	opts.Categories = normalizeStringSlice(opts.Categories)
@@ -529,7 +528,7 @@ func (s *Service) validateSearchRunOptions(ctx context.Context, opts *SearchRunO
 			return fmt.Errorf("load instance: %w", err)
 		}
 		if !opts.combined() {
-			if err := s.refuseDisabledSource(instance); err != nil {
+			if err := refuseDisabledSource(instance); err != nil {
 				return err
 			}
 			if err := s.placement.checkScanRoute(ctx, instance.ID); err != nil {

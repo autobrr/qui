@@ -13,14 +13,9 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/runhistory"
 )
-
-func (s *Service) MultiInstanceLibraryScan() bool {
-	return s.experimental.Enabled(experimental.MultiInstanceLibraryScan)
-}
 
 func (s *Service) countRunSources(ctx context.Context, runs []*models.CrossSeedSearchRun, instanceID int, counts map[int64]runhistory.RunCounts) error {
 	var ids []int64

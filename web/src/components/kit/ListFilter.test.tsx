@@ -55,6 +55,11 @@ beforeEach(() => {
 })
 
 describe("ListFilter", () => {
+  it("names All after the field when the list gives a label for it", () => {
+    render(<ListFilter filter={{ value: "all", settled: true, matches: () => true, set: vi.fn(), pick: vi.fn() }} label="Instance" allLabel="All instances" options={[{ value: "1", label: "Movies" }]} />)
+    expect(tabNames()).toEqual(["All instances", "Movies"])
+  })
+
   it("puts All first with the sum of the counts, keeps a value with no rows, and names the bar", () => {
     render(<Runs values={ALL_VALUES} />)
 

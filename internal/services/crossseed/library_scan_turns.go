@@ -15,7 +15,6 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 )
@@ -31,14 +30,11 @@ func (opts *SearchRunOptions) combined() bool {
 	return len(opts.InstanceIDs) > 1
 }
 
-func (s *Service) selectSearchInstances(opts *SearchRunOptions) error {
+func selectSearchInstances(opts *SearchRunOptions) error {
 	opts.InstanceIDs = slices.Compact(slices.Sorted(slices.Values(opts.instances())))
 	opts.InstanceID = opts.InstanceIDs[0]
 	if opts.InstanceID <= 0 {
 		return fmt.Errorf("%w: instance id must be positive", ErrInvalidRequest)
-	}
-	if opts.combined() && !s.experimental.Enabled(experimental.MultiInstanceLibraryScan) {
-		return fmt.Errorf("%w: a Library Scan run takes one instance", ErrInvalidRequest)
 	}
 	return nil
 }

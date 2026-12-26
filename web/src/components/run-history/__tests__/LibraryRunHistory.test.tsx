@@ -25,7 +25,6 @@ import type { CrossSeedResultClassCounts, CrossSeedRunResult, CrossSeedRunResult
 
 import { ResultLine } from "../ResultLine"
 import { LibraryRunHistory } from "../LibraryRunHistory"
-import { libraryRunNowKey } from "../run-now"
 
 const noCounts: CrossSeedResultClassCounts = { added: 0, exists: 0, skipped: 0, stranded: 0, failed: 0 }
 
@@ -73,11 +72,13 @@ function serveResults(answer: (params: URLSearchParams) => CrossSeedRunResultsPa
   }))
 }
 
+const MAIN = { id: 3, name: "main" }
+
 function renderHistory(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <LibraryRunHistory instanceId={3} />
+        <LibraryRunHistory instances={[MAIN]} />
       </TooltipProvider>
     </QueryClientProvider>
   )
@@ -110,7 +111,7 @@ async function openRun(name: RegExp) {
 }
 
 describe("Library run list", () => {
-  it("lists the runs of the picked instance with the trigger and how many Search candidates each run searched", async () => {
+  it("lists the runs of the only instance with the trigger and how many Search candidates each run searched", async () => {
     serveRuns(list([
       run(3, { kind: "manual", status: "running", processed: 240, counts: { ...noCounts, added: 2 } }),
       run(2, { status: "canceled", processed: 30, counts: { ...noCounts, added: 1 } }),
@@ -125,26 +126,10 @@ describe("Library run list", () => {
       "TIMEScheduledCanceled · 1 added30 of 1,200 searched",
       "TIMEScheduledNothing new1,200 of 1,200 searched",
     ])
-    expect(runRequests[0].get("instanceId")).toBe("3")
+    expect(runRequests[0].has("instanceId")).toBe(false)
+    expect(screen.queryByRole("tablist", { name: "Instance" })).toBeNull()
+    expect(screen.getByRole("tab", { name: /^Failed/ }).textContent).toBe("Failed 0")
     expect(runRequests[0].get("limit")).toBe("10")
-  })
-})
-
-describe("a Library run that is starting", () => {
-  it("shows a starting run only in the history of the instance that it runs on", async () => {
-    serveRuns(list([run(1)]))
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const start = (instanceId: number) => client.getMutationCache()
-      .build(client, { mutationKey: libraryRunNowKey("manual"), meta: { instanceId }, mutationFn: () => new Promise<never>(() => {}) })
-      .execute(undefined)
-    void start(4)
-    renderHistory(client)
-    await openSection()
-    await waitFor(() => expect(rows()).toEqual(["TIMEScheduledNothing new1,200 of 1,200 searched"]))
-
-    void start(3)
-    await waitFor(() => expect(rows()).toHaveLength(2))
-    expect(rows()[0]).toMatch(/^TIMEManualRunning/)
   })
 })
 

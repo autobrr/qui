@@ -27,7 +27,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
@@ -227,14 +226,13 @@ func newClientsRigOn(t *testing.T, db *database.DB, names ...string) *clientsRig
 	for _, name := range names {
 		r.connect(name)
 	}
-	r.start(string(experimental.MultiInstanceLibraryScan))
+	r.start()
 	r.stopRunAtEnd(t)
 	return r
 }
 
-func (r *clientsRig) start(features ...string) {
+func (r *clientsRig) start() {
 	r.t.Helper()
-	r.parts.Experimental = experimental.New(features)
 	r.svc = testService(r.t, r.parts)
 	r.svc.placement.visibleRetryDelay = time.Nanosecond
 }

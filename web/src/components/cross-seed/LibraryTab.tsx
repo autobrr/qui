@@ -7,6 +7,7 @@ import { Field } from "@/components/kit/Field"
 import { SwitchRow } from "@/components/kit/SwitchRow"
 import { Disclosure } from "@/components/cross-seed/Disclosure"
 import { LibraryRunStatus } from "@/components/cross-seed/LibraryRunStatus"
+import { LibraryScheduleAlert } from "@/components/cross-seed/LibraryScheduleAlert"
 import { RunFooter } from "@/components/cross-seed/RunFooter"
 import { AutoResumeSwitch, SourceFilterFields, SourceTagsField } from "@/components/cross-seed/SourceCardFields"
 import { sameForm, useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
@@ -18,7 +19,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { MultiSelect } from "@/components/ui/multi-select"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
@@ -35,11 +35,11 @@ import {
   useMissingIndexersToast
 } from "@/hooks/useCrossSeedSettings"
 import { APIError, api } from "@/lib/api"
-import { normalizeStringList, parseNonNegativeInt, searchRunEta } from "@/lib/cross-seed-utils"
+import { normalizeNumberList, normalizeStringList, parseNonNegativeInt, searchRunEta } from "@/lib/cross-seed-utils"
 import { patchCache } from "@/lib/optimistic"
 import { cn } from "@/lib/utils"
 import { useIncognito } from "@/lib/incognito"
-import { libraryRunState } from "@/lib/run-state"
+import { libraryRunState, type InstanceSelection } from "@/lib/run-state"
 import { redOpsOnlyPick, redOpsPickWithoutKey, sitePickChange, sitePickForSave, sitePickSelected, useSitePickOptions } from "@/lib/site-pick"
 import type {
   CrossSeedAutomationSettings,
@@ -94,9 +94,22 @@ interface LibraryCardProps {
 
 type LibraryForm = ReturnType<typeof libraryForm>
 
+function selectedFrom(instances: Instance[], ids: readonly number[]): Instance[] {
+  return instances.filter(instance => ids.includes(instance.id))
+}
+
+function instanceNames(instances: readonly Instance[]): string {
+  return instances.map(instance => instance.name).join(", ")
+}
+
+function selectionState(selected: readonly Instance[]): InstanceSelection {
+  if (selected.length === 0) return "none"
+  return selected.some(instance => instance.isActive) ? "ready" : "disabled"
+}
+
 function libraryForm(searchSettings: CrossSeedSearchSettings, settings: CrossSeedAutomationSettings, instances: Instance[]) {
   return {
-    searchInstanceId: searchSettings.instanceId ?? instances[0]?.id ?? null,
+    instanceIds: selectedFrom(instances, searchSettings.instanceIds).map(instance => instance.id),
     searchFilters: {
       categories: normalizeStringList(searchSettings.categories ?? []),
       tags: normalizeStringList(searchSettings.tags ?? []),
@@ -125,9 +138,8 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
   const { handleIndexerError } = useMissingIndexersToast()
 
   const [form, setForm] = useState(() => libraryForm(searchSettings, settings, instances))
-  const { searchInstanceId, searchFilters, searchSitePick, searchIntervalSeconds, searchCooldownMinutes, seededSearchTags, skipAutoResume, skipIndividualEpisodes, maxAddedAgeDays, scheduleEnabled, scheduleIntervalHours, scheduleMaxSearches, scheduleMaxAgeDays } = form
+  const { searchFilters, searchSitePick, searchIntervalSeconds, searchCooldownMinutes, seededSearchTags, skipAutoResume, skipIndividualEpisodes, maxAddedAgeDays, scheduleEnabled, scheduleIntervalHours, scheduleMaxSearches, scheduleMaxAgeDays } = form
   const setField = <K extends keyof LibraryForm>(key: K) => (value: LibraryForm[K]) => setForm(current => ({ ...current, [key]: value }))
-  const setSearchInstanceId = setField("searchInstanceId")
   const setSearchFilters = setField("searchFilters")
   const setSearchSitePick = setField("searchSitePick")
   const setSearchIntervalSeconds = setField("searchIntervalSeconds")
@@ -140,7 +152,12 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
   const setScheduleIntervalHours = setField("scheduleIntervalHours")
   const setScheduleMaxSearches = setField("scheduleMaxSearches")
   const setScheduleMaxAgeDays = setField("scheduleMaxAgeDays")
-  const dirty = !sameForm(form, libraryForm(searchSettings, settings, instances))
+  const selectedInstances = selectedFrom(instances, form.instanceIds)
+  const instanceIds = selectedInstances.map(instance => instance.id)
+  const savedInstances = selectedFrom(instances, searchSettings.instanceIds)
+  const selection = selectionState(selectedInstances)
+  const savedSelection = selectionState(savedInstances)
+  const dirty = !sameForm({ ...form, instanceIds }, libraryForm(searchSettings, settings, instances))
   useUnsavedMark(unsavedRef, dirty)
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({})
 
@@ -148,8 +165,15 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 
   const refreshRuns = () => queryClient.invalidateQueries({ queryKey: LIBRARY_RUN_LIST_KEY })
 
-  const searchInstanceIds = useMemo(() => searchInstanceId ? [searchInstanceId] : [], [searchInstanceId])
-  const { data: searchMetadata } = useAggregatedInstanceMetadata(searchInstanceIds)
+  const { data: searchMetadata, failedInstanceIds } = useAggregatedInstanceMetadata(
+    selectedInstances.filter(instance => instance.isActive).map(instance => instance.id)
+  )
+  const instanceOptions = instances
+    .filter(instance => instance.isActive || instanceIds.includes(instance.id))
+    .map(instance => ({
+      label: instance.isActive ? instance.name : t("scan.disabledInstance", { name: instance.name }),
+      value: String(instance.id),
+    }))
 
   const saveMutation = useMutation({
     mutationFn: async ({ global, search }: { global: CrossSeedAutomationSettingsPatch; search: CrossSeedSearchSettingsPatch }) => {
@@ -181,7 +205,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 
   const startSearchRunMutation = useMutation({
     mutationKey: libraryRunNowKey("manual"),
-    meta: { instanceId: searchInstanceId },
+    meta: { instanceIds },
     mutationFn: (payload: Parameters<typeof api.startCrossSeedSearchRun>[0]) => api.startCrossSeedSearchRun(payload),
     onSuccess: () => {
       toast.success(t("toast.searchRunStarted"))
@@ -198,7 +222,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 
   const runScheduleNowMutation = useMutation({
     mutationKey: libraryRunNowKey("scheduled"),
-    meta: { instanceId: searchSettings.instanceId },
+    meta: { instanceIds: searchSettings.instanceIds },
     mutationFn: () => api.runCrossSeedSearchScheduleNow(),
     onSuccess: () => {
       toast.success(t("scan.schedule.runStarted"))
@@ -248,7 +272,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 
   const runEta = searchRunEta(searchStatus, Date.now())
   const runState = libraryRunState({
-    hasInstance: Boolean(searchInstanceId),
+    selection,
     startPending: startSearchRunMutation.isPending,
     running: searchRunning,
     cancelPending: cancelSearchRunMutation.isPending,
@@ -261,6 +285,18 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
       eta: runEta ? formatDateValue(runEta.eta) : undefined,
     } : undefined,
   }, t)
+  const instancesHelp = (() => {
+    if (instances.length === 0) return t("scan.addInstanceToSearch")
+    if (selection === "none") return t("automation.pickInstance")
+    if (selection === "disabled") return t("scan.selectionDisabled")
+    return undefined
+  })()
+  const runScheduleNowHelp = (() => {
+    if (searchRunning) return t("scan.schedule.runNowBusy")
+    if (savedSelection === "none") return t("scan.schedule.runNowNoInstance")
+    if (savedSelection === "disabled") return t("scan.selectionDisabled")
+    return t("scan.schedule.runNowHelp", { instances: instanceNames(savedInstances) })
+  })()
   const seededSearchIndexerPlaceholder = t(seededSearchHasOptions ? "scan.indexers.placeholderAllEnabled" : "scan.indexers.placeholderNoTorznabConfigured")
 
   const seededSearchIndexerHelpText = (() => {
@@ -294,6 +330,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
       errors.searchCooldownMinutes = t("validation.minCooldown", { min: MIN_SEEDED_SEARCH_COOLDOWN_MINUTES })
     }
     if (withSchedule) {
+      if (selection === "none") errors.instanceIds = t("scan.schedule.needsInstance")
       const scheduleFields = { scheduleIntervalHours, scheduleMaxSearches, scheduleMaxAgeDays }
       for (const [field, value] of Object.entries(scheduleFields)) {
         if (value < MIN_SCHEDULE_VALUE) errors[field] = t("validation.atLeast", { min: MIN_SCHEDULE_VALUE })
@@ -308,7 +345,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
     saveMutation.mutate({
       global: { seededSearchTags, skipAutoResumeSeededSearch: skipAutoResume },
       search: {
-        instanceId: searchInstanceId,
+        instanceIds,
         ...searchFilters,
         ...seededSearchPick,
         intervalSeconds: searchIntervalSeconds,
@@ -342,21 +379,18 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
       return
     }
 
-    if (!searchInstanceId) {
-      toast.error(t("toast.selectInstanceToRun"))
-      return
-    }
-
     if (!validate(false)) return
 
     startSearchRunMutation.mutate({
-      instanceId: searchInstanceId,
+      instanceIds,
       ...searchFilters,
       intervalSeconds: searchIntervalSeconds,
       ...seededSearchPick,
       cooldownMinutes: searchCooldownMinutes,
       skipIndividualEpisodes,
       maxAddedAgeDays,
+      seededSearchTags,
+      skipAutoResumeSeededSearch: skipAutoResume,
     })
   }
 
@@ -370,24 +404,24 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
         {activeSearchRun && <LibraryRunStatus run={activeSearchRun} status={searchStatus} running={searchRunning} eta={runEta} />}
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Field label={t("scan.sourceInstance")} description={!instances.length && t("scan.addInstanceToSearch")}>
+          <Field
+            label={t("scan.sourceInstances")}
+            help={t("scan.sourceInstancesHelp")}
+            description={instancesHelp}
+            error={validationErrors.instanceIds || undefined}
+          >
             {control => (
-              <Select
-                value={searchInstanceId ? String(searchInstanceId) : ""}
-                onValueChange={(value) => setSearchInstanceId(Number(value))}
-                disabled={!instances.length}
-              >
-                <SelectTrigger {...control} className="w-full">
-                  <SelectValue placeholder={t("scan.selectAnInstance")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {instances.map(instance => (
-                    <SelectItem key={instance.id} value={String(instance.id)}>
-                      {instance.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <MultiSelect
+                id={control.id}
+                options={instanceOptions}
+                selected={instanceIds.map(String)}
+                onChange={values => {
+                  setField("instanceIds")(normalizeNumberList(values))
+                  if (validationErrors.instanceIds) setValidationErrors(prev => ({ ...prev, instanceIds: "" }))
+                }}
+                placeholder={instanceOptions.length ? t("scan.selectInstances") : t("automation.noActiveInstances")}
+                disabled={!instanceOptions.length}
+              />
             )}
           </Field>
 
@@ -420,7 +454,8 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
           filters={searchFilters}
           onChange={setSearchFilters}
           metadata={searchMetadata}
-          disabled={!searchInstanceId}
+          missingFrom={selectedFrom(instances, failedInstanceIds).map(instance => instance.name)}
+          disabled={selection === "none"}
         />
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -534,6 +569,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
             checked={scheduleEnabled}
             onCheckedChange={value => setScheduleEnabled(!!value)}
           />
+          {searchSettings.scheduleEnabled && <LibraryScheduleAlert savedSelection={savedSelection} />}
           {scheduleEnabled && (
             <div className="grid gap-4 md:grid-cols-3">
               <ScheduleNumberField
@@ -563,7 +599,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 
         <Separator />
 
-        {searchInstanceId && <LibraryRunHistory instanceId={searchInstanceId} />}
+        <LibraryRunHistory instances={instances} currentInstanceId={searchStatus?.currentTorrent?.instanceId} />
       </CardContent>
       <RunFooter
         state={runState}
@@ -579,13 +615,13 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
             {searchSettings.scheduleEnabled && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className={cn("inline-flex", searchRunning && "cursor-not-allowed")}>
+                  <span className={cn("inline-flex", (searchRunning || savedSelection !== "ready") && "cursor-not-allowed")}>
                     <Button
                       variant="outline"
                       className="min-h-11 md:min-h-9"
                       onClick={() => runScheduleNowMutation.mutate()}
                       pending={runScheduleNowMutation.isPending}
-                      disabled={searchRunning || saveMutation.isPending}
+                      disabled={searchRunning || saveMutation.isPending || savedSelection !== "ready"}
                     >
                       <CalendarClock className="mr-2 h-4 w-4" />
                       {t("scan.schedule.runNow")}
@@ -593,15 +629,18 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
                   </span>
                 </TooltipTrigger>
                 <TooltipContent align="start" className="max-w-xs text-xs">
-                  {t(searchRunning ? "scan.schedule.runNowBusy" : "scan.schedule.runNowHelp")}
+                  {runScheduleNowHelp}
                 </TooltipContent>
               </Tooltip>
             )}
-            {searchStatus?.nextScheduledRunAt && <NextScheduledRun at={searchStatus.nextScheduledRunAt} running={searchRunning} />}
+            {searchSettings.scheduleEnabled && dirty && savedSelection === "ready" && (
+              <span className="basis-full text-xs text-muted-foreground">{t("scan.schedule.runNowSaved", { instances: instanceNames(savedInstances) })}</span>
+            )}
+            {savedSelection === "ready" && searchStatus?.nextScheduledRunAt && <NextScheduledRun at={searchStatus.nextScheduledRunAt} running={searchRunning} />}
           </>
         }
       >
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3 xl:shrink-0 xl:flex-nowrap">
           {dirty && <UnsavedMark />}
           <Button className="min-h-11 md:min-h-9" onClick={handleSave} pending={saveMutation.isPending}>
             {t("rules.saveChanges")}

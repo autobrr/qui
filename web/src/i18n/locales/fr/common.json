@@ -582,8 +582,16 @@
             "menuFix": "Activer un indexeur"
           },
           "instance_missing": {
-            "fix": "L’instance des paramètres enregistrés de l’analyse de la bibliothèque n’existe pas. Choisissez une instance dans les paramètres de l’analyse de la bibliothèque, puis enregistrez. qui réessaie toutes les heures.",
+            "fix": "Aucune instance source n’est choisie dans les paramètres enregistrés de l’analyse de la bibliothèque, ou celles choisies n’existent plus. Choisissez au moins une instance dans les paramètres de l’analyse de la bibliothèque, puis enregistrez. qui réessaie toutes les heures.",
             "menuFix": "Choisir une instance, puis enregistrer"
+          },
+          "instances_disabled": {
+            "fix": "Toutes les instances des paramètres enregistrés de l’analyse de la bibliothèque sont désactivées dans qui. Activez-en au moins une, ou choisissez une instance activée dans les paramètres de l’analyse de la bibliothèque et enregistrez. qui réessaie toutes les heures.",
+            "menuFix": "Activer une instance ou en choisir une autre"
+          },
+          "instances_unavailable": {
+            "fix": "Aucune instance des paramètres enregistrés de l’analyse de la bibliothèque ne peut être recherchée. Vérifiez que qBittorrent et toute instance de cross-seed sont en ligne, ou choisissez une autre instance dans les paramètres de l’analyse de la bibliothèque et enregistrez. qui réessaie toutes les heures.",
+            "menuFix": "Vérifier que qBittorrent est en ligne"
           }
         }
       }

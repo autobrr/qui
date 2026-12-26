@@ -73,18 +73,18 @@ qui makes this comparison before it downloads the intended torrent file. RSS doe
 
 Library Scan searches other trackers for torrents you already seed. Configure it in the **Library** tab. **Save** stores the settings of the card. **Start** starts a manual run with the values on the card now, also values that you did not save.
 
-- **Source instance**: The qBittorrent instance to scan.
-- **Include categories/tags**: qui scans only torrents that match these filters. Leave them empty to scan all torrents.
+- **Source instances**: The qBittorrent instances to scan. One run, manual or scheduled, covers all picked instances. You must pick at least one instance to start a run or to save the schedule as on. qui picks no instance by itself, also when you add a new instance. A deleted instance leaves the selection. An instance that is turned off in qui stays picked and shows as `Name (disabled)`. You can remove it, and a run skips it. All settings of the card apply to every picked instance: filters, indexers, cooldown, tags, auto-resume, and the schedule. If an instance has a Cross-seed instance, qui adds the cross-seeds found for it to that Cross-seed instance.
+- **Include categories/tags**: qui scans only torrents that match these filters. Leave them empty to scan all torrents. The category and tag pickers list the values from all picked instances. If one instance does not answer, the pickers keep the values from the other instances, keep your choices, and name that instance.
 - **Exclude categories/tags**: qui never searches a torrent that matches these filters, in a manual run or in a scheduled run. For example, exclude a `no-cross-seed` category or a `no-cs` tag. These are the same pickers that RSS, webhook, and completion use.
-- **Interval**: The delay between torrents. The minimum is 60 seconds. If you pick only OPS/RED sites, the run has no interval, and the card hides the field. qui keeps the saved value for when you pick a Torznab indexer again.
+- **Interval**: The delay between torrents. All picked instances share this interval. The minimum is 60 seconds. If you pick only OPS/RED sites, the run has no interval, and the card hides the field. qui keeps the saved value for when you pick a Torznab indexer again.
 - **Indexers**: The Torznab indexers and the OPS/RED sites that the scan asks. Leave it empty to ask every enabled Torznab indexer and each OPS/RED site with an API key. Pick only OPS/RED sites to ask no Torznab indexer. The pick applies to manual runs and to scheduled runs.
 - **Cooldown**: qui skips torrents that it searched within this window (minimum 12 hours). qui records a Torznab cooldown after an indexer completes its search. If you enable Gazelle, qui records a cooldown when it sends a lookup or local checks find nothing to look up. If the search fails before a lookup, qui can try the torrent in the next run.
 - **Max age for repeat searches**: An indexer that already searched a torrent does not search it again after this many days. 0 turns off this rule.
-- **Skip individual episodes**: The run does not search single TV episodes. If [automatic assembly](./season-packs.md#automatic-assembly) is on, groups of episodes still start season pack searches.
+- **Skip individual episodes**: The run does not search single TV episodes. If [automatic assembly](./season-packs.md#automatic-assembly) is on, groups of episodes still start season pack searches. Episodes form a season group only within one instance.
 
-qui keeps each Library Scan run for 7 days, and always keeps the 10 newest runs of each instance; skipped results stay only for the 10 newest runs. A run from before this upgrade keeps its counts, and its dialog says "Results from before the upgrade were not kept".
+qui keeps each Library Scan run for 7 days, and always keeps the 10 newest runs of each instance. A run over several instances stays whole while at least one of its instances still needs it. Skipped results stay only for the 10 newest runs. A run from before this upgrade keeps its counts, and its dialog says "Results from before the upgrade were not kept".
 
-**Recent Library Scan runs** lists the runs of the picked **Source instance** newest first, with **All**, **Added**, and **Failed** filters; each row shows the time, the trigger (**Scheduled** or **Manual**), the outcome (for example "2 added · 1 failed", "Canceled", or "Running"), and how many search candidates it searched of the total (for example "240 of 1,200 searched"). Click a row to open its dialog, see any run error, filter results by class, search them, or click the skipped line to see why torrents were skipped. Each result leads with the release it is about, with "for" and the torrent you seed on the second line; a torrent with nothing found leads with its own name and "No match".
+**Recent Library Scan runs** lists the runs of all instances newest first. The list stays the same when you change the **Source instances** picker. Each row shows the time, the trigger (**Scheduled** or **Manual**), the outcome (for example "2 added · 1 failed", "Completed with warnings", "Canceled", or "Running"), and how many search candidates it searched of the total (for example "240 of 1,200 searched"). In **All instances**, the row names one or two instances. For three or more, it shows the count. Open the run to see every instance and its results. An instance filter (**All instances** or one instance) comes before the outcome filters. The outcome filters are **All**, **Added**, and **Failed**, or **Failed or warnings** when qui has more than one instance. Picking one instance in the filter shows only its part of each run: its counts, its state, and its results. qui remembers the pick, and the title line of the section then names the instance. Click a row to open its dialog, see any run error, filter results by class, search them, or click the skipped line to see why torrents were skipped. Each result leads with the release it is about, with "for" and the torrent you seed on the second line. A torrent with nothing found leads with its own name and "No match". In a run over several instances, each result names its instance. An added result that went to a Cross-seed instance names both instances.
 
 A running run updates its row and open dialog while it goes, and new results in the dialog wait behind a bar such as "12 new results · Show".
 
@@ -94,17 +94,37 @@ For a stopped copy with new local hardlinks, expand the Library Scan or RSS resu
 
 The run dialog shows a Skipped result with the reason "Torrent not ready" and records no cooldown if qBittorrent moves or checks a torrent at its turn. The same applies to a torrent that is not complete, and to a torrent with an error or missing files when error recovery is off.
 
+#### Several instances
+
+When a run covers several instances, the instances take turns, one torrent at a time. All instances in the run share one **Interval**, one **Cancel**, and one scheduled limit (**Max searches per run**). In a scheduled run, torrents that an indexer never searched go first across every instance, then repeat searches follow. The next scheduled run starts with the instance whose turn comes next. qui searches the same content once on each instance that seeds it. Episodes form a season group only within one instance.
+
+If a picked instance does not answer, qui leaves it out and searches the other instances. The same happens if its Cross-seed instance does not answer, or if another enabled Source instance that shares that Cross-seed instance does not answer. If the instance answers again during the run, it joins the run again. Any torrents left on it wait for the next run.
+
+A run ends as **Completed with warnings** when at least one instance finished and another instance was not searched, was interrupted, or stopped. qui shows **Completed with warnings** even when the run added nothing. A run ends as **Failed** when no instance finished. An instance with nothing to search counts as finished.
+
+In the card and the run dialog, each instance shows its searched/total, added, failed, skipped, and waiting counts, plus its state. During an outage, it also shows the name of the instance that did not answer and the cause.
+
+- **Waiting**: The instance is queued for its turn.
+- **Searching**: qui is searching this instance now.
+- **Completed**: The instance finished its searches.
+- **Nothing due**: All matching torrents were searched recently.
+- **No torrents match the filters**: No torrent on the instance matched the include and exclude filters.
+- **Not searched**: The instance did not answer before its first search.
+- **Interrupted**: The instance stopped answering during the run.
+- **Disabled**: The instance is turned off in qui.
+- **Stopped**: The run ended before the instance finished.
+
 #### Library Scan schedule
 
 The schedule searches your recent torrents again every few hours. It finds a cross-seed that qui missed because a tracker was down, or because qui was offline when the download completed. The schedule is off by default. To turn it on, set **Run on a schedule** on the **Library** card, then click **Save**.
 
 - **Run every (hours)**: The time from the start of one scheduled run to the start of the next. Default: 24. qui saves the start time of the last scheduled run, so a restart of qui does not start a run at once.
-- **Max searches per run**: A scheduled run stops after this many torrents sent a search. Default: 400. A torrent counts when it sent at least one request to a Torznab indexer or to RED/OPS. A torrent that the Cooldown or the filters skip does not count.
-- **Only torrents added in the last (days)**: A scheduled run searches only torrents that you added in this many last days. Default: 14. qui uses the day that the torrent was added to qBittorrent. This limit applies also to an indexer that never searched the torrent, so a new indexer does not make the schedule search your full library. A season group stays in the run when one of its episodes, or a copy of an episode, is inside the window. When you seed the same content more than one time, qui searches it one time, and it stays in the run when one of the copies is inside the window.
+- **Max searches per run**: A scheduled run stops after this many torrents sent a search. Default: 400. All picked instances in the run share this limit. A torrent counts when it sent at least one request to a Torznab indexer or to RED/OPS. A torrent that the Cooldown or the filters skip does not count.
+- **Only torrents added in the last (days)**: A scheduled run searches only torrents that you added in this many last days. Default: 14. qui uses the day that the torrent was added to qBittorrent. This limit applies also to an indexer that never searched the torrent, so a new indexer does not make the schedule search your full library. A season group stays in the run when one of its episodes, or a copy of an episode, is inside the window. When you seed the same content more than one time on an instance, qui searches it one time on that instance, and it stays in the run when one of those copies is inside the window.
 
 A scheduled run uses the saved settings of the card, not the values on the card that you did not save. It searches first the torrents that an indexer or RED/OPS never searched, newest first. Then it searches the other torrents, newest first. It skips torrents that each indexer searched within the Cooldown. A manual run keeps its own order and age rule: it can search a torrent of any age for an indexer that never searched it.
 
-When you turn the schedule on and click **Save**, the first scheduled run starts at once. This is also true when you turn the schedule off and on again. The card shows the time of the next scheduled run beside **Start**. **Run schedule now** starts a scheduled run with the saved settings at once and restarts the schedule clock. Only one Library Scan run can be active at a time. If a scheduled run comes due during a manual run, it starts when the manual run ends.
+When you turn the schedule on and click **Save**, the first scheduled run starts at once. This is also true when you turn the schedule off and on again. The card shows the time of the next scheduled run beside **Start**. **Start** uses the current values on the card, including the tags and the auto-resume switch, and saves nothing. **Run schedule now** starts a scheduled run with the saved settings at once and restarts the schedule clock. When the card has unsaved changes, the card names the saved instances next to **Run schedule now**. Only one Library Scan run can be active at a time. If a scheduled run comes due during a manual run, it starts when the manual run ends.
 
 When a scheduled run stops at the limit, the run dialog shows a message such as "Stopped at the limit of 400 searches. 200 torrents wait for the next run." Each row in **Recent Library Scan runs** shows **Scheduled** or **Manual**; open a run to see its include and exclude filters.
 
@@ -116,23 +136,25 @@ A completion search also records which indexers answered. The next scheduled run
 
 #### When a scheduled run cannot start
 
-If a scheduled run cannot start, qui tries again every hour. It sends one failure notification for each outage, not one for each try. A scheduled run notifies only when it added a cross-seed, when a torrent failed, or when the run recorded an error, for example when qui could not load the Torznab indexers. A manual run notifies after each run.
+If a scheduled run cannot start, qui creates no run, keeps the schedule clock unchanged, and tries again every hour. It sends one failure notification for each new outage of a picked instance. The same outage sends nothing again until the instance is back or you remove it from the selection. A disabled instance sends no failure notification. A scheduled run sends a completion notification only when it added a cross-seed, when a torrent failed, or when the run recorded an error other than an outage that qui already reported. A manual run notifies after each run.
 
-If the saved settings make a run impossible, qui also opens the System notice "Library Scan schedule cannot run". These settings cause the notice:
+When a scheduled run cannot start, qui opens the System notice "Library Scan schedule cannot run" with the cause, and the **Library** card shows the same message at the schedule. These causes open the notice:
 
 - The settings pick only Torznab indexers, and no Torznab indexer is enabled.
 - The settings pick only OPS/RED sites, and no picked site has an API key.
 - No indexer is enabled.
-- The instance in the saved settings does not exist.
+- No instance is picked in the saved settings, or the picked instances were deleted.
+- Every picked instance is turned off in qui.
+- No picked instance can be searched, for example because qBittorrent is offline or its Cross-seed instance is offline.
 
-The notice gives the fix, and its button opens the **Library** tab. The notice closes when a scheduled run starts, or when you turn off the schedule. qui opens no notice when qBittorrent is offline or a tracker is down, because these faults clear without an action from you.
+The notice gives the fix, and its button opens the **Library** tab. The notice closes when a scheduled run starts, or when you turn off the schedule. qui opens no notice when a tracker is down, because that fault clears without an action from you.
 
 #### What the scan card counts
 
 The unit of a run is a search candidate: one source torrent, or one season group that season pack automation formed from episodes you seed.
 
-- **Progress**: Processed candidates out of the due candidates. A due candidate still needs a search. Cooldown and per-indexer search history retire candidates, so the same filters give a smaller total on each later run. The total is not the size of your library.
-- **Results**: Each processed candidate lands in one bucket: with cross-seeds, skipped, or failed. The three buckets add up to the processed count when the run completes. A candidate with one added cross-seed and one failed apply counts as with cross-seeds. The failed apply stays in the run details.
+- **Progress**: Processed candidates out of the due candidates across the instances in the run. Each instance also shows its own searched/total count. A due candidate still needs a search. Cooldown and per-indexer search history retire candidates, so the same filters give a smaller total on each later run. The total is not the size of your library.
+- **Results**: Each processed candidate lands in one bucket: with cross-seeds, skipped, or failed. The three buckets add up to the processed count when the run finishes. Each instance also shows its own added, failed, skipped, and waiting counts. A candidate with one added cross-seed and one failed apply counts as with cross-seeds. The failed apply stays in the run details.
 - **Cross-seeds added**: Successful adds into the client. One candidate can add several cross-seeds, so this number can be larger than the candidate count.
 
 #### Search limits

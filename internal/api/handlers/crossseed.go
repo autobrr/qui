@@ -1315,9 +1315,6 @@ func (h *CrossSeedHandler) PatchSearchSettings(w http.ResponseWriter, r *http.Re
 		RespondError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	if !h.service.MultiInstanceLibraryScan() {
-		patch.InstanceIDs = nil
-	}
 	if patch.isEmpty() {
 		RespondError(w, http.StatusBadRequest, "No settings provided")
 		return
@@ -1357,8 +1354,8 @@ func (h *CrossSeedHandler) StartSearchRun(w http.ResponseWriter, r *http.Request
 		RespondError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	if !h.service.MultiInstanceLibraryScan() {
-		req.InstanceIDs, req.SeededSearchTags, req.SkipAutoResumeSeededSearch = nil, nil, nil
+	if req.SkipAutoResumeSeededSearch != nil && !middleware.HasPermission(w, r, models.AreaCrossSeed, models.LevelWrite) {
+		return
 	}
 	selection, err := req.selection()
 	if err != nil {
@@ -1440,11 +1437,6 @@ func (h *CrossSeedHandler) ListSearchRunHistory(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
-	if instanceID == 0 && !h.service.MultiInstanceLibraryScan() {
-		RespondError(w, http.StatusBadRequest, "instanceId query parameter is required")
-		return
-	}
-
 	filter, limit, offset, ok := runListQuery(w, r)
 	if !ok {
 		return
@@ -1483,11 +1475,8 @@ func (h *CrossSeedHandler) ListSearchRunResults(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
-
-	if h.service.MultiInstanceLibraryScan() {
-		if query.SourceID, ok = librarySourceQuery(w, r); !ok {
-			return
-		}
+	if query.SourceID, ok = librarySourceQuery(w, r); !ok {
+		return
 	}
 
 	page, err := h.service.SearchRunResults(r.Context(), runID, query)

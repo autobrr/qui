@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useDebounce } from "@/hooks/useDebounce"
 import { useIncognito } from "@/lib/incognito"
+import { cn } from "@/lib/utils"
 import type { CrossSeedResultClass, CrossSeedResultClassCounts, CrossSeedResultReasonCounts, CrossSeedRunResultsPage } from "@/types"
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query"
 import { ChevronRight, X } from "lucide-react"
@@ -21,7 +22,7 @@ import { useTranslation } from "react-i18next"
 import { newResultCount, newResultsQuery, runResultsQuery, showNewResults, shownResults, type ResultView } from "./queries"
 import { LibraryRunHead } from "./LibraryRunHead"
 import { ResultLine, ResultPlaceholder } from "./ResultLine"
-import { foldedCount, foldedReasons, isRunning, shownResultClasses, unfoldedCount, wouldAddCount, type RunFacts } from "./run-facts"
+import { foldedCount, foldedReasons, isRunning, runErrorBesideOutages, shownResultClasses, unfoldedCount, wouldAddCount, type RunFacts } from "./run-facts"
 import type { RunKind, RunSource } from "./run-source"
 import { useCountFormat, useRunText } from "./run-text"
 import { RunOutcome } from "./RunOutcome"
@@ -33,6 +34,7 @@ interface RunDialogProps {
   source: RunSource
   facts: RunFacts
   title: string
+  instances?: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -43,7 +45,7 @@ interface Counts {
   reasons: CrossSeedResultReasonCounts
 }
 
-export function RunDialog({ source, facts, title, open, onOpenChange }: RunDialogProps) {
+export function RunDialog({ source, facts, title, instances, open, onOpenChange }: RunDialogProps) {
   const { t } = useTranslation("crossseed")
   const incognito = useIncognito()
   const text = useRunText()
@@ -80,17 +82,34 @@ export function RunDialog({ source, facts, title, open, onOpenChange }: RunDialo
     setReason(picked)
   }
 
+  const error = runErrorBesideOutages(facts)
+  const checked = text.checked(facts)
+  const partial = facts.library !== undefined && facts.status === "partial"
   const head = (
     <span className="flex flex-col gap-1">
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span>{text.trigger(facts)}</span>
+        {instances && facts.library?.sources.length === 0 && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="[overflow-wrap:anywhere]">{instances}</span>
+          </>
+        )}
         {facts.dryRun && <Badge variant="outline" size="sm">{t("runHistory.dryRun")}</Badge>}
         <span aria-hidden="true">·</span>
         <RunOutcome facts={facts} />
-        <span aria-hidden="true">·</span>
-        <span className="tabular-nums">{text.checked(facts)}</span>
+        {checked && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">{checked}</span>
+          </>
+        )}
       </span>
-      {facts.error && <span className="text-destructive [overflow-wrap:anywhere]">{t("automation.runError", { message: incognito.reason(facts.error) })}</span>}
+      {error && (
+        <span className={cn("[overflow-wrap:anywhere]", partial ? "text-warning" : "text-destructive")}>
+          {t(partial ? "runHistory.dialog.warning" : "automation.runError", { message: incognito.reason(error) })}
+        </span>
+      )}
       {facts.library && <LibraryRunHead details={facts.library} />}
     </span>
   )
@@ -137,6 +156,7 @@ export function RunDialog({ source, facts, title, open, onOpenChange }: RunDialo
       {facts.resultsKept ? (
         <ResultList
           kind={source.kind}
+          namesInstance={(facts.library?.sources.length ?? 0) > 0}
           view={view}
           results={results}
           counts={counts}
@@ -152,6 +172,7 @@ export function RunDialog({ source, facts, title, open, onOpenChange }: RunDialo
 
 interface ResultListProps {
   kind: RunKind
+  namesInstance: boolean
   view: ResultView
   results: UseInfiniteQueryResult<InfiniteData<CrossSeedRunResultsPage>>
   counts: Counts
@@ -159,7 +180,7 @@ interface ResultListProps {
   onShowSkipped: (reason?: string) => void
 }
 
-function ResultList({ kind, view, results, counts, placeholderLines, onShowSkipped }: ResultListProps) {
+function ResultList({ kind, namesInstance, view, results, counts, placeholderLines, onShowSkipped }: ResultListProps) {
   const { t } = useTranslation("crossseed")
   const pages = results.data?.pages ?? []
   const first = pages.at(0)
@@ -186,7 +207,7 @@ function ResultList({ kind, view, results, counts, placeholderLines, onShowSkipp
     return (
       <>
         <ul className="-mx-2 divide-y divide-border/40">
-          {shown.map(result => <ResultLine key={result.seq} kind={kind} result={result} />)}
+          {shown.map(result => <ResultLine key={result.seq} kind={kind} result={result} namesInstance={namesInstance} />)}
         </ul>
         {results.hasNextPage && (
           <div className="flex flex-wrap items-center gap-3 py-3 text-xs text-muted-foreground">

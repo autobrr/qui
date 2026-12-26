@@ -111,7 +111,7 @@
   },
   "scan": {
     "title": "Scansione della libreria",
-    "description": "Scorre i torrent che già distribuisci sull'istanza selezionata, raggruppa i contenuti identici verso la copia più vecchia e interroga Torznab una volta per ogni release unica. Se Gazelle è abilitato, viene tentata anche la corrispondenza tramite API RED/OPS.",
+    "description": "Scorre i torrent che già distribuisci su ogni istanza selezionata, raggruppa i contenuti identici verso la copia più vecchia e interroga Torznab una volta per ogni release unica di quell'istanza. Se Gazelle è abilitato, viene tentata anche la corrispondenza tramite API RED/OPS.",
     "intervalLabel": "Intervallo tra i torrent (secondi)",
     "waitTimeDescription": "Tempo di attesa prima di scansionare il prossimo torrent in distribuzione. Minimo {{min}} secondi.",
     "cooldownLabel": "Attesa (minuti)",
@@ -121,8 +121,8 @@
     "skipIndividualEpisodesAutomationOff": "L'assemblaggio automatico dei pacchetti stagionali è disattivato. Questa esecuzione non cerca pacchetti stagionali.",
     "maxAddedAgeLabel": "Età massima del torrent (giorni)",
     "maxAddedAgeDescription": "Salta i torrent aggiunti più di questo numero di giorni fa. 0 disattiva il limite. Gli indexer che non hanno mai cercato un torrent vengono sempre inclusi.",
-    "sourceInstance": "Istanza di origine",
-    "selectAnInstance": "Seleziona un'istanza",
+    "selectInstances": "Seleziona le istanze",
+    "sourceInstances": "Istanze di origine",
     "addInstanceToSearch": "Aggiungi un'istanza per cercare i torrent che già distribuisci.",
     "torznabIndexers": "Indexer Torznab",
     "indexersAndRedOps": "Indexer e siti RED/OPS",
@@ -180,7 +180,7 @@
       "intervalLabel": "Esegui ogni (ore)",
       "intervalHelp": "Il tempo dall'avvio di un'esecuzione pianificata all'avvio della successiva. qui conserva questo tempo anche dopo un riavvio.",
       "maxSearchesLabel": "Ricerche max. per esecuzione",
-      "maxSearchesHelp": "Un'esecuzione pianificata si ferma dopo che questo numero di torrent ha inviato una ricerca. Un torrent che l'attesa o i filtri saltano non conta. I torrent rimasti aspettano la prossima esecuzione.",
+      "maxSearchesHelp": "Un'esecuzione pianificata si ferma dopo che questo numero di torrent ha inviato una ricerca. Tutte le istanze scelte condividono questo limite. Un torrent che l'attesa o i filtri saltano non conta. I torrent rimasti aspettano la prossima esecuzione.",
       "maxAgeLabel": "Solo torrent aggiunti negli ultimi (giorni)",
       "maxAgeHelp": "Un'esecuzione pianificata salta ogni torrent aggiunto più di questo numero di giorni fa, anche per un indexer che non l'ha mai cercato. \"Avvia esecuzione\" non usa questo limite.",
       "runNow": "Esegui la pianificazione ora",
@@ -190,8 +190,11 @@
       "dueNow": "Esecuzione pianificata da avviare ora",
       "dueAfterCurrentRun": "L'esecuzione pianificata parte dopo quella in corso",
       "scheduledRunActive": "È in corso un'esecuzione pianificata.",
-      "runNowHelp": "Avvia ora una scansione con le impostazioni di pianificazione salvate.",
-      "runNowBusy": "È in corso una scansione. Attendi che finisca o annullala."
+      "runNowHelp": "Avvia ora una scansione con le impostazioni di pianificazione salvate, su {{instances}}.",
+      "runNowBusy": "È in corso una scansione. Attendi che finisca o annullala.",
+      "runNowSaved": "Pianificazione salvata: {{instances}}",
+      "runNowNoInstance": "Le impostazioni salvate non hanno nessuna istanza. Scegline una, poi salva.",
+      "needsInstance": "Una pianificazione richiede almeno un'istanza."
     },
     "stoppedAtLimit_one": "Fermata al limite di {{limit}} ricerche. {{count}} torrent aspetta la prossima esecuzione.",
     "stoppedAtLimit_other": "Fermata al limite di {{limit}} ricerche. {{count}} torrent aspettano la prossima esecuzione.",
@@ -204,7 +207,11 @@
     "advanced": "Avanzate",
     "advancedSummary": "Attesa di {{interval}} s tra i torrent, pausa di {{cooldown}} min",
     "advancedSummaryNoInterval": "Pausa di {{cooldown}} min",
-    "startRunHelp": "Avvia ora una scansione con le impostazioni di questo modulo."
+    "startRunHelp": "Avvia ora una scansione con le impostazioni di questo modulo.",
+    "disabledInstance": "{{name}} (disabilitata)",
+    "selectionDisabled": "Tutte le istanze selezionate sono disabilitate. Abilitane una o scegli un'altra istanza.",
+    "currentlyProcessingOn": "In elaborazione su {{instance}}:",
+    "sourceInstancesHelp": "qui cerca i torrent che distribuisci su ogni istanza che scegli qui. Tutte le impostazioni di questa scheda valgono per ogni istanza scelta. Quando un'istanza ha un'istanza di cross-seed, qui aggiunge a quell'istanza di cross-seed i cross-seed trovati per essa. Un'esecuzione salta un'istanza scelta che è disabilitata in qui. Se un'istanza o la sua istanza di cross-seed non risponde, qui la lascia fuori e cerca nelle altre istanze scelte."
   },
   "rules": {
     "hardlinkReflink": "Modalità Hardlink / Reflink",
@@ -436,7 +443,6 @@
     "noIndexersConfigured": "Nessun indexer Torznab configurato",
     "pickInstanceBeforeRunning": "Scegli almeno un'istanza da cercare prima di avviare l'automazione RSS.",
     "saveSettingsFirst": "Salva le impostazioni dell'automazione RSS per applicare le istanze da cercare aggiornate prima dell'esecuzione.",
-    "selectInstanceToRun": "Seleziona un'istanza su cui eseguire",
     "seededSearchNeedsGazelle": "I siti RED/OPS scelti non hanno una chiave API",
     "enableGazelleDescription": "Aggiungi la chiave API nelle impostazioni Gazelle (OPS/RED), oppure scegli altri siti.",
     "seededSearchNeedsTorznabOrGazelle": "La ricerca di torrent in distribuzione richiede Torznab o Gazelle",
@@ -924,7 +930,8 @@
     "title": "Filtri di origine",
     "noneSet": "Tutte le categorie e i tag, nessuno escluso",
     "someSet_one": "{{count}} filtro impostato",
-    "someSet_other": "{{count}} filtri impostati"
+    "someSet_other": "{{count}} filtri impostati",
+    "missingFrom": "Impossibile caricare le categorie e i tag di {{instances}}."
   },
   "runHistory": {
     "title": "Esecuzioni RSS recenti",
@@ -937,7 +944,8 @@
     "filterLabel": "Esecuzioni",
     "filters": {
       "added": "Aggiunti",
-      "failed": "Falliti"
+      "failed": "Falliti",
+      "failedOrWarnings": "Falliti o con avvisi"
     },
     "showOlder": "Mostra le più vecchie",
     "loadFailed": "Impossibile caricare le esecuzioni",
@@ -966,7 +974,8 @@
       "failedCount_one": "{{count, number}} fallito",
       "failedCount_other": "{{count, number}} falliti",
       "stranded_one": "{{count, number}} bloccato",
-      "stranded_other": "{{count, number}} bloccati"
+      "stranded_other": "{{count, number}} bloccati",
+      "warnings": "Completata con avvisi"
     },
     "checked_one": "{{count, number}} controllato",
     "checked_other": "{{count, number}} controllati",
@@ -985,7 +994,8 @@
       "showing": "{{shown, number}} di {{total, number}} mostrati",
       "newResults_one": "{{count, number}} nuovo risultato",
       "newResults_other": "{{count, number}} nuovi risultati",
-      "showNew": "Mostra"
+      "showNew": "Mostra",
+      "warning": "Avviso: {{message}}"
     },
     "detail": {
       "error": "Errore",
@@ -993,6 +1003,27 @@
       "route": "Percorso",
       "matches": "Corrisponde a",
       "for": "Per"
+    },
+    "source": {
+      "listLabel": "Istanze",
+      "filterLabel": "Istanza",
+      "all": "Tutte le istanze",
+      "count_one": "{{count}} istanza",
+      "count_other": "{{count}} istanze",
+      "outage": "{{instance}} non è disponibile: {{cause}}",
+      "waiting_one": "{{count, number}} in attesa",
+      "waiting_other": "{{count, number}} in attesa",
+      "states": {
+        "pending": "In attesa",
+        "searching": "Ricerca in corso",
+        "completed": "Completata",
+        "nothingDue": "Niente da cercare",
+        "noMatches": "Nessun torrent corrisponde ai filtri",
+        "unavailable": "Non cercata",
+        "interrupted": "Interrotta",
+        "disabled": "Disabilitata",
+        "stopped": "Fermata"
+      }
     }
   }
 }

@@ -600,8 +600,16 @@
             "menuFix": "Zapnout indexer"
           },
           "instance_missing": {
-            "fix": "Instance v uloženém nastavení hledání ve sdílených neexistuje. Vyberte instanci v nastavení hledání ve sdílených a uložte. qui to zkusí znovu každou hodinu.",
+            "fix": "V uloženém nastavení hledání ve sdílených není vybraná žádná zdrojová instance, nebo vybrané instance už neexistují. Vyberte alespoň jednu instanci v nastavení hledání ve sdílených a uložte. qui to zkusí znovu každou hodinu.",
             "menuFix": "Vybrat instanci a uložit"
+          },
+          "instances_disabled": {
+            "fix": "Všechny instance v uloženém nastavení hledání ve sdílených jsou v qui vypnuté. Zapněte alespoň jednu z nich, nebo vyberte zapnutou instanci v nastavení hledání ve sdílených a uložte. qui to zkusí znovu každou hodinu.",
+            "menuFix": "Zapnout instanci, nebo vybrat jinou"
+          },
+          "instances_unavailable": {
+            "fix": "Žádnou instanci v uloženém nastavení hledání ve sdílených nelze prohledat. Zkontrolujte, že qBittorrent a instance pro křížové sdílení jsou online, nebo vyberte jinou instanci v nastavení hledání ve sdílených a uložte. qui to zkusí znovu každou hodinu.",
+            "menuFix": "Zkontrolovat, že qBittorrent je online"
           }
         }
       }

@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -127,7 +126,7 @@ func TestLibraryScanSources_CancelBeforeTheFirstSearch(t *testing.T) {
 	}
 }
 
-func TestLibraryScanSources_NoCombinedRunWhileTheFeatureIsOff(t *testing.T) {
+func TestLibraryScanSources_ARunOverOneInstanceKeepsItsShape(t *testing.T) {
 	release := make(chan struct{})
 	rig := newSourcesRig(t, newCooldownSite(func(req siteRequest, w http.ResponseWriter) {
 		<-release
@@ -135,23 +134,9 @@ func TestLibraryScanSources_NoCombinedRunWhileTheFeatureIsOff(t *testing.T) {
 	}), "Movies", "TV")
 	rig.libraries[0].add("Movie1", time.Hour)
 	rig.libraries[1].add("Show1", time.Hour)
-	require.NoError(t, rig.db.Close())
-	rig.open(t, rig.path, "someOtherFeature")
-	var reads atomic.Int32
-	rig.sync.reading = func(int) { reads.Add(1) }
-
-	_, err := rig.svc.StartSearchRun(t.Context(), rig.manualOptions())
-	require.ErrorIs(t, err, ErrInvalidRequest)
-	_, err = rig.svc.startScheduledScan(t.Context(), rig.settings, rig.selection())
-	require.ErrorIs(t, err, ErrInvalidRequest)
-	_, err = rig.svc.startScheduledScan(t.Context(), rig.settings, []int{0})
+	_, err := rig.svc.startScheduledScan(t.Context(), rig.settings, []int{0})
 	require.ErrorIs(t, err, ErrInvalidRequest)
 	require.Empty(t, rig.runs(t))
-	require.Empty(t, rig.takeSearched())
-	require.Zero(t, reads.Load(), "qui does not ask qBittorrent either")
-	last, _, err := rig.store.LastScheduledSearchRun(t.Context())
-	require.NoError(t, err)
-	require.True(t, last.IsZero())
 
 	var single *models.CrossSeedSearchRun
 	logbudget.AssertSilent(t, func() { single, err = rig.svc.startScheduledScan(t.Context(), rig.settings, rig.selection()[:1]) }, "failed to save the start")
@@ -159,7 +144,6 @@ func TestLibraryScanSources_NoCombinedRunWhileTheFeatureIsOff(t *testing.T) {
 	status, err := rig.svc.GetSearchRunStatus(t.Context())
 	require.NoError(t, err)
 	require.True(t, status.Running)
-	require.Positive(t, reads.Load())
 	body, err := json.Marshal(status)
 	require.NoError(t, err)
 	require.NotContains(t, string(body), `"sources"`)
@@ -169,9 +153,6 @@ func TestLibraryScanSources_NoCombinedRunWhileTheFeatureIsOff(t *testing.T) {
 	turns, err := rig.store.LibraryScanTurns(t.Context())
 	require.NoError(t, err)
 	require.Empty(t, turns, "a run over one instance keeps no turns")
-
-	rig.restart(t)
-	require.Equal(t, []string{"Show1"}, rig.searchedByRun(t, rig.scheduled), "the same start works with the feature on")
 }
 
 func TestLibraryScanSources_EpisodesOnTwoSourcesFormNoSeasonGroup(t *testing.T) {

@@ -17,7 +17,6 @@ import (
 
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/dbinterface"
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
@@ -171,7 +170,6 @@ func newCombinedHistoryRig(t *testing.T, db *database.DB) *combinedHistoryRig {
 	}
 	r.svc = testService(t, Parts{
 		Instances: instances, CrossSeedStore: store, RunHistory: r.history,
-		Experimental: experimental.New([]string{string(experimental.MultiInstanceLibraryScan)}),
 	})
 	return r
 }
@@ -450,42 +448,4 @@ func (tx sourceStatementTx) QueryContext(ctx context.Context, query string, args
 		return nil, err
 	}
 	return tx.TxQuerier.QueryContext(ctx, query, args...)
-}
-
-func TestLibraryScanHistory_RunsNoSourceStatementWhileTheFeatureIsOff(t *testing.T) {
-	r := newClientsRig(t, "Movies", "TV")
-	r.hold("Movies", "Movie1")
-	r.hold("TV", "Show1")
-	combined := r.scan("Movies", "TV")
-	watched := sourceStatementDB{Querier: r.db, seen: new(atomic.Int32)}
-	store, err := models.NewCrossSeedStore(watched, make([]byte, 32))
-	require.NoError(t, err)
-	r.parts.CrossSeedStore, r.parts.Settings, r.parts.RunHistory = store, store, runhistory.New(watched, nil)
-	r.start()
-	r.stopRunAtEnd(t)
-
-	r.hold("TV", "Show2")
-	_, err = r.svc.startScheduledScan(t.Context(), r.settings, r.selection("TV"))
-	require.NoError(t, err)
-	r.waitRunEnd(t)
-	list, err := r.svc.ListSearchRuns(t.Context(), r.clients["TV"].id, models.CrossSeedRunFilterAll, 10, 0)
-	require.NoError(t, err)
-	require.Len(t, list.Runs, 1, "a run over several instances is out of sight")
-	require.Equal(t, runhistory.ClassCounts{Added: 1}, list.Runs[0].Counts)
-	page, err := r.svc.SearchRunResults(t.Context(), list.Runs[0].ID, runhistory.Query{})
-	require.NoError(t, err)
-	require.Len(t, page.Results, 1)
-	_, err = r.svc.SearchRunResults(t.Context(), combined.run.ID, runhistory.Query{})
-	require.ErrorIs(t, err, ErrSearchRunNotFound)
-	require.Equal(t, int32(1), watched.seen.Load(), "only the prune after a run looks at the sources")
-
-	r.start(string(experimental.MultiInstanceLibraryScan))
-	r.stopRunAtEnd(t)
-	watched.seen.Store(0)
-	r.hold("Movies", "Movie3")
-	require.Contains(t, r.scan("Movies", "TV").searched, "Movie3")
-	list, err = r.svc.ListSearchRuns(t.Context(), r.clients["TV"].id, models.CrossSeedRunFilterAll, 10, 0)
-	require.NoError(t, err)
-	require.Len(t, list.Runs, 3)
-	require.Greater(t, watched.seen.Load(), int32(5), "the same watch sees a run over two instances")
 }

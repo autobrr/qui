@@ -42,9 +42,6 @@ func (s *Service) updateOutageAlerts(ctx context.Context, update func(alerts out
 }
 
 func (s *Service) forgetDeselectedOutages(ctx context.Context, before, after []int) {
-	if !s.MultiInstanceLibraryScan() {
-		return
-	}
 	s.updateOutageAlerts(ctx, func(alerts outageAlerts) {
 		maps.DeleteFunc(alerts, func(id int, _ models.LibraryScanOutageAlert) bool {
 			return !slices.Contains(before, id) || !slices.Contains(after, id)
@@ -57,7 +54,7 @@ func (source *searchSource) lostInstance() (id int, lost bool) {
 }
 
 func (s *Service) settleOutageAlerts(ctx context.Context, state *searchRunState) {
-	if !s.MultiInstanceLibraryScan() || s.automationStore == nil {
+	if s.automationStore == nil {
 		return
 	}
 	scheduled := state.opts.Kind == models.CrossSeedSearchRunKindScheduled

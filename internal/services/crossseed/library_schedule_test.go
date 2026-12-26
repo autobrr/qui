@@ -295,6 +295,8 @@ type activityLog struct {
 	combinedRuns     bool
 	runStartsAndEnds int
 	published        chan struct{}
+	notices          *systemnotice.Module
+	blockedAtLast    bool
 }
 
 func newActivityLog() *activityLog {
@@ -305,7 +307,10 @@ func (l *activityLog) Publish(ev activity.Event) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.events = append(l.events, ev)
-	if ev.InstanceID != 0 || l.combinedRuns {
+	if l.notices != nil {
+		_, l.blockedAtLast = l.notices.Opening(systemnotice.LibraryScanScheduleBlocked)
+	}
+	if ev.ResourceID != scheduleActivityID && (ev.InstanceID != 0 || l.combinedRuns) {
 		l.runStartsAndEnds++
 	}
 	close(l.published)
@@ -365,6 +370,7 @@ func newScheduleFixture(t *testing.T, dbName, indexerURL string, torrents ...qbt
 		}, ttlcache.DefaultTTL)
 	}
 	f.qbt.torrents, f.qbt.filesByHash = torrents, files
+	f.activity.notices = f.notices
 	f.svc = testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
@@ -430,7 +436,7 @@ func (f *scheduleFixture) stopRunAtEnd(t *testing.T) {
 
 func (f *scheduleFixture) runs(t *testing.T) []*models.CrossSeedSearchRun {
 	t.Helper()
-	runs, err := f.store.ListSearchRuns(t.Context(), models.SearchRunScope{InstanceID: f.instanceID, Combined: f.svc.MultiInstanceLibraryScan()}, models.CrossSeedRunFilterAll, 50, 0)
+	runs, err := f.store.ListSearchRuns(t.Context(), f.instanceID, models.CrossSeedRunFilterAll, 50, 0)
 	require.NoError(t, err)
 	return runs
 }
@@ -506,7 +512,8 @@ func TestLibrarySchedule(t *testing.T) {
 
 	f.activity.take()
 	require.Equal(t, libraryScheduleRetryDelay, f.svc.libraryScheduleTick(ctx))
-	require.Equal(t, []activity.Event{{Kind: activity.KindCrossSeedSearch}}, f.activity.take(), "the page shows the time of the retry")
+	require.Equal(t, []activity.Event{{Kind: activity.KindCrossSeedSearch, ResourceID: scheduleActivityID}}, f.activity.take(), "the page shows the time of the retry")
+	require.True(t, f.activity.blockedAtLast, "the page loads the notice that explains the block")
 	wait = f.svc.libraryScheduleTick(ctx)
 	require.Greater(t, wait, libraryScheduleRetryDelay-time.Minute, "the next try waits for the hourly retry")
 	require.LessOrEqual(t, wait, libraryScheduleRetryDelay, "no second try before the hour ends")
@@ -514,9 +521,10 @@ func TestLibrarySchedule(t *testing.T) {
 	f.drainWake()
 	require.Equal(t, libraryScheduleRetryDelay, f.svc.libraryScheduleTick(ctx))
 	require.Len(t, f.runs(t), 2)
-	require.Equal(t, 1, f.events(notifications.EventCrossSeedSearchFailed))
-	_, isOpen := f.notices.Opening(systemnotice.LibraryScanScheduleBlocked)
-	require.False(t, isOpen, "an offline qBittorrent is no settings problem")
+	require.Zero(t, f.events(notifications.EventCrossSeedSearchFailed), "the notice sends the alert of an outage")
+	notices := f.notices.List()
+	require.Len(t, notices, 1)
+	require.Equal(t, scheduleBlockedInstancesUnavailable, notices[0].Reason)
 
 	f.qbt.offline.Store(false)
 	jackettService := f.svc.jackettService
@@ -525,11 +533,11 @@ func TestLibrarySchedule(t *testing.T) {
 	f.svc.librarySettingsSaved()
 	f.drainWake()
 	require.Equal(t, libraryScheduleRetryDelay, f.svc.libraryScheduleTick(ctx))
-	notices := f.notices.List()
+	notices = f.notices.List()
 	require.Len(t, notices, 1)
 	require.Equal(t, systemnotice.LibraryScanScheduleBlocked, notices[0].Kind)
 	require.Equal(t, scheduleBlockedNoIndexer, notices[0].Reason)
-	require.Equal(t, 1, f.events(notifications.EventCrossSeedSearchFailed), "the notice tells the user, not a second notification")
+	require.Zero(t, f.events(notifications.EventCrossSeedSearchFailed), "the notice tells the user, not a second notification")
 
 	f.svc.jackettService = jackettService
 	f.svc.librarySettingsSaved()

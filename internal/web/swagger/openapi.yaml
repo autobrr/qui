@@ -7082,14 +7082,14 @@ paths:
                 instanceId:
                   type: integer
                   minimum: 1
-                  description: The one qBittorrent instance to search. Required while the experimental feature multiInstanceLibraryScan is off.
+                  description: The one qBittorrent instance to search. Use instanceIds to search several.
                 instanceIds:
                   type: array
                   minItems: 1
                   items:
                     type: integer
                     minimum: 1
-                  description: The qBittorrent instances to search in one run. An instance that is turned off in qui is skipped. Ignored while the experimental feature multiInstanceLibraryScan is off.
+                  description: The qBittorrent instances to search in one run. An instance that is turned off in qui is skipped.
                 categories:
                   type: array
                   items:
@@ -7137,10 +7137,10 @@ paths:
                   type: array
                   items:
                     type: string
-                  description: The tags that this run adds to a cross-seed, instead of the saved seededSearchTags. An empty list adds none. Ignored while the experimental feature multiInstanceLibraryScan is off.
+                  description: The tags that this run adds to a cross-seed, instead of the saved seededSearchTags. An empty list adds none.
                 skipAutoResumeSeededSearch:
                   type: boolean
-                  description: Whether the cross-seeds of this run stay paused, instead of the saved skipAutoResumeSeededSearch. Ignored while the experimental feature multiInstanceLibraryScan is off.
+                  description: 'Whether the cross-seeds of this run stay paused, instead of the saved skipAutoResumeSeededSearch. An API key needs `Cross-seed: write` to send true or false. With `Cross-seed: run`, omit it to use the saved setting.'
       responses:
         '202':
           description: Search run started
@@ -7150,6 +7150,12 @@ paths:
                 $ref: '#/components/schemas/CrossSeedSearchRun'
         '400':
           description: Invalid request body, no selected instance, an unknown instance, or no selected instance that can be searched
+        '403':
+          description: 'The API key has no `Cross-seed: run`, or the request sets `skipAutoResumeSeededSearch` and the key has no `Cross-seed: write`, or the key has an Instance limit. No run starts.'
+          content:
+            text/plain:
+              schema:
+                type: string
         '409':
           description: A Library Scan run is already active
         '500':
@@ -7213,7 +7219,7 @@ paths:
           schema:
             type: integer
             minimum: 1
-          description: The instance whose runs to list. Without it, the list holds the runs of every instance. Required while the experimental feature multiInstanceLibraryScan is off.
+          description: The instance whose runs to list. Without it, the list holds the runs of every instance.
         - name: limit
           in: query
           schema:
@@ -7235,7 +7241,7 @@ paths:
             type: string
             enum: [all, added, failed]
             default: all
-          description: all lists every run, added the runs that added a torrent, and failed the runs with a failed or stranded result or that failed as a whole.
+          description: all lists every run, added the runs that added a torrent, and failed the runs with a failed or stranded result, the runs that failed as a whole, and the runs with the status partial. With instanceId, a partial run counts as failed only when that instance has a failed result or did not finish.
       responses:
         '200':
           description: Library Scan runs
@@ -7244,7 +7250,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LibraryRunList'
         '400':
-          description: The instance is missing or not a positive number, or the filter is not all, added, or failed
+          description: The instance is not a positive number, or the filter is not all, added, or failed
         '500':
           description: Failed to list search runs
 
@@ -7268,7 +7274,7 @@ paths:
           schema:
             type: integer
             minimum: 1
-          description: Only results of this instance. Ignored while the experimental feature multiInstanceLibraryScan is off.
+          description: Only results of this instance.
         - name: limit
           in: query
           schema:
@@ -15865,7 +15871,7 @@ components:
           items:
             type: integer
             minimum: 1
-          description: Selects the instances that the schedule searches. An empty list selects none. A list that repeats the saved instanceIds changes nothing. When instanceId and instanceIds both change the selection, they must select the same instance. A change of scheduleEnabled to true needs at least one instance. Ignored while the experimental feature multiInstanceLibraryScan is off.
+          description: Selects the instances that the schedule searches. An empty list selects none. A list that repeats the saved instanceIds changes nothing. When instanceId and instanceIds both change the selection, they must select the same instance. A change of scheduleEnabled to true needs at least one instance.
         categories:
           type: array
           items:
@@ -15932,7 +15938,7 @@ components:
           type: array
           items:
             type: integer
-          description: The selected instances in ascending order, also those that are turned off in qui. A deleted instance leaves the list, and a new instance is never added. Absent while the experimental feature multiInstanceLibraryScan is off.
+          description: The selected instances in ascending order, also those that are turned off in qui. A deleted instance leaves the list, and a new instance is never added.
         categories:
           type: array
           items:
@@ -16076,7 +16082,7 @@ components:
           type: array
           items:
             type: integer
-          description: Every instance of the run. Absent while the experimental feature multiInstanceLibraryScan is off.
+          description: Every instance of the run.
         kind:
           type: string
           enum:
