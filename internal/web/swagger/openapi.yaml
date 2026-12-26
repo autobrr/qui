@@ -213,6 +213,80 @@ paths:
         '401':
           description: Not authenticated
 
+  /api/auth/pair:
+    get:
+      tags:
+        - Authentication
+      summary: Check pairing support
+      description: Tell a native app whether it can connect through the browser sign-in. A qui without this route answers 404.
+      security: []
+      responses:
+        '200':
+          description: Pairing support
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairingStatus'
+
+  /api/auth/pair/approve:
+    post:
+      tags:
+        - Authentication
+      summary: Approve a pairing
+      description: Approve the connection of a native app from the signed-in browser. The app exchanges the code for an API key.
+      security:
+        - SessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PairingApproval'
+      responses:
+        '200':
+          description: Code for the app
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairingCode'
+        '400':
+          description: Invalid request body or code challenge
+        '403':
+          description: Not signed in, called with an API key, or authentication is disabled
+        '415':
+          description: Content-Type is not application/json
+        '429':
+          description: Too many approved codes wait for their exchange
+
+  /api/auth/pair/exchange:
+    post:
+      tags:
+        - Authentication
+      summary: Exchange a pairing code
+      description: Exchange an approved code for an API key with Instances read and Torrents read or write. The first attempt with a code spends it, also when the code verifier is wrong.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PairingExchange'
+      responses:
+        '200':
+          description: API key created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairedKey'
+        '400':
+          description: Invalid request body, an unknown, expired, or used code, a wrong code verifier, or the browser session that approved the code has ended
+        '403':
+          description: Authentication is disabled
+        '415':
+          description: Content-Type is not application/json
+        '429':
+          description: Too many sign-in requests at the same time. The code is not spent.
+
   /api/api-keys:
     get:
       tags:
@@ -18159,6 +18233,50 @@ components:
           type: integer
           format: int64
           description: ID of the created scan run
+
+    PairedKey:
+      type: object
+      properties:
+        apiKey:
+          type: string
+          description: The API key (only shown once)
+        canManageTorrents:
+          type: boolean
+
+    PairingApproval:
+      type: object
+      required: [codeChallenge]
+      properties:
+        codeChallenge:
+          type: string
+          description: 'S256 code challenge of the app: the unpadded base64url form of the SHA-256 hash of the code verifier'
+        manageTorrents:
+          type: boolean
+          description: Give the API key Torrents write instead of Torrents read
+
+    PairingCode:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Single-use code that expires after 60 seconds
+
+    PairingExchange:
+      type: object
+      required: [code, codeVerifier]
+      properties:
+        code:
+          type: string
+        codeVerifier:
+          type: string
+          description: The code verifier behind the approved code challenge
+
+    PairingStatus:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          description: False when authentication is disabled on the server
 
     TrackerURLCount:
       type: object

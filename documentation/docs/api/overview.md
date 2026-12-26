@@ -24,6 +24,14 @@ curl -H "X-API-Key: YOUR_API_KEY_HERE" \
   http://localhost:7476/api/instances
 ```
 
+### Connect an iPhone
+
+In the iPhone app, enter your qui address and choose **Sign in with qui**. Sign in with your password or OpenID Connect provider. The approval screen starts with read access to instances and torrents. Turn on **Allow torrent management** if the phone should also be able to add, edit and remove torrents, including their files.
+
+Tap **Connect iPhone** to approve. When the app finishes connecting, qui creates an API key named **qui on iPhone**. Revoke it in **Settings → API keys** to stop that connection. Disconnecting on the phone clears the saved key only on that device.
+
+To restrict a phone to specific instances, create an API key with an [Instance limit](./permissions.md) and choose **Use an API key** in the app.
+
 ## Session cookies
 
 The session cookie is for the qui web UI. Use an API key for scripts. See [Sessions](../configuration/reference.md#sessions) for the rules that apply to cookie requests.

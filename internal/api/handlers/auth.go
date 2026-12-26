@@ -36,6 +36,7 @@ type AuthHandler struct {
 	syncManager    *qbittorrent.SyncManager
 	loginLimiter   *rate.Limiter
 	loginMu        sync.Mutex
+	pairings       *auth.Pairings
 }
 
 func newLoginLimiter() *rate.Limiter {
@@ -75,6 +76,7 @@ func NewAuthHandler(
 		syncManager:    syncManager,
 		config:         config,
 		loginLimiter:   newLoginLimiter(),
+		pairings:       auth.NewPairings(),
 	}
 
 	if config.OIDCEnabled {

@@ -898,6 +898,13 @@ class ApiClient {
     })
   }
 
+  async approvePairing(codeChallenge: string, manageTorrents: boolean): Promise<{ code: string }> {
+    return this.request("/auth/pair/approve", {
+      method: "POST",
+      body: JSON.stringify({ codeChallenge, manageTorrents }),
+    })
+  }
+
   async logout(): Promise<void> {
     return this.request("/auth/logout", { method: "POST" })
   }

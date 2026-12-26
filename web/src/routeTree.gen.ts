@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SetupRouteImport } from './routes/setup'
+import { Route as PairRouteImport } from './routes/pair'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AddRouteImport } from './routes/add'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
@@ -30,6 +31,11 @@ import { Route as AuthenticatedInstancesInstanceIdRouteImport } from './routes/_
 const SetupRoute = SetupRouteImport.update({
   id: '/setup',
   path: '/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PairRoute = PairRouteImport.update({
+  id: '/pair',
+  path: '/pair',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -119,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/add': typeof AddRoute
   '/login': typeof LoginRoute
+  '/pair': typeof PairRoute
   '/setup': typeof SetupRoute
   '/automations': typeof AuthenticatedAutomationsRoute
   '/backups': typeof AuthenticatedBackupsRoute
@@ -137,6 +144,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/add': typeof AddRoute
   '/login': typeof LoginRoute
+  '/pair': typeof PairRoute
   '/setup': typeof SetupRoute
   '/automations': typeof AuthenticatedAutomationsRoute
   '/backups': typeof AuthenticatedBackupsRoute
@@ -156,6 +164,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/add': typeof AddRoute
   '/login': typeof LoginRoute
+  '/pair': typeof PairRoute
   '/setup': typeof SetupRoute
   '/_authenticated/automations': typeof AuthenticatedAutomationsRoute
   '/_authenticated/backups': typeof AuthenticatedBackupsRoute
@@ -176,6 +185,7 @@ export interface FileRouteTypes {
     | '/'
     | '/add'
     | '/login'
+    | '/pair'
     | '/setup'
     | '/automations'
     | '/backups'
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
     | '/'
     | '/add'
     | '/login'
+    | '/pair'
     | '/setup'
     | '/automations'
     | '/backups'
@@ -212,6 +223,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/add'
     | '/login'
+    | '/pair'
     | '/setup'
     | '/_authenticated/automations'
     | '/_authenticated/backups'
@@ -232,6 +244,7 @@ export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   AddRoute: typeof AddRoute
   LoginRoute: typeof LoginRoute
+  PairRoute: typeof PairRoute
   SetupRoute: typeof SetupRoute
 }
 
@@ -242,6 +255,13 @@ declare module '@tanstack/react-router' {
       path: '/setup'
       fullPath: '/setup'
       preLoaderRoute: typeof SetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pair': {
+      id: '/pair'
+      path: '/pair'
+      fullPath: '/pair'
+      preLoaderRoute: typeof PairRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -411,6 +431,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   AddRoute: AddRoute,
   LoginRoute: LoginRoute,
+  PairRoute: PairRoute,
   SetupRoute: SetupRoute,
 }
 export const routeTree = rootRouteImport
