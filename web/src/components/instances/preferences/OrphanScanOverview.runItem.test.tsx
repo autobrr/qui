@@ -53,6 +53,8 @@ function makeRun(overrides: Partial<OrphanScanRun> = {}): OrphanScanRun {
     completedAt: "2026-01-01T00:00:00Z",
     filesystemMode: "local",
     identityComplete: true,
+    linkBaseDirCount: 0,
+    filesKept: 0,
     ...overrides,
   }
 }
@@ -107,13 +109,55 @@ describe("OrphanScanRunItem", () => {
     expect(container.textContent).not.toContain("planted")
   })
 
-  it("shows an error line when the scan paths fail to load", async () => {
-    getOrphanScanRun.mockRejectedValue(new Error("boom"))
-    const { container } = render(<OrphanScanRunItem run={makeRun({ scanPathCount: 2 })} />)
+  it.each([
+    { scanPaths: ["/data/downloads"], want: ["scannedPaths:1/data/downloads", "linkBaseDirsTotal:2/data/links\n/srv/links"], copies: 2 },
+    { scanPaths: [], want: ["linkBaseDirsTotal:2/data/links\n/srv/links"], copies: 1 },
+  ])("shows the link base directories beside $scanPaths.length scan paths", async ({ scanPaths, want, copies }) => {
+    const run = makeRun({ scanPathCount: scanPaths.length, linkBaseDirCount: 2 })
+    getOrphanScanRun.mockResolvedValue({ ...run, scanPaths, linkBaseDirs: ["/data/links", "/srv/links"], files: [] })
+    const { container } = render(<OrphanScanRunItem run={run} />)
 
     fireEvent.click(container.querySelector("button")!)
 
-    await waitFor(() => expect(container.textContent).toContain("preferences.orphanScanOverview.scanPathsLoadFailed"))
+    for (const text of want) await waitFor(() => expect(container.textContent).toContain(text))
+    expect(container.textContent?.includes("scannedPaths")).toBe(scanPaths.length > 0)
+    expect(container.querySelectorAll("[aria-label='actions.copyValue']")).toHaveLength(copies)
+  })
+
+  it("loads the link base directories that a running scan saves after its row opened", async () => {
+    const run = makeRun({ status: "scanning", scanPathCount: 1 })
+    getOrphanScanRun.mockResolvedValue({ ...run, scanPaths: ["/data/downloads"], files: [] })
+    const { client, container, rerender } = render(<OrphanScanRunItem run={run} />)
+    fireEvent.click(container.querySelector("button")!)
+    await waitFor(() => expect(container.textContent).toContain("/data/downloads"))
+
+    getOrphanScanRun.mockResolvedValue({ ...run, scanPaths: ["/data/downloads"], linkBaseDirs: ["/data/links"], files: [] })
+    rerender(<QueryClientProvider client={client}><TooltipProvider><OrphanScanRunItem run={{ ...run, linkBaseDirCount: 1 }} /></TooltipProvider></QueryClientProvider>)
+
+    expect(container.textContent).toContain("/data/downloads")
+    expect(container.textContent).toContain("linkBaseDirsTotal:1preferences.orphanScanOverview.scanPathsLoading")
+    await waitFor(() => expect(container.textContent).toContain("/data/links"))
+  })
+
+  it("shows each run its own paths when several runs are open", async () => {
+    getOrphanScanRun.mockImplementation(async (instanceId: number, runId: number) => ({ scanPaths: [`/instance-${instanceId}/run-${runId}`] }))
+    const runs = [makeRun({ id: 1, instanceId: 3, scanPathCount: 1 }), makeRun({ id: 2, instanceId: 3, scanPathCount: 1 })]
+    const { container } = render(<>{runs.map((run) => <OrphanScanRunItem key={run.id} run={run} />)}</>)
+
+    for (const button of container.querySelectorAll("button")) fireEvent.click(button)
+
+    await waitFor(() => expect(container.textContent).toContain("/instance-3/run-1"))
+    await waitFor(() => expect(container.textContent).toContain("/instance-3/run-2"))
+  })
+
+  it("shows an error line when the scan paths fail to load", async () => {
+    getOrphanScanRun.mockRejectedValue(new Error("boom"))
+    const { container } = render(<OrphanScanRunItem run={makeRun({ scanPathCount: 2, linkBaseDirCount: 1 })} />)
+
+    fireEvent.click(container.querySelector("button")!)
+
+    expect(container.textContent).not.toContain("preferences.orphanScanOverview.scanPathsLoadFailed")
+    await waitFor(() => expect(container.textContent?.split("preferences.orphanScanOverview.scanPathsLoadFailed")).toHaveLength(3))
     expect(container.textContent).toContain("preferences.orphanScanOverview.scannedPaths:2")
     expect(container.textContent).not.toContain("preferences.orphanScanOverview.scanPathsLoading")
     expect(copyButton(container)).toBeNull()
@@ -145,6 +189,8 @@ describe("OrphanScanRunItem", () => {
     expect(container.textContent).not.toContain("preferences.orphanScanOverview.statusClean")
     fireEvent.click(container.querySelector("button")!)
     expect(container.textContent).toContain(warning)
+    expect(container.textContent).not.toContain("preferences.orphanScanOverview.linkBaseDirsTotal")
+    expect(getOrphanScanRun).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -154,6 +200,16 @@ describe("OrphanScanRunItem", () => {
     { filesDeleted: 0, foldersDeleted: 0, want: ["deletedFiles:0"], omit: ["deletedDirs"] },
   ])("names $filesDeleted files and $foldersDeleted directories in the deleted stats", ({ filesDeleted, foldersDeleted, want, omit }) => {
     const { container } = render(<OrphanScanRunItem run={makeRun({ filesFound: 12, filesDeleted, foldersDeleted })} />)
+
+    for (const fragment of want) expect(container.textContent).toContain(`preferences.orphanScanOverview.${fragment}`)
+    for (const fragment of omit) expect(container.textContent).not.toContain(`preferences.orphanScanOverview.${fragment}`)
+  })
+
+  it.each([
+    { filesDeleted: 3, filesKept: 5, want: ["deletedFiles:3", "keptFiles:5"], omit: [] },
+    { filesDeleted: 0, filesKept: 5, want: ["keptFiles:5"], omit: ["deletedStats"] },
+  ])("names the $filesKept entries that auto-cleanup kept beside $filesDeleted deleted files", ({ filesDeleted, filesKept, want, omit }) => {
+    const { container } = render(<OrphanScanRunItem run={makeRun({ filesFound: filesDeleted + filesKept, filesDeleted, filesKept, linkBaseDirFiles: filesKept })} />)
 
     for (const fragment of want) expect(container.textContent).toContain(`preferences.orphanScanOverview.${fragment}`)
     for (const fragment of omit) expect(container.textContent).not.toContain(`preferences.orphanScanOverview.${fragment}`)

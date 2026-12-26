@@ -88,7 +88,7 @@ func runCycle(t *testing.T, svc *Service, store *models.OrphanScanStore) []strin
 		previewed = append(previewed, f.FilePath)
 	}
 
-	svc.executeDeletion(context.Background(), 1, runID)
+	svc.executeDeletion(context.Background(), 1, runID, deleteEveryRow)
 	return previewed
 }
 

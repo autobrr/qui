@@ -79,7 +79,7 @@ func TestExecuteDeletion_SkipsDirectoryThatBecameACategoryDestination(t *testing
 
 	stubSync(f.svc).folders(qbittorrent.InstanceFolders{DefaultSavePath: f.defaultSavePath, CategorySaveFolders: []string{f.abandoned}})
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	require.DirExists(t, f.abandoned, "a directory that became a category destination must survive")
 	require.NoFileExists(t, f.strayFile, "the orphan file should still have been deleted")
@@ -102,7 +102,7 @@ func TestExecuteDeletion_ProtectsCategoriesEvenWhenTheOptionWasTurnedOff(t *test
 	})
 	require.NoError(t, err)
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	require.DirExists(t, f.abandoned, "category protection must not depend on the option still being enabled")
 }
@@ -110,7 +110,7 @@ func TestExecuteDeletion_ProtectsCategoriesEvenWhenTheOptionWasTurnedOff(t *test
 func TestExecuteDeletion_DeletesAbandonedDirectoryWhenNothingClaimsIt(t *testing.T) {
 	f := newDeletionFixture(t, "orphanscan-delete-control")
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	require.NoDirExists(t, f.abandoned, "an unclaimed empty directory should be removed")
 	require.NoFileExists(t, f.strayFile)
@@ -131,7 +131,7 @@ func TestExecuteDeletion_DirectoriesCountTowardsTheRunOutcome(t *testing.T) {
 		{FilePath: outside, FileSize: 1, Status: "pending"},
 	}))
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	run, err := f.store.GetRun(t.Context(), f.runID)
 	require.NoError(t, err)
@@ -147,7 +147,7 @@ func TestExecuteDeletion_FailsWhenSettingsCannotBeRead(t *testing.T) {
 
 	f.svc.store = models.NewOrphanScanStore(settingsFailingQuerier{Querier: f.db})
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	require.DirExists(t, f.abandoned, "nothing may be deleted when the scope cannot be determined")
 	require.FileExists(t, f.strayFile, "nothing may be deleted when the scope cannot be determined")
@@ -168,7 +168,7 @@ func TestExecuteDeletion_FailsOnAnInvalidIgnorePath(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	run, err := f.store.GetRun(t.Context(), f.runID)
 	require.NoError(t, err)
@@ -184,7 +184,7 @@ func TestExecuteDeletion_SkipsCategoryFolderEmptiedByTheRun(t *testing.T) {
 
 	stubSync(f.svc).folders(qbittorrent.InstanceFolders{DefaultSavePath: f.defaultSavePath, CategorySaveFolders: []string{f.categoryFolder}})
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	require.NoFileExists(t, f.orphanInCategory, "the orphan inside the category folder should be deleted")
 	require.DirExists(t, f.categoryFolder, "emptying a category folder must not remove it")
@@ -196,7 +196,7 @@ func TestExecuteDeletion_RefusesToRemoveADirectoryReplacedByAFile(t *testing.T) 
 	require.NoError(t, os.Remove(f.abandoned))
 	require.NoError(t, os.WriteFile(f.abandoned, []byte("new data"), 0o600))
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	require.FileExists(t, f.abandoned, "a file standing where a directory was previewed must survive")
 	content, err := os.ReadFile(f.abandoned)
@@ -293,7 +293,7 @@ func TestExecuteDeletion_ProtectsAnotherInstanceThatOverlapsThePreviewedRoots(t 
 	})
 	require.NoError(t, err)
 
-	svc.executeDeletion(context.Background(), 1, runID)
+	svc.executeDeletion(context.Background(), 1, runID, deleteEveryRow)
 
 	require.FileExists(t, stray, "a file another local instance now seeds must not be deleted")
 }
@@ -354,7 +354,7 @@ func TestExecuteDeletion_RemovesNoDirectoriesWhenTheScanPreviewedNone(t *testing
 	require.Len(t, files, 1, "only the orphan file should be previewed")
 	require.False(t, files[0].IsAbandonedDir)
 
-	svc.executeDeletion(context.Background(), 1, runID)
+	svc.executeDeletion(context.Background(), 1, runID, deleteEveryRow)
 
 	require.NoFileExists(t, orphan, "the orphan should be deleted")
 	require.DirExists(t, categoryFolder, "a directory nobody previewed must not be removed")

@@ -29,6 +29,7 @@ const (
 	OrphanScanFileStatusDeleted OrphanScanFileStatus = "deleted"
 	OrphanScanFileStatusSkipped OrphanScanFileStatus = "skipped"
 	OrphanScanFileStatusFailed  OrphanScanFileStatus = "failed"
+	OrphanScanFileStatusKept    OrphanScanFileStatus = "kept"
 )
 
 type OrphanScanPreviewSort string

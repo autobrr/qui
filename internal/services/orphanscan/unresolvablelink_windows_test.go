@@ -54,7 +54,7 @@ func TestExecuteDeletion_WindowsTorrentFileErrorCodes(t *testing.T) {
 			})
 
 			addTorrentAfterScan(f.svc, f.torrentSavePath, qbt.Torrent{SavePath: filepath.Dir(torrentFile)}, "movie.mkv")
-			f.svc.executeDeletion(t.Context(), 1, f.runID)
+			f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 
 			run, err := f.store.GetRun(t.Context(), f.runID)
 			require.NoError(t, err)

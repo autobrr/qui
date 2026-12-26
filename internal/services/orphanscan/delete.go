@@ -4,6 +4,7 @@
 package orphanscan
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -33,6 +34,8 @@ const (
 	deleteDispositionSkippedNotEmpty
 	deleteDispositionSkippedNotDirectory
 	deleteDispositionSkippedDirInUseThroughAlias
+	deleteDispositionSkippedHoldsLinkBaseDir
+	deleteDispositionSkippedLinkBaseDirsChanged
 )
 
 func withinScanRoot(d fsops.PathDialect, scanRoot, target string) error {
@@ -138,6 +141,45 @@ func checkDirContainsInUseFile(ctx context.Context, target string, protected *pr
 		}
 	}
 	return nil
+}
+
+func foldersIn(ctx context.Context, backend fsops.Backend, dir string) (folders []*fsops.LstatInfo, hasLink bool, err error) {
+	walkCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	entries, err := backend.WalkDir(walkCtx, dir, fsops.WalkOptions{EmitStatErrors: true})
+	if pathGone(err) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	var paths []string
+	for entry := range entries {
+		switch {
+		case pathGone(entry.Err):
+		case entry.Err != nil:
+			err = entry.Err
+		case entry.StatErr != nil && !pathGone(entry.StatErr):
+			err = entry.StatErr
+		case entry.IsDir:
+			paths = append(paths, entry.Path)
+		case entry.IsSymlink:
+			hasLink = true
+		}
+	}
+	if err = cmp.Or(err, ctx.Err()); err != nil {
+		return nil, false, err
+	}
+	infos, errs := fsops.LstatAll(ctx, backend, paths)
+	for i := range paths {
+		if errs[i] != nil && !pathGone(errs[i]) {
+			return nil, false, errs[i]
+		}
+		if errs[i] == nil {
+			folders = append(folders, infos[i])
+		}
+	}
+	return folders, hasLink, nil
 }
 
 func checkEntryInUse(ctx context.Context, entry *fsops.WalkEntry, protected *protectedPaths, backend fsops.Backend) error {
@@ -395,6 +437,9 @@ func safeDeleteTarget(ctx context.Context, scanRoot, target string, protected *p
 		return 0, fmt.Errorf("stat target: %w", err)
 	}
 
+	if protected.holdsLinkBaseDir(target, info) {
+		return deleteDispositionSkippedHoldsLinkBaseDir, nil
+	}
 	if info.IsSymlink {
 		return safeDeleteSymlink(ctx, target, protected, backend)
 	}
@@ -418,8 +463,18 @@ func safeDeleteSymlink(ctx context.Context, target string, protected *protectedP
 }
 
 func safeDeleteDirectory(ctx context.Context, target string, protected *protectedPaths, backend fsops.Backend) (deleteDisposition, error) {
+	if protected.linkBaseDirErr != nil {
+		return 0, fmt.Errorf("look up the link base directories: %w", protected.linkBaseDirErr)
+	}
 	if protected.torrentFileIn(target) {
 		return deleteDispositionSkippedInUse, nil
+	}
+	held, err := protected.linkBaseDirIn(ctx, target, backend)
+	if err != nil {
+		return 0, fmt.Errorf("check directory for link base directories: %w", err)
+	}
+	if held {
+		return deleteDispositionSkippedHoldsLinkBaseDir, nil
 	}
 	if err := checkDirContainsInUseFile(ctx, target, protected, backend); err != nil {
 		if errors.Is(err, errInUseThroughAlias) {
@@ -431,6 +486,9 @@ func safeDeleteDirectory(ctx context.Context, target string, protected *protecte
 		return 0, fmt.Errorf("check directory contents: %w", err)
 	}
 
+	if changed, err := protected.baseDirsChanged(ctx); changed || err != nil {
+		return deleteDispositionSkippedLinkBaseDirsChanged, err
+	}
 	if err := backend.Remove(ctx, target, fsops.RemoveOptions{Recursive: true}); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return deleteDispositionSkippedMissing, nil
@@ -455,6 +513,12 @@ func safeDeleteEmptyDir(ctx context.Context, scanRoot, target string, protected 
 	if !info.IsDir {
 		return deleteDispositionSkippedNotDirectory, nil
 	}
+	if protected.holdsLinkBaseDir(target, info) {
+		return deleteDispositionSkippedHoldsLinkBaseDir, nil
+	}
+	if protected.linkBaseDirErr != nil {
+		return 0, fmt.Errorf("look up the link base directories: %w", protected.linkBaseDirErr)
+	}
 	reached, err := protected.inUse.reaches(info)
 	if err != nil {
 		return 0, err
@@ -474,6 +538,9 @@ func safeDeleteEmptyDir(ctx context.Context, scanRoot, target string, protected 
 		return deleteDispositionSkippedNotEmpty, nil
 	}
 
+	if changed, err := protected.baseDirsChanged(ctx); changed || err != nil {
+		return deleteDispositionSkippedLinkBaseDirsChanged, err
+	}
 	err = backend.Remove(ctx, target, fsops.RemoveOptions{})
 	if errors.Is(err, fs.ErrNotExist) {
 		return deleteDispositionSkippedMissing, nil

@@ -190,7 +190,7 @@ func TestExecuteScan_PreviewsDirectoryHoldingOnlyOrphans(t *testing.T) {
 
 	require.Equal(t, []string{leftover}, f.previewedDirs(t))
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	require.NoFileExists(t, orphan)
 	require.NoDirExists(t, leftover, "the previewed directory should be removed")
@@ -206,7 +206,7 @@ func TestExecuteScan_PreviewsParentOfDiscWithMetadata(t *testing.T) {
 	})
 
 	require.Equal(t, []string{outer}, f.previewedDirs(t))
-	f.svc.executeDeletion(t.Context(), 1, f.runID)
+	f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 	require.NoDirExists(t, disc)
 	require.NoDirExists(t, outer)
 
@@ -235,7 +235,7 @@ func TestExecuteScan_KeepsTheMonitoredFolders(t *testing.T) {
 
 	require.Equal(t, []string{leftover}, f.previewedDirs(t))
 
-	f.svc.executeDeletion(t.Context(), 1, f.runID)
+	f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 	require.NoDirExists(t, leftover)
 	require.DirExists(t, watch)
 	require.DirExists(t, watchParent)
@@ -267,7 +267,7 @@ func TestExecuteScan_DeletesTheDiscInsideANestedScanRoot(t *testing.T) {
 	}
 	require.ElementsMatch(t, []string{disc, loose}, listed)
 
-	f.svc.executeDeletion(t.Context(), 1, f.runID)
+	f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 	require.NoDirExists(t, disc)
 	require.NoFileExists(t, loose)
 	require.DirExists(t, movies)
@@ -298,7 +298,7 @@ func TestExecuteScan_PreviewsTheWholeCascade(t *testing.T) {
 	previewed := f.previewedDirs(t)
 	require.ElementsMatch(t, []string{dirA, dirB}, previewed)
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	require.NoDirExists(t, dirB)
 	require.NoDirExists(t, dirA)
@@ -324,7 +324,7 @@ func TestExecuteScan_KeepsDirectoryHoldingAFileHeldByTheGracePeriod(t *testing.T
 
 	require.Empty(t, f.previewedDirs(t))
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	require.NoFileExists(t, orphan, "the settled orphan should still be deleted")
 	require.FileExists(t, fresh)
@@ -343,7 +343,7 @@ func TestExecuteScan_KeepsDirectoryHoldingATorrentOwnedFile(t *testing.T) {
 
 	require.NotContains(t, f.previewedDirs(t), payloadDir)
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	require.NoFileExists(t, orphan, "the orphan beside the torrent should still be deleted")
 	require.FileExists(t, f.ownedFile)
@@ -371,7 +371,7 @@ func TestExecuteScan_KeepsDirectoryWhoseOrphansTheCapDropped(t *testing.T) {
 	require.NotContains(t, previewed, capped, "a directory whose orphan the cap dropped must not be previewed")
 	require.NotContains(t, previewed, elsewhere, "the cap covers directories, and the file took the only slot")
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	require.NoFileExists(t, big)
 	require.FileExists(t, small, "the orphan the cap dropped must survive")
@@ -398,7 +398,7 @@ func TestExecuteScan_NeverPreviewsCategoryDestinationsOrScanRoots(t *testing.T) 
 	require.NotContains(t, previewed, f.defaultSavePath)
 	require.NotContains(t, previewed, f.torrentSavePath)
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	require.NoFileExists(t, orphanInCategory, "the orphan inside the category should still be deleted")
 	require.DirExists(t, filepath.Join(f.defaultSavePath, "movies"), "emptying a category destination must not remove it")
@@ -429,7 +429,7 @@ func TestExecuteDeletion_DirectoryWhoseFileWasKeptIsSkippedNotFailed(t *testing.
 	})
 	require.NoError(t, err)
 
-	f.svc.executeDeletion(context.Background(), 1, f.runID)
+	f.svc.executeDeletion(context.Background(), 1, f.runID, deleteEveryRow)
 
 	require.FileExists(t, orphan)
 	require.DirExists(t, leftover)
@@ -583,7 +583,7 @@ func TestExecuteScan_FolderVanishedDuringWalk(t *testing.T) {
 			require.NotContains(t, listed, mirror)
 			require.NotContains(t, listed, filepath.Dir(mirror))
 
-			f.svc.executeDeletion(t.Context(), 1, f.runID)
+			f.svc.executeDeletion(t.Context(), 1, f.runID, deleteEveryRow)
 			require.FileExists(t, mirror)
 			require.FileExists(t, f.ownedFile)
 		})

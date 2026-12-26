@@ -153,6 +153,8 @@ type fileKeys struct {
 	relinked    map[fsops.FileKey]struct{}
 	refs        []aliasRef
 	incomplete  bool
+	gaps        int
+	firstGap    string
 	fileDirs    map[string]struct{}
 	walked      atomic.Int64
 	found       atomic.Int64
@@ -204,10 +206,35 @@ func (k *fileKeys) chain(chains map[fsops.FileKey]int, key fsops.FileKey, path s
 	return len(k.refs) - 1
 }
 
+func (k *fileKeys) forgetOthers(from int) {
+	for _, chains := range []map[fsops.FileKey]int{k.others, k.linked} {
+		for key, head := range chains {
+			for head >= from {
+				head = k.refs[head].prev
+			}
+			if head < 0 {
+				delete(chains, key)
+			} else {
+				chains[key] = head
+			}
+		}
+	}
+}
+
+func (k *fileKeys) addGap(path string) {
+	if k.gaps == 0 {
+		k.firstGap = path
+	}
+	k.gaps++
+}
+
 func (k *fileKeys) of(entry fsops.WalkEntry, instance *models.Instance) (fsops.FileKey, bool) {
 	key, ok := fsops.FileKeyOf(entry.FileID, instance)
 	if !ok {
 		k.incomplete = true
+		if instance == nil || models.FilesystemCapabilitiesOf(instance).Identity {
+			k.addGap(entry.Path)
+		}
 	}
 	return key, ok
 }
@@ -327,7 +354,7 @@ func (k *fileKeys) countDups(head int, owners orphanOwners, drop []bool, dups []
 			continue
 		}
 		listed = append(listed, listedRef{orphan: i, path: ref.path, size: ref.size})
-		if first < 0 || ref.path < listed[first].path {
+		if first < 0 || owners.keepsFirst(listed[len(listed)-1], listed[first]) {
 			first = len(listed) - 1
 		}
 	}
@@ -340,8 +367,9 @@ func (k *fileKeys) countDups(head int, owners orphanOwners, drop []bool, dups []
 }
 
 type orphanOwners struct {
-	d     fsops.PathDialect
-	units map[string]int
+	d       fsops.PathDialect
+	units   map[string]int
+	orphans []OrphanFile
 }
 
 func newOrphanOwners(d fsops.PathDialect, orphans []OrphanFile) orphanOwners {
@@ -349,7 +377,14 @@ func newOrphanOwners(d fsops.PathDialect, orphans []OrphanFile) orphanOwners {
 	for i := range orphans {
 		units[orphans[i].Path] = i
 	}
-	return orphanOwners{d: d, units: units}
+	return orphanOwners{d: d, units: units, orphans: orphans}
+}
+
+func (o orphanOwners) keepsFirst(a, b listedRef) bool {
+	if la, lb := o.orphans[a.orphan].LinkBaseDirOnly, o.orphans[b.orphan].LinkBaseDirOnly; la != lb {
+		return lb
+	}
+	return a.path < b.path
 }
 
 func (o orphanOwners) of(path string) (int, bool) {
@@ -483,6 +518,7 @@ func skipWalkError(entry fsops.WalkEntry, root string, keys *fileKeys) bool {
 	if errors.Is(entry.Err, fs.ErrPermission) && entry.Path != root &&
 		!errors.Is(entry.Err, fsops.ErrConnectionLost) {
 		keys.incomplete = true
+		keys.addGap(entry.Path)
 		return true
 	}
 	return errors.Is(entry.Err, fs.ErrNotExist) && entry.Path != root
@@ -512,6 +548,9 @@ func (w *scanWalker) visitFile(entry fsops.WalkEntry) (keepWalking bool) {
 		return true
 	}
 	if entry.StatErr != nil {
+		if !errors.Is(entry.StatErr, fs.ErrNotExist) {
+			w.keys.addGap(path)
+		}
 		return true
 	}
 	ref := -1
@@ -533,7 +572,7 @@ func (w *scanWalker) visitFile(entry fsops.WalkEntry) (keepWalking bool) {
 	if w.unitFilter != nil && !w.unitFilter(unitPath, isDiscUnit) {
 		return true
 	}
-	return w.addOrphan(entry, unitPath, ref)
+	return w.addOrphan(entry, unitPath, isDiscUnit, ref)
 }
 
 func (w *scanWalker) recordTorrentFile(entry fsops.WalkEntry, unitPath string, isDiscUnit bool) {
@@ -546,14 +585,14 @@ func (w *scanWalker) recordTorrentFile(entry fsops.WalkEntry, unitPath string, i
 	}
 }
 
-func (w *scanWalker) addOrphan(entry fsops.WalkEntry, unitPath string, ref int) (keepWalking bool) {
+func (w *scanWalker) addOrphan(entry fsops.WalkEntry, unitPath string, isDiscUnit bool, ref int) (keepWalking bool) {
 	existing, exists := w.orphanUnits[unitPath]
 	if !exists {
 		if w.maxFiles > 0 && len(w.orphanUnits) >= w.maxFiles {
 			w.truncated = true
 			return false
 		}
-		existing = &OrphanFile{Path: unitPath, Status: FileStatusPending}
+		existing = &OrphanFile{Path: unitPath, Status: FileStatusPending, isDiscUnit: isDiscUnit}
 		w.orphanUnits[unitPath] = existing
 		w.keys.found.Add(1)
 	}

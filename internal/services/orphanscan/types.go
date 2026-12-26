@@ -65,22 +65,25 @@ const (
 )
 
 type OrphanFile struct {
-	ID             int64
-	RunID          int64
-	Path           string
-	Size           int64
-	ModifiedAt     time.Time
-	Status         FileStatus
-	ErrorMessage   string
-	IsAbandonedDir bool
+	ID              int64
+	RunID           int64
+	Path            string
+	Size            int64
+	ModifiedAt      time.Time
+	Status          FileStatus
+	ErrorMessage    string
+	IsAbandonedDir  bool
+	LinkBaseDirOnly bool
 
-	files int
+	files      int
+	isDiscUnit bool
 }
 
 type AbandonedDir struct {
-	Path        string
-	ModTime     time.Time
-	directFiles int
+	Path            string
+	ModTime         time.Time
+	directFiles     int
+	linkBaseDirOnly bool
 }
 
 type Settings struct {

@@ -16901,6 +16901,20 @@ components:
         identityComplete:
           type: boolean
           description: True when the scan read a file identity for every regular file it listed or protected. A run can be deleted only when it is true, since without identity a second path to a torrent's file looks like an orphan.
+        linkBaseDirs:
+          type: array
+          items:
+            type: string
+          description: Link base directories that existed at the scan, also one that the run did not walk. Only the response for one run includes this field; the runs list leaves it out.
+        linkBaseDirCount:
+          type: integer
+          description: Number of entries in linkBaseDirs.
+        linkBaseDirFiles:
+          type: integer
+          description: Number of entries in filesFound that only a link base directory brought into the scan. Automatic cleanup never deletes them. It is missing for an earlier run whose kept entries qui no longer stores. Only the response for one run includes this field; the runs list leaves it out.
+        filesKept:
+          type: integer
+          description: Number of entries that automatic cleanup kept for review, because only a link base directory brought them into the scan
         errorMessage:
           type: string
           nullable: true
@@ -17174,13 +17188,16 @@ components:
             already holding no files or holding only orphans listed in the same
             run, and removed with rmdir after them. False for orphan content,
             whose path may still be a directory when it is a disc unit.
+        linkBaseDirOnly:
+          type: boolean
+          description: True when only a link base directory brought the entry into the scan, and no scan path reaches it. Automatic cleanup never deletes it, and a deletion that a person confirms does.
         modifiedAt:
           type: string
           format: date-time
           nullable: true
         status:
           type: string
-          enum: ["pending", "deleted", "skipped", "failed"]
+          enum: ["pending", "deleted", "skipped", "failed", "kept"]
         errorMessage:
           type: string
           nullable: true
@@ -18093,7 +18110,7 @@ components:
           description: Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first.
         autoCleanupMaxFiles:
           type: integer
-          description: 'Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories do not count toward it.'
+          description: 'Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories, and files that only a link base directory brings into the scan, do not count toward it.'
         scanDefaultSavePath:
           type: boolean
           description: Also scan qBittorrent's default save path, even when no torrent points into it
@@ -18136,7 +18153,7 @@ components:
           description: Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first.
         autoCleanupMaxFiles:
           type: integer
-          description: 'Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories do not count toward it.'
+          description: 'Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories, and files that only a link base directory brings into the scan, do not count toward it.'
           minimum: 1
         scanDefaultSavePath:
           type: boolean
