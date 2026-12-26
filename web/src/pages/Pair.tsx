@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Logo } from "@/components/ui/Logo"
 import { useAuth } from "@/hooks/useAuth"
 import { api } from "@/lib/api"
-import { parsePairingRequest, returnToApp, type PairingRequest } from "@/lib/pairing"
+import { parsePairingRequest, returnToApp, storePairingRequest, type PairingRequest } from "@/lib/pairing"
 import { useMutation } from "@tanstack/react-query"
 import { getRouteApi, Navigate } from "@tanstack/react-router"
 import { useState } from "react"
@@ -23,6 +23,7 @@ function ApprovalForm({ request }: { request: PairingRequest }) {
   const { t } = useTranslation("auth")
   const [manageTorrents, setManageTorrents] = useState(false)
   const approval = useMutation({
+    onMutate: () => storePairingRequest(request),
     mutationFn: () => api.approvePairing(request.code_challenge, manageTorrents),
     onSuccess: ({ code }) => returnToApp(request.state, { code }),
   })

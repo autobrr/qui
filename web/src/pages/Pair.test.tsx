@@ -5,7 +5,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -37,7 +37,7 @@ beforeEach(() => {
   user = { username: "alice", auth_method: "password" }
   vi.stubGlobal("IntersectionObserver", StubIntersectionObserver)
   vi.stubGlobal("scrollTo", () => undefined)
-  vi.stubGlobal("location", { ...window.location, origin: window.location.origin, pathname: "/pair", assign })
+  vi.stubGlobal("location", Object.assign(document.createElement("a"), { href: "/pair", assign }))
   server.use(
     http.get("*/api/auth/me", () => user ? HttpResponse.json(user) : HttpResponse.text("Unauthorized\n", { status: 403 })),
     http.get("*/api/auth/check-setup", () => HttpResponse.json({ setupRequired: false })),
@@ -70,6 +70,12 @@ function open(address: string) {
 
 const connectButton = () => screen.findByRole("button", { name: "Connect iPhone" }, LAZY_PAGE)
 
+async function signIn() {
+  fireEvent.change(await screen.findByLabelText("Username", undefined, LAZY_PAGE), { target: { value: "alice" } })
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password1234" } })
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }))
+}
+
 describe("Pair", () => {
   it.each([
     { manage: false, name: "view access unless the user allows more" },
@@ -83,6 +89,7 @@ describe("Pair", () => {
 
     await waitFor(() => expect(assign.mock.calls).toEqual([[`quinative://pair/callback?code=${CODE}&state=${STATE}`]]))
     expect(approvals).toEqual([{ codeChallenge: CHALLENGE, manageTorrents: manage }])
+    expect(readPairingRequest()).toBeNull()
     expect(await screen.findByText("Go back to qui on your iPhone.")).toBeTruthy()
     expect(screen.queryByRole("button")).toBeNull()
   })
@@ -110,13 +117,45 @@ describe("Pair", () => {
   it("returns to the approval after a password login", async () => {
     user = null
     const router = open(ADDRESS)
-    fireEvent.change(await screen.findByLabelText("Username", undefined, LAZY_PAGE), { target: { value: "alice" } })
-    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password1234" } })
-    fireEvent.click(screen.getByRole("button", { name: "Sign in" }))
+    await signIn()
 
     expect(await connectButton()).toBeTruthy()
     expect(router.state.location.search).toEqual({ state: STATE, code_challenge: CHALLENGE })
     expect(approvals).toEqual([])
+    expect(readPairingRequest()).toBeNull()
+  })
+
+  it("asks for fresh approval after the session expires during pairing", async () => {
+    server.use(http.post("*/api/auth/pair/approve", () => {
+      user = null
+      return HttpResponse.text("Unauthorized\n", { status: 403 })
+    }, { once: true }))
+    open(ADDRESS)
+    const connect = await connectButton()
+    fireEvent.click(screen.getByRole("switch", { name: "Allow torrent management" }))
+    fireEvent.click(connect)
+
+    await waitFor(() => expect(window.location.href).toMatch(/\/login$/))
+    expect(readPairingRequest()).toEqual({ state: STATE, code_challenge: CHALLENGE })
+    cleanup()
+    open("/login")
+    await signIn()
+    const confirm = await connectButton()
+    expect(assign).not.toHaveBeenCalled()
+    expect(approvals).toEqual([])
+    fireEvent.click(confirm)
+    await waitFor(() => expect(assign.mock.calls).toEqual([[`quinative://pair/callback?code=${CODE}&state=${STATE}`]]))
+    expect(approvals).toEqual([{ codeChallenge: CHALLENGE, manageTorrents: false }])
+    expect(readPairingRequest()).toBeNull()
+  })
+
+  it("forgets a failed approval when the user cancels", async () => {
+    server.use(http.post("*/api/auth/pair/approve", () => HttpResponse.json({ error: "busy" }, { status: 429 })))
+    open(ADDRESS)
+    fireEvent.click(await connectButton())
+    await screen.findByText("Couldn't connect. Try again.")
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(assign.mock.calls).toEqual([[`quinative://pair/callback?error=access_denied&state=${STATE}`]])
     expect(readPairingRequest()).toBeNull()
   })
 

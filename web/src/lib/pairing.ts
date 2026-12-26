@@ -48,5 +48,6 @@ export function clearPairingRequest(): void {
 }
 
 export function returnToApp(state: string, result: { code: string } | { error: "access_denied" }): void {
+  clearPairingRequest()
   window.location.assign(`${APP_CALLBACK}?${new URLSearchParams({ ...result, state })}`)
 }
