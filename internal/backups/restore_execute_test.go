@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -186,6 +187,35 @@ func TestApplyTagPlanRecordsCreatedAndDeletedTags(t *testing.T) {
 	require.NoError(t, svc.applyTagPlan(t.Context(), plan, &applied, &errs))
 	require.Empty(t, errs)
 	require.Equal(t, TagApplied{Created: []string{"new"}, Deleted: []string{"old"}}, applied.Tags)
+}
+
+type retryTagWriter struct {
+	steppedRestoreClient
+	batches [][]string
+}
+
+func (w *retryTagWriter) CreateTags(_ context.Context, _ int, tags []string) error {
+	w.batches = append(w.batches, slices.Clone(tags))
+	if slices.Contains(tags, "blocked") {
+		return errors.New("tag refused")
+	}
+	return nil
+}
+
+func TestApplyTagPlanRetriesFailedBatch(t *testing.T) {
+	t.Parallel()
+
+	writer := &retryTagWriter{}
+	svc := &Service{tagWriter: writer}
+	plan := &RestorePlan{InstanceID: 1, Tags: TagPlan{
+		Create: []TagSpec{{Name: "blocked"}, {Name: "movies"}},
+	}}
+	var applied RestoreApplied
+	var errs []RestoreError
+	require.NoError(t, svc.applyTagPlan(t.Context(), plan, &applied, &errs))
+	require.Equal(t, []string{"movies"}, applied.Tags.Created)
+	require.Equal(t, []RestoreError{{Operation: "create_tag", Target: "blocked", Message: "tag refused"}}, errs)
+	require.Equal(t, [][]string{{"blocked", "movies"}, {"blocked"}, {"movies"}}, writer.batches)
 }
 
 type resumeRecorder struct {
