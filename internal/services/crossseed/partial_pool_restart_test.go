@@ -18,11 +18,15 @@ import (
 	"github.com/autobrr/qui/pkg/hardlinktree"
 )
 
-const missingMiB = 3
+const (
+	missingMiB        = 3
+	restartSourceHash = "1111111111111111111111111111111111111111"
+	restartTargetHash = "2222222222222222222222222222222222222222"
+)
 
 func (r *partialPoolAuditRig) addUnfinished(t *testing.T, mode string) *models.CrossSeedPartialPoolMember {
 	t.Helper()
-	reg := partialPoolFilesystemRegistration(r.instance.ID, "source", mode, t.TempDir(),
+	reg := partialPoolFilesystemRegistration(r.instance.ID, restartSourceHash, mode, t.TempDir(),
 		models.CrossSeedPartialPoolMemberStatusVerifying, models.CrossSeedPartialPoolFileStatusPresent, nil)
 	reg.Files[0].MaterializedAtAdd = true
 	reg.Files = append(reg.Files, models.CrossSeedPartialPoolMemberFile{
@@ -224,8 +228,8 @@ func TestPartialPoolRestartsFromSavedFileReview(t *testing.T) {
 func TestPartialPoolRestartsFromSavedSharingPause(t *testing.T) {
 	r := newPartialPoolAuditRig(t)
 	r.limitMB = 10
-	source := r.add(t, "source", models.CrossSeedPartialPoolModeHardlink)
-	reg := partialPoolFilesystemRegistration(r.instance.ID, "target", models.CrossSeedPartialPoolModeHardlink, t.TempDir(),
+	source := r.add(t, restartSourceHash, models.CrossSeedPartialPoolModeHardlink)
+	reg := partialPoolFilesystemRegistration(r.instance.ID, restartTargetHash, models.CrossSeedPartialPoolModeHardlink, t.TempDir(),
 		models.CrossSeedPartialPoolMemberStatusWaiting, models.CrossSeedPartialPoolFileStatusMissing, nil)
 	pool, target, err := r.store.RegisterPartialPoolMember(t.Context(), reg)
 	require.NoError(t, err)
@@ -262,14 +266,14 @@ func TestPartialPoolRollsBackHardlinkFromRemovedMember(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			r := newPartialPoolAuditRig(t)
-			source := r.add(t, "source", models.CrossSeedPartialPoolModeHardlink)
+			source := r.add(t, restartSourceHash, models.CrossSeedPartialPoolModeHardlink)
 			video := source.Files[0]
 			sourcePath := filepath.Join(source.RootPath, filepath.FromSlash(video.RelativePath))
 			require.NoError(t, os.MkdirAll(filepath.Dir(sourcePath), 0o700))
 			require.NoError(t, os.WriteFile(sourcePath, []byte("synthetic payload"), 0o600))
 			targetRoot := filepath.Join(source.RootPath, "target")
 			_, target, err := r.store.RegisterPartialPoolMember(t.Context(), partialPoolFilesystemRegistration(
-				r.instance.ID, "target", models.CrossSeedPartialPoolModeHardlink, targetRoot,
+				r.instance.ID, restartTargetHash, models.CrossSeedPartialPoolModeHardlink, targetRoot,
 				models.CrossSeedPartialPoolMemberStatusRechecking, models.CrossSeedPartialPoolFileStatusVerifying, &video.ID))
 			require.NoError(t, err)
 			plan, err := hardlinktree.BuildSingleFilePlan(fsops.HostPaths, targetRoot, video.RelativePath, sourcePath)

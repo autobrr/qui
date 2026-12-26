@@ -56,10 +56,11 @@ func checkPartialPoolSavedReasonRules(t *testing.T, db *database.DB) {
 	} {
 		for j, text := range texts {
 			t.Run(fmt.Sprintf("%s member with %s file and %q", test.status, test.file, text), func(t *testing.T) {
-				key := fmt.Sprintf("%d-%d", i, j)
-				_, member, err := store.RegisterPartialPoolMember(ctx, partialPoolRegistration(t, firstID, firstID, "member-"+key, "", "", "source-"+key))
+				row := 3 * (i*len(texts) + j)
+				memberHash, candidateHash, sourceHash := fmt.Sprintf("%040x", row+1), fmt.Sprintf("%040x", row+2), fmt.Sprintf("%040x", row+3)
+				_, member, err := store.RegisterPartialPoolMember(ctx, partialPoolRegistration(t, firstID, firstID, memberHash, "", "", sourceHash))
 				require.NoError(t, err)
-				_, candidate, err := store.RegisterPartialPoolMember(ctx, partialPoolRegistration(t, secondID, firstID, "candidate-"+key, "", "", "source-"+key))
+				_, candidate, err := store.RegisterPartialPoolMember(ctx, partialPoolRegistration(t, secondID, firstID, candidateHash, "", "", sourceHash))
 				require.NoError(t, err)
 				require.Equal(t, member.PoolID, candidate.PoolID)
 				_, err = db.ExecContext(ctx, "UPDATE cross_seed_partial_pool_member_files SET status = ? WHERE id = ?", test.file, member.Files[1].ID)
@@ -78,13 +79,14 @@ func checkPartialPoolSavedReasonRules(t *testing.T, db *database.DB) {
 				pool, err := store.GetPartialPool(ctx, member.PoolID)
 				require.NoError(t, err)
 				at := slices.IndexFunc(pool.Members, func(loaded *models.CrossSeedPartialPoolMember) bool { return loaded.ID == member.ID })
+				loaded := &models.CrossSeedPartialPoolMember{Status: test.status, Reason: models.PartialPoolReasonFromText(text), Files: member.Files}
 				if test.status == "removed" {
 					require.Negative(t, at)
 				} else {
-					loaded := pool.Members[at]
-					require.Equal(t, slices.Contains(test.lookedUp, text), loaded.AwaitsRecheckStart())
-					require.Equal(t, test.status == "verifying" && slices.Contains(test.claimable, text), loaded.LeavesDownloadSlotFree())
+					loaded = pool.Members[at]
 				}
+				require.Equal(t, slices.Contains(test.lookedUp, text), loaded.AwaitsRecheckStart())
+				require.Equal(t, test.status == "verifying" && slices.Contains(test.claimable, text), loaded.LeavesDownloadSlotFree())
 
 				now := candidate.CreatedAt.Add(time.Hour)
 				claimed, err := store.ClaimPartialPoolDownloader(ctx, candidate.ID, 0, candidate.CreatedAt, now, now.Add(-time.Minute))
