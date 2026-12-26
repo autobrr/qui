@@ -1354,6 +1354,9 @@ func (h *CrossSeedHandler) StartSearchRun(w http.ResponseWriter, r *http.Request
 		RespondError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
+	if req.SkipAutoResumeSeededSearch != nil && !middleware.HasPermission(w, r, models.AreaCrossSeed, models.LevelWrite) {
+		return
+	}
 	selection, err := req.selection()
 	if err != nil {
 		RespondError(w, http.StatusBadRequest, err.Error())

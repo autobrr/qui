@@ -177,3 +177,46 @@ func TestLibrarySelectionRoutesNeedCrossSeedWriteOverEachInstance(t *testing.T) 
 	}
 	r.requireSelection(r.call(http.MethodGet, librarySettingsPath, "", http.StatusOK), nil, []int{}...)
 }
+
+func TestLibraryStartNeedsCrossSeedWriteToSetAutoResume(t *testing.T) {
+	r := newLibrarySelectionRig(t)
+	id := r.connect("TV", "tv")
+	runKey := r.crossSeedRunsRig.key(t, models.Permission{Area: models.AreaCrossSeed, Level: models.LevelRun})
+	runsKept := func() int {
+		t.Helper()
+		var list libraryListBody
+		require.NoError(t, json.Unmarshal([]byte(r.call(http.MethodGet, fmt.Sprintf("/api/cross-seed/search/runs?limit=1&instanceId=%d", id), "", http.StatusOK)), &list))
+		return list.FilterCounts.All
+	}
+	for _, tc := range []struct {
+		name, key string
+		cookie    *http.Cookie
+		field     string
+		refused   bool
+	}{
+		{name: "run key, stay paused", key: runKey, field: `"skipAutoResumeSeededSearch":true,`, refused: true},
+		{name: "run key, resume", key: runKey, field: `"skipAutoResumeSeededSearch":false,`, refused: true},
+		{name: "run key, saved choice", key: runKey},
+		{name: "write key, stay paused", key: r.key, field: `"skipAutoResumeSeededSearch":true,`},
+		{name: "write key, resume", key: r.key, field: `"skipAutoResumeSeededSearch":false,`},
+		{name: "browser session, stay paused", cookie: r.sessionCookie(t), field: `"skipAutoResumeSeededSearch":true,`},
+		{name: "browser session, resume", cookie: r.sessionCookie(t), field: `"skipAutoResumeSeededSearch":false,`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			before := runsKept()
+			status, answer := r.sendBody(t, http.MethodPost, libraryStartPath, tc.key, tc.cookie, fmt.Sprintf(`{"instanceIds":[%d],"categories":["other"],%s%s}`, id, tc.field, opsPick))
+			started := 0
+			if status == http.StatusAccepted {
+				r.events.waitRunEnd(t)
+				started = 1
+			}
+			require.Equal(t, before+started, runsKept())
+			if tc.refused {
+				require.Equal(t, http.StatusForbidden, status, answer)
+				require.Equal(t, "API key needs Cross-seed: write\n", answer)
+				return
+			}
+			require.Equal(t, http.StatusAccepted, status, answer)
+		})
+	}
+}

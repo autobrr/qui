@@ -301,13 +301,23 @@ func TestLibraryScanSelection_OnlyAnOutageBlocksTheScheduleOfOneInstance(t *test
 }
 
 func TestLibraryScanSelection_AManualStartUsesItsOwnAddSettings(t *testing.T) {
-	for _, skip := range []bool{true, false} {
-		t.Run(fmt.Sprintf("skip auto-resume %t", skip), func(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		saved   bool
+		choice  *bool
+		resumes int
+	}{
+		{name: "stay paused", choice: new(true)},
+		{name: "resume", saved: true, choice: new(false), resumes: 2},
+		{name: "saved choice, stay paused", saved: true},
+		{name: "saved choice, resume", resumes: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			r := newClientsRig(t, "Movies", "TV")
 			r.hold("Movies", "Movie1")
 			r.hold("TV", "Show1")
 			_, err := r.store.UpsertSettings(t.Context(), &models.CrossSeedAutomationSettings{
-				GazelleEnabled: true, OrpheusAPIKey: "ops-key", SeededSearchTags: []string{"saved"}, SkipAutoResumeSeededSearch: !skip,
+				GazelleEnabled: true, OrpheusAPIKey: "ops-key", SeededSearchTags: []string{"saved"}, SkipAutoResumeSeededSearch: tc.saved,
 			})
 			require.NoError(t, err)
 			started := r.save(t, SearchSettingsPatch{InstanceIDs: new(r.selection("TV")), SitePick: &r.settings.SitePick, ScheduleMaxSearches: new(1)})
@@ -316,7 +326,7 @@ func TestLibraryScanSelection_AManualStartUsesItsOwnAddSettings(t *testing.T) {
 
 			run, err := r.svc.StartSearchRun(t.Context(), SearchRunOptions{
 				InstanceIDs: r.selection("TV", "Movies"), SitePick: r.settings.SitePick,
-				SeededSearchTags: &[]string{"trial"}, SkipAutoResumeSeededSearch: &skip,
+				SeededSearchTags: &[]string{"trial"}, SkipAutoResumeSeededSearch: tc.choice,
 			})
 			require.NoError(t, err)
 			r.waitRunEnd(t)
@@ -328,7 +338,7 @@ func TestLibraryScanSelection_AManualStartUsesItsOwnAddSettings(t *testing.T) {
 				hash := r.site.offers[label].hash
 				require.Equal(t, []string{"trial"}, r.clients[name].AddedTags(hash))
 			}
-			require.Len(t, r.svc.settler.queue, map[bool]int{true: 0, false: 2}[skip], "the additions that wait for their resume")
+			require.Len(t, r.svc.settler.queue, tc.resumes, "the additions that wait for their resume")
 			after, err := r.svc.GetAutomationSettings(t.Context())
 			require.NoError(t, err)
 			require.Equal(t, before, after)

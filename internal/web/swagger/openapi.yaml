@@ -7140,7 +7140,7 @@ paths:
                   description: The tags that this run adds to a cross-seed, instead of the saved seededSearchTags. An empty list adds none.
                 skipAutoResumeSeededSearch:
                   type: boolean
-                  description: Whether the cross-seeds of this run stay paused, instead of the saved skipAutoResumeSeededSearch.
+                  description: 'Whether the cross-seeds of this run stay paused, instead of the saved skipAutoResumeSeededSearch. An API key needs `Cross-seed: write` to send true or false. With `Cross-seed: run`, omit it to use the saved setting.'
       responses:
         '202':
           description: Search run started
@@ -7150,6 +7150,12 @@ paths:
                 $ref: '#/components/schemas/CrossSeedSearchRun'
         '400':
           description: Invalid request body, no selected instance, an unknown instance, or no selected instance that can be searched
+        '403':
+          description: 'The API key has no `Cross-seed: run`, or the request sets `skipAutoResumeSeededSearch` and the key has no `Cross-seed: write`, or the key has an Instance limit. No run starts.'
+          content:
+            text/plain:
+              schema:
+                type: string
         '409':
           description: A Library Scan run is already active
         '500':
