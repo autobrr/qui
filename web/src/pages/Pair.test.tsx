@@ -103,7 +103,7 @@ describe("Pair", () => {
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(1))
   })
 
-  it("does not resume pairing on later visits after the server comes back", async () => {
+  it("clears the saved request when the server comes back", async () => {
     let offline = true
     server.use(http.get("*/api/auth/me", () => offline ? HttpResponse.error() : HttpResponse.json(user)))
     open(ADDRESS)
