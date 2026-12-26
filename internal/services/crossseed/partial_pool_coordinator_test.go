@@ -342,7 +342,7 @@ func TestSelectPartialPoolDownloaderChecksMissingFilesHardlinkAdmission(t *testi
 	member := partialPoolTestMember(1, 1, "alpha", partialPoolTestFile{"video.mkv", 100}, partialPoolTestFile{"release.nfo", 4})
 	member.Mode = models.CrossSeedPartialPoolModeHardlink
 	member.Status = models.CrossSeedPartialPoolMemberStatusVerifying
-	member.LastError = partialPoolRecheckPending
+	member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 	pool := &models.CrossSeedPartialPool{Members: []*models.CrossSeedPartialPoolMember{member}}
 	snapshot := partialPoolTestSnapshot(member, 4)
 	snapshot.torrent.State = qbt.TorrentStateMissingFiles
@@ -351,7 +351,7 @@ func TestSelectPartialPoolDownloaderChecksMissingFilesHardlinkAdmission(t *testi
 	require.Same(t, member, service.selectPartialPoolDownloader(t.Context(), pool, snapshots, now), "the deferred first recheck must run for a missingFiles hardlink admission")
 
 	member.Status = models.CrossSeedPartialPoolMemberStatusWaiting
-	member.LastError = ""
+	member.Reason = models.PartialPoolReason{}
 	require.Nil(t, service.selectPartialPoolDownloader(t.Context(), pool, snapshots, now), "a verified hardlink member in missingFiles must not be resumed")
 }
 
@@ -425,7 +425,7 @@ func TestPartialPoolStalledPauseFailureRetriesUntilStopped(t *testing.T) {
 	require.Equal(t, models.CrossSeedPartialPoolStatusActive, reloaded.Status)
 	member = reloaded.Members[0]
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, member.Status)
-	require.Equal(t, "stalled downloader could not be paused: synthetic pause failure", member.LastError)
+	require.Equal(t, models.PartialPoolReasonFromText("stalled downloader could not be paused: synthetic pause failure"), member.Reason)
 	require.True(t, member.ReviewPausePending)
 
 	syncManager.bulkActionErr = nil
@@ -442,7 +442,7 @@ func TestPartialPoolStalledPauseFailureRetriesUntilStopped(t *testing.T) {
 	require.NoError(t, err)
 	member = reloaded.Members[0]
 	require.False(t, member.ReviewPausePending)
-	require.Equal(t, "stalled downloader could not be paused: synthetic pause failure", member.LastError)
+	require.Equal(t, models.PartialPoolReasonFromText("stalled downloader could not be paused: synthetic pause failure"), member.Reason)
 }
 
 func TestSelectPartialPoolDownloaderWaitsForAvailablePoolFilePropagation(t *testing.T) {
@@ -454,7 +454,7 @@ func TestSelectPartialPoolDownloaderWaitsForAvailablePoolFilePropagation(t *test
 	source.Files[0].Status = models.CrossSeedPartialPoolFileStatusAvailable
 	target := partialPoolTestMember(2, 1, "target", partialPoolTestFile{"shared.mkv", 100})
 	target.Status = models.CrossSeedPartialPoolMemberStatusVerifying
-	target.LastError = partialPoolRecheckPending
+	target.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 	target.Files[0].WantedAtAdmission = true
 	pool := &models.CrossSeedPartialPool{Members: []*models.CrossSeedPartialPoolMember{source, target}}
 	for _, member := range pool.Members {
@@ -600,7 +600,7 @@ func TestPartialPoolDownloaderRetriesInstanceLookupFailure(t *testing.T) {
 	reloadedMember := partialPoolMemberByTorrentKey(reloaded, member.TorrentKey)
 	require.Equal(t, models.CrossSeedPartialPoolStatusActive, reloaded.Status)
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusWaiting, reloadedMember.Status)
-	require.Empty(t, reloadedMember.LastError)
+	require.Empty(t, reloadedMember.Reason)
 	require.Empty(t, syncManager.bulkActions)
 
 	retrySnapshot := partialPoolTestSnapshot(reloadedMember, reloadedMember.MissingBytes)
@@ -629,7 +629,7 @@ func TestPartialPoolLazyInitialVerificationSelectsAndFallsBack(t *testing.T) {
 			models.CrossSeedPartialPoolFileStatusMissing,
 			nil,
 		)
-		registration.Member.LastError = partialPoolRecheckPending
+		registration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 		pool, member, err := store.RegisterPartialPoolMember(t.Context(), registration)
 		require.NoError(t, err)
 		poolID = pool.ID
@@ -681,9 +681,9 @@ func TestPartialPoolLazyInitialVerificationSelectsAndFallsBack(t *testing.T) {
 		require.NotNil(t, member)
 		require.Equal(t, models.CrossSeedPartialPoolMemberStatusVerifying, member.Status)
 		if key == "candidate-alpha" {
-			require.Equal(t, partialPoolRecheckRequested, member.LastError)
+			require.Equal(t, models.PartialPoolReasonRecheckRequested, member.Reason.Kind())
 		} else {
-			require.Equal(t, partialPoolRecheckPending, member.LastError)
+			require.Equal(t, models.PartialPoolReasonRecheckPending, member.Reason.Kind())
 		}
 		require.Equal(t, models.CrossSeedPartialPoolFileStatusMissing, member.Files[0].Status)
 	}
@@ -699,13 +699,13 @@ func TestPartialPoolLazyInitialVerificationSelectsAndFallsBack(t *testing.T) {
 		switch key {
 		case "candidate-alpha":
 			require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, member.Status)
-			require.Equal(t, partialPoolRecheckUnobserved, member.LastError)
+			require.Equal(t, models.PartialPoolReasonFromText(partialPoolRecheckUnobserved), member.Reason)
 		case "candidate-beta":
 			require.Equal(t, models.CrossSeedPartialPoolMemberStatusVerifying, member.Status)
-			require.Equal(t, partialPoolRecheckRequested, member.LastError)
+			require.Equal(t, models.PartialPoolReasonRecheckRequested, member.Reason.Kind())
 		default:
 			require.Equal(t, models.CrossSeedPartialPoolMemberStatusVerifying, member.Status)
-			require.Equal(t, partialPoolRecheckPending, member.LastError)
+			require.Equal(t, models.PartialPoolReasonRecheckPending, member.Reason.Kind())
 		}
 	}
 	require.Equal(t, []string{"recheck:" + fakeHash("candidate-alpha"), "recheck:" + fakeHash("candidate-beta")}, sync.bulkActions)
@@ -740,7 +740,7 @@ func TestPartialPoolCoordinatorActivelyObservesRequestedRecheck(t *testing.T) {
 		models.CrossSeedPartialPoolFileStatusMissing,
 		nil,
 	)
-	registration.Member.LastError = partialPoolRecheckRequested
+	registration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckRequested)
 	pool, member, err := store.RegisterPartialPoolMember(t.Context(), registration)
 	require.NoError(t, err)
 
@@ -775,7 +775,7 @@ func TestPartialPoolCoordinatorActivelyObservesRequestedRecheck(t *testing.T) {
 
 	require.Eventually(t, func() bool {
 		reloaded, loadErr := store.GetPartialPool(t.Context(), pool.ID)
-		return loadErr == nil && partialPoolMemberByTorrentKey(reloaded, member.TorrentKey).LastError == partialPoolRecheckObserved
+		return loadErr == nil && partialPoolMemberByTorrentKey(reloaded, member.TorrentKey).Reason.Kind() == models.PartialPoolReasonRecheckObserved
 	}, 2*time.Second, 20*time.Millisecond, "the short observation poll must witness checking before the 10-second sweep")
 	require.Zero(t, syncManager.actionCount("recheck:"+member.TorrentKey), "the durable request must be observed without issuing another recheck")
 
@@ -804,7 +804,7 @@ func TestPartialPoolDisabledCoordinatorObservesRequestedRecheck(t *testing.T) {
 		models.CrossSeedPartialPoolFileStatusMissing,
 		nil,
 	)
-	registration.Member.LastError = partialPoolRecheckRequested
+	registration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckRequested)
 	pool, member, err := store.RegisterPartialPoolMember(t.Context(), registration)
 	require.NoError(t, err)
 
@@ -829,14 +829,14 @@ func TestPartialPoolDisabledCoordinatorObservesRequestedRecheck(t *testing.T) {
 	reloaded, err := store.GetPartialPool(t.Context(), pool.ID)
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedPartialPoolStatusActive, reloaded.Status)
-	require.Equal(t, partialPoolRecheckRequested, reloaded.Members[0].LastError)
+	require.Equal(t, models.PartialPoolReasonRecheckRequested, reloaded.Members[0].Reason.Kind())
 
 	require.NoError(t, store.SetPartialPoolStatus(t.Context(), pool.ID, models.CrossSeedPartialPoolStatusDormant))
 	syncManager.setState(qbt.TorrentStateCheckingDl)
 	service.observeRequestedPartialPoolRechecks(t.Context(), now.Add(time.Second))
 	reloaded, err = store.GetPartialPool(t.Context(), pool.ID)
 	require.NoError(t, err)
-	require.Equal(t, partialPoolRecheckObserved, reloaded.Members[0].LastError)
+	require.Equal(t, models.PartialPoolReasonRecheckObserved, reloaded.Members[0].Reason.Kind())
 
 	syncManager.setState(qbt.TorrentStateStoppedUp)
 	service.reconcilePartialPoolsScheduled(t.Context(), now.Add(2*time.Second), partialPoolWake{}, true)
@@ -844,7 +844,7 @@ func TestPartialPoolDisabledCoordinatorObservesRequestedRecheck(t *testing.T) {
 	reloaded, err = store.GetPartialPool(t.Context(), pool.ID)
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusVerifying, reloaded.Members[0].Status)
-	require.Equal(t, partialPoolRecheckObserved, reloaded.Members[0].LastError)
+	require.Equal(t, models.PartialPoolReasonRecheckObserved, reloaded.Members[0].Reason.Kind())
 	require.NotEqual(t, models.CrossSeedPartialPoolMemberStatusManual, reloaded.Members[0].Status)
 	require.Zero(t, syncManager.actionCount("recheck:"+member.TorrentKey))
 }
@@ -864,7 +864,7 @@ func TestPartialPoolCoordinatorUsesPersistedAdmissionDeadline(t *testing.T) {
 		models.CrossSeedPartialPoolFileStatusMissing,
 		nil,
 	)
-	registration.Member.LastError = partialPoolRecheckPending
+	registration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 	pool, member, err := store.RegisterPartialPoolMember(t.Context(), registration)
 	require.NoError(t, err)
 
@@ -903,7 +903,7 @@ func TestPartialPoolCoordinatorUsesPersistedAdmissionDeadline(t *testing.T) {
 
 	reloaded, err := store.GetPartialPool(t.Context(), pool.ID)
 	require.NoError(t, err)
-	require.Equal(t, partialPoolRecheckRequested, partialPoolMemberByTorrentKey(reloaded, member.TorrentKey).LastError)
+	require.Equal(t, models.PartialPoolReasonRecheckRequested, partialPoolMemberByTorrentKey(reloaded, member.TorrentKey).Reason.Kind())
 }
 
 func TestPartialPoolTargetedWakeDoesNotReconcileDormantPool(t *testing.T) {
@@ -923,7 +923,7 @@ func TestPartialPoolTargetedWakeDoesNotReconcileDormantPool(t *testing.T) {
 		registration.SourceAliases = nil
 		registration.MatchedTorrentKey = source
 		registration.MatchedAliases = []string{source}
-		registration.Member.LastError = partialPoolRecheckPending
+		registration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 		pool, member, err := store.RegisterPartialPoolMember(t.Context(), registration)
 		require.NoError(t, err)
 		return pool, member
@@ -970,7 +970,7 @@ func TestPartialPoolTargetedWakeDoesNotReconcileDormantPool(t *testing.T) {
 	reloadedDormant, err := store.GetPartialPool(t.Context(), dormantPool.ID)
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedPartialPoolStatusDormant, reloadedDormant.Status)
-	require.Equal(t, partialPoolRecheckPending, partialPoolMemberByTorrentKey(reloadedDormant, dormant.TorrentKey).LastError)
+	require.Equal(t, models.PartialPoolReasonRecheckPending, partialPoolMemberByTorrentKey(reloadedDormant, dormant.TorrentKey).Reason.Kind())
 
 	service.reconcilePartialPools(t.Context(), now, partialPoolWake{})
 	require.Equal(t, []string{"recheck:" + target.TorrentKey, "recheck:" + dormant.TorrentKey}, syncManager.recordedActions(), "a global settings wake must recover dormant pools")
@@ -1077,7 +1077,7 @@ func TestPartialPoolIncompleteInventoryBlocksDownloaderSelection(t *testing.T) {
 		models.CrossSeedPartialPoolFileStatusMissing,
 		nil,
 	)
-	unseenRegistration.Member.LastError = partialPoolRecheckPending
+	unseenRegistration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 	unseenRegistration.Member.MissingBytes = unseenRegistration.Files[0].SizeBytes
 	pool, unseen, err := store.RegisterPartialPoolMember(t.Context(), unseenRegistration)
 	require.NoError(t, err)
@@ -1169,7 +1169,7 @@ func TestPartialPoolStatusPersistenceFailureRequestsFullScanRetry(t *testing.T) 
 		models.CrossSeedPartialPoolFileStatusMissing,
 		nil,
 	)
-	registration.Member.LastError = partialPoolRecheckPending
+	registration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 	pool, member, err := store.RegisterPartialPoolMember(t.Context(), registration)
 	require.NoError(t, err)
 	require.NoError(t, store.SetPartialPoolStatus(t.Context(), pool.ID, models.CrossSeedPartialPoolStatusDormant))
@@ -1213,7 +1213,7 @@ func TestPartialPoolStatusPersistenceFailureRequestsFullScanRetry(t *testing.T) 
 	reloaded, err := store.GetPartialPool(t.Context(), pool.ID)
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedPartialPoolStatusActive, reloaded.Status, "the pre-reconciliation activation keeps recheck observation scheduled")
-	require.Equal(t, partialPoolRecheckRequested, reloaded.Members[0].LastError)
+	require.Equal(t, models.PartialPoolReasonRecheckRequested, reloaded.Members[0].Reason.Kind())
 }
 
 func TestPartialPoolClaimFailureKeepsActiveRecoverySchedule(t *testing.T) {
@@ -1863,7 +1863,7 @@ func TestPartialPoolInitialPropagationSettlesBeforeDownloaderRepair(t *testing.T
 					Status:            models.CrossSeedPartialPoolFileStatusMissing,
 				})
 			}
-			targetRegistration.Member.LastError = partialPoolRecheckObserved
+			targetRegistration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckObserved)
 			_, target, err := store.RegisterPartialPoolMember(t.Context(), targetRegistration)
 			require.NoError(t, err)
 
@@ -1941,7 +1941,7 @@ func TestPartialPoolFailedRecheckCannotPublishOptimisticCompletion(t *testing.T)
 		models.CrossSeedPartialPoolFileStatusMissing,
 		nil,
 	)
-	registration.Member.LastError = partialPoolRecheckPending
+	registration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 	pool, member, err := store.RegisterPartialPoolMember(t.Context(), registration)
 	require.NoError(t, err)
 
@@ -1965,7 +1965,7 @@ func TestPartialPoolFailedRecheckCannotPublishOptimisticCompletion(t *testing.T)
 	require.NoError(t, err)
 	failed := partialPoolMemberByTorrentKey(pool, member.TorrentKey)
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, failed.Status)
-	require.NotEmpty(t, failed.LastError)
+	require.NotEmpty(t, failed.Reason)
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusMissing, failed.Files[0].Status)
 
 	requirePartialPoolReconciled(t, service, requestAt.Add(partialPoolRecheckObserveTimeout), pool, map[int64]*partialPoolMemberSnapshot{member.ID: snapshot}, 0)
@@ -2099,7 +2099,7 @@ func TestObservePartialPoolMembersRemovesPendingAdmissionAfterVisibilityGrace(t 
 		models.CrossSeedPartialPoolFileStatusPresent,
 		nil,
 	)
-	registration.Member.LastError = partialPoolRecheckPending
+	registration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 	pool, member, err := store.RegisterPartialPoolMember(t.Context(), registration)
 	require.NoError(t, err)
 
@@ -2124,7 +2124,7 @@ func TestObservePartialPoolMembersRetainsPendingAdmissionWithoutAuthoritativeAbs
 		models.CrossSeedPartialPoolFileStatusPresent,
 		nil,
 	)
-	registration.Member.LastError = partialPoolRecheckPending
+	registration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 	pool, member, err := store.RegisterPartialPoolMember(t.Context(), registration)
 	require.NoError(t, err)
 
@@ -2218,7 +2218,7 @@ func TestPartialPoolAdmissionDriftPausesForReview(t *testing.T) {
 			reloaded, err := store.GetPartialPool(t.Context(), pool.ID)
 			require.NoError(t, err)
 			require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, reloaded.Members[0].Status)
-			require.Equal(t, test.reason, reloaded.Members[0].LastError)
+			require.Equal(t, models.PartialPoolReasonFromText(test.reason), reloaded.Members[0].Reason)
 			require.True(t, reloaded.Members[0].ReviewPausePending)
 		})
 	}
@@ -2386,7 +2386,7 @@ func TestPartialPoolAdmissionDriftWaitsForSettledPause(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, models.CrossSeedPartialPoolStatusActive, reloaded.Status, "live state must retain the recovery schedule")
 			require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, reloaded.Members[0].Status)
-			require.Equal(t, "qBittorrent save path no longer matches admitted root", reloaded.Members[0].LastError)
+			require.Equal(t, models.PartialPoolReasonFromText("qBittorrent save path no longer matches admitted root"), reloaded.Members[0].Reason)
 			require.True(t, reloaded.Members[0].ReviewPausePending)
 
 			syncManager.mu.Lock()
@@ -2407,7 +2407,7 @@ func TestPartialPoolAdmissionDriftWaitsForSettledPause(t *testing.T) {
 			reloaded, err = store.GetPartialPool(t.Context(), pool.ID)
 			require.NoError(t, err)
 			require.Equal(t, models.CrossSeedPartialPoolStatusActive, reloaded.Status, "restoring admission evidence must not discard the pending pause")
-			require.Equal(t, "qBittorrent save path no longer matches admitted root", reloaded.Members[0].LastError)
+			require.Equal(t, models.PartialPoolReasonFromText("qBittorrent save path no longer matches admitted root"), reloaded.Members[0].Reason)
 			require.True(t, reloaded.Members[0].ReviewPausePending)
 			require.Equal(t, []string{"pause:" + member.TorrentKey, "pause:" + member.TorrentKey}, syncManager.recordedActions())
 
@@ -2419,7 +2419,7 @@ func TestPartialPoolAdmissionDriftWaitsForSettledPause(t *testing.T) {
 			reloaded, err = store.GetPartialPool(t.Context(), pool.ID)
 			require.NoError(t, err)
 			require.Equal(t, models.CrossSeedPartialPoolStatusDormant, reloaded.Status, "a fresh stopped observation may settle the review state")
-			require.Equal(t, "qBittorrent save path no longer matches admitted root", reloaded.Members[0].LastError)
+			require.Equal(t, models.PartialPoolReasonFromText("qBittorrent save path no longer matches admitted root"), reloaded.Members[0].Reason)
 			require.False(t, reloaded.Members[0].ReviewPausePending)
 			require.Equal(t, []string{"pause:" + member.TorrentKey, "pause:" + member.TorrentKey}, syncManager.recordedActions())
 		})
@@ -2507,21 +2507,21 @@ func TestPartialPoolCompletedDependentResumesDurably(t *testing.T) {
 	reloaded, err := store.GetPartialPool(ctx, member.PoolID)
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusComplete, reloaded.Members[0].Status)
-	require.Empty(t, reloaded.Members[0].LastError)
+	require.Empty(t, reloaded.Members[0].Reason)
 	require.Equal(t, int64(1), *reloaded.Members[0].ResumeAttempts)
 
 	snapshot.torrent.State = qbt.TorrentStateMissingFiles
 	handled, _ := service.reconcilePartialPoolExceptionalState(ctx, time.Now(), reloaded.Members[0], snapshot)
 	require.True(t, handled)
 	require.Equal(t, []string{"resume:" + fakeHash("dependent"), "resume:" + fakeHash("dependent")}, sync.bulkActions)
-	require.Empty(t, reloaded.Members[0].LastError)
+	require.Empty(t, reloaded.Members[0].Reason)
 	require.Equal(t, int64(2), *reloaded.Members[0].ResumeAttempts)
 
 	snapshot.torrent.State = qbt.TorrentStateUploading
 	service.reconcilePartialPoolComplete(ctx, reloaded.Members[0], snapshot)
 	reloaded, err = store.GetPartialPool(ctx, member.PoolID)
 	require.NoError(t, err)
-	require.Empty(t, reloaded.Members[0].LastError)
+	require.Empty(t, reloaded.Members[0].Reason)
 	require.Nil(t, reloaded.Members[0].ResumeAttempts)
 }
 
@@ -2578,7 +2578,7 @@ func TestPartialPoolExceptionalStateRecovery(t *testing.T) {
 	for attempt := 1; attempt <= partialPoolRecoveryLimit; attempt++ {
 		handled, _ := service.reconcilePartialPoolExceptionalState(ctx, now, member, snapshot)
 		require.True(t, handled)
-		require.Empty(t, member.LastError)
+		require.Empty(t, member.Reason)
 		require.Equal(t, int64(attempt), *member.RecoveryAttempts)
 		now = member.UpdatedAt.Add(partialPoolRecheckGrace)
 	}
@@ -2600,7 +2600,7 @@ func TestPartialPoolExceptionalStateRecovery(t *testing.T) {
 	recoveredSnapshot.torrent.State = qbt.TorrentStateStoppedDl
 	handled, _ = service.reconcilePartialPoolExceptionalState(ctx, recovered.UpdatedAt.Add(partialPoolRecheckGrace), recovered, recoveredSnapshot)
 	require.False(t, handled)
-	require.Empty(t, recovered.LastError)
+	require.Empty(t, recovered.Reason)
 	require.Nil(t, recovered.RecoveryAttempts)
 
 	hardlinkMember := register("hardlink", models.CrossSeedPartialPoolModeHardlink)
@@ -2622,7 +2622,7 @@ func TestPartialPoolExceptionalStateRecovery(t *testing.T) {
 	require.NoError(t, err)
 	rejected = partialPoolMemberByTorrentKey(reloaded, rejected.TorrentKey)
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, rejected.Status)
-	require.Contains(t, rejected.LastError, "synthetic recheck failure")
+	require.Contains(t, rejected.Reason.LogText(), "synthetic recheck failure")
 }
 
 type partialPoolTestFile struct {

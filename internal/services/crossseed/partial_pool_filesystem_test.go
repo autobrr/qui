@@ -226,7 +226,7 @@ func TestPartialPoolHardlinkMissingFilesSettlesRollbackBeforeExceptionalState(t 
 				models.CrossSeedPartialPoolFileStatusVerifying,
 				&sourceFileID,
 			)
-			targetRegistration.Member.LastError = partialPoolRecheckObserved
+			targetRegistration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckObserved)
 			_, target, err := store.RegisterPartialPoolMember(t.Context(), targetRegistration)
 			require.NoError(t, err)
 
@@ -260,7 +260,7 @@ func TestPartialPoolHardlinkMissingFilesSettlesRollbackBeforeExceptionalState(t 
 			require.NoError(t, err)
 			target = partialPoolMemberByTorrentKey(pool, target.TorrentKey)
 			require.Equal(t, status, target.Status)
-			require.Equal(t, partialPoolRecheckRequested, target.LastError)
+			require.Equal(t, models.PartialPoolReasonRecheckRequested, target.Reason.Kind())
 			require.Equal(t, models.CrossSeedPartialPoolFileStatusMissing, target.Files[0].Status)
 			require.Nil(t, target.Files[0].SourceFileID)
 			require.Equal(t, []string{"recheck:" + target.TorrentKey}, sync.bulkActions)
@@ -293,7 +293,7 @@ func TestPartialPoolOrphanedPropagationClaimResetsOrRetries(t *testing.T) {
 				models.CrossSeedPartialPoolFileStatusPropagating,
 				&sourceFileID,
 			)
-			targetRegistration.Files[0].LastError = "stale propagation error"
+			targetRegistration.Files[0].Reason = models.PartialPoolReasonFromText("stale propagation error")
 			_, _, err = store.RegisterPartialPoolMember(t.Context(), targetRegistration)
 			require.NoError(t, err)
 			pool, err = store.GetPartialPool(t.Context(), pool.ID)
@@ -320,7 +320,7 @@ func TestPartialPoolOrphanedPropagationClaimResetsOrRetries(t *testing.T) {
 			}
 			require.Equal(t, models.CrossSeedPartialPoolFileStatusMissing, target.Files[0].Status)
 			require.Nil(t, target.Files[0].SourceFileID)
-			require.Empty(t, target.Files[0].LastError)
+			require.Empty(t, target.Files[0].Reason)
 			require.False(t, targetSnapshot.stateRetryPending)
 		})
 	}
@@ -356,7 +356,7 @@ func TestPartialPoolReflinkVerificationFailureKeepsTargetForRepair(t *testing.T)
 		models.CrossSeedPartialPoolFileStatusVerifying,
 		&sourceFileID,
 	)
-	targetRegistration.Member.LastError = partialPoolRecheckObserved
+	targetRegistration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckObserved)
 	_, _, err = store.RegisterPartialPoolMember(ctx, targetRegistration)
 	require.NoError(t, err)
 
@@ -375,7 +375,7 @@ func TestPartialPoolReflinkVerificationFailureKeepsTargetForRepair(t *testing.T)
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusWaiting, target.Status)
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusMissing, target.Files[0].Status)
 	require.Nil(t, target.Files[0].SourceFileID)
-	require.NotEmpty(t, target.Files[0].LastError)
+	require.NotEmpty(t, target.Files[0].Reason)
 	require.FileExists(t, targetPath)
 }
 
@@ -601,8 +601,8 @@ func TestPartialPoolPersistedPropagationRejectsUnavailableOrIncompleteSource(t *
 			reloadedTarget := partialPoolMemberByTorrentKey(reloaded, target.TorrentKey)
 			require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, reloadedTarget.Status)
 			require.Equal(t, models.CrossSeedPartialPoolFileStatusManual, reloadedTarget.Files[0].Status)
-			require.Equal(t, testCase.reason, reloadedTarget.LastError)
-			require.Equal(t, testCase.reason, reloadedTarget.Files[0].LastError)
+			require.Equal(t, models.PartialPoolReasonFromText(testCase.reason), reloadedTarget.Reason)
+			require.Equal(t, models.PartialPoolReasonFromText(testCase.reason), reloadedTarget.Files[0].Reason)
 		})
 	}
 }
@@ -788,7 +788,7 @@ func TestPartialPoolPropagationFinalTransitionFailureRetainsRetryState(t *testin
 				require.False(t, targetSnapshot.stateRetryPending)
 				require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, reloadedTarget.Status)
 				require.Equal(t, models.CrossSeedPartialPoolFileStatusManual, reloadedTarget.Files[0].Status)
-				require.Equal(t, "reflink propagation rollback failed: synthetic directory cleanup failure", reloadedTarget.LastError)
+				require.Equal(t, models.PartialPoolReasonFromText("reflink propagation rollback failed: synthetic directory cleanup failure"), reloadedTarget.Reason)
 				actual, readErr := os.ReadFile(targetPath)
 				require.NoError(t, readErr)
 				require.Equal(t, replacement, actual)
@@ -837,8 +837,8 @@ func TestPartialPoolReflinkPropagationHandlesIncompletePlaceholderBeforeRecheck(
 		{name: "replaces stopped placeholder before recheck"},
 		{name: "replaces missingFiles placeholder before first recheck", missingFiles: true},
 		{name: "recovers missingFiles propagation claim before first recheck", missingFiles: true, persistedPropagation: true},
-		{name: "waits for delayed requested check before recovering propagation", targetAbsent: true, missingFiles: true, persistedPropagation: true, recheckState: partialPoolRecheckRequested, delayedCheck: true},
-		{name: "invalidates observed recheck after persisted propagation", targetAbsent: true, missingFiles: true, persistedPropagation: true, rechecking: true, recheckState: partialPoolRecheckObserved},
+		{name: "waits for delayed requested check before recovering propagation", targetAbsent: true, missingFiles: true, persistedPropagation: true, recheckState: "partial pool recheck requested", delayedCheck: true},
+		{name: "invalidates observed recheck after persisted propagation", targetAbsent: true, missingFiles: true, persistedPropagation: true, rechecking: true, recheckState: "partial pool recheck observed"},
 		{name: "retries persisted propagation while source is checking", targetAbsent: true, missingFiles: true, persistedPropagation: true, sourceChecking: true},
 		{name: "retries persisted propagation after live state refresh failure", targetAbsent: true, missingFiles: true, persistedPropagation: true, liveRefreshBlocked: true},
 		{name: "source moved before linking", targetAbsent: true, missingFiles: true, persistedPropagation: true, sourceMovedOnRefresh: true},
@@ -908,9 +908,9 @@ func TestPartialPoolReflinkPropagationHandlesIncompletePlaceholderBeforeRecheck(
 			)
 			targetRegistration.Files[0].ReplaceableAtAdd = !testCase.unownedTarget
 			if testCase.recheckState != "" {
-				targetRegistration.Member.LastError = testCase.recheckState
+				targetRegistration.Member.Reason = models.PartialPoolReasonFromText(testCase.recheckState)
 			} else if !testCase.waiting {
-				targetRegistration.Member.LastError = partialPoolRecheckPending
+				targetRegistration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 			}
 			_, _, err = store.RegisterPartialPoolMember(t.Context(), targetRegistration)
 			require.NoError(t, err)
@@ -1037,7 +1037,7 @@ func TestPartialPoolReflinkPropagationHandlesIncompletePlaceholderBeforeRecheck(
 				require.NoError(t, err)
 				source = partialPoolMemberByTorrentKey(pool, "source")
 				target = partialPoolMemberByTorrentKey(pool, "target")
-				require.Equal(t, partialPoolRecheckPending, target.LastError)
+				require.Equal(t, models.PartialPoolReasonRecheckPending, target.Reason.Kind())
 				require.Equal(t, models.CrossSeedPartialPoolFileStatusPropagating, target.Files[0].Status)
 				require.NoDirExists(t, filepath.Dir(targetPath))
 				require.Empty(t, sync.bulkActions)
@@ -1053,7 +1053,7 @@ func TestPartialPoolReflinkPropagationHandlesIncompletePlaceholderBeforeRecheck(
 				require.NoError(t, err)
 				source = partialPoolMemberByTorrentKey(pool, "source")
 				target = partialPoolMemberByTorrentKey(pool, "target")
-				require.Equal(t, partialPoolRecheckRequested, target.LastError)
+				require.Equal(t, models.PartialPoolReasonRecheckRequested, target.Reason.Kind())
 				require.Equal(t, models.CrossSeedPartialPoolFileStatusPropagating, target.Files[0].Status)
 				require.NoDirExists(t, filepath.Dir(targetPath))
 				require.Empty(t, sync.bulkActions)
@@ -1068,7 +1068,7 @@ func TestPartialPoolReflinkPropagationHandlesIncompletePlaceholderBeforeRecheck(
 				require.NoError(t, err)
 				source = partialPoolMemberByTorrentKey(pool, "source")
 				target = partialPoolMemberByTorrentKey(pool, "target")
-				require.Equal(t, partialPoolRecheckObserved, target.LastError)
+				require.Equal(t, models.PartialPoolReasonRecheckObserved, target.Reason.Kind())
 				require.Equal(t, models.CrossSeedPartialPoolFileStatusPropagating, target.Files[0].Status)
 				require.NoDirExists(t, filepath.Dir(targetPath))
 				require.Empty(t, sync.bulkActions)
@@ -1085,7 +1085,7 @@ func TestPartialPoolReflinkPropagationHandlesIncompletePlaceholderBeforeRecheck(
 				source = partialPoolMemberByTorrentKey(pool, "source")
 				target = partialPoolMemberByTorrentKey(pool, "target")
 				require.Equal(t, models.CrossSeedPartialPoolMemberStatusVerifying, target.Status)
-				require.Equal(t, partialPoolRecheckPending, target.LastError)
+				require.Equal(t, models.PartialPoolReasonRecheckPending, target.Reason.Kind())
 				require.Equal(t, models.CrossSeedPartialPoolFileStatusPropagating, target.Files[0].Status)
 				require.NotNil(t, target.Files[0].SourceFileID)
 				require.Equal(t, source.Files[0].ID, *target.Files[0].SourceFileID)
@@ -1119,10 +1119,10 @@ func TestPartialPoolReflinkPropagationHandlesIncompletePlaceholderBeforeRecheck(
 				require.Equal(t, placeholder, targetPayload)
 				require.Equal(t, 1, materializeCalls)
 				require.Equal(t, models.CrossSeedPartialPoolMemberStatusVerifying, target.Status)
-				require.Equal(t, partialPoolRecheckRequested, target.LastError)
+				require.Equal(t, models.PartialPoolReasonRecheckRequested, target.Reason.Kind())
 				require.Equal(t, models.CrossSeedPartialPoolFileStatusMissing, target.Files[0].Status)
 				require.Nil(t, target.Files[0].SourceFileID)
-				require.Empty(t, target.Files[0].LastError)
+				require.Empty(t, target.Files[0].Reason)
 				require.Equal(t, []string{"recheck:" + fakeHash("target")}, sync.bulkActions)
 				require.True(t, service.partialPoolPropagationPairRejected(source, source.Files[0], target, target.Files[0]))
 				return
@@ -1145,14 +1145,14 @@ func TestPartialPoolReflinkPropagationHandlesIncompletePlaceholderBeforeRecheck(
 				expectedStatus = models.CrossSeedPartialPoolMemberStatusRechecking
 			}
 			require.Equal(t, expectedStatus, target.Status)
-			require.Equal(t, partialPoolRecheckRequested, target.LastError)
+			require.Equal(t, models.PartialPoolReasonRecheckRequested, target.Reason.Kind())
 			require.Equal(t, models.CrossSeedPartialPoolFileStatusVerifying, target.Files[0].Status)
 			require.Equal(t, []string{"recheck:" + fakeHash("target")}, sync.bulkActions)
 			if testCase.recheckState != "" {
 				expectedResetState := testCase.recheckState
 				if testCase.delayedCheck {
-					expectedResetState = partialPoolRecheckObserved
-					require.Contains(t, debugLogs.String(), `"message":"Partial pool recheck observed"`)
+					expectedResetState = "partial pool recheck observed"
+					require.Contains(t, debugLogs.String(), `"message":"Partial pool recheck request saved"`)
 				}
 				require.NotContains(t, debugLogs.String(), `"message":"Reconciling partial completion pool"`)
 				require.NotContains(t, debugLogs.String(), `"message":"Partial pool file propagation waiting`)
@@ -1295,7 +1295,7 @@ func TestPartialPoolMixedPersistedPropagationWaitsBeforeRecheck(t *testing.T) {
 	require.NoError(t, err)
 	target = partialPoolMemberByTorrentKey(pool, "target")
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusWaiting, target.Status)
-	require.Empty(t, target.LastError)
+	require.Empty(t, target.Reason)
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusVerifying, target.Files[0].Status)
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusPropagating, target.Files[1].Status)
 	require.Empty(t, sync.bulkActions)
@@ -1311,7 +1311,7 @@ func TestPartialPoolMixedPersistedPropagationWaitsBeforeRecheck(t *testing.T) {
 	require.NoError(t, err)
 	target = partialPoolMemberByTorrentKey(pool, "target")
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusRechecking, target.Status)
-	require.Equal(t, partialPoolRecheckRequested, target.LastError)
+	require.Equal(t, models.PartialPoolReasonRecheckRequested, target.Reason.Kind())
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusVerifying, target.Files[0].Status)
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusVerifying, target.Files[1].Status)
 	require.Equal(t, []string{"recheck:" + fakeHash("target")}, sync.bulkActions)
@@ -1375,7 +1375,7 @@ func TestPartialPoolInitialPropagationWaitsForEveryCheckingSourceBeforeRecheck(t
 		models.CrossSeedPartialPoolFileStatusMissing,
 		nil,
 	)
-	targetRegistration.Member.LastError = partialPoolRecheckPending
+	targetRegistration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 	targetRegistration.Member.MissingBytes = int64(len(files[0].payload) + len(files[1].payload))
 	targetRegistration.Files = make([]models.CrossSeedPartialPoolMemberFile, 0, len(files))
 	for index, file := range files {
@@ -1450,7 +1450,7 @@ func TestPartialPoolInitialPropagationWaitsForEveryCheckingSourceBeforeRecheck(t
 	require.NoError(t, err)
 	target = partialPoolMemberByTorrentKey(pool, "target")
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusVerifying, target.Status)
-	require.Equal(t, partialPoolRecheckPending, target.LastError)
+	require.Equal(t, models.PartialPoolReasonRecheckPending, target.Reason.Kind())
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusVerifying, target.Files[0].Status)
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusMissing, target.Files[1].Status)
 	require.Empty(t, sync.bulkActions)
@@ -1472,7 +1472,7 @@ func TestPartialPoolInitialPropagationWaitsForEveryCheckingSourceBeforeRecheck(t
 	require.NoError(t, err)
 	target = partialPoolMemberByTorrentKey(pool, "target")
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusVerifying, target.Status)
-	require.Equal(t, partialPoolRecheckRequested, target.LastError)
+	require.Equal(t, models.PartialPoolReasonRecheckRequested, target.Reason.Kind())
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusVerifying, target.Files[0].Status)
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusVerifying, target.Files[1].Status)
 	require.Equal(t, []string{"recheck:" + fakeHash("target")}, sync.bulkActions)
@@ -1625,14 +1625,14 @@ func TestPartialPoolManualPropagationDropsCreatedHandle(t *testing.T) {
 			member.Files[0].ID: {},
 		},
 	}
-	service.markPartialPoolPropagationManual(t.Context(), member, member.Files[0], "verification_failed", "synthetic verification failure")
+	service.markPartialPoolPropagationManual(t.Context(), member, member.Files[0], "verification_failed", models.PartialPoolReasonFromText("synthetic verification failure"))
 	require.Nil(t, service.loadPartialPoolCreated(member.Files[0].ID))
 
 	pool, err = store.GetPartialPool(t.Context(), pool.ID)
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, pool.Members[0].Status)
 	require.Equal(t, models.CrossSeedPartialPoolFileStatusManual, pool.Members[0].Files[0].Status)
-	require.Equal(t, "synthetic verification failure", pool.Members[0].Files[0].LastError)
+	require.Equal(t, models.PartialPoolReasonFromText("synthetic verification failure"), pool.Members[0].Files[0].Reason)
 }
 
 func TestPartialPoolCreatedConcurrentAccess(t *testing.T) {
@@ -1712,7 +1712,7 @@ func TestPartialPoolPropagationPauseFailureRetriesUntilStopped(t *testing.T) {
 	require.NoError(t, err)
 	target = partialPoolMemberByTorrentKey(pool, "target")
 	require.Equal(t, models.CrossSeedPartialPoolMemberStatusManual, target.Status)
-	require.Equal(t, "propagation target could not be paused: synthetic pause failure", target.LastError)
+	require.Equal(t, models.PartialPoolReasonFromText("propagation target could not be paused: synthetic pause failure"), target.Reason)
 	require.True(t, target.ReviewPausePending)
 
 	sync.bulkActionErr = nil
@@ -1729,7 +1729,7 @@ func TestPartialPoolPropagationPauseFailureRetriesUntilStopped(t *testing.T) {
 	require.NoError(t, err)
 	target = partialPoolMemberByTorrentKey(pool, "target")
 	require.False(t, target.ReviewPausePending)
-	require.Equal(t, "propagation target could not be paused: synthetic pause failure", target.LastError)
+	require.Equal(t, models.PartialPoolReasonFromText("propagation target could not be paused: synthetic pause failure"), target.Reason)
 }
 
 func TestPartialPoolCompletedFilesPropagateAndSettleEveryDeferredMember(t *testing.T) {
@@ -1794,7 +1794,7 @@ func testPartialPoolCompletedFilesPropagateAndSettleEveryDeferredMember(t *testi
 			models.CrossSeedPartialPoolFileStatusMissing,
 			nil,
 		)
-		registration.Member.LastError = partialPoolRecheckPending
+		registration.Member.Reason = models.PartialPoolReasonOf(models.PartialPoolReasonRecheckPending)
 		registration.Files = registrationFiles(models.CrossSeedPartialPoolFileStatusMissing)
 		_, _, err = store.RegisterPartialPoolMember(t.Context(), registration)
 		require.NoError(t, err)
@@ -1905,7 +1905,7 @@ func testPartialPoolCompletedFilesPropagateAndSettleEveryDeferredMember(t *testi
 		target := partialPoolMemberByTorrentKey(pool, key)
 		require.NotNil(t, target)
 		require.Equal(t, models.CrossSeedPartialPoolMemberStatusVerifying, target.Status)
-		require.Equal(t, partialPoolRecheckRequested, target.LastError)
+		require.Equal(t, models.PartialPoolReasonRecheckRequested, target.Reason.Kind())
 		for _, targetFile := range target.Files {
 			sourceFile := sourceFiles[targetFile.RelativePath]
 			require.NotNil(t, sourceFile)
@@ -1936,7 +1936,7 @@ func testPartialPoolCompletedFilesPropagateAndSettleEveryDeferredMember(t *testi
 	require.NoError(t, err)
 	for _, key := range targetKeys {
 		target := partialPoolMemberByTorrentKey(pool, key)
-		require.Equal(t, partialPoolRecheckObserved, target.LastError)
+		require.Equal(t, models.PartialPoolReasonRecheckObserved, target.Reason.Kind())
 		snapshot := snapshots[target.ID]
 		snapshot.torrent.State = qbt.TorrentStateStoppedUp
 		snapshot.torrent.Progress = 1

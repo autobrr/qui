@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,9 +39,6 @@ const (
 	CrossSeedPartialPoolFileStatusVerifying   = "verifying"
 	CrossSeedPartialPoolFileStatusVerified    = "verified"
 	CrossSeedPartialPoolFileStatusManual      = "manual"
-
-	CrossSeedPartialPoolRecheckPending   = "partial pool recheck pending"
-	CrossSeedPartialPoolRecheckRequested = "partial pool recheck requested"
 )
 
 type CrossSeedPartialPool struct {
@@ -71,7 +69,7 @@ type CrossSeedPartialPoolMember struct {
 	ReviewPausePending  bool
 	ResumeAttempts      *int64
 	RecoveryAttempts    *int64
-	LastError           string
+	Reason              PartialPoolReason
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	Files               []*CrossSeedPartialPoolMemberFile
@@ -89,7 +87,7 @@ type CrossSeedPartialPoolMemberFile struct {
 	ReplaceableAtAdd  bool
 	Status            string
 	SourceFileID      *int64
-	LastError         string
+	Reason            PartialPoolReason
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
@@ -126,12 +124,12 @@ type PartialPoolMemberMutation struct {
 	ReviewPausePending  *bool
 	ResumeAttempts      NullableInt64Update
 	RecoveryAttempts    NullableInt64Update
-	LastError           *string
+	Reason              *PartialPoolReason
 }
 
 type PartialPoolFileMutation struct {
 	SourceFileID NullableInt64Update
-	LastError    *string
+	Reason       *PartialPoolReason
 }
 
 func normalizePartialPoolKey(value string) string {
@@ -440,7 +438,7 @@ func resetPartialPoolMemberAdmission(ctx context.Context, tx dbinterface.TxQueri
 	`,
 		member.TorrentKey, member.InfoHashV1, member.InfoHashV2, member.Mode,
 		member.RootPath, member.Status, member.MissingBytes,
-		BoolToSQLite(false), BoolToSQLite(false), member.LastError, admittedAt, admittedAt,
+		BoolToSQLite(false), BoolToSQLite(false), member.Reason.text, admittedAt, admittedAt,
 		memberID, member.PoolID,
 	)
 	if updateErr != nil {
@@ -471,7 +469,7 @@ func insertPartialPoolMember(ctx context.Context, tx dbinterface.TxQuerier, memb
 		member.PoolID, member.InstanceID, member.TorrentKey, member.InfoHashV1, member.InfoHashV2,
 		member.Mode, member.RootPath, member.Status, member.MissingBytes,
 		BoolToSQLite(member.StartedByPool), member.LastDownloadedBytes, member.LastProgressAt, member.RetryAfter,
-		BoolToSQLite(member.ReviewPausePending), member.ResumeAttempts, member.RecoveryAttempts, member.LastError,
+		BoolToSQLite(member.ReviewPausePending), member.ResumeAttempts, member.RecoveryAttempts, member.Reason.text,
 		admittedAt, admittedAt,
 	).Scan(&memberID)
 	return memberID, err
@@ -527,7 +525,7 @@ func upsertPartialPoolMemberFiles(ctx context.Context, tx dbinterface.TxQuerier,
 		_, err := tx.ExecContext(ctx, query,
 			memberID, file.FileIndex, file.RelativePath, file.SizeBytes, piecesRoot,
 			BoolToSQLite(file.WantedAtAdmission), BoolToSQLite(file.MaterializedAtAdd),
-			BoolToSQLite(file.ReplaceableAtAdd), file.Status, file.SourceFileID, file.LastError,
+			BoolToSQLite(file.ReplaceableAtAdd), file.Status, file.SourceFileID, file.Reason.text,
 			admittedAt, admittedAt,
 		)
 		if err != nil {
@@ -569,7 +567,7 @@ func pruneReAdmittedPartialPoolFiles(ctx context.Context, tx dbinterface.TxQueri
 
 func quarantineReplacedPartialPoolSources(ctx context.Context, tx dbinterface.TxQuerier, replacedSourceIDs []int64) error {
 	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(replacedSourceIDs)), ",")
-	reason := "propagation source was replaced during re-admission"
+	reason := PartialPoolReasonFromText("propagation source was replaced during re-admission")
 	hardlinkDependencies := fmt.Sprintf(`
 		WITH RECURSIVE hardlink_dependencies(id, member_id) AS (
 			SELECT child.id, child.member_id
@@ -595,7 +593,7 @@ func quarantineReplacedPartialPoolSources(ctx context.Context, tx dbinterface.Tx
 	memberArgs = append(memberArgs,
 		CrossSeedPartialPoolMemberStatusManual,
 		BoolToSQLite(true),
-		reason,
+		reason.text,
 		CrossSeedPartialPoolMemberStatusRemoved,
 	)
 	if _, err := tx.ExecContext(ctx, hardlinkDependencies+`
@@ -638,7 +636,7 @@ func quarantineReplacedPartialPoolSources(ctx context.Context, tx dbinterface.Tx
 	fileArgs := append([]any{}, dependencyArgs...)
 	fileArgs = append(fileArgs,
 		CrossSeedPartialPoolFileStatusManual,
-		reason,
+		reason.text,
 	)
 	if _, err := tx.ExecContext(ctx, hardlinkDependencies+`
 		UPDATE cross_seed_partial_pool_member_files
@@ -797,12 +795,13 @@ func scanPartialPoolMember(scanner rowScanner) (*CrossSeedPartialPoolMember, err
 		&member.InfoHashV1, &member.InfoHashV2, &member.Mode, &member.RootPath,
 		&member.Status, &member.MissingBytes, &started,
 		&lastDownloaded, &lastProgress, &retryAfter, &reviewPausePending,
-		&resumeAttempts, &recoveryAttempts, &member.LastError,
+		&resumeAttempts, &recoveryAttempts, &member.Reason.text,
 		&member.CreatedAt, &member.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("scan partial pool member: %w", err)
 	}
+	member.Reason = PartialPoolReasonFromText(member.Reason.text)
 	member.StartedByPool = SQLiteIntToBool(started)
 	member.ReviewPausePending = SQLiteIntToBool(reviewPausePending)
 	if lastDownloaded.Valid {
@@ -836,7 +835,7 @@ func scanPartialPoolFile(scanner rowScanner) (*CrossSeedPartialPoolMemberFile, e
 	err := scanner.Scan(
 		&file.ID, &file.MemberID, &file.FileIndex, &file.RelativePath,
 		&file.SizeBytes, &piecesRoot, &wanted, &materialized, &replaceable, &file.Status,
-		&sourceFileID, &file.LastError, &file.CreatedAt, &file.UpdatedAt,
+		&sourceFileID, &file.Reason.text, &file.CreatedAt, &file.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("scan partial pool file: %w", err)
@@ -844,6 +843,7 @@ func scanPartialPoolFile(scanner rowScanner) (*CrossSeedPartialPoolMemberFile, e
 	if piecesRoot.Valid {
 		file.PiecesRoot = piecesRoot.String
 	}
+	file.Reason = PartialPoolReasonFromText(file.Reason.text)
 	file.WantedAtAdmission = SQLiteIntToBool(wanted)
 	file.MaterializedAtAdd = SQLiteIntToBool(materialized)
 	file.ReplaceableAtAdd = SQLiteIntToBool(replaceable)
@@ -872,7 +872,7 @@ func (s *CrossSeedStore) ListPartialPoolMembersAwaitingRecheckObservation(ctx co
 		FROM cross_seed_partial_pool_members
 		WHERE status IN (?, ?) AND last_error = ?
 		ORDER BY id
-	`, CrossSeedPartialPoolMemberStatusVerifying, CrossSeedPartialPoolMemberStatusRechecking, CrossSeedPartialPoolRecheckRequested)
+	`, CrossSeedPartialPoolMemberStatusVerifying, CrossSeedPartialPoolMemberStatusRechecking, PartialPoolReasonOf(PartialPoolReasonRecheckRequested).text)
 	if err != nil {
 		return nil, fmt.Errorf("list partial pool recheck observations: %w", err)
 	}
@@ -890,6 +890,11 @@ func (s *CrossSeedStore) ListPartialPoolMembersAwaitingRecheckObservation(ctx co
 		return nil, err
 	}
 	return members, nil
+}
+
+func (m *CrossSeedPartialPoolMember) AwaitsRecheckStart() bool {
+	return (m.Status == CrossSeedPartialPoolMemberStatusVerifying || m.Status == CrossSeedPartialPoolMemberStatusRechecking) &&
+		m.Reason.kind == PartialPoolReasonRecheckRequested
 }
 
 func (s *CrossSeedStore) listPartialPoolsForReconciliation(ctx context.Context, status string) ([]*CrossSeedPartialPool, error) {
@@ -1026,9 +1031,9 @@ func (s *CrossSeedStore) TransitionPartialPoolMember(ctx context.Context, member
 		sets = append(sets, "recovery_attempts = ?")
 		args = append(args, mutation.RecoveryAttempts.Value)
 	}
-	if mutation.LastError != nil {
+	if mutation.Reason != nil {
 		sets = append(sets, "last_error = ?")
-		args = append(args, *mutation.LastError)
+		args = append(args, mutation.Reason.text)
 	}
 	if terminal {
 		sets = append(sets, "started_by_pool = ?")
@@ -1120,7 +1125,7 @@ func (s *CrossSeedStore) ClaimPartialPoolDownloader(ctx context.Context, memberI
 		CrossSeedPartialPoolMemberStatusAcquiring,
 		CrossSeedPartialPoolMemberStatusRechecking,
 		CrossSeedPartialPoolMemberStatusVerifying,
-		CrossSeedPartialPoolRecheckPending,
+		PartialPoolReasonOf(PartialPoolReasonRecheckPending).text,
 		CrossSeedPartialPoolFileStatusPropagating,
 		CrossSeedPartialPoolFileStatusVerifying,
 		CrossSeedPartialPoolMemberStatusRemoved,
@@ -1142,6 +1147,18 @@ func (s *CrossSeedStore) ClaimPartialPoolDownloader(ctx context.Context, memberI
 	return true, nil
 }
 
+func (m *CrossSeedPartialPoolMember) LeavesDownloadSlotFree() bool {
+	return m.Status == CrossSeedPartialPoolMemberStatusVerifying &&
+		m.Reason.kind == PartialPoolReasonRecheckPending &&
+		!m.HasFileVerificationWork()
+}
+
+func (m *CrossSeedPartialPoolMember) HasFileVerificationWork() bool {
+	return slices.ContainsFunc(m.Files, func(file *CrossSeedPartialPoolMemberFile) bool {
+		return file.Status == CrossSeedPartialPoolFileStatusPropagating || file.Status == CrossSeedPartialPoolFileStatusVerifying
+	})
+}
+
 func (s *CrossSeedStore) TransitionPartialPoolFile(ctx context.Context, fileID int64, admittedAt time.Time, expected []string, status string, mutation PartialPoolFileMutation) (bool, error) {
 	if len(expected) == 0 || !validPartialPoolFileStatus(status) {
 		return false, errors.New("partial pool file transition requires valid states")
@@ -1157,9 +1174,9 @@ func (s *CrossSeedStore) TransitionPartialPoolFile(ctx context.Context, fileID i
 		sets = append(sets, "source_file_id = ?")
 		args = append(args, mutation.SourceFileID.Value)
 	}
-	if mutation.LastError != nil {
+	if mutation.Reason != nil {
 		sets = append(sets, "last_error = ?")
-		args = append(args, *mutation.LastError)
+		args = append(args, mutation.Reason.text)
 	}
 	sets = append(sets, "updated_at = CURRENT_TIMESTAMP")
 	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(expected)), ",")
@@ -1188,13 +1205,14 @@ func (s *CrossSeedStore) GetRemovedPartialPoolHardlinkSource(ctx context.Context
 		  AND src.id = ? AND m.pool_id = ? AND m.status = ?
 	`, target.ID, target.CreatedAt, CrossSeedPartialPoolFileStatusVerifying,
 		target.SourceFileID, poolID, CrossSeedPartialPoolMemberStatusRemoved,
-	).Scan(&member.ID, &member.RootPath, &member.LastError, &member.CreatedAt, &file.ID, &file.RelativePath, &file.CreatedAt)
+	).Scan(&member.ID, &member.RootPath, &member.Reason.text, &member.CreatedAt, &file.ID, &file.RelativePath, &file.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, nil
 	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("load removed partial pool hardlink source: %w", err)
 	}
+	member.Reason = PartialPoolReasonFromText(member.Reason.text)
 	return &member, &file, nil
 }
 
@@ -1228,7 +1246,7 @@ func (s *CrossSeedStore) TransitionPartialPoolHardlinkRollback(ctx context.Conte
 		UPDATE cross_seed_partial_pool_members
 		SET last_error = ?, updated_at = CURRENT_TIMESTAMP
 		WHERE id = ? AND created_at = ? AND status = ?
-	`, CrossSeedPartialPoolRecheckPending, memberID, memberAdmittedAt, memberStatus)
+	`, PartialPoolReasonOf(PartialPoolReasonRecheckPending).text, memberID, memberAdmittedAt, memberStatus)
 	if err != nil {
 		return false, fmt.Errorf("record partial pool hardlink rollback member: %w", err)
 	}
@@ -1245,7 +1263,7 @@ func (s *CrossSeedStore) TransitionPartialPoolHardlinkRollback(ctx context.Conte
 	return true, nil
 }
 
-func (s *CrossSeedStore) MarkPartialPoolMemberRemoved(ctx context.Context, poolID, memberID int64, admittedAt time.Time, reason string) error {
+func (s *CrossSeedStore) MarkPartialPoolMemberRemoved(ctx context.Context, poolID, memberID int64, admittedAt time.Time, reason PartialPoolReason) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -1268,7 +1286,7 @@ func (s *CrossSeedStore) MarkPartialPoolMemberRemoved(ctx context.Context, poolI
 		    resume_attempts = NULL, recovery_attempts = NULL,
 		    last_error = ?, updated_at = CURRENT_TIMESTAMP
 		WHERE id = ? AND pool_id = ? AND created_at = ? AND status <> ?
-	`, CrossSeedPartialPoolMemberStatusRemoved, BoolToSQLite(false), BoolToSQLite(false), reason, memberID, poolID, admittedAt, CrossSeedPartialPoolMemberStatusRemoved)
+	`, CrossSeedPartialPoolMemberStatusRemoved, BoolToSQLite(false), BoolToSQLite(false), reason.text, memberID, poolID, admittedAt, CrossSeedPartialPoolMemberStatusRemoved)
 	if err != nil {
 		return err
 	}
