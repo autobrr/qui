@@ -58,7 +58,7 @@ export function libraryRunSource(instanceId: number): RunSource {
     listKey: [...LIBRARY_RUN_LIST_KEY, instanceId],
     liveKey: LIBRARY_RUN_LIVE_KEY,
     scope: [instanceId],
-    listRuns: async params => factsOf(await api.listCrossSeedSearchRuns(instanceId, params), libraryRunFacts),
+    listRuns: async params => factsOf(await api.listCrossSeedSearchRuns(instanceId, params), run => libraryRunFacts(run, instanceId)),
     listResults: (runId, params) => api.listCrossSeedSearchRunResults(runId, params),
   }
 }

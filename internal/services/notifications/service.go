@@ -4,6 +4,7 @@
 package notifications
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -74,6 +75,18 @@ type Event struct {
 	OrphanScanFoldersDeleted int
 	ErrorMessage             string
 	ErrorMessages            []string
+	LibraryScanWarnings      bool
+	ShownAs                  EventType
+	Otherwise                *Event
+}
+
+func (event Event) forTarget(target *models.NotificationTarget) (Event, bool) {
+	for choice := &event; choice != nil; choice = choice.Otherwise {
+		if allowsEvent(target.EventTypes, choice.Type) {
+			return *choice, true
+		}
+	}
+	return Event{}, false
 }
 
 type Service struct {
@@ -122,9 +135,14 @@ func (s *Service) Start(ctx context.Context) {
 }
 
 func (s *Service) Listens(ctx context.Context, eventType EventType) bool {
+	return s.reachesTarget(ctx, Event{Type: eventType})
+}
+
+func (s *Service) reachesTarget(ctx context.Context, event Event) bool {
 	targets, err := s.store.ListEnabled(ctx)
 	return err != nil || slices.ContainsFunc(targets, func(target *models.NotificationTarget) bool {
-		return allowsEvent(target.EventTypes, eventType)
+		_, reached := event.forTarget(target)
+		return reached
 	})
 }
 
@@ -136,7 +154,7 @@ func (s *Service) Notify(ctx context.Context, event Event) {
 		ctx = context.Background()
 	}
 
-	if !s.Listens(ctx, event.Type) {
+	if !s.reachesTarget(ctx, event) {
 		return
 	}
 
@@ -196,7 +214,8 @@ func (s *Service) dispatch(ctx context.Context, event Event) {
 	}
 
 	for _, target := range targets {
-		if !allowsEvent(target.EventTypes, event.Type) {
+		event, reached := event.forTarget(target)
+		if !reached {
 			continue
 		}
 
@@ -320,7 +339,7 @@ func (s *Service) formatEvent(ctx context.Context, event Event, humanReadableMet
 	instanceLabel := s.resolveInstanceLabel(ctx, event)
 	customMessage := strings.TrimSpace(event.Message)
 
-	switch event.Type {
+	switch cmp.Or(event.ShownAs, event.Type) {
 	case EventTorrentAdded:
 		title := "Torrent added"
 		lines := []string{
@@ -891,11 +910,11 @@ func buildDiscordPayload(config *shoutrrrdiscord.Config, event Event, title, mes
 	embed := discordEmbed{
 		Title:       title,
 		Description: description,
-		Color:       discordEventColor(event.Type),
+		Color:       discordEventColor(cmp.Or(event.ShownAs, event.Type)),
 		Fields:      embedFields,
 		Timestamp:   time.Now().UTC().Format(time.RFC3339),
 	}
-	if event.Type == EventOrphanScanCompleted && event.OrphanScanPartial {
+	if event.Type == EventOrphanScanCompleted && event.OrphanScanPartial || event.LibraryScanWarnings {
 		embed.Color = discordColorWarning
 	}
 

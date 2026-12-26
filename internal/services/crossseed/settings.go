@@ -23,6 +23,7 @@ import (
 type SearchSettingsPatch struct {
 	InstanceIDSet          bool
 	InstanceID             *int
+	InstanceIDs            *[]int
 	Categories             *[]string
 	Tags                   *[]string
 	ExcludeCategories      *[]string
@@ -195,13 +196,38 @@ func (s *Service) normalizeSearchSettings(settings *models.CrossSeedSearchSettin
 }
 
 func (s *Service) GetSearchSettings(ctx context.Context) (*models.CrossSeedSearchSettings, error) {
+	settings, err := s.savedSearchSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.visibleSearchSettings(settings), nil
+}
+
+func settingsQueryContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	if ctx == nil {
 		ctx = context.Background()
-	} else {
-		ctx = context.WithoutCancel(ctx)
 	}
+	return context.WithTimeout(context.WithoutCancel(ctx), automationSettingsQueryTimeout)
+}
 
-	ctx, cancel := context.WithTimeout(ctx, automationSettingsQueryTimeout)
+func (s *Service) savedSearchSettings(ctx context.Context) (*models.CrossSeedSearchSettings, error) {
+	ctx, cancel := settingsQueryContext(ctx)
+	defer cancel()
+
+	settings, err := s.loadSearchSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	known, err := s.knownInstances(ctx, settings.InstanceIDs)
+	if err != nil {
+		return nil, err
+	}
+	settings.SelectInstances(known)
+	return settings, nil
+}
+
+func (s *Service) loadSearchSettings(ctx context.Context) (*models.CrossSeedSearchSettings, error) {
+	ctx, cancel := settingsQueryContext(ctx)
 	defer cancel()
 
 	if s.automationStore == nil {
@@ -219,32 +245,11 @@ func (s *Service) GetSearchSettings(ctx context.Context) (*models.CrossSeedSearc
 	}
 
 	s.normalizeSearchSettings(settings)
-
-	if settings.InstanceID != nil {
-		instance, err := s.instanceStore.Get(ctx, *settings.InstanceID)
-		if err != nil {
-			if errors.Is(err, models.ErrInstanceNotFound) {
-				settings.InstanceID = nil
-			} else {
-				return nil, fmt.Errorf("load instance %d: %w", *settings.InstanceID, err)
-			}
-		}
-		if instance == nil {
-			settings.InstanceID = nil
-		}
-	}
-
 	return settings, nil
 }
 
 func (s *Service) PatchSearchSettings(ctx context.Context, patch SearchSettingsPatch) (*models.CrossSeedSearchSettings, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	} else {
-		ctx = context.WithoutCancel(ctx)
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, automationSettingsQueryTimeout)
+	ctx, cancel := settingsQueryContext(ctx)
 	defer cancel()
 
 	if s.automationStore == nil {
@@ -253,30 +258,27 @@ func (s *Service) PatchSearchSettings(ctx context.Context, patch SearchSettingsP
 
 	s.settingsMu.Lock()
 	defer s.settingsMu.Unlock()
-	settings, err := s.GetSearchSettings(ctx)
+	settings, err := s.savedSearchSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if settings == nil {
-		settings = models.DefaultCrossSeedSearchSettings()
+	selection, err := patch.selection(settings)
+	if err != nil {
+		return nil, err
 	}
 
+	selected := settings.InstanceIDs
 	turnedOn := patch.ScheduleEnabled != nil && *patch.ScheduleEnabled && !settings.ScheduleEnabled
 	patch.apply(settings)
 
 	s.normalizeSearchSettings(settings)
 
-	if settings.InstanceID != nil {
-		instance, err := s.instanceStore.Get(ctx, *settings.InstanceID)
-		if err != nil {
-			if errors.Is(err, models.ErrInstanceNotFound) {
-				return nil, fmt.Errorf("%w: instance %d not found", ErrInvalidRequest, *settings.InstanceID)
-			}
-			return nil, fmt.Errorf("load instance %d: %w", *settings.InstanceID, err)
-		}
-		if instance == nil {
-			return nil, fmt.Errorf("%w: instance %d not found", ErrInvalidRequest, *settings.InstanceID)
-		}
+	if err := s.refuseUnknownInstances(ctx, selection, settings.InstanceIDs); err != nil {
+		return nil, err
+	}
+	settings.SelectInstances(selection)
+	if turnedOn && len(selection) == 0 && s.MultiInstanceLibraryScan() {
+		return nil, fmt.Errorf("%w: select at least one instance before you turn on the schedule", ErrInvalidRequest)
 	}
 
 	if turnedOn {
@@ -288,14 +290,12 @@ func (s *Service) PatchSearchSettings(ctx context.Context, patch SearchSettingsP
 	if err != nil {
 		return nil, err
 	}
+	s.forgetDeselectedOutages(ctx, selected, selection)
 	s.librarySettingsSaved()
-	return saved, nil
+	return s.visibleSearchSettings(saved), nil
 }
 
 func (patch SearchSettingsPatch) apply(settings *models.CrossSeedSearchSettings) {
-	if patch.InstanceIDSet {
-		settings.InstanceID = patch.InstanceID
-	}
 	if patch.Categories != nil {
 		settings.Categories = append([]string(nil), *patch.Categories...)
 	}

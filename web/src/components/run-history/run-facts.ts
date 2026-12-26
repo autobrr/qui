@@ -24,6 +24,7 @@ export interface RunFacts extends CrossSeedRunCounts {
   total?: number
   error?: string
   resultsKept: boolean
+  resultsInstanceId?: number
   library?: LibraryRunDetails
 }
 
@@ -43,7 +44,7 @@ export function rssRunFacts(run: CrossSeedRunListItem): RunFacts {
   }
 }
 
-export function libraryRunFacts(run: LibraryRunListItem): RunFacts {
+export function libraryRunFacts(run: LibraryRunListItem, instanceId: number): RunFacts {
   return {
     id: run.id,
     startedAt: run.startedAt,
@@ -57,6 +58,7 @@ export function libraryRunFacts(run: LibraryRunListItem): RunFacts {
     total: run.totalTorrents,
     error: run.status === "canceled" ? undefined : run.errorMessage || undefined,
     resultsKept: run.resultsKept,
+    resultsInstanceId: run.sources?.length ? instanceId : undefined,
     library: {
       filters: run.filters,
       gazelleSummary: run.gazelleSummary ?? [],

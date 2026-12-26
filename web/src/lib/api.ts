@@ -233,6 +233,7 @@ function runResultsSearch(params: RunResultsParams): string {
   if (params.class !== undefined) search.set("class", params.class)
   if (params.reason) search.set("reason", params.reason)
   if (params.q) search.set("q", params.q)
+  if (params.instanceId !== undefined) search.set("instanceId", params.instanceId.toString())
   return searchSuffix(search)
 }
 
@@ -2076,7 +2077,8 @@ class ApiClient {
   }
 
   async startCrossSeedSearchRun(payload: SitePick & {
-    instanceId: number
+    instanceId?: number
+    instanceIds?: number[]
     categories: string[]
     tags: string[]
     excludeCategories: string[]
@@ -2085,6 +2087,8 @@ class ApiClient {
     cooldownMinutes: number
     skipIndividualEpisodes?: boolean
     maxAddedAgeDays?: number
+    seededSearchTags?: string[]
+    skipAutoResumeSeededSearch?: boolean
   }): Promise<CrossSeedSearchRun> {
     return this.request<CrossSeedSearchRun>("/cross-seed/search/run", {
       method: "POST",

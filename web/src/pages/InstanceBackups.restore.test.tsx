@@ -248,4 +248,53 @@ describe("InstanceBackups restore dialog", () => {
     finishNewer()
     await waitFor(() => expect(screen.getByRole("button", { name: "backups.restore.runDryRun" }).hasAttribute("disabled")).toBe(false))
   })
+
+  it("offers Restore only on a backup that succeeded, also when it holds no torrents", async () => {
+    const statuses = ["success", "failed", "canceled", "pending", "running"]
+    server.use(
+      http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "A", host: "http://a.test", connected: true }])),
+      http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentExport: true })),
+      http.get("*/api/instances/:id/backups/settings", () => HttpResponse.json(settings)),
+      http.get("*/api/instances/:id/backups/runs", () => HttpResponse.json({
+        runs: statuses.map((status, i) => ({ id: 20 - i, instanceId: 1, kind: "manual", status, requestedBy: "ui", requestedAt: "2026-11-27T00:00:00Z", totalBytes: 0, torrentCount: 0 })),
+        hasMore: false,
+      }))
+    )
+    renderPage()
+
+    const buttons = await screen.findAllByRole("button", { name: "backups.history.actions.restoreFromBackup" })
+    expect(buttons.map(button => button.hasAttribute("disabled"))).toEqual([false, true, true, true, true])
+  })
+
+  it("says that the backup lost its torrent list when the server refuses it, and then offers no dry run", async () => {
+    let listLost = false
+    const plan = { mode: "incremental", runId: 10, instanceId: 1, categories: {}, tags: {}, torrents: { add: [{ manifest: { hash: "abcdef0123456789abcdef0123456789abcdef01", name: "First Torrent", sizeBytes: 1024 } }] } }
+    const toastError = vi.spyOn(toast, "error")
+    const refusal = () => HttpResponse.json({ error: "This backup has no saved torrent list, so qui cannot restore it", code: "backup_list_missing" }, { status: 409 })
+    server.use(
+      http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "A", host: "http://a.test", connected: true }])),
+      http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentExport: true })),
+      http.get("*/api/instances/:id/backups/settings", () => HttpResponse.json(settings)),
+      http.get("*/api/instances/:id/backups/runs", () => HttpResponse.json({
+        runs: [{ id: 10, instanceId: 1, kind: "manual", status: "success", requestedBy: "ui", requestedAt: "2026-11-27T00:00:00Z", completedAt: "2026-11-27T00:01:00Z", totalBytes: 3072, torrentCount: 80 }],
+        hasMore: false,
+      })),
+      http.post("*/api/instances/:id/backups/runs/:runId/restore/preview", () => listLost ? refusal() : HttpResponse.json(plan)),
+      http.post("*/api/instances/:id/backups/runs/:runId/restore", refusal)
+    )
+    renderPage()
+
+    const restoreBtn = await screen.findByRole("button", { name: "backups.history.actions.restoreFromBackup" })
+    fireEvent.click(restoreBtn)
+    await screen.findByText("First Torrent")
+    fireEvent.click(screen.getByRole("button", { name: "backups.restore.runDryRun" }))
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("backups.restore.noTorrentList"))
+
+    fireEvent.click(screen.getByRole("button", { name: "actions.close" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    listLost = true
+    fireEvent.click(restoreBtn)
+    await screen.findByText("backups.restore.noTorrentList")
+    expect(screen.getByRole("button", { name: "backups.restore.runDryRun" }).hasAttribute("disabled")).toBe(true)
+  })
 })

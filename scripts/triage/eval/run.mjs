@@ -60,6 +60,7 @@ const OVERLAY = [
   ".github/workflows/triage.yml",
   ".github/scripts/qbit-source.sh",
   "scripts/triage/run.mjs",
+  "scripts/triage/flagged.mjs",
   "scripts/triage/package.json",
   "scripts/triage/package-lock.json",
 ];
@@ -97,9 +98,11 @@ function buildTree(c, dir) {
   }
   rmSync(join(dir, "CLAUDE.md"), { force: true });
   symlinkSync("AGENTS.md", join(dir, "CLAUDE.md"));
-  const write = join(dir, ".github/scripts/discussion-write.sh");
-  writeFileSync(write, readFileSync(join(here, "discussion-write.sh")));
-  chmodSync(write, 0o755);
+  for (const name of ["discussion-read.sh", "discussion-write.sh"]) {
+    const script = join(dir, ".github/scripts", name);
+    writeFileSync(script, readFileSync(join(here, name)));
+    chmodSync(script, 0o755);
+  }
   chmodSync(join(dir, ".github/scripts/qbit-source.sh"), 0o755);
   return commit;
 }
@@ -121,7 +124,7 @@ const ALLOWED = [
   "Bash(gh discussion view:*)",
 ];
 // The same two forms as the triage profile in triage/run.mjs.
-const scriptRules = (tree) => ["discussion-write.sh", "qbit-source.sh"].flatMap((s) => [
+const scriptRules = (tree) => ["discussion-read.sh", "discussion-write.sh", "qbit-source.sh"].flatMap((s) => [
   `Bash(./.github/scripts/${s}:*)`,
   `Bash(${tree}/.github/scripts/${s}:*)`,
 ]);

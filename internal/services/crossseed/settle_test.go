@@ -1107,7 +1107,7 @@ func TestPollInstanceTwoHashesOfOneTorrent(t *testing.T) {
 	settler := NewSettler(sync, nil)
 	r := newLibraryRunListRig(t)
 	id := r.finishedRun(t, time.Now(), 2)
-	history := r.svc.libraryRunHistory(id)
+	history := r.svc.libraryRunHistory(&models.CrossSeedSearchRun{ID: id})
 	pending := make(map[string]*pendingResume)
 	for _, hash := range []string{v1, v2} {
 		check := new(runhistory.Recheck)

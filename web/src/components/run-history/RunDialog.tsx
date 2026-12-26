@@ -56,16 +56,17 @@ export function RunDialog({ source, facts, title, open, onOpenChange }: RunDialo
     : { kind: "class", resultClass: filter.value, reason, search: query }
   const unfoldedHint = unfoldedCount(facts.counts, facts.reasonCounts)
   const [watching] = useState(() => isRunning(facts))
-  const results = useInfiniteQuery({ ...runResultsQuery({ source, runId: facts.id, live: watching, view, unfoldedHint }), enabled: open && facts.resultsKept })
+  const request = { source, runId: facts.id, instanceId: facts.resultsInstanceId, live: watching, view }
+  const results = useInfiniteQuery({ ...runResultsQuery({ ...request, unfoldedHint }), enabled: open && facts.resultsKept })
 
   const client = useQueryClient()
   const listTop = useRef<HTMLDivElement>(null)
   const shown = results.isPlaceholderData ? undefined : results.data?.pages[0]
-  const live = useQuery({ ...newResultsQuery(source, facts.id, view, shown), enabled: open && watching && shown !== undefined })
+  const live = useQuery({ ...newResultsQuery(request, shown), enabled: open && watching && shown !== undefined })
   const newCount = watching && shown && live.data ? newResultCount(view, shown.upTo, live.data) : 0
   const showNew = () => {
     listTop.current?.scrollIntoView({ block: "nearest" })
-    void showNewResults(client, { source, runId: facts.id, live: watching, view })
+    void showNewResults(client, request)
   }
 
   const latest = live.data ?? shown

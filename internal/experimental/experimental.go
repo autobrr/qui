@@ -56,7 +56,7 @@ func NewWithKnown(knownFeatures []Feature, configured []string) *Features {
 }
 
 func (f *Features) Enabled(feature Feature) bool {
-	return slices.Contains(f.on, feature)
+	return f != nil && slices.Contains(f.on, feature)
 }
 
 func (f *Features) Names() []string {

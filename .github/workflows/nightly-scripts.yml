@@ -6,6 +6,7 @@ on:
       - .github/scripts/nightly.py
       - .github/scripts/test_nightly.py
       - scripts/triage/run.mjs
+      - scripts/triage/flagged.mjs
       - .github/scripts/check_pr_body.py
       - .github/release-notes/nightly-brief.md
       - .github/workflows/release.yml

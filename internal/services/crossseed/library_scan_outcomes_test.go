@@ -70,10 +70,10 @@ func TestLibraryScanAvailability_TellsWhyASourceWasNotSearched(t *testing.T) {
 	end := r.scan("Movies", "Idle", "Empty", "Off", "Dead", "Unmapped")
 
 	require.Equal(t, []string{"Movies1"}, end.searched)
-	require.Equal(t, models.CrossSeedSearchRunStatusSuccess, end.run.Status)
-	require.Equal(t, map[string]SearchSourceState{
-		"Movies": SearchSourceCompleted, "Idle": SearchSourceNothingDue, "Empty": SearchSourceNoMatches,
-		"Off": SearchSourceDisabled, "Dead": SearchSourceUnavailable, "Unmapped": SearchSourceUnavailable,
+	require.Equal(t, models.CrossSeedSearchRunStatusPartial, end.run.Status)
+	require.Equal(t, map[string]models.SearchSourceState{
+		"Movies": models.SearchSourceCompleted, "Idle": models.SearchSourceNothingDue, "Empty": models.SearchSourceNoMatches,
+		"Off": models.SearchSourceDisabled, "Dead": models.SearchSourceUnavailable, "Unmapped": models.SearchSourceUnavailable,
 	}, end.states())
 	require.Contains(t, end.message(), "Dead was not searched: ")
 	require.Contains(t, end.message(), "Unmapped was not searched: ")
@@ -108,7 +108,7 @@ func TestLibraryScanAvailability_NoRunWhenNoSourceCanStart(t *testing.T) {
 	require.Len(t, refused.Sources, 3)
 	require.Equal(t, "Seeds", refused.Sources[0].UnavailableInstanceName)
 	require.Equal(t, "TV", refused.Sources[1].UnavailableInstanceName)
-	require.Equal(t, SearchSourceDisabled, refused.Sources[2].State)
+	require.Equal(t, models.SearchSourceDisabled, refused.Sources[2].State)
 	require.Contains(t, err.Error(), "Movies was not searched because Seeds is unavailable: ")
 	require.Contains(t, err.Error(), "Off is turned off in qui")
 	require.Empty(t, r.runs(t))
@@ -182,7 +182,7 @@ func TestLibraryScanAvailability_ACancelStopsWhatIsLeft(t *testing.T) {
 			end := r.scan("Movies", "TV", "Dead")
 
 			require.Equal(t, models.CrossSeedSearchRunStatusCanceled, end.run.Status)
-			require.Equal(t, map[string]SearchSourceState{"Movies": SearchSourceCompleted, "TV": SearchSourceStopped, "Dead": SearchSourceUnavailable}, end.states())
+			require.Equal(t, map[string]models.SearchSourceState{"Movies": models.SearchSourceCompleted, "TV": models.SearchSourceStopped, "Dead": models.SearchSourceUnavailable}, end.states())
 			require.Equal(t, tt.outage, end.sources["TV"].UnavailableInstanceName)
 		})
 	}

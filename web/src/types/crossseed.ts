@@ -327,6 +327,7 @@ export interface RunResultsParams {
   class?: CrossSeedResultClass
   reason?: string
   q?: string
+  instanceId?: number
 }
 
 export interface CrossSeedRun {
@@ -494,6 +495,7 @@ export interface SitePick {
 
 export interface CrossSeedSearchSettings extends SitePick {
   instanceId?: number | null
+  instanceIds?: number[]
   categories: string[]
   tags: string[]
   excludeCategories: string[]
@@ -533,9 +535,10 @@ export type CrossSeedSearchRunKind = "scheduled" | "manual"
 
 export interface CrossSeedSearchRun {
   id: number
-  instanceId: number
+  instanceId?: number
+  instanceIds?: number[]
   kind: CrossSeedSearchRunKind
-  status: "running" | "success" | "failed" | "canceled"
+  status: "running" | "success" | "partial" | "failed" | "canceled"
   startedAt: string
   completedAt?: string
   totalTorrents: number
@@ -554,6 +557,7 @@ export interface CrossSeedSearchRun {
   gazelleSummary?: CrossSeedGazelleSiteSummary[]
   searchLimit?: number
   waitingTorrents?: number
+  sources?: CrossSeedSearchSource[]
   createdAt: string
 }
 
@@ -597,6 +601,7 @@ export interface CrossSeedSearchSource {
   torrentsSkipped: number
   waitingTorrents: number
   reasonCounts: Record<string, number>
+  gazelleSummary?: CrossSeedGazelleSiteSummary[]
 }
 
 export interface CrossSeedSearchStatus {

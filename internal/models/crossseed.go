@@ -162,6 +162,7 @@ func DefaultCrossSeedAutomationSettings() *CrossSeedAutomationSettings {
 
 type CrossSeedSearchSettings struct {
 	InstanceID        *int     `json:"instanceId"`
+	InstanceIDs       []int    `json:"instanceIds,omitzero"`
 	Categories        []string `json:"categories"`
 	Tags              []string `json:"tags"`
 	ExcludeCategories []string `json:"excludeCategories"`
@@ -179,10 +180,18 @@ type CrossSeedSearchSettings struct {
 	UpdatedAt              time.Time `json:"updatedAt"`
 }
 
+func (settings *CrossSeedSearchSettings) SelectInstances(ids []int) {
+	settings.InstanceIDs = append([]int{}, ids...)
+	settings.InstanceID = nil
+	if len(ids) == 1 {
+		settings.InstanceID = new(ids[0])
+	}
+}
+
 func DefaultCrossSeedSearchSettings() *CrossSeedSearchSettings {
 	now := time.Now().UTC()
 	return &CrossSeedSearchSettings{
-		InstanceID:        nil,
+		InstanceIDs:       []int{},
 		Categories:        []string{},
 		Tags:              []string{},
 		ExcludeCategories: []string{},
@@ -254,18 +263,6 @@ func (f CrossSeedRunFilter) where() string {
 	return ""
 }
 
-func (f CrossSeedRunFilter) searchRunsWhere() string {
-	switch f {
-	case CrossSeedRunFilterAdded:
-		return " AND cross_seeds_added > 0"
-	case CrossSeedRunFilterFailed:
-		return " AND (results_failed > 0 OR status = 'failed')"
-	case CrossSeedRunFilterAll:
-		return ""
-	}
-	return ""
-}
-
 type CrossSeedRunFilterCounts struct {
 	All    int `json:"all"`
 	Added  int `json:"added"`
@@ -288,6 +285,7 @@ type CrossSeedSearchRunStatus string
 const (
 	CrossSeedSearchRunStatusRunning  CrossSeedSearchRunStatus = "running"
 	CrossSeedSearchRunStatusSuccess  CrossSeedSearchRunStatus = "success"
+	CrossSeedSearchRunStatusPartial  CrossSeedSearchRunStatus = "partial"
 	CrossSeedSearchRunStatusFailed   CrossSeedSearchRunStatus = "failed"
 	CrossSeedSearchRunStatusCanceled CrossSeedSearchRunStatus = "canceled"
 )
@@ -331,7 +329,8 @@ type CrossSeedSearchResult struct {
 
 type CrossSeedSearchRun struct {
 	ID                     int64                         `json:"id"`
-	InstanceID             int                           `json:"instanceId"`
+	InstanceID             int                           `json:"instanceId,omitzero"`
+	InstanceIDs            []int                         `json:"instanceIds,omitempty"`
 	Kind                   CrossSeedSearchRunKind        `json:"kind"`
 	Status                 CrossSeedSearchRunStatus      `json:"status"`
 	StartedAt              time.Time                     `json:"startedAt"`
@@ -352,6 +351,7 @@ type CrossSeedSearchRun struct {
 	GazelleSummary         []CrossSeedGazelleSiteSummary `json:"gazelleSummary,omitempty"`
 	SearchLimit            int                           `json:"searchLimit,omitzero"`
 	WaitingTorrents        int                           `json:"waitingTorrents,omitzero"`
+	Sources                []SearchRunSource             `json:"sources,omitempty"`
 	CreatedAt              time.Time                     `json:"createdAt"`
 }
 
@@ -1057,7 +1057,7 @@ func (s *CrossSeedStore) UpsertSettings(ctx context.Context, settings *CrossSeed
 
 func (s *CrossSeedStore) GetSearchSettings(ctx context.Context) (*CrossSeedSearchSettings, error) {
 	query := `
-		SELECT instance_id, categories, tags, exclude_categories, exclude_tags, indexer_ids, gazelle_sites,
+		SELECT instance_ids, categories, tags, exclude_categories, exclude_tags, indexer_ids, gazelle_sites,
 		       interval_seconds, cooldown_minutes, max_added_age_days,
 		       skip_individual_episodes, schedule_enabled,
 		       schedule_interval_hours, schedule_max_searches, schedule_max_age_days,
@@ -1069,13 +1069,12 @@ func (s *CrossSeedStore) GetSearchSettings(ctx context.Context) (*CrossSeedSearc
 	row := s.db.QueryRowContext(ctx, query)
 
 	var settings CrossSeedSearchSettings
-	var instanceID sql.NullInt64
-	var categoriesJSON, tagsJSON, excludeCategoriesJSON, excludeTagsJSON, indexersJSON, gazelleJSON sql.NullString
+	var instancesJSON, categoriesJSON, tagsJSON, excludeCategoriesJSON, excludeTagsJSON, indexersJSON, gazelleJSON sql.NullString
 	var skipIndividualEpisodes, scheduleEnabled int
 	var createdAt, updatedAt sql.NullTime
 
 	if err := row.Scan(
-		&instanceID,
+		&instancesJSON,
 		&categoriesJSON,
 		&tagsJSON,
 		&excludeCategoriesJSON,
@@ -1099,10 +1098,11 @@ func (s *CrossSeedStore) GetSearchSettings(ctx context.Context) (*CrossSeedSearc
 		return nil, fmt.Errorf("query search settings: %w", err)
 	}
 
-	if instanceID.Valid {
-		id := int(instanceID.Int64)
-		settings.InstanceID = &id
+	var instanceIDs []int
+	if err := decodeIntSlice(instancesJSON, &instanceIDs); err != nil {
+		return nil, fmt.Errorf("decode search instances: %w", err)
 	}
+	settings.SelectInstances(instanceIDs)
 
 	if err := decodeStringSlice(categoriesJSON, &settings.Categories); err != nil {
 		return nil, fmt.Errorf("decode search categories: %w", err)
@@ -1136,6 +1136,27 @@ func (s *CrossSeedStore) GetSearchSettings(ctx context.Context) (*CrossSeedSearc
 	return &settings, nil
 }
 
+func (s *CrossSeedStore) InstanceIDs(ctx context.Context) ([]int, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT id FROM instances")
+	if err != nil {
+		return nil, fmt.Errorf("query instance ids: %w", err)
+	}
+	defer rows.Close()
+
+	var ids []int
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan instance id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read instance ids: %w", err)
+	}
+	return ids, nil
+}
+
 func (s *CrossSeedStore) UpsertSearchSettings(ctx context.Context, settings *CrossSeedSearchSettings) (*CrossSeedSearchSettings, error) {
 	if settings == nil {
 		return nil, errors.New("settings cannot be nil")
@@ -1166,20 +1187,21 @@ func (s *CrossSeedStore) UpsertSearchSettings(ctx context.Context, settings *Cro
 		return nil, fmt.Errorf("encode search gazelle sites: %w", err)
 	}
 
-	var instanceID any
-	if settings.InstanceID != nil {
-		instanceID = *settings.InstanceID
+	instancesJSON, err := encodeIntSlice(settings.InstanceIDs)
+	if err != nil {
+		return nil, fmt.Errorf("encode search instances: %w", err)
 	}
 
 	query := `
 		INSERT INTO cross_seed_search_settings (
-			id, instance_id, categories, tags, exclude_categories, exclude_tags, indexer_ids, gazelle_sites,
+			id, instance_id, instance_ids, categories, tags, exclude_categories, exclude_tags, indexer_ids, gazelle_sites,
 			interval_seconds, cooldown_minutes, max_added_age_days,
 			skip_individual_episodes, schedule_enabled,
 			schedule_interval_hours, schedule_max_searches, schedule_max_age_days
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			instance_id = excluded.instance_id,
+			instance_ids = excluded.instance_ids,
 			categories = excluded.categories,
 			tags = excluded.tags,
 			exclude_categories = excluded.exclude_categories,
@@ -1198,7 +1220,8 @@ func (s *CrossSeedStore) UpsertSearchSettings(ctx context.Context, settings *Cro
 
 	_, err = s.db.ExecContext(ctx, query,
 		1,
-		instanceID,
+		settings.InstanceID,
+		instancesJSON,
 		categoryJSON,
 		tagsJSON,
 		excludeCategoriesJSON,
@@ -1444,19 +1467,34 @@ func (s *CrossSeedStore) RunTotalsSince(ctx context.Context, since time.Time) (a
 }
 
 func (s *CrossSeedStore) CreateSearchRun(ctx context.Context, run *CrossSeedSearchRun) (*CrossSeedSearchRun, error) {
-	id, err := insertSearchRun(ctx, s.db, run)
-	if err != nil {
-		return nil, err
+	if run == nil || len(run.Sources) == 0 {
+		id, err := insertSearchRun(ctx, s.db, run)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetSearchRun(ctx, id)
 	}
-	return s.GetSearchRun(ctx, id)
+	var created *CrossSeedSearchRun
+	err := s.inSearchRunTx(ctx, func(tx searchRunDB) error {
+		id, err := insertSearchRun(ctx, tx, run)
+		if err != nil {
+			return err
+		}
+		created, err = getSearchRun(ctx, tx, id, true)
+		return err
+	})
+	return created, err
 }
 
 func insertSearchRun(ctx context.Context, db searchRunDB, run *CrossSeedSearchRun) (int64, error) {
 	if run == nil {
 		return 0, errors.New("run cannot be nil")
 	}
-	if run.InstanceID <= 0 {
+	if run.InstanceID <= 0 && len(run.Sources) == 0 {
 		return 0, errors.New("instance id must be positive")
+	}
+	if run.InstanceID != 0 && len(run.Sources) > 0 {
+		return 0, errors.New("a run over several instances has no instance id")
 	}
 	if run.StartedAt.IsZero() {
 		run.StartedAt = time.Now().UTC()
@@ -1490,7 +1528,7 @@ func insertSearchRun(ctx context.Context, db searchRunDB, run *CrossSeedSearchRu
 
 	var insertedID int64
 	err = db.QueryRowContext(ctx, query,
-		run.InstanceID,
+		nullableID(run.InstanceID),
 		run.Kind,
 		run.Status,
 		run.StartedAt,
@@ -1514,10 +1552,14 @@ func insertSearchRun(ctx context.Context, db searchRunDB, run *CrossSeedSearchRu
 		return 0, fmt.Errorf("insert search run: %w", err)
 	}
 
-	return insertedID, nil
+	return insertedID, saveSearchRunSources(ctx, db, insertedID, run.Sources)
 }
 
 func (s *CrossSeedStore) UpdateSearchRun(ctx context.Context, run *CrossSeedSearchRun) error {
+	return s.saveSearchRun(ctx, run, updateSearchRun)
+}
+
+func updateSearchRun(ctx context.Context, db searchRunDB, run *CrossSeedSearchRun) error {
 	if run == nil {
 		return errors.New("run cannot be nil")
 	}
@@ -1565,7 +1607,7 @@ func (s *CrossSeedStore) UpdateSearchRun(ctx context.Context, run *CrossSeedSear
 		completed = run.CompletedAt
 	}
 
-	if _, err := s.db.ExecContext(ctx, query,
+	if _, err := db.ExecContext(ctx, query,
 		run.Status,
 		run.StartedAt,
 		completed,
@@ -1592,6 +1634,10 @@ func (s *CrossSeedStore) UpdateSearchRun(ctx context.Context, run *CrossSeedSear
 }
 
 func (s *CrossSeedStore) UpdateSearchRunProgress(ctx context.Context, run *CrossSeedSearchRun) error {
+	return s.saveSearchRun(ctx, run, updateSearchRunProgress)
+}
+
+func updateSearchRunProgress(ctx context.Context, db searchRunDB, run *CrossSeedSearchRun) error {
 	gazelleJSON, err := encodeGazelleSummary(run.GazelleSummary)
 	if err != nil {
 		return fmt.Errorf("encode RED/OPS summary: %w", err)
@@ -1610,7 +1656,7 @@ func (s *CrossSeedStore) UpdateSearchRunProgress(ctx context.Context, run *Cross
 		WHERE id = ?
 	`
 
-	if _, err := s.db.ExecContext(ctx, query,
+	if _, err := db.ExecContext(ctx, query,
 		run.Status,
 		run.TotalTorrents,
 		run.Processed,
@@ -1628,32 +1674,14 @@ func (s *CrossSeedStore) UpdateSearchRunProgress(ctx context.Context, run *Cross
 }
 
 func (s *CrossSeedStore) GetSearchRun(ctx context.Context, id int64) (*CrossSeedSearchRun, error) {
-	return getSearchRun(ctx, s.db, id)
+	return getSearchRun(ctx, s.db, id, true)
 }
 
-func getSearchRun(ctx context.Context, db searchRunDB, id int64) (*CrossSeedSearchRun, error) {
-	const query = `
-		SELECT id, instance_id, kind, status, started_at, completed_at,
-		       total_torrents, processed, torrents_with_cross_seeds, cross_seeds_added,
-		       torrents_failed, torrents_skipped, message, error_message, filters_json,
-		       indexer_ids_json, interval_seconds, cooldown_minutes,
-		       results_kept, gazelle_summary_json, search_limit, waiting_torrents, created_at
-		FROM cross_seed_search_runs
-		WHERE id = ?
-	`
-
-	row := db.QueryRowContext(ctx, query, id)
-	return scanCrossSeedSearchRun(row)
+func (s *CrossSeedStore) GetVisibleSearchRun(ctx context.Context, id int64, combined bool) (*CrossSeedSearchRun, error) {
+	return getSearchRun(ctx, s.db, id, combined)
 }
 
-func (s *CrossSeedStore) ListSearchRuns(ctx context.Context, instanceID int, filter CrossSeedRunFilter, limit, offset int) ([]*CrossSeedSearchRun, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
-	if offset < 0 {
-		offset = 0
-	}
-
+func getSearchRun(ctx context.Context, db searchRunDB, id int64, combined bool) (*CrossSeedSearchRun, error) {
 	query := `
 		SELECT id, instance_id, kind, status, started_at, completed_at,
 		       total_torrents, processed, torrents_with_cross_seeds, cross_seeds_added,
@@ -1661,12 +1689,39 @@ func (s *CrossSeedStore) ListSearchRuns(ctx context.Context, instanceID int, fil
 		       indexer_ids_json, interval_seconds, cooldown_minutes,
 		       results_kept, gazelle_summary_json, search_limit, waiting_torrents, created_at
 		FROM cross_seed_search_runs
-		WHERE instance_id = ?` + filter.searchRunsWhere() + `
-		ORDER BY started_at DESC, id DESC
+		WHERE id = ?`
+	if !combined {
+		query += ` AND instance_id IS NOT NULL`
+	}
+
+	run, err := scanCrossSeedSearchRun(db.QueryRowContext(ctx, query, id))
+	if err != nil {
+		return nil, err
+	}
+	return run, loadSearchRunSources(ctx, db, run)
+}
+
+func (s *CrossSeedStore) ListSearchRuns(ctx context.Context, scope SearchRunScope, filter CrossSeedRunFilter, limit, offset int) ([]*CrossSeedSearchRun, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+
+	rowsOf := scope.rows()
+	query := `
+		SELECT r.id, r.instance_id, r.kind, r.status, r.started_at, r.completed_at,
+		       r.total_torrents, r.processed, r.torrents_with_cross_seeds, r.cross_seeds_added,
+		       r.torrents_failed, r.torrents_skipped, r.message, r.error_message, r.filters_json,
+		       r.indexer_ids_json, r.interval_seconds, r.cooldown_minutes,
+		       r.results_kept, r.gazelle_summary_json, r.search_limit, r.waiting_torrents, r.created_at
+		` + rowsOf.from + ` AND ` + rowsOf.matching(filter) + `
+		ORDER BY r.started_at DESC, r.id DESC
 		LIMIT ? OFFSET ?
 	`
 
-	rows, err := s.db.QueryContext(ctx, query, instanceID, limit, offset)
+	rows, err := s.db.QueryContext(ctx, query, append(rowsOf.args, limit, offset)...)
 	if err != nil {
 		return nil, fmt.Errorf("list search runs: %w", err)
 	}
@@ -1683,31 +1738,30 @@ func (s *CrossSeedStore) ListSearchRuns(ctx context.Context, instanceID int, fil
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate search runs: %w", err)
 	}
+	rows.Close()
 
-	return runs, nil
+	return runs, loadSearchRunSources(ctx, s.db, runs...)
 }
 
-func (s *CrossSeedStore) CountSearchRuns(ctx context.Context, instanceID int) (CrossSeedRunFilterCounts, error) {
+func (s *CrossSeedStore) CountSearchRuns(ctx context.Context, scope SearchRunScope) (CrossSeedRunFilterCounts, error) {
 	var counts CrossSeedRunFilterCounts
+	rowsOf := scope.rows()
 	err := s.db.QueryRowContext(ctx, `
 		SELECT COUNT(*),
-		       COALESCE(SUM(CASE WHEN cross_seeds_added > 0 THEN 1 ELSE 0 END), 0),
-		       COALESCE(SUM(CASE WHEN results_failed > 0 OR status = 'failed' THEN 1 ELSE 0 END), 0)
-		FROM cross_seed_search_runs
-		WHERE instance_id = ?
-	`, instanceID).Scan(&counts.All, &counts.Added, &counts.Failed)
+		       COALESCE(SUM(CASE WHEN `+rowsOf.matching(CrossSeedRunFilterAdded)+` THEN 1 ELSE 0 END), 0),
+		       COALESCE(SUM(CASE WHEN `+rowsOf.matching(CrossSeedRunFilterFailed)+` THEN 1 ELSE 0 END), 0)
+		`+rowsOf.from, rowsOf.args...).Scan(&counts.All, &counts.Added, &counts.Failed)
 	if err != nil {
 		return counts, fmt.Errorf("count search runs: %w", err)
 	}
 	return counts, nil
 }
 
-func (s *CrossSeedStore) SearchRunTotalsSince(ctx context.Context, instanceID int, since time.Time) (added, failed int, err error) {
+func (s *CrossSeedStore) SearchRunTotalsSince(ctx context.Context, scope SearchRunScope, since time.Time) (added, failed int, err error) {
+	rowsOf := scope.rows()
 	err = s.db.QueryRowContext(ctx, `
-		SELECT COALESCE(SUM(cross_seeds_added), 0), COALESCE(SUM(results_failed), 0)
-		FROM cross_seed_search_runs
-		WHERE instance_id = ? AND started_at >= ?
-	`, instanceID, since.UTC()).Scan(&added, &failed)
+		SELECT COALESCE(SUM(`+rowsOf.added+`), 0), COALESCE(SUM(`+rowsOf.failed+`), 0)
+		`+rowsOf.from+` AND r.started_at >= ?`, append(rowsOf.args, since.UTC())...).Scan(&added, &failed)
 	if err != nil {
 		return 0, 0, fmt.Errorf("sum recent search runs: %w", err)
 	}
@@ -1917,26 +1971,6 @@ func (s *CrossSeedStore) PruneFeedItems(ctx context.Context, olderThan time.Time
 	return rows, nil
 }
 
-func (s *CrossSeedStore) MarkInterruptedSearchRuns(ctx context.Context, completedAt time.Time, message string) (int64, error) {
-	query := `
-		UPDATE cross_seed_search_runs
-		SET status = 'failed', completed_at = ?, error_message = ?
-		WHERE status = 'running'
-	`
-
-	result, err := s.db.ExecContext(ctx, query, completedAt, message)
-	if err != nil {
-		return 0, fmt.Errorf("mark interrupted search runs: %w", err)
-	}
-
-	rows, err := result.RowsAffected()
-	if err != nil {
-		return 0, fmt.Errorf("get rows affected: %w", err)
-	}
-
-	return rows, nil
-}
-
 func (s *CrossSeedStore) MarkInterruptedAutomationRuns(ctx context.Context, completedAt time.Time, message string) (int64, error) {
 	query := `
 		UPDATE cross_seed_runs
@@ -2001,11 +2035,12 @@ func scanCrossSeedSearchRun(scanner interface {
 		filtersJSON  sql.NullString
 		indexersJSON sql.NullString
 		gazelleJSON  sql.NullString
+		instanceID   sql.NullInt64
 	)
 
 	err := scanner.Scan(
 		&run.ID,
-		&run.InstanceID,
+		&instanceID,
 		&run.Kind,
 		&run.Status,
 		&run.StartedAt,
@@ -2041,14 +2076,24 @@ func scanCrossSeedSearchRun(scanner interface {
 	if err := decodeIntSlice(indexersJSON, &run.IndexerIDs); err != nil {
 		return nil, fmt.Errorf("decode indexer IDs: %w", err)
 	}
-	if gazelleJSON.Valid && gazelleJSON.String != "" {
-		if err := jsonv2.Unmarshal([]byte(gazelleJSON.String), &run.GazelleSummary); err != nil {
-			return nil, fmt.Errorf("decode RED/OPS summary: %w", err)
-		}
-		run.GazelleSummary = withoutRetiredGazelleReasons(run.GazelleSummary)
+	run.InstanceID = int(instanceID.Int64)
+	run.GazelleSummary, err = decodeGazelleSummary(gazelleJSON)
+	if err != nil {
+		return nil, err
 	}
 
 	return &run, nil
+}
+
+func decodeGazelleSummary(data sql.NullString) ([]CrossSeedGazelleSiteSummary, error) {
+	if data.String == "" {
+		return nil, nil
+	}
+	var summary []CrossSeedGazelleSiteSummary
+	if err := jsonv2.Unmarshal([]byte(data.String), &summary); err != nil {
+		return nil, fmt.Errorf("decode RED/OPS summary: %w", err)
+	}
+	return withoutRetiredGazelleReasons(summary), nil
 }
 
 func withoutRetiredGazelleReasons(summary []CrossSeedGazelleSiteSummary) []CrossSeedGazelleSiteSummary {

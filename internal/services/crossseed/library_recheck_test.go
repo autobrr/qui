@@ -51,7 +51,7 @@ func TestLibraryRecheckAfterSlowResumeInSamePoll(t *testing.T) {
 
 	r := newLibraryRunListRig(t)
 	id := r.finishedRun(t, time.Now(), 1)
-	history := r.svc.libraryRunHistory(id)
+	history := r.svc.libraryRunHistory(&models.CrossSeedSearchRun{ID: id})
 	history.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: check})
 	history.Close(t.Context())
 	page, err := r.svc.SearchRunResults(t.Context(), id, runhistory.Query{})
@@ -75,7 +75,7 @@ func TestLibraryRecheckAtZeroProgressRequiresAnObservedCheck(t *testing.T) {
 	outcome := settler.Settle(withRecheckReporting(t.Context()), AddedTorrent{
 		InstanceID: r.instanceID, Hashes: hashes, Gate: GateThreshold, Threshold: .95, LinkedPaths: map[string]struct{}{track: {}},
 	})
-	history := r.svc.libraryRunHistory(id)
+	history := r.svc.libraryRunHistory(&models.CrossSeedSearchRun{ID: id})
 	history.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: outcome.recheck})
 	history.Close(t.Context())
 	require.Len(t, settler.queue, 1)
@@ -206,7 +206,7 @@ func TestLibraryRecheckExplainsStoppedCopiesWithoutResuming(t *testing.T) {
 			outcome := settler.Settle(withRecheckReporting(t.Context()), AddedTorrent{
 				InstanceID: r.instanceID, Hashes: hashes, Gate: tt.gate, Budget: tt.budget, LinkedPaths: map[string]struct{}{track: {}},
 			})
-			history := r.svc.libraryRunHistory(id)
+			history := r.svc.libraryRunHistory(&models.CrossSeedSearchRun{ID: id})
 			history.Add(t.Context(), runhistory.Result{Reason: runresult.AddedHardlink, Recheck: outcome.recheck})
 			history.Close(t.Context())
 			require.Len(t, settler.queue, 1)
@@ -274,7 +274,7 @@ func TestLibraryRecheckNeverCountsAnUnconfirmedSeed(t *testing.T) {
 				}
 				require.Empty(t, pending)
 			}
-			history := r.svc.libraryRunHistory(id)
+			history := r.svc.libraryRunHistory(&models.CrossSeedSearchRun{ID: id})
 			history.Add(t.Context(), runhistory.Result{Reason: runresult.Added, Recheck: outcome.recheck})
 			history.Close(t.Context())
 			page, err := r.svc.SearchRunResults(t.Context(), id, runhistory.Query{})

@@ -256,6 +256,12 @@ func (c *clientChecks) recovered(client clientKey) bool {
 	return !down
 }
 
+func (c *clientChecks) takeAnswers() {
+	for client := range c.down {
+		c.recovered(client)
+	}
+}
+
 func (c *clientChecks) awaitRecovery(ctx context.Context) bool {
 	if c == nil {
 		return false

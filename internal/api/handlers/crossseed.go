@@ -12,6 +12,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -174,6 +175,7 @@ func (o *optionalInt) UnmarshalJSON(data []byte) error {
 
 type searchSettingsPatchRequest struct {
 	InstanceID             optionalInt `json:"instanceId"`
+	InstanceIDs            *[]int      `json:"instanceIds,omitempty"`
 	Categories             *[]string   `json:"categories,omitempty"`
 	Tags                   *[]string   `json:"tags,omitempty"`
 	ExcludeCategories      *[]string   `json:"excludeCategories,omitempty"`
@@ -192,6 +194,7 @@ type searchSettingsPatchRequest struct {
 
 func (r searchSettingsPatchRequest) isEmpty() bool {
 	return !r.InstanceID.Set &&
+		r.InstanceIDs == nil &&
 		r.Categories == nil &&
 		r.Tags == nil &&
 		r.ExcludeCategories == nil &&
@@ -431,15 +434,35 @@ type automationRunRequest struct {
 
 type searchRunRequest struct {
 	InstanceID        int      `json:"instanceId"`
+	InstanceIDs       *[]int   `json:"instanceIds"`
 	Categories        []string `json:"categories"`
 	Tags              []string `json:"tags"`
 	ExcludeCategories []string `json:"excludeCategories"`
 	ExcludeTags       []string `json:"excludeTags"`
 	IntervalSeconds   int      `json:"intervalSeconds"`
 	models.SitePick
-	CooldownMinutes        int  `json:"cooldownMinutes"`
-	SkipIndividualEpisodes bool `json:"skipIndividualEpisodes"`
-	MaxAddedAgeDays        int  `json:"maxAddedAgeDays"`
+	CooldownMinutes            int       `json:"cooldownMinutes"`
+	SkipIndividualEpisodes     bool      `json:"skipIndividualEpisodes"`
+	MaxAddedAgeDays            int       `json:"maxAddedAgeDays"`
+	SeededSearchTags           *[]string `json:"seededSearchTags"`
+	SkipAutoResumeSeededSearch *bool     `json:"skipAutoResumeSeededSearch"`
+}
+
+func (r *searchRunRequest) selection() ([]int, error) {
+	if r.InstanceIDs == nil {
+		if r.InstanceID <= 0 {
+			return nil, errors.New("instanceId must be a positive integer")
+		}
+		return []int{r.InstanceID}, nil
+	}
+	ids := *r.InstanceIDs
+	if len(ids) == 0 {
+		return nil, errors.New("instanceIds must name at least one instance")
+	}
+	if r.InstanceID != 0 && slices.ContainsFunc(ids, func(id int) bool { return id != r.InstanceID }) {
+		return nil, errors.New("instanceId and instanceIds select different instances")
+	}
+	return ids, nil
 }
 
 type CrossSeedBlocklistRequest struct {
@@ -1292,6 +1315,9 @@ func (h *CrossSeedHandler) PatchSearchSettings(w http.ResponseWriter, r *http.Re
 		RespondError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
+	if !h.service.MultiInstanceLibraryScan() {
+		patch.InstanceIDs = nil
+	}
 	if patch.isEmpty() {
 		RespondError(w, http.StatusBadRequest, "No settings provided")
 		return
@@ -1300,6 +1326,7 @@ func (h *CrossSeedHandler) PatchSearchSettings(w http.ResponseWriter, r *http.Re
 	updated, err := h.service.PatchSearchSettings(r.Context(), crossseed.SearchSettingsPatch{
 		InstanceIDSet:          patch.InstanceID.Set,
 		InstanceID:             patch.InstanceID.Value,
+		InstanceIDs:            patch.InstanceIDs,
 		Categories:             patch.Categories,
 		Tags:                   patch.Tags,
 		ExcludeCategories:      patch.ExcludeCategories,
@@ -1330,13 +1357,17 @@ func (h *CrossSeedHandler) StartSearchRun(w http.ResponseWriter, r *http.Request
 		RespondError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	if req.InstanceID <= 0 {
-		RespondError(w, http.StatusBadRequest, "instanceId must be a positive integer")
+	if !h.service.MultiInstanceLibraryScan() {
+		req.InstanceIDs, req.SeededSearchTags, req.SkipAutoResumeSeededSearch = nil, nil, nil
+	}
+	selection, err := req.selection()
+	if err != nil {
+		RespondError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	run, err := h.service.StartSearchRun(context.WithoutCancel(r.Context()), crossseed.SearchRunOptions{
-		InstanceID:             req.InstanceID,
+		InstanceIDs:            selection,
 		Categories:             req.Categories,
 		Tags:                   req.Tags,
 		ExcludeCategories:      req.ExcludeCategories,
@@ -1347,6 +1378,9 @@ func (h *CrossSeedHandler) StartSearchRun(w http.ResponseWriter, r *http.Request
 		SkipIndividualEpisodes: req.SkipIndividualEpisodes,
 		MaxAddedAgeDays:        req.MaxAddedAgeDays,
 		RequestedBy:            "api",
+
+		SeededSearchTags:           req.SeededSearchTags,
+		SkipAutoResumeSeededSearch: req.SkipAutoResumeSeededSearch,
 	})
 	if err != nil {
 		if errors.Is(err, crossseed.ErrSearchRunActive) {
@@ -1402,14 +1436,12 @@ func (h *CrossSeedHandler) GetSearchRunStatus(w http.ResponseWriter, r *http.Req
 }
 
 func (h *CrossSeedHandler) ListSearchRunHistory(w http.ResponseWriter, r *http.Request) {
-	instanceStr := r.URL.Query().Get("instanceId")
-	if strings.TrimSpace(instanceStr) == "" {
-		RespondError(w, http.StatusBadRequest, "instanceId query parameter is required")
+	instanceID, ok := librarySourceQuery(w, r)
+	if !ok {
 		return
 	}
-	instanceID, err := strconv.Atoi(instanceStr)
-	if err != nil || instanceID <= 0 {
-		RespondError(w, http.StatusBadRequest, "instanceId must be a positive integer")
+	if instanceID == 0 && !h.service.MultiInstanceLibraryScan() {
+		RespondError(w, http.StatusBadRequest, "instanceId query parameter is required")
 		return
 	}
 
@@ -1433,10 +1465,29 @@ func (h *CrossSeedHandler) ListSearchRunHistory(w http.ResponseWriter, r *http.R
 	RespondJSON(w, r, http.StatusOK, runs)
 }
 
+func librarySourceQuery(w http.ResponseWriter, r *http.Request) (int, bool) {
+	raw := strings.TrimSpace(r.URL.Query().Get("instanceId"))
+	if raw == "" {
+		return 0, true
+	}
+	instanceID, err := strconv.Atoi(raw)
+	if err != nil || instanceID <= 0 {
+		RespondError(w, http.StatusBadRequest, "instanceId must be a positive integer")
+		return 0, false
+	}
+	return instanceID, true
+}
+
 func (h *CrossSeedHandler) ListSearchRunResults(w http.ResponseWriter, r *http.Request) {
 	runID, query, ok := runResultsQuery(w, r)
 	if !ok {
 		return
+	}
+
+	if h.service.MultiInstanceLibraryScan() {
+		if query.SourceID, ok = librarySourceQuery(w, r); !ok {
+			return
+		}
 	}
 
 	page, err := h.service.SearchRunResults(r.Context(), runID, query)

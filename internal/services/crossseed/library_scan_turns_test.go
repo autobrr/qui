@@ -59,11 +59,12 @@ func TestLibraryScanSources_CancelEndsTheWorkOfEverySource(t *testing.T) {
 	require.True(t, status.Running)
 	require.Equal(t, 6, status.Run.TotalTorrents)
 	require.Equal(t, rig.libraries[1].instanceID, status.CurrentTorrent.InstanceID)
-	require.Equal(t, []SearchSourceStatus{
-		{InstanceID: rig.libraries[0].instanceID, InstanceName: "Movies", State: SearchSourceSearching, TotalTorrents: 2, Processed: 1, TorrentsSkipped: 1, ReasonCounts: map[string]int{runresult.NoMatch.Code(): 1}},
-		{InstanceID: rig.libraries[1].instanceID, InstanceName: "TV", State: SearchSourceSearching, TotalTorrents: 2, Processed: 1, ReasonCounts: map[string]int{}},
-		{InstanceID: rig.libraries[2].instanceID, InstanceName: "Music", State: SearchSourceSearching, TotalTorrents: 2, ReasonCounts: map[string]int{}},
+	require.Equal(t, []models.SearchRunSource{
+		{InstanceID: rig.libraries[0].instanceID, InstanceName: "Movies", State: models.SearchSourceSearching, TotalTorrents: 2, Processed: 1, TorrentsSkipped: 1, ReasonCounts: map[string]int{runresult.NoMatch.Code(): 1}, GazelleSummary: []models.CrossSeedGazelleSiteSummary{{Site: opsHost, Name: "Orpheus", Asked: 1}}},
+		{InstanceID: rig.libraries[1].instanceID, InstanceName: "TV", State: models.SearchSourceSearching, TotalTorrents: 2, Processed: 1, ReasonCounts: map[string]int{}},
+		{InstanceID: rig.libraries[2].instanceID, InstanceName: "Music", State: models.SearchSourceSearching, TotalTorrents: 2, ReasonCounts: map[string]int{}},
 	}, status.Sources)
+	require.Equal(t, status.Sources, status.Run.Sources)
 
 	_, err = rig.svc.StartSearchRun(ctx, rig.manualOptions())
 	require.ErrorIs(t, err, ErrSearchRunActive)

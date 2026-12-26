@@ -6,6 +6,7 @@ package crossseed
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/runhistory"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -62,7 +64,7 @@ func (r *libraryRunListRig) runningState(t *testing.T) *searchRunState {
 		StartedAt:  time.Now().UTC(),
 	})
 	require.NoError(t, err)
-	state := &searchRunState{run: run, history: r.svc.libraryRunHistory(run.ID), opts: SearchRunOptions{InstanceID: r.instanceID}}
+	state := &searchRunState{run: run, history: r.svc.libraryRunHistory(run), opts: SearchRunOptions{InstanceID: r.instanceID}}
 	t.Cleanup(func() { state.history.Close(context.Background()) })
 	r.svc.searchMu.Lock()
 	r.svc.searchState = state
@@ -144,4 +146,31 @@ func TestTheNotificationOfALibraryRunSamplesItsTenNewestAdds(t *testing.T) {
 	events := r.notifier.Events()
 	require.Len(t, events, 1)
 	require.Equal(t, names[2:], events[0].CrossSeed.Samples)
+}
+
+func TestLibraryScanHistory_ARejectedKeyFailsOnlyTheSourcesThatAskedTheSite(t *testing.T) {
+	for status, asked := range map[models.CrossSeedSearchRunStatus]int{models.CrossSeedSearchRunStatusSuccess: 0, models.CrossSeedSearchRunStatusFailed: 1} {
+		t.Run(string(status), func(t *testing.T) {
+			r := newClientsRig(t, "TV", "Music", "Archive")
+			episode, tv := "Calm.Sea.S01E02.1080p.WEB-DL-KIRI", r.clients["TV"]
+			tv.Add(qbtstub.Torrent{
+				Hash: strings.Repeat("a", 40), Name: episode, SavePath: tv.savePath, Files: []string{episode + ".mkv"}, Sizes: []int64{1000},
+				AddedOn: time.Now().Add(-time.Hour).Unix(), CompletionOn: time.Now().Add(-time.Hour).Unix(),
+			})
+			r.hold("Music", "Album1")
+			r.hold("Archive", "Album2")
+			r.site.rejectKey.Store(asked > 0)
+
+			end := r.scan("TV", "Music", "Archive")
+
+			require.Equal(t, status, end.run.Status)
+			for name, want := range map[string]int{"TV": 0, "Music": asked, "Archive": asked} {
+				require.Equal(t, models.SearchSourceCompleted, end.states()[name], name)
+				list, err := r.svc.ListSearchRuns(t.Context(), r.clients[name].id, models.CrossSeedRunFilterFailed, 10, 0)
+				require.NoError(t, err)
+				require.Len(t, list.Runs, want, name)
+				require.Equal(t, [2]int{want, want}, [2]int{list.FilterCounts.Failed, list.Summary.Failed7Days}, name)
+			}
+		})
+	}
 }

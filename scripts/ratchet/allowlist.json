@@ -27,7 +27,7 @@
     "internal/services/crossseed/indexer_domain.go": 2,
     "internal/services/crossseed/library_scan.go": 2,
     "internal/services/crossseed/service.go": 1,
-    "internal/services/crossseed/settings.go": 3,
+    "internal/services/crossseed/settings.go": 1,
     "internal/services/dirscan/service.go": 22,
     "internal/services/externalprograms/service.go": 2,
     "internal/services/jackett/client.go": 5,
