@@ -120,10 +120,6 @@ func ValidateURL(rawURL string) error {
 }
 
 func (s *Service) Start(ctx context.Context) {
-	if s == nil {
-		return
-	}
-
 	s.startOnce.Do(func() {
 		if _, err := s.store.ListEnabled(ctx); err != nil {
 			s.logger.Warn().Err(err).Msg("notifications: failed to read the targets at start")
@@ -147,7 +143,7 @@ func (s *Service) reachesTarget(ctx context.Context, event Event) bool {
 }
 
 func (s *Service) Notify(ctx context.Context, event Event) {
-	if s == nil || s.store == nil {
+	if s.store == nil {
 		return
 	}
 	if ctx == nil {
@@ -200,7 +196,7 @@ func (s *Service) worker(ctx context.Context) {
 }
 
 func (s *Service) dispatch(ctx context.Context, event Event) {
-	if s == nil || s.store == nil {
+	if s.store == nil {
 		return
 	}
 

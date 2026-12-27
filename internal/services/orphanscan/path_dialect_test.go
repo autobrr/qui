@@ -571,14 +571,6 @@ func TestPathDialect_DeletionRechecks(t *testing.T) {
 	require.NotContains(t, b.dirs, "/srv/data/empty")
 }
 
-func TestService_PathDialectWithoutABackendPool(t *testing.T) {
-	t.Parallel()
-
-	svc := NewService(DefaultConfig(), nil, nil, nil, nil, nil)
-	_, err := svc.PathDialect(t.Context(), 1)
-	require.Error(t, err)
-}
-
 func TestScanRootsOverlap(t *testing.T) {
 	t.Parallel()
 

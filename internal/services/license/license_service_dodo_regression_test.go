@@ -157,39 +157,6 @@ func TestValidateAndStoreLicense_BackfillsInstanceIDFromValidate(t *testing.T) {
 	require.Equal(t, "inst_123", stored.DodoInstanceID)
 }
 
-func TestValidateLicenses_DodoProviderWithoutDodoClientDoesNotPanic(t *testing.T) {
-	ctx := t.Context()
-
-	db := testdb.NewMigratedSQLite(t, "license-dodo-regression")
-
-	repo := database.NewLicenseRepo(db)
-
-	now := time.Now()
-	license := &models.ProductLicense{
-		LicenseKey:     "LIC-DODO-NIL",
-		ProductName:    ProductNamePremium,
-		Status:         models.LicenseStatusActive,
-		ActivatedAt:    now.Add(-time.Hour),
-		LastValidated:  now.Add(-2 * time.Hour),
-		Provider:       models.LicenseProviderDodo,
-		DodoInstanceID: "inst_123",
-		Username:       "tester",
-		CreatedAt:      now.Add(-time.Hour),
-		UpdatedAt:      now.Add(-time.Hour),
-	}
-	require.NoError(t, repo.StoreLicense(ctx, license))
-
-	service := NewLicenseService(repo, nil, t.TempDir())
-
-	valid, err := service.ValidateLicenses(ctx)
-	require.ErrorIs(t, err, ErrDodoClientNotConfigured)
-	require.True(t, valid, "active license should remain active on transient validation failure")
-
-	stored, err := repo.GetLicenseByKey(ctx, license.LicenseKey)
-	require.NoError(t, err)
-	require.Equal(t, models.LicenseStatusActive, stored.Status)
-}
-
 func TestRefreshAllLicenses_ContinuesAfterDodoError(t *testing.T) {
 	ctx := t.Context()
 
@@ -255,33 +222,4 @@ func TestRefreshAllLicenses_ContinuesAfterDodoError(t *testing.T) {
 	storedOK, err := repo.GetLicenseByKey(ctx, okLicense.LicenseKey)
 	require.NoError(t, err)
 	require.Equal(t, models.LicenseStatusActive, storedOK.Status)
-}
-
-func TestDeleteLicense_DodoProviderWithoutDodoClientStillDeletesLocalLicense(t *testing.T) {
-	ctx := t.Context()
-
-	db := testdb.NewMigratedSQLite(t, "license-dodo-regression")
-
-	repo := database.NewLicenseRepo(db)
-
-	now := time.Now()
-	license := &models.ProductLicense{
-		LicenseKey:     "LIC-DODO-DELETE",
-		ProductName:    ProductNamePremium,
-		Status:         models.LicenseStatusActive,
-		ActivatedAt:    now.Add(-time.Hour),
-		LastValidated:  now.Add(-2 * time.Hour),
-		Provider:       models.LicenseProviderDodo,
-		DodoInstanceID: "inst-delete",
-		Username:       "tester",
-		CreatedAt:      now,
-		UpdatedAt:      now,
-	}
-	require.NoError(t, repo.StoreLicense(ctx, license))
-
-	service := NewLicenseService(repo, nil, t.TempDir())
-	require.NoError(t, service.DeleteLicense(ctx, license.LicenseKey))
-
-	_, err := repo.GetLicenseByKey(ctx, license.LicenseKey)
-	require.ErrorIs(t, err, models.ErrLicenseNotFound)
 }

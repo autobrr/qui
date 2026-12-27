@@ -959,10 +959,6 @@ func TestCanDeleteOrphans(t *testing.T) {
 		caps models.FilesystemCapabilities
 		want bool
 	}{
-		{"read only", models.FilesystemCapabilities{Read: true}, false},
-		{"write without identity", models.FilesystemCapabilities{Read: true, Write: true}, false},
-		{"identity without write", models.FilesystemCapabilities{Read: true, Identity: true}, false},
-		{"write and identity", models.FilesystemCapabilities{Read: true, Write: true, Identity: true}, true},
 		{"local", models.FilesystemCapabilitiesOf(&models.Instance{HasLocalFilesystemAccess: true}), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

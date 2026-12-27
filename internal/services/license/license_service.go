@@ -34,8 +34,7 @@ var supporterProductIDs = []string{
 }
 
 var (
-	ErrDodoClientNotConfigured = errors.New("dodo client not configured")
-	ErrLicenseNotActive        = errors.New("license is not active")
+	ErrLicenseNotActive = errors.New("license is not active")
 )
 
 type Service struct {
@@ -89,10 +88,6 @@ func (s *Service) ValidateAndStoreLicense(ctx context.Context, licenseKey string
 }
 
 func (s *Service) activateWithDodo(ctx context.Context, licenseKey, username, fingerprint string, existingLicense *models.ProductLicense) (*models.ProductLicense, error) {
-	if s.dodoClient == nil {
-		return nil, ErrDodoClientNotConfigured
-	}
-
 	log.Debug().Msgf("attempting Dodo license activation..")
 
 	activateResp, err := s.dodoClient.Activate(ctx, dodo.ActivateRequest{
@@ -165,10 +160,6 @@ func (s *Service) activateWithDodo(ctx context.Context, licenseKey, username, fi
 }
 
 func (s *Service) validateExistingDodoLicense(ctx context.Context, license *models.ProductLicense) error {
-	if s.dodoClient == nil {
-		return ErrDodoClientNotConfigured
-	}
-
 	validationResp, err := s.dodoClient.Validate(ctx, dodo.ValidateRequest{
 		LicenseKey:           license.LicenseKey,
 		LicenseKeyInstanceID: license.DodoInstanceID,
@@ -203,10 +194,6 @@ func (s *Service) validateExistingDodoLicense(ctx context.Context, license *mode
 func (s *Service) ensureDodoActivation(ctx context.Context, license *models.ProductLicense, fingerprint string) error {
 	if license.DodoInstanceID != "" {
 		return nil
-	}
-
-	if s.dodoClient == nil {
-		return ErrDodoClientNotConfigured
 	}
 
 	log.Info().
@@ -304,13 +291,6 @@ func (s *Service) RefreshAllLicenses(ctx context.Context) error {
 
 		log.Trace().Str("fingerprint", fingerprint).Msg("Refreshing licenses")
 
-		if s.dodoClient == nil {
-			log.Warn().
-				Str("licenseKey", maskLicenseKey(license.LicenseKey)).
-				Msg("Dodo client not configured, skipping license refresh")
-			recordRefreshErr(ErrDodoClientNotConfigured)
-			continue
-		}
 		if err := s.ensureDodoActivation(ctx, license, fingerprint); err != nil {
 			log.Error().
 				Err(err).
@@ -423,11 +403,6 @@ func (s *Service) ValidateLicenses(ctx context.Context) (bool, error) {
 
 		log.Trace().Str("fingerprint", fingerprint).Msg("Refreshing licenses")
 
-		if s.dodoClient == nil {
-			handleTransient(license, ErrDodoClientNotConfigured)
-			continue
-		}
-
 		if err := s.ensureDodoActivation(ctx, license, fingerprint); err != nil {
 			log.Error().
 				Err(err).
@@ -506,11 +481,7 @@ func (s *Service) DeleteLicense(ctx context.Context, licenseKey string) error {
 	}
 
 	if license.DodoInstanceID != "" {
-		if s.dodoClient == nil {
-			log.Warn().
-				Str("licenseKey", maskLicenseKey(license.LicenseKey)).
-				Msg("Dodo client not configured, skipping remote deactivation")
-		} else if _, err := s.dodoClient.Deactivate(ctx, dodo.DeactivateRequest{
+		if _, err := s.dodoClient.Deactivate(ctx, dodo.DeactivateRequest{
 			LicenseKey:           license.LicenseKey,
 			LicenseKeyInstanceID: license.DodoInstanceID,
 			InstanceID:           license.DodoInstanceID,

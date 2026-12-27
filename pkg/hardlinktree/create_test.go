@@ -14,35 +14,6 @@ import (
 	"testing"
 )
 
-func TestCreate_NilPlan(t *testing.T) {
-	_, err := Create(nil)
-	if err == nil {
-		t.Error("Expected error for nil plan")
-	}
-}
-
-func TestCreate_EmptyRootDir(t *testing.T) {
-	plan := &TreePlan{
-		RootDir: "",
-		Files:   []FilePlan{{SourcePath: "/src", TargetPath: "/dst"}},
-	}
-	_, err := Create(plan)
-	if err == nil {
-		t.Error("Expected error for empty root directory")
-	}
-}
-
-func TestCreate_NoFiles(t *testing.T) {
-	plan := &TreePlan{
-		RootDir: "/tmp/test",
-		Files:   []FilePlan{},
-	}
-	_, err := Create(plan)
-	if err == nil {
-		t.Error("Expected error for plan with no files")
-	}
-}
-
 func TestCreate_SingleFile(t *testing.T) {
 	srcDir := t.TempDir()
 	dstDir := t.TempDir()

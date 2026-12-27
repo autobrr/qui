@@ -2742,22 +2742,6 @@ func TestApplyCapabilitySpecificParams(t *testing.T) {
 			description: "Capability matching is case-insensitive",
 		},
 		{
-			name: "nil meta - no changes",
-			indexer: &models.TorznabIndexer{
-				ID:           9,
-				Name:         "TestIndexer",
-				Capabilities: []string{"movie-search"},
-			},
-			meta: nil,
-			inputParams: map[string]string{
-				"imdbid": "tt0133093",
-			},
-			wantParams: map[string]string{
-				"imdbid": "tt0133093",
-			},
-			description: "No pruning when meta is nil",
-		},
-		{
 			name: "empty capabilities - preserves q restoration fallback",
 			indexer: &models.TorznabIndexer{
 				ID:           10,

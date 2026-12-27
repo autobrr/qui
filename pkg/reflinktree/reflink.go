@@ -15,16 +15,6 @@ import (
 var ErrReflinkUnsupported = errors.New("reflink not supported on this platform or filesystem")
 
 func Create(plan *hardlinktree.TreePlan) (*hardlinktree.Created, error) {
-	if plan == nil {
-		return nil, errors.New("plan is nil")
-	}
-	if plan.RootDir == "" {
-		return nil, errors.New("plan root directory is empty")
-	}
-	if len(plan.Files) == 0 {
-		return nil, errors.New("plan has no files")
-	}
-
 	created := &hardlinktree.Created{}
 
 	rollbackOnError := func(err error) error {

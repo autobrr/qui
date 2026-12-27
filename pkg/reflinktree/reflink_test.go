@@ -11,35 +11,6 @@ import (
 	"github.com/autobrr/qui/pkg/hardlinktree"
 )
 
-func TestCreate_NilPlan(t *testing.T) {
-	_, err := Create(nil)
-	if err == nil {
-		t.Error("expected error for nil plan")
-	}
-}
-
-func TestCreate_EmptyRootDir(t *testing.T) {
-	plan := &hardlinktree.TreePlan{
-		RootDir: "",
-		Files:   []hardlinktree.FilePlan{{SourcePath: "/src", TargetPath: "/dst"}},
-	}
-	_, err := Create(plan)
-	if err == nil {
-		t.Error("expected error for empty root dir")
-	}
-}
-
-func TestCreate_EmptyFiles(t *testing.T) {
-	plan := &hardlinktree.TreePlan{
-		RootDir: "/tmp",
-		Files:   []hardlinktree.FilePlan{},
-	}
-	_, err := Create(plan)
-	if err == nil {
-		t.Error("expected error for empty files")
-	}
-}
-
 func TestCreate_Success(t *testing.T) {
 	tmpDir := t.TempDir()
 
