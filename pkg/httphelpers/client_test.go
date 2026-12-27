@@ -66,3 +66,30 @@ func TestClientKeepsCredentialsOnTheirHost(t *testing.T) {
 		})
 	}
 }
+
+type redirectForever struct{ requests int }
+
+func (rt *redirectForever) RoundTrip(r *http.Request) (*http.Response, error) {
+	rt.requests++
+	answer := httptest.NewRecorder()
+	answer.Header().Set("Location", r.URL.String())
+	answer.WriteHeader(http.StatusFound)
+	response := answer.Result()
+	response.Request = r
+	return response, nil
+}
+
+func TestClientStopsARedirectLoopAfterTenRequests(t *testing.T) {
+	t.Parallel()
+	transport := &redirectForever{}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://service.example.invalid/api", http.NoBody)
+	require.NoError(t, err)
+
+	resp, err := NewClient(time.Minute, transport).Do(req)
+	if resp != nil {
+		require.NoError(t, resp.Body.Close())
+	}
+
+	require.ErrorContains(t, err, "stopped after 10 redirects")
+	require.Equal(t, 10, transport.requests)
+}
