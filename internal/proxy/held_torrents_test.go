@@ -4,16 +4,15 @@
 package proxy
 
 import (
-	"bytes"
 	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/services/transfer"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -216,10 +215,7 @@ func TestProxyRefusesAMultipartWriteToAHeldTorrent(t *testing.T) {
 }
 
 func TestProxyLogsNoClientKeyForARefusedWrite(t *testing.T) {
-	var logs bytes.Buffer
-	previous := log.Logger
-	log.Logger = zerolog.New(&logs)
-	t.Cleanup(func() { log.Logger = previous })
+	logs := logbudget.Capture(t, zerolog.TraceLevel)
 	r := newHeldProxyRig(t)
 
 	codes := []int{

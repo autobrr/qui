@@ -15,11 +15,11 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 const bookOnlyCapsXML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -76,13 +76,11 @@ func countCapsWarnings(t *testing.T) *atomic.Int32 {
 	t.Helper()
 
 	var count atomic.Int32
-	original := log.Logger
-	log.Logger = original.Hook(zerolog.HookFunc(func(_ *zerolog.Event, level zerolog.Level, msg string) {
+	logbudget.Watch(t, func(level zerolog.Level, msg string) {
 		if level >= zerolog.WarnLevel && strings.Contains(msg, "Searching without indexer capabilities") {
 			count.Add(1)
 		}
-	}))
-	t.Cleanup(func() { log.Logger = original })
+	})
 	return &count
 }
 

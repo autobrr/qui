@@ -13,12 +13,12 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/config"
 	"github.com/autobrr/qui/internal/experimental"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 const (
@@ -28,13 +28,9 @@ const (
 
 var testKnown = []experimental.Feature{testAlpha, testBravo}
 
-func captureLogs(t *testing.T) *strings.Builder {
+func captureLogs(t *testing.T) *logbudget.Log {
 	t.Helper()
-	var logs strings.Builder
-	previous := log.Logger
-	log.Logger = zerolog.New(&logs)
-	t.Cleanup(func() { log.Logger = previous })
-	return &logs
+	return logbudget.Capture(t, zerolog.TraceLevel)
 }
 
 func TestNamesFromConfigReachThePackage(t *testing.T) {

@@ -17,7 +17,6 @@ import (
 	"github.com/autobrr/go-torrent/bencode"
 	"github.com/autobrr/go-torrent/metainfo"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/fsops"
@@ -25,6 +24,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/pkg/hardlinktree"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -448,10 +448,7 @@ func TestLinkModesReportTerminalPartialPoolRegistrationFailure(t *testing.T) {
 				BackendPool:    fsops.NewPool(instanceStore, reflinkCapableBackend{local.NewBackend()}),
 			})
 
-			previousLogger := log.Logger
-			var logs bytes.Buffer
-			log.Logger = zerolog.New(&logs).Level(zerolog.WarnLevel)
-			t.Cleanup(func() { log.Logger = previousLogger })
+			logs := logbudget.Capture(t, zerolog.WarnLevel)
 
 			candidate := CrossSeedCandidate{InstanceID: instanceID, InstanceName: "partial-pool"}
 			req := &CrossSeedRequest{}
@@ -572,10 +569,7 @@ func TestBoundAnnouncementStopsAfterPartialPoolRegistrationFailure(t *testing.T)
 }
 
 func TestCompletionSummaryLogsEveryOutcomeCount(t *testing.T) {
-	previousLogger := log.Logger
-	var logs bytes.Buffer
-	log.Logger = zerolog.New(&logs).Level(zerolog.DebugLevel)
-	t.Cleanup(func() { log.Logger = previousLogger })
+	logs := logbudget.Capture(t, zerolog.DebugLevel)
 
 	logCompletionSearchSummary(7, &qbt.Torrent{Hash: "source-hash", Name: "Synthetic.Release"}, 1, 2, 3)
 

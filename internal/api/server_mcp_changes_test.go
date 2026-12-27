@@ -4,7 +4,6 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -17,13 +16,13 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/config"
 	qmcp "github.com/autobrr/qui/internal/mcp"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/secrets"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 const callsPerTestKey = 100
@@ -247,45 +246,12 @@ func TestMCPOperationToolsRunOnlyThePairsThatTheReachAllows(t *testing.T) {
 	require.GreaterOrEqual(t, ran["delete_operation"], 15)
 }
 
-const changeRecordProbe = "change record probe"
-
-type changeRecorder struct {
-	mu  sync.Mutex
-	out *bytes.Buffer
-}
-
-var changeRecords = &changeRecorder{}
-
-func (r *changeRecorder) Write(p []byte) (int, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.out == nil {
-		return len(p), nil
-	}
-	return r.out.Write(p)
-}
-
-func (r *changeRecorder) record(out *bytes.Buffer) string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	previous := r.out
-	r.out = out
-	if previous == nil {
-		return ""
-	}
-	return previous.String()
-}
-
 func changeLines(t *testing.T, fn func()) []string {
 	t.Helper()
-	changeRecords.record(&bytes.Buffer{})
-	log.Info().Msg(changeRecordProbe)
-	if !strings.Contains(changeRecords.record(&bytes.Buffer{}), changeRecordProbe) {
-		log.Logger = zerolog.New(changeRecords).Level(zerolog.InfoLevel)
-	}
+	logs := logbudget.Capture(t, zerolog.InfoLevel)
 	fn()
 	var lines []string
-	for line := range strings.Lines(changeRecords.record(nil)) {
+	for line := range strings.Lines(logs.String()) {
 		if strings.Contains(line, `"message":"MCP client changed qui"`) {
 			lines = append(lines, line)
 		}

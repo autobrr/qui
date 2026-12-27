@@ -4,7 +4,6 @@
 package database
 
 import (
-	"bytes"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -14,7 +13,8 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestOpenSQLiteWithShorterMigrationSetThenFullSetAppliesTheRest(t *testing.T) {
@@ -73,10 +73,7 @@ func TestOpenSQLiteFailsWhenTheMigrationWithForeignKeysOffFails(t *testing.T) {
 }
 
 func TestOpenSQLiteReturnsTheErrorOfAMigrationAfterTheMigrationWithForeignKeysOff(t *testing.T) {
-	var out bytes.Buffer
-	previous := log.Logger
-	log.Logger = zerolog.New(&out)
-	t.Cleanup(func() { log.Logger = previous })
+	out := logbudget.Capture(t, zerolog.TraceLevel)
 
 	const broken = "011_breaks_after_foreign_keys_off.sql"
 	set := fstest.MapFS{

@@ -4,17 +4,16 @@
 package crossseed
 
 import (
-	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
@@ -397,15 +396,7 @@ func TestBuildCrossMatchSets_SizeGroup(t *testing.T) {
 }
 
 func TestBuildCrossMatchSets_ReleaseMetadataTraceLogsRejection(t *testing.T) {
-	previousLogger := log.Logger
-	previousLevel := zerolog.GlobalLevel()
-	var buf bytes.Buffer
-	log.Logger = zerolog.New(&buf).Level(zerolog.TraceLevel)
-	zerolog.SetGlobalLevel(zerolog.TraceLevel)
-	t.Cleanup(func() {
-		log.Logger = previousLogger
-		zerolog.SetGlobalLevel(previousLevel)
-	})
+	buf := logbudget.Capture(t, zerolog.TraceLevel)
 
 	result := buildCrossMatch(t, CrossMatchNeeds{SameExists: true},
 		crossMatchTorrent(1, "aaa", "Movie.2024.1080p.BluRay.x264-GROUP", "/data/a", "/data/a/movie.mkv", cmFile("movie.mkv", 1000)),
@@ -461,15 +452,7 @@ func TestBuildCrossMatchSets_ReleaseMetadataTraceLimit(t *testing.T) {
 }
 
 func TestBuildCrossMatchSets_DailyShowMeetsOnlyItsDate(t *testing.T) {
-	previousLogger := log.Logger
-	previousLevel := zerolog.GlobalLevel()
-	var buf bytes.Buffer
-	log.Logger = zerolog.New(&buf).Level(zerolog.TraceLevel)
-	zerolog.SetGlobalLevel(zerolog.TraceLevel)
-	t.Cleanup(func() {
-		log.Logger = previousLogger
-		zerolog.SetGlobalLevel(previousLevel)
-	})
+	buf := logbudget.Capture(t, zerolog.TraceLevel)
 
 	const (
 		jan15     = "Harbor.Watch.2024.01.15.1080p.WEB.h264-GRP"
@@ -488,12 +471,12 @@ func TestBuildCrossMatchSets_DailyShowMeetsOnlyItsDate(t *testing.T) {
 	require.NotContains(t, result.SameInstanceExists, "ccc")
 
 	met := make(map[[2]string]bool)
-	for line := range bytes.Lines(buf.Bytes()) {
+	for line := range strings.Lines(buf.String()) {
 		var entry struct {
 			SourceTitle    string `json:"sourceTitle"`
 			CandidateTitle string `json:"candidateTitle"`
 		}
-		if json.Unmarshal(line, &entry) == nil && entry.SourceTitle != "" {
+		if json.Unmarshal([]byte(line), &entry) == nil && entry.SourceTitle != "" {
 			met[[2]string{entry.SourceTitle, entry.CandidateTitle}] = true
 		}
 	}

@@ -26,6 +26,18 @@ const (
 
 type counts map[string]map[string]int
 
+var syntaxCounters = map[string]func() (map[string]int, error){
+	mapAnyLinter:     mapAnyCounts,
+	testSleepLinter:  testSleepCounts,
+	hashCaseLinter:   hashCaseCounts,
+	sitePickLinter:   sitePickCounts,
+	hashSetLinter:    hashSetCounts,
+	testHookLinter:   testHookCounts,
+	logSwapLinter:    logSwapCounts,
+	httpClientLinter: httpClientCounts,
+	testHashLinter:   testHashCounts,
+}
+
 func main() {
 	base := flag.String("base", "origin/develop", "git ref whose allowlist this one may not exceed")
 	lower := flag.Bool("lower", false, "lower each allowlist entry above the count of its file before the check, and delete an entry at 0")
@@ -35,29 +47,10 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	if got[mapAnyLinter], err = mapAnyCounts(); err != nil {
-		fail(err)
-	}
-	if got[testSleepLinter], err = testSleepCounts(); err != nil {
-		fail(err)
-	}
-	if got[hashCaseLinter], err = hashCaseCounts(); err != nil {
-		fail(err)
-	}
-	if got[sitePickLinter], err = sitePickCounts(); err != nil {
-		fail(err)
-	}
-	if got[hashSetLinter], err = hashSetCounts(); err != nil {
-		fail(err)
-	}
-	if got[testHookLinter], err = testHookCounts(); err != nil {
-		fail(err)
-	}
-	if got[httpClientLinter], err = httpClientCounts(); err != nil {
-		fail(err)
-	}
-	if got[testHashLinter], err = testHashCounts(); err != nil {
-		fail(err)
+	for linter, count := range syntaxCounters {
+		if got[linter], err = count(); err != nil {
+			fail(err)
+		}
 	}
 	offLines, err := offLogLines()
 	if err != nil {

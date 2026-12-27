@@ -4,7 +4,6 @@
 package crossseed
 
 import (
-	"bytes"
 	"context"
 	"strings"
 	"testing"
@@ -13,11 +12,11 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestCompletionLogAndNotificationShowARateLimitedLookupWithItsTime(t *testing.T) {
@@ -51,10 +50,7 @@ func showsRateLimitedLookup(t *testing.T, retryAt time.Time, shown string) {
 	svc.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 		return &CrossSeedResponse{Success: true}, nil
 	})
-	var logs bytes.Buffer
-	previousLogger := log.Logger
-	log.Logger = zerolog.New(&logs).Level(zerolog.WarnLevel)
-	t.Cleanup(func() { log.Logger = previousLogger })
+	logs := logbudget.Capture(t, zerolog.WarnLevel)
 	source := qbt.Torrent{Hash: gazelleSeamHash, Name: gazelleSeamName, Size: 123, Progress: 1, Tracker: otherTracker}
 
 	err := svc.executeCompletionSearch(t.Context(), gazelleSeamInstanceID, &source, settings, &models.InstanceCrossSeedCompletionSettings{InstanceID: gazelleSeamInstanceID, Enabled: true})
