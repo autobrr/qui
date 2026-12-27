@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/pkg/httphelpers"
 )
 
 const tvmazeBaseURL = "https://api.tvmaze.com"
@@ -28,7 +30,7 @@ type tvmazeProvider struct {
 
 func newTVMazeProvider(transport http.RoundTripper) *tvmazeProvider {
 	return &tvmazeProvider{
-		client: &http.Client{Timeout: 15 * time.Second, Transport: transport},
+		client: httphelpers.NewClient(15*time.Second, transport),
 	}
 }
 

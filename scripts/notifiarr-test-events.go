@@ -17,6 +17,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/pkg/httphelpers"
 )
 
 const (
@@ -48,7 +49,7 @@ func main() {
 		}
 	}
 
-	client := &http.Client{Timeout: *timeout}
+	client := httphelpers.NewClient(*timeout, nil)
 	var payloads []json.RawMessage
 	for _, item := range fixtures {
 		payload, err := notifications.BuildNotifiarrTestPayload(item.Event)
