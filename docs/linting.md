@@ -133,7 +133,7 @@ The counter reads one file at a time. It counts a sleep in a function that runs 
 
 An empty string and a string with a space in it do not count. A name for another kind of hash, such as `KeyHash` or `titleHash`, does not count: `otherHashWords` in `testhash.go` lists the words. A test of a string that is no hash gives the string a name that says so, such as `notHex`, and passes the name.
 
-The counter reads only the syntax tree. It does not see a hash that code builds, as `"hash" + strconv.Itoa(i)`, an argument of a helper, or a map under any other name. A reviewer still reads those.
+The counter reads only the syntax tree. It does not see a hash that code builds, as `"hash" + strconv.Itoa(i)`, an argument of a helper, or a map under any other name.
 
 In the frontend tests and `web/src/test`, the ESLint rule `qui/fixture-hash` reports the same strings as the value of a property or a `const` with such a name, and a template literal with a part that is not hex, such as `` `hash-${index}` ``. The `hash` of an address does not count: a string that starts with `#`, or a `hash` beside a `pathname` or an `href`. "Suppressed ESLint Rules" below describes its held counts.
 

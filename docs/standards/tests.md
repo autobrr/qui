@@ -2,13 +2,14 @@
 
 - Prefer table-driven tests and existing fixtures.
 - A test writes files with `os.WriteFile(..., 0o600)`. gosec reports a broader mode as G306. When the test needs one, for example for a script that it runs, give the reason in `//nolint:gosec // G306: <reason>`.
-- A row that shows the bug or the new behavior must fail against the code before the change. A row that expects no output can pass for the wrong reason, so the table also needs a case that does produce output.
+- A row showing a bug or new behavior must fail before the change. If a row expects no output, include one that produces output to catch false passes.
 - In API route tests run by Windows CI, wire the dependencies each enabled handler uses and check the expected response. If the route walk allows several outcomes, reject the recovery middleware's panic response. Recovered nil dereferences in route fixtures have triggered Go runtime crashes on Windows (#4060).
 - If a helper returns a value that the caller writes as a durable decision, for example a cooldown stamp or a delete, test the caller expression that writes it. A test of the helper alone does not cover that expression.
 - To test a qBittorrent timeout or cancellation path, put a `&Client{api: qbt.NewClient(...)}` into `pool.clients` that points at an `httptest` server whose handler waits on `<-r.Context().Done()`. `pool_test.go` has examples. Do not use `NewClientWithTimeout`, because it logs in at once on a detached `context.Background()`. To find a cancellation, use `isContextStopped`, not `errors.Is`. The go-qbittorrent retry wrapper flattens the error, so `errors.Is` does not find `context.Canceled`.
 - When testing a qBittorrent capability timeout after TLS login, have the capability stub expire the test context when it receives the request. A short deadline that also covers TLS setup can expire during login on Windows CI.
-- A change to a log level, a message text, or a constant needs no test. The reviewer reads the change in the diff. The exception is the log budget test that `docs/standards/logging.md` asks for.
+- Review changes to log levels, message text or constants in the diff. They need no test except the log budget test in `docs/standards/logging.md`.
 - Do not add a test that does only one of these things:
+  - It builds a state no production caller or outside system can create, such as a nil service that `cmd/qui/main.go` always sets.
   - It repeats a type or a constant.
   - It checks that a mock got a call, and checks nothing about the result.
   - It checks that a function returns the error from a dependency without a change.
