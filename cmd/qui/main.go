@@ -74,6 +74,7 @@ import (
 	"github.com/autobrr/qui/internal/sshpool"
 	"github.com/autobrr/qui/internal/tray"
 	"github.com/autobrr/qui/internal/update"
+	"github.com/autobrr/qui/pkg/httphelpers"
 	"github.com/autobrr/qui/pkg/version"
 )
 
@@ -1092,7 +1093,7 @@ func (app *Application) runServer() {
 	})
 
 	startedAt := time.Now().UTC()
-	problemReports := problemreport.NewService(cfg.Config.ProblemReportsURL, &http.Client{}, problemReportStore, problemreport.Sources{
+	problemReports := problemreport.NewService(cfg.Config.ProblemReportsURL, httphelpers.NewClient(0, nil), problemReportStore, problemreport.Sources{
 		Qui: func() problemreport.QuiFacts {
 			return problemreport.QuiFacts{
 				Version:              buildinfo.Version,

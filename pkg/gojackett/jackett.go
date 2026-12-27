@@ -4,7 +4,6 @@
 package jackett
 
 import (
-	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -12,6 +11,8 @@ import (
 	"time"
 
 	"golang.org/x/net/publicsuffix"
+
+	"github.com/autobrr/qui/pkg/httphelpers"
 )
 
 var (
@@ -43,14 +44,6 @@ type Config struct {
 	DirectMode bool
 }
 
-func RedirectWithoutReferer(req *http.Request, via []*http.Request) error {
-	req.Header.Del("Referer")
-	if len(via) >= 10 {
-		return errors.New("stopped after 10 redirects")
-	}
-	return nil
-}
-
 func NewClient(cfg Config) *Client {
 	c := &Client{
 		cfg:     cfg,
@@ -72,11 +65,8 @@ func NewClient(cfg Config) *Client {
 		c.log.Println("new client cookie error")
 	}
 
-	c.http = &http.Client{
-		Timeout:       c.timeout,
-		Jar:           jar,
-		CheckRedirect: RedirectWithoutReferer,
-	}
+	c.http = httphelpers.NewClient(c.timeout, nil)
+	c.http.Jar = jar
 
 	return c
 }

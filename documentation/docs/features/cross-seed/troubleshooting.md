@@ -87,7 +87,7 @@ Failed search or completion runs can trigger notification events. See [Notificat
 :::tip
 `size_mismatch` comes from the file sizes in torrent metadata. qui found a size difference between the source and candidate file lists. A different encode or layout can produce this status. The check does not compare piece hashes.
 
-Compare both torrents' metadata and file lists before reporting bad data to a tracker. The `debug` log entry `[CROSSSEED-ASYNC] Starting async torrent analysis` includes the source torrent hash.
+Compare both torrents' metadata and file lists before reporting bad data to a tracker. The `trace` log entry `[CROSSSEED-ASYNC] Starting async torrent analysis` includes the source torrent hash.
 :::
 
 :::tip

@@ -20,6 +20,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	gojackett "github.com/autobrr/qui/pkg/gojackett"
+	"github.com/autobrr/qui/pkg/httphelpers"
 
 	"github.com/autobrr/qui/internal/buildinfo"
 	"github.com/autobrr/qui/internal/models"
@@ -119,7 +120,7 @@ func NewClient(baseURL, apiKey string, basicUsername, basicPassword *string, bac
 
 	switch backend {
 	case models.TorznabBackendProwlarr:
-		httpClient := &http.Client{Timeout: c.timeout, CheckRedirect: gojackett.RedirectWithoutReferer}
+		httpClient := httphelpers.NewClient(c.timeout, nil)
 		c.httpClient = httpClient
 		c.prowlarr = prowlarr.NewClient(prowlarr.Config{
 			Host:       baseURL,
@@ -151,7 +152,7 @@ func NewClient(baseURL, apiKey string, basicUsername, basicPassword *string, bac
 	}
 
 	if c.httpClient == nil {
-		c.httpClient = &http.Client{Timeout: c.timeout, CheckRedirect: gojackett.RedirectWithoutReferer}
+		c.httpClient = httphelpers.NewClient(c.timeout, nil)
 	}
 
 	return c

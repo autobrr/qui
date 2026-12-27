@@ -27,14 +27,15 @@ const (
 type counts map[string]map[string]int
 
 var syntaxCounters = map[string]func() (map[string]int, error){
-	mapAnyLinter:    mapAnyCounts,
-	testSleepLinter: testSleepCounts,
-	hashCaseLinter:  hashCaseCounts,
-	sitePickLinter:  sitePickCounts,
-	hashSetLinter:   hashSetCounts,
-	testHookLinter:  testHookCounts,
-	logSwapLinter:   logSwapCounts,
-	testHashLinter:  testHashCounts,
+	mapAnyLinter:     mapAnyCounts,
+	testSleepLinter:  testSleepCounts,
+	hashCaseLinter:   hashCaseCounts,
+	sitePickLinter:   sitePickCounts,
+	hashSetLinter:    hashSetCounts,
+	testHookLinter:   testHookCounts,
+	logSwapLinter:    logSwapCounts,
+	httpClientLinter: httpClientCounts,
+	testHashLinter:   testHashCounts,
 }
 
 func main() {
