@@ -5,7 +5,7 @@ Schema and migration rules for work under `internal/database/`.
 - Put a change to a migration that already exists on `develop` in a new migration. Migrations are tracked by file name only, so installs that ran the old SQL never run the new SQL.
 - When you rename a migration that already exists on `develop`, add an old -> new entry to the matching table in `db.go`: `sharedMigrationFilenameRenames`, `sqliteMigrationFilenameRenames`, or `postgresMigrationFilenameRenames`. Without the entry, the renamed file runs again.
 - DB schema changes need SQLite + Postgres migrations, matching model/store updates, same PR. SQLite migrations live in `migrations/`, Postgres migrations in `postgres_migrations/`. The two sets have separate numbers, so take the next free number in each directory.
-- A new table needs only its two migrations and its store in `internal/models/`. The SQLite-to-Postgres import and the migration parity check in `.github/workflows/test.yml` list the tables from each database, so no table list needs an entry. A `string_pool` FK column is the exception below.
+- A new table needs only its two migrations and its store in `internal/models/`. A `string_pool` FK column is the exception below.
 - Write each column in the type of its engine:
 
   | SQLite | Postgres |
