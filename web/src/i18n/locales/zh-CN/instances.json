@@ -1106,7 +1106,6 @@
       "off": "关",
       "today": "今日 {{count}} 条",
       "failed": "{{count}} 条失败",
-      "notConfigured": "未配置",
       "summaryWait": "等待 {{seconds}}s",
       "summaryRetry": "重试 {{seconds}}s",
       "summaryMax": "最多 {{count}}x",

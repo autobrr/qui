@@ -122,7 +122,7 @@ export function ReannounceOverview({
   const activityQueries = useQueries({
     queries: activeInstances.map((instance) => ({
       ...reannounceActivityQueryOptions(instance.id),
-      enabled: instance.reannounceSettings?.enabled ?? false,
+      enabled: instance.reannounceSettings.enabled,
     })),
   })
 
@@ -221,7 +221,7 @@ export function ReannounceOverview({
               const events = activityQuery?.data ?? []
               const stats = computeStats(events)
               const settings = instance.reannounceSettings
-              const isEnabled = settings?.enabled ?? false
+              const isEnabled = settings.enabled
               const searchTerm = (searchMap[instance.id] ?? "").toLowerCase().trim()
               const searchedEvents = searchTerm
                 ? events.filter((e) => e.torrentName?.toLowerCase().includes(searchTerm) || e.hash.toLowerCase().includes(searchTerm))
@@ -301,13 +301,13 @@ export function ReannounceOverview({
                       <div className="flex flex-wrap items-center justify-between gap-y-3 p-3 rounded-lg bg-muted/40 border">
                         <div className="space-y-0.5 flex-1">
                           <p className="text-sm text-muted-foreground">
-                            {settings ? <SettingsSummary parts={getSettingsSummaryParts(settings)} /> : t("preferences.reannounceOverview.notConfigured")}
+                            <SettingsSummary parts={getSettingsSummaryParts(settings)} />
                           </p>
-                          {settings?.monitorAll ? (
+                          {settings.monitorAll ? (
                             <p className="text-xs text-muted-foreground/70">{t("preferences.reannounceOverview.monitoringAllStalled")}</p>
                           ) : (
                             <p className="text-xs text-muted-foreground/70">
-                              {settings?.categories.length || settings?.tags.length || settings?.trackers.length? t("preferences.reannounceOverview.filteredByCategoriesTagsTrackers"): t("preferences.reannounceOverview.noFiltersConfigured")}
+                              {settings.categories.length || settings.tags.length || settings.trackers.length? t("preferences.reannounceOverview.filteredByCategoriesTagsTrackers"): t("preferences.reannounceOverview.noFiltersConfigured")}
                             </p>
                           )}
                         </div>

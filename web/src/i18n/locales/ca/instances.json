@@ -1395,7 +1395,6 @@
       "off": "Desactivat",
       "today": "{{count}} avui",
       "failed": "{{count}} fallits",
-      "notConfigured": "Sense configurar",
       "summaryWait": "Espera {{seconds}} s",
       "summaryRetry": "Reintent {{seconds}} s",
       "summaryMax": "Màx. {{count}}x",

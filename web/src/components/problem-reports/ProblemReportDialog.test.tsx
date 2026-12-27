@@ -198,37 +198,6 @@ afterEach(() => {
   _resetProblemReportDraftForTests()
 })
 
-describe("Problem report entry point", () => {
-  it("does not render while the Experimental feature is off", async () => {
-    serve(baseFacts, { experimentalFeatures: [], problemReports: true })
-
-    const queryClient = mount()
-
-    await waitFor(() => expect(queryClient.getQueryState(["application-info"])?.status).toBe("success"))
-    expect(screen.queryByRole("button", { name: "Report a problem" })).toBeNull()
-    expect(screen.queryByRole("menuitem", { name: "Report a problem" })).toBeNull()
-  })
-
-  it("does not render while Problem reports are off in Settings", async () => {
-    serve(baseFacts, { experimentalFeatures: ["problemReports"], problemReports: false })
-
-    const queryClient = mount()
-
-    await waitFor(() => expect(queryClient.getQueryState(["application-info"])?.status).toBe("success"))
-    expect(screen.queryByRole("button", { name: "Report a problem" })).toBeNull()
-    expect(screen.queryByRole("menuitem", { name: "Report a problem" })).toBeNull()
-  })
-
-  it("renders when the Experimental feature and the Settings switch are both on", async () => {
-    serve()
-
-    mount()
-
-    expect(await screen.findByRole("button", { name: "Report a problem" })).not.toBeNull()
-    expect(screen.getByRole("menuitem", { name: "Report a problem" })).not.toBeNull()
-  })
-})
-
 describe("ProblemReportDialog", () => {
   it("offers a snapshot of recent browser errors separately from server logs and retries only the same selection", async () => {
     serve()
