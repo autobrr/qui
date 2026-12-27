@@ -5,9 +5,7 @@ package orphanscan
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"slices"
 	"time"
 
@@ -30,84 +28,12 @@ func linkBaseDirs(ctx context.Context, backend fsops.Backend, instance *models.I
 	return dedupeCaseVariantRoots(ctx, dirs, backend, instance)
 }
 
-func unreachedLinkBaseDirs(ctx context.Context, baseDirs, walkRoots []string, backend fsops.Backend, instance *models.Instance) []string {
-	d := backend.Paths()
-	var unreached []string
-	for _, dir := range baseDirs {
-		reached := slices.ContainsFunc(walkRoots, func(root string) bool {
-			ancestor, ok := ancestorMatching(d, dir, root)
-			return ok && isSameRoot(ctx, ancestor, root, backend, instance) && walkEnters(ctx, d, dir, ancestor, backend)
-		})
-		if !reached {
-			unreached = append(unreached, dir)
+func unreachedLinkBaseDirs(ctx context.Context, baseDirs, walkRoots []string, backend fsops.Backend) []string {
+	return slices.DeleteFunc(pruneNestedScanRoots(ctx, slices.Concat(walkRoots, baseDirs), backend), func(root string) bool {
+		if slices.Contains(walkRoots, root) {
+			return true
 		}
-	}
-	return unreached
-}
-
-func walkEnters(ctx context.Context, d fsops.PathDialect, dir, ancestor string, backend fsops.Backend) bool {
-	dir = d.Clean(dir)
-	var chain []string
-	for p := dir; p != ancestor && d.Dir(p) != p; {
-		p = d.Dir(p)
-		chain = append(chain, p)
-	}
-	cache := make(map[string]cachedLstat, len(chain)+1)
-	for _, p := range append(chain, dir) {
-		info, err := backend.Lstat(ctx, p)
-		cache[p] = cachedLstat{info: info, err: err}
-	}
-	return isCoveredByWalk(dir, chain, cache)
-}
-
-func linkBaseDirAncestorKeys(ctx context.Context, backend fsops.Backend, instance *models.Instance, dirs []string) (map[fsops.FileKey]struct{}, error) {
-	d := backend.Paths()
-	keys := make(map[fsops.FileKey]struct{})
-	var lookupErr error
-	for _, dir := range dirs {
-		var failed error
-		throughLink := false
-		for p := d.Clean(dir); ; p = d.Dir(p) {
-			info, err := backend.Stat(ctx, p)
-			if err != nil {
-				if !pathGone(err) && !errors.Is(err, fs.ErrPermission) {
-					failed = err
-				}
-			} else if info.FileIDErr != nil {
-				failed = info.FileIDErr
-			} else if key, err := fileKey(info, instance); err == nil {
-				keys[key] = struct{}{}
-			}
-			entry, err := backend.Lstat(ctx, p)
-			if (err == nil && entry.IsSymlink) || errors.Is(err, fsops.ErrConnectionLost) {
-				throughLink = true
-			}
-			if d.Dir(p) == p {
-				break
-			}
-		}
-		if throughLink && failed != nil {
-			lookupErr = failed
-		}
-	}
-	return keys, lookupErr
-}
-
-func ancestorMatching(d fsops.PathDialect, path, root string) (string, bool) {
-	key := fsops.NormalizePath(d, root)
-	for p := d.Clean(path); ; p = d.Dir(p) {
-		if fsops.NormalizePath(d, p) == key {
-			return p, true
-		}
-		if d.Dir(p) == p {
-			return "", false
-		}
-	}
-}
-
-func onDisk(ctx context.Context, dirs []string, backend fsops.Backend) []string {
-	return slices.DeleteFunc(slices.Clone(dirs), func(dir string) bool {
-		_, err := backend.Stat(ctx, dir)
+		_, err := backend.Stat(ctx, root)
 		return isMissingRoot(err)
 	})
 }
@@ -125,22 +51,6 @@ func withoutHeldLinkBaseDirs(d fsops.PathDialect, baseRoots, held []string, hold
 		walk = append(walk, root)
 	}
 	return walk, warnings
-}
-
-func dropRowsHolding(d fsops.PathDialect, rows []OrphanFile, paths []string) []OrphanFile {
-	return slices.DeleteFunc(rows, func(row OrphanFile) bool {
-		return slices.ContainsFunc(paths, func(path string) bool { return isSameOrDescendantPath(d, path, row.Path) })
-	})
-}
-
-func withoutDiscUnits(d fsops.PathDialect, rows []OrphanFile) []OrphanFile {
-	var units []string
-	for i := range rows {
-		if rows[i].isDiscUnit {
-			units = append(units, rows[i].Path)
-		}
-	}
-	return dropRowsHolding(d, rows, units)
 }
 
 func (p *protectedPaths) ignoring(paths []string) *protectedPaths {
@@ -198,33 +108,6 @@ func (p *protectedPaths) skippingRootsBelow(root string, walkRoots []string) *pr
 	return &skipping
 }
 
-func dropLinkRowsOfScanPathEntries(ctx context.Context, backend fsops.Backend, instance *models.Instance, rows []OrphanFile) []OrphanFile {
-	if n := countScanPathRows(rows); n == 0 || n == len(rows) {
-		return rows
-	}
-	d := backend.Paths()
-	dirs := make([]string, len(rows))
-	for i := range rows {
-		dirs[i] = d.Dir(rows[i].Path)
-	}
-	ids := readDirIDs(ctx, backend, instance, dirs)
-	type entry struct {
-		dir  fsops.FileKey
-		name string
-	}
-	scanned := make(map[entry]struct{})
-	for i := range rows {
-		if id, ok := ids[d.Dir(rows[i].Path)]; ok && !rows[i].LinkBaseDirOnly {
-			scanned[entry{id, d.Base(rows[i].Path)}] = struct{}{}
-		}
-	}
-	return slices.DeleteFunc(rows, func(row OrphanFile) bool {
-		id, ok := ids[d.Dir(row.Path)]
-		_, both := scanned[entry{id, d.Base(row.Path)}]
-		return ok && both && row.LinkBaseDirOnly
-	})
-}
-
 func countScanPathRows(rows []OrphanFile) int {
 	n := 0
 	for i := range rows {
@@ -238,6 +121,7 @@ func countScanPathRows(rows []OrphanFile) int {
 type linkBaseDirWalk struct {
 	orphans  []OrphanFile
 	dirs     []AbandonedDir
+	walked   []string
 	warnings []string
 }
 
@@ -251,8 +135,8 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 ) (linkBaseDirWalk, error) {
 	var walk linkBaseDirWalk
 	for _, root := range baseRoots {
-		incomplete, before := keys.incomplete, len(keys.refs)
-		keys.gaps = 0
+		incomplete := keys.incomplete
+		keys.gap = ""
 		orphans, dirs, err := walkForScope(ctx, root, protected.skippingRootsBelow(root, walkRoots), gracePeriod, backend, instance, collectDirs, keys)
 		switch {
 		case ctx.Err() != nil:
@@ -264,13 +148,12 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protec
 		case err != nil:
 			log.Warn().Err(err).Str("root", root).Msg("orphanscan: cannot read link base directory")
 			keys.incomplete = incomplete
-			keys.forgetOthers(before)
 			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read link base directory %s, so this scan lists nothing from it: %v", root, err))
-		case keys.gaps > 0:
+		case keys.gap != "":
 			keys.incomplete = incomplete
-			keys.forgetOthers(before)
-			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read every file in link base directory %s, so this scan lists nothing from it. The first path is %s.", root, keys.firstGap))
+			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read every file in link base directory %s, so this scan lists nothing from it. The first path is %s.", root, keys.gap))
 		default:
+			walk.walked = append(walk.walked, root)
 			for i := range orphans {
 				orphans[i].LinkBaseDirOnly = true
 			}

@@ -22,7 +22,6 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/hardlink"
 )
 
 type linkInstanceGetter struct{ instance *models.Instance }
@@ -31,47 +30,10 @@ func (g linkInstanceGetter) Get(context.Context, int) (*models.Instance, error) 
 	return g.instance, nil
 }
 
-type noIdentityBelowBackend struct {
-	fsops.Backend
-	dir  string
-	fail bool
-}
-
-func (b noIdentityBelowBackend) WalkDir(ctx context.Context, root string, opts fsops.WalkOptions) (<-chan fsops.WalkEntry, error) {
-	in, err := b.Backend.WalkDir(ctx, root, opts)
-	if err != nil {
-		return nil, err
-	}
-	out := make(chan fsops.WalkEntry)
-	go func() {
-		defer close(out)
-		for e := range in {
-			if !b.fail && !e.IsDir && strings.HasPrefix(e.Path, b.dir+string(filepath.Separator)) {
-				e.FileID = hardlink.FileID{}
-			}
-			select {
-			case out <- e:
-			case <-ctx.Done():
-				for range in {
-				}
-				return
-			}
-		}
-		if b.fail && root == b.dir {
-			out <- fsops.WalkEntry{Path: filepath.Join(root, "lost"), Err: errLinkLost}
-		}
-	}()
-	return out, nil
-}
-
-var (
-	errLinkLost  = errors.New("connection to the server was lost")
-	errPeerFiles = errors.New("the file lists of the other instance are unavailable")
-)
+var errPeerFiles = errors.New("the file lists of the other instance are unavailable")
 
 type linkOptions struct {
 	baseDirs            func(root string) string
-	reflinks            bool
 	linkModeOff         bool
 	scheduled           bool
 	autoCleanupMaxFiles int
@@ -81,20 +43,13 @@ type linkOptions struct {
 	ignorePaths         func(root string) []string
 	peerSavePath        func(root string) string
 	aliases             func(root string) []string
-	noIdentityBelow     func(root string) string
-	failBelow           func(root string) string
 	missingSavePath     bool
 	events              chan notifications.Event
 	magnetIn            func(root string) string
 	checkingIn          func(root string) string
 	noTorrents          bool
 	noDefaultSavePath   bool
-	failSQL             string
 	peerFails           bool
-	peerTorrentsFail    bool
-	peerTorrentsFailOne bool
-	peerLastRunPaths    func(root string) []string
-	peerChecking        bool
 	peerMagnet          bool
 	postBuild           func(f *linkFixture)
 	beforeScan          func(f *linkFixture)
@@ -128,7 +83,7 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 	}
 	instance := &models.Instance{
 		ID: 1, Name: "test", IsActive: true, HasLocalFilesystemAccess: true,
-		UseHardlinks: !opts.reflinks && !opts.linkModeOff, UseReflinks: opts.reflinks && !opts.linkModeOff,
+		UseHardlinks:    !opts.linkModeOff,
 		HardlinkBaseDir: baseDirs,
 	}
 	f.instance = instance
@@ -147,12 +102,6 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 	if opts.aliases != nil {
 		backend = &aliasWalkBackend{Backend: backend, ids: sameFile(opts.aliases(root)...)}
 	}
-	if opts.noIdentityBelow != nil {
-		backend = noIdentityBelowBackend{Backend: backend, dir: opts.noIdentityBelow(root)}
-	}
-	if opts.failBelow != nil {
-		backend = noIdentityBelowBackend{Backend: backend, dir: opts.failBelow(root), fail: true}
-	}
 	var notifier notifications.Notifier
 	if opts.events != nil {
 		notifier = scanNotifier{events: opts.events}
@@ -162,18 +111,7 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 		return stubHealthChecker{healthy: true, lastSync: time.Now().Add(-time.Minute)}, nil
 	}
 	stubSync(f.svc).listInstances = func(context.Context) ([]*models.Instance, error) { return instances, nil }
-	peerFailures := 0
-	if opts.peerTorrentsFailOne {
-		peerFailures = 1
-	}
 	stubSync(f.svc).getAllTorrents = func(_ context.Context, instanceID int) ([]qbt.Torrent, error) {
-		if instanceID == 2 && (opts.peerTorrentsFail || peerFailures > 0) {
-			peerFailures--
-			return nil, errPeerFiles
-		}
-		if instanceID == 2 && opts.peerChecking {
-			return []qbt.Torrent{{Hash: hPeer, SavePath: opts.peerSavePath(root), State: qbt.TorrentStateCheckingUp}}, nil
-		}
 		if instanceID == 2 && opts.peerMagnet {
 			return []qbt.Torrent{magnetOf(hPeer, opts.peerSavePath(root))}, nil
 		}
@@ -193,7 +131,7 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 		if instanceID == 2 && f.peerFails {
 			return nil, errPeerFiles
 		}
-		if instanceID == 2 && (opts.peerChecking || opts.peerMagnet) {
+		if instanceID == 2 && opts.peerMagnet {
 			return map[string]qbt.TorrentFiles{}, nil
 		}
 		if instanceID == 2 {
@@ -225,9 +163,6 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 	})
 	require.NoError(t, err)
 	f.peerFails = opts.peerFails
-	if opts.peerLastRunPaths != nil {
-		f.svc.lastRuns = peerLastRun{paths: opts.peerLastRunPaths(root)}
-	}
 	if opts.magnetIn != nil {
 		f.extra = []qbt.Torrent{magnet(opts.magnetIn(root))}
 	}
@@ -240,11 +175,6 @@ func newLinkFixture(t *testing.T, opts linkOptions, build func(f *linkFixture)) 
 	if opts.beforeScan != nil {
 		opts.beforeScan(f)
 	}
-	if opts.failSQL != "" {
-		_, err = db.ExecContext(t.Context(), opts.failSQL)
-		require.NoError(t, err)
-	}
-
 	f.runID = f.scan(t, opts.scheduled)
 	return f
 }
@@ -302,13 +232,4 @@ func magnet(savePath string) qbt.Torrent {
 
 func magnetOf(hash, savePath string) qbt.Torrent {
 	return qbt.Torrent{Hash: hash, SavePath: savePath, HasMetadata: new(false), State: qbt.TorrentStateMetaDl}
-}
-
-type peerLastRun struct{ paths []string }
-
-func (p peerLastRun) GetLastCompletedRun(_ context.Context, instanceID int) (*models.OrphanScanRun, error) {
-	if instanceID != 2 {
-		return nil, nil
-	}
-	return &models.OrphanScanRun{InstanceID: 2, ScanPaths: p.paths}, nil
 }

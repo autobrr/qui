@@ -4,6 +4,7 @@
 package orphanscan
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -153,8 +154,7 @@ type fileKeys struct {
 	relinked    map[fsops.FileKey]struct{}
 	refs        []aliasRef
 	incomplete  bool
-	gaps        int
-	firstGap    string
+	gap         string
 	fileDirs    map[string]struct{}
 	walked      atomic.Int64
 	found       atomic.Int64
@@ -206,26 +206,8 @@ func (k *fileKeys) chain(chains map[fsops.FileKey]int, key fsops.FileKey, path s
 	return len(k.refs) - 1
 }
 
-func (k *fileKeys) forgetOthers(from int) {
-	for _, chains := range []map[fsops.FileKey]int{k.others, k.linked} {
-		for key, head := range chains {
-			for head >= from {
-				head = k.refs[head].prev
-			}
-			if head < 0 {
-				delete(chains, key)
-			} else {
-				chains[key] = head
-			}
-		}
-	}
-}
-
 func (k *fileKeys) addGap(path string) {
-	if k.gaps == 0 {
-		k.firstGap = path
-	}
-	k.gaps++
+	k.gap = cmp.Or(k.gap, path)
 }
 
 func (k *fileKeys) of(entry fsops.WalkEntry, instance *models.Instance) (fsops.FileKey, bool) {
@@ -572,7 +554,7 @@ func (w *scanWalker) visitFile(entry fsops.WalkEntry) (keepWalking bool) {
 	if w.unitFilter != nil && !w.unitFilter(unitPath, isDiscUnit) {
 		return true
 	}
-	return w.addOrphan(entry, unitPath, isDiscUnit, ref)
+	return w.addOrphan(entry, unitPath, ref)
 }
 
 func (w *scanWalker) recordTorrentFile(entry fsops.WalkEntry, unitPath string, isDiscUnit bool) {
@@ -585,14 +567,14 @@ func (w *scanWalker) recordTorrentFile(entry fsops.WalkEntry, unitPath string, i
 	}
 }
 
-func (w *scanWalker) addOrphan(entry fsops.WalkEntry, unitPath string, isDiscUnit bool, ref int) (keepWalking bool) {
+func (w *scanWalker) addOrphan(entry fsops.WalkEntry, unitPath string, ref int) (keepWalking bool) {
 	existing, exists := w.orphanUnits[unitPath]
 	if !exists {
 		if w.maxFiles > 0 && len(w.orphanUnits) >= w.maxFiles {
 			w.truncated = true
 			return false
 		}
-		existing = &OrphanFile{Path: unitPath, Status: FileStatusPending, isDiscUnit: isDiscUnit}
+		existing = &OrphanFile{Path: unitPath, Status: FileStatusPending}
 		w.orphanUnits[unitPath] = existing
 		w.keys.found.Add(1)
 	}

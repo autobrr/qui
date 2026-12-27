@@ -14,6 +14,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/internal/testutil"
 )
 
 func TestLinkBaseDirs_AutoCleanupDeletesTheScanPathOrphansAndKeepsTheRest(t *testing.T) {
@@ -138,7 +139,6 @@ func TestLinkBaseDirs_InsideTheDefaultSavePathKeepsTheScanPathBehaviour(t *testi
 		{path: "downloads/links/TrackerA", status: models.OrphanScanFileStatusDeleted},
 		{path: "downloads/links/TrackerA/x.mkv", status: models.OrphanScanFileStatusDeleted},
 	}, f.rows(t))
-	require.Equal(t, []string{filepath.Join(f.downloads, "links")}, run.LinkBaseDirs)
 	require.Zero(t, run.FilesKept)
 	require.NoFileExists(t, orphan)
 	require.DirExists(t, filepath.Join(f.downloads, "links"))
@@ -269,51 +269,6 @@ func TestLinkBaseDirs_AMissingDirectoryIsNotAPartialScan(t *testing.T) {
 	require.NoFileExists(t, normal)
 }
 
-func TestLinkBaseDirs_AutoCleanupKeepsACaseVariantSiblingOfAScanPath(t *testing.T) {
-	var sibling, normal string
-	opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, baseDirs: func(root string) string { return root }}
-	f := newLinkFixture(t, opts, func(f *linkFixture) {
-		sibling = filepath.Join(f.root, "Downloads", "x.mkv")
-		normal = filepath.Join(f.downloads, "old.mkv")
-		writeFile(t, sibling)
-		writeFile(t, normal)
-	})
-	if _, err := os.Stat(filepath.Join(f.root, "DOWNLOADS", "x.mkv")); err == nil {
-		t.Skip("this filesystem folds the case of names, so the sibling is the scan path itself")
-	}
-
-	run := f.run(t)
-	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
-	require.Equal(t, 1, run.FilesDeleted)
-	require.Equal(t, 1, run.FilesKept)
-	require.NoFileExists(t, normal)
-	require.FileExists(t, sibling)
-}
-
-func TestLinkBaseDirs_AMissingFileIdentityKeepsTheScanPathCleanup(t *testing.T) {
-	var normal, linked string
-	opts := linkOptions{
-		scheduled: true, autoCleanupMaxFiles: 100,
-		noIdentityBelow: func(root string) string { return filepath.Join(root, "links") },
-	}
-	f := newLinkFixture(t, opts, func(f *linkFixture) {
-		normal = filepath.Join(f.downloads, "old.mkv")
-		linked = filepath.Join(f.links, "a.mkv")
-		writeFile(t, normal)
-		writeFile(t, linked)
-	})
-
-	run := f.run(t)
-	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
-	require.False(t, run.Partial)
-	require.True(t, run.IdentityComplete)
-	require.Contains(t, run.ErrorMessage, f.links)
-	require.Equal(t, 1, run.FilesDeleted)
-	require.NoFileExists(t, normal)
-	require.FileExists(t, linked)
-	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted}}, f.rows(t))
-}
-
 func TestLinkBaseDirs_ListedWithoutFileIdentityAndNeverAutoDeleted(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
@@ -361,28 +316,6 @@ func TestLinkBaseDirs_ListedWithoutFileIdentityAndNeverAutoDeleted(t *testing.T)
 	}
 }
 
-func TestLinkBaseDirs_AWalkThatFailsAfterAGapKeepsTheScanPathCleanup(t *testing.T) {
-	var normal string
-	opts := linkOptions{
-		scheduled: true, autoCleanupMaxFiles: 100,
-		failBelow:       func(root string) string { return filepath.Join(root, "links") },
-		noIdentityBelow: func(root string) string { return filepath.Join(root, "links") },
-	}
-	f := newLinkFixture(t, opts, func(f *linkFixture) {
-		normal = filepath.Join(f.downloads, "old.mkv")
-		writeFile(t, normal)
-		writeFile(t, filepath.Join(f.links, "a.mkv"))
-	})
-
-	run := f.run(t)
-	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
-	require.True(t, run.IdentityComplete)
-	require.False(t, run.Partial)
-	require.Contains(t, run.ErrorMessage, errLinkLost.Error())
-	require.NoFileExists(t, normal)
-	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusDeleted}}, f.rows(t))
-}
-
 func TestLinkBaseDirs_AutoCleanupKeepsTheEmptyFoldersOfALinkBaseDirectory(t *testing.T) {
 	var normal, gone string
 	f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 100, abandonedDirs: true}, func(f *linkFixture) {
@@ -423,48 +356,128 @@ func TestLinkBaseDirs_ADiscFolderHoldingALinkBaseDirectoryStaysWhole(t *testing.
 	require.Contains(t, f.rows(t), linkRow{path: "downloads/Movie", status: models.OrphanScanFileStatusSkipped})
 }
 
-func TestLinkBaseDirs_DeletionKeepsAFolderThatBecameALinkBaseDirectory(t *testing.T) {
-	var later string
-	f := newLinkFixture(t, linkOptions{abandonedDirs: true}, func(f *linkFixture) {
-		later = filepath.Join(f.downloads, "later")
-		require.NoError(t, os.MkdirAll(later, 0o750))
-	})
-	require.Equal(t, []linkRow{{path: "downloads/later", status: models.OrphanScanFileStatusPending}}, f.rows(t))
+func TestLinkBaseDirs_ScanOnlyTheLinkBaseDirectories(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		opts   linkOptions
+		status models.OrphanScanRunStatus
+		kept   int
+	}{
+		{"no torrent and no default save path", linkOptions{noTorrents: true, noDefaultSavePath: true}, models.OrphanScanRunStatusCompleted, 1},
+		{"ignore paths cover every scan path", linkOptions{ignorePaths: func(root string) []string { return []string{filepath.Join(root, "downloads")} }}, models.OrphanScanRunStatusCompleted, 1},
+		{"a scan path that waits on a checking torrent", linkOptions{noTorrents: true, noDefaultSavePath: true, checkingIn: func(root string) string { return filepath.Join(root, "checking") }}, models.OrphanScanRunStatusCompleted, 1},
+		{"no scan path and no link base directory on disk", linkOptions{noTorrents: true, noDefaultSavePath: true, baseDirs: func(root string) string { return filepath.Join(root, "missing") }}, models.OrphanScanRunStatusFailed, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.opts.scheduled, tc.opts.autoCleanupMaxFiles = true, 100
+			f := newLinkFixture(t, tc.opts, func(f *linkFixture) {
+				writeFile(t, filepath.Join(f.links, "x.mkv"))
+			})
 
-	f.instance.HardlinkBaseDir = later
+			run := f.run(t)
+			require.Equal(t, tc.status, run.Status, run.ErrorMessage)
+			require.Equal(t, tc.kept, run.FilesKept)
+			require.FileExists(t, filepath.Join(f.links, "x.mkv"))
+		})
+	}
+}
+
+func TestLinkBaseDirs_ProgressCountsTheLinkBaseDirectories(t *testing.T) {
+	f := newLinkFixture(t, linkOptions{}, func(f *linkFixture) {
+		writeFile(t, filepath.Join(f.downloads, "old.mkv"))
+		writeFile(t, filepath.Join(f.links, "a.mkv"))
+		writeFile(t, filepath.Join(f.links, "b.mkv"))
+	})
+
+	require.Equal(t, 2, f.progress.RootsTotal)
+	require.Equal(t, 2, f.progress.RootsDone)
+	require.Equal(t, 3, f.progress.OrphansFound)
+}
+
+func TestDedupeOrphans_KeepsTheScanPathRowOfAKey(t *testing.T) {
+	scan := OrphanFile{Path: "/data/downloads/x.mkv", Size: 1}
+	link := OrphanFile{Path: "/data/Downloads/x.mkv", Size: 9, LinkBaseDirOnly: true}
+	bigger := OrphanFile{Path: "/data/DOWNLOADS/x.mkv", Size: 5}
+	for _, tc := range []struct {
+		name string
+		in   []OrphanFile
+		want OrphanFile
+	}{
+		{"link row after the scan path row", []OrphanFile{scan, link}, scan},
+		{"link row before the scan path row", []OrphanFile{link, scan}, scan},
+		{"two scan path rows", []OrphanFile{scan, bigger}, OrphanFile{Path: scan.Path, Size: 5}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, []OrphanFile{tc.want}, dedupeOrphans(fsops.SlashPaths, tc.in))
+		})
+	}
+}
+
+func TestLinkBaseDirs_ConfirmDeletesTheRowsOfAScanWithOnlyLinkBaseDirectories(t *testing.T) {
+	var linked string
+	f := newLinkFixture(t, linkOptions{noTorrents: true, noDefaultSavePath: true}, func(f *linkFixture) {
+		linked = filepath.Join(f.links, "TrackerA", "x.mkv")
+		writeFile(t, linked)
+	})
+	require.Empty(t, f.run(t).ScanPaths)
+	require.Equal(t, []linkRow{{path: "links/TrackerA/x.mkv", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
+
 	require.NoError(t, f.svc.ConfirmDeletion(t.Context(), 1, f.runID))
 	f.svc.WaitForRuns()
 
-	require.DirExists(t, later)
-	require.Equal(t, []linkRow{{path: "downloads/later", status: models.OrphanScanFileStatusSkipped}}, f.rows(t))
+	run := f.run(t)
+	require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
+	require.Equal(t, 1, run.FilesDeleted)
+	require.NoFileExists(t, linked)
+	require.DirExists(t, f.links)
 }
 
-func TestLinkBaseDirs_ACaseVariantSiblingNeverReplacesAScanPathRow(t *testing.T) {
-	for _, tc := range []struct {
-		name          string
-		abandonedDirs bool
-		linked        string
-		scanned       string
-		gone          string
-	}{
-		{"a file", false, "Downloads/x.mkv", "downloads/x.mkv", "downloads/x.mkv"},
-		{"an abandoned folder", true, "Downloads/sub/x.mkv", "downloads/sub/old.mkv", "downloads/sub"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			opts := linkOptions{scheduled: true, autoCleanupMaxFiles: 100, abandonedDirs: tc.abandonedDirs, baseDirs: func(root string) string { return root }}
-			f := newLinkFixture(t, opts, func(f *linkFixture) {
-				writeFile(t, filepath.Join(f.root, filepath.FromSlash(tc.linked)))
-				writeFile(t, filepath.Join(f.root, filepath.FromSlash(tc.scanned)))
-			})
-			if _, err := os.Stat(filepath.Join(f.root, "DOWNLOADS")); err == nil {
-				t.Skip("this filesystem folds the case of names, so the sibling is the scan path itself")
-			}
+func TestLinkBaseDirs_TheScanSaysThatALinkBaseDirectoryIsALink(t *testing.T) {
+	base := func(root string) string {
+		return filepath.Join(root, "linked") + "," + filepath.Join(root, "missing") + "," + filepath.Join(root, "links")
+	}
+	f := newLinkFixture(t, linkOptions{baseDirs: base}, func(f *linkFixture) {
+		writeFile(t, filepath.Join(f.links, "x.mkv"))
+		testutil.SymlinkOrSkip(t, f.links, filepath.Join(f.root, "linked"))
+	})
 
-			run := f.run(t)
-			require.Equal(t, models.OrphanScanRunStatusCompleted, run.Status, run.ErrorMessage)
-			require.FileExists(t, filepath.Join(f.root, filepath.FromSlash(tc.linked)))
-			require.NoFileExists(t, filepath.Join(f.root, filepath.FromSlash(tc.scanned)))
-			require.NoDirExists(t, filepath.Join(f.root, filepath.FromSlash(tc.gone)))
+	run := f.run(t)
+	require.Equal(t, models.OrphanScanRunStatusPreviewReady, run.Status)
+	require.False(t, run.Partial)
+	require.Contains(t, run.ErrorMessage, "Link base directory "+filepath.Join(f.root, "linked")+" is a symbolic link")
+	require.Equal(t, []string{f.links}, run.LinkBaseDirs)
+}
+
+func TestLinkBaseDirs_AScheduledRunStoresAndReportsOnlyItsOwnKeptRows(t *testing.T) {
+	for _, alsoScanPath := range []bool{true, false} {
+		events := make(chan notifications.Event, 10)
+		f := newLinkFixture(t, linkOptions{scheduled: true, autoCleanupMaxFiles: 100, events: events}, func(f *linkFixture) {
+			writeFile(t, filepath.Join(f.links, "x.mkv"))
 		})
+		first := f.runID
+		if alsoScanPath {
+			writeFile(t, filepath.Join(f.downloads, "old.mkv"))
+		}
+		f.runID = f.scan(t, true)
+
+		require.Contains(t, f.rows(t), linkRow{path: "links/x.mkv", only: true, status: models.OrphanScanFileStatusKept})
+		earlier, err := f.store.ListFiles(t.Context(), first, 10, 0, "")
+		require.NoError(t, err)
+		require.Empty(t, earlier)
+		require.Len(t, events, 2)
+		for _, id := range []int64{first, f.runID} {
+			run, err := f.store.GetRun(t.Context(), id)
+			require.NoError(t, err)
+			require.Equal(t, 1, run.FilesKept)
+			require.Equal(t, 1, (<-events).OrphanScanFilesKept)
+		}
+	}
+}
+
+func TestExecuteScan_AScheduledRunWithoutAutoCleanupStaysForReview(t *testing.T) {
+	for _, path := range []string{"links/x.mkv", "downloads/x.mkv"} {
+		f := newLinkFixture(t, linkOptions{scheduled: true}, func(f *linkFixture) { writeFile(t, filepath.Join(f.root, path)) })
+		require.Equal(t, models.OrphanScanRunStatusPreviewReady, f.run(t).Status, path)
+		require.Equal(t, []linkRow{{path: path, only: path == "links/x.mkv", status: models.OrphanScanFileStatusPending}}, f.rows(t))
 	}
 }

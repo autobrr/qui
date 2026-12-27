@@ -538,7 +538,7 @@ func TestPathDialect_DeletionRechecks(t *testing.T) {
 	_, err = f.store.UpsertSettings(t.Context(), settings)
 	require.NoError(t, err)
 
-	f.svc.executeDeletion(t.Context(), 1, run.ID, deleteEveryRow)
+	f.svc.executeDeletion(t.Context(), 1, run.ID)
 
 	listed, err := f.store.ListFiles(t.Context(), run.ID, 1000, 0, "")
 	require.NoError(t, err)

@@ -4,8 +4,6 @@
 package orphanscan
 
 import (
-	"cmp"
-	"context"
 	"fmt"
 	"slices"
 	"sync"
@@ -21,10 +19,6 @@ type protectedPaths struct {
 	scanRoots       []string
 	inUse           *inUseIDs
 	linkBaseDirs    []string
-	linkBaseDirIDs  func(info *fsops.LstatInfo) bool
-	linkBaseDirErr  error
-
-	linkBaseDirsChanged func(ctx context.Context) (bool, error)
 }
 
 func newProtectedPaths(d fsops.PathDialect, ignorePaths []string, files *TorrentFileMap) (*protectedPaths, error) {
@@ -56,30 +50,8 @@ func (p *protectedPaths) holdsScanRoot(dir string) bool {
 	return false
 }
 
-func (p *protectedPaths) holdsLinkBaseDir(dir string, info *fsops.LstatInfo) bool {
-	return slices.ContainsFunc(p.linkBaseDirs, func(base string) bool { return isSameOrDescendantPath(p.d, base, dir) }) ||
-		(p.linkBaseDirIDs != nil && p.linkBaseDirIDs(info))
-}
-
-func (p *protectedPaths) linkBaseDirIn(ctx context.Context, dir string, backend fsops.Backend) (bool, error) {
-	if len(p.linkBaseDirs) == 0 || p.linkBaseDirIDs == nil {
-		return false, nil
-	}
-	folders, _, err := foldersIn(ctx, backend, dir)
-	for _, folder := range folders {
-		if p.linkBaseDirIDs(folder) {
-			return true, nil
-		}
-		err = cmp.Or(err, folder.FileIDErr)
-	}
-	return false, err
-}
-
-func (p *protectedPaths) baseDirsChanged(ctx context.Context) (bool, error) {
-	if p.linkBaseDirsChanged == nil {
-		return false, nil
-	}
-	return p.linkBaseDirsChanged(ctx)
+func (p *protectedPaths) holdsLinkBaseDir(dir string) bool {
+	return slices.ContainsFunc(p.linkBaseDirs, func(base string) bool { return isSameOrDescendantPath(p.d, base, dir) })
 }
 
 func (p *protectedPaths) torrentFile(path string) bool {
