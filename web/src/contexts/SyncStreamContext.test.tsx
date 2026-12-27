@@ -6,7 +6,7 @@
 import { api } from "@/lib/api"
 import { serverBuildQuery } from "@/lib/page-version"
 import { resolveStreamRow } from "@/lib/torrent-utils"
-import { isClientConnectionErrorCode, isStreamUsable, STREAM_ERROR_DISCONNECTED, STREAM_ERROR_RETRY_EXHAUSTED, streamFallbackPollInterval } from "@/lib/sync-stream-state"
+import { isClientConnectionErrorCode, isStreamUsable, STREAM_ERROR_DISCONNECTED, STREAM_ERROR_RETRY_EXHAUSTED, STREAM_HIDDEN_PAUSE_MS, streamFallbackPollInterval } from "@/lib/sync-stream-state"
 import {
   createStreamKey,
   SyncStreamProvider,
@@ -762,7 +762,7 @@ describe("SyncStreamContext", () => {
   })
 
   describe("per-stream data watchdog", () => {
-    it.each(["visible", "hidden"] as const)("stalls streams independently while %s", visibility => {
+    it("stalls streams independently", () => {
       const paramsA = makeParams({ sort: "added_on" })
       const paramsB = makeParams({ sort: "size" })
       let stateA = DEFAULT
@@ -786,7 +786,6 @@ describe("SyncStreamContext", () => {
             data: { torrents: [], total: 0 },
           })
         }
-        setVisibility(visibility)
       })
       expect(stateA.initialized).toBe(true)
       expect(stateB.initialized).toBe(true)
@@ -1019,7 +1018,7 @@ describe("SyncStreamContext", () => {
       })
 
       act(() => {
-        vi.advanceTimersByTime(STALE * 3)
+        vi.advanceTimersByTime(STALE + 1)
       })
       expect(source.closed).toBe(false)
       expect(MockEventSource.instances).toHaveLength(1)
@@ -1055,7 +1054,7 @@ describe("SyncStreamContext", () => {
 
       act(() => {
         source.emit("heartbeat", { type: "heartbeat", meta: { timestamp: "now" } })
-        vi.advanceTimersByTime(STALE * 3)
+        vi.advanceTimersByTime(STALE + 1)
       })
       expect(source.closed).toBe(false)
       expect(MockEventSource.instances).toHaveLength(1)
@@ -1093,6 +1092,119 @@ describe("SyncStreamContext", () => {
 
       expect(MockEventSource.instances.length).toBeGreaterThan(countAfterError)
       expect(controls.getState().retryAttempt).toBe(0)
+    })
+  })
+
+  describe("hidden tab", () => {
+    function hide() {
+      act(() => setVisibility("hidden"))
+    }
+
+    function show() {
+      act(() => setVisibility("visible"))
+      flushConnectionQueue()
+    }
+
+    function renderActivity() {
+      const queries = { fetches: 0 }
+      let setExtra: (extra: boolean) => void = () => {}
+
+      function Extra() {
+        useSyncStream(BASE_PARAMS)
+        return null
+      }
+
+      function Activity() {
+        const [extra, setExtraState] = useState(false)
+        setExtra = setExtraState
+        useActivityStream()
+        useQuery({
+          queryKey: ["nav-status"],
+          queryFn: () => {
+            queries.fetches += 1
+            return queries.fetches
+          },
+        })
+        return extra ? <Extra /> : null
+      }
+
+      act(() => {
+        render(<TestProviders><Activity /></TestProviders>)
+      })
+      flushConnectionQueue()
+      return { queries, addSubscriber: () => act(() => setExtra(true)) }
+    }
+
+    it("frees its connection after the delay and refetches activity when shown again", async () => {
+      const { queries, addSubscriber } = renderActivity()
+      const source = MockEventSource.instances[0]
+      act(() => source.emitOpen())
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      const fetchesBefore = queries.fetches
+
+      hide()
+      act(() => vi.advanceTimersByTime(STREAM_HIDDEN_PAUSE_MS - 1))
+      expect(source.closed).toBe(false)
+      act(() => vi.advanceTimersByTime(1))
+      expect(source.closed).toBe(true)
+
+      addSubscriber()
+      act(() => vi.advanceTimersByTime(10 * 60 * 1000))
+      expect(MockEventSource.instances).toHaveLength(1)
+
+      show()
+      expect(MockEventSource.instances).toHaveLength(2)
+      const reopened = new URL(MockEventSource.instances[1].url, "http://localhost").searchParams
+      expect(reopened.get("activity")).toBe("1")
+      expect(reopened.has("streams")).toBe(true)
+      act(() => MockEventSource.instances[1].emitOpen())
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      expect(queries.fetches).toBe(fetchesBefore + 1)
+    })
+
+    it("keeps its connection when shown again before the delay", () => {
+      renderActivity()
+      const source = MockEventSource.instances[0]
+      act(() => source.emitOpen())
+
+      hide()
+      act(() => vi.advanceTimersByTime(STREAM_HIDDEN_PAUSE_MS - 1))
+      show()
+      act(() => source.emit("heartbeat"))
+      act(() => vi.advanceTimersByTime(1000))
+
+      expect(source.closed).toBe(false)
+      expect(MockEventSource.instances).toHaveLength(1)
+    })
+
+    it("frees the connection of a tab that opened in the background", () => {
+      hide()
+      renderActivity()
+      const source = MockEventSource.instances[0]
+      act(() => source.emitOpen())
+
+      act(() => vi.advanceTimersByTime(STREAM_HIDDEN_PAUSE_MS))
+
+      expect(source.closed).toBe(true)
+    })
+
+    it("stops a waiting reconnect and reports the stream as not usable", () => {
+      const { controls } = renderSubscriber(BASE_PARAMS)
+      flushConnectionQueue()
+      act(() => {
+        MockEventSource.instances[0].emitOpen()
+        MockEventSource.instances[0].emitError()
+      })
+
+      hide()
+      act(() => vi.advanceTimersByTime(STREAM_HIDDEN_PAUSE_MS))
+      const opened = MockEventSource.instances.length
+      act(() => vi.advanceTimersByTime(10 * 60 * 1000))
+
+      expect(MockEventSource.instances).toHaveLength(opened)
+      expect(MockEventSource.instances.every(source => source.closed)).toBe(true)
+      expect(isStreamUsable(controls.getState())).toBe(false)
+      expect(streamFallbackPollInterval(controls.getState(), 3000)).toBe(3000)
     })
   })
 

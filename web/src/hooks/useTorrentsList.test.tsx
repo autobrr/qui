@@ -77,12 +77,12 @@ import { useInstances } from "@/hooks/useInstances"
 import { torrentListQueryOptions } from "@/hooks/useTorrentsListQuery"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useTorrentTableNotifications } from "@/hooks/torrent-table/useTorrentTableNotifications"
+import { STREAM_HIDDEN_PAUSE_MS } from "@/lib/sync-stream-state"
 import { beginTorrentEdit, dropTorrentEdit, resetTorrentEditsForTests } from "@/lib/pending-torrent-edits"
 import { predictRowEdit } from "@/lib/torrent-edit-predictions"
 import { buildActionTarget, EMPTY_ACTION_TARGET, selectAllButtonEvent, selectAllCheckboxFlags } from "@/lib/torrent-selection"
 import {
   LOADED_WINDOW_POLL_INTERVAL_MS,
-  STREAM_HIDDEN_PAUSE_DELAY_MS,
   TORRENT_STREAM_POLL_INTERVAL_MS,
   useTorrentsList
 } from "@/hooks/useTorrentsList"
@@ -2859,7 +2859,7 @@ describe("useTorrentsList background stream gating", () => {
 
     setHidden(true)
     act(() => {
-      vi.advanceTimersByTime(STREAM_HIDDEN_PAUSE_DELAY_MS)
+      vi.advanceTimersByTime(STREAM_HIDDEN_PAUSE_MS)
     })
     rerender()
 
@@ -2871,7 +2871,7 @@ describe("useTorrentsList background stream gating", () => {
 
     setHidden(true)
     act(() => {
-      vi.advanceTimersByTime(STREAM_HIDDEN_PAUSE_DELAY_MS)
+      vi.advanceTimersByTime(STREAM_HIDDEN_PAUSE_MS)
     })
     rerender()
     expect(lastStreamOptions?.enabled).toBe(false)
