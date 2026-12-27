@@ -241,3 +241,20 @@ func TestLinkBaseDirs_APartialManualRunWithOnlyLinkRowsNotifies(t *testing.T) {
 	require.Len(t, events, 1)
 	require.True(t, (<-events).OrphanScanPartial)
 }
+
+func TestLinkBaseDirs_TheScanReportsADirectoryThatIsALoopOrBelowAFile(t *testing.T) {
+	baseDirs := func(root string) string {
+		return filepath.Join(root, "loop") + "," + filepath.Join(root, "file", "links") + "," + filepath.Join(root, "missing")
+	}
+	f := newLinkFixture(t, linkOptions{baseDirs: baseDirs}, func(f *linkFixture) {
+		writeFile(t, filepath.Join(f.downloads, "old.mkv"))
+		writeFile(t, filepath.Join(f.root, "file"))
+		require.NoError(t, os.Symlink("loop", filepath.Join(f.root, "loop")))
+	})
+	run := f.run(t)
+	require.Equal(t, models.OrphanScanRunStatusPreviewReady, run.Status)
+	require.Contains(t, run.ErrorMessage, "Link base directory "+filepath.Join(f.root, "loop")+" is a symbolic link")
+	require.Contains(t, run.ErrorMessage, "Could not read link base directory "+filepath.Join(f.root, "file", "links"))
+	require.NotContains(t, run.ErrorMessage, "missing")
+	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending}}, f.rows(t))
+}

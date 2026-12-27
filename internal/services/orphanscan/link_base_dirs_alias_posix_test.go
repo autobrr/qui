@@ -278,6 +278,7 @@ func TestLinkBaseDirs_ADirectoryThatAppearsDuringTheScanIsNotWalked(t *testing.T
 	}}, func(f *linkFixture) { writeFile(t, filepath.Join(f.downloads, "old.mkv")) })
 	require.FileExists(t, filepath.Join(f.links, "x.mkv"))
 	require.Empty(t, f.run(t).LinkBaseDirs)
+	require.Equal(t, 1, f.progress.RootsTotal)
 	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending}}, f.rows(t))
 }
 

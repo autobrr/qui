@@ -108,7 +108,7 @@ func ancestorMatching(d fsops.PathDialect, path, root string) (string, bool) {
 func onDisk(ctx context.Context, dirs []string, backend fsops.Backend) []string {
 	return slices.DeleteFunc(slices.Clone(dirs), func(dir string) bool {
 		_, err := backend.Stat(ctx, dir)
-		return pathGone(err)
+		return isMissingRoot(err)
 	})
 }
 
