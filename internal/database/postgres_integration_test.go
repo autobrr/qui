@@ -253,6 +253,42 @@ func TestImportForeignKeysIgnoreOtherSchemasPostgresIntegration(t *testing.T) {
 	require.Empty(t, fks, "a foreign key into another schema must not filter the copy against a local table")
 }
 
+func TestStringPoolFKColumnsAreIndexedPostgresIntegration(t *testing.T) {
+	t.Parallel()
+
+	db, ctx := openPostgresTestDB(t)
+
+	var fkCount int
+	require.NoError(t, db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM pg_constraint
+		WHERE contype = 'f' AND confrelid = 'string_pool'::regclass
+	`).Scan(&fkCount))
+	require.Positive(t, fkCount, "expected to discover string_pool foreign-key columns")
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT c.conrelid::regclass::text || '.' || a.attname
+		FROM pg_constraint c
+		JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+		WHERE c.contype = 'f' AND c.confrelid = 'string_pool'::regclass
+			AND NOT EXISTS (
+				SELECT 1 FROM pg_index i
+				WHERE i.indrelid = c.conrelid AND i.indkey[0] = a.attnum
+					AND (i.indpred IS NULL OR pg_get_expr(i.indpred, i.indrelid) = '(' || quote_ident(a.attname) || ' IS NOT NULL)')
+			)
+		ORDER BY 1
+	`)
+	require.NoError(t, err)
+	defer rows.Close()
+	var missing []string
+	for rows.Next() {
+		var column string
+		require.NoError(t, rows.Scan(&column))
+		missing = append(missing, column)
+	}
+	require.NoError(t, rows.Err())
+	require.Empty(t, missing, "these columns reference string_pool but lack a leading index, so the string_pool GC scans each table in full. Add an index for each in a Postgres migration.")
+}
+
 func TestVersionRecordPostgresIntegration(t *testing.T) {
 	t.Parallel()
 

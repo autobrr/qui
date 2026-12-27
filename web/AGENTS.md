@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Frontend rules for work under `web/`. Locale and translation rules live in `web/src/i18n/AGENTS.md`. The UI i18n rules are below.
+Frontend rules for work under `web/`. Locale and translation rules live in `web/src/i18n/AGENTS.md`.
 
 ## Frontend
 
@@ -17,7 +17,7 @@ Frontend rules for work under `web/`. Locale and translation rules live in `web/
 
 - **Never hardcode user-facing text or raw backend values (e.g. `run.status`), in JSX or in the option tables JSX renders.** Create an `i18n` key in the relevant namespace and render it with `t()`.
 - Translation fallbacks rely on the English locale only. Never hardcode one, not as `defaultValue: "English"` and not as `t(…) ?? "English"`. A computed key the checker cannot read falls back to a translated key outside its namespace (``t([`stateLabels.${state}`, "stateLabelFallback"])``), never to a raw backend value.
-- When you touch UI strings, locale JSON, `web/src/i18n/index.ts`, or formatter hooks, run `pnpm check:i18n`. `web/package.json` has a `check:i18n:*` script for most single checks and each non-English locale.
+- When you touch UI strings, locale JSON, `web/src/i18n/index.ts`, or formatter hooks, run `pnpm check:i18n`.
 - A file that holds key properties, or calls a `t` that it gets as a parameter, but never calls `useTranslation` names its namespace with a `// i18n-namespace: <ns>` comment after its imports. `pnpm check:i18n` checks its keys against that namespace. A key written as `"ns:key"` names its own namespace and needs no directive: `resolveNamespaceAndKey` in `web/scripts/check-i18n-keys-lib.mjs` splits it.
 
 ## Code Review Rules

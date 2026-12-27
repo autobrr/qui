@@ -66,7 +66,7 @@ End every comment with a hidden marker on its own line. The marker names the out
 <!-- qui-triage:<outcome> -->
 ```
 
-The outcomes are `needs-info`, `pending-duplicate`, `duplicate`, `already-implemented`, `already-fixed`, `out-of-scope`, `external-bug`, `ready-for-agent`, `ready-for-human`, and `log-handoff`. The daily sweep writes `duplicate` and `stale` in the comments that it posts. When a triage run on the Console credential stops at its $5 budget before it applies an outcome, the workflow adds `ready-for-human` and posts a comment that ends with `budget-stop`.
+The outcomes are `needs-info`, `pending-duplicate`, `duplicate`, `already-implemented`, `already-fixed`, `out-of-scope`, `external-bug`, `ready-for-agent`, `ready-for-human`, and `log-handoff`.
 
 Only a local session writes `.out-of-scope/`, when a human rejects a request on scope.
 
@@ -212,7 +212,7 @@ Each question must name the exact detail you need. Put everything you establishe
 
 On a later pass after a partial answer, add the answers to the first list and ask only the questions that are still open. If a log is the only open question and the reporter cannot reproduce the bug on demand, do not wait for it: pick the outcome from what you have.
 
-A bug report whose code path no longer matches the report, with no fix found in merged pull requests, is also `needs-info`: ask the reporter to retest on the current release and name that release. A report that still matches the code goes through "Bug or enhancement". The daily sweep closes a `needs-info` discussion in which the reporter and the maintainers wrote nothing for 30 days. Its comment links the triage comment that asked for the details. In Issue Triage, a later comment by the reporter or a maintainer reopens the discussion and starts triage again.
+A bug report whose code path no longer matches the report, with no fix found in merged pull requests, is also `needs-info`: ask the reporter to retest on the current release and name that release. A report that still matches the code goes through "Bug or enhancement".
 
 ### ready-for-agent
 
