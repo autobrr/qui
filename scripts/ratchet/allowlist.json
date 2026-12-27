@@ -102,7 +102,6 @@
   },
   "gocognit": {
     "internal/backups/service.go": 3,
-    "internal/models/automation.go": 2,
     "internal/qbittorrent/sync_manager.go": 5,
     "internal/services/automations/processor.go": 5,
     "internal/services/automations/service.go": 3,
