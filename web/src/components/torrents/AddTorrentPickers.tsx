@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/responsive-command-popover"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { parseTypedTags } from "@/lib/add-torrent-tags"
+import { isValidCategoryName } from "@/lib/category-name"
 import { useIncognito } from "@/lib/incognito"
 import { cn } from "@/lib/utils"
 import type { Category } from "@/types"
@@ -42,10 +43,11 @@ interface CategoryPickerProps {
   value: string
   onChange: (value: string) => void
   allowNone?: boolean
+  creatable?: boolean
   disabled?: boolean
 }
 
-export function CategoryPicker({ id, categories, value, onChange, allowNone = true, disabled = false }: CategoryPickerProps) {
+export function CategoryPicker({ id, categories, value, onChange, allowNone = true, creatable = false, disabled = false }: CategoryPickerProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
   const [open, setOpen] = useState(false)
@@ -55,6 +57,12 @@ export function CategoryPicker({ id, categories, value, onChange, allowNone = tr
     () => Object.values(categories ?? {}).map(cat => ({ cat, shown: incognito.category(cat.name) })).sort((a, b) => byName(a.shown, b.shown)),
     [categories, incognito]
   )
+  const trimmed = query.trim()
+  const isKnown = (name: string) => sorted.some(({ cat }) => cat.name === name)
+  const isNew = creatable && value !== "" && !isKnown(value)
+  const visible = sorted.filter(({ cat, shown }) => matchesShown(cat.name, shown, query))
+  const newVisible = isNew && matchesShown(value, incognito.category(value), query)
+  const canCreate = creatable && isValidCategoryName(trimmed) && trimmed !== value && !isKnown(trimmed)
 
   const handleOpenChange = (next: boolean) => {
     if (next) setQuery("")
@@ -84,6 +92,7 @@ export function CategoryPicker({ id, categories, value, onChange, allowNone = tr
         >
           <span className={cn("truncate", !value && "text-muted-foreground")}>
             {value ? incognito.category(value) : t("addTorrentDialog.options.noCategory")}
+            {isNew && <span className="ml-1 text-xs text-muted-foreground">{t("addTorrentDialog.options.newCategory")}</span>}
           </span>
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </Button>
@@ -95,13 +104,20 @@ export function CategoryPicker({ id, categories, value, onChange, allowNone = tr
           placeholder={t("addTorrentDialog.options.searchCategories")}
           value={query}
           onValueChange={setQuery}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return
+            if (!canCreate || visible.length > 0 || newVisible) return
+            e.preventDefault()
+            pick(trimmed)
+          }}
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
         />
+        {canCreate && <AddTypedRow label={t("addTorrentDialog.options.createCategory", { category: trimmed })} onClick={() => pick(trimmed)} />}
         <ResponsiveCommandList>
           <PickerList>
-            {allowNone && !query.trim() && (
+            {allowNone && !trimmed && (
               <PickerItem
                 value="__none__"
                 selected={!value}
@@ -109,9 +125,19 @@ export function CategoryPicker({ id, categories, value, onChange, allowNone = tr
                 label={<span className="text-muted-foreground">{t("addTorrentDialog.options.noCategory")}</span>}
               />
             )}
-            {sorted.filter(({ cat, shown }) => matchesShown(cat.name, shown, query)).map(({ cat, shown }) => (
+            {newVisible && (
               <PickerItem
-                searching={query.trim() !== ""}
+                searching={trimmed !== ""}
+                value={value}
+                selected
+                onSelect={() => pick(value)}
+                label={<CategoryName name={incognito.category(value)} />}
+                hint={t("addTorrentDialog.options.newCategory")}
+              />
+            )}
+            {visible.map(({ cat, shown }) => (
+              <PickerItem
+                searching={trimmed !== ""}
                 key={cat.name}
                 value={cat.name}
                 selected={cat.name === value}
@@ -121,9 +147,11 @@ export function CategoryPicker({ id, categories, value, onChange, allowNone = tr
               />
             ))}
           </PickerList>
-          <ResponsiveCommandEmpty>
-            {t("addTorrentDialog.options.noCategoriesMatch", { query: query.trim() })}
-          </ResponsiveCommandEmpty>
+          {!canCreate && (
+            <ResponsiveCommandEmpty>
+              {t("addTorrentDialog.options.noCategoriesMatch", { query: trimmed })}
+            </ResponsiveCommandEmpty>
+          )}
         </ResponsiveCommandList>
       </ResponsiveCommand>
     </ResponsiveCommandPopover>

@@ -1700,6 +1700,8 @@
       "category": "Категорія",
       "searchCategories": "Пошук категорій...",
       "noCategoriesMatch": "Жодна категорія не відповідає \"{{query}}\"",
+      "createCategory": "Створити категорію «{{category}}»",
+      "newCategory": "(нова)",
       "tags": "Теги",
       "tagsPlaceholder": "Створіть новий тег або знайдіть доступні теги...",
       "newTag": "(новий)",

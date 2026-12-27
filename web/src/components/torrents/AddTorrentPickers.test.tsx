@@ -56,6 +56,55 @@ describe("CategoryPicker in incognito mode", () => {
   })
 })
 
+describe("CategoryPicker with creatable", () => {
+  const categories = { tv: { name: "tv", savePath: "/data/tv" } }
+  const createRow = () => screen.queryByRole("button", { name: "addTorrentDialog.options.createCategory" })
+
+  function openAndType(text: string, creatable = true) {
+    incognito.on = false
+    const onChange = vi.fn()
+    render(<CategoryPicker creatable={creatable} categories={categories} value="" onChange={onChange} />)
+    fireEvent.click(screen.getByRole("combobox"))
+    const input = screen.getByPlaceholderText("addTorrentDialog.options.searchCategories")
+    fireEvent.change(input, { target: { value: text } })
+    return { input, onChange }
+  }
+
+  it("picks a new name from the create row while an existing category also matches", () => {
+    const { onChange } = openAndType(" t ")
+    expect(screen.getByRole("option", { name: /tv/ })).toBeTruthy()
+    fireEvent.click(createRow()!)
+    expect(onChange).toHaveBeenCalledWith("t")
+  })
+
+  it("picks a new name with Enter when no category matches", () => {
+    const { input, onChange } = openAndType("movies/uhd")
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(onChange).toHaveBeenCalledWith("movies/uhd")
+  })
+
+  it.each(["tv", "/movies", "movies/", "movies//uhd", "movies\\uhd"])("does not offer to create %s", (name) => {
+    const { input, onChange } = openAndType(name)
+    expect(createRow()).toBeNull()
+    if (name !== "tv") {
+      fireEvent.keyDown(input, { key: "Enter" })
+      expect(onChange).not.toHaveBeenCalled()
+    }
+  })
+
+  it("does not offer to create a category without creatable", () => {
+    openAndType("movies", false)
+    expect(createRow()).toBeNull()
+  })
+
+  it("lists a picked name that qBittorrent does not have yet", () => {
+    incognito.on = false
+    render(<CategoryPicker creatable categories={categories} value="movies" onChange={() => {}} />)
+    fireEvent.click(screen.getByRole("combobox"))
+    expect(screen.getByRole("option", { name: /movies.*newCategory/ })).toBeTruthy()
+  })
+})
+
 describe("TagPicker in incognito mode", () => {
   it("shows fake tags in the list and on the chips", () => {
     const view = fake()

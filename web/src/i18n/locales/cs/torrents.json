@@ -1609,6 +1609,8 @@
       "category": "Kategorie",
       "searchCategories": "Hledat kategorie...",
       "noCategoriesMatch": "Žádné kategorie neodpovídají \"{{query}}\"",
+      "createCategory": "Vytvořit kategorii „{{category}}“",
+      "newCategory": "(nová)",
       "tags": "Tagy",
       "tagsPlaceholder": "Vytvořit nový tag nebo hledat dostupné tagy...",
       "newTag": "(nový)",

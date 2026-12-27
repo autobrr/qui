@@ -1508,6 +1508,8 @@
       "category": "Kategorie",
       "searchCategories": "Kategorien durchsuchen...",
       "noCategoriesMatch": "Keine Kategorien stimmen mit \"{{query}}\" überein",
+      "createCategory": "Kategorie „{{category}}“ erstellen",
+      "newCategory": "(neu)",
       "tags": "Tags",
       "tagsPlaceholder": "Neuen Tag erstellen oder verfügbare Tags durchsuchen...",
       "newTag": "(neu)",

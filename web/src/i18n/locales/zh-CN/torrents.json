@@ -1419,6 +1419,8 @@
       "category": "分类",
       "searchCategories": "搜索分类...",
       "noCategoriesMatch": "没有匹配「{{query}}」的分类",
+      "createCategory": "创建分类“{{category}}”",
+      "newCategory": "（新）",
       "tags": "标签",
       "tagsPlaceholder": "创建新标签或搜索可用标签...",
       "newTag": "（新）",

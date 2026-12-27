@@ -1508,6 +1508,8 @@
       "category": "Category",
       "searchCategories": "Search categories...",
       "noCategoriesMatch": "No categories match \"{{query}}\"",
+      "createCategory": "Create category \"{{category}}\"",
+      "newCategory": "(new)",
       "tags": "Tags",
       "tagsPlaceholder": "Create new tag or search available tags...",
       "newTag": "(new)",
