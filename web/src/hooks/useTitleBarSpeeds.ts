@@ -5,6 +5,7 @@
 
 import { isStreamUsable, streamFallbackPollInterval } from "@/lib/sync-stream-state"
 import { useSyncStream } from "@/contexts/SyncStreamContext"
+import { useBackgroundInterval } from "@/hooks/useBackgroundInterval"
 import { useDelayedVisibility } from "@/hooks/useDelayedVisibility"
 import { api } from "@/lib/api"
 import { formatSpeedWithUnit, useSpeedUnits } from "@/lib/speedUnits"
@@ -13,6 +14,8 @@ import { useQuery } from "@tanstack/react-query"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+const FAILED_POLL_WAIT_MS = 30000
+
 interface UseTitleBarSpeedsOptions {
   enabled?: boolean
   instanceId?: number
@@ -20,17 +23,22 @@ interface UseTitleBarSpeedsOptions {
   backgroundSpeeds?: { dl: number; up: number }
 }
 
-function useServerStateSpeeds(instanceId: number | undefined, enabled: boolean, refetchInterval: number | false) {
+function useServerStateSpeeds(instanceId: number | undefined, enabled: boolean, refetchInterval: number | false, isHidden: boolean) {
   const isEnabled = typeof instanceId === "number" && enabled
 
-  const { data, dataUpdatedAt } = useQuery({
+  const { data, dataUpdatedAt, isError, errorUpdatedAt, refetch } = useQuery({
     queryKey: ["transfer-info", instanceId],
     queryFn: () => api.getTransferInfo(instanceId as number),
     enabled: isEnabled,
-    refetchInterval,
-    refetchIntervalInBackground: true,
+    refetchInterval: isHidden ? false : refetchInterval,
+    retry: false,
     staleTime: 0,
   })
+
+  useBackgroundInterval(() => {
+    if (isError && Date.now() - errorUpdatedAt < FAILED_POLL_WAIT_MS) return
+    void refetch({ cancelRefetch: false })
+  }, isEnabled && isHidden && refetchInterval)
 
   return {
     speeds: data ? { dl: data.dl_info_speed ?? 0, up: data.up_info_speed ?? 0 } : undefined,
@@ -48,7 +56,7 @@ export function useTitleBarSpeeds({
   const [speedUnit] = useSpeedUnits()
   const lastSpeedsTextRef = useRef<string | undefined>(undefined)
   const lastBackgroundSpeedsRef = useRef<{ dl: number; up: number } | null>(null)
-  const [streamSpeeds, setStreamSpeeds] = useState<{ dl: number; up: number } | undefined>(undefined)
+  const [streamSpeeds, setStreamSpeeds] = useState<{ dl: number; up: number; updatedAt: number } | undefined>(undefined)
   const lastHiddenAtRef = useRef(0)
   const lastForegroundUpdateAtRef = useRef(0)
   const fallbackBaselineRef = useRef<{ instanceId?: number; updatedAt: number } | null>(null)
@@ -79,6 +87,7 @@ export function useTitleBarSpeeds({
     setStreamSpeeds({
       dl: serverState.dl_info_speed ?? 0,
       up: serverState.up_info_speed ?? 0,
+      updatedAt: Date.now(),
     })
   }, [])
 
@@ -110,7 +119,8 @@ export function useTitleBarSpeeds({
   const backgroundQuery = useServerStateSpeeds(
     instanceId,
     shouldUseFallbackPolling,
-    streamFallbackPollInterval(streamState, 3000)
+    streamFallbackPollInterval(streamState, 3000),
+    isHiddenDelayed
   )
   if (!needsFreshBackground) {
     fallbackBaselineRef.current = null
@@ -118,12 +128,16 @@ export function useTitleBarSpeeds({
     fallbackBaselineRef.current = { instanceId, updatedAt: backgroundQuery.updatedAt }
   }
   const backgroundSpeedsQuery = backgroundQuery.speeds
+  const latestSpeeds = streamSpeeds && streamSpeeds.updatedAt > backgroundQuery.updatedAt
+    ? streamSpeeds
+    : backgroundSpeedsQuery
+  const isReconnecting = !stalled && !streamState.error
   const backgroundSpeeds = backgroundSpeedsOverride ??
     (
       needsFreshBackground
         ? backgroundSpeedsQuery
         : shouldUseFallbackPolling
-          ? (backgroundSpeedsQuery ?? streamSpeeds)
+          ? latestSpeeds
           : (streamSpeeds ?? backgroundSpeedsQuery)
     )
   const cachedBackgroundSpeeds = lastBackgroundSpeedsRef.current
@@ -133,7 +147,7 @@ export function useTitleBarSpeeds({
       : undefined
   )
   const effectiveSpeeds = needsFreshBackground
-    ? (refreshedBackgroundSpeeds ?? foregroundSpeeds)
+    ? (refreshedBackgroundSpeeds ?? foregroundSpeeds ?? (isReconnecting ? latestSpeeds : undefined))
     : isHiddenDelayed
       ? (backgroundSpeeds ?? cachedBackgroundSpeeds)
       : isForegroundStale

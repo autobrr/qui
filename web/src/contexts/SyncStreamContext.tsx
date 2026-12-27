@@ -7,7 +7,7 @@ import { api, type StreamSubscription } from "@/lib/api"
 import { invalidateAllActivity, invalidateForActivity } from "@/lib/activity-invalidation"
 import { applyStreamDelta, normalizeStreamedSnapshot } from "@/lib/cross-instance-torrents"
 import { serverBuildQuery } from "@/lib/page-version"
-import { isClientConnectionErrorCode, STREAM_ERROR_DISCONNECTED, STREAM_ERROR_RETRY_EXHAUSTED, STREAM_ERROR_UNSUPPORTED } from "@/lib/sync-stream-state"
+import { isClientConnectionErrorCode, STREAM_ERROR_DISCONNECTED, STREAM_ERROR_RETRY_EXHAUSTED, STREAM_ERROR_UNSUPPORTED, STREAM_HIDDEN_PAUSE_MS } from "@/lib/sync-stream-state"
 import type { ActivityEvent, ActivityStreamPayload, TorrentFilters, TorrentResponse, TorrentStreamMeta, TorrentStreamPayload, TorrentStreamVersion } from "@/types"
 import { useQueryClient } from "@tanstack/react-query"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
@@ -106,6 +106,7 @@ interface StreamEntry {
 }
 
 interface StreamConnection {
+  paused?: boolean
   recovering?: boolean
   source?: EventSource
   handlers?: {
@@ -850,6 +851,10 @@ export function SyncStreamProvider({ children }: { children: React.ReactNode }) 
 
   const ensureConnection = useCallback(
     (options: { preserveState?: boolean; resetRetry?: boolean; force?: boolean } = {}) => {
+      if (connectionRef.current.paused) {
+        return
+      }
+
       const entries = Object.values(streamsRef.current)
       if (entries.length === 0 && activityCountRef.current === 0) {
         closeConnection()
@@ -895,6 +900,22 @@ export function SyncStreamProvider({ children }: { children: React.ReactNode }) 
     },
     [ensureConnection]
   )
+
+  const pauseConnection = useCallback(() => {
+    connectionRef.current.paused = true
+    activityReconnectArmedRef.current = true
+    closeConnection()
+    Object.values(streamsRef.current).forEach(entry => {
+      entry.connected = false
+      entry.initialized = false
+      entry.dataStalled = false
+      entry.version = undefined
+      entry.error = null
+      clearDataWatchdog(entry)
+      clearHandoffState(entry)
+    })
+    notifyAllStateSubscribers()
+  }, [clearDataWatchdog, clearHandoffState, closeConnection, notifyAllStateSubscribers])
 
   const requestRecovery = useCallback(
     (key: string) => {
@@ -1140,10 +1161,14 @@ export function SyncStreamProvider({ children }: { children: React.ReactNode }) 
       return
     }
 
+    let pauseTimer: number | undefined
+
     const handleVisibilityChange = () => {
       const connection = connectionRef.current
+      window.clearTimeout(pauseTimer)
 
       if (document.visibilityState !== "visible") {
+        pauseTimer = window.setTimeout(pauseConnection, STREAM_HIDDEN_PAUSE_MS)
         if (connection.staleTimer !== undefined) {
           if (typeof window !== "undefined") {
             window.clearTimeout(connection.staleTimer)
@@ -1155,6 +1180,7 @@ export function SyncStreamProvider({ children }: { children: React.ReactNode }) 
         return
       }
 
+      connection.paused = false
       const hasStreams = Object.keys(streamsRef.current).length > 0
 
       if (!hasStreams && activityCountRef.current === 0) {
@@ -1184,11 +1210,15 @@ export function SyncStreamProvider({ children }: { children: React.ReactNode }) 
       })
     }
 
+    if (document.visibilityState !== "visible") {
+      pauseConnection()
+    }
     document.addEventListener("visibilitychange", handleVisibilityChange)
     return () => {
+      window.clearTimeout(pauseTimer)
       document.removeEventListener("visibilitychange", handleVisibilityChange)
     }
-  }, [armDataWatchdog, ensureConnection, markDataStalled])
+  }, [armDataWatchdog, ensureConnection, markDataStalled, pauseConnection])
 
   useEffect(() => {
     return () => {

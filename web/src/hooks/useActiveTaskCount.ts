@@ -48,7 +48,6 @@ export function useActiveTaskCount(instanceId: number | null, enabled: boolean) 
     queryFn: () => api.getActiveTaskCount(activeInstanceId as number),
     enabled: useFallback,
     refetchInterval: useFallback ? streamFallbackPollInterval(streamState, 30000) : false,
-    refetchIntervalInBackground: true,
   })
 
   return streamUsable && streamedValue !== null ? streamedValue : polledCount
