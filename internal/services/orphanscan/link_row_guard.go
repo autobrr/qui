@@ -5,6 +5,7 @@ package orphanscan
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -20,8 +21,8 @@ const (
 )
 
 type linkRowGuard struct {
-	keepAll string
-	inUse   *inUseIDs
+	keepAll   string
+	protected *protectedPaths
 }
 
 func (s *Service) newLinkRowGuard(ctx context.Context, scanned *models.Instance, backend fsops.Backend, rows []*models.OrphanScanFile) *linkRowGuard {
@@ -52,7 +53,7 @@ func (s *Service) newLinkRowGuard(ctx context.Context, scanned *models.Instance,
 	if err != nil {
 		return &linkRowGuard{keepAll: fmt.Sprintf("could not check which files torrents use, %s: %v. Fix access to that path or remove the torrent, then run a new scan", linkRowsKept, err)}
 	}
-	return &linkRowGuard{inUse: ids}
+	return &linkRowGuard{protected: &protectedPaths{d: d, inUse: ids}}
 }
 
 func (r *buildFileMapResult) keepsLinkRows(who string) string {
@@ -105,8 +106,15 @@ func (g *linkRowGuard) uses(ctx context.Context, backend fsops.Backend, path str
 	if err != nil {
 		return false, err
 	}
-	if info.IsDir {
-		return g.inUse.reaches(info)
+	if !info.IsDir {
+		return g.protected.inUse.holds(ctx, backend, info)
 	}
-	return g.inUse.holds(ctx, backend, info)
+	if reached, err := g.protected.inUse.reaches(info); reached || err != nil {
+		return reached, err
+	}
+	err = checkDirContainsInUseFile(ctx, path, g.protected, backend)
+	if errors.Is(err, ErrInUse) {
+		return true, nil
+	}
+	return false, err
 }

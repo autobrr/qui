@@ -123,8 +123,10 @@ func walkLinkBaseDirs(ctx context.Context, baseRoots []string, protected *protec
 				orphans[i].LinkBaseDirOnly = true
 			}
 			for _, dir := range dirs {
-				dir.linkBaseDirOnly = true
-				walk.dirs = append(walk.dirs, dir)
+				if !protected.ignored(dir.Path) {
+					dir.linkBaseDirOnly = true
+					walk.dirs = append(walk.dirs, dir)
+				}
 			}
 			walk.orphans = append(walk.orphans, orphans...)
 		}

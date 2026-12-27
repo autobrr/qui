@@ -90,6 +90,20 @@ func TestLinkRowGuard_KeepsAFolderATorrentReachesButHasNotFilled(t *testing.T) {
 	})
 }
 
+func TestLinkRowGuard_KeepsADiscFolderWithTheFilesOfATorrentElsewhere(t *testing.T) {
+	a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
+		seeded := filepath.Join(a.downloads, "Movie", "BDMV", "index.bdmv")
+		writeFile(t, seeded)
+		require.NoError(t, os.MkdirAll(a.link("Movie", "BDMV"), 0o750))
+		require.NoError(t, os.Link(seeded, a.link("Movie", "BDMV", "index.bdmv")))
+		require.NoError(t, os.Symlink(a.downloads, filepath.Join(a.root, "peer")))
+	})
+	a.add(2, hPeer, filepath.Join(a.root, "peer"), qbt.TorrentStatePausedUp, "Movie/BDMV/index.bdmv")
+
+	a.requireKept(t, "links/Movie", linkRowInUse)
+	require.FileExists(t, a.link("Movie", "BDMV", "index.bdmv"))
+}
+
 func TestLinkRowGuard_DeletesADiscFolderNoTorrentUses(t *testing.T) {
 	a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
 		writeFile(t, a.link("Movie", "BDMV", "index.bdmv"))

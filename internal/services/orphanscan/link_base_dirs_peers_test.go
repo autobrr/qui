@@ -13,14 +13,22 @@ import (
 	"github.com/autobrr/qui/internal/models"
 )
 
-func TestLinkBaseDirs_KeepTheFilesOfATorrentWithoutMetadata(t *testing.T) {
-	show := func(root string) string { return filepath.Join(root, "links", "TrackerA", "Show") }
-	f := newLinkFixture(t, linkOptions{magnetIn: show}, func(f *linkFixture) {
-		writeFile(t, filepath.Join(show(f.root), "e01.mkv"))
-		writeFile(t, filepath.Join(f.links, "stray.mkv"))
-	})
-
-	require.Equal(t, []linkRow{{path: "links/stray.mkv", only: true, status: models.OrphanScanFileStatusPending}}, f.rows(t))
+func TestLinkBaseDirs_ListNothingInTheFolderOfATorrentWithoutMetadata(t *testing.T) {
+	pending := func(path string) linkRow {
+		return linkRow{path: path, only: true, status: models.OrphanScanFileStatusPending}
+	}
+	for folder, want := range map[string][]linkRow{
+		"links/TrackerA": {pending("links/Gone"), pending("links/stray.mkv")},
+		".":              {},
+	} {
+		opts := linkOptions{abandonedDirs: true, magnetIn: func(root string) string { return filepath.Join(root, filepath.FromSlash(folder)) }}
+		f := newLinkFixture(t, opts, func(f *linkFixture) {
+			writeFile(t, filepath.Join(f.links, "TrackerA", "e01.mkv"))
+			writeFile(t, filepath.Join(f.links, "stray.mkv"))
+			require.NoError(t, os.Mkdir(filepath.Join(f.links, "Gone"), 0o750))
+		})
+		require.Equal(t, want, f.rows(t), folder)
+	}
 }
 
 func TestLinkBaseDirs_AnUnreadablePeerOfOnlyALinkBaseDirectoryKeepsTheScanPathCleanup(t *testing.T) {
