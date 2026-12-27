@@ -49,6 +49,10 @@ func TestOverlappingCapturesEachKeepTheirLevel(t *testing.T) {
 
 	require.Equal(t, Lines{{Level: "debug", Message: "detail"}: 1, {Level: "warn", Message: "problem"}: 1}, lines)
 	require.JSONEq(t, `{"level":"warn","message":"problem"}`, warnings.String())
+
+	warnings.Reset()
+	log.Warn().Msg("after the inner capture ended")
+	require.JSONEq(t, `{"level":"warn","message":"after the inner capture ended"}`, warnings.String())
 }
 
 func TestCountHearsLinesAfterCodeReplacedTheLogger(t *testing.T) {
