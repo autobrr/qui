@@ -95,7 +95,7 @@ func TestLinkBaseDirs_NameRulesOfHeldDirectoriesAndTheirFolders(t *testing.T) {
 	require.Len(t, warnings, 2)
 
 	folders := []OrphanFile{{Path: "/x/base"}, {Path: "/x"}, {Path: "/x/base/in"}, {Path: "/y"}}
-	require.Equal(t, []OrphanFile{{Path: "/x/base/in"}, {Path: "/y"}}, dropFoldersHoldingLinkBaseDirs(d, folders, []string{"/x/base"}))
+	require.Equal(t, []OrphanFile{{Path: "/x/base/in"}, {Path: "/y"}}, dropRowsHolding(d, folders, []string{"/x/base"}))
 }
 
 func TestLinkBaseDirs_AFolderThatHoldsADirectoryItCannotLookUpIsNotAnAbandonedFolder(t *testing.T) {

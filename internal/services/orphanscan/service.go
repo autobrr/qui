@@ -983,9 +983,6 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	progress.setStage(ScanStageChecking)
 	allOrphans = dropAliasOrphans(ctx, backend, instance, dedupeOrphans(d, allOrphans), keys)
 	filesFound := countScanPathRows(allOrphans)
-	if !baseDirsSaved {
-		allOrphans = slices.DeleteFunc(allOrphans, func(o OrphanFile) bool { return o.isDiscUnit })
-	}
 	if err := s.store.UpdateRunIdentityComplete(ctx, runID, !keys.incomplete); err != nil {
 		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to record file identity")
 	}
@@ -1017,7 +1014,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 				abandoned = dropDirsTorrentsReach(ctx, abandoned, reached, backend)
 			}
 		}
-		abandoned = dropFoldersHoldingLinkBaseDirs(d, abandoned, scope.LinkBaseDirs)
+		abandoned = dropRowsHolding(d, abandoned, scope.LinkBaseDirs)
 		log.Info().Int("abandonedDirs", len(abandoned)).Msg("orphanscan: collected abandoned directories")
 		allOrphans = dedupeOrphans(d, append(allOrphans, abandoned...))
 	}
@@ -1034,6 +1031,9 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	truncated := maxFiles > 0 && len(allOrphans) > maxFiles
 	if truncated {
 		allOrphans = allOrphans[:maxFiles]
+	}
+	if !baseDirsSaved {
+		allOrphans = withoutDiscUnits(d, allOrphans)
 	}
 
 	if cause, _ := result.unlistedFiles(); cause != "" && countScanPathRows(allOrphans) < len(allOrphans) {

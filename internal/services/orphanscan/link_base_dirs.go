@@ -127,10 +127,20 @@ func withoutHeldLinkBaseDirs(d fsops.PathDialect, baseRoots, held []string, hold
 	return walk, warnings
 }
 
-func dropFoldersHoldingLinkBaseDirs(d fsops.PathDialect, folders []OrphanFile, linkBaseDirs []string) []OrphanFile {
-	return slices.DeleteFunc(folders, func(folder OrphanFile) bool {
-		return slices.ContainsFunc(linkBaseDirs, func(dir string) bool { return isSameOrDescendantPath(d, dir, folder.Path) })
+func dropRowsHolding(d fsops.PathDialect, rows []OrphanFile, paths []string) []OrphanFile {
+	return slices.DeleteFunc(rows, func(row OrphanFile) bool {
+		return slices.ContainsFunc(paths, func(path string) bool { return isSameOrDescendantPath(d, path, row.Path) })
 	})
+}
+
+func withoutDiscUnits(d fsops.PathDialect, rows []OrphanFile) []OrphanFile {
+	var units []string
+	for i := range rows {
+		if rows[i].isDiscUnit {
+			units = append(units, rows[i].Path)
+		}
+	}
+	return dropRowsHolding(d, rows, units)
 }
 
 func (p *protectedPaths) ignoring(paths []string) *protectedPaths {

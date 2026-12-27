@@ -222,6 +222,40 @@ func TestLinkBaseDirs_AFailedWriteOfTheDirectoriesStillCountsTheDiscFolders(t *t
 	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending}}, f.rows(t))
 }
 
+func TestLinkBaseDirs_AFailedWriteOfTheDirectoriesLeavesTheRestOfTheListUnchanged(t *testing.T) {
+	pending := func(path string) linkRow {
+		return linkRow{path: "downloads/" + path, status: models.OrphanScanFileStatusPending}
+	}
+	for _, tc := range []struct {
+		maxFiles           int
+		listed, afterError []linkRow
+	}{
+		{maxFiles: 2, listed: []linkRow{pending("Set/Movie"), pending("big.mkv")}, afterError: []linkRow{pending("big.mkv")}},
+		{
+			maxFiles:   10,
+			listed:     []linkRow{pending("Gone"), pending("Set"), pending("Set/Movie"), pending("big.mkv"), pending("small.mkv")},
+			afterError: []linkRow{pending("Gone"), pending("big.mkv"), pending("small.mkv")},
+		},
+	} {
+		for _, failSQL := range []string{"", `CREATE TRIGGER reject BEFORE UPDATE OF link_base_dirs ON orphan_scan_runs
+			BEGIN SELECT RAISE(ABORT, 'write failed'); END`} {
+			f := newLinkFixture(t, linkOptions{maxFilesPerRun: tc.maxFiles, abandonedDirs: true, failSQL: failSQL}, func(f *linkFixture) {
+				writeSized(t, filepath.Join(f.downloads, "Set", "Movie", "BDMV", "index.bdmv"), 3)
+				writeSized(t, filepath.Join(f.downloads, "big.mkv"), 2)
+				writeSized(t, filepath.Join(f.downloads, "small.mkv"), 1)
+				for _, dir := range []string{filepath.Join(f.downloads, "Set", "Movie", "Empty"), filepath.Join(f.downloads, "Gone"), f.links} {
+					require.NoError(t, os.Mkdir(dir, 0o750))
+				}
+			})
+			want := tc.listed
+			if failSQL != "" {
+				want = tc.afterError
+			}
+			require.Equal(t, want, f.rows(t), "max files %d, failed write %v", tc.maxFiles, failSQL != "")
+		}
+	}
+}
+
 func TestLinkBaseDirs_DeletionKeepsADiscFolderThatIsALinkBaseDirectoryInAnotherOne(t *testing.T) {
 	baseDirs := func(root string) string {
 		return filepath.Join(root, "links") + "," + filepath.Join(root, "links", "T", "Movie")
