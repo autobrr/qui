@@ -926,7 +926,6 @@ func (h *TorrentsHandler) addUploadedTorrents(ctx context.Context, run *torrentA
 }
 
 func (h *TorrentsHandler) addTorrentURLs(ctx context.Context, run *torrentAddRun, urls []string) (answered bool) {
-
 	var skippedEmpty int
 	for _, url := range urls {
 		url = strings.TrimSpace(url)

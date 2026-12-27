@@ -66,5 +66,4 @@ func TestListPendingDeletesGroupsTheWaitingTorrentsByRule(t *testing.T) {
 			},
 		}}}, list)
 	})
-
 }
