@@ -1135,10 +1135,15 @@ describe("SyncStreamContext", () => {
       return { queries, addSubscriber: () => act(() => setExtra(true)) }
     }
 
-    it("frees its connection after the delay and refetches activity when shown again", async () => {
+    it.each([
+      { name: "an open", opens: true },
+      { name: "a still waiting", opens: false },
+    ])("frees $name connection after the delay and refetches activity when shown again", async ({ opens }) => {
       const { queries, addSubscriber } = renderActivity()
       const source = MockEventSource.instances[0]
-      act(() => source.emitOpen())
+      if (opens) {
+        act(() => source.emitOpen())
+      }
       await act(() => vi.advanceTimersByTimeAsync(0))
       const fetchesBefore = queries.fetches
 

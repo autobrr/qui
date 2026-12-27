@@ -903,6 +903,7 @@ export function SyncStreamProvider({ children }: { children: React.ReactNode }) 
 
   const pauseConnection = useCallback(() => {
     connectionRef.current.paused = true
+    activityReconnectArmedRef.current = true
     closeConnection()
     Object.values(streamsRef.current).forEach(entry => {
       entry.connected = false
