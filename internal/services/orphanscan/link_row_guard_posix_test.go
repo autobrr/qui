@@ -6,7 +6,6 @@
 package orphanscan
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -20,17 +19,12 @@ func TestLinkRowGuard_KeepsEveryLinkRowWhileATorrentHasNoFileList(t *testing.T) 
 		for _, tc := range []struct {
 			name, reason string
 			id           int
-			scanned      func(a *aliasFixture) string
 		}{
-			{"another instance", `instance "peer" has a torrent`, 2, nil},
-			{"another instance the scan read for a link base directory", `instance "peer" has a torrent`, 2, func(a *aliasFixture) string { return a.link("Peer") }},
-			{"the scanned instance", "this instance has a torrent", 1, nil},
+			{"another instance", `instance "peer" has a torrent`, 2},
+			{"the scanned instance", "this instance has a torrent", 1},
 		} {
 			t.Run(tc.name+" "+string(state), func(t *testing.T) {
 				a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) { writeFile(t, a.link("T", "x.mkv")) })
-				if tc.scanned != nil {
-					a.add(2, hPeerOwned, tc.scanned(a), qbt.TorrentStatePausedUp, "p.mkv")
-				}
 				a.add(tc.id, hPeer, a.alias("T"), state)
 
 				a.requireKept(t, "links/T/x.mkv", tc.reason)
@@ -70,32 +64,30 @@ func TestLinkRowGuard_KeepsAFileThatOneOfSeveralInstancesUses(t *testing.T) {
 }
 
 func TestLinkRowGuard_KeepsAFolderATorrentReachesButHasNotFilled(t *testing.T) {
-	for _, id := range []int{1, 2} {
-		t.Run(fmt.Sprintf("instance %d, a disc folder with an incomplete file", id), func(t *testing.T) {
-			part := ""
-			a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
-				part = a.link("Movie", "BDMV", "STREAM", "00001.m2ts.!qB")
-				writeFile(t, a.link("Movie", "BDMV", "index.bdmv"))
-				writeFile(t, part)
-			})
-			a.add(id, hPeer, a.alias(), qbt.TorrentStateDownloading, "Movie/BDMV/STREAM/00001.m2ts")
-
-			a.requireKept(t, "links/Movie", linkRowInUse)
-			require.FileExists(t, part)
+	t.Run("a disc folder with an incomplete file", func(t *testing.T) {
+		part := ""
+		a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
+			part = a.link("Movie", "BDMV", "STREAM", "00001.m2ts.!qB")
+			writeFile(t, a.link("Movie", "BDMV", "index.bdmv"))
+			writeFile(t, part)
 		})
+		a.add(2, hPeer, a.alias(), qbt.TorrentStateDownloading, "Movie/BDMV/STREAM/00001.m2ts")
 
-		t.Run(fmt.Sprintf("instance %d, an abandoned folder", id), func(t *testing.T) {
-			a := newAliasFixture(t, linkOptions{abandonedDirs: true}, func(a *aliasFixture) {
-				require.NoError(t, os.MkdirAll(a.link("TrackerB"), 0o750))
-				require.NoError(t, os.MkdirAll(a.link("Gone"), 0o750))
-			})
-			a.add(id, hPeer, a.alias("TrackerB"), qbt.TorrentStatePausedDl, "peer.mkv")
+		a.requireKept(t, "links/Movie", linkRowInUse)
+		require.FileExists(t, part)
+	})
 
-			a.requireKept(t, "links/TrackerB", "")
-			require.DirExists(t, a.link("TrackerB"))
-			require.NoDirExists(t, a.link("Gone"))
+	t.Run("an abandoned folder", func(t *testing.T) {
+		a := newAliasFixture(t, linkOptions{abandonedDirs: true}, func(a *aliasFixture) {
+			require.NoError(t, os.MkdirAll(a.link("TrackerB"), 0o750))
+			require.NoError(t, os.MkdirAll(a.link("Gone"), 0o750))
 		})
-	}
+		a.add(2, hPeer, a.alias("TrackerB"), qbt.TorrentStatePausedDl, "peer.mkv")
+
+		a.requireKept(t, "links/TrackerB", "")
+		require.DirExists(t, a.link("TrackerB"))
+		require.NoDirExists(t, a.link("Gone"))
+	})
 }
 
 func TestLinkRowGuard_DeletesADiscFolderNoTorrentUses(t *testing.T) {
@@ -129,24 +121,14 @@ func TestLinkRowGuard_TheScanSaysThatADeletionKeepsTheLinkRows(t *testing.T) {
 }
 
 func TestLinkRowGuard_ATorrentPathQuiMayNotLookUpKeepsEveryLinkRow(t *testing.T) {
-	for name, tc := range map[string]struct {
-		id     int
-		shared bool
-	}{"another instance": {2, false}, "another instance the scan read": {2, true}, "the scanned instance": {1, false}} {
+	for name, id := range map[string]int{"another instance": 2, "the scanned instance": 1} {
 		t.Run(name, func(t *testing.T) {
 			a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) { writeFile(t, a.link("T", "x.mkv")) })
 			locked := filepath.Join(a.root, "locked")
 			require.NoError(t, os.MkdirAll(locked, 0o750))
 			require.NoError(t, os.Symlink(a.links, filepath.Join(locked, "links")))
-			require.NoError(t, os.Chmod(locked, 0))
-			t.Cleanup(func() { _ = os.Chmod(locked, 0o750) })
-			if _, err := os.ReadDir(locked); err == nil {
-				t.Skip("this user reads a folder without permission")
-			}
-			if tc.shared {
-				a.add(2, hPeerOwned, a.link("Peer"), qbt.TorrentStatePausedUp, "p.mkv")
-			}
-			a.add(tc.id, hPeer, filepath.Join(locked, "links", "T"), qbt.TorrentStatePausedUp, "x.mkv")
+			deny(t, locked)
+			a.add(id, hPeer, filepath.Join(locked, "links", "T"), qbt.TorrentStatePausedUp, "x.mkv")
 
 			a.requireKept(t, "links/T/x.mkv", "could not check which files torrents use")
 			require.FileExists(t, a.link("T", "x.mkv"))
@@ -170,20 +152,15 @@ func TestLinkRowGuard_DeletesAHardlinkOfAFileATorrentUsesElsewhere(t *testing.T)
 
 func TestLinkRowGuard_KeepsAFileThatAHelperTorrentUses(t *testing.T) {
 	for _, id := range []int{1, 2} {
-		for _, below := range []func(a *aliasFixture) string{
-			func(a *aliasFixture) string { return a.link("T") },
-			func(a *aliasFixture) string { return a.alias("T") },
-		} {
-			a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
-				writeFile(t, a.link("T", "x.mkv"))
-				writeFile(t, a.link("T", "stray.mkv"))
-			})
-			stubSync(a.svc).helpers = map[string]bool{hHelper: true}
-			a.add(id, hHelper, below(a), qbt.TorrentStatePausedUp, "x.mkv")
+		a := newAliasFixture(t, linkOptions{}, func(a *aliasFixture) {
+			writeFile(t, a.link("T", "x.mkv"))
+			writeFile(t, a.link("T", "stray.mkv"))
+		})
+		stubSync(a.svc).helpers = map[string]bool{hHelper: true}
+		a.add(id, hHelper, a.alias("T"), qbt.TorrentStatePausedUp, "x.mkv")
 
-			a.requireKept(t, "links/T/x.mkv", "")
-			require.FileExists(t, a.link("T", "x.mkv"))
-			require.NoFileExists(t, a.link("T", "stray.mkv"))
-		}
+		a.requireKept(t, "links/T/x.mkv", "")
+		require.FileExists(t, a.link("T", "x.mkv"))
+		require.NoFileExists(t, a.link("T", "stray.mkv"))
 	}
 }

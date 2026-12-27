@@ -16,7 +16,7 @@ import (
 	"github.com/autobrr/qui/internal/services/linktree"
 )
 
-func linkBaseDirs(ctx context.Context, backend fsops.Backend, instance *models.Instance) []string {
+func configuredLinkBaseDirs(ctx context.Context, backend fsops.Backend, instance *models.Instance) []string {
 	d := backend.Paths()
 	var dirs []string
 	for _, dir := range linktree.ParseBaseDirs(instance.HardlinkBaseDir) {
@@ -36,21 +36,6 @@ func unreachedLinkBaseDirs(ctx context.Context, baseDirs, walkRoots []string, ba
 		_, err := backend.Stat(ctx, root)
 		return isMissingRoot(err)
 	})
-}
-
-func underAnyDir(d fsops.PathDialect, path string, dirs []string) bool {
-	return slices.ContainsFunc(dirs, func(dir string) bool { return isSameOrDescendantPath(d, path, dir) })
-}
-
-func withoutHeldLinkBaseDirs(d fsops.PathDialect, baseRoots, held []string, holder string) (walk, warnings []string) {
-	for _, root := range baseRoots {
-		if underAnyDir(d, root, held) {
-			warnings = append(warnings, fmt.Sprintf("%s holds link base directory %s, so this scan lists nothing from it.", holder, root))
-			continue
-		}
-		walk = append(walk, root)
-	}
-	return walk, warnings
 }
 
 func (p *protectedPaths) ignoring(paths []string) *protectedPaths {
@@ -78,34 +63,17 @@ func (l *linkPeerProtection) merge(d fsops.PathDialect, peer *buildFileMapResult
 	l.transferFolders = mergeRootLists(d, l.transferFolders, peer.transferFolders)
 }
 
-func (p *protectedPaths) withLinkPeers(result *buildFileMapResult) *protectedPaths {
-	linked := p.ignoring(slices.Concat(result.metadataRoots, result.linkPeers.pendingRoots, result.linkPeers.transferFolders))
+func (p *protectedPaths) forLinkBaseDirs(baseRoots, walkRoots []string, result *buildFileMapResult) *protectedPaths {
+	walked := slices.DeleteFunc(slices.Clone(walkRoots), func(root string) bool {
+		return !slices.ContainsFunc(baseRoots, func(base string) bool { return isSameOrDescendantPath(p.d, root, base) })
+	})
+	linked := p.ignoring(slices.Concat(walked, result.metadataRoots, result.linkPeers.pendingRoots, result.linkPeers.transferFolders))
 	if result.linkPeers.files != nil {
 		linked.files = NewTorrentFileMap(p.d)
 		linked.files.MergeFrom(p.files)
 		linked.files.MergeFrom(result.linkPeers.files)
 	}
 	return linked
-}
-
-func (r *buildFileMapResult) skipLinkBaseDirsOf(d fsops.PathDialect, linkBaseDirs, peerRoots []string, warning string) {
-	for _, dir := range linkBaseDirs {
-		if scanRootsOverlap(d, []string{dir}, peerRoots) && !slices.Contains(r.unreadableLinkBaseDirs, dir) {
-			r.unreadableLinkBaseDirs = append(r.unreadableLinkBaseDirs, dir)
-		}
-	}
-	r.unreadableLinkPeers = append(r.unreadableLinkPeers, warning)
-}
-
-func (p *protectedPaths) skippingRootsBelow(root string, walkRoots []string) *protectedPaths {
-	skipping := *p
-	skipping.ignorePaths = slices.Clone(p.ignorePaths)
-	for _, walkRoot := range walkRoots {
-		if isSameOrDescendantPath(p.d, walkRoot, root) {
-			skipping.ignorePaths = append(skipping.ignorePaths, walkRoot)
-		}
-	}
-	return &skipping
 }
 
 func countScanPathRows(rows []OrphanFile) int {
@@ -125,46 +93,42 @@ type linkBaseDirWalk struct {
 	warnings []string
 }
 
-func isLink(ctx context.Context, backend fsops.Backend, path string) bool {
+func isSymlink(ctx context.Context, backend fsops.Backend, path string) bool {
 	info, err := backend.Lstat(ctx, path)
 	return err == nil && info.IsSymlink
 }
 
-func walkLinkBaseDirs(ctx context.Context, baseRoots, walkRoots []string, protected *protectedPaths, gracePeriod time.Duration,
+func walkLinkBaseDirs(ctx context.Context, baseRoots []string, protected *protectedPaths, gracePeriod time.Duration,
 	backend fsops.Backend, instance *models.Instance, collectDirs bool, keys *fileKeys, progress *scanProgress, found int,
 ) (linkBaseDirWalk, error) {
 	var walk linkBaseDirWalk
 	for _, root := range baseRoots {
 		incomplete := keys.incomplete
 		keys.gap = ""
-		orphans, dirs, err := walkForScope(ctx, root, protected.skippingRootsBelow(root, walkRoots), gracePeriod, backend, instance, collectDirs, keys)
+		orphans, dirs, err := walkForScope(ctx, root, protected, gracePeriod, backend, instance, collectDirs, keys)
 		switch {
 		case ctx.Err() != nil:
 			return walk, ctx.Err()
-		case isMissingRoot(err):
-		case isLink(ctx, backend, root):
-			keys.incomplete = incomplete
+		case isSymlink(ctx, backend, root):
 			walk.warnings = append(walk.warnings, fmt.Sprintf("Link base directory %s is a symbolic link, so this scan does not walk it. Set the folder that it points to instead.", root))
 		case err != nil:
 			log.Warn().Err(err).Str("root", root).Msg("orphanscan: cannot read link base directory")
-			keys.incomplete = incomplete
 			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read link base directory %s, so this scan lists nothing from it: %v", root, err))
 		case keys.gap != "":
-			keys.incomplete = incomplete
 			walk.warnings = append(walk.warnings, fmt.Sprintf("Could not read every file in link base directory %s, so this scan lists nothing from it. The first path is %s.", root, keys.gap))
 		default:
+			incomplete = keys.incomplete
 			walk.walked = append(walk.walked, root)
 			for i := range orphans {
 				orphans[i].LinkBaseDirOnly = true
 			}
 			for _, dir := range dirs {
-				if !protected.ignored(dir.Path) {
-					dir.linkBaseDirOnly = true
-					walk.dirs = append(walk.dirs, dir)
-				}
+				dir.linkBaseDirOnly = true
+				walk.dirs = append(walk.dirs, dir)
 			}
 			walk.orphans = append(walk.orphans, orphans...)
 		}
+		keys.incomplete = incomplete
 		progress.rootDone(found + len(walk.orphans))
 	}
 	return walk, nil

@@ -813,7 +813,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	d := backend.Paths()
 
 	scope := scopeFromSettings(settings)
-	scope.LinkBaseDirs = linkBaseDirs(ctx, backend, instance)
+	scope.LinkBaseDirs = configuredLinkBaseDirs(ctx, backend, instance)
 	result, err := s.buildFileMap(ctx, instance, backend, scope)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -853,8 +853,10 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	}
 
 	walkRoots := pruneNestedScanRoots(ctx, scanRoots, backend)
-	readable := slices.DeleteFunc(slices.Clone(scope.LinkBaseDirs), func(dir string) bool { return slices.Contains(result.unreadableLinkBaseDirs, dir) })
-	baseRoots := unreachedLinkBaseDirs(ctx, filterCoveredScanRoots(d, readable, settings.IgnorePaths), walkRoots, backend)
+	var baseRoots []string
+	if len(result.unreadableLinkPeers) == 0 {
+		baseRoots = unreachedLinkBaseDirs(ctx, filterCoveredScanRoots(d, scope.LinkBaseDirs, settings.IgnorePaths), walkRoots, backend)
+	}
 
 	if len(scanRoots) == 0 && len(baseRoots) == 0 {
 		log.Warn().Msg("orphanscan: no scan roots found")
@@ -897,12 +899,9 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	walkErrors, missingRoots := unreachableCoveredRoots(ctx, scanRoots, walkRoots, expectedAbsent, backend)
 
 	var orphanOnlyDirs []AbandonedDir
+	var linkWarnings []string
 	anyRootScanned := false
 	keys := newFileKeys()
-	pendingRoots := slices.Concat(result.metadataRoots, result.linkPeers.pendingRoots)
-	baseRoots, linkWarnings := withoutHeldLinkBaseDirs(d, baseRoots, pendingRoots, "A torrent whose files qBittorrent cannot list yet")
-	baseRoots, transferWarnings := withoutHeldLinkBaseDirs(d, baseRoots, slices.Concat(result.transferFolders, result.linkPeers.transferFolders), "The folder of a running Transfer")
-	linkWarnings = append(linkWarnings, transferWarnings...)
 	progress.startWalk(result.torrentCount, len(walkRoots)+len(baseRoots), keys)
 
 	for _, root := range walkRoots {
@@ -938,7 +937,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		progress.rootDone(len(allOrphans))
 	}
 
-	baseWalk, err := walkLinkBaseDirs(ctx, baseRoots, walkRoots, protected.withLinkPeers(result), gracePeriod, backend, instance, scope.AbandonedDirs, keys, progress, len(allOrphans))
+	baseWalk, err := walkLinkBaseDirs(ctx, baseRoots, protected.forLinkBaseDirs(baseRoots, walkRoots, result), gracePeriod, backend, instance, scope.AbandonedDirs, keys, progress, len(allOrphans))
 	if err != nil {
 		s.markCanceled(ctx, instanceID, runID)
 		return
@@ -1017,7 +1016,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		allOrphans = allOrphans[:maxFiles]
 	}
 
-	if cause, _ := result.unlistedFiles(); cause != "" && countScanPathRows(allOrphans) < len(allOrphans) {
+	if cause, _ := result.pendingCause(); cause != "" && countScanPathRows(allOrphans) < len(allOrphans) {
 		linkWarnings = append(linkWarnings, fmt.Sprintf("While this instance or one that shares its folders has %s, a deletion keeps the rows from link base directories.", cause))
 	}
 
@@ -1232,11 +1231,8 @@ func dedupeOrphans(d fsops.PathDialect, allOrphans []OrphanFile) []OrphanFile {
 	for _, o := range allOrphans {
 		key := fsops.NormalizePath(d, o.Path)
 		existing, ok := byPath[key]
-		if !ok || existing.LinkBaseDirOnly && !o.LinkBaseDirOnly {
+		if !ok {
 			byPath[key] = o
-			continue
-		}
-		if o.LinkBaseDirOnly != existing.LinkBaseDirOnly {
 			continue
 		}
 		if o.Size > existing.Size {
@@ -1463,7 +1459,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 		s.failRun(ctx, runID, instanceID, fmt.Sprintf("invalid ignore paths: %v", err))
 		return
 	}
-	protected.linkBaseDirs = linkBaseDirs(ctx, deleteBackend, instance)
+	protected.linkBaseDirs = configuredLinkBaseDirs(ctx, deleteBackend, instance)
 	guard := s.newLinkRowGuard(ctx, instance, deleteBackend, files)
 
 	var filesDeleted int
@@ -1658,8 +1654,6 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			s.updateFileStatus(ctx, dir.ID, "skipped", "directory no longer exists")
 		case deleteDispositionSkippedNotDirectory:
 			s.updateFileStatus(ctx, dir.ID, "skipped", "path is no longer a directory")
-		case deleteDispositionSkippedHoldsLinkBaseDir:
-			s.updateFileStatus(ctx, dir.ID, "skipped", "path is or holds a link base directory")
 		case deleteDispositionSkippedDirInUseThroughAlias:
 			s.updateFileStatus(ctx, dir.ID, "skipped", "a torrent now uses this directory through another path")
 		case deleteDispositionSkippedNotEmpty:
@@ -2176,9 +2170,8 @@ type buildFileMapResult struct {
 	peerRoots         []string
 	transferFolders   []string
 
-	unreadableLinkBaseDirs []string
-	unreadableLinkPeers    []string
-	linkPeers              linkPeerProtection
+	unreadableLinkPeers []string
+	linkPeers           linkPeerProtection
 }
 
 func (r *buildFileMapResult) mergeProtection(d fsops.PathDialect, other *buildFileMapResult) int {
@@ -2446,8 +2439,8 @@ func (s *Service) buildFileMap(ctx context.Context, scanned *models.Instance, ba
 			return nil, fmt.Errorf("overlapping %s unavailable (id=%d name=%q): %w", peer, inst.ID, inst.Name, err)
 		}
 		if err != nil {
-			result.skipLinkBaseDirsOf(d, scope.LinkBaseDirs, otherRoots,
-				fmt.Sprintf("Could not read the torrents of the other %s (id=%d name=%q), so this scan lists nothing from the link base directories it shares: %v", peer, inst.ID, inst.Name, err))
+			result.unreadableLinkPeers = append(result.unreadableLinkPeers,
+				fmt.Sprintf("Could not read the torrents of the other %s (id=%d name=%q), so this scan lists nothing from the link base directories: %v", peer, inst.ID, inst.Name, err))
 			continue
 		}
 

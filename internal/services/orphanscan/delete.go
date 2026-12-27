@@ -459,9 +459,6 @@ func safeDeleteEmptyDir(ctx context.Context, scanRoot, target string, protected 
 	if !info.IsDir {
 		return deleteDispositionSkippedNotDirectory, nil
 	}
-	if protected.holdsLinkBaseDir(target) {
-		return deleteDispositionSkippedHoldsLinkBaseDir, nil
-	}
 	reached, err := protected.inUse.reaches(info)
 	if err != nil {
 		return 0, err
