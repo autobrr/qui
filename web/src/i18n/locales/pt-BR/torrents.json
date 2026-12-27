@@ -1508,6 +1508,8 @@
       "category": "Categoria",
       "searchCategories": "Pesquisar categorias...",
       "noCategoriesMatch": "Nenhuma categoria corresponde a \"{{query}}\"",
+      "createCategory": "Criar categoria \"{{category}}\"",
+      "newCategory": "(nova)",
       "tags": "Tags",
       "tagsPlaceholder": "Crie nova tag ou pesquise tags...",
       "newTag": "(nova)",

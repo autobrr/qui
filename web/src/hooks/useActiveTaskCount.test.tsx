@@ -5,7 +5,7 @@
 
 import type { TorrentStreamPayload } from "@/types"
 import { STREAM_ERROR_DISCONNECTED } from "@/lib/sync-stream-state"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ReactNode } from "react"
@@ -82,6 +82,27 @@ describe("useActiveTaskCount", () => {
       unmount()
       client.clear()
     } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("does not keep polling in a hidden tab", async () => {
+    vi.useFakeTimers()
+    focusManager.setFocused(false)
+    try {
+      mocks.state = { ...mocks.state, connected: false }
+      const client = new QueryClient()
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      )
+      const { unmount } = renderHook(() => useActiveTaskCount(1, true), { wrapper })
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(120_000) })
+      expect(mocks.getActiveTaskCount).toHaveBeenCalledTimes(1)
+      unmount()
+      client.clear()
+    } finally {
+      focusManager.setFocused(undefined)
       vi.useRealTimers()
     }
   })

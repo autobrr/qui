@@ -45,21 +45,8 @@ func NewClient(baseURL, apiKey string, basicUsername, basicPassword *string, ins
 		apiKey:       apiKey,
 		basicUser:    strings.TrimSpace(stringOrEmpty(basicUsername)),
 		basicPass:    strings.TrimSpace(stringOrEmpty(basicPassword)),
-		httpClient: &http.Client{
-			Timeout:       timeout,
-			CheckRedirect: dropAPIKeyOffHost,
-		},
+		httpClient:   httphelpers.NewClient(timeout, nil),
 	}
-}
-
-func dropAPIKeyOffHost(req *http.Request, via []*http.Request) error {
-	if !strings.EqualFold(req.URL.Hostname(), via[0].URL.Hostname()) {
-		req.Header.Del("X-Api-Key")
-	}
-	if len(via) >= 10 {
-		return errors.New("stopped after 10 redirects")
-	}
-	return nil
 }
 
 func (c *Client) Ping(ctx context.Context) error {

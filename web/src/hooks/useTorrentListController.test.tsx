@@ -46,7 +46,8 @@ import { api } from "@/lib/api"
 import { useInstances } from "@/hooks/useInstances"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useTorrentListController, type UseTorrentListControllerParams } from "@/hooks/useTorrentListController"
-import { STREAM_HIDDEN_PAUSE_DELAY_MS, TORRENT_STREAM_POLL_INTERVAL_MS } from "@/hooks/useTorrentsList"
+import { STREAM_HIDDEN_PAUSE_MS } from "@/lib/sync-stream-state"
+import { TORRENT_STREAM_POLL_INTERVAL_MS } from "@/hooks/useTorrentsList"
 
 const mockedApi = vi.mocked(api, true)
 
@@ -454,7 +455,7 @@ describe("useTorrentListController — hidden tab", () => {
     await flush()
 
     setHidden(true)
-    await advance(STREAM_HIDDEN_PAUSE_DELAY_MS)
+    await advance(STREAM_HIDDEN_PAUSE_MS)
 
     expect(lastStreamOptions?.enabled).toBe(false)
   })
@@ -464,7 +465,7 @@ describe("useTorrentListController — hidden tab", () => {
     await flush()
 
     setHidden(true)
-    await advance(STREAM_HIDDEN_PAUSE_DELAY_MS)
+    await advance(STREAM_HIDDEN_PAUSE_MS)
     const callsWhenShown = mockedApi.getTorrents.mock.calls.length
 
     setHidden(false)

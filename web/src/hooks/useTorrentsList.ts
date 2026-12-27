@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { isStreamUsable, streamFallbackPollInterval } from "@/lib/sync-stream-state"
+import { isStreamUsable, STREAM_HIDDEN_PAUSE_MS, streamFallbackPollInterval } from "@/lib/sync-stream-state"
 import { useSyncStream } from "@/contexts/SyncStreamContext"
 import { useTorrentSelectionMembership } from "@/hooks/useTorrentSelectionMembership"
 import { useDelayedVisibility } from "@/hooks/useDelayedVisibility"
@@ -35,8 +35,6 @@ export const TORRENT_STREAM_POLL_INTERVAL_SECONDS = Math.max(
   Math.round(TORRENT_STREAM_POLL_INTERVAL_MS / 1000)
 )
 export const LOADED_WINDOW_POLL_INTERVAL_MS = 10000
-
-export const STREAM_HIDDEN_PAUSE_DELAY_MS = 30000
 
 const NO_CATEGORIES: Record<string, Category> = {}
 const NO_TAGS: string[] = []
@@ -190,7 +188,7 @@ export function useTorrentsList(
     committedLoadedAllRef.current = hasLoadedAll
   }, [lastCountsSnapshot, allTorrents, lastKnownTotal, hasLoadedAll])
 
-  const { isHiddenDelayed } = useDelayedVisibility(STREAM_HIDDEN_PAUSE_DELAY_MS)
+  const { isHiddenDelayed } = useDelayedVisibility(STREAM_HIDDEN_PAUSE_MS)
 
   const metadataQueryKey = useMemo(
     () => ["instance-metadata", instanceId] as const,

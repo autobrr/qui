@@ -5,19 +5,14 @@ package logbudget
 
 import (
 	"bufio"
-	"bytes"
 	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"io"
-	"os"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 )
 
 type Lines map[Line]int
@@ -59,28 +54,16 @@ type entry struct {
 	text    string
 }
 
-var output = &switchWriter{w: os.Stderr}
-
-func init() {
-	log.Logger = zerolog.New(output).With().Timestamp().Logger()
-}
-
 func record(t testing.TB, fn func()) []entry {
 	t.Helper()
-	var out bytes.Buffer
-	previousLevel := zerolog.GlobalLevel()
-	previous := output.swap(&out)
-	zerolog.SetGlobalLevel(zerolog.TraceLevel)
+	out := &Log{level: zerolog.TraceLevel}
 	func() {
-		defer func() {
-			output.swap(previous)
-			zerolog.SetGlobalLevel(previousLevel)
-		}()
+		defer listen(t, out, out.level)()
 		fn()
 	}()
 
 	var entries []entry
-	scanner := bufio.NewScanner(&out)
+	scanner := bufio.NewScanner(strings.NewReader(out.String()))
 	scanner.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
 	for scanner.Scan() {
 		line := entry{text: scanner.Text()}
@@ -127,23 +110,4 @@ func AssertFlat(t testing.TB, small, large Lines) {
 		t.Errorf("logbudget: %s %q grows with the library: %d lines on the small one, %d on the large one",
 			line.Level, line.Message, small[line], large[line])
 	}
-}
-
-type switchWriter struct {
-	mu sync.Mutex
-	w  io.Writer
-}
-
-func (s *switchWriter) Write(p []byte) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.w.Write(p)
-}
-
-func (s *switchWriter) swap(w io.Writer) io.Writer {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	previous := s.w
-	s.w = w
-	return previous
 }

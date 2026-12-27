@@ -1419,6 +1419,8 @@
       "category": "分類",
       "searchCategories": "搜尋分類...",
       "noCategoriesMatch": "沒有匹配「{{query}}」的分類",
+      "createCategory": "建立分類「{{category}}」",
+      "newCategory": "（新）",
       "tags": "標籤",
       "tagsPlaceholder": "建立新標籤或搜尋可用標籤...",
       "newTag": "（新）",

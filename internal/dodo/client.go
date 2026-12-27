@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/autobrr/qui/pkg/httphelpers"
 )
 
 var (
@@ -88,14 +90,11 @@ func NewClient(opts ...OptFunc) *Client {
 	c := &Client{
 		baseURL:   dodoAPIBaseURL,
 		userAgent: "dodo-go",
-		httpClient: &http.Client{
-			Timeout: requestTimeout,
-			Transport: &http.Transport{
-				MaxIdleConns:        10,
-				MaxIdleConnsPerHost: 10,
-				IdleConnTimeout:     30 * time.Second,
-			},
-		},
+		httpClient: httphelpers.NewClient(requestTimeout, &http.Transport{
+			MaxIdleConns:        10,
+			MaxIdleConnsPerHost: 10,
+			IdleConnTimeout:     30 * time.Second,
+		}),
 	}
 
 	for _, opt := range opts {

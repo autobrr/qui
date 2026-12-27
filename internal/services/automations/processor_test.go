@@ -4,7 +4,6 @@
 package automations
 
 import (
-	"bytes"
 	"maps"
 	"slices"
 	"strings"
@@ -13,10 +12,10 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/pkg/hardlink"
 )
 
@@ -458,10 +457,7 @@ func TestInSavePath(t *testing.T) {
 }
 
 func TestMoveRelativePathWarnsOncePerRuleRun(t *testing.T) {
-	var logs bytes.Buffer
-	previous := log.Logger
-	log.Logger = zerolog.New(&logs)
-	t.Cleanup(func() { log.Logger = previous })
+	logs := logbudget.Capture(t, zerolog.TraceLevel)
 
 	torrents := []qbt.Torrent{
 		{Hash: "a", Name: "Show.S01", Category: "tv", SavePath: "/downloads"},

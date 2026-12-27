@@ -4,7 +4,6 @@
 package crossseed
 
 import (
-	"bytes"
 	"encoding/base64"
 	"errors"
 	"os"
@@ -14,13 +13,13 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/linktree"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/pkg/pathutil"
 )
 
@@ -139,10 +138,7 @@ func TestSeasonPackAddFailureLogsOnlyAFailedRollback(t *testing.T) {
 				Settings:       defaultSettings(true, 1.0),
 				BackendPool:    fsops.NewPool(instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), removeTreeErr: tt.removeTreeErr}),
 			})
-			previousLogger := log.Logger
-			var logs bytes.Buffer
-			log.Logger = zerolog.New(&logs).Level(zerolog.WarnLevel)
-			t.Cleanup(func() { log.Logger = previousLogger })
+			logs := logbudget.Capture(t, zerolog.WarnLevel)
 
 			result, err := svc.applySeasonPack(t.Context(), seasonPackRequest{
 				name: fix.packName, torrentData: fix.torrentData, instanceIDs: []int{inst.ID},

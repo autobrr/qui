@@ -21,6 +21,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/buildinfo"
+	"github.com/autobrr/qui/pkg/httphelpers"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -190,15 +191,12 @@ func SiteRoute(site Site) Route {
 
 func NewClient(site Site, apiKey string, slots *RequestSlots, route Route) *Client {
 	return &Client{
-		baseURL: route.BaseURL,
-		apiKey:  apiKey,
-		httpClient: &http.Client{
-			Timeout:   30 * time.Second,
-			Transport: route.Transport,
-		},
-		slots: slots,
-		host:  site.Host,
-		spec:  site.TrackerSpec,
+		baseURL:    route.BaseURL,
+		apiKey:     apiKey,
+		httpClient: httphelpers.NewClient(30*time.Second, route.Transport),
+		slots:      slots,
+		host:       site.Host,
+		spec:       site.TrackerSpec,
 	}
 }
 

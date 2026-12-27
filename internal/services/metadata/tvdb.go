@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/pkg/httphelpers"
 )
 
 const (
@@ -38,7 +40,7 @@ func newTVDBProvider(apiKey, pin string, transport http.RoundTripper) *tvdbProvi
 	return &tvdbProvider{
 		apiKey: apiKey,
 		pin:    pin,
-		client: &http.Client{Timeout: 15 * time.Second, Transport: transport},
+		client: httphelpers.NewClient(15*time.Second, transport),
 	}
 }
 

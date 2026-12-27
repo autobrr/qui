@@ -23,11 +23,11 @@ import (
 	"github.com/CAFxX/httpcompression"
 	"github.com/go-chi/chi/v5"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/testutil"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestHandlerRewriteRequest_PathJoining(t *testing.T) {
@@ -171,10 +171,7 @@ func TestHandleSyncMainData(t *testing.T) {
 		{"truncated gzip trailer", "gzip", gzFull[:len(gzFull)-1], failed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var logs bytes.Buffer
-			previous := log.Logger
-			log.Logger = zerolog.New(&logs)
-			t.Cleanup(func() { log.Logger = previous })
+			logs := logbudget.Capture(t, zerolog.TraceLevel)
 
 			handler := NewHandler(nil, nil, nil, nil, nil, nil, "/")
 			handler.proxy.Transport = testutil.RoundTripFunc(func(req *http.Request) (*http.Response, error) {

@@ -4,7 +4,6 @@
 package problemreport
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -17,7 +16,6 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -26,6 +24,7 @@ import (
 	"github.com/autobrr/qui/internal/domain"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/testutil/fakebrrbin"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/sshtest"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -248,10 +247,7 @@ func TestSendRefusesABodyThatStillHoldsASecret(t *testing.T) {
 	rig := newMarkerRig(t, testdb.NewMigratedSQLite(t, "report-leak"))
 	rig.cfg.SessionSecret = "first-secret-value"
 	rig.cfg.DatabasePassword = "TEDxyz123"
-	var logged bytes.Buffer
-	previous := log.Logger
-	log.Logger = zerolog.New(&logged)
-	t.Cleanup(func() { log.Logger = previous })
+	logged := logbudget.Capture(t, zerolog.TraceLevel)
 
 	sent, err := rig.service.Send(t.Context(), Report{
 		SubmissionID: "0b7c1a52-6f43-4d6e-9c7e-2f8a1d3b4c5e",

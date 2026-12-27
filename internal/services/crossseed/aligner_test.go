@@ -4,7 +4,6 @@
 package crossseed
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"strings"
@@ -14,10 +13,10 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -270,10 +269,7 @@ func TestAligner_Align_ListWithNeitherPathIsNotConfirmed(t *testing.T) {
 }
 
 func TestAligner_Align_FailureWarningNamesTheRenameError(t *testing.T) {
-	previousLogger := log.Logger
-	var buf bytes.Buffer
-	log.Logger = zerolog.New(&buf).Level(zerolog.WarnLevel)
-	t.Cleanup(func() { log.Logger = previousLogger })
+	buf := logbudget.Capture(t, zerolog.WarnLevel)
 
 	synctest.Test(t, func(t *testing.T) {
 		fake := &alignerFake{

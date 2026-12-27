@@ -265,3 +265,26 @@ func TestSendTestNotifiarrAPIRequiresConfiguredEventType(t *testing.T) {
 	require.EqualError(t, err, "notifiarr api test requires at least one event type")
 	require.Zero(t, hits.Load())
 }
+
+func TestNotifiarrAPIKeyStaysOnItsHost(t *testing.T) {
+	calls := map[string]func(rawURL string) error{
+		"validate": func(rawURL string) error { return ValidateNotifiarrAPIKey(t.Context(), rawURL) },
+		"send": func(rawURL string) error {
+			return new(Service).sendNotifiarrAPI(t.Context(), rawURL, Event{Type: EventTorrentAdded}, "title", "message")
+		},
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			keys := make(chan string, 1)
+			other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				keys <- r.Header.Get("X-API-Key")
+			}))
+			defer other.Close()
+			notifiarr := httptest.NewServer(http.RedirectHandler(strings.Replace(other.URL, "127.0.0.1", "localhost", 1), http.StatusTemporaryRedirect))
+			defer notifiarr.Close()
+
+			require.NoError(t, call("notifiarrapi://made-up-key?endpoint="+url.QueryEscape(notifiarr.URL)))
+			require.Empty(t, <-keys)
+		})
+	}
+}

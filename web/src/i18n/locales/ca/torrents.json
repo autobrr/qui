@@ -1813,6 +1813,8 @@
       "category": "Categoria",
       "searchCategories": "Cerca categories...",
       "noCategoriesMatch": "Cap categoria coincideix amb \"{{query}}\"",
+      "createCategory": "Crea la categoria \"{{category}}\"",
+      "newCategory": "(nova)",
       "tags": "Etiquetes",
       "tagsPlaceholder": "Crea una etiqueta nova o cerca entre les disponibles...",
       "newTag": "(nova)",

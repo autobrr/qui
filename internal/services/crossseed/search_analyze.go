@@ -173,7 +173,7 @@ func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID i
 			torrentInfo.ExcludedIndexers = snapshot.ExcludedIndexers
 			torrentInfo.ContentMatches = snapshot.ContentMatches
 
-			log.Debug().
+			log.Trace().
 				Str("torrentHash", hash).
 				Int("instanceID", instanceID).
 				Str("contentType", contentInfo.ContentType).
@@ -370,7 +370,7 @@ func (s *Service) AnalyzeTorrentForSearch(ctx context.Context, instanceID int, h
 			torrentInfo.FilteredIndexers = stateSnapshot.CapabilityIndexers
 		}
 
-		log.Debug().
+		log.Trace().
 			Stringer("torrentHash", hash).
 			Int("instanceID", instanceID).
 			Bool("capabilitiesCompleted", stateSnapshot.CapabilitiesCompleted).

@@ -17,11 +17,11 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/hardlinktree"
 )
@@ -854,12 +854,7 @@ func TestPartialPoolReflinkPropagationHandlesIncompletePlaceholderBeforeRecheck(
 	}
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
-			var debugLogs bytes.Buffer
-			if testCase.failureCategory != "" || testCase.recheckState != "" {
-				previousLogger := log.Logger
-				log.Logger = zerolog.New(&debugLogs).Level(zerolog.DebugLevel)
-				defer func() { log.Logger = previousLogger }()
-			}
+			debugLogs := logbudget.Capture(t, zerolog.DebugLevel)
 			store, instanceID := newPartialPoolFilesystemStore(t)
 			baseDir := t.TempDir()
 			sourceRoot := filepath.Join(baseDir, "source")
@@ -1319,10 +1314,7 @@ func TestPartialPoolMixedPersistedPropagationWaitsBeforeRecheck(t *testing.T) {
 }
 
 func TestPartialPoolInitialPropagationWaitsForEveryCheckingSourceBeforeRecheck(t *testing.T) {
-	var debugLogs bytes.Buffer
-	previousLogger := log.Logger
-	log.Logger = zerolog.New(&debugLogs).Level(zerolog.DebugLevel)
-	defer func() { log.Logger = previousLogger }()
+	debugLogs := logbudget.Capture(t, zerolog.DebugLevel)
 
 	store, instanceID := newPartialPoolFilesystemStore(t)
 	baseDir := t.TempDir()
