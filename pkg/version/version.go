@@ -13,6 +13,8 @@ import (
 	"time"
 
 	goversion "github.com/hashicorp/go-version"
+
+	"github.com/autobrr/qui/pkg/httphelpers"
 )
 
 type Release struct {
@@ -85,13 +87,11 @@ type Checker struct {
 
 func NewChecker(owner, repo, userAgent string) *Checker {
 	return &Checker{
-		Owner:     owner,
-		Repo:      repo,
-		UserAgent: userAgent,
-		baseURL:   "https://api.autobrr.com",
-		httpClient: &http.Client{
-			Timeout: 30 * time.Second,
-		},
+		Owner:      owner,
+		Repo:       repo,
+		UserAgent:  userAgent,
+		baseURL:    "https://api.autobrr.com",
+		httpClient: httphelpers.NewClient(30*time.Second, nil),
 	}
 }
 

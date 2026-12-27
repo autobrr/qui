@@ -53,6 +53,9 @@ func main() {
 	if got[testHookLinter], err = testHookCounts(); err != nil {
 		fail(err)
 	}
+	if got[httpClientLinter], err = httpClientCounts(); err != nil {
+		fail(err)
+	}
 	if got[testHashLinter], err = testHashCounts(); err != nil {
 		fail(err)
 	}

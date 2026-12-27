@@ -103,7 +103,7 @@ func NewService(dataDir, userAgent string) (*Service, error) {
 
 	svc := &Service{
 		iconDir:           iconDir,
-		client:            &http.Client{Timeout: fetchTimeout, Transport: newPublicOnlyTransport()},
+		client:            httphelpers.NewClient(fetchTimeout, newPublicOnlyTransport()),
 		failures:          make(map[string]failureState),
 		activityPublisher: activity.NopPublisher{},
 	}
