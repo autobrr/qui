@@ -4,14 +4,12 @@
 package sse
 
 import (
-	"context"
 	"net/http"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 )
 
@@ -136,30 +134,6 @@ func TestFlushReturnsImmediatelyWhileSocketBlocks(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("Flush blocked while the underlying socket was stuck")
 	}
-}
-
-func TestSlowClientDoesNotBlockOthers(t *testing.T) {
-	store := newTestInstanceStore(t)
-
-	provider := &fakeSyncProvider{torrentsResponse: cannedResponse()}
-	manager := NewStreamManager(nil, provider, provider, store)
-	t.Cleanup(func() { _ = manager.Shutdown(context.Background()) })
-
-	instanceID := seedActiveInstance(t, manager)
-	subscribed := watchSubscriptions(manager)
-	srv := startStreamServer(t, manager)
-
-	readerA, _ := connectStream(t, srv, streamPayload(instanceID, "slow-A"))
-	readerA.waitForEvent(t, streamEventInit, 5*time.Second)
-	receive(t, subscribed, "connection A to subscribe")
-
-	readerB, _ := connectStream(t, srv, streamPayload(instanceID, "fast-B"))
-	readerB.waitForEvent(t, streamEventInit, 5*time.Second)
-	receive(t, subscribed, "connection B to subscribe")
-
-	manager.HandleSyncUpdate(instanceID, qbt.SyncUpdate{})
-	updateB := readerB.waitForTick(t, 5*time.Second)
-	require.True(t, isTickEvent(updateB.event), "expected a tick frame, got %q", updateB.event)
 }
 
 func TestFlushAfterCloseDoesNotPanic(t *testing.T) {

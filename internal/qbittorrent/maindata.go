@@ -34,10 +34,6 @@ type mainDataProvider interface {
 }
 
 func (sm *SyncManager) readMainData(ctx context.Context, instanceID int, mode mainDataReadMode) (*Client, *syncowner.Owner, *qbt.MainData, error) {
-	if sm == nil || sm.clientPool == nil {
-		return nil, nil, nil, errors.New("client pool unavailable")
-	}
-
 	var (
 		client      *Client
 		syncManager *syncowner.Owner

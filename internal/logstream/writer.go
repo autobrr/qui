@@ -47,9 +47,7 @@ func (sw *SwitchableWriter) Write(p []byte) (n int, err error) {
 		return n, err
 	}
 
-	if sw.hub != nil {
-		sw.captureLine(p[:n])
-	}
+	sw.captureLine(p[:n])
 
 	return n, nil
 }

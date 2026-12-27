@@ -22,16 +22,6 @@ func TestManager_MetricsCanBeScraped(t *testing.T) {
 	assert.Positive(t, metricCount, "Should collect metrics from Go and Process collectors")
 }
 
-func TestTorrentCollector_CollectWithNilDependencies(t *testing.T) {
-	collector := collector.NewTorrentCollector(nil, nil, nil)
-
-	registry := prometheus.NewRegistry()
-	registry.MustRegister(collector)
-
-	metricCount := testutil.CollectAndCount(registry)
-	assert.Equal(t, 0, metricCount, "Should collect 0 metrics with nil dependencies")
-}
-
 func BenchmarkTorrentCollector_Describe(b *testing.B) {
 	collector := collector.NewTorrentCollector(nil, nil, nil)
 	descChan := make(chan *prometheus.Desc, 20)

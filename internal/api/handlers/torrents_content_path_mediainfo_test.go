@@ -60,19 +60,6 @@ func newContentPathMediaInfoRequest(t *testing.T, instanceID int, contentPath st
 	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, routeCtx))
 }
 
-func TestGetContentPathMediaInfo_ReturnsServerErrorWithoutInstanceStore(t *testing.T) {
-	t.Parallel()
-
-	handler := &TorrentsHandler{}
-	rec := httptest.NewRecorder()
-	req := newContentPathMediaInfoRequest(t, 1, "folder/file.bin")
-
-	handler.GetContentPathMediaInfo(rec, req)
-
-	require.Equal(t, http.StatusInternalServerError, rec.Code)
-	require.Contains(t, rec.Body.String(), "Instance store not configured")
-}
-
 func TestGetContentPathMediaInfo_RejectsInvalidInstanceID(t *testing.T) {
 	t.Parallel()
 

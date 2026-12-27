@@ -20,7 +20,7 @@ var secretKindPermissions = [...]struct {
 }
 
 func HasNoAudience(r *http.Request) bool {
-	return r == nil || r.Context().Value(ctxkeys.NoAudience) != nil
+	return r.Context().Value(ctxkeys.NoAudience) != nil
 }
 
 func SentStandIn(r *http.Request, sent string) string {

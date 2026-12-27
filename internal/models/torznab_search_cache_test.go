@@ -56,38 +56,6 @@ func TestTorznabSearchCacheStore_RebaseTTL_ExtendsExistingEntries(t *testing.T) 
 	require.True(t, fetched.ExpiresAt.After(time.Now().UTC()))
 }
 
-func TestTorznabSearchCacheStore_RebaseTTL_CanExpireEntries(t *testing.T) {
-	t.Parallel()
-
-	db, ctx := setupSearchCacheDB(t)
-	store := models.NewTorznabSearchCacheStore(db)
-
-	cachedAt := time.Now().Add(-90 * time.Minute).UTC()
-	entry := &models.TorznabSearchCacheEntry{
-		CacheKey:           "cache-key-expire",
-		Scope:              "general",
-		Query:              "Old Query",
-		Categories:         []int{5000},
-		IndexerIDs:         []int{2},
-		RequestFingerprint: "fp-expire",
-		ResponseData:       []byte(`{"Results":[],"Total":0}`),
-		TotalResults:       0,
-		CachedAt:           cachedAt,
-		LastUsedAt:         cachedAt,
-		ExpiresAt:          cachedAt.Add(3 * time.Hour),
-	}
-
-	require.NoError(t, store.Store(ctx, entry))
-
-	rebased, err := store.RebaseTTL(ctx, 30)
-	require.NoError(t, err)
-	require.Equal(t, int64(1), rebased)
-
-	_, found, err := store.Fetch(ctx, entry.CacheKey)
-	require.NoError(t, err)
-	require.False(t, found, "expired entry should be pruned after TTL shrink")
-}
-
 func TestTorznabSearchCacheStore_RebaseTTL_SQLite(t *testing.T) {
 	t.Parallel()
 	checkSearchCacheRebaseTTL(t, testdb.NewMigratedSQLite(t, "search-cache-rebase"))

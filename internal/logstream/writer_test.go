@@ -189,20 +189,6 @@ func (sb *safeBuffer) Write(p []byte) (n int, err error) {
 	return sb.buf.Write(p)
 }
 
-func TestSwitchableWriter_NilHub(t *testing.T) {
-	var buf bytes.Buffer
-	sw := NewSwitchableWriter(&buf, nil)
-
-	_, err := sw.Write([]byte("test\n"))
-	if err != nil {
-		t.Fatalf("Write error: %v", err)
-	}
-
-	if buf.String() != "test\n" {
-		t.Errorf("expected 'test\\n', got %q", buf.String())
-	}
-}
-
 func TestSwitchableWriter_KeepsAtMostMaxLineBytesOfALine(t *testing.T) {
 	var buf bytes.Buffer
 	hub := NewHub(100)

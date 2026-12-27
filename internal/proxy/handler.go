@@ -773,9 +773,6 @@ func (pc *proxyContext) applyAuthHeaders(req *http.Request) {
 }
 
 func (pc *proxyContext) refreshSession(ctx context.Context) error {
-	if pc == nil || pc.session == nil {
-		return errors.New("proxy session refresh unavailable")
-	}
 	return pc.session.Login(ctx)
 }
 

@@ -304,11 +304,6 @@ func (h *AutomationHandler) ApplyRuleNow(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if h.service == nil {
-		RespondError(w, http.StatusServiceUnavailable, "Automations service not available")
-		return
-	}
-
 	activities, err := h.service.ApplyRuleNow(r.Context(), instanceID, rule)
 	if errors.Is(err, automations.ErrRunInProgress) {
 		RespondError(w, http.StatusConflict, "A run is in progress. Try again in a moment.")
@@ -354,11 +349,6 @@ func respondIfExcluded(w http.ResponseWriter, err error) bool {
 }
 
 func (h *AutomationHandler) dryRun(w http.ResponseWriter, r *http.Request, automation *models.Automation, instanceID int) {
-	if h.service == nil {
-		RespondError(w, http.StatusServiceUnavailable, "Automations service not available")
-		return
-	}
-
 	automation.Enabled = true
 	automation.DryRun = true
 

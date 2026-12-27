@@ -67,9 +67,4 @@ func TestListPendingDeletesGroupsTheWaitingTorrentsByRule(t *testing.T) {
 		}}}, list)
 	})
 
-	t.Run("answers 503 without the automations service", func(t *testing.T) {
-		rec := serve(NewAutomationHandler(rules, nil, instances, nil, nil), strconv.Itoa(instance.ID))
-
-		require.Equal(t, http.StatusServiceUnavailable, rec.Code)
-	})
 }

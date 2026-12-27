@@ -17,7 +17,7 @@ import (
 func RequireAuthDisabledIPAllowlist(cfg *domain.Config) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if cfg == nil || !cfg.Live().IsAuthDisabled() {
+			if !cfg.Live().IsAuthDisabled() {
 				next.ServeHTTP(w, r)
 				return
 			}

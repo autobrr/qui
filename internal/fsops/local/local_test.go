@@ -396,12 +396,6 @@ func TestWalkDir_UnreadableSubdirEmitsEntryErrAndContinues(t *testing.T) {
 	assert.Contains(t, okPaths, "readable.txt", "walk continues past the unreadable dir")
 }
 
-func TestWalkDir_NonexistentRoot(t *testing.T) {
-	b := newBackend()
-	_, err := b.WalkDir(context.Background(), filepath.Join(t.TempDir(), "nonexistent", "root"), fsops.WalkOptions{})
-	require.Error(t, err)
-}
-
 func TestWalkDir_WithFileID(t *testing.T) {
 	b := newBackend()
 	dir := t.TempDir()

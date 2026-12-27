@@ -1539,8 +1539,6 @@ func (h *CrossSeedHandler) answerWebhookCheck(w http.ResponseWriter, r *http.Req
 
 func webhookResponseStatus(response *crossseed.WebhookCheckResponse) int {
 	switch {
-	case response == nil:
-		return http.StatusInternalServerError
 	case response.CanCrossSeed:
 		return http.StatusOK
 	case len(response.Matches) > 0:

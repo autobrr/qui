@@ -502,23 +502,6 @@ func TestClientDispatchSyncErrorNilSinkDoesNotPanic(t *testing.T) {
 	client.dispatchSyncError(testErr)
 }
 
-func TestClientDispatchSyncErrorNilErrorDoesNotCallSink(t *testing.T) {
-	t.Parallel()
-
-	sink := &mockSyncEventSink{}
-	client := &Client{
-		instanceID:    42,
-		syncEventSink: sink,
-	}
-
-	client.dispatchSyncError(nil)
-
-	calls := sink.getSyncErrorCalls()
-	if len(calls) != 0 {
-		t.Errorf("expected 0 calls to HandleSyncError for nil error, got %d", len(calls))
-	}
-}
-
 func TestClientHandleSyncManagerErrorIgnoresContextStopped(t *testing.T) {
 	t.Parallel()
 

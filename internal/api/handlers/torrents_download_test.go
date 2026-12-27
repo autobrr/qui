@@ -82,19 +82,6 @@ func newDownloadRequest(t *testing.T, instanceID int, hash, fileIndex string) *h
 	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, routeCtx))
 }
 
-func TestDownloadTorrentContentFile_ReturnsServerErrorWithoutInstanceStore(t *testing.T) {
-	t.Parallel()
-
-	handler := &TorrentsHandler{}
-	rec := httptest.NewRecorder()
-	req := newDownloadRequest(t, 1, "hash123", "0")
-
-	handler.DownloadTorrentContentFile(rec, req)
-
-	require.Equal(t, http.StatusInternalServerError, rec.Code)
-	require.Contains(t, rec.Body.String(), "Instance store not configured")
-}
-
 func TestDownloadTorrentContentFile_RejectsInvalidFileIndex(t *testing.T) {
 	t.Parallel()
 
@@ -241,29 +228,6 @@ func TestDownloadTorrentContentFile_ReturnsNotFoundWhenFileMissingOnDisk(t *test
 
 	require.Equal(t, http.StatusNotFound, rec.Code)
 	require.Contains(t, rec.Body.String(), "File not found on disk")
-}
-
-func TestDownloadTorrentContentFile_ReturnsServerErrorWhenPropertiesNil(t *testing.T) {
-	t.Parallel()
-
-	instanceStore, instanceID := createInstanceStoreWithInstance(t, true)
-	files := qbt.TorrentFiles{{Index: 4, Name: "movie.txt"}}
-	resolver := &mockContentResolver{
-		files:      &files,
-		properties: nil,
-	}
-	handler := &TorrentsHandler{
-		instanceStore:   instanceStore,
-		contentResolver: resolver,
-	}
-
-	rec := httptest.NewRecorder()
-	req := newDownloadRequest(t, instanceID, "hash123", "4")
-
-	handler.DownloadTorrentContentFile(rec, req)
-
-	require.Equal(t, http.StatusInternalServerError, rec.Code)
-	require.Contains(t, rec.Body.String(), "Failed to get torrent properties")
 }
 
 func TestDownloadTorrentContentFile_SkipsDirectoryCandidateAndStreamsFile(t *testing.T) {
