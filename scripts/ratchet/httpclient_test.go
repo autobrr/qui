@@ -22,6 +22,8 @@ func TestCountHTTPClients(t *testing.T) {
 		{"the default client", `import "net/http"; func f() { http.DefaultClient.Do(nil); http.Get("") }`, 2},
 		{"a client that the caller passes in", `import "net/http"; type T struct{ c *http.Client }; func f(c *http.Client) { c.Get("") }`, 0},
 		{"the constructor", `import ("net/http"; "github.com/autobrr/qui/pkg/httphelpers"); var c *http.Client = httphelpers.NewClient(0, nil)`, 0},
+		{"a declared type with a literal", `import "net/http"; var c http.Client = http.Client{}`, 1},
+		{"a declared type with the constructor", `import ("net/http"; "github.com/autobrr/qui/pkg/httphelpers"); var c http.Client = *httphelpers.NewClient(0, nil)`, 0},
 		{"another package with a Client", `import http "example.invalid/other"; var c = http.Client{}`, 0},
 	}
 	for _, tt := range tests {

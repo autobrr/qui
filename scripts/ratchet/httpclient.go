@@ -55,7 +55,7 @@ func countHTTPClients(path string, src []byte) (int, error) {
 				n++
 			}
 		case *ast.ValueSpec:
-			if isClient(node.Type) {
+			if len(node.Values) == 0 && isClient(node.Type) {
 				n++
 			}
 		case *ast.SelectorExpr:
