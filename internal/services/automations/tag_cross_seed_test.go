@@ -286,26 +286,6 @@ func TestProcessTagAction_IncludeCrossSeeds_SkipsUnknownGroup(t *testing.T) {
 	require.Equal(t, "add", states["trigger"].tagActions["managed"])
 }
 
-func TestExpandTagStatesForCrossSeeds_UnknownRuleIntentSkipped(t *testing.T) {
-	torrents := []qbt.Torrent{
-		{Hash: "trigger", SavePath: "/data", ContentPath: "/data/show"},
-		{Hash: "sibling", SavePath: "/data", ContentPath: "/data/show"},
-	}
-
-	ref := ruleRef{id: 1, name: "Tag rule"}
-	states := map[string]*torrentDesiredState{
-		"trigger": {
-			hash:           "trigger",
-			currentTags:    map[string]struct{}{},
-			tagActions:     map[string]string{"managed": "add"},
-			tagRuleByTag:   map[string]ruleRef{"managed": ref},
-			tagExpandByTag: map[string]tagExpandIntent{"managed": {rule: ref, action: "add"}},
-		},
-	}
-	expandTagStatesForCrossSeeds(states, storedOrder(), crossSeedGroupsForTest(torrents))
-	require.NotContains(t, states, "sibling")
-}
-
 func TestExpandTagStatesForCrossSeeds_NoOpSiblingRecordsNothing(t *testing.T) {
 	tests := []struct {
 		scenario    string

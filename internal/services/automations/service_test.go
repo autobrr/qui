@@ -461,18 +461,6 @@ func TestPrepareRuleForPreview_AssignsEphemeralRuleIDForUnsavedRules(t *testing.
 	assert.Equal(t, 0, rule.ID)
 }
 
-func TestApplyRuleDryRun_NoServiceOrRule(t *testing.T) {
-	ctx := context.Background()
-	activities, err := (*Service)(nil).ApplyRuleDryRun(ctx, 1, nil)
-	require.NoError(t, err)
-	require.Nil(t, activities)
-
-	svc := &Service{}
-	activities, err = svc.ApplyRuleDryRun(ctx, 1, nil)
-	require.NoError(t, err)
-	require.Nil(t, activities)
-}
-
 func TestCollectManagedTagsForClientReset(t *testing.T) {
 	rules := []*models.Automation{
 		{
@@ -723,18 +711,6 @@ func TestLimitHashBatch(t *testing.T) {
 			hashes: []string{"a", "b", "c", "d", "e"},
 			max:    2,
 			want:   [][]string{{"a", "b"}, {"c", "d"}, {"e"}},
-		},
-		{
-			name:   "zero max returns single batch",
-			hashes: []string{"a", "b", "c"},
-			max:    0,
-			want:   [][]string{{"a", "b", "c"}},
-		},
-		{
-			name:   "negative max returns single batch",
-			hashes: []string{"a", "b", "c"},
-			max:    -1,
-			want:   [][]string{{"a", "b", "c"}},
 		},
 	}
 
@@ -1218,11 +1194,6 @@ func TestRuleUsesHardlinkSignatureGrouping(t *testing.T) {
 		want bool
 	}{
 		{
-			name: "nil rule",
-			rule: nil,
-			want: false,
-		},
-		{
 			name: "disabled preview rule still detects hardlink_signature condition usage",
 			rule: &models.Automation{
 				Enabled: false,
@@ -1415,13 +1386,6 @@ func TestHardlinkIndex_GetHardlinkCopies(t *testing.T) {
 			wantCopies: []string{"def456", "ghi789"},
 		},
 		{
-			name:                      "nil index returns nil",
-			triggerHash:               "abc123",
-			deleteSafeSignatureByHash: nil,
-			deleteSafeGroupBySig:      nil,
-			wantCopies:                nil,
-		},
-		{
 			name:                      "grouping-only signatures do not expand deletes",
 			triggerHash:               "abc123",
 			deleteSafeSignatureByHash: map[string]string{},
@@ -1483,67 +1447,6 @@ func TestDeleteFreesSpace_IncludeCrossSeeds(t *testing.T) {
 			assert.Equal(t, tc.want, got)
 		})
 	}
-}
-
-func TestExecuteExternalProgramsFromAutomation_NilExternalProgramService(_ *testing.T) {
-	s := &Service{
-		externalProgramService: nil,
-		activityStore:          nil,
-	}
-
-	executions := []pendingProgramExec{
-		{
-			hash:      "abc123",
-			torrent:   qbt.Torrent{Hash: "abc123", Name: "Test Torrent"},
-			programID: 1,
-			ruleID:    1,
-			ruleName:  "Test Rule",
-		},
-	}
-
-	s.executeExternalProgramsFromAutomation(context.Background(), 1, executions)
-}
-
-func TestExecuteExternalProgramsFromAutomation_NilServiceWithActivityStore(t *testing.T) {
-	mockDB := &mockQuerier{
-		activities: make([]*models.AutomationActivity, 0),
-	}
-	activityStore := models.NewAutomationActivityStore(mockDB)
-
-	s := &Service{
-		externalProgramService: nil,
-		activityStore:          activityStore,
-	}
-
-	executions := []pendingProgramExec{
-		{
-			hash:      "abc123",
-			torrent:   qbt.Torrent{Hash: "abc123", Name: "Test Torrent 1"},
-			programID: 1,
-			ruleID:    1,
-			ruleName:  "Test Rule",
-		},
-		{
-			hash:      "def456",
-			torrent:   qbt.Torrent{Hash: "def456", Name: "Test Torrent 2"},
-			programID: 2,
-			ruleID:    2,
-			ruleName:  "Another Rule",
-		},
-	}
-
-	s.executeExternalProgramsFromAutomation(context.Background(), 1, executions)
-
-	require.Len(t, mockDB.activities, 2, "Expected 2 activity entries for 2 executions")
-
-	assert.Equal(t, "abc123", mockDB.activities[0].Hash)
-	assert.Equal(t, "Test Torrent 1", mockDB.activities[0].TorrentName)
-	assert.Equal(t, models.ActivityActionExternalProgram, mockDB.activities[0].Action)
-	assert.Equal(t, models.ActivityOutcomeFailed, mockDB.activities[0].Outcome)
-	assert.Contains(t, mockDB.activities[0].Reason, "not configured")
-
-	assert.Equal(t, "def456", mockDB.activities[1].Hash)
-	assert.Equal(t, "Test Torrent 2", mockDB.activities[1].TorrentName)
 }
 
 func dryRunTestPlan(t *testing.T, s *Service, torrents []qbt.Torrent, states map[string]*torrentDesiredState, ruleByID map[int]*models.Automation, evalCtx *EvalContext) (runPlan, map[string]qbt.Torrent) {

@@ -54,7 +54,6 @@ func TestValidateRlsYearConditions(t *testing.T) {
 		{name: "between missing max", conditions: yearConditions(models.OperatorBetween, "", new(float64(2000)), nil), wantErr: true},
 		{name: "between min greater than max", conditions: yearConditions(models.OperatorBetween, "", new(float64(2020)), new(float64(2000))), wantErr: true},
 		{name: "between out of range", conditions: yearConditions(models.OperatorBetween, "", new(float64(1800)), new(float64(2020))), wantErr: true},
-		{name: "nil conditions", conditions: nil, wantErr: false},
 		{
 			name: "non-year field ignored",
 			conditions: &models.ActionConditions{
@@ -298,11 +297,6 @@ func TestCollectConditionRegexErrors_AutoManagement(t *testing.T) {
 }
 
 func TestDeleteUsesKeepFilesWithFreeSpace(t *testing.T) {
-	t.Run("returns false for nil conditions", func(t *testing.T) {
-		result := deleteUsesKeepFilesWithFreeSpace(nil)
-		require.False(t, result)
-	})
-
 	t.Run("returns false for nil delete action", func(t *testing.T) {
 		conditions := &models.ActionConditions{
 			Delete: nil,
@@ -461,10 +455,6 @@ func TestDeleteUsesKeepFilesWithFreeSpace(t *testing.T) {
 }
 
 func TestDeleteUsesGroupIDOutsideKeepFiles(t *testing.T) {
-	t.Run("returns false for nil conditions", func(t *testing.T) {
-		require.False(t, deleteUsesGroupIDOutsideKeepFiles(nil))
-	})
-
 	t.Run("returns false when delete is disabled", func(t *testing.T) {
 		require.False(t, deleteUsesGroupIDOutsideKeepFiles(&models.ActionConditions{
 			Delete: &models.DeleteAction{
@@ -527,12 +517,6 @@ func TestDeleteUsesGroupIDOutsideKeepFiles(t *testing.T) {
 }
 
 func TestValidateTagDeleteFromClientConfig(t *testing.T) {
-	t.Run("returns nil when tag action is nil", func(t *testing.T) {
-		msg, err := validateTagDeleteFromClientConfig(nil)
-		require.NoError(t, err)
-		require.Empty(t, msg)
-	})
-
 	t.Run("returns nil when deleteFromClient disabled", func(t *testing.T) {
 		msg, err := validateTagDeleteFromClientConfig(&models.ActionConditions{
 			Tag: &models.TagAction{

@@ -105,10 +105,6 @@ var globalHardlinkIndexCache = &hardlinkIndexCache{
 }
 
 func (s *Service) GetHardlinkIndex(ctx context.Context, instanceID int, torrents []*qbt.Torrent) *HardlinkIndex {
-	if s == nil || s.filesReader == nil {
-		return nil
-	}
-
 	var routed *crossseedroute.RoutedTorrents
 	if s.crossSeedRoutes != nil {
 		var err error
@@ -805,10 +801,6 @@ func isPathInsideBase(d fsops.PathDialect, basePath, fullPath string) bool {
 }
 
 func (idx *HardlinkIndex) GetHardlinkCopies(triggerHash string) []string {
-	if idx == nil {
-		return nil
-	}
-
 	sig, ok := idx.DeleteSafeSignatureByHash[triggerHash]
 	if !ok {
 		return nil
@@ -829,7 +821,7 @@ func (idx *HardlinkIndex) GetHardlinkCopies(triggerHash string) []string {
 }
 
 func (s *Service) augmentCrossInstanceScope(ctx context.Context, instanceID int, index *HardlinkIndex) {
-	if index == nil || index.buildState == nil {
+	if index.buildState == nil {
 		return
 	}
 	state := index.buildState

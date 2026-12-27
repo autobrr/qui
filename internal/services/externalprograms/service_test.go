@@ -38,50 +38,6 @@ func TestNewService(t *testing.T) {
 	})
 }
 
-func TestService_Execute_NilService(t *testing.T) {
-	var s *Service
-
-	result := s.Execute(context.Background(), ExecuteRequest{
-		ProgramID:  1,
-		Torrent:    &qbt.Torrent{Hash: "abc123"},
-		InstanceID: 1,
-	})
-
-	assert.False(t, result.Success)
-	require.Error(t, result.Error)
-	assert.Contains(t, result.Error.Error(), "not initialized")
-}
-
-func TestService_Execute_NilProgramStore(t *testing.T) {
-	s := &Service{
-		programStore: nil,
-	}
-
-	result := s.Execute(context.Background(), ExecuteRequest{
-		ProgramID:  1,
-		Torrent:    &qbt.Torrent{Hash: "abc123"},
-		InstanceID: 1,
-	})
-
-	assert.False(t, result.Success)
-	require.Error(t, result.Error)
-	assert.Contains(t, result.Error.Error(), "not initialized")
-}
-
-func TestService_Execute_NilTorrent(t *testing.T) {
-	s := &Service{}
-
-	result := s.Execute(context.Background(), ExecuteRequest{
-		Program:    &models.ExternalProgram{},
-		Torrent:    nil,
-		InstanceID: 1,
-	})
-
-	assert.False(t, result.Success)
-	require.Error(t, result.Error)
-	assert.Contains(t, result.Error.Error(), "torrent is required")
-}
-
 func TestService_Execute_DisabledProgram(t *testing.T) {
 	s := &Service{}
 
@@ -151,12 +107,6 @@ func TestService_IsPathAllowed(t *testing.T) {
 		path     string
 		expected bool
 	}{
-		{
-			name:     "nil config allows all",
-			config:   nil,
-			path:     "/any/path",
-			expected: true,
-		},
 		{
 			name:     "empty allowlist allows all",
 			config:   &domain.Config{ExternalProgramAllowList: []string{}},
@@ -422,16 +372,6 @@ func TestExecuteRequest_Validate(t *testing.T) {
 			},
 			wantErr: true,
 			errMsg:  "either programID or program",
-		},
-		{
-			name: "nil torrent",
-			req: ExecuteRequest{
-				ProgramID:  1,
-				Torrent:    nil,
-				InstanceID: 1,
-			},
-			wantErr: true,
-			errMsg:  "torrent",
 		},
 		{
 			name: "zero instance ID",

@@ -315,7 +315,7 @@ func validateMovePath(move *models.MoveAction) error {
 }
 
 func deleteUsesKeepFilesWithFreeSpace(conditions *models.ActionConditions) bool {
-	if conditions == nil || conditions.Delete == nil || !conditions.Delete.Enabled {
+	if conditions.Delete == nil || !conditions.Delete.Enabled {
 		return false
 	}
 
@@ -328,7 +328,7 @@ func deleteUsesKeepFilesWithFreeSpace(conditions *models.ActionConditions) bool 
 }
 
 func deleteUsesGroupIDOutsideKeepFiles(conditions *models.ActionConditions) bool {
-	if conditions == nil || conditions.Delete == nil || !conditions.Delete.Enabled {
+	if conditions.Delete == nil || !conditions.Delete.Enabled {
 		return false
 	}
 
@@ -341,9 +341,6 @@ func deleteUsesGroupIDOutsideKeepFiles(conditions *models.ActionConditions) bool
 }
 
 func validateTagDeleteFromClientConfig(conditions *models.ActionConditions) (string, error) {
-	if conditions == nil {
-		return "", nil
-	}
 	for index, tagAction := range conditions.TagActions() {
 		if tagAction == nil || !tagAction.Enabled || !tagAction.DeleteFromClient {
 			continue

@@ -16,7 +16,7 @@ import (
 )
 
 func parsedTorrentRelease(t qbt.Torrent, ctx *EvalContext) *rls.Release {
-	if ctx == nil || ctx.ReleaseParser == nil {
+	if ctx == nil {
 		empty := &rls.Release{}
 		return empty
 	}

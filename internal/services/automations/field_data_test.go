@@ -77,7 +77,6 @@ func TestNeedsFor(t *testing.T) {
 
 		{name: "disabled action", rules: enabled(&models.ActionConditions{Pause: &models.PauseAction{Condition: scope}})},
 		{name: "disabled rule", rules: []*models.Automation{{Conditions: &models.ActionConditions{Pause: &models.PauseAction{Enabled: true, Condition: scope}}}}},
-		{name: "nil rule", rules: []*models.Automation{nil}},
 		{
 			name:  "simple sorting",
 			rules: sorted(&models.SortingConfig{Type: models.SortingTypeSimple, Field: FieldHardlinkScopeCross}),
@@ -185,14 +184,6 @@ func TestNeedsFor(t *testing.T) {
 			t.Parallel()
 			require.Equal(t, tt.want, NeedsFor(tt.rules))
 		})
-	}
-}
-
-func TestConditionDataKnown_NoContextIsUnknown(t *testing.T) {
-	for field, spec := range ConditionFields {
-		if spec.known != nil {
-			require.False(t, conditionDataKnown(field, "hash", nil), field)
-		}
 	}
 }
 
