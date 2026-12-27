@@ -58,7 +58,7 @@ func record(t testing.TB, fn func()) []entry {
 	t.Helper()
 	out := &Log{level: zerolog.TraceLevel}
 	func() {
-		defer listen(out, out.level)()
+		defer listen(t, out, out.level)()
 		fn()
 	}()
 

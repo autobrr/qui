@@ -60,3 +60,18 @@ func TestCountHearsLinesAfterCodeReplacedTheLogger(t *testing.T) {
 
 	require.Equal(t, 1, Count(t, func() { log.Debug().Msg("detail") }).Message("detail"))
 }
+
+func TestAParallelTestCannotReadTheLog(t *testing.T) {
+	readers := map[string]func(t *testing.T){
+		"Capture": func(t *testing.T) { t.Helper(); Capture(t, zerolog.WarnLevel) },
+		"Watch":   func(t *testing.T) { t.Helper(); Watch(t, func(zerolog.Level, string) {}) },
+		"Silence": func(t *testing.T) { t.Helper(); Silence(t) },
+		"Count":   func(t *testing.T) { t.Helper(); Count(t, func() {}) },
+	}
+	for name, read := range readers {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			require.Panics(t, func() { read(t) })
+		})
+	}
+}

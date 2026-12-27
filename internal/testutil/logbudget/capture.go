@@ -34,7 +34,7 @@ type Log struct {
 func Capture(t testing.TB, level zerolog.Level) *Log {
 	t.Helper()
 	l := &Log{level: level}
-	t.Cleanup(listen(l, level))
+	t.Cleanup(listen(t, l, level))
 	return l
 }
 
@@ -65,7 +65,7 @@ func (l *Log) Reset() {
 
 func Watch(t testing.TB, see func(level zerolog.Level, message string)) {
 	t.Helper()
-	t.Cleanup(listen(watcher(see), zerolog.TraceLevel))
+	t.Cleanup(listen(t, watcher(see), zerolog.TraceLevel))
 }
 
 type watcher func(level zerolog.Level, message string)
@@ -85,12 +85,20 @@ func (w watcher) Write(line []byte) (int, error) {
 
 func Silence(t testing.TB) {
 	t.Helper()
+	panicInParallelTest(t)
 	previous := zerolog.GlobalLevel()
 	zerolog.SetGlobalLevel(zerolog.Disabled)
 	t.Cleanup(func() { zerolog.SetGlobalLevel(previous) })
 }
 
-func listen(to zerolog.LevelWriter, level zerolog.Level) (stop func()) {
+func panicInParallelTest(t testing.TB) {
+	t.Helper()
+	t.Setenv("QUI_LOG_CAPTURE_NEEDS_A_SERIAL_TEST", "1")
+}
+
+func listen(t testing.TB, to zerolog.LevelWriter, level zerolog.Level) (stop func()) {
+	t.Helper()
+	panicInParallelTest(t)
 	previous := zerolog.GlobalLevel()
 	zerolog.SetGlobalLevel(min(previous, level))
 	output.probed.Store(false)
