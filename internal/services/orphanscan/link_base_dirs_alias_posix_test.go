@@ -217,6 +217,7 @@ func TestLinkBaseDirs_AFailedWriteOfTheDirectoriesStillCountsTheDiscFolders(t *t
 		BEGIN SELECT RAISE(ABORT, 'write failed'); END`}, func(f *linkFixture) {
 		writeFile(t, filepath.Join(f.downloads, "old.mkv"))
 		writeFile(t, filepath.Join(f.downloads, "Movie", "BDMV", "index.bdmv"))
+		writeFile(t, filepath.Join(f.downloads, "Show", "BDMV", "index.bdmv"))
 		require.NoError(t, os.Mkdir(f.links, 0o750))
 	})
 	require.Equal(t, models.OrphanScanRunStatusPreviewReady, f.run(t).Status)
