@@ -1198,7 +1198,7 @@
   },
   "src/components/torrents/bulk-actions/__tests__/BulkActionProvider.test.tsx": {
     "qui/fixture-hash": {
-      "count": 134
+      "count": 133
     }
   },
   "src/components/torrents/bulk-actions/__tests__/bulk-action-state.test.ts": {
