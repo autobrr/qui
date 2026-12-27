@@ -6,6 +6,7 @@
 package orphanscan
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -254,6 +255,30 @@ func TestLinkBaseDirs_AFailedWriteOfTheDirectoriesLeavesTheRestOfTheListUnchange
 			require.Equal(t, want, f.rows(t), "max files %d, failed write %v", tc.maxFiles, failSQL != "")
 		}
 	}
+}
+
+type changeAtWalk struct {
+	fsops.Backend
+	root   string
+	change func()
+}
+
+func (b changeAtWalk) WalkDir(ctx context.Context, root string, opts fsops.WalkOptions) (<-chan fsops.WalkEntry, error) {
+	if root == b.root {
+		b.change()
+	}
+	return b.Backend.WalkDir(ctx, root, opts)
+}
+
+func TestLinkBaseDirs_ADirectoryThatAppearsDuringTheScanIsNotWalked(t *testing.T) {
+	f := newLinkFixture(t, linkOptions{postBuild: func(f *linkFixture) {
+		f.svc.backendPool = fsops.NewPool(linkInstanceGetter{f.instance}, changeAtWalk{local.NewBackend(), f.downloads, func() {
+			writeFile(t, filepath.Join(f.links, "x.mkv"))
+		}})
+	}}, func(f *linkFixture) { writeFile(t, filepath.Join(f.downloads, "old.mkv")) })
+	require.FileExists(t, filepath.Join(f.links, "x.mkv"))
+	require.Empty(t, f.run(t).LinkBaseDirs)
+	require.Equal(t, []linkRow{{path: "downloads/old.mkv", status: models.OrphanScanFileStatusPending}}, f.rows(t))
 }
 
 func TestLinkBaseDirs_DeletionKeepsADiscFolderThatIsALinkBaseDirectoryInAnotherOne(t *testing.T) {

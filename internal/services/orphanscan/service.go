@@ -914,7 +914,9 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	baseRoots, transferWarnings := withoutHeldLinkBaseDirs(d, baseRoots, slices.Concat(result.transferFolders, result.linkPeers.transferFolders), "The folder of a running Transfer")
 	linkWarnings = append(linkWarnings, transferWarnings...)
 	baseDirsSaved := true
-	if baseDirs := onDisk(ctx, scope.LinkBaseDirs, backend); len(baseDirs) > 0 {
+	baseDirs := onDisk(ctx, scope.LinkBaseDirs, backend)
+	baseRoots = slices.DeleteFunc(baseRoots, func(root string) bool { return !slices.Contains(baseDirs, root) })
+	if len(baseDirs) > 0 {
 		if err := s.store.UpdateRunLinkBaseDirs(ctx, runID, baseDirs); err != nil {
 			log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to save the link base directories")
 			linkWarnings = append(linkWarnings, fmt.Sprintf("Could not save the link base directories of this scan, so it lists nothing from them and no Blu-ray or DVD folders: %v", err))
