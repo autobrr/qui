@@ -39,7 +39,13 @@ const RECHECK: Record<CrossSeedRecheck, { key: string; tone: string }> = {
   unavailable: { key: "runResult.recheck.unavailable", tone: "text-muted-foreground" },
 }
 
-export function ResultLine({ kind, result }: { kind: RunKind; result: CrossSeedRunResult }) {
+interface ResultLineProps {
+  kind: RunKind
+  result: CrossSeedRunResult
+  namesInstance?: boolean
+}
+
+export function ResultLine({ kind, result, namesInstance = false }: ResultLineProps) {
   const { t } = useTranslation("crossseed")
   const incognito = useIncognito()
   const [open, setOpen] = useState(false)
@@ -52,7 +58,7 @@ export function ResultLine({ kind, result }: { kind: RunKind; result: CrossSeedR
   const reason = t(runResultReasonKey(result))
   const recheck = result.recheck ? RECHECK[result.recheck] ?? RECHECK.unavailable : undefined
   const reasonTone = recheck ? "text-muted-foreground" : REASON_TONE[result.class]
-  const showInstance = runResultShowsInstance(result.class)
+  const showInstance = namesInstance || runResultShowsInstance(result.class)
   const route = showInstance && result.crossSeedInstanceName
     ? crossSeedRouteText(t, result.instanceName ?? "", result.crossSeedInstanceName, result.class === "added")
     : ""
@@ -62,6 +68,7 @@ export function ResultLine({ kind, result }: { kind: RunKind; result: CrossSeedR
   const explanation = isSearchMiss && detail ? crossSeedSearchDetail(t, detail, incognito.on) : ""
   const error = isSearchMiss ? "" : detail
   const place = route || instance
+  const placeOnPhone = Boolean(place) && (namesInstance || recheck !== undefined)
   const { recovery } = result
   const detailed = Boolean(error || place || recovery)
 
@@ -78,13 +85,13 @@ export function ResultLine({ kind, result }: { kind: RunKind; result: CrossSeedR
           {indexer && <span className="max-w-40 shrink-0 truncate text-xs text-muted-foreground max-sm:hidden">{indexer}</span>}
           <span className={cn("shrink-0 text-xs max-sm:hidden", reasonTone)}>{reason}</span>
         </span>
-        <span className={cn("flex w-full min-w-0 items-baseline gap-2 text-xs text-muted-foreground", recheck && place && "max-sm:flex-col max-sm:items-stretch max-sm:gap-0.5")}>
+        <span className={cn("flex w-full min-w-0 items-baseline gap-2 text-xs text-muted-foreground", placeOnPhone && "max-sm:flex-col max-sm:items-stretch max-sm:gap-0.5")}>
           <span className={cn("min-w-0 flex-1 sm:hidden", open ? "[overflow-wrap:anywhere]" : "truncate")}>
             {indexer && <>{indexer}<span aria-hidden="true"> · </span></>}
             <span className={reasonTone}>{reason}</span>
           </span>
           <span className={cn("min-w-0 flex-1 max-sm:hidden", open ? "[overflow-wrap:anywhere]" : "truncate")}>{matches}</span>
-          {place && <span className={cn("max-w-64 shrink-0 truncate", recheck ? "max-sm:max-w-full" : "max-sm:hidden")}>{place}</span>}
+          {place && <span className={cn("max-w-64 shrink-0 truncate", placeOnPhone ? "max-sm:max-w-full" : "max-sm:hidden")}>{place}</span>}
         </span>
         {recheck && (
           <span className={cn("text-xs font-medium tabular-nums", recheck.tone)}>

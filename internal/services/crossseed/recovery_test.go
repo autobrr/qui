@@ -70,7 +70,7 @@ func TestHardlinkRecheckEstimatesEveryAffectedFile(t *testing.T) {
 
 	r := newLibraryRunListRig(t)
 	id := r.finishedRun(t, time.Now(), 1)
-	history := r.svc.libraryRunHistory(id)
+	history := r.svc.libraryRunHistory(&models.CrossSeedSearchRun{ID: id})
 	history.Add(t.Context(), runhistory.Result{Reason: result.Result.Status, Recheck: result.Result.recheck})
 	history.Close(t.Context())
 	page, err := r.svc.SearchRunResults(t.Context(), id, runhistory.Query{})

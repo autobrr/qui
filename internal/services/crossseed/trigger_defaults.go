@@ -29,6 +29,7 @@ type triggerDefaults struct {
 	skipPieceBoundarySafetyCheck bool
 	findIndividualEpisodes       bool
 	waitsOutSeasonPackCooldown   bool
+	linkedReads                  *linkedReads
 }
 
 func defaultsFor(t trigger, settings *models.CrossSeedAutomationSettings) triggerDefaults {
@@ -82,6 +83,7 @@ func (d triggerDefaults) request(torrentData, indexer string) *CrossSeedRequest 
 		SkipPieceBoundarySafetyCheck: d.skipPieceBoundarySafetyCheck,
 		sourceFilter:                 d.sourceFilter,
 		waitsOutSeasonPackCooldown:   d.waitsOutSeasonPackCooldown,
+		linkedReads:                  d.linkedReads,
 	}
 }
 

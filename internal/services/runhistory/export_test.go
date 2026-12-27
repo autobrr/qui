@@ -40,6 +40,11 @@ func RecordAnnounced(save func(ctx context.Context, results int) error, publish 
 	}
 }
 
+func (r *Recorder) BySource() *Recorder {
+	r.bySource = true
+	return r
+}
+
 func (r *Recorder) Ticking() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()

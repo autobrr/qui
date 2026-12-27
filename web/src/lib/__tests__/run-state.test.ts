@@ -59,7 +59,7 @@ describe("rssRunState", () => {
 })
 
 const readyLibrary: LibraryRunInput = {
-  hasInstance: true,
+  selection: "ready",
   startPending: false,
   running: false,
   cancelPending: false,
@@ -74,7 +74,8 @@ describe("libraryRunState", () => {
   })
 
   it.each([
-    [{ hasInstance: false }, "toast.selectInstanceToRun"],
+    [{ selection: "none" }, "automation.pickInstance"],
+    [{ selection: "disabled" }, "scan.selectionDisabled"],
     [{ startPending: true }, "run.starting"],
     [{ needsGazelle: true }, "toast.enableGazelleDescription"],
     [{ hasSearchSource: false }, "toast.configureTorznabOrGazelle"],
@@ -83,12 +84,12 @@ describe("libraryRunState", () => {
   })
 
   it("gives the first reason when two apply", () => {
-    expect(libraryRunState({ ...readyLibrary, hasInstance: false, needsGazelle: true }, t)).toEqual({ kind: "blocked", reason: "toast.selectInstanceToRun" })
+    expect(libraryRunState({ ...readyLibrary, selection: "none", needsGazelle: true }, t)).toEqual({ kind: "blocked", reason: "automation.pickInstance" })
     expect(libraryRunState({ ...readyLibrary, needsGazelle: true, hasSearchSource: false }, t)).toEqual({ kind: "blocked", reason: "toast.enableGazelleDescription" })
   })
 
   it("is running while a scan is in progress, even when a reason applies", () => {
-    expect(libraryRunState({ ...readyLibrary, running: true, hasInstance: false }, t)).toEqual({ kind: "running" })
+    expect(libraryRunState({ ...readyLibrary, running: true, selection: "none" }, t)).toEqual({ kind: "running" })
   })
 
   it("says that the active scan is a scheduled run", () => {

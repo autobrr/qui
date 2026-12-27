@@ -111,7 +111,7 @@
   },
   "scan": {
     "title": "라이브러리 스캔",
-    "description": "선택한 인스턴스에서 이미 시드 중인 토렌트를 순회하고, 동일한 콘텐츠를 가장 오래된 사본으로 통합한 후, 고유한 릴리스마다 Torznab을 한 번 쿼리합니다. Gazelle이 활성화된 경우 RED/OPS API 일치도 시도됩니다.",
+    "description": "선택한 각 인스턴스에서 이미 시드 중인 토렌트를 순회하고, 동일한 콘텐츠를 가장 오래된 사본으로 통합한 후, 해당 인스턴스의 고유한 릴리스마다 Torznab을 한 번 쿼리합니다. Gazelle이 활성화된 경우 RED/OPS API 일치도 시도됩니다.",
     "intervalLabel": "토렌트 간 간격(초)",
     "waitTimeDescription": "다음 시드 중인 토렌트를 스캔하기 전 대기 시간입니다. 최소 {{min}}초.",
     "cooldownLabel": "대기 시간(분)",
@@ -121,8 +121,8 @@
     "skipIndividualEpisodesAutomationOff": "시즌 팩 자동 조립이 꺼져 있습니다. 이 실행에서는 시즌 팩을 검색하지 않습니다.",
     "maxAddedAgeLabel": "토렌트 최대 추가 경과 기간(일)",
     "maxAddedAgeDescription": "이 일수보다 오래전에 추가된 토렌트는 건너뜁니다. 0은 제한을 비활성화합니다. 토렌트를 한 번도 검색하지 않은 인덱서는 항상 포함됩니다.",
-    "sourceInstance": "소스 인스턴스",
-    "selectAnInstance": "인스턴스 선택",
+    "selectInstances": "인스턴스 선택",
+    "sourceInstances": "소스 인스턴스",
     "addInstanceToSearch": "이미 시드 중인 토렌트를 검색하려면 인스턴스를 추가하세요.",
     "torznabIndexers": "Torznab 인덱서",
     "indexersAndRedOps": "인덱서 및 RED/OPS 사이트",
@@ -179,7 +179,7 @@
       "intervalLabel": "실행 간격(시간)",
       "intervalHelp": "한 예약 실행의 시작부터 다음 예약 실행의 시작까지의 시간입니다. qui는 재시작 후에도 이 시간을 유지합니다.",
       "maxSearchesLabel": "실행당 최대 검색 수",
-      "maxSearchesHelp": "이 수만큼의 토렌트가 검색을 보내면 예약 실행이 멈춥니다. 대기 시간이나 필터로 건너뛴 토렌트는 세지 않습니다. 남은 토렌트는 다음 실행을 기다립니다.",
+      "maxSearchesHelp": "이 수만큼의 토렌트가 검색을 보내면 예약 실행이 멈춥니다. 선택한 모든 인스턴스가 이 한도를 공유합니다. 대기 시간이나 필터로 건너뛴 토렌트는 세지 않습니다. 남은 토렌트는 다음 실행을 기다립니다.",
       "maxAgeLabel": "최근 추가된 토렌트만(일)",
       "maxAgeHelp": "예약 실행은 이 일수보다 오래전에 추가된 토렌트를 건너뜁니다. 한 번도 검색하지 않은 인덱서에도 적용됩니다. \"실행 시작\"은 이 한도를 쓰지 않습니다.",
       "runNow": "지금 일정 실행",
@@ -189,8 +189,11 @@
       "dueNow": "예약 실행 시간이 되었습니다",
       "dueAfterCurrentRun": "예약 실행은 현재 실행이 끝난 뒤 시작됩니다",
       "scheduledRunActive": "예약 실행이 진행 중입니다.",
-      "runNowHelp": "저장된 예약 설정으로 지금 스캔을 시작합니다.",
-      "runNowBusy": "스캔이 실행 중입니다. 끝날 때까지 기다리거나 취소하세요."
+      "runNowHelp": "저장된 예약 설정으로 지금 스캔을 시작합니다. 인스턴스: {{instances}}.",
+      "runNowBusy": "스캔이 실행 중입니다. 끝날 때까지 기다리거나 취소하세요.",
+      "runNowSaved": "저장된 일정: {{instances}}",
+      "runNowNoInstance": "저장된 설정에 인스턴스가 없습니다. 하나를 선택한 뒤 저장하세요.",
+      "needsInstance": "일정에는 인스턴스가 하나 이상 필요합니다."
     },
     "stoppedAtLimit_other": "검색 한도 {{limit}}회에서 멈췄습니다. 토렌트 {{count}}개가 다음 실행을 기다립니다.",
     "runFilters": {
@@ -202,7 +205,11 @@
     "advanced": "고급",
     "advancedSummary": "토렌트 사이 {{interval}}초 대기, 쿨다운 {{cooldown}}분",
     "advancedSummaryNoInterval": "쿨다운 {{cooldown}}분",
-    "startRunHelp": "이 양식의 설정으로 지금 스캔을 시작합니다."
+    "startRunHelp": "이 양식의 설정으로 지금 스캔을 시작합니다.",
+    "disabledInstance": "{{name}}(비활성화됨)",
+    "selectionDisabled": "선택한 인스턴스가 모두 비활성화되어 있습니다. 하나를 활성화하거나 다른 인스턴스를 선택하세요.",
+    "currentlyProcessingOn": "{{instance}}에서 현재 처리 중:",
+    "sourceInstancesHelp": "qui는 여기서 선택한 모든 인스턴스에서 시드 중인 토렌트를 검색합니다. 이 카드의 모든 설정은 선택한 각 인스턴스에 적용됩니다. 인스턴스에 Cross-seed 인스턴스가 있으면 qui는 찾은 cross-seed를 해당 Cross-seed 인스턴스에 추가합니다. 실행은 qui에서 비활성화된 인스턴스를 건너뜁니다. 인스턴스나 그 Cross-seed 인스턴스가 응답하지 않으면 qui는 해당 인스턴스를 제외하고 선택한 다른 인스턴스를 검색합니다."
   },
   "rules": {
     "hardlinkReflink": "하드링크 / 리플링크 모드",
@@ -434,7 +441,6 @@
     "noIndexersConfigured": "구성된 Torznab 인덱서 없음",
     "pickInstanceBeforeRunning": "RSS 자동화를 실행하기 전에 검색할 인스턴스를 하나 이상 선택하세요.",
     "saveSettingsFirst": "실행하기 전에 업데이트된 검색할 인스턴스를 적용하려면 RSS 자동화 설정을 저장하세요.",
-    "selectInstanceToRun": "실행할 인스턴스를 선택하세요",
     "seededSearchNeedsGazelle": "선택한 RED/OPS 사이트에 API 키가 없습니다",
     "enableGazelleDescription": "Gazelle (OPS/RED) 설정에 API 키를 추가하거나 다른 사이트를 선택하세요.",
     "seededSearchNeedsTorznabOrGazelle": "시드 중인 토렌트 검색에는 Torznab 또는 Gazelle이 필요합니다",
@@ -916,7 +922,8 @@
     "title": "소스 필터",
     "noneSet": "모든 카테고리와 태그, 제외 없음",
     "someSet_one": "필터 {{count}}개 설정됨",
-    "someSet_other": "필터 {{count}}개 설정됨"
+    "someSet_other": "필터 {{count}}개 설정됨",
+    "missingFrom": "{{instances}}의 카테고리와 태그를 불러올 수 없습니다."
   },
   "runHistory": {
     "title": "최근 RSS 실행",
@@ -928,7 +935,8 @@
     "filterLabel": "실행",
     "filters": {
       "added": "추가됨",
-      "failed": "실패"
+      "failed": "실패",
+      "failedOrWarnings": "실패 또는 경고"
     },
     "showOlder": "이전 실행 보기",
     "loadFailed": "실행 기록을 불러오지 못했습니다",
@@ -949,7 +957,8 @@
       "unavailable_other": "{{count, number}}개 검사 결과 없음",
       "wouldAdd_other": "{{count, number}}개 추가 예정",
       "failedCount_other": "{{count, number}}개 실패",
-      "stranded_other": "{{count, number}}개 중단됨"
+      "stranded_other": "{{count, number}}개 중단됨",
+      "warnings": "경고와 함께 완료됨"
     },
     "checked_other": "{{count, number}}개 확인함",
     "searched_other": "{{count, number}}개 중 {{searched, number}}개 검색함",
@@ -964,7 +973,8 @@
       "noMatches": "검색과 일치하는 결과가 없습니다",
       "showing": "{{total, number}}개 중 {{shown, number}}개 표시",
       "newResults_other": "새 결과 {{count, number}}개",
-      "showNew": "보기"
+      "showNew": "보기",
+      "warning": "경고: {{message}}"
     },
     "detail": {
       "error": "오류",
@@ -972,6 +982,25 @@
       "route": "경로",
       "matches": "일치",
       "for": "대상"
+    },
+    "source": {
+      "listLabel": "인스턴스",
+      "filterLabel": "인스턴스",
+      "all": "모든 인스턴스",
+      "count_other": "인스턴스 {{count}}개",
+      "outage": "{{instance}}을(를) 사용할 수 없습니다: {{cause}}",
+      "waiting_other": "{{count, number}}개 대기 중",
+      "states": {
+        "pending": "대기 중",
+        "searching": "검색 중",
+        "completed": "완료됨",
+        "nothingDue": "검색할 항목 없음",
+        "noMatches": "필터와 일치하는 토렌트 없음",
+        "unavailable": "검색 안 함",
+        "interrupted": "중단됨",
+        "disabled": "비활성화됨",
+        "stopped": "정지됨"
+      }
     }
   }
 }

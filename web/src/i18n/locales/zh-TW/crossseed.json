@@ -111,7 +111,7 @@
   },
   "scan": {
     "title": "做種庫掃描",
-    "description": "遍歷您在所選實例上已做種的種子，將相同內容合併為最早的副本，並對每個唯一釋出進行一次 Torznab 查詢。如果啟用了 Gazelle，還會嘗試 RED/OPS API 匹配。",
+    "description": "遍歷您在每個所選實例上已做種的種子，將相同內容合併為最早的副本，並對該實例的每個唯一釋出進行一次 Torznab 查詢。如果啟用了 Gazelle，還會嘗試 RED/OPS API 匹配。",
     "intervalLabel": "種子間掃描間隔（秒）",
     "waitTimeDescription": "掃描下一個做種種子前的等待時間。最小 {{min}} 秒。",
     "cooldownLabel": "冷卻時間（分鐘）",
@@ -121,8 +121,8 @@
     "skipIndividualEpisodesAutomationOff": "季度包自動組裝已關閉。本次執行不會搜尋季度包。",
     "maxAddedAgeLabel": "種子最長新增時間（天）",
     "maxAddedAgeDescription": "跳過新增時間超過該天數的種子。0 表示不限制。從未搜尋過某個種子的索引器始終包含在內。",
-    "sourceInstance": "源實例",
-    "selectAnInstance": "選擇一個實例",
+    "selectInstances": "選擇實例",
+    "sourceInstances": "源實例",
     "addInstanceToSearch": "新增一個實例以搜尋您已做種的種子。",
     "torznabIndexers": "Torznab 索引器",
     "indexersAndRedOps": "索引器和 RED/OPS 站點",
@@ -179,7 +179,7 @@
       "intervalLabel": "執行間隔（小時）",
       "intervalHelp": "從一次排程執行開始到下一次排程執行開始的時間。qui 重新啟動後仍保留這段時間。",
       "maxSearchesLabel": "每次執行的最大搜尋數",
-      "maxSearchesHelp": "當這麼多種子傳送過搜尋後，排程執行停止。被冷卻時間或篩選條件略過的種子不計入。剩餘的種子等待下一次執行。",
+      "maxSearchesHelp": "當這麼多種子傳送過搜尋後，排程執行停止。所有所選實例共用此上限。被冷卻時間或篩選條件略過的種子不計入。剩餘的種子等待下一次執行。",
       "maxAgeLabel": "只搜尋最近新增的種子（天）",
       "maxAgeHelp": "排程執行會略過新增時間早於這麼多天的每個種子，對從未搜尋過它的索引器也是如此。「開始執行」不使用此限制。",
       "runNow": "立即執行排程",
@@ -189,8 +189,11 @@
       "dueNow": "排程執行現在到期",
       "dueAfterCurrentRun": "排程執行將在目前執行結束後開始",
       "scheduledRunActive": "排程執行正在進行。",
-      "runNowHelp": "立即依已儲存的排程設定開始掃描。",
-      "runNowBusy": "掃描正在執行。請等待其結束或將其取消。"
+      "runNowHelp": "立即依已儲存的排程設定開始掃描，實例：{{instances}}。",
+      "runNowBusy": "掃描正在執行。請等待其結束或將其取消。",
+      "runNowSaved": "已儲存的排程：{{instances}}",
+      "runNowNoInstance": "已儲存的設定中沒有實例。請選擇一個，然後儲存。",
+      "needsInstance": "排程至少需要一個實例。"
     },
     "stoppedAtLimit_other": "已在 {{limit}} 次搜尋的上限處停止。{{count}} 個種子等待下一次執行。",
     "runFilters": {
@@ -202,7 +205,11 @@
     "advanced": "進階",
     "advancedSummary": "種子間等待 {{interval}} 秒，冷卻 {{cooldown}} 分鐘",
     "advancedSummaryNoInterval": "冷卻 {{cooldown}} 分鐘",
-    "startRunHelp": "立即依此表單中的設定開始掃描。"
+    "startRunHelp": "立即依此表單中的設定開始掃描。",
+    "disabledInstance": "{{name}}（已停用）",
+    "selectionDisabled": "所選實例均已停用。請啟用其中一個，或選擇其他實例。",
+    "currentlyProcessingOn": "{{instance}} 目前處理：",
+    "sourceInstancesHelp": "qui 會搜尋您在此處所選每個實例上做種的種子。此卡片的所有設定都適用於每個所選實例。當實例有輔種實例時，qui 會把為它找到的輔種新增到對應的輔種實例。執行會略過在 qui 中已停用的所選實例。如果某個實例或其輔種實例沒有回應，qui 會略過它，並搜尋其他所選實例。"
   },
   "rules": {
     "hardlinkReflink": "硬連結 / 引用連結模式",
@@ -434,7 +441,6 @@
     "noIndexersConfigured": "未配置 Torznab 索引器",
     "pickInstanceBeforeRunning": "執行 RSS 自動化前請先選擇至少一個要搜尋的實例。",
     "saveSettingsFirst": "請先儲存 RSS 自動化設定以套用更新的要搜尋的實例後再執行。",
-    "selectInstanceToRun": "請選擇一個要執行的實例",
     "seededSearchNeedsGazelle": "所選的 RED/OPS 站點沒有 API 金鑰",
     "enableGazelleDescription": "請在 Gazelle (OPS/RED) 設定中新增 API 金鑰，或選擇其他站點。",
     "seededSearchNeedsTorznabOrGazelle": "做種搜尋需要 Torznab 或 Gazelle",
@@ -916,7 +922,8 @@
     "title": "來源篩選",
     "noneSet": "所有分類和標籤，未排除任何項目",
     "someSet_one": "已設定 {{count}} 個篩選",
-    "someSet_other": "已設定 {{count}} 個篩選"
+    "someSet_other": "已設定 {{count}} 個篩選",
+    "missingFrom": "無法載入 {{instances}} 的分類和標籤。"
   },
   "runHistory": {
     "title": "最近的 RSS 執行",
@@ -928,7 +935,8 @@
     "filterLabel": "執行",
     "filters": {
       "added": "已新增",
-      "failed": "失敗"
+      "failed": "失敗",
+      "failedOrWarnings": "失敗或有警告"
     },
     "showOlder": "顯示較早的執行",
     "loadFailed": "無法載入執行紀錄",
@@ -949,7 +957,8 @@
       "unavailable_other": "{{count, number}} 個無檢查結果",
       "wouldAdd_other": "將新增 {{count, number}} 個",
       "failedCount_other": "{{count, number}} 個失敗",
-      "stranded_other": "{{count, number}} 個滯留"
+      "stranded_other": "{{count, number}} 個滯留",
+      "warnings": "已完成，但有警告"
     },
     "checked_other": "已檢查 {{count, number}} 個",
     "searched_other": "已搜尋 {{searched, number}} / {{count, number}} 個",
@@ -964,7 +973,8 @@
       "noMatches": "沒有符合搜尋的結果",
       "showing": "顯示 {{shown, number}} / {{total, number}}",
       "newResults_other": "{{count, number}} 筆新結果",
-      "showNew": "顯示"
+      "showNew": "顯示",
+      "warning": "警告：{{message}}"
     },
     "detail": {
       "error": "錯誤",
@@ -972,6 +982,25 @@
       "route": "路由",
       "matches": "符合",
       "for": "對應"
+    },
+    "source": {
+      "listLabel": "實例",
+      "filterLabel": "實例",
+      "all": "所有實例",
+      "count_other": "{{count}} 個實例",
+      "outage": "{{instance}} 無法使用：{{cause}}",
+      "waiting_other": "{{count, number}} 個等待中",
+      "states": {
+        "pending": "等待中",
+        "searching": "搜尋中",
+        "completed": "已完成",
+        "nothingDue": "沒有待搜尋項目",
+        "noMatches": "沒有種子符合篩選條件",
+        "unavailable": "未搜尋",
+        "interrupted": "已中斷",
+        "disabled": "已停用",
+        "stopped": "已停止"
+      }
     }
   }
 }

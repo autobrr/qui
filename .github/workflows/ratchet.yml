@@ -106,6 +106,9 @@ jobs:
         with:
           version: v2.15.0
           install-only: true
+          # The action saves the cache of an install-only run too. The lint job
+          # of each pull request would restore that empty cache and save none.
+          skip-cache: true
 
       # Claude Code scrubs credentials from the commands it starts only with
       # bubblewrap, and Ubuntu 24.04 blocks the user namespaces that

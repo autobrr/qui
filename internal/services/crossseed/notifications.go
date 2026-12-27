@@ -104,12 +104,14 @@ func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, ca
 	}
 
 	eventType := notifications.EventCrossSeedSearchSucceeded
-	if state.run.Status != models.CrossSeedSearchRunStatusSuccess {
+	completedWithWarnings := state.run.Status == models.CrossSeedSearchRunStatusPartial && state.lastError == nil && !state.allCandidatesFailed()
+	alerts := len(state.newOutages) > 0
+	if alerts || state.run.Status != models.CrossSeedSearchRunStatusSuccess && !completedWithWarnings {
 		eventType = notifications.EventCrossSeedSearchFailed
 	}
 	if eventType == notifications.EventCrossSeedSearchSucceeded && state.run.Kind == models.CrossSeedSearchRunKindScheduled &&
 		state.run.CrossSeedsAdded == 0 && state.run.TorrentsFailed == 0 &&
-		(state.run.ErrorMessage == nil || strings.TrimSpace(*state.run.ErrorMessage) == "") {
+		(state.run.ErrorMessage == nil || strings.TrimSpace(*state.run.ErrorMessage) == "" || state.onlyKnownOutages()) {
 		return
 	}
 
@@ -141,6 +143,9 @@ func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, ca
 	} else if canceled {
 		lines = append(lines, "Error: canceled")
 	}
+	if state.opts.combined() {
+		lines = state.combinedSummary()
+	}
 
 	results := state.recentResults
 	if len(results) == 0 {
@@ -151,10 +156,11 @@ func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, ca
 		lines = append(lines, "Samples: "+sampleText)
 	}
 
-	s.notifier.Notify(ctx, notifications.Event{
-		Type:       eventType,
-		InstanceID: state.run.InstanceID,
-		Message:    strings.Join(lines, "\n"),
+	event := notifications.Event{
+		Type:         eventType,
+		InstanceID:   state.run.InstanceID,
+		InstanceName: state.sourceNames(),
+		Message:      strings.Join(lines, "\n"),
 		CrossSeed: &notifications.CrossSeedEventData{
 			RunID:                  state.run.ID,
 			Status:                 string(state.run.Status),
@@ -175,7 +181,16 @@ func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, ca
 		}(),
 		StartedAt:   &state.run.StartedAt,
 		CompletedAt: state.run.CompletedAt,
-	})
+	}
+	if state.run.Status == models.CrossSeedSearchRunStatusPartial {
+		event.Title, event.LibraryScanWarnings = "Library Scan completed with warnings", true
+	}
+	if alerts {
+		summary := event
+		summary.Type, summary.ShownAs = notifications.EventCrossSeedSearchSucceeded, event.Type
+		event.Otherwise = &summary
+	}
+	s.notifier.Notify(ctx, event)
 }
 
 func collectCrossSeedRunSamples(results []runhistory.Result, limit int) []string {

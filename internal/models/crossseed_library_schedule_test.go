@@ -4,6 +4,7 @@
 package models_test
 
 import (
+	"database/sql"
 	"testing"
 	"time"
 
@@ -43,7 +44,6 @@ func checkLibrarySchedule(t *testing.T, db *database.DB) {
 	require.NoError(t, store.SetLastScheduledSearchRun(ctx, started))
 
 	want := &models.CrossSeedSearchSettings{
-		InstanceID:        &instance.ID,
 		Categories:        []string{"movies"},
 		Tags:              []string{"keep"},
 		ExcludeCategories: []string{"no-cross-seed"},
@@ -58,6 +58,7 @@ func checkLibrarySchedule(t *testing.T, db *database.DB) {
 		ScheduleMaxSearches:    50,
 		ScheduleMaxAgeDays:     7,
 	}
+	want.SelectInstances([]int{instance.ID})
 	saved, err := store.UpsertSearchSettings(ctx, want)
 	require.NoError(t, err)
 	saved.CreatedAt, saved.UpdatedAt = time.Time{}, time.Time{}
@@ -67,6 +68,24 @@ func checkLibrarySchedule(t *testing.T, db *database.DB) {
 	require.NoError(t, err)
 	require.True(t, found)
 	require.True(t, started.Equal(last), "got %s", last)
+
+	other, err := instances.Create(ctx, "Other", "http://localhost:8081", "user", "pass", nil, nil, false, nil)
+	require.NoError(t, err)
+	savedInstance := func() sql.NullInt64 {
+		t.Helper()
+		var id sql.NullInt64
+		require.NoError(t, db.QueryRowContext(ctx, `SELECT instance_id FROM cross_seed_search_settings WHERE id = 1`).Scan(&id))
+		return id
+	}
+	require.Equal(t, sql.NullInt64{Int64: int64(instance.ID), Valid: true}, savedInstance())
+	for _, ids := range [][]int{{instance.ID, other.ID}, {}} {
+		want.SelectInstances(ids)
+		saved, err = store.UpsertSearchSettings(ctx, want)
+		require.NoError(t, err)
+		require.Equal(t, ids, saved.InstanceIDs)
+		require.Nil(t, saved.InstanceID, "only a selection of one has an instance of its own")
+		require.False(t, savedInstance().Valid)
+	}
 
 	require.NoError(t, store.ClearLastScheduledSearchRun(ctx))
 	_, found, err = store.LastScheduledSearchRun(ctx)

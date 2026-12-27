@@ -15,6 +15,8 @@ type seasonPackRequest struct {
 	instanceIDs []int
 	indexer     string
 	autonomous  bool
+
+	linkedReads *linkedReads
 }
 
 type seasonPackCoverage struct {

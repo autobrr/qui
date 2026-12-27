@@ -5,6 +5,8 @@
 
 import { useTranslation } from "react-i18next"
 
+import { withCurrentInstance } from "@/components/run-history/run-facts"
+import { RunSources } from "@/components/run-history/RunSources"
 import { Badge } from "@/components/ui/badge"
 import { FieldHelp } from "@/components/ui/field-help"
 import { useFormatDateValue } from "@/hooks/useCrossSeedSettings"
@@ -23,6 +25,9 @@ export function LibraryRunStatus({ run, status, running, eta }: LibraryRunStatus
   const { t } = useTranslation("crossseed")
   const incognito = useIncognito()
   const formatDateValue = useFormatDateValue()
+  const current = status?.currentTorrent
+  const sources = (status?.sources ?? []).map(source => withCurrentInstance(source, current?.instanceId))
+  const activeSource = sources.find(source => source.instanceId === current?.instanceId)
 
   return (
     <div className="rounded-lg border bg-muted/50 p-4 space-y-3">
@@ -30,10 +35,10 @@ export function LibraryRunStatus({ run, status, running, eta }: LibraryRunStatus
         <p className="text-sm font-medium">{t("scan.status")}</p>
         <Badge variant={running ? "default" : "secondary"}>{running ? t("scan.runningUpper") : t("scan.idleUpper")}</Badge>
       </div>
-      {status?.currentTorrent && (
+      {current && (
         <div className="text-xs">
-          <span className="text-muted-foreground">{t("scan.currentlyProcessing")}</span>{" "}
-          <span className="font-medium">{incognito.torrentName({ hash: status.currentTorrent.torrentHash, name: status.currentTorrent.torrentName })}</span>
+          <span className="text-muted-foreground">{activeSource ? t("scan.currentlyProcessingOn", { instance: activeSource.instanceName }) : t("scan.currentlyProcessing")}</span>{" "}
+          <span className="font-medium">{incognito.torrentName({ hash: current.torrentHash, name: current.torrentName })}</span>
         </div>
       )}
       <div className="grid gap-2 text-xs">
@@ -72,6 +77,11 @@ export function LibraryRunStatus({ run, status, running, eta }: LibraryRunStatus
           </div>
         )}
       </div>
+      {sources.length > 0 && (
+        <div className="border-t pt-3 text-xs">
+          <RunSources sources={sources} />
+        </div>
+      )}
     </div>
   )
 }

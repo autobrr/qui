@@ -4283,7 +4283,10 @@ func (sm *SyncManager) SendTestEmail(ctx context.Context, instanceID int) error 
 	return nil
 }
 
-var ErrNoClient = errors.New("failed to get client")
+var (
+	ErrNoClient     = errors.New("failed to get client")
+	ErrLoadInstance = errors.New("failed to get instance")
+)
 
 func (sm *SyncManager) GetDirectoryContentCtx(ctx context.Context, instanceID int, dirPath string, mode qbt.DirectoryContentMode, withMetadata bool) (any, error) {
 	client, err := sm.clientPool.GetClient(ctx, instanceID)

@@ -6,7 +6,7 @@
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { computePieceBarColumns, computePieceBarFill } from "@/lib/piece-bar"
-import { memo, useEffect, useRef, type ReactNode } from "react"
+import { memo, useCallback, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 interface PieceBarProps {
@@ -40,15 +40,11 @@ export const PieceBar = memo(function PieceBar({
   isLoading = false,
   isComplete = false,
 }: PieceBarProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const containerRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!canvasRef.current || !containerRef.current) return
+  const paintCanvas = useCallback((canvas: HTMLCanvasElement | null) => {
+    const container = canvas?.parentElement
+    if (!canvas || !container) return
     if (!pieceStates || pieceStates.length === 0) return
 
-    const canvas = canvasRef.current
-    const container = containerRef.current
     const ctx = canvas.getContext("2d")
     if (!ctx) return
 
@@ -139,9 +135,9 @@ export const PieceBar = memo(function PieceBar({
 
   return (
     <PieceLegend>
-      <div ref={containerRef} className="w-full">
+      <div className="w-full">
         <canvas
-          ref={canvasRef}
+          ref={paintCanvas}
           className="w-full rounded"
         />
       </div>

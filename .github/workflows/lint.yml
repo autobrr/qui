@@ -212,7 +212,20 @@ jobs:
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: "go.mod"
-          cache: true
+          cache: false
+
+      # lint-cache.yml saves this cache on develop. golangci-lint needs the Go
+      # build cache too: with its own cache alone it compiles every package.
+      - name: Restore the lint cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-lint-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-latest
+          restore-keys: |
+            go-lint-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-
 
       - name: Check that no two ADRs share a number
         run: go test -count=1 ./scripts/adr/
@@ -274,6 +287,8 @@ jobs:
           # repo rather than only changed lines. That is what stops drift
           # accumulating unnoticed again — see #2380.
           only-new-issues: false
+          # The step "Restore the lint cache" reads it.
+          skip-cache: true
 
       # The lint action put golangci-lint on PATH. The ratchet holds the
       # linters that existing code does not pass yet to a shrink-only

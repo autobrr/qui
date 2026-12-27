@@ -50,15 +50,15 @@ export const rssRunSource: RunSource = {
   listResults: (runId, params) => api.listCrossSeedRunResults(runId, params),
 }
 
-export function libraryRunSource(instanceId: number): RunSource {
+export function libraryRunSource(instanceId: number | undefined): RunSource {
   return {
     kind: "library",
     filterId: "cross-seed-library-runs",
     runsKey: LIBRARY_RUNS_KEY,
-    listKey: [...LIBRARY_RUN_LIST_KEY, instanceId],
+    listKey: [...LIBRARY_RUN_LIST_KEY, instanceId ?? "all"],
     liveKey: LIBRARY_RUN_LIVE_KEY,
-    scope: [instanceId],
-    listRuns: async params => factsOf(await api.listCrossSeedSearchRuns(instanceId, params), libraryRunFacts),
+    scope: [instanceId ?? "all"],
+    listRuns: async params => factsOf(await api.listCrossSeedSearchRuns(instanceId, params), run => libraryRunFacts(run, instanceId)),
     listResults: (runId, params) => api.listCrossSeedSearchRunResults(runId, params),
   }
 }

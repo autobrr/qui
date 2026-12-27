@@ -292,8 +292,11 @@ func (m *scheduleSyncManager) GetTorrentRefsFresh(ctx context.Context, instanceI
 type activityLog struct {
 	mu               sync.Mutex
 	events           []activity.Event
+	combinedRuns     bool
 	runStartsAndEnds int
 	published        chan struct{}
+	notices          *systemnotice.Module
+	blockedAtLast    bool
 }
 
 func newActivityLog() *activityLog {
@@ -304,7 +307,10 @@ func (l *activityLog) Publish(ev activity.Event) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.events = append(l.events, ev)
-	if ev.InstanceID != 0 {
+	if l.notices != nil {
+		_, l.blockedAtLast = l.notices.Opening(systemnotice.LibraryScanScheduleBlocked)
+	}
+	if ev.ResourceID != scheduleActivityID && (ev.InstanceID != 0 || l.combinedRuns) {
 		l.runStartsAndEnds++
 	}
 	close(l.published)
@@ -364,6 +370,7 @@ func newScheduleFixture(t *testing.T, dbName, indexerURL string, torrents ...qbt
 		}, ttlcache.DefaultTTL)
 	}
 	f.qbt.torrents, f.qbt.filesByHash = torrents, files
+	f.activity.notices = f.notices
 	f.svc = testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
@@ -380,6 +387,7 @@ func newScheduleFixture(t *testing.T, dbName, indexerURL string, torrents ...qbt
 		Activity:      f.activity,
 	})
 	f.svc.asyncFilteringCache = filterCache
+	f.stopRunAtEnd(t)
 	return f
 }
 
@@ -390,14 +398,21 @@ func (f *scheduleFixture) drainWake() {
 	}
 }
 
+const runEndLimit = time.Minute
+
 func (f *scheduleFixture) waitRunEnd(t *testing.T) {
 	t.Helper()
-	timeout := time.After(10 * time.Second)
+	timeout := time.After(runEndLimit)
 	select {
 	case <-f.svc.scheduleWake:
 	case <-timeout:
 		t.Fatal("the run did not end")
 	}
+	f.waitRunPublished(t, timeout)
+}
+
+func (f *scheduleFixture) waitRunPublished(t *testing.T, timeout <-chan time.Time) {
+	t.Helper()
 	for {
 		active, published := f.activity.runActive()
 		if !active {
@@ -409,6 +424,14 @@ func (f *scheduleFixture) waitRunEnd(t *testing.T) {
 			t.Fatal("the run did not publish its end")
 		}
 	}
+}
+
+func (f *scheduleFixture) stopRunAtEnd(t *testing.T) {
+	t.Helper()
+	t.Cleanup(func() {
+		f.svc.CancelSearchRun()
+		f.waitRunPublished(t, time.After(runEndLimit))
+	})
 }
 
 func (f *scheduleFixture) runs(t *testing.T) []*models.CrossSeedSearchRun {
@@ -489,7 +512,8 @@ func TestLibrarySchedule(t *testing.T) {
 
 	f.activity.take()
 	require.Equal(t, libraryScheduleRetryDelay, f.svc.libraryScheduleTick(ctx))
-	require.Equal(t, []activity.Event{{Kind: activity.KindCrossSeedSearch}}, f.activity.take(), "the page shows the time of the retry")
+	require.Equal(t, []activity.Event{{Kind: activity.KindCrossSeedSearch, ResourceID: scheduleActivityID}}, f.activity.take(), "the page shows the time of the retry")
+	require.True(t, f.activity.blockedAtLast, "the page loads the notice that explains the block")
 	wait = f.svc.libraryScheduleTick(ctx)
 	require.Greater(t, wait, libraryScheduleRetryDelay-time.Minute, "the next try waits for the hourly retry")
 	require.LessOrEqual(t, wait, libraryScheduleRetryDelay, "no second try before the hour ends")
@@ -497,9 +521,10 @@ func TestLibrarySchedule(t *testing.T) {
 	f.drainWake()
 	require.Equal(t, libraryScheduleRetryDelay, f.svc.libraryScheduleTick(ctx))
 	require.Len(t, f.runs(t), 2)
-	require.Equal(t, 1, f.events(notifications.EventCrossSeedSearchFailed))
-	_, isOpen := f.notices.Opening(systemnotice.LibraryScanScheduleBlocked)
-	require.False(t, isOpen, "an offline qBittorrent is no settings problem")
+	require.Zero(t, f.events(notifications.EventCrossSeedSearchFailed), "the notice sends the alert of an outage")
+	notices := f.notices.List()
+	require.Len(t, notices, 1)
+	require.Equal(t, scheduleBlockedInstancesUnavailable, notices[0].Reason)
 
 	f.qbt.offline.Store(false)
 	jackettService := f.svc.jackettService
@@ -508,11 +533,11 @@ func TestLibrarySchedule(t *testing.T) {
 	f.svc.librarySettingsSaved()
 	f.drainWake()
 	require.Equal(t, libraryScheduleRetryDelay, f.svc.libraryScheduleTick(ctx))
-	notices := f.notices.List()
+	notices = f.notices.List()
 	require.Len(t, notices, 1)
 	require.Equal(t, systemnotice.LibraryScanScheduleBlocked, notices[0].Kind)
 	require.Equal(t, scheduleBlockedNoIndexer, notices[0].Reason)
-	require.Equal(t, 1, f.events(notifications.EventCrossSeedSearchFailed), "the notice tells the user, not a second notification")
+	require.Zero(t, f.events(notifications.EventCrossSeedSearchFailed), "the notice tells the user, not a second notification")
 
 	f.svc.jackettService = jackettService
 	f.svc.librarySettingsSaved()
@@ -688,7 +713,7 @@ func TestProcessEnsembleSeasonCandidate_FailedSearchCountsAsSent(t *testing.T) {
 	state.resolvedTorznabIndexerIDs = []int{1}
 
 	torrent := &qbt.Torrent{Hash: "season:azure compass:s02", Name: "Azure Compass S02", Progress: 1.0}
-	sent, err := service.processEnsembleSeasonCandidate(t.Context(), state, torrent, time.Now().UTC())
+	sent, err := service.processEnsembleSeasonCandidate(t.Context(), state, searchCandidate{&searchSource{instanceID: state.opts.InstanceID}, torrent}, time.Now().UTC())
 	require.Error(t, err)
 	require.True(t, sent)
 }
@@ -719,8 +744,8 @@ func TestScheduledSearchRun_SeasonGroupDatedByNewestCopy(t *testing.T) {
 	service, state, _ := scheduledEnsembleState(t, episodes)
 
 	require.NoError(t, service.refreshSearchQueue(t.Context(), state))
-	require.Len(t, state.queue, 1)
-	require.Equal(t, "season:azure compass:s01", state.queue[0].Hash)
+	require.Len(t, state.source.queue, 1)
+	require.Equal(t, "season:azure compass:s01", state.source.queue[0].Hash)
 }
 
 func TestScheduledSearchRun_UnsearchedSeasonGroupGoesFirst(t *testing.T) {
@@ -737,8 +762,8 @@ func TestScheduledSearchRun_UnsearchedSeasonGroupGoesFirst(t *testing.T) {
 	require.NoError(t, service.automationStore.UpsertSearchHistory(t.Context(), instanceID, "season:azure compass:s01", time.Now().UTC().Add(-24*time.Hour)))
 
 	require.NoError(t, service.refreshSearchQueue(t.Context(), state))
-	hashes := make([]string, 0, len(state.queue))
-	for _, torrent := range state.queue {
+	hashes := make([]string, 0, len(state.source.queue))
+	for _, torrent := range state.source.queue {
 		hashes = append(hashes, torrent.Hash)
 	}
 	require.Equal(t, []string{"season:brass lantern:s01", "season:azure compass:s01"}, hashes)

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -217,5 +218,31 @@ func TestTheLastProgressSaveOfARunIsTriedAgainWhenItFails(t *testing.T) {
 		recorder.Close(t.Context())
 
 		require.Equal(t, []runhistory.ClassCounts{{Failed: 1}}, saved, "the failed count of a closed run reaches its row")
+	})
+}
+
+func TestRecorderBySourceSavesOnlyOnCommit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var saves []int
+		var refused error
+		recorder := runhistory.RecordInto(func(_ context.Context, results int) error {
+			saves = append(saves, results)
+			return refused
+		}).BySource().WithRowFacts(func(context.Context, runhistory.ClassCounts) error { return nil })
+		recorder.Add(t.Context(), slices.Repeat([]runhistory.Result{{Reason: runresult.Added}}, 150)...)
+		recorder.Progressed(t.Context())
+		time.Sleep(time.Minute)
+		require.Empty(t, saves, "no batch and no timer saves a result without its source")
+		require.False(t, recorder.Ticking())
+
+		require.True(t, recorder.Commit(t.Context()))
+		refused = errors.New("database is locked")
+		require.False(t, recorder.Commit(t.Context()), "the state of a source can get lost without a result")
+		require.Equal(t, []int{150, 0}, saves)
+
+		refused = nil
+		recorder.Close(t.Context())
+		require.True(t, recorder.Commit(t.Context()))
+		require.Equal(t, []int{150, 0, 0}, saves, "after the end, it only tells how the last save went")
 	})
 }

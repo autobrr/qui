@@ -7,19 +7,25 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
+	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
 	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 )
+
+var postgresTest = regexp.MustCompile(`(?m)^func Test\w*PostgresIntegration`)
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -77,7 +83,11 @@ func run(ctx context.Context, args []string) (runErr error) {
 	}
 
 	if len(args) == 0 {
-		args = []string{"-race", "-count=1", "-v", "-timeout=20m", "-run", "PostgresIntegration", "./..."}
+		packages, err := postgresPackages(os.DirFS("."))
+		if err != nil {
+			return err
+		}
+		args = append([]string{"-race", "-count=1", "-v", "-timeout=20m", "-run", "PostgresIntegration"}, packages...)
 	}
 	cmd := exec.CommandContext(ctx, "go", append([]string{"test"}, args...)...) //nolint:gosec // Forward developer-supplied test arguments without a shell.
 	cmd.Env = append(os.Environ(), "QUI_TEST_POSTGRES_DSN="+dsn)
@@ -85,4 +95,38 @@ func run(ctx context.Context, args []string) (runErr error) {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
+}
+
+func postgresPackages(root fs.FS) ([]string, error) {
+	var packages []string
+	err := fs.WalkDir(root, ".", func(file string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if file != "." && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "node_modules") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(entry.Name(), "_test.go") {
+			return nil
+		}
+		source, err := fs.ReadFile(root, file)
+		if err != nil {
+			return err
+		}
+		dir := "./" + path.Dir(file)
+		if postgresTest.Match(source) && !slices.Contains(packages, dir) {
+			packages = append(packages, dir)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("find the Postgres tests: %w", err)
+	}
+	if len(packages) == 0 {
+		return nil, errors.New("no package holds a Postgres test")
+	}
+	return packages, nil
 }

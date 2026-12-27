@@ -67,6 +67,9 @@ type searchScopeFacts struct {
 	musicCheckPassed     bool
 	gazelleLocalSeeded   []string
 	reuseLocalChecks     bool
+	reuseContentFilter   bool
+	canAskGazelle        func(host string) bool
+	firstSearchErr       error
 }
 
 type contentFilterFacts struct {
@@ -341,20 +344,24 @@ func (opts SearchRunOptions) recordedIndexerIDs() []int {
 }
 
 func (s *Service) collectSearchScope(ctx context.Context, instanceID int, torrent *qbt.Torrent, sites resolvedSitePick, f searchScopeFacts) searchScope {
+	if f.firstSearchErr != nil {
+		return searchScope{err: f.firstSearchErr}
+	}
 	f.sites = sites
-	f.contentFilter.torznabErr = sites.torznabErr
 	f.gazelleTorznabIndexers = sites.gazelleTorznabIndexers
-
-	if !f.gazelleOnly && len(sites.indexerIDs) > 0 {
-		f.contentFilter = s.contentFilterFacts(ctx, instanceID, torrent.Hash)
+	if !f.reuseContentFilter {
+		f.contentFilter.torznabErr = sites.torznabErr
+		if !f.gazelleOnly && len(sites.indexerIDs) > 0 {
+			f.contentFilter = s.contentFilterFacts(ctx, instanceID, torrent.Hash)
+		}
 	}
 
 	if err := s.collectGazelleFacts(ctx, instanceID, torrent, &f); err != nil {
 		return searchScope{err: err}
 	}
 	scope := decideSearchScope(f)
-	if scope.err == nil && scope.asksGazelle() {
-		f.gazelleLocalSeeded, scope.exportedTorrent = s.cachedGazelleLocalFacts(ctx, instanceID, torrent, scope.gazelleHosts(), f.reuseLocalChecks)
+	if hosts := scope.gazelleHosts(); scope.err == nil && scope.asksGazelle() && (f.canAskGazelle == nil || slices.ContainsFunc(hosts, f.canAskGazelle)) {
+		f.gazelleLocalSeeded, scope.exportedTorrent = s.cachedGazelleLocalFacts(ctx, instanceID, torrent, hosts, f.reuseLocalChecks)
 		if len(f.gazelleLocalSeeded) > 0 {
 			exported := scope.exportedTorrent
 			scope = decideSearchScope(f)
@@ -426,74 +433,6 @@ func (s *Service) cachedGazelleLocalFacts(ctx context.Context, instanceID int, t
 	return seeded, exported
 }
 
-func (s *Service) gazelleLocalFacts(ctx context.Context, instanceID int, torrent *qbt.Torrent, hosts []string) ([]string, []byte) {
-	var seeded []string
-	instanceTorrents, err := s.syncManager.GetCachedInstanceTorrents(ctx, instanceID)
-	if err != nil {
-		log.Warn().
-			Err(err).
-			Int("instanceID", instanceID).
-			Msg("[CROSSSEED-GAZELLE] failed to load cached instance torrents for prefilter")
-	} else {
-		matchedContent, _, _, err := s.findLayoutAwareContentPrefilterMatches(
-			ctx,
-			instanceID,
-			torrent.Hash,
-			torrent,
-			s.releaseCache.Parse(torrent.Name),
-			instanceTorrents,
-		)
-		if err != nil {
-			log.Warn().Err(err).
-				Int("instanceID", instanceID).
-				Str("hash", torrent.Hash).
-				Msg("[CROSSSEED-GAZELLE] failed to run content prefilter")
-		}
-		for _, host := range hosts {
-			if slices.ContainsFunc(matchedContent, func(match contentPrefilterMatchedTorrent) bool {
-				return s.trackerDomainsMatchIndexerDomain(match.trackerDomains, "", host)
-			}) {
-				log.Debug().
-					Str("targetHost", host).
-					Str("hash", torrent.Hash).
-					Msg("[CROSSSEED-GAZELLE] Target tracker content already present locally, skipping search")
-				seeded = append(seeded, host)
-			}
-		}
-	}
-	if len(seeded) == len(hosts) {
-		return seeded, nil
-	}
-
-	exported, _, _, err := s.syncManager.ExportTorrent(ctx, instanceID, torrent.Hash)
-	if err != nil || len(exported) == 0 {
-		log.Warn().
-			Err(err).
-			Str("hash", torrent.Hash).
-			Msg("[CROSSSEED-GAZELLE] Export torrent failed; falling back to filename matching only")
-		return seeded, nil
-	}
-	for _, host := range hosts {
-		site, ok := gazellemusic.SiteByHost(host)
-		if !ok || slices.Contains(seeded, host) {
-			continue
-		}
-		hashes, err := site.TargetHashes(exported)
-		if err != nil {
-			continue
-		}
-		if _, exists, hashErr := s.syncManager.HasTorrentByAnyHash(ctx, instanceID, hashes); hashErr == nil && exists {
-			log.Debug().
-				Str("targetHost", host).
-				Str("hash", torrent.Hash).
-				Strs("targetHashes", hashStrings(hashes)).
-				Msg("[CROSSSEED-GAZELLE] Target hash already present locally, skipping search")
-			seeded = append(seeded, host)
-		}
-	}
-	return seeded, exported
-}
-
 func (s *Service) contentFilterFacts(ctx context.Context, instanceID int, hash string) contentFilterFacts {
 	analysis, err := s.AnalyzeTorrentForSearchAsync(ctx, instanceID, parseHash(hash), true)
 	if err != nil {
@@ -513,6 +452,12 @@ func (s *Service) contentFilterFacts(ctx context.Context, instanceID int, hash s
 		facts.indexerIDs = snapshot.FilteredIndexers
 	}
 	return facts
+}
+
+func (s *Service) searchAsksOneOf(ctx context.Context, instanceID int, torrent *qbt.Torrent, indexerIDs []int) (bool, contentFilterFacts) {
+	facts := s.contentFilterFacts(ctx, instanceID, torrent.Hash)
+	unknown := facts.err != nil || (!facts.done && facts.noCapableIndexers)
+	return unknown || len(intersectInts(facts.indexerIDs, indexerIDs)) > 0, facts
 }
 
 func withoutGazelleTorznabIndexers(ids []int, gazelleIndexers map[int]string, gazelleKeys []string) []int {

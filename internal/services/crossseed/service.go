@@ -164,6 +164,8 @@ type Service struct {
 	gazelleLocalCache   *ttlcache.Cache[string, gazelleLocalResult]
 	indexerDomainCache  *ttlcache.Cache[string, string]
 
+	clientCheckGap time.Duration
+
 	automationStore *models.CrossSeedStore
 	runHistory      *runhistory.History
 	blocklistStore  *models.CrossSeedBlocklistStore
@@ -200,6 +202,7 @@ type Service struct {
 	scheduleLastStart       time.Time
 	scheduleRetryAt         time.Time
 	scheduleFailureNotified bool
+	outageAlertsMu          sync.Mutex
 
 	domainMappings map[string][]string
 

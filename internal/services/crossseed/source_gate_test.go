@@ -205,10 +205,13 @@ func TestProcessSearchCandidate_ContentAnalysisRefusalWritesNoHistory(t *testing
 				run:                       &models.CrossSeedSearchRun{},
 				opts:                      SearchRunOptions{InstanceID: env.instanceID},
 				resolvedTorznabIndexerIDs: env.indexerIDs,
-				staleWork:                 map[string]candidateStaleWork{torrent.Hash: {indexerIDs: env.indexerIDs}},
 			}
 
-			delay, err := svc.processSearchCandidate(ctx, state, &torrent)
+			source := &searchSource{
+				instanceID: env.instanceID,
+				staleWork:  map[string]candidateStaleWork{torrent.Hash: {indexerIDs: env.indexerIDs}},
+			}
+			delay, err := svc.processSearchCandidate(ctx, state, searchCandidate{source, &torrent})
 
 			require.NoError(t, err)
 			require.False(t, delay)
@@ -271,10 +274,13 @@ func TestProcessSearchCandidate_SearchSourceLoadRefusalWritesNoHistory(t *testin
 		run:                       &models.CrossSeedSearchRun{},
 		opts:                      SearchRunOptions{InstanceID: env.instanceID},
 		resolvedTorznabIndexerIDs: env.indexerIDs,
-		staleWork:                 map[string]candidateStaleWork{torrent.Hash: {indexerIDs: env.indexerIDs}},
 	}
 
-	_, err = svc.processSearchCandidate(ctx, state, &torrent)
+	source := &searchSource{
+		instanceID: env.instanceID,
+		staleWork:  map[string]candidateStaleWork{torrent.Hash: {indexerIDs: env.indexerIDs}},
+	}
+	_, err = svc.processSearchCandidate(ctx, state, searchCandidate{source, &torrent})
 
 	require.NoError(t, err)
 	require.Equal(t, 1, state.run.TorrentsSkipped)
@@ -322,8 +328,8 @@ func TestRefreshSearchQueue_IncompleteCopyDoesNotHideCompleteCopy(t *testing.T) 
 
 	require.NoError(t, svc.refreshSearchQueue(t.Context(), state))
 
-	require.Len(t, state.queue, 1)
-	require.Equal(t, newer.Hash, state.queue[0].Hash)
+	require.Len(t, state.source.queue, 1)
+	require.Equal(t, newer.Hash, state.source.queue[0].Hash)
 	require.Equal(t, 1, state.run.TotalTorrents)
 }
 

@@ -25,6 +25,7 @@ const (
 	libraryScheduleIdleDelay  = time.Hour
 	maxScheduleIntervalHours  = 100 * 365 * 24
 	maxScheduleMaxAgeDays     = 100 * 365
+	scheduleActivityID        = "library-schedule"
 )
 
 var errScheduleNoInstance = fmt.Errorf("%w: the saved Library settings name no instance", ErrInvalidRequest)
@@ -34,6 +35,8 @@ const (
 	scheduleBlockedGazellePickNoKey     = "gazelle_pick_no_key"
 	scheduleBlockedNoIndexer            = "no_indexer"
 	scheduleBlockedInstanceMissing      = "instance_missing"
+	scheduleBlockedInstancesDisabled    = "instances_disabled"
+	scheduleBlockedInstancesUnavailable = "instances_unavailable"
 )
 
 func (s *Service) libraryScheduleLoop(ctx context.Context) {
@@ -102,23 +105,18 @@ type freshTorrentReader interface {
 var _ freshTorrentReader = (*qbittorrent.SyncManager)(nil)
 
 func (s *Service) startScheduledSearchRun(ctx context.Context, settings *models.CrossSeedSearchSettings) (*models.CrossSeedSearchRun, error) {
-	if settings.InstanceID == nil {
+	if len(settings.InstanceIDs) == 0 {
 		return nil, errScheduleNoInstance
 	}
-	instanceID := *settings.InstanceID
+	return s.startScheduledScan(ctx, settings, settings.InstanceIDs)
+}
+
+func (s *Service) startScheduledScan(ctx context.Context, settings *models.CrossSeedSearchSettings, instanceIDs []int) (*models.CrossSeedSearchRun, error) {
 	if s.searchRunActive() {
 		return nil, ErrSearchRunActive
 	}
-	read := s.syncManager.GetTorrentRefs
-	if fresh, ok := s.syncManager.(freshTorrentReader); ok {
-		read = fresh.GetTorrentRefsFresh
-	}
-	if _, err := read(ctx, instanceID, qbittorrent.TorrentRefFilter{}); err != nil {
-		return nil, fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
-	}
-
-	run, err := s.StartSearchRun(ctx, SearchRunOptions{
-		InstanceID:             instanceID,
+	opts := SearchRunOptions{
+		InstanceIDs:            instanceIDs,
 		Categories:             settings.Categories,
 		Tags:                   settings.Tags,
 		ExcludeCategories:      settings.ExcludeCategories,
@@ -132,19 +130,31 @@ func (s *Service) startScheduledSearchRun(ctx context.Context, settings *models.
 		Kind:                   models.CrossSeedSearchRunKindScheduled,
 		ScheduleMaxSearches:    settings.ScheduleMaxSearches,
 		ScheduleMaxAgeDays:     settings.ScheduleMaxAgeDays,
-	})
-	if err != nil {
+	}
+	if err := selectSearchInstances(&opts); err != nil {
 		return nil, err
+	}
+	if !opts.combined() {
+		if err := s.readSingleSource(ctx, opts.InstanceID); err != nil {
+			return nil, err
+		}
+	}
+
+	run, err := s.StartSearchRun(ctx, opts)
+	if err != nil {
+		return nil, s.singleSourceRouteOutage(ctx, &opts, err)
 	}
 
 	s.scheduleMu.Lock()
 	s.scheduleLastStart = run.StartedAt
 	s.scheduleMu.Unlock()
-	if err := s.automationStore.SetLastScheduledSearchRun(context.WithoutCancel(ctx), run.StartedAt); err != nil {
-		log.Warn().Err(err).Msg("[CROSSSEED-SCHEDULE] Failed to save the start of the scheduled run")
+	if !opts.combined() {
+		if err := s.automationStore.SetLastScheduledSearchRun(context.WithoutCancel(ctx), run.StartedAt); err != nil {
+			log.Warn().Err(err).Msg("[CROSSSEED-SCHEDULE] Failed to save the start of the scheduled run")
+		}
 	}
 	s.endScheduleOutage()
-	log.Info().Int64("runID", run.ID).Int("instanceID", instanceID).Msg("[CROSSSEED-SCHEDULE] Started a scheduled Library Scan run")
+	log.Info().Int64("runID", run.ID).Ints("instanceIDs", opts.InstanceIDs).Msg("[CROSSSEED-SCHEDULE] Started a scheduled Library Scan run")
 	return run, nil
 }
 
@@ -173,7 +183,7 @@ func (s *Service) nextScheduledSearchRunAt(ctx context.Context) *time.Time {
 	if s.automationStore == nil {
 		return nil
 	}
-	settings, err := s.GetSearchSettings(ctx)
+	settings, err := s.loadSearchSettings(ctx)
 	if err != nil || !settings.ScheduleEnabled {
 		return nil
 	}
@@ -198,30 +208,38 @@ func (s *Service) scheduledStartFailed(ctx context.Context, err error) {
 	reason := scheduleBlockedReason(err)
 	log.Warn().Err(err).Str("reason", reason).Msg("[CROSSSEED-SCHEDULE] A scheduled Library Scan run could not start; trying again in an hour")
 
+	refused, noSource := errors.AsType[*NoSearchSourceError](err)
 	s.scheduleMu.Lock()
 	s.scheduleRetryAt = time.Now().UTC().Add(libraryScheduleRetryDelay)
 	notified := s.scheduleFailureNotified
-	s.scheduleFailureNotified = true
+	s.scheduleFailureNotified = notified || !noSource
 	s.scheduleMu.Unlock()
-	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch})
+	defer s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, ResourceID: scheduleActivityID})
 
+	var push systemnotice.Push
+	if noSource {
+		push = s.scheduleOutagePush(context.WithoutCancel(ctx), refused)
+	}
 	if reason != "" {
-		s.systemNotices.OpenWithReason(systemnotice.LibraryScanScheduleBlocked, reason, err.Error()) //nolint:contextcheck // the notification has its own timeout, as each System notice does
+		s.systemNotices.OpenWithPush(systemnotice.LibraryScanScheduleBlocked, reason, err.Error(), push) //nolint:contextcheck // the notification has its own timeout, as each System notice does
 		return
 	}
 	if notified {
 		return
 	}
-	msg := fmt.Sprintf("The Library Scan schedule could not start a run: %v. qui tries again every hour.", err)
-	s.notifier.Notify(context.WithoutCancel(ctx), notifications.Event{
+	s.notifier.Notify(context.WithoutCancel(ctx), scheduleFailedEvent(err))
+}
+
+func scheduleFailedEvent(err error) notifications.Event {
+	return notifications.Event{
 		Type:         notifications.EventCrossSeedSearchFailed,
 		InstanceName: "Library Scan schedule",
-		Message:      msg,
+		Message:      fmt.Sprintf("The Library Scan schedule could not start a run: %v. qui tries again every hour.", err),
 		ErrorMessage: err.Error(),
 		ErrorMessages: []string{
 			err.Error(),
 		},
-	})
+	}
 }
 
 func (s *Service) endScheduleOutage() {
@@ -229,10 +247,17 @@ func (s *Service) endScheduleOutage() {
 	s.scheduleRetryAt = time.Time{}
 	s.scheduleFailureNotified = false
 	s.scheduleMu.Unlock()
+	if _, blocked := s.systemNotices.Opening(systemnotice.LibraryScanScheduleBlocked); !blocked {
+		return
+	}
 	s.systemNotices.Close(systemnotice.LibraryScanScheduleBlocked)
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, ResourceID: scheduleActivityID})
 }
 
 func scheduleBlockedReason(err error) string {
+	if refused, ok := errors.AsType[*NoSearchSourceError](err); ok {
+		return refused.blockedReason()
+	}
 	switch {
 	case errors.Is(err, errTorznabPickNoIndexer):
 		return scheduleBlockedTorznabPickNoIndexer

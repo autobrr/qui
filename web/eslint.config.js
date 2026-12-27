@@ -350,7 +350,7 @@ export default withModalGuard(tseslint.config([
   },
   {
     files: ['src/pages/*.tsx'],
-    ignores: ['**/*.test.tsx', 'src/pages/{Login,NotFound,Setup,Torrents}.tsx'],
+    ignores: ['**/*.test.tsx', 'src/pages/{Login,NotFound,Pair,Setup,Torrents}.tsx'],
     rules: {
       'no-restricted-syntax': ['error', ...pageSelectors],
     },

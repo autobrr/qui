@@ -22,6 +22,7 @@ type crossSeedRunsRig struct {
 	*permissionRig
 	runID        int64
 	libraryRunID int64
+	events       searchEvents
 }
 
 func newCrossSeedRunsRig(t *testing.T) *crossSeedRunsRig {

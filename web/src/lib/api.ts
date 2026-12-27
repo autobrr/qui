@@ -233,6 +233,7 @@ function runResultsSearch(params: RunResultsParams): string {
   if (params.class !== undefined) search.set("class", params.class)
   if (params.reason) search.set("reason", params.reason)
   if (params.q) search.set("q", params.q)
+  if (params.instanceId !== undefined) search.set("instanceId", params.instanceId.toString())
   return searchSuffix(search)
 }
 
@@ -683,6 +684,8 @@ function isGlobalRunResult(data: unknown): data is GlobalRunResult {
   return typeof data === "object" && data !== null && "instances" in data && Array.isArray(data.instances)
 }
 
+export class SessionExpiredError extends Error {}
+
 export class APIError extends Error {
   status: number
   data?: unknown
@@ -841,7 +844,7 @@ class ApiClient {
     setSignedInHint(false)
     clearBootCache()
     window.location.href = withBasePath("/login")
-    throw new Error("Session expired")
+    throw new SessionExpiredError("Session expired")
   }
 
   private shouldForceLogout(status: number, endpoint: string, errorMessage: string): boolean {
@@ -894,6 +897,13 @@ class ApiClient {
     return this.request<AuthResponse>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ username, password, remember_me: rememberMe }),
+    })
+  }
+
+  async approvePairing(codeChallenge: string, manageTorrents: boolean): Promise<{ code: string }> {
+    return this.request("/auth/pair/approve", {
+      method: "POST",
+      body: JSON.stringify({ codeChallenge, manageTorrents }),
     })
   }
 
@@ -2076,7 +2086,8 @@ class ApiClient {
   }
 
   async startCrossSeedSearchRun(payload: SitePick & {
-    instanceId: number
+    instanceId?: number
+    instanceIds?: number[]
     categories: string[]
     tags: string[]
     excludeCategories: string[]
@@ -2085,6 +2096,8 @@ class ApiClient {
     cooldownMinutes: number
     skipIndividualEpisodes?: boolean
     maxAddedAgeDays?: number
+    seededSearchTags?: string[]
+    skipAutoResumeSeededSearch?: boolean
   }): Promise<CrossSeedSearchRun> {
     return this.request<CrossSeedSearchRun>("/cross-seed/search/run", {
       method: "POST",
@@ -2104,8 +2117,8 @@ class ApiClient {
     await this.request("/cross-seed/run/cancel", { method: "POST" })
   }
 
-  async listCrossSeedSearchRuns(instanceId: number, params: RunListParams = {}): Promise<LibraryRunList> {
-    return this.request<LibraryRunList>(`/cross-seed/search/runs${runListSearch(params, { instanceId: instanceId.toString() })}`)
+  async listCrossSeedSearchRuns(instanceId: number | undefined, params: RunListParams = {}): Promise<LibraryRunList> {
+    return this.request<LibraryRunList>(`/cross-seed/search/runs${runListSearch(params, instanceId === undefined ? {} : { instanceId: instanceId.toString() })}`)
   }
 
   async listCrossSeedSearchRunResults(runId: number, params: RunResultsParams = {}): Promise<CrossSeedRunResultsPage> {

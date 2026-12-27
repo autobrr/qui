@@ -111,7 +111,7 @@
   },
   "scan": {
     "title": "做种库扫描",
-    "description": "遍历你在所选实例上已做种的种子，将相同内容合并为最早的副本，并对每个唯一发布进行一次 Torznab 查询。如果启用了 Gazelle，还会尝试 RED/OPS API 匹配。",
+    "description": "遍历你在每个所选实例上已做种的种子，将相同内容合并为最早的副本，并对该实例的每个唯一发布进行一次 Torznab 查询。如果启用了 Gazelle，还会尝试 RED/OPS API 匹配。",
     "intervalLabel": "种子间扫描间隔（秒）",
     "waitTimeDescription": "扫描下一个做种种子前的等待时间。最小 {{min}} 秒。",
     "cooldownLabel": "冷却时间（分钟）",
@@ -121,8 +121,8 @@
     "skipIndividualEpisodesAutomationOff": "季度包自动组装已关闭。本次运行不会搜索季度包。",
     "maxAddedAgeLabel": "种子最长添加时间（天）",
     "maxAddedAgeDescription": "跳过添加时间超过该天数的种子。0 表示不限制。从未搜索过某个种子的索引器始终包含在内。",
-    "sourceInstance": "源实例",
-    "selectAnInstance": "选择一个实例",
+    "selectInstances": "选择实例",
+    "sourceInstances": "源实例",
     "addInstanceToSearch": "添加一个实例以搜索你已做种的种子。",
     "torznabIndexers": "Torznab 索引器",
     "indexersAndRedOps": "索引器和 RED/OPS 站点",
@@ -179,7 +179,7 @@
       "intervalLabel": "运行间隔（小时）",
       "intervalHelp": "从一次计划运行开始到下一次计划运行开始的时间。qui 重启后仍保留这段时间。",
       "maxSearchesLabel": "每次运行的最大搜索数",
-      "maxSearchesHelp": "当这么多种子发送过搜索后，计划运行停止。被冷却时间或筛选条件跳过的种子不计入。剩余的种子等待下一次运行。",
+      "maxSearchesHelp": "当这么多种子发送过搜索后，计划运行停止。所有所选实例共用此上限。被冷却时间或筛选条件跳过的种子不计入。剩余的种子等待下一次运行。",
       "maxAgeLabel": "只搜索最近添加的种子（天）",
       "maxAgeHelp": "计划运行会跳过添加时间早于这么多天的每个种子，对从未搜索过它的索引器也是如此。“开始运行”不使用此限制。",
       "runNow": "立即运行计划",
@@ -189,8 +189,11 @@
       "dueNow": "计划运行现在到期",
       "dueAfterCurrentRun": "计划运行将在当前运行结束后开始",
       "scheduledRunActive": "计划运行正在进行。",
-      "runNowHelp": "立即按已保存的计划设置开始扫描。",
-      "runNowBusy": "扫描正在运行。请等待其结束或将其取消。"
+      "runNowHelp": "立即按已保存的计划设置开始扫描，实例：{{instances}}。",
+      "runNowBusy": "扫描正在运行。请等待其结束或将其取消。",
+      "runNowSaved": "已保存的计划：{{instances}}",
+      "runNowNoInstance": "已保存的设置中没有实例。请选择一个，然后保存。",
+      "needsInstance": "计划至少需要一个实例。"
     },
     "stoppedAtLimit_other": "已在 {{limit}} 次搜索的上限处停止。{{count}} 个种子等待下一次运行。",
     "runFilters": {
@@ -202,7 +205,11 @@
     "advanced": "高级",
     "advancedSummary": "种子间等待 {{interval}} 秒，冷却 {{cooldown}} 分钟",
     "advancedSummaryNoInterval": "冷却 {{cooldown}} 分钟",
-    "startRunHelp": "立即按此表单中的设置开始扫描。"
+    "startRunHelp": "立即按此表单中的设置开始扫描。",
+    "disabledInstance": "{{name}}（已禁用）",
+    "selectionDisabled": "所选实例均已禁用。请启用其中一个，或选择其他实例。",
+    "currentlyProcessingOn": "{{instance}} 当前处理：",
+    "sourceInstancesHelp": "qui 会搜索你在此处所选每个实例上做种的种子。此卡片的所有设置都适用于每个所选实例。当实例有辅种实例时，qui 会把为它找到的辅种添加到对应的辅种实例。运行会跳过在 qui 中已禁用的所选实例。如果某个实例或其辅种实例没有响应，qui 会跳过它，并搜索其他所选实例。"
   },
   "rules": {
     "hardlinkReflink": "硬链接 / 引用链接模式",
@@ -434,7 +441,6 @@
     "noIndexersConfigured": "未配置 Torznab 索引器",
     "pickInstanceBeforeRunning": "运行 RSS 自动化前请先选择至少一个要搜索的实例。",
     "saveSettingsFirst": "请先保存 RSS 自动化设置以应用更新的要搜索的实例后再运行。",
-    "selectInstanceToRun": "请选择一个要运行的实例",
     "seededSearchNeedsGazelle": "所选的 RED/OPS 站点没有 API 密钥",
     "enableGazelleDescription": "请在 Gazelle (OPS/RED) 设置中添加 API 密钥，或选择其他站点。",
     "seededSearchNeedsTorznabOrGazelle": "做种搜索需要 Torznab 或 Gazelle",
@@ -916,7 +922,8 @@
     "title": "来源筛选",
     "noneSet": "所有分类和标签，未排除任何项",
     "someSet_one": "已设置 {{count}} 个筛选",
-    "someSet_other": "已设置 {{count}} 个筛选"
+    "someSet_other": "已设置 {{count}} 个筛选",
+    "missingFrom": "无法加载 {{instances}} 的分类和标签。"
   },
   "runHistory": {
     "title": "最近的 RSS 运行",
@@ -928,7 +935,8 @@
     "filterLabel": "运行",
     "filters": {
       "added": "已添加",
-      "failed": "失败"
+      "failed": "失败",
+      "failedOrWarnings": "失败或有警告"
     },
     "showOlder": "显示更早的运行",
     "loadFailed": "无法加载运行记录",
@@ -949,7 +957,8 @@
       "unavailable_other": "{{count, number}} 个无校验结果",
       "wouldAdd_other": "将添加 {{count, number}} 个",
       "failedCount_other": "{{count, number}} 个失败",
-      "stranded_other": "{{count, number}} 个滞留"
+      "stranded_other": "{{count, number}} 个滞留",
+      "warnings": "已完成，但有警告"
     },
     "checked_other": "已检查 {{count, number}} 个",
     "searched_other": "已搜索 {{searched, number}} / {{count, number}} 个",
@@ -964,7 +973,8 @@
       "noMatches": "没有符合搜索的结果",
       "showing": "显示 {{shown, number}} / {{total, number}}",
       "newResults_other": "{{count, number}} 条新结果",
-      "showNew": "显示"
+      "showNew": "显示",
+      "warning": "警告：{{message}}"
     },
     "detail": {
       "error": "错误",
@@ -972,6 +982,25 @@
       "route": "路由",
       "matches": "匹配",
       "for": "对应"
+    },
+    "source": {
+      "listLabel": "实例",
+      "filterLabel": "实例",
+      "all": "所有实例",
+      "count_other": "{{count}} 个实例",
+      "outage": "{{instance}} 不可用：{{cause}}",
+      "waiting_other": "{{count, number}} 个等待中",
+      "states": {
+        "pending": "等待中",
+        "searching": "搜索中",
+        "completed": "已完成",
+        "nothingDue": "没有待搜索项",
+        "noMatches": "没有种子符合筛选条件",
+        "unavailable": "未搜索",
+        "interrupted": "已中断",
+        "disabled": "已禁用",
+        "stopped": "已停止"
+      }
     }
   }
 }

@@ -87,6 +87,8 @@ var definitions = map[Kind]definition{
 			"gazelle_pick_no_key":     "The Library Scan settings pick only RED or OPS, and no picked site has an API key. Add the key in the Gazelle (OPS/RED) settings, or pick other sites in the Library Scan settings. qui tries again every hour.",
 			"no_indexer":              "No indexer is enabled. Enable a Torznab indexer, or add a RED or OPS key in the Gazelle (OPS/RED) settings. qui tries again every hour.",
 			"instance_missing":        "The instance in the saved Library Scan settings does not exist. Pick an instance in the Library Scan settings, then save. qui tries again every hour.",
+			"instances_disabled":      "Each instance in the saved Library Scan settings is turned off in qui. Turn on an instance, or pick another one in the Library Scan settings. qui tries again every hour.",
+			"instances_unavailable":   "qui cannot search any instance in the saved Library Scan settings. Make sure that qBittorrent runs and that qui can connect to it, also for the Cross-seed instance. qui tries again every hour.",
 		},
 	},
 	RedactedKeyRejected: keyRejected("Redacted"),
@@ -114,6 +116,19 @@ type Notice struct {
 	OpenedAt    time.Time `json:"openedAt"`
 }
 
+type PushWhen int
+
+const (
+	PushOnOpen PushWhen = iota
+	PushAlways
+	PushNever
+)
+
+type Push struct {
+	When      PushWhen
+	Otherwise *notifications.Event
+}
+
 type Module struct {
 	notifier notifications.Notifier
 
@@ -133,7 +148,19 @@ func (m *Module) Open(kind Kind, cause string) {
 }
 
 func (m *Module) OpenWithReason(kind Kind, reason, cause string) {
+	m.OpenWithPush(kind, reason, cause, Push{})
+}
+
+func (m *Module) OpenWithPush(kind Kind, reason, cause string, push Push) {
+	notice, opened := m.set(kind, reason, cause)
+	if push.When == PushAlways || push.When == PushOnOpen && opened {
+		m.send(notice, push.Otherwise)
+	}
+}
+
+func (m *Module) set(kind Kind, reason, cause string) (notice Notice, opened bool) {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	notice, isOpen := m.open[kind]
 	if !isOpen {
 		m.openings++
@@ -144,10 +171,7 @@ func (m *Module) OpenWithReason(kind Kind, reason, cause string) {
 	notice.Reason = reason
 	notice.Cause = cause
 	m.open[kind] = notice
-	m.mu.Unlock()
-	if !isOpen {
-		m.send(notice)
-	}
+	return notice, !isOpen
 }
 
 func (m *Module) Close(kind Kind) {
@@ -195,7 +219,7 @@ func (m *Module) List() []Notice {
 	return notices
 }
 
-func (m *Module) send(notice Notice) {
+func (m *Module) send(notice Notice, otherwise *notifications.Event) {
 	if m.notifier == nil {
 		return
 	}
@@ -207,6 +231,7 @@ func (m *Module) send(notice Notice) {
 		Title:        def.title,
 		Message:      def.fix(notice.Reason) + "\nCause: " + notice.Cause,
 		ErrorMessage: notice.Cause,
+		Otherwise:    otherwise,
 	})
 }
 

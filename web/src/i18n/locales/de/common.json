@@ -582,8 +582,16 @@
             "menuFix": "Einen Indexer aktivieren"
           },
           "instance_missing": {
-            "fix": "Die Instanz in den gespeicherten Einstellungen des Bibliotheks-Scans existiert nicht. Wähle eine Instanz in den Einstellungen des Bibliotheks-Scans und speichere. qui versucht es jede Stunde erneut.",
+            "fix": "In den gespeicherten Einstellungen des Bibliotheks-Scans ist keine Quell-Instanz ausgewählt, oder die ausgewählten existieren nicht mehr. Wähle mindestens eine Instanz in den Einstellungen des Bibliotheks-Scans und speichere. qui versucht es jede Stunde erneut.",
             "menuFix": "Instanz wählen, dann speichern"
+          },
+          "instances_disabled": {
+            "fix": "Alle Instanzen in den gespeicherten Einstellungen des Bibliotheks-Scans sind in qui deaktiviert. Aktiviere mindestens eine davon oder wähle eine aktivierte Instanz in den Einstellungen des Bibliotheks-Scans und speichere. qui versucht es jede Stunde erneut.",
+            "menuFix": "Instanz aktivieren oder andere wählen"
+          },
+          "instances_unavailable": {
+            "fix": "Keine Instanz in den gespeicherten Einstellungen des Bibliotheks-Scans kann durchsucht werden. Prüfe, ob qBittorrent und jede Cross-Seed-Instanz online sind, oder wähle eine andere Instanz in den Einstellungen des Bibliotheks-Scans und speichere. qui versucht es jede Stunde erneut.",
+            "menuFix": "Prüfen, ob qBittorrent online ist"
           }
         }
       }

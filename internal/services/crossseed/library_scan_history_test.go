@@ -146,7 +146,7 @@ func TestRefreshSearchQueue_BulkLoadsSearchHistory(t *testing.T) {
 	require.Equal(t, int64(1), rig.counted.indexerHistoryQueries.Load())
 	require.Equal(t, int64(1), rig.counted.searchHistoryQueries.Load())
 	require.Equal(t, 9, state.run.TotalTorrents, "items 0..9 are recent and item 10 inherits recent cooldown from its duplicate")
-	require.Nil(t, state.historySnapshot, "snapshot must be released after building the queue")
+	require.Nil(t, state.source.historySnapshot, "snapshot must be released after building the queue")
 }
 
 func TestRefreshSearchQueue_ReadsTheHistoryOnceOnlyForALargeQueue(t *testing.T) {
