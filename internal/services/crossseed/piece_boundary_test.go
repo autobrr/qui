@@ -399,7 +399,6 @@ func TestHasUnsafeIgnoredExtras(t *testing.T) {
 		require.True(t, result.Safe)
 		require.Equal(t, "no ignored files", result.Reason)
 	})
-
 }
 
 func TestHasUnsafeUnmaterializedSourcePieces(t *testing.T) {
