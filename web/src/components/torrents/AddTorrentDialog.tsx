@@ -1185,6 +1185,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                   <Label htmlFor="category">{t("addTorrentDialog.options.category")}</Label>
                   <CategoryPicker
                     id="category"
+                    creatable
                     categories={categories}
                     value={field.state.value}
                     onChange={field.handleChange}
