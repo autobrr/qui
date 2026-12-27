@@ -864,7 +864,7 @@ func (s *OrphanScanStore) GetFilesForDeletion(ctx context.Context, runID int64) 
 		SELECT id, run_id, file_path, file_size, modified_at, status, error_message, is_abandoned_dir, link_base_dir_only
 		FROM orphan_scan_files
 		WHERE run_id = ? AND status = 'pending'
-		ORDER BY file_path
+		ORDER BY link_base_dir_only, file_path
 	`, runID)
 	if err != nil {
 		return nil, err
