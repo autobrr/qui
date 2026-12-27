@@ -21,7 +21,7 @@ import { cn, formatBytes } from "@/lib/utils"
 import type { DiscScanRun, TorrentFile } from "@/types"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ChevronDown, ChevronRight, File, Folder, Search, X } from "lucide-react"
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { fileRowActions, hasFileRowActions } from "./file-row-actions"
 import { ContextMenuActions, RowActionsMenu } from "./RowActions"
@@ -163,10 +163,6 @@ export const TorrentFileTable = memo(function TorrentFileTable({
       return row ? row.node.id : `row-${index}`
     }, [filteredRows]),
   })
-
-  useEffect(() => {
-    virtualizer.measure()
-  }, [filteredRows.length, virtualizer])
 
   const virtualRows = virtualizer.getVirtualItems()
 
