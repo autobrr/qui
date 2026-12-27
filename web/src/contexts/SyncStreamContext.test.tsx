@@ -1182,15 +1182,14 @@ describe("SyncStreamContext", () => {
       expect(MockEventSource.instances).toHaveLength(1)
     })
 
-    it("frees the connection of a tab that opened in the background", () => {
+    it("opens no connection in a tab that loads in the background until it is shown", () => {
       hide()
       renderActivity()
-      const source = MockEventSource.instances[0]
-      act(() => source.emitOpen())
-
       act(() => vi.advanceTimersByTime(STREAM_HIDDEN_PAUSE_MS))
+      expect(MockEventSource.instances).toHaveLength(0)
 
-      expect(source.closed).toBe(true)
+      show()
+      expect(MockEventSource.instances).toHaveLength(1)
     })
 
     it("stops a waiting reconnect and reports the stream as not usable", () => {

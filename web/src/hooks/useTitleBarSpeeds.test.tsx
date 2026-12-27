@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import type { ReactNode } from "react"
@@ -244,6 +244,67 @@ it.each([
     unmount()
     client.clear()
   } finally {
+    vi.useRealTimers()
+  }
+})
+
+function renderPausedTitle() {
+  const client = new QueryClient()
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  )
+  const view = renderHook(() => useTitleBarSpeeds({ instanceId: 1 }), { wrapper })
+  const setHidden = (hidden: boolean) => {
+    focusManager.setFocused(!hidden)
+    Object.assign(mocks.visibility, { isHidden: hidden, isHiddenDelayed: hidden, isVisible: !hidden })
+    mocks.streamState.connected = false
+    view.rerender()
+  }
+  return { ...view, client, setHidden }
+}
+
+it("shows newer stream speeds, then polled speeds, in a hidden tab without a stream, and keeps them on return", async () => {
+  vi.useFakeTimers()
+  try {
+    mocks.getTransferInfo.mockResolvedValue({ dl_info_speed: 1, up_info_speed: 1 })
+    const { result, setHidden, unmount, client } = renderPausedTitle()
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    act(() => mocks.onStreamMessage?.({ data: { serverState: { dl_info_speed: 9, up_info_speed: 9 } } } as TorrentStreamPayload))
+
+    let answer: (value: { dl_info_speed: number; up_info_speed: number }) => void = () => {}
+    mocks.getTransferInfo.mockImplementation(() => new Promise(resolve => { answer = resolve }))
+    act(() => setHidden(true))
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000) })
+    expect(result.current).toBe("D: 9 B/s U: 9 B/s")
+
+    await act(async () => { answer({ dl_info_speed: 4, up_info_speed: 4 }); await vi.advanceTimersByTimeAsync(0) })
+    expect(result.current).toBe("D: 4 B/s U: 4 B/s")
+
+    act(() => setHidden(false))
+    expect(result.current).toBe("D: 4 B/s U: 4 B/s")
+    unmount()
+    client.clear()
+  } finally {
+    focusManager.setFocused(undefined)
+    vi.useRealTimers()
+  }
+})
+
+it("polls a hidden tab again 30 seconds after a failed poll", async () => {
+  vi.useFakeTimers()
+  try {
+    mocks.getTransferInfo.mockRejectedValueOnce(new Error("unreachable")).mockResolvedValue({ dl_info_speed: 3, up_info_speed: 3 })
+    const { result, setHidden, unmount, client } = renderPausedTitle()
+    act(() => setHidden(true))
+    await act(async () => { await vi.advanceTimersByTimeAsync(27_000) })
+    expect(mocks.getTransferInfo).toHaveBeenCalledTimes(1)
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(9000) })
+    expect(result.current).toBe("D: 3 B/s U: 3 B/s")
+    unmount()
+    client.clear()
+  } finally {
+    focusManager.setFocused(undefined)
     vi.useRealTimers()
   }
 })

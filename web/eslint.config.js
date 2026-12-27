@@ -157,6 +157,7 @@ const layers = ['types', 'utils', 'config', 'i18n', 'lib', 'contexts', 'hooks', 
 
 const effectHooks = {
   'src/hooks/useActivityListener.ts': 'Passes each activity event of the sync stream to a listener while the component is mounted.',
+  'src/hooks/useBackgroundInterval.ts': 'Runs a callback at an interval that the browser does not slow down in a hidden tab.',
   'src/hooks/useCloseOnBack.ts': 'Routes browser close requests to the top open panel.',
   'src/hooks/useCommandOwner.ts': 'Registers a Command owner with the shortcut listener while the owner is mounted.',
   'src/hooks/useCrossSeedFilter.ts': 'Discards a pending cross-seed filter when the user leaves the instance.',

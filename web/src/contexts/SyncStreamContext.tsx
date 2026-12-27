@@ -1211,7 +1211,7 @@ export function SyncStreamProvider({ children }: { children: React.ReactNode }) 
     }
 
     if (document.visibilityState !== "visible") {
-      handleVisibilityChange()
+      pauseConnection()
     }
     document.addEventListener("visibilitychange", handleVisibilityChange)
     return () => {
