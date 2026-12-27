@@ -14,22 +14,19 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
 	internalqbittorrent "github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
 func TestAddRSSFeedFailureHidesTheFeedKey(t *testing.T) {
 	const key = "fedcba9876543210fedcba9876543210"
-	logs := &lockedLog{}
-	origLogger := log.Logger
-	log.Logger = zerolog.New(logs).Level(zerolog.ErrorLevel)
-	t.Cleanup(func() { log.Logger = origLogger })
+	logs := logbudget.Capture(t, zerolog.ErrorLevel)
 	stub := qbtstub.New(t, t.TempDir())
 	db := testdb.NewMigratedSQLite(t, t.Name())
 	instanceStore, err := models.NewInstanceStore(db, make([]byte, 32))

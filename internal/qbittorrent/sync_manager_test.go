@@ -28,13 +28,13 @@ import (
 	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/secrets"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -1130,10 +1130,7 @@ func TestFetchTorrentFilesWithRetry_CancellationStopsRequests(t *testing.T) {
 }
 
 func TestGetTorrentFilesBatch_PartialFailureLogCapsErrorSample(t *testing.T) {
-	var buf bytes.Buffer
-	originalLogger := log.Logger
-	log.Logger = zerolog.New(&buf).Level(zerolog.DebugLevel)
-	t.Cleanup(func() { log.Logger = originalLogger })
+	buf := logbudget.Capture(t, zerolog.DebugLevel)
 
 	responses := make(map[string][]torrentFilesResponse, 5)
 	hashes := make([]string, 0, 5)
@@ -2413,15 +2410,13 @@ func loggedTimes(t *testing.T, message string) func() []time.Time {
 	t.Helper()
 	var mu sync.Mutex
 	var times []time.Time
-	originalLogger := log.Logger
-	log.Logger = log.Logger.Hook(zerolog.HookFunc(func(_ *zerolog.Event, _ zerolog.Level, msg string) {
+	logbudget.Watch(t, func(_ zerolog.Level, msg string) {
 		if msg == message {
 			mu.Lock()
 			times = append(times, time.Now())
 			mu.Unlock()
 		}
-	}))
-	t.Cleanup(func() { log.Logger = originalLogger })
+	})
 	return func() []time.Time {
 		mu.Lock()
 		defer mu.Unlock()

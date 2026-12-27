@@ -4,7 +4,6 @@
 package automations
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -15,11 +14,11 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -305,10 +304,7 @@ func TestResolveMovePath_DefaultSavePath(t *testing.T) {
 }
 
 func TestRenderPathTemplate_LogLevel(t *testing.T) {
-	var logs bytes.Buffer
-	previous := log.Logger
-	log.Logger = zerolog.New(&logs)
-	t.Cleanup(func() { log.Logger = previous })
+	logs := logbudget.Capture(t, zerolog.TraceLevel)
 
 	evalCtx := &EvalContext{CategorySavePaths: map[string]string{"": "/downloads"}}
 	for path, want := range map[string]string{
@@ -319,7 +315,7 @@ func TestRenderPathTemplate_LogLevel(t *testing.T) {
 		_, ok := renderPathTemplate(path, qbt.Torrent{Hash: "abc", Category: "gone"}, nil, evalCtx)
 		require.False(t, ok, path)
 		var entry struct{ Level string }
-		require.NoError(t, json.Unmarshal(logs.Bytes(), &entry), path)
+		require.NoError(t, json.Unmarshal([]byte(logs.String()), &entry), path)
 		require.Equal(t, want, entry.Level, path)
 	}
 }

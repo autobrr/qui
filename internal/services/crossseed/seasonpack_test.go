@@ -18,7 +18,6 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/rls"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/fsops"
@@ -26,6 +25,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/arr"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/stringutils"
@@ -756,15 +756,7 @@ func TestMatchEpisodeCandidates_FilterLogLevels(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			previousLogger := log.Logger
-			previousLevel := zerolog.GlobalLevel()
-			var buf bytes.Buffer
-			log.Logger = zerolog.New(&buf).Level(zerolog.TraceLevel)
-			zerolog.SetGlobalLevel(zerolog.TraceLevel)
-			t.Cleanup(func() {
-				log.Logger = previousLogger
-				zerolog.SetGlobalLevel(previousLevel)
-			})
+			buf := logbudget.Capture(t, zerolog.TraceLevel)
 
 			inst := &models.Instance{ID: 1, Name: "Test", IsActive: true}
 			cached := buildCrossInstanceViews(inst, tt.locals)

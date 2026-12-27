@@ -22,13 +22,13 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/testutil"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 type fakeRequirer struct {
@@ -503,16 +503,10 @@ func eachBackend(t *testing.T, body func(t *testing.T, e *cleanupEnv)) {
 }
 
 func captureLogFields(t *testing.T, level zerolog.Level, field string) func() [][2]string {
-	var mu sync.Mutex
-	var buf strings.Builder
-	orig := log.Logger
-	log.Logger = zerolog.New(lockedWriter{&mu, &buf}).Level(level)
-	t.Cleanup(func() { log.Logger = orig })
+	logs := logbudget.Capture(t, level)
 	return func() [][2]string {
-		mu.Lock()
-		defer mu.Unlock()
 		var out [][2]string
-		for line := range strings.Lines(buf.String()) {
+		for line := range strings.Lines(logs.String()) {
 			var entry map[string]any
 			require.NoError(t, json.Unmarshal([]byte(line), &entry))
 			var value string
@@ -532,29 +526,16 @@ func captureLogFields(t *testing.T, level zerolog.Level, field string) func() []
 	}
 }
 
-type lockedWriter struct {
-	mu *sync.Mutex
-	w  *strings.Builder
-}
-
-func (l lockedWriter) Write(p []byte) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.w.Write(p)
-}
-
 func captureLogs(t *testing.T, level zerolog.Level) func() []string {
 	var mu sync.Mutex
 	var msgs []string
-	orig := log.Logger
-	log.Logger = log.Logger.Hook(zerolog.HookFunc(func(_ *zerolog.Event, l zerolog.Level, msg string) {
+	logbudget.Watch(t, func(l zerolog.Level, msg string) {
 		if l >= level {
 			mu.Lock()
 			msgs = append(msgs, msg)
 			mu.Unlock()
 		}
-	}))
-	t.Cleanup(func() { log.Logger = orig })
+	})
 	return func() []string {
 		mu.Lock()
 		defer mu.Unlock()

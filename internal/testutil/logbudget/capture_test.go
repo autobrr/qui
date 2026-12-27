@@ -1,0 +1,58 @@
+// Copyright (c) 2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package logbudget
+
+import (
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
+	"github.com/stretchr/testify/require"
+)
+
+func TestCaptureHearsAGoroutineThatOutlivesAnEarlierCapture(t *testing.T) {
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				log.Warn().Msg("from the background")
+			}
+		}
+	}()
+	defer func() {
+		close(stop)
+		<-stopped
+	}()
+
+	for range 50 {
+		t.Run("capture", func(t *testing.T) {
+			lines := Capture(t, zerolog.WarnLevel)
+			log.Warn().Msg("from the test")
+			require.Equal(t, 1, strings.Count(lines.String(), "from the test"))
+		})
+	}
+}
+
+func TestOverlappingCapturesEachKeepTheirLevel(t *testing.T) {
+	warnings := Capture(t, zerolog.WarnLevel)
+	lines := Count(t, func() {
+		log.Debug().Msg("detail")
+		log.Warn().Msg("problem")
+	})
+
+	require.Equal(t, Lines{{Level: "debug", Message: "detail"}: 1, {Level: "warn", Message: "problem"}: 1}, lines)
+	require.JSONEq(t, `{"level":"warn","message":"problem"}`, warnings.String())
+}
+
+func TestCountHearsLinesAfterCodeReplacedTheLogger(t *testing.T) {
+	log.Logger = zerolog.New(io.Discard)
+
+	require.Equal(t, 1, Count(t, func() { log.Debug().Msg("detail") }).Message("detail"))
+}

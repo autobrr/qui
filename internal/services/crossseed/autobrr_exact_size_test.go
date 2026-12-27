@@ -4,17 +4,17 @@
 package crossseed
 
 import (
-	"bytes"
 	"context"
+	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/arr"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestCheckWebhookReportedSizeFallback(t *testing.T) {
@@ -289,14 +289,6 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 }
 
 func TestCheckWebhookNearMissLog(t *testing.T) {
-	previousLogger := log.Logger
-	previousLevel := zerolog.GlobalLevel()
-	t.Cleanup(func() {
-		log.Logger = previousLogger
-		zerolog.SetGlobalLevel(previousLevel)
-	})
-	zerolog.SetGlobalLevel(zerolog.DebugLevel)
-
 	instance := &models.Instance{ID: 12, Name: "primary", IsActive: true}
 	tests := []struct {
 		name         string
@@ -329,8 +321,7 @@ func TestCheckWebhookNearMissLog(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var logs bytes.Buffer
-			log.Logger = zerolog.New(&logs).Level(zerolog.DebugLevel)
+			logs := logbudget.Capture(t, zerolog.DebugLevel)
 			service := testService(t, Parts{
 				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 				Sync: newFakeSyncManager(instance, []qbt.Torrent{{
@@ -344,7 +335,7 @@ func TestCheckWebhookNearMissLog(t *testing.T) {
 			})
 			require.NoError(t, err)
 			require.False(t, response.CanCrossSeed)
-			require.Equal(t, tt.wantLog, bytes.Contains(logs.Bytes(), []byte("Webhook check: rejected near miss")))
+			require.Equal(t, tt.wantLog, strings.Contains(logs.String(), "Webhook check: rejected near miss"))
 		})
 	}
 }

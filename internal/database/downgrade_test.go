@@ -4,7 +4,6 @@
 package database
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,8 +12,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func openSQLiteForDowngrade(path, version string, migrations Migrations) error {
@@ -114,10 +114,7 @@ func TestAnUnknownMigrationStartsWithAWarningWhenTheRecordIsNotNewer(t *testing.
 			path := filepath.Join(dir, "qui.db")
 			require.NoError(t, openSQLiteForDowngrade(path, tt.newer, copyTestMigrations(t, "reverted")))
 
-			var out bytes.Buffer
-			previous := log.Logger
-			log.Logger = zerolog.New(&out)
-			t.Cleanup(func() { log.Logger = previous })
+			out := logbudget.Capture(t, zerolog.TraceLevel)
 
 			require.NoError(t, openSQLiteForDowngrade(path, tt.older, copyTestMigrations(t)))
 

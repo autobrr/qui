@@ -4,7 +4,6 @@
 package sse
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -16,11 +15,11 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/secrets"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestInitPhaseWritesDirectlyToSocket(t *testing.T) {
@@ -201,20 +200,10 @@ func TestWritePayloadToSessionFlushesHTTPFlusher(t *testing.T) {
 	require.Equal(t, uint64(0), manager.eventsDropped.Load())
 }
 
-func captureSSELogs(t *testing.T) *bytes.Buffer {
+func captureSSELogs(t *testing.T) *logbudget.Log {
 	t.Helper()
 
-	var buf bytes.Buffer
-	origLogger := log.Logger
-	origLevel := zerolog.GlobalLevel()
-	log.Logger = zerolog.New(&buf).Level(zerolog.TraceLevel)
-	zerolog.SetGlobalLevel(zerolog.TraceLevel)
-	t.Cleanup(func() {
-		log.Logger = origLogger
-		zerolog.SetGlobalLevel(origLevel)
-	})
-
-	return &buf
+	return logbudget.Capture(t, zerolog.TraceLevel)
 }
 
 func requireSSEPayloadFlushLog(t *testing.T, logOutput, payloadType string) {

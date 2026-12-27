@@ -16,12 +16,11 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/testutil"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestReadMainDataHint(t *testing.T) {
@@ -105,9 +104,7 @@ func TestReadMainDataHint(t *testing.T) {
 }
 
 func BenchmarkHandleSyncMainData(b *testing.B) {
-	previous := log.Logger
-	log.Logger = zerolog.Nop()
-	b.Cleanup(func() { log.Logger = previous })
+	logbudget.Silence(b)
 
 	const numTorrents = 10000
 	var payload bytes.Buffer

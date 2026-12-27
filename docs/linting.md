@@ -34,6 +34,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 |---|---|
 | No code comments | `make lint-ratchet`, ESLint `qui/no-comments` |
 | No real `time.Sleep` in a Go test | `make lint-ratchet` (`testsleep`) |
+| A test reads the log through `logbudget.Capture`, `Watch`, or `Count`, and never replaces `log.Logger`, which races with each goroutine that still logs. `internal/config` sets the logger in production, so its tests may | `make lint-ratchet` (`logswap`), `TestCaptureHearsAGoroutineThatOutlivesAnEarlierCapture` |
 | A torrent hash in a test fixture is 40 or 64 hex characters | `make lint-ratchet` (`testhash`), ESLint `qui/fixture-hash`. A hash that a helper builds or a map with another name holds: the reviewer rule |
 | A struct, not `map[string]any` | `make lint-ratchet` (`mapany`) |
 | Read the link count and file identity of a local path through the local fsops backend (`internal/fsops/local/identity_*.go`) | forbidigo (`Stat_t`/`Statx_t` `Nlink`, `Ino`), `TestIdentity_HardlinkedFileReadsTwoLinksOnEveryRead`, `TestGetHardlinkIndex_FailedIdentityReadLeavesNoScope` |
@@ -95,7 +96,7 @@ To prove that a new forbidigo or depguard rule fires, add a temporary violation 
 
 ## Ratchet
 
-The linters in `scripts/ratchet/golangci.yml` are rules that existing code does not pass yet. `scripts/ratchet/allowlist.json` records the number of problems in each file that broke a rule when the rule was added. `go run ./scripts/ratchet` applies them, together with the counters of its own (`offlog`, `mapany`, `hashset`, `hashcase`, `testsleep`, `testhash`, `sitepick`, `testhook`), the held ESLint suppressions, the file size limit, and the comment ban. Each failure message says what to change. The total of a linter never grows past its total on the base branch.
+The linters in `scripts/ratchet/golangci.yml` are rules that existing code does not pass yet. `scripts/ratchet/allowlist.json` records the number of problems in each file that broke a rule when the rule was added. `go run ./scripts/ratchet` applies them, together with the counters of its own (`offlog`, `mapany`, `hashset`, `hashcase`, `testsleep`, `testhash`, `sitepick`, `testhook`, `logswap`), the held ESLint suppressions, the file size limit, and the comment ban. Each failure message says what to change. The total of a linter never grows past its total on the base branch.
 
 - The linters in the ratchet, except `gocognit`, accept `//nolint:<linter> // reason` when the code is correct on purpose.
 - To get the count for a new or split file, run `go run ./scripts/ratchet` before you edit `allowlist.json`. Each "reports N problems, the allowlist allows M" line names the file, the linter, and N.

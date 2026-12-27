@@ -4,7 +4,6 @@
 package runhistory_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -16,11 +15,11 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/runhistory"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestALiveRunPublishesAtMostOnceASecond(t *testing.T) {
@@ -146,10 +145,7 @@ func TestAnIdleRunStopsItsTimer(t *testing.T) {
 }
 
 func TestAFailingProgressSaveWarnsOnceUntilItSucceedsAgain(t *testing.T) {
-	var out bytes.Buffer
-	previous := log.Logger
-	log.Logger = zerolog.New(&out)
-	t.Cleanup(func() { log.Logger = previous })
+	out := logbudget.Capture(t, zerolog.TraceLevel)
 
 	synctest.Test(t, func(t *testing.T) {
 		outcomes := []error{errors.New("database is locked"), errors.New("database is locked"), nil, errors.New("database is locked"), errors.New("database is locked"), nil}
