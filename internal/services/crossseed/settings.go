@@ -98,16 +98,10 @@ func (s *automationSettingsReader) savedAutomationSettings(ctx context.Context) 
 }
 
 func (s *Service) ListBlocklist(ctx context.Context, instanceID int) ([]*models.CrossSeedBlocklistEntry, error) {
-	if s.blocklistStore == nil {
-		return nil, errors.New("blocklist store unavailable")
-	}
 	return s.blocklistStore.List(ctx, instanceID)
 }
 
 func (s *Service) UpsertBlocklistEntry(ctx context.Context, instanceID int, hash infohash.Hash, note, name string) (*models.CrossSeedBlocklistEntry, error) {
-	if s.blocklistStore == nil {
-		return nil, errors.New("blocklist store unavailable")
-	}
 	return s.blocklistStore.Upsert(ctx, instanceID, hash, note, s.blockedTorrent(ctx, instanceID, hash, name))
 }
 
@@ -121,9 +115,6 @@ func (s *Service) blockedTorrent(ctx context.Context, instanceID int, hash infoh
 }
 
 func (s *Service) DeleteBlocklistEntry(ctx context.Context, instanceID int, infoHash infohash.Hash) error {
-	if s.blocklistStore == nil {
-		return errors.New("blocklist store unavailable")
-	}
 	if err := s.blocklistStore.Delete(ctx, instanceID, infoHash); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrBlocklistEntryNotFound
@@ -134,15 +125,7 @@ func (s *Service) DeleteBlocklistEntry(ctx context.Context, instanceID int, info
 }
 
 func (s *Service) UpdateAutomationSettings(ctx context.Context, settings *models.CrossSeedAutomationSettings) (*models.CrossSeedAutomationSettings, error) {
-	if settings == nil {
-		return nil, errors.New("settings cannot be nil")
-	}
-
 	s.validateAndNormalizeSettings(settings)
-
-	if s.automationStore == nil {
-		return nil, errors.New("automation storage not configured")
-	}
 
 	s.settingsMu.Lock()
 	defer s.settingsMu.Unlock()
@@ -251,10 +234,6 @@ func (s *Service) loadSearchSettings(ctx context.Context) (*models.CrossSeedSear
 func (s *Service) PatchSearchSettings(ctx context.Context, patch SearchSettingsPatch) (*models.CrossSeedSearchSettings, error) {
 	ctx, cancel := settingsQueryContext(ctx)
 	defer cancel()
-
-	if s.automationStore == nil {
-		return nil, errors.New("automation storage not configured")
-	}
 
 	s.settingsMu.Lock()
 	defer s.settingsMu.Unlock()

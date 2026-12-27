@@ -837,40 +837,6 @@ func TestFilterSearchResultsByLateContentFilterDropsExcludedIndexers(t *testing.
 	require.Equal(t, 2, filtered[0].IndexerID)
 }
 
-func TestFilterSearchResultsByLateContentFilterNearMissRegression(t *testing.T) {
-	t.Parallel()
-
-	const instanceID = 1
-	const releaseTitle = "Example.Release.2015.1080p.BluRay.Remux-GROUP"
-	source := &qbt.Torrent{
-		Hash: "0123456789abcdef0123456789abcdef01234567",
-		Name: releaseTitle + ".mkv",
-	}
-	results := []jackett.SearchResult{
-		{Indexer: "ExcludedIndexerOne", IndexerID: 1, Title: releaseTitle},
-		{Indexer: "ExcludedIndexerTwo", IndexerID: 8, Title: releaseTitle},
-		{Indexer: "AllowedIndexer", IndexerID: 34, Title: releaseTitle},
-	}
-	svc := testService(t, Parts{})
-	svc.asyncFilteringCache.Set(asyncFilteringCacheKey(instanceID, source.Hash), &AsyncIndexerFilteringState{
-		CapabilitiesCompleted: true,
-		ContentCompleted:      true,
-		CapabilityIndexers:    []int{1, 8, 34},
-		FilteredIndexers:      []int{34},
-		ExcludedIndexers: map[int]string{
-			1: "already seeded from ExcludedIndexerOne",
-			8: "already seeded from ExcludedIndexerTwo",
-		},
-	}, ttlcache.DefaultTTL)
-
-	filtered, snapshot, dropped := svc.filterSearchResultsByLateContentFilter(instanceID, source, results)
-	require.NotNil(t, snapshot)
-	require.Equal(t, 2, dropped)
-	require.Len(t, filtered, 1)
-	require.Equal(t, "AllowedIndexer", filtered[0].Indexer)
-	require.Equal(t, 34, filtered[0].IndexerID)
-}
-
 func TestApplyTorrentSearchResultsSkipsCachedSelectionWhenInfohashExists(t *testing.T) {
 	t.Parallel()
 

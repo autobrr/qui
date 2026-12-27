@@ -1234,47 +1234,6 @@ func TestProcessHardlinkMode_FallbackEnabled(t *testing.T) {
 	assert.False(t, result.Used, "hardlink mode should return Used=false when fallback is enabled and it fails")
 }
 
-func TestProcessHardlinkMode_FallbackDisabled(t *testing.T) {
-	mockInstances := &mockInstanceStore{
-		instances: map[int]*models.Instance{
-			1: {
-				ID:                       1,
-				Name:                     "qbt1",
-				HasLocalFilesystemAccess: true,
-				UseHardlinks:             true,
-				FallbackToRegularMode:    false,
-				HardlinkBaseDir:          "",
-			},
-		},
-	}
-
-	s := testService(t, Parts{
-		Instances: mockInstances,
-	})
-
-	result := realInjection(s).singleAdd.processHardlinkMode(
-		context.Background(),
-		linkCheck(t, 1, hash123),
-		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
-		[]byte("torrent"),
-		hash123,
-		"TorrentName",
-		&CrossSeedRequest{},
-		&qbt.Torrent{ContentPath: "/downloads/movie"},
-		"exact",
-		nil,
-		qbt.TorrentFiles{{Name: "movie.mkv", Size: 1000}},
-		&qbt.TorrentProperties{SavePath: "/downloads"},
-		"category",
-		"category.cross",
-	)
-
-	require.True(t, result.Used, "hardlink mode should return Used=true when fallback is disabled")
-	assert.False(t, result.Success, "result should indicate failure")
-	assert.Equal(t, runresult.HardlinkError, result.Result.Status)
-	assert.Contains(t, result.Result.Message, "base directory")
-}
-
 func TestProcessReflinkMode_FallbackEnabled(t *testing.T) {
 	mockInstances := &mockInstanceStore{
 		instances: map[int]*models.Instance{

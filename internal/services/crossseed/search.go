@@ -624,10 +624,6 @@ func applyContentFilterSnapshot(info *TorrentInfo, snapshot *AsyncIndexerFilteri
 }
 
 func (s *Service) completedAsyncContentFilterSnapshot(instanceID int, hash string) (*AsyncIndexerFilteringState, string, bool) {
-	if s == nil {
-		return nil, "", false
-	}
-
 	cacheKey := asyncFilteringCacheKey(instanceID, hash)
 	cached, found := s.asyncFilteringCache.Get(cacheKey)
 	if !found {

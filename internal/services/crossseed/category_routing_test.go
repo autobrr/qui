@@ -20,11 +20,6 @@ func TestSourceClass(t *testing.T) {
 		want    string
 	}{
 		{
-			name:    "nil release",
-			release: nil,
-			want:    "",
-		},
-		{
 			name:    "plain WEB",
 			release: &rls.Release{Source: "WEB", Resolution: "1080p"},
 			want:    "WEB",

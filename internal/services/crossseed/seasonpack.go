@@ -960,7 +960,7 @@ type seasonLookup struct {
 }
 
 func (s *Service) lookupSeasonPackEpisodeTotal(ctx context.Context, torrentName string, packRelease *rls.Release) seasonLookup {
-	if s == nil || packRelease == nil || packRelease.Series <= 0 || torrentName == "" {
+	if packRelease == nil || packRelease.Series <= 0 || torrentName == "" {
 		return seasonLookup{}
 	}
 

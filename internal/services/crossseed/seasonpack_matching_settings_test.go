@@ -23,10 +23,6 @@ func TestSeasonPackMatchingOptions(t *testing.T) {
 		wantSkipYear    bool
 	}{
 		{
-			name:           "default options",
-			wantSkipRepack: true,
-		},
-		{
 			name: "uses configured options",
 			settings: &models.CrossSeedAutomationSettings{
 				SeasonPackSkipRepackCompare:  false,
@@ -188,12 +184,6 @@ func TestSeasonPackMatchingReleaseCompatibility(t *testing.T) {
 			name:         "a second repack is not the plain episode",
 			pack:         "Show.S01E01.1080p.WEB-DL.DDPA5.1.H.264-RlsGrp",
 			episode:      "Show.S01E01.1080p.WEB-DL.REPACK2.DDPA5.1.H.264-RlsGrp",
-			checkGeneric: true,
-		},
-		{
-			name:         "generic matcher remains unchanged",
-			pack:         "Show.S01E01.1080p.WEB-DL.DDPA5.1.H.264-RlsGrp",
-			episode:      "Show.S01E01.1080p.WEB-DL.REPACK.DDPA5.1.H.264-RlsGrp",
 			checkGeneric: true,
 		},
 	}

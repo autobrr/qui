@@ -192,10 +192,6 @@ func (s *Service) updateSearchRunWithRetry(ctx context.Context, run *models.Cros
 }
 
 func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*models.CrossSeedSearchRun, error) {
-	if s.automationStore == nil {
-		return nil, errors.New("cross-seed automation not configured")
-	}
-
 	if err := s.validateSearchRunOptions(ctx, &opts); err != nil {
 		return nil, err
 	}
@@ -421,9 +417,6 @@ type LibraryRunList struct {
 
 func (s *Service) ListSearchRuns(ctx context.Context, instanceID int, filter models.CrossSeedRunFilter, limit, offset int) (*LibraryRunList, error) {
 	list := &LibraryRunList{Runs: []LibraryRun{}}
-	if s.automationStore == nil {
-		return list, nil
-	}
 	runs, err := s.automationStore.ListSearchRuns(ctx, instanceID, filter, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("list library runs: %w", err)
@@ -479,9 +472,6 @@ func (s *Service) ListSearchRuns(ctx context.Context, instanceID int, filter mod
 }
 
 func (s *Service) SearchRunResults(ctx context.Context, runID int64, query runhistory.Query) (*runhistory.Page, error) {
-	if s.automationStore == nil {
-		return nil, ErrSearchRunNotFound
-	}
 	run, err := s.automationStore.GetSearchRun(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrSearchRunNotFound
@@ -954,10 +944,6 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 }
 
 func (s *Service) propagateDuplicateSearchHistory(ctx context.Context, candidate searchCandidate, processedAt time.Time, coveredIndexerIDs []int, gazelleStamped bool) {
-	if s.automationStore == nil {
-		return
-	}
-
 	source := candidate.source
 	for _, dupHash := range source.duplicateHashes[candidate.torrent.Hash] {
 		if strings.TrimSpace(dupHash) == "" {
@@ -1126,7 +1112,7 @@ func (s *Service) fillSearchSource(ctx context.Context, state *searchRunState, s
 	source.duplicateHashes = duplicates
 	source.duplicateSourceSites = s.duplicateGazelleSites(filtered, duplicates)
 
-	if s.automationStore != nil && len(queue) > 0 && (len(state.opts.SpecificHashes) == 0 || len(queue) > 10) {
+	if len(queue) > 0 && (len(state.opts.SpecificHashes) == 0 || len(queue) > 10) {
 		snapshot, err := s.loadSearchHistorySnapshot(ctx, state, source)
 		if err != nil {
 			return 0, fmt.Errorf("load search history: %w", err)

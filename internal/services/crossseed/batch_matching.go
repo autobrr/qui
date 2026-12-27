@@ -1052,7 +1052,7 @@ func (s *Service) classifyCandidates(
 }
 
 func isTorrentViewSeeding(view *qbittorrent.CrossInstanceTorrentView) bool {
-	if view == nil || view.TorrentView == nil || view.Torrent == nil || view.Progress < 1.0 {
+	if view.Progress < 1.0 {
 		return false
 	}
 	switch view.State {

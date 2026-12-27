@@ -763,7 +763,6 @@ func TestAdderCheck(t *testing.T) {
 		existingOn    int
 		findErr       error
 		link          *adderLink
-		noRoutes      bool
 		wantStatus    string
 		wantMessage   string
 		wantMessageRe string
@@ -802,7 +801,6 @@ func TestAdderCheck(t *testing.T) {
 		},
 		{name: "blocklist of a Source instance does not apply", link: &adderLink{fromSource: true, blocked: true}},
 		{name: "no saved route checks no other instance", link: &adderLink{unsaved: true}, existing: existing, existingOn: 2},
-		{name: "without the route service no linked instance is checked", link: &adderLink{}, noRoutes: true, existing: existing, existingOn: 2},
 	}
 
 	for _, tt := range tests {
@@ -815,10 +813,7 @@ func TestAdderCheck(t *testing.T) {
 			}
 			rig := newAdderRig(t, &adderFake{existing: tt.existing, existingOn: tt.existingOn, findErr: tt.findErr}, blocklist)
 			if tt.link != nil {
-				routes := adderRoutes(t, db, *tt.link)
-				if !tt.noRoutes {
-					rig.adder.routes = routes
-				}
+				rig.adder.routes = adderRoutes(t, db, *tt.link)
 			}
 			check, refusal := rig.adder.Check(t.Context(), 1, tt.facts, mustParseHash(t, adderV1), mustParseHash(t, adderV2))
 

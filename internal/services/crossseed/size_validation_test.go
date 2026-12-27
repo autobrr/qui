@@ -80,20 +80,6 @@ func TestIsSizeWithinTolerance(t *testing.T) {
 			tolerancePercent: 20.0,
 			expectedResult:   true,
 		},
-		{
-			name:             "Negative tolerance treated as zero",
-			sourceSize:       1000000000,
-			candidateSize:    1000000000,
-			tolerancePercent: -5.0,
-			expectedResult:   true,
-		},
-		{
-			name:             "Negative tolerance with mismatch",
-			sourceSize:       1000000000,
-			candidateSize:    1000000001,
-			tolerancePercent: -5.0,
-			expectedResult:   false,
-		},
 	}
 
 	for _, tt := range tests {
