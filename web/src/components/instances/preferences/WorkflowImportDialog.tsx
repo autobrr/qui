@@ -29,7 +29,7 @@ import type { RulePart } from "@/lib/workflow-rule-file"
 import { createScopedRule, GLOBAL_SCOPE, instanceScope, invalidateRules, loadRuleNames, rulesQueryKey, type WorkflowScope } from "@/lib/workflow-scope"
 import type { InstanceResponse } from "@/types"
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query"
-import { AlertTriangle, FileUp, Upload } from "lucide-react"
+import { AlertTriangle, Download, FileUp } from "lucide-react"
 import { memo, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useGlobalImportSkips } from "./useGlobalRuleSkips"
@@ -206,7 +206,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
                 pending={runImport.isPending}
                 className="max-w-full overflow-hidden"
               >
-                <Upload />
+                <Download />
                 <span className="truncate max-sm:sr-only">{importButtonLabel}</span>
                 <span className="truncate sm:hidden" aria-hidden>{runImport.isPending
                   ? t("preferences.workflowsOverview.workflowImport.importing")
