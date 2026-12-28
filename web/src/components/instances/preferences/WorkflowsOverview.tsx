@@ -688,11 +688,11 @@ export function WorkflowsOverview() {
         />
         <CardAction className="flex items-center gap-2 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:mt-2 max-sm:justify-self-stretch max-sm:*:h-10 max-sm:*:flex-1">
           <Button variant="outline" size="sm" onClick={() => setWorkflowImportOpen(true)}>
-            <Upload className="h-4 w-4 mr-2" />
+            <Download className="h-4 w-4 mr-2" />
             {t("preferences.workflowsOverview.import")}
           </Button>
           <Button variant="outline" size="sm" onClick={() => setWorkflowExportOpen(true)}>
-            <Download className="h-4 w-4 mr-2" />
+            <Upload className="h-4 w-4 mr-2" />
             {t("preferences.workflowsOverview.export")}
           </Button>
         </CardAction>
