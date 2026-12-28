@@ -22,11 +22,6 @@ func TestIsTVEpisode(t *testing.T) {
 		expected bool
 	}{
 		{
-			name:     "nil release",
-			release:  nil,
-			expected: false,
-		},
-		{
 			name:     "empty release",
 			release:  &rls.Release{},
 			expected: false,
@@ -183,27 +178,6 @@ func TestRejectSeasonPackFromEpisode(t *testing.T) {
 			name:         "season pack vs season pack (allowed)",
 			newR:         seasonPack,
 			existingR:    &rls.Release{Series: 2, Episode: 0},
-			expectReject: false,
-			expectReason: "",
-		},
-		{
-			name:         "nil new release",
-			newR:         nil,
-			existingR:    episode,
-			expectReject: false,
-			expectReason: "",
-		},
-		{
-			name:         "nil existing release",
-			newR:         seasonPack,
-			existingR:    nil,
-			expectReject: false,
-			expectReason: "",
-		},
-		{
-			name:         "both nil releases",
-			newR:         nil,
-			existingR:    nil,
 			expectReject: false,
 			expectReason: "",
 		},

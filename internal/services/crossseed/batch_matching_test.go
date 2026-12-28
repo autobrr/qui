@@ -37,8 +37,6 @@ func TestIsTorrentViewSeeding(t *testing.T) {
 		view     *qbittorrent.CrossInstanceTorrentView
 		expected bool
 	}{
-		{name: "nil view", view: nil, expected: false},
-		{name: "nil torrent view", view: &qbittorrent.CrossInstanceTorrentView{}, expected: false},
 		{name: "uploading with full progress", view: mkView(1.0, qbt.TorrentStateUploading), expected: true},
 		{name: "stalledUP with full progress", view: mkView(1.0, qbt.TorrentStateStalledUp), expected: true},
 		{name: "queuedUP with full progress", view: mkView(1.0, qbt.TorrentStateQueuedUp), expected: true},

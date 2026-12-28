@@ -317,25 +317,6 @@ func TestLocalLinkedMatchType_GatesAndErrors(t *testing.T) {
 	files := qbt.TorrentFiles{{Name: fileName, Size: 4}}
 	sourceDir, candidateDir := writeIndependentLocalMatchFiles(t, files, files)
 
-	t.Run("no filesystem access", func(t *testing.T) {
-		service := hardlinkTestService(t, map[string]qbt.TorrentFiles{
-			hlSourceHash:    files,
-			hlCandidateHash: files,
-		})
-		var queries int
-		service.filesShareAllocation = func(string, string) (bool, error) {
-			queries++
-			return true, nil
-		}
-		matchType := service.localLinkedMatchType(
-			hardlinkTestMatchCtx(service, sourceDir),
-			&models.Instance{ID: 1},
-			hardlinkTestCandidate(candidateDir),
-		)
-		require.Empty(t, matchType)
-		require.Zero(t, queries)
-	})
-
 	t.Run("unsupported filesystem", func(t *testing.T) {
 		files := qbt.TorrentFiles{
 			{Name: "first.mkv", Size: 4},

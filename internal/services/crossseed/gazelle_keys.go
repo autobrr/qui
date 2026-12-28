@@ -26,9 +26,6 @@ func (s *Service) newGazelleClient(site gazellemusic.Site, key string) *gazellem
 
 func (s *Service) buildGazelleClientSet(ctx context.Context, settings *models.CrossSeedAutomationSettings) (*gazelleClientSet, error) {
 	out := &gazelleClientSet{byHost: map[string]*gazellemusic.Client{}, keyErrs: map[string]error{}}
-	if s == nil {
-		return out, nil
-	}
 	out.keyGens = s.gazelleKeyGensNow()
 	if settings == nil {
 		loaded, err := s.GetAutomationSettings(ctx)

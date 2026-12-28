@@ -511,10 +511,6 @@ func (s *Service) ReconcileInterruptedRuns(ctx context.Context) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if s.automationStore == nil {
-		return
-	}
-
 	now := time.Now().UTC()
 	const msg = "run interrupted (qui restarted or crashed)"
 

@@ -452,11 +452,3 @@ func TestAlternateTitlesWaitForTheBuildAndAskWithTheOldestName(t *testing.T) {
 		require.Equal(t, "Lantern.Ward.S01E03.1080p.WEB-DL.H.264-GRP", source.askedReleases()[0].TorrentName)
 	})
 }
-
-func TestAlternateTitlesWithoutASourceHoldNothing(t *testing.T) {
-	a := newAlternateTitleIndex(nil, nil)
-
-	require.Nil(t, holdName(a, "Lantern.Ward.S01E01.1080p.WEB-DL.H.264-GRP", 1))
-	require.Empty(t, a.of(nil, 0))
-	a.drop(nil)
-}

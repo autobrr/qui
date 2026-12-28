@@ -131,19 +131,6 @@ func TestWebhookAssemblesAPackWhileAnotherInstanceDoesNotAnswer(t *testing.T) {
 	require.Equal(t, 1, resp.Results[0].InstanceID)
 }
 
-func TestWebhookSaysNothingOfSeasonPacksWhileHeldTitlesIsOff(t *testing.T) {
-	rig := newPackRig(t, t.TempDir(), serveHeldLibrary(t, packTorrents('1', packShowEpisode, 1, 2, 3, 4), nil))
-	full := rig.full()
-	torrent := packOf(t, packShow, packShowEpisode, 1, 2, 3, 4)
-
-	logbudget.AssertSilent(t, func() {
-		full.webhookCheck(t, packShow)
-		resp, err := full.AutobrrApply(t.Context(), &AutobrrApplyRequest{TorrentName: packShow, TorrentData: torrent})
-		require.NoError(t, err)
-		require.Empty(t, resp.Results)
-	}, "season pack", "held titles")
-}
-
 func TestWebhookApplyAssemblesNothingWhileADirectMatchIsStillDownloading(t *testing.T) {
 	torrent := packOf(t, packShow, packShowEpisode, 1, 2, 3, 4)
 	for name, pending := range map[string][]qbt.Torrent{

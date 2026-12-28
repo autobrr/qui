@@ -145,9 +145,6 @@ func isCrossDeviceLinkError(err error) bool {
 }
 
 func (s *partialPoolCoordinator) wake(wake partialPoolWake) {
-	if s == nil || s.partialPoolWake == nil {
-		return
-	}
 	select {
 	case s.partialPoolWake <- wake:
 	default:
@@ -156,7 +153,7 @@ func (s *partialPoolCoordinator) wake(wake partialPoolWake) {
 }
 
 func (s *partialPoolCoordinator) joinEnabled(ctx context.Context, instance *models.Instance, hasExtras bool, req *CrossSeedRequest, requireComplete bool) bool {
-	if s == nil || s.automationStore == nil || instance == nil || req == nil || !hasExtras || requireComplete ||
+	if instance == nil || req == nil || !hasExtras || requireComplete ||
 		req.SkipRecheck || req.SkipAutoResume || models.FilesystemAccessMode(instance) != models.FilesystemModeLocal {
 		return false
 	}
@@ -218,9 +215,6 @@ func (s *partialPoolCoordinator) join(
 	replaceablePaths map[string]struct{},
 	descriptors []partialPoolFileDescriptor,
 ) (*models.CrossSeedPartialPool, *models.CrossSeedPartialPoolMember, error) {
-	if s == nil || s.automationStore == nil || s.syncManager == nil {
-		return nil, nil, errors.New("partial pool storage or qBittorrent service unavailable")
-	}
 	memberKey, infohashV1, infohashV2, parsedDescriptors, err := partialPoolParsedIdentity(torrentBytes)
 	if err != nil {
 		return nil, nil, err
@@ -330,7 +324,7 @@ func (s *partialPoolCoordinator) addedPartialPoolFiles(ctx context.Context, inst
 }
 
 func (s *partialPoolCoordinator) recordPartialPoolRecheckRequested(ctx context.Context, now time.Time, member *models.CrossSeedPartialPoolMember) bool {
-	if s == nil || s.automationStore == nil || member == nil {
+	if member == nil {
 		return false
 	}
 	if !s.transitionPartialPoolMember(ctx, member, member.Status, models.PartialPoolMemberMutation{Reason: new(models.PartialPoolReasonOf(models.PartialPoolReasonRecheckRequested))}) {
@@ -346,7 +340,7 @@ func (s *partialPoolCoordinator) recordPartialPoolRecheckRequested(ctx context.C
 }
 
 func (s *partialPoolCoordinator) recordPartialPoolRecheckObserved(ctx context.Context, now time.Time, member *models.CrossSeedPartialPoolMember) bool {
-	if s == nil || s.automationStore == nil || member == nil {
+	if member == nil {
 		return false
 	}
 	if !s.transitionPartialPoolMember(ctx, member, member.Status, models.PartialPoolMemberMutation{
@@ -368,7 +362,7 @@ func (s *partialPoolCoordinator) markPartialPoolMemberManual(ctx context.Context
 }
 
 func (s *partialPoolCoordinator) markPartialPoolMemberManualWithPause(ctx context.Context, member *models.CrossSeedPartialPoolMember, reason models.PartialPoolReason, pending bool) bool {
-	if s == nil || s.automationStore == nil || member == nil {
+	if member == nil {
 		return false
 	}
 	return s.transitionPartialPoolMember(ctx, member, models.CrossSeedPartialPoolMemberStatusManual, models.PartialPoolMemberMutation{
@@ -400,10 +394,6 @@ func (s *Service) RunPartialPoolCoordinator(ctx context.Context) {
 }
 
 func (s *partialPoolCoordinator) run(ctx context.Context) {
-	if s == nil || s.automationStore == nil || s.syncManager == nil {
-		return
-	}
-
 	startedAt := time.Now()
 	pendingObservation, nextAdmission, retryFullScan := s.reconcilePartialPoolsScheduled(ctx, startedAt, partialPoolWake{}, true)
 	nextActiveRecovery := startedAt.Add(partialPoolActiveRecoveryInterval)
@@ -806,9 +796,6 @@ func (s *partialPoolCoordinator) observeRequestedPartialPoolRechecks(ctx context
 }
 
 func (s *partialPoolCoordinator) forcePartialPoolTorrentSnapshot(ctx context.Context, instanceID int, read qbittorrent.TorrentRead) ([]*qbt.Torrent, bool) {
-	if s == nil || s.syncManager == nil {
-		return nil, false
-	}
 	syncCtx, cancel := context.WithTimeout(ctx, partialPoolRecheckPollSyncTimeout)
 	defer cancel()
 	torrents, err := s.syncManager.TorrentRefs(syncCtx, instanceID, read)
@@ -2932,7 +2919,7 @@ func (s *partialPoolCoordinator) partialPoolMemberModeEnabled(ctx context.Contex
 	if member == nil {
 		return false, errors.New("partial pool member is required")
 	}
-	if s == nil || s.instanceStore == nil {
+	if s.instanceStore == nil {
 		return false, errors.New("partial pool instance store is unavailable")
 	}
 	instance, err := s.instanceStore.Get(ctx, member.InstanceID)

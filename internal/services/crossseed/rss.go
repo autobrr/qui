@@ -66,11 +66,6 @@ func (s *Service) StartAutomation(ctx context.Context) {
 	s.automationMu.Lock()
 	defer s.automationMu.Unlock()
 
-	if s.automationStore == nil {
-		log.Warn().Msg("Cross-seed automation disabled: missing store")
-		return
-	}
-
 	if s.automationCancel != nil {
 		return
 	}
@@ -110,10 +105,6 @@ func (s *Service) CancelAutomationRun() bool {
 }
 
 func (s *Service) RunAutomation(ctx context.Context, opts AutomationRunOptions) (*models.CrossSeedRun, error) {
-	if s.automationStore == nil {
-		return nil, errors.New("cross-seed automation not configured")
-	}
-
 	if !s.runActive.CompareAndSwap(false, true) {
 		return nil, ErrAutomationRunning
 	}
@@ -307,9 +298,6 @@ type AutomationRunList struct {
 
 func (s *Service) ListAutomationRuns(ctx context.Context, filter models.CrossSeedRunFilter, limit, offset int) (*AutomationRunList, error) {
 	list := &AutomationRunList{Runs: []AutomationRun{}}
-	if s.automationStore == nil {
-		return list, nil
-	}
 	runs, err := s.automationStore.ListRuns(ctx, filter, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("list automation runs: %w", err)
@@ -362,9 +350,6 @@ func (s *Service) ListAutomationRuns(ctx context.Context, filter models.CrossSee
 }
 
 func (s *Service) AutomationRunResults(ctx context.Context, runID int64, query runhistory.Query) (*runhistory.Page, error) {
-	if s.automationStore == nil {
-		return nil, ErrAutomationRunNotFound
-	}
 	run, err := s.automationStore.GetRun(ctx, runID)
 	if err != nil {
 		return nil, fmt.Errorf("load automation run: %w", err)
@@ -459,10 +444,6 @@ func (s *Service) waitTimer(ctx context.Context, timer *time.Timer, delay time.D
 func (s *Service) computeNextRunDelay(ctx context.Context, settings *models.CrossSeedAutomationSettings) (time.Duration, bool) {
 	if settings == nil || !settings.Enabled {
 		return 5 * time.Minute, false
-	}
-
-	if s.automationStore == nil {
-		return time.Hour, false
 	}
 
 	intervalMinutes := settings.RunIntervalMinutes
@@ -993,10 +974,6 @@ type rssRun struct {
 }
 
 func (s *Service) markFeedItem(ctx context.Context, result jackett.SearchResult, previous, status models.CrossSeedFeedItemStatus, infoHash *string) {
-	if s.automationStore == nil {
-		return
-	}
-
 	if status == previous && infoHash == nil {
 		if err := s.automationStore.TouchFeedItem(ctx, result.GUID, result.IndexerID, time.Now()); err != nil {
 			log.Debug().Err(err).Str("guid", redact.URLString(result.GUID)).Msg("Failed to refresh cross-seed feed item last seen")
@@ -1018,10 +995,6 @@ func (s *Service) markFeedItem(ctx context.Context, result jackett.SearchResult,
 }
 
 func (s *Service) buildAutomationSnapshots(ctx context.Context, targetInstanceIDs []int, settings *models.CrossSeedAutomationSettings) *automationSnapshots {
-	if s == nil {
-		return nil
-	}
-
 	instances, err := s.resolveInstances(ctx, normalizeInstanceIDs(targetInstanceIDs))
 	if err != nil {
 		log.Warn().Err(err).Msg("Failed to resolve instances for automation snapshot")
@@ -1180,10 +1153,6 @@ func boundRSSPrecheckCandidates(matches []boundAnnouncementMatch) []CrossSeedCan
 }
 
 func (s *Service) automationCacheKey(name string, findIndividual bool) string {
-	if s == nil {
-		return ""
-	}
-
 	if isTVSeasonPack(s.matcher().parseSeasonPackName(name)) {
 		return fmt.Sprintf("pack|%s|%t", name, findIndividual)
 	}

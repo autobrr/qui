@@ -88,9 +88,6 @@ func (s *Service) libraryScheduleTick(ctx context.Context) time.Duration {
 }
 
 func (s *Service) RunScheduledSearchNow(ctx context.Context) (*models.CrossSeedSearchRun, error) {
-	if s.automationStore == nil {
-		return nil, errors.New("cross-seed automation not configured")
-	}
 	settings, err := s.GetSearchSettings(ctx)
 	if err != nil {
 		return nil, err
@@ -180,9 +177,6 @@ func (s *Service) nextScheduledSearchRun(ctx context.Context, settings *models.C
 }
 
 func (s *Service) nextScheduledSearchRunAt(ctx context.Context) *time.Time {
-	if s.automationStore == nil {
-		return nil
-	}
 	settings, err := s.loadSearchSettings(ctx)
 	if err != nil || !settings.ScheduleEnabled {
 		return nil

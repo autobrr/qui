@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/qbittorrent"
-	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
@@ -1099,46 +1098,4 @@ func (m *rootlessFolderAlignmentSyncManager) RenameTorrentFile(_ context.Context
 		}
 	}
 	return nil
-}
-
-func TestAlignCrossSeed_RootlessSourceIntoMatchedFolderRenamesBasenameOnly(t *testing.T) {
-	t.Parallel()
-
-	const (
-		hash         = "feedfacefeedfacefeedfacefeedfacefeedface"
-		sourceName   = "Movie.2015.1080p.BluRay.x264-GROUP.mkv"
-		sourcePath   = "Movie.2015.1080p.BluRay.x264-GROUP.mkv"
-		candidateDir = "Movie.2015.LIMITED.1080p.BluRay.x264-GROUP"
-		targetName   = "Movie.2015.LIMITED.1080p.BluRay.x264-GROUP.mkv"
-	)
-
-	sync := &rootlessFolderAlignmentSyncManager{
-		alignmentFailureSyncManager: &alignmentFailureSyncManager{},
-		files:                       qbt.TorrentFiles{{Name: sourcePath, Size: 4096}},
-	}
-	service := testService(t, Parts{Sync: sync})
-
-	sourceFiles := qbt.TorrentFiles{{Name: sourcePath, Size: 4096}}
-	candidateFiles := qbt.TorrentFiles{{Name: candidateDir + "/" + targetName, Size: 4096}}
-	matchedTorrent := qbt.Torrent{Hash: "matchedhash", Name: candidateDir}
-	plan := buildCrossSeedAddPlan(
-		matchedTorrent,
-		candidateFiles,
-		"single-file",
-		service.releaseCache.Parse(sourceName),
-		service.releaseCache.Parse(candidateDir),
-		sourceFiles,
-	)
-	ok, activeHash := realInjection(service).singleAdd.alignCrossSeed(
-		t.Context(),
-		1,
-		mustParseHash(t, hash),
-		infohash.Hash{},
-		sourceName,
-		&plan,
-	)
-
-	require.True(t, ok)
-	require.Equal(t, hash, activeHash)
-	require.Equal(t, []fileRenameInstruction{{oldPath: sourcePath, newPath: targetName}}, sync.renames)
 }

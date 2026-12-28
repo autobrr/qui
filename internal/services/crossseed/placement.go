@@ -96,7 +96,7 @@ func rootlessDestDir(matchedTorrent *qbt.Torrent, candidateFiles qbt.TorrentFile
 }
 
 func resolveRootlessContentDir(matchedTorrent *qbt.Torrent, candidateFiles qbt.TorrentFiles) string {
-	if matchedTorrent == nil || matchedTorrent.ContentPath == "" || len(candidateFiles) == 0 {
+	if matchedTorrent.ContentPath == "" || len(candidateFiles) == 0 {
 		return ""
 	}
 
