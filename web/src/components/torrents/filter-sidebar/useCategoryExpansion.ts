@@ -24,7 +24,7 @@ export interface CategoryExpansionInput {
   onFilterChange: (filters: TorrentFilters) => void
   categoryNames: readonly string[]
   allowSubcategories: boolean
-  subcategoriesSettled?: boolean
+  subcategoriesSettled: boolean
   isStaleData: boolean
 }
 
@@ -33,7 +33,7 @@ export function useCategoryExpansion({
   onFilterChange,
   categoryNames,
   allowSubcategories,
-  subcategoriesSettled = true,
+  subcategoriesSettled,
   isStaleData,
 }: CategoryExpansionInput) {
   const expandCategoryList = useCallback((list: string[]) => {

@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, render, screen } from "@testing-library/react"
+import { act, cleanup, render, screen } from "@testing-library/react"
 import type { ComponentProps } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -101,6 +101,33 @@ describe("FilterSidebar while the next instance loads", () => {
     rerender(sidebar({ ...props, isStaleData: false }))
 
     expect(onFilterChange).toHaveBeenCalledWith(expect.objectContaining({ expandedCategories: ["movies", "movies/hd"] }))
+  })
+
+  it.each([
+    { waitsFor: "the capabilities", instanceId: 2, before: { preferences: true, list: true } },
+    { waitsFor: "the subcategory preference", instanceId: 2, before: { capabilities: true, list: true } },
+    { waitsFor: "the category list", instanceId: 2, before: { capabilities: true, preferences: true } },
+    { waitsFor: "the category list of the unified view", instanceId: 0, before: {} },
+  ])("keeps the stored subcategories after a reload until $waitsFor arrives, then adds the new one", ({ instanceId, before }) => {
+    const onFilterChange = vi.fn()
+    const client = newClient()
+    const arrive = ({ capabilities, preferences, list }: { capabilities?: boolean, preferences?: boolean, list?: boolean }) => {
+      if (capabilities) client.setQueryData(instanceCapabilitiesQuery(2).queryKey, { supportsSubcategories: true })
+      if (preferences) client.setQueryData(["instance-preferences", 2], { use_subcategories: true })
+      return sidebar({
+        instanceId,
+        onFilterChange,
+        selectedFilters: makeFilters({ categories: ["movies"], expandedCategories: ["movies", "movies/old"] }),
+        ...(list ? { useSubcategories: true } : { categories: undefined, torrentCounts: undefined }),
+      }, client)
+    }
+    const { rerender } = render(arrive(before))
+
+    expect(onFilterChange).not.toHaveBeenCalled()
+
+    act(() => rerender(arrive({ capabilities: true, preferences: true, list: true })))
+
+    expect(onFilterChange).toHaveBeenLastCalledWith(expect.objectContaining({ expandedCategories: ["movies", "movies/hd"] }))
   })
 
   it("drops a folded category that is gone only from the lists of the instance on screen", () => {
