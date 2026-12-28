@@ -15,6 +15,7 @@ func SplitArgs(s string) []string {
 	var current strings.Builder
 	inQuote := false
 	quoteChar := rune(0)
+	closedQuote := false
 
 	for _, r := range s {
 		switch {
@@ -26,20 +27,22 @@ func SplitArgs(s string) []string {
 			case r == quoteChar:
 				inQuote = false
 				quoteChar = 0
+				closedQuote = true
 			default:
 				current.WriteRune(r)
 			}
 		case r == ' ' && !inQuote:
-			if current.Len() > 0 {
+			if current.Len() > 0 || closedQuote {
 				args = append(args, current.String())
 				current.Reset()
+				closedQuote = false
 			}
 		default:
 			current.WriteRune(r)
 		}
 	}
 
-	if current.Len() > 0 {
+	if current.Len() > 0 || closedQuote {
 		args = append(args, current.String())
 	}
 
