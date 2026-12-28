@@ -687,6 +687,23 @@ func TestValidateRule(t *testing.T) {
 			Delete: &models.DeleteAction{Enabled: true, Condition: cond(FieldSize)},
 			Pause:  &models.PauseAction{},
 		})},
+		{name: "pause with resume", edit: withConditions(&models.ActionConditions{
+			Pause:  &models.PauseAction{Enabled: true},
+			Resume: &models.ResumeAction{Enabled: true},
+		}), wantMsg: "Pause and Resume cancel each other out. Use only one of them in a workflow."},
+		{name: "pause with resume in a disabled rule", edit: func(r *models.Automation) {
+			r.Enabled = false
+			r.Conditions = &models.ActionConditions{Pause: &models.PauseAction{Enabled: true}, Resume: &models.ResumeAction{Enabled: true}}
+		}},
+		{name: "pause with a disabled resume", edit: withConditions(&models.ActionConditions{
+			Pause:  &models.PauseAction{Enabled: true},
+			Resume: &models.ResumeAction{},
+		})},
+		{name: "resume with a disabled pause", edit: withConditions(&models.ActionConditions{
+			Pause:  &models.PauseAction{},
+			Resume: &models.ResumeAction{Enabled: true},
+		})},
+		{name: "only resume", edit: withConditions(&models.ActionConditions{Resume: &models.ResumeAction{Enabled: true}})},
 		{name: "delete wait 0", edit: withConditions(&models.ActionConditions{Delete: &models.DeleteAction{Enabled: true, Condition: cond(FieldIsUnregistered), UnregisteredWaitSeconds: new(0)}})},
 		{name: "delete wait of 365 days", edit: withConditions(&models.ActionConditions{Delete: &models.DeleteAction{Enabled: true, Condition: cond(FieldIsUnregistered), UnregisteredWaitSeconds: new(31536000)}})},
 		{name: "negative delete wait", edit: withConditions(&models.ActionConditions{Delete: &models.DeleteAction{Enabled: true, Condition: cond(FieldIsUnregistered), UnregisteredWaitSeconds: new(-1)}}),

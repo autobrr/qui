@@ -224,6 +224,9 @@ func validateRuleSettings(rule *models.Automation, conditions *models.ActionCond
 	if !rule.Enabled {
 		return nil
 	}
+	if conditions.Pause != nil && conditions.Pause.Enabled && conditions.Resume != nil && conditions.Resume.Enabled {
+		return ruleError("Pause and Resume cancel each other out. Use only one of them in a workflow.")
+	}
 	if err := validateMovePath(conditions.Move); err != nil {
 		return err
 	}
