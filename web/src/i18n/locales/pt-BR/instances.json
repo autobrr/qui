@@ -1151,7 +1151,6 @@
       "expand": "Expandir",
       "today": "{{count}} hoje",
       "failed": "{{count}} falharam",
-      "notConfigured": "Não configurado",
       "summaryWait": "Espera: {{seconds}}s",
       "summaryRetry": "Tenta a cada: {{seconds}}s",
       "summaryMax": "Max {{count}}x",

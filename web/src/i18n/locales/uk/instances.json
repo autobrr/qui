@@ -1253,7 +1253,6 @@
       "off": "Вимкнено",
       "today": "{{count}} сьогодні",
       "failed": "{{count}} не вдалося",
-      "notConfigured": "Не налаштовано",
       "summaryWait": "Зачекайте {{seconds}}s",
       "summaryRetry": "Повторити {{seconds}}s",
       "summaryMax": "Макс {{count}}x",

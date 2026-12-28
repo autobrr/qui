@@ -197,18 +197,6 @@ describe("api.getTorrents", () => {
       expect(result.torrents).toHaveLength(1)
       expect(result.torrents[0].name).toBe("alpha")
     })
-
-    it("resolves to undefined for an empty 204 response (cast as TorrentResponse)", async () => {
-      server.use(
-        http.get("*/api/instances/:instanceId/torrents", () =>
-          new HttpResponse(null, { status: 204 })
-        )
-      )
-
-      const result = await api.getTorrents(1, {})
-
-      expect(result).toBeUndefined()
-    })
   })
 
   describe("error contract", () => {

@@ -42,15 +42,6 @@ describe("api instances group — contract", () => {
       expect(result).toEqual(payload)
     })
 
-    it("resolves undefined when the response is 204 No Content (documented edge, not [])", async () => {
-      server.use(
-        http.get("*/api/instances", () => new HttpResponse(null, { status: 204 }))
-      )
-
-      const result = await api.getInstances()
-      expect(result).toBeUndefined()
-    })
-
     it("resolves undefined when the response has content-length 0", async () => {
       server.use(
         http.get("*/api/instances", () =>

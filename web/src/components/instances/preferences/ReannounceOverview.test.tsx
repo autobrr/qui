@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactElement } from "react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
-import type { Instance, InstanceReannounceActivity, InstanceReannounceSettings } from "@/types"
+import type { Instance, InstanceReannounceActivity } from "@/types"
 
 vi.mock("react-i18next", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-i18next")>()
@@ -148,15 +148,6 @@ describe("ReannounceOverview instance card", () => {
       "preferences.reannounceOverview.summaryMax(50)",
       "preferences.reannounceOverview.summaryQuick",
     ])
-  })
-
-  it("shows the not configured text when the instance has no reannounce settings", () => {
-    instancesQuery.instances[0].reannounceSettings = undefined as unknown as InstanceReannounceSettings
-    const { container } = renderExpanded()
-
-    const summary = Array.from(container.querySelectorAll("p")).find((el) => el.textContent === "preferences.reannounceOverview.notConfigured")
-    expect(summary).toBeDefined()
-    expect(summary!.querySelector("span")).toBeNull()
   })
 })
 
