@@ -176,7 +176,7 @@ func NewService(
 }
 
 func (s *Service) SetActivityPublisher(publisher activity.Publisher) {
-	if s == nil || publisher == nil {
+	if publisher == nil {
 		return
 	}
 	s.activityPublisher = publisher
@@ -187,7 +187,7 @@ func (s *Service) SetCrossSeedRoutes(routes *crossseedroute.Service) {
 }
 
 func (s *Service) emitRunActivity(directoryID, instanceID int) {
-	if s == nil || s.activityPublisher == nil || directoryID <= 0 {
+	if s.activityPublisher == nil || directoryID <= 0 {
 		return
 	}
 	s.activityPublisher.Publish(activity.Event{
@@ -198,7 +198,7 @@ func (s *Service) emitRunActivity(directoryID, instanceID int) {
 }
 
 func (s *Service) emitRunActivityForRun(ctx context.Context, runID int64, instanceID int) {
-	if s == nil || s.activityPublisher == nil || s.store == nil || runID <= 0 {
+	if s.activityPublisher == nil || runID <= 0 {
 		return
 	}
 	if ctx == nil {
@@ -356,7 +356,7 @@ func randomDuration(maxDuration time.Duration) (time.Duration, error) {
 }
 
 func (s *Service) startRun(parent context.Context, directoryID int, runID int64) {
-	if s == nil || directoryID <= 0 || runID <= 0 {
+	if directoryID <= 0 || runID <= 0 {
 		return
 	}
 
@@ -407,9 +407,6 @@ func (s *Service) DirectoryPaths(ctx context.Context, dir *models.DirScanDirecto
 }
 
 func (s *Service) WebhookScanRoot(ctx context.Context, dir *models.DirScanDirectory, cleanPath string) string {
-	if s.backendPool == nil {
-		return cleanPath
-	}
 	backend, _, err := s.backendPool.Require(ctx, dir.TargetInstanceID, models.CapabilityRead)
 	if err != nil {
 		return cleanPath
@@ -422,10 +419,6 @@ func (s *Service) WebhookScanRoot(ctx context.Context, dir *models.DirScanDirect
 }
 
 func (s *Service) StartWebhookScan(ctx context.Context, directoryID int, scanRoot string) (int64, error) {
-	if s == nil || s.store == nil {
-		return 0, errors.New("dirscan service is not initialized")
-	}
-
 	s.runMu.Lock()
 	defer s.runMu.Unlock()
 
@@ -660,7 +653,7 @@ func (s *Service) executeScan(ctx context.Context, directoryID int, runID int64)
 }
 
 func (s *Service) enabledIndexerIDSet(ctx context.Context, l *zerolog.Logger) map[int]struct{} {
-	if s == nil || s.jackettService == nil {
+	if s.jackettService == nil {
 		return nil
 	}
 	enabledInfo, err := s.jackettService.GetEnabledIndexersInfo(ctx)
@@ -678,7 +671,7 @@ func (s *Service) enabledIndexerIDSet(ctx context.Context, l *zerolog.Logger) ma
 }
 
 func (s *Service) updateDirectoryLastScan(ctx context.Context, directoryID int, l *zerolog.Logger) {
-	if s == nil || s.store == nil || directoryID <= 0 {
+	if directoryID <= 0 {
 		return
 	}
 	if err := s.store.UpdateDirectoryLastScan(ctx, directoryID); err != nil && l != nil {
@@ -687,7 +680,7 @@ func (s *Service) updateDirectoryLastScan(ctx context.Context, directoryID int, 
 }
 
 func (s *Service) markRunCanceled(ctx context.Context, runID int64, l *zerolog.Logger, reason string) {
-	if s == nil || s.store == nil || runID <= 0 {
+	if runID <= 0 {
 		return
 	}
 	if err := s.store.UpdateRunCanceled(ctx, runID); err != nil {
@@ -728,7 +721,7 @@ func matchModeFromSettings(settings *models.DirScanSettings) MatchMode {
 }
 
 func (s *Service) finalizeRun(ctx context.Context, runID int64, filesFound, filesSkipped, matchesFound, torrentsAdded int, instanceID int, l *zerolog.Logger) bool {
-	if s == nil || s.store == nil || runID <= 0 {
+	if runID <= 0 {
 		return false
 	}
 
@@ -775,7 +768,7 @@ func (s *Service) finalizeRun(ctx context.Context, runID int64, filesFound, file
 }
 
 func (s *Service) pruneMissingFilesBestEffort(directoryID int, l *zerolog.Logger) {
-	if s == nil || s.store == nil || directoryID <= 0 {
+	if directoryID <= 0 {
 		return
 	}
 
@@ -793,10 +786,6 @@ func (s *Service) pruneMissingFilesBestEffort(directoryID int, l *zerolog.Logger
 }
 
 func (s *Service) acquireRunSlot(ctx context.Context, runID int64, l *zerolog.Logger) bool {
-	if s == nil || s.runSem == nil {
-		return true
-	}
-
 	select {
 	case s.runSem <- struct{}{}:
 		return true
@@ -809,9 +798,6 @@ func (s *Service) acquireRunSlot(ctx context.Context, runID int64, l *zerolog.Lo
 }
 
 func (s *Service) releaseRunSlot() {
-	if s == nil || s.runSem == nil {
-		return
-	}
 	select {
 	case <-s.runSem:
 	default:
@@ -1157,7 +1143,7 @@ func (s *Service) itemFinishedByAnotherRun(
 	enabledIndexerIDs map[int]struct{},
 	l *zerolog.Logger,
 ) bool {
-	if s.store == nil || trackedFiles == nil {
+	if trackedFiles == nil {
 		return false
 	}
 
@@ -1205,10 +1191,6 @@ func (s *Service) persistSearcheeOutcome(
 	reports []workItemReport,
 	l *zerolog.Logger,
 ) error {
-	if s.store == nil {
-		return nil
-	}
-
 	files := make([]searcheeFile, 0, len(root.Files))
 	for _, f := range root.Files {
 		if f == nil {
@@ -1281,7 +1263,7 @@ type runProgress struct {
 }
 
 func (s *Service) markInjectingEmitted(runID int64) bool {
-	if s == nil || runID <= 0 {
+	if runID <= 0 {
 		return false
 	}
 
@@ -1301,7 +1283,7 @@ func (s *Service) markInjectingEmitted(runID int64) bool {
 }
 
 func (s *Service) setRunProgress(runID int64, matchesFound, torrentsAdded int) {
-	if s == nil || runID <= 0 {
+	if runID <= 0 {
 		return
 	}
 
@@ -1319,7 +1301,7 @@ func (s *Service) setRunProgress(runID int64, matchesFound, torrentsAdded int) {
 }
 
 func (s *Service) getRunProgress(runID int64) (*runProgress, bool) {
-	if s == nil || runID <= 0 {
+	if runID <= 0 {
 		return nil, false
 	}
 
@@ -1335,7 +1317,7 @@ func (s *Service) getRunProgress(runID int64) (*runProgress, bool) {
 }
 
 func (s *Service) clearRunProgress(runID int64) {
-	if s == nil || runID <= 0 {
+	if runID <= 0 {
 		return
 	}
 
@@ -1345,10 +1327,6 @@ func (s *Service) clearRunProgress(runID int64) {
 }
 
 func (s *Service) pruneLegacyRunHistory() error {
-	if s == nil || s.store == nil {
-		return nil
-	}
-
 	pruneCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -1360,10 +1338,6 @@ func (s *Service) pruneLegacyRunHistory() error {
 }
 
 func (s *Service) recoverStuckRuns() error {
-	if s == nil || s.store == nil {
-		return nil
-	}
-
 	recoveryCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -1841,7 +1815,7 @@ func (s *Service) tryMatchResults(
 }
 
 func (s *Service) searchResultAlreadyExists(ctx context.Context, instanceID int, result *jackett.SearchResult, l *zerolog.Logger) (exists, checked bool) {
-	if s == nil || s.injector == nil || result == nil {
+	if result == nil {
 		return false, false
 	}
 
@@ -2056,7 +2030,7 @@ func (s *Service) recordRunInjection(
 	injectResult *InjectResult,
 	injectErr error,
 ) {
-	if s == nil || s.store == nil || runID <= 0 || dir == nil || parsed == nil || searchee == nil || result == nil {
+	if runID <= 0 || dir == nil || parsed == nil || searchee == nil || result == nil {
 		return
 	}
 
@@ -2744,14 +2718,14 @@ func (s *Service) markRunFailed(_ context.Context, runID int64, errMsg string, i
 }
 
 func (s *Service) notify(ctx context.Context, event notifications.Event) {
-	if s == nil || s.notifier == nil {
+	if s.notifier == nil {
 		return
 	}
 	s.notifier.Notify(ctx, event)
 }
 
 func (s *Service) getRunTimes(ctx context.Context, runID int64) (*time.Time, *time.Time) {
-	if s == nil || s.store == nil || runID <= 0 {
+	if runID <= 0 {
 		return nil, nil
 	}
 	if ctx == nil {

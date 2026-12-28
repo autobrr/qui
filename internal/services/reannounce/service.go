@@ -156,7 +156,7 @@ func NewService(cfg Config, instanceStore *models.InstanceStore, settingsStore *
 }
 
 func (s *Service) SetActivityPublisher(publisher activity.Publisher) {
-	if s == nil || publisher == nil {
+	if publisher == nil {
 		return
 	}
 	s.activityPublisher = publisher
@@ -171,9 +171,6 @@ func (s *Service) isHelper(instanceID int, hash string) bool {
 }
 
 func (s *Service) Start(ctx context.Context) {
-	if s == nil {
-		return
-	}
 	s.setBaseContext(ctx)
 	if s.settingsCache != nil {
 		s.settingsCache.StartAutoRefresh(ctx, 2*time.Minute)
@@ -185,7 +182,7 @@ func (s *Service) Start(ctx context.Context) {
 }
 
 func (s *Service) RequestReannounce(ctx context.Context, instanceID int, hashes []infohash.Hash) []infohash.Hash {
-	if s == nil || len(hashes) == 0 {
+	if len(hashes) == 0 {
 		return nil
 	}
 	settings := s.getSettings(ctx, instanceID)
@@ -233,10 +230,6 @@ func (s *Service) loop(ctx context.Context) {
 }
 
 func (s *Service) scanInstances(ctx context.Context) {
-	if s == nil || s.syncManager == nil {
-		return
-	}
-
 	instances, err := s.instanceStore.List(ctx)
 	if err != nil {
 		log.Error().Err(err).Msg("reannounce: failed to list instances")
@@ -305,13 +298,9 @@ func (s *Service) scanInstance(ctx context.Context, instanceID int, settings *mo
 }
 
 func (s *Service) GetMonitoredTorrents(ctx context.Context, instanceID int) []MonitoredTorrent {
-	if s == nil || instanceID == 0 {
+	if instanceID == 0 {
 		return nil
 	}
-	if s.syncManager == nil {
-		return nil
-	}
-
 	settings := s.getSettings(ctx, instanceID)
 	if !settings.CanMatchTorrents() {
 		return nil
@@ -590,7 +579,7 @@ func (s *Service) baseContext() context.Context {
 }
 
 func (s *Service) lookupTorrents(ctx context.Context, instanceID int, hashes []infohash.Hash) []*qbt.Torrent {
-	if len(hashes) == 0 || s.syncManager == nil {
+	if len(hashes) == 0 {
 		return nil
 	}
 	sync, err := s.syncManager.GetSyncOwner(ctx, instanceID)
@@ -833,7 +822,7 @@ func splitTags(raw string) []string {
 }
 
 func (s *Service) recordActivity(instanceID int, hash string, torrentName string, trackers string, outcome ActivityOutcome, reason string) {
-	if s == nil || instanceID == 0 {
+	if instanceID == 0 {
 		return
 	}
 	s.historyMu.Lock()
@@ -891,7 +880,7 @@ func (s *Service) recordActivity(instanceID int, hash string, torrentName string
 }
 
 func (s *Service) GetActivity(instanceID int, limit int) []ActivityEvent {
-	if s == nil || instanceID == 0 {
+	if instanceID == 0 {
 		return nil
 	}
 	s.historyMu.RLock()
@@ -920,7 +909,7 @@ func (s *Service) GetActivity(instanceID int, limit int) []ActivityEvent {
 }
 
 func (s *Service) currentTime() time.Time {
-	if s != nil && s.now != nil {
+	if s.now != nil {
 		return s.now()
 	}
 	return time.Now()
@@ -939,7 +928,7 @@ func (s *Service) extractTrackerDomain(trackerURL string) string {
 	if trackerURL == "" {
 		return ""
 	}
-	if s != nil && s.syncManager != nil {
+	if s.syncManager != nil {
 		if domain := s.syncManager.ExtractDomainFromURL(trackerURL); domain != "" {
 			return domain
 		}

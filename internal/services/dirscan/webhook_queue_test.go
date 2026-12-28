@@ -156,13 +156,6 @@ func TestStartWebhookScan_MergesInTheDirectorysOwnGrammar(t *testing.T) {
 	}, 5*time.Second, 50*time.Millisecond)
 }
 
-func TestWebhookScanRootWithoutABackendPool(t *testing.T) {
-	t.Parallel()
-
-	const path = "/data/lib/Show/ep01.mkv"
-	require.Equal(t, path, (&Service{}).WebhookScanRoot(t.Context(), &models.DirScanDirectory{TargetInstanceID: 1}, path))
-}
-
 func waitForRunFailed(t *testing.T, store *models.DirScanStore, runID int64) *models.DirScanRun {
 	t.Helper()
 	var run *models.DirScanRun

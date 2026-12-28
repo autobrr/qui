@@ -677,31 +677,6 @@ func TestSearchScheduler_EmptySubmission(t *testing.T) {
 	})
 }
 
-func TestSearchScheduler_NilIndexerHandling(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		s := newSearchScheduler(nil, 10)
-		defer s.Stop()
-
-		exec := func(ctx context.Context, indexers []*models.TorznabIndexer, params url.Values, meta *searchContext) ([]Result, []int, error) {
-			return []Result{{Title: "test"}}, []int{1}, nil
-		}
-
-		done := make(chan struct{})
-		_, err := s.Submit(context.Background(), SubmitRequest{
-			Indexers: []*models.TorznabIndexer{nil},
-			ExecFn:   exec,
-			Callbacks: JobCallbacks{
-				OnJobDone: func(jobID uint64) {
-					close(done)
-				},
-			},
-		})
-
-		require.NoError(t, err)
-		<-done
-	})
-}
-
 func TestSearchScheduler_ConcurrentSubmissions(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newSearchScheduler(nil, 10)

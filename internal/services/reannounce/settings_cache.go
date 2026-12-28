@@ -27,9 +27,6 @@ func NewSettingsCache(store *models.InstanceReannounceStore) *SettingsCache {
 }
 
 func (c *SettingsCache) LoadAll(ctx context.Context) error {
-	if c.store == nil {
-		return nil
-	}
 	settings, err := c.store.List(ctx)
 	if err != nil {
 		return err
@@ -45,7 +42,7 @@ func (c *SettingsCache) LoadAll(ctx context.Context) error {
 }
 
 func (c *SettingsCache) Replace(settings *models.InstanceReannounceSettings) {
-	if c == nil || settings == nil {
+	if settings == nil {
 		return
 	}
 	c.mu.Lock()
@@ -57,9 +54,6 @@ func (c *SettingsCache) Replace(settings *models.InstanceReannounceSettings) {
 }
 
 func (c *SettingsCache) Get(instanceID int) *models.InstanceReannounceSettings {
-	if c == nil {
-		return nil
-	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	if settings, ok := c.data[instanceID]; ok {
@@ -69,7 +63,7 @@ func (c *SettingsCache) Get(instanceID int) *models.InstanceReannounceSettings {
 }
 
 func (c *SettingsCache) StartAutoRefresh(ctx context.Context, interval time.Duration) {
-	if c == nil || c.store == nil || interval <= 0 {
+	if interval <= 0 {
 		return
 	}
 	go func() {

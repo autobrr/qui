@@ -401,10 +401,6 @@ func (s *Service) LookupSeasonEpisodeTotal(ctx context.Context, title string, se
 	if seasonNumber <= 0 {
 		return nil, nil
 	}
-	if s == nil || s.instanceStore == nil {
-		return nil, nil
-	}
-
 	instances, err := s.instanceStore.ListEnabledByType(ctx, models.ArrInstanceTypeSonarr)
 	if err != nil {
 		return nil, err
@@ -622,7 +618,7 @@ type DebugInstanceResult struct {
 }
 
 func (s *Service) maybeScheduleCacheCleanup() {
-	if s == nil || s.cacheStore == nil {
+	if s.cacheStore == nil {
 		return
 	}
 

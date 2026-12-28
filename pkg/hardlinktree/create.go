@@ -75,16 +75,6 @@ func targetSatisfiesPlan(fp FilePlan) (bool, error) {
 }
 
 func Create(plan *TreePlan) (*Created, error) {
-	if plan == nil {
-		return nil, errors.New("plan is nil")
-	}
-	if plan.RootDir == "" {
-		return nil, errors.New("plan root directory is empty")
-	}
-	if len(plan.Files) == 0 {
-		return nil, errors.New("plan has no files")
-	}
-
 	var createdFiles []string
 	var createdDirs []string
 
