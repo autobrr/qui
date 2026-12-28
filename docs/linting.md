@@ -35,7 +35,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | No code comments | `make lint-ratchet`, ESLint `qui/no-comments` |
 | No real `time.Sleep` in a Go test | `make lint-ratchet` (`testsleep`) |
 | A test reads the log through `logbudget.Capture`, `Watch`, or `Count`, and never replaces `log.Logger`, which races with each goroutine that still logs. `internal/config` sets the logger in production, so its tests may | `make lint-ratchet` (`logswap`), `TestCaptureHearsAGoroutineThatOutlivesAnEarlierCapture` |
-| A torrent hash in a test fixture is 40 or 64 hex characters | `make lint-ratchet` (`testhash`), ESLint `qui/fixture-hash`. A hash that a helper builds or a map with another name holds: the reviewer rule |
+| A torrent hash in a test fixture is 40 or 64 hex characters | `make lint-ratchet` (`testhash`), ESLint `qui/fixture-hash`. |
 | A struct, not `map[string]any` | `make lint-ratchet` (`mapany`) |
 | Read the link count and file identity of a local path through the local fsops backend (`internal/fsops/local/identity_*.go`) | forbidigo (`Stat_t`/`Statx_t` `Nlink`, `Ino`), `TestIdentity_HardlinkedFileReadsTwoLinksOnEveryRead`, `TestGetHardlinkIndex_FailedIdentityReadLeavesNoScope` |
 | A torrent hash is an `infohash.Hash`, parsed where it enters qui. Look a torrent up through `qbittorrent.HashIndex`, and fold no hash case inline | forbidigo (`SyncSnapshot.Torrent`), `make lint-ratchet` (`hashcase`), the `infohash` tests |
@@ -133,7 +133,7 @@ The counter reads one file at a time. It counts a sleep in a function that runs 
 
 An empty string and a string with a space in it do not count. A name for another kind of hash, such as `KeyHash` or `titleHash`, does not count: `otherHashWords` in `testhash.go` lists the words. A test of a string that is no hash gives the string a name that says so, such as `notHex`, and passes the name.
 
-The counter reads only the syntax tree. It does not see a hash that code builds, as `"hash" + strconv.Itoa(i)`, an argument of a helper, or a map under any other name. A reviewer still reads those.
+The counter reads only the syntax tree. It does not see a hash that code builds, as `"hash" + strconv.Itoa(i)`, an argument of a helper, or a map under any other name.
 
 In the frontend tests and `web/src/test`, the ESLint rule `qui/fixture-hash` reports the same strings as the value of a property or a `const` with such a name, and a template literal with a part that is not hex, such as `` `hash-${index}` ``. The `hash` of an address does not count: a string that starts with `#`, or a `hash` beside a `pathname` or an `href`. "Suppressed ESLint Rules" below describes its held counts.
 

@@ -34,14 +34,14 @@ Repo rules for AI agents working on qui.
 
 ## Code Review Rules
 
-Codex and other AI PR reviewers read this section. The other rules in this file and in the docs it points to (`make prepush`, the performance checks, PR body format) are for coding agents. Do not apply them to PR authors.
+AI reviewers, apply this section only. Do not hold PR authors to coding agent rules here or in linked docs.
 
-- Report a defect only when the change makes qui crash or hang, lose or corrupt data, leak a secret, or show the user a wrong result, or when a rule below names the defect. Name the trigger and the result for the user. If you cannot name both, omit the finding.
-- Check the merge base, and leave out a problem that `develop` already has.
-- When the PR body, a linked issue, or an ADR in `docs/adr/` calls a behavior deliberate, respond to that reason. Report a design flaw only when you can say why the stated reason does not hold.
-- Report a change that departs from an accepted ADR in `docs/adr/`, and name the ADR. Suggest only fixes that keep to the accepted ADRs.
+- Report only defects named below or changes that make qui crash or hang, lose or corrupt data, leak a secret, or show a wrong result. Name the trigger and its effect on the user or omit the finding. The trigger must be possible on a setup people run or an attacker can create. Rare events count, including crashes, full disks and races. Do not assume a nil no production caller passes, a value the sender never sends, or a second independent failure. Leave fixture hash formats to the `testhash` ratchet in `docs/linting.md`.
+- Check the merge base. Omit problems already on `develop`.
+- Address the reason for a deliberate choice in the PR body, a linked issue or an ADR in `docs/adr/`. Report a design flaw only if you can explain why that reason fails.
+- Report departures from accepted ADRs by name. Suggest only fixes consistent with them.
 - A claim about Windows runtime behavior (cmd.exe parsing, PATHEXT, junctions, short paths, GUI detachment) needs a native run. Cross-compilation, command-construction assertions, and skipped capability tests do not show runtime behavior. If you can run Windows, run a minimal repro and record the environment, the exact command, and the result. If you cannot, ask the PR author a question with repro steps. The maintainer does not run Windows, and Windows contributors know its behavior better.
 - Do not report what the Go compiler, gofmt, golangci-lint, ESLint, tsc, or `pnpm check:i18n` already report or accept. The Go of `go.mod` (1.27) accepts a promoted field as a key in a struct literal. Do not ask for docstring coverage. Do not ask for a code comment, except a marker that a standard in this repo requires.
-- Read earlier review threads. Do not repeat a finding that was resolved or refuted, unless you have new evidence.
+- Read earlier review threads. Repeat resolved or refuted findings only with new evidence.
 - When a PR adds, changes, or removes a test, apply `docs/standards/tests.md`, and ask for a new test only when it allows one. A real `time.Sleep` in a Go test outside `synctest.Test` is a defect: on a slow CI runner the test fails at random. Name the test and the wait that a channel or `synctest.Test` can replace.
 - The rows of the match corpus (`internal/services/crossseed/match_corpus_test.go`) grow freely. The code that runs them is in `match_corpus_helpers_test.go`, which the Match corpus check does not read. A PR that deletes or edits a row, adds an allowed difference, or adds a skip must say in its body which user-visible verdict changes and why. Report the edit when the body gives no such reason, even when the `corpus-change` label is set.
