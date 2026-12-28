@@ -78,13 +78,8 @@
     },
     {
       "coverType": "fanart",
-      "url": "/MediaCover/1/fanart.jpg?h=b5e2693ff477100dabb9",
-      "remoteUrl": "https://image.tmdb.org/t/p/original/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
-    },
-    {
-      "coverType": "clearlogo",
-      "url": "/MediaCover/1/clearlogo.png?h=1cc54199d8337072ad03",
-      "remoteUrl": "https://image.tmdb.org/t/p/w500/xslT5YyQOaqcVKAZxcoq2YbcbEf.svg"
+      "url": "/MediaCover/1/fanart.jpg?h=925476afc2c298366303",
+      "remoteUrl": "https://image.tmdb.org/t/p/original/bFrAd2tAgmuS81EOSrNobqZ0eks.jpg"
     }
   ],
   "website": "http://www.warnerbros.com/matrix",
@@ -135,13 +130,13 @@
   "added": "2000-01-01T00:00:00Z",
   "ratings": {
     "imdb": {
-      "votes": 2300263,
+      "votes": 2302561,
       "value": 8.7,
       "type": "user"
     },
     "tmdb": {
-      "votes": 29538,
-      "value": 8.267,
+      "votes": 29649,
+      "value": 8.268,
       "type": "user"
     },
     "metacritic": {
@@ -164,7 +159,7 @@
     "title": "The Matrix Collection",
     "tmdbId": 2344
   },
-  "popularity": 49.7522,
+  "popularity": 51.9522,
   "statistics": {
     "movieFileCount": 0,
     "sizeOnDisk": 0,
