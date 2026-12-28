@@ -40,7 +40,7 @@ type PendingDeleteTorrent struct {
 
 func (s *Service) ListPendingDeletes(ctx context.Context, instanceID int) (*PendingDeleteList, error) {
 	list := &PendingDeleteList{Rules: []PendingDeleteGroup{}}
-	if s.pendingDeletes == nil || s.ruleStore == nil {
+	if s.pendingDeletes == nil {
 		return list, nil
 	}
 	rows, err := s.pendingDeletes.ListPendingDeletes(ctx, instanceID)

@@ -101,9 +101,6 @@ func (s *Service) forgetSkips(instanceID int, rules []*models.Automation) {
 }
 
 func (s *Service) recordRuleSkips(ctx context.Context, instanceID int, rules []skippedRule, force, dryRun bool) []*models.AutomationActivity {
-	if s.activityStore == nil {
-		return nil
-	}
 	outcome := models.ActivityOutcomeSkipped
 	if dryRun {
 		outcome = models.ActivityOutcomeDryRun

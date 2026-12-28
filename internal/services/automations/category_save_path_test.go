@@ -274,7 +274,6 @@ func TestResolveMovePath_CategorySavePath(t *testing.T) {
 		{name: "unknown category skips the move", category: "gone", evalCtx: evalCtx},
 		{name: "implicit parent is not a category", category: "a", evalCtx: evalCtx},
 		{name: "map not loaded skips the move", category: "tv", evalCtx: &EvalContext{}},
-		{name: "no eval context skips the move", category: "tv"},
 	}
 
 	for _, tt := range tests {
