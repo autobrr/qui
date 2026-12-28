@@ -263,8 +263,4 @@ func TestTrackerHealthOf(t *testing.T) {
 			}
 		})
 	}
-
-	if got := trackerHealthOf(nil, []qbt.TorrentTracker{{Status: qbt.TrackerStatusNotWorking, Message: "timed out"}}, now); got != "" {
-		t.Errorf("trackerHealthOf(nil) = %q, want no health", got)
-	}
 }

@@ -926,14 +926,6 @@ func (h *TorrentsHandler) addUploadedTorrents(ctx context.Context, run *torrentA
 }
 
 func (h *TorrentsHandler) addTorrentURLs(ctx context.Context, run *torrentAddRun, urls []string) (answered bool) {
-	if run.indexerID > 0 && h.torrentDownloader == nil {
-		log.Error().Int("indexerID", run.indexerID).Int("instanceID", run.instanceID).
-			Msg("Indexer download requested but jackett service is not available")
-		RespondError(run.w, http.StatusServiceUnavailable,
-			"Indexer service is not available. Configure an indexer or remove indexer_id to use direct URL method.")
-		return true
-	}
-
 	var skippedEmpty int
 	for _, url := range urls {
 		url = strings.TrimSpace(url)
@@ -2793,12 +2785,6 @@ func parseDirectoryContentMode(raw string) (qbt.DirectoryContentMode, bool) {
 }
 
 func (h *TorrentsHandler) requireContentAccess(w http.ResponseWriter, r *http.Request, instanceID int) bool {
-	if h.instanceStore == nil {
-		log.Error().Msg("Instance store not configured")
-		RespondError(w, http.StatusInternalServerError, "Instance store not configured")
-		return false
-	}
-
 	instance, err := h.instanceStore.Get(r.Context(), instanceID)
 	if err != nil {
 		if errors.Is(err, models.ErrInstanceNotFound) {
@@ -2973,11 +2959,6 @@ func fetchTorrentFilesAndPropsForContentFile(ctx context.Context, resolver torre
 			return "", 0, nil, false
 		}
 		log.Error().Err(err).Int("instanceID", instanceID).Str("hash", hash).Msg("Failed to get torrent properties")
-		RespondError(w, http.StatusInternalServerError, "Failed to get torrent properties")
-		return "", 0, nil, false
-	}
-	if props == nil {
-		log.Error().Int("instanceID", instanceID).Str("hash", hash).Msg("Torrent properties are nil")
 		RespondError(w, http.StatusInternalServerError, "Failed to get torrent properties")
 		return "", 0, nil, false
 	}

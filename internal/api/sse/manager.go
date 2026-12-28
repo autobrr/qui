@@ -371,7 +371,7 @@ func (m *StreamManager) stampLastSuccessfulSync(ctx context.Context, meta *Strea
 }
 
 func (m *StreamManager) SetActivityHub(hub *activity.Hub) {
-	if m == nil || hub == nil || m.activityHub != nil {
+	if hub == nil || m.activityHub != nil {
 		return
 	}
 
@@ -652,10 +652,6 @@ func (m *StreamManager) HandleTrackerHealthUpdated(instanceID int) {
 }
 
 func (m *StreamManager) HandleSyncError(instanceID int, err error) {
-	if err == nil {
-		return
-	}
-
 	if m.closing.Load() {
 		return
 	}
@@ -1151,9 +1147,6 @@ func (m *StreamManager) writePayloadToSession(w http.ResponseWriter, audience se
 }
 
 func isContextStopped(err error) bool {
-	if err == nil {
-		return false
-	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return true
 	}
@@ -1799,10 +1792,6 @@ func clonePayloadForSubscriber(payload *StreamPayload, sub *subscriptionState) *
 }
 
 func (m *StreamManager) Shutdown(ctx context.Context) error {
-	if m == nil {
-		return nil
-	}
-
 	if !m.closing.CompareAndSwap(false, true) {
 		return nil
 	}
@@ -1846,10 +1835,6 @@ func (m *StreamManager) Shutdown(ctx context.Context) error {
 		if loop != nil && loop.cancel != nil {
 			loop.cancel()
 		}
-	}
-
-	if ctx == nil {
-		ctx = context.Background()
 	}
 
 	if err := m.server.Shutdown(ctx); err != nil &&
@@ -2050,10 +2035,6 @@ func (m *StreamManager) publishHeartbeat(instanceID int) {
 }
 
 func (m *StreamManager) instanceExists(ctx context.Context, instanceID int) (bool, error) {
-	if m.instanceDB == nil {
-		return false, errors.New("instance store unavailable")
-	}
-
 	_, err := m.instanceDB.Get(ctx, instanceID)
 	if err == nil {
 		return true, nil

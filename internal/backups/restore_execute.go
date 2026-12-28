@@ -96,7 +96,7 @@ func (s *Service) ExecuteRestore(ctx context.Context, instanceID int, runID int6
 		return result, nil
 	}
 
-	if s.reader == nil || s.categoryWriter == nil || s.tagWriter == nil || s.torrentWriter == nil {
+	if s.categoryWriter == nil || s.tagWriter == nil || s.torrentWriter == nil {
 		return result, errors.New("sync manager unavailable")
 	}
 

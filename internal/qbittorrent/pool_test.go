@@ -226,11 +226,6 @@ func TestClientPool_IsBanError(t *testing.T) {
 		expected bool
 	}{
 		{
-			name:     "nil error",
-			err:      nil,
-			expected: false,
-		},
-		{
 			name:     "IP banned error",
 			err:      errors.New("User's IP is banned for too many failed login attempts"),
 			expected: true,

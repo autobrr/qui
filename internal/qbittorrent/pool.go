@@ -674,10 +674,6 @@ func (cp *ClientPool) resetFailureTrackingLocked(instanceID int) {
 }
 
 func (cp *ClientPool) isBanError(err error) bool {
-	if err == nil {
-		return false
-	}
-
 	errorStr := strings.ToLower(err.Error())
 
 	return strings.Contains(errorStr, "ip is banned") ||

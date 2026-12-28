@@ -145,13 +145,6 @@ type LiveState struct {
 }
 
 func (s *Service) PlanRestoreDiff(ctx context.Context, runID int64, mode RestoreMode, opts *RestorePlanOptions) (*RestorePlan, error) {
-	if s == nil {
-		return nil, errors.New("nil backup service")
-	}
-	if s.reader == nil {
-		return nil, errors.New("sync manager unavailable")
-	}
-
 	if mode == "" {
 		mode = RestoreModeIncremental
 	}

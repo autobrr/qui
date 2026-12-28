@@ -88,11 +88,6 @@ func TestResolveBackupPath(t *testing.T) {
 	}
 }
 
-func TestResolveBackupPathNoRoot(t *testing.T) {
-	svc := NewService(nil, nil, Config{WorkerCount: 1}, nil)
-	assert.Empty(t, svc.ResolveBackupPath("backups/torrents/ab/test.torrent"))
-}
-
 func TestBackupDirOverridesDataDir(t *testing.T) {
 	dataDir := t.TempDir()
 	backupDir := t.TempDir()

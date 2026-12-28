@@ -124,7 +124,7 @@ func TestStartBlocksWhileRecoveringMissedBackups(t *testing.T) {
 	db := setupTestBackupDB(t)
 
 	store := models.NewBackupStore(db)
-	svc := NewService(store, nil, Config{WorkerCount: 1}, nil)
+	svc := NewService(store, &stubBackupSyncManager{}, Config{WorkerCount: 1, DataDir: t.TempDir()}, nil)
 	t.Cleanup(svc.Stop)
 
 	instanceNames := []string{"instance-a", "instance-b", "instance-c"}

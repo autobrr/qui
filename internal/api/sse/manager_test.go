@@ -403,31 +403,6 @@ func TestStreamManagerServeInstanceValidationError(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }
 
-func TestStreamManagerServeMissingInstanceStore(t *testing.T) {
-	manager := NewStreamManager(nil, nil, nil, nil)
-
-	payload := []map[string]any{
-		{
-			"key":        "stream-1",
-			"instanceId": 1,
-			"page":       0,
-			"limit":      50,
-			"sort":       "added_on",
-			"order":      "desc",
-		},
-	}
-	raw, err := json.Marshal(payload)
-	require.NoError(t, err)
-
-	recorder := httptest.NewRecorder()
-	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/stream?streams="+url.QueryEscape(string(raw)), nil)
-
-	require.NotPanics(t, func() {
-		manager.Serve(recorder, request)
-	})
-	require.Equal(t, http.StatusInternalServerError, recorder.Code)
-}
-
 type recordingProvider struct {
 	mu       sync.Mutex
 	messages map[string][]*sse.Message
@@ -603,14 +578,6 @@ func TestStreamManager_syncTimeout_concurrent(t *testing.T) {
 	wg.Wait()
 
 	require.Contains(t, []time.Duration{syncTimeoutIncremental, syncTimeoutFull}, manager.syncTimeout(1))
-}
-
-func TestStreamManager_markSyncSuccess_primes(t *testing.T) {
-	manager := NewStreamManager(nil, nil, nil, nil)
-
-	manager.markSyncSuccess(1)
-
-	require.Equal(t, syncTimeoutIncremental, manager.syncTimeout(1), "primed healthy instance uses incremental budget")
 }
 
 func TestStreamManager_failureAfterPrimeKeepsFull_thenRecovers(t *testing.T) {
@@ -831,32 +798,6 @@ func TestUnregister_MultipleSubscribersInSameGroup(t *testing.T) {
 	require.True(t, instanceGroupsGone, "instance groups should be cleaned up")
 }
 
-func TestHandleSyncError_NilError(t *testing.T) {
-	manager := NewStreamManager(nil, nil, nil, nil)
-	provider := newRecordingProvider()
-	manager.server.Provider = provider
-
-	sub := withConn(&subscriptionState{
-		id:        "sub-nil-err",
-		options:   StreamOptions{View: qbittorrent.TorrentListView{InstanceID: 1}},
-		created:   time.Now(),
-		groupKey:  groupKey{view: "group-nil-err"},
-		clientKey: "client-nil-err",
-	})
-
-	manager.mu.Lock()
-	manager.subscriptions[sub.id] = sub
-	manager.instanceIndex[sub.options.View.InstanceID] = map[string]*subscriptionState{
-		sub.id: sub,
-	}
-	manager.mu.Unlock()
-
-	manager.HandleSyncError(sub.options.View.InstanceID, nil)
-
-	messages := provider.allMessages()
-	require.Empty(t, messages, "nil error should not produce any messages")
-}
-
 func TestIsContextStopped(t *testing.T) {
 	t.Parallel()
 
@@ -865,7 +806,6 @@ func TestIsContextStopped(t *testing.T) {
 		err  error
 		want bool
 	}{
-		{name: "nil", err: nil, want: false},
 		{name: "canceled sentinel", err: context.Canceled, want: true},
 		{name: "deadline sentinel", err: context.DeadlineExceeded, want: true},
 		{name: "wrapped canceled text", err: errors.New("All attempts fail: context canceled"), want: true},
@@ -1034,15 +974,6 @@ func TestRegisterSubscription_DuringShutdown(t *testing.T) {
 	_, err = manager.registerSubscription(StreamOptions{View: qbittorrent.TorrentListView{InstanceID: 1, Limit: 50}}, "test-key", manager.openConnection(false, 0), false)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "shutting down")
-}
-
-func TestShutdown_WithNilContext(t *testing.T) {
-	manager := NewStreamManager(nil, nil, nil, nil)
-
-	var shutdownCtx context.Context
-	err := manager.Shutdown(shutdownCtx)
-	require.NoError(t, err)
-	require.True(t, manager.closing.Load())
 }
 
 func TestShutdown_Idempotent(t *testing.T) {

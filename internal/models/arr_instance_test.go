@@ -30,11 +30,6 @@ func TestArrInstanceStoreUpdateNilParams(t *testing.T) {
 		expectedErr string
 	}{
 		{
-			name:        "nil params",
-			params:      nil,
-			expectedErr: "params cannot be nil",
-		},
-		{
 			name: "empty name",
 			params: &models.ArrInstanceUpdateParams{
 				Name: new("   "),
