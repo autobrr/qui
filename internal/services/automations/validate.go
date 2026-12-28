@@ -363,6 +363,17 @@ func groupIDKnown(grouping *models.GroupingConfig) func(string) bool {
 	return func(id string) bool { return groupDefinition(grouping, id) != nil }
 }
 
+func PauseWithResumeError(rule *models.Automation) error {
+	conditions := rule.Conditions
+	if !rule.Enabled || conditions == nil || conditions.Pause == nil || conditions.Resume == nil {
+		return nil
+	}
+	if conditions.Pause.Enabled && conditions.Resume.Enabled {
+		return ruleError("Pause and Resume cancel each other out. Use only one of them in a workflow.")
+	}
+	return nil
+}
+
 func ConditionGroupIDsError(conditions *models.ActionConditions) error {
 	if conditions == nil {
 		return nil

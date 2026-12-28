@@ -64,8 +64,14 @@ func decodeAutomationPayload(body io.Reader, owner models.RuleOwner, instance *m
 	if unmarshalErr != nil {
 		return nil, ruleErrors{"body: " + unmarshalErr.Error()}
 	}
-	if err := automations.ValidateRule(payload.toModel(owner, 0), instance); err != nil {
+	rule := payload.toModel(owner, 0)
+	if err := automations.ValidateRule(rule, instance); err != nil {
 		return nil, ruleErrors{err.Error()}
+	}
+	if saves {
+		if err := automations.PauseWithResumeError(rule); err != nil {
+			return nil, ruleErrors{err.Error()}
+		}
 	}
 	if !slices.Contains(unchanged, "conditions") {
 		if err := automations.ConditionGroupIDsError(payload.Conditions); err != nil {

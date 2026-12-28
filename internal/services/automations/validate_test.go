@@ -641,6 +641,35 @@ func TestGroupIDsError(t *testing.T) {
 	}
 }
 
+func TestPauseWithResumeError(t *testing.T) {
+	on, off := &models.PauseAction{Enabled: true}, &models.PauseAction{}
+	resumeOn, resumeOff := &models.ResumeAction{Enabled: true}, &models.ResumeAction{}
+	tests := []struct {
+		name     string
+		disabled bool
+		pause    *models.PauseAction
+		resume   *models.ResumeAction
+		wantMsg  string
+	}{
+		{name: "both", pause: on, resume: resumeOn, wantMsg: "Pause and Resume cancel each other out. Use only one of them in a workflow."},
+		{name: "both in a disabled rule", disabled: true, pause: on, resume: resumeOn},
+		{name: "disabled resume", pause: on, resume: resumeOff},
+		{name: "disabled pause", pause: off, resume: resumeOn},
+		{name: "only pause", pause: on},
+		{name: "only resume", resume: resumeOn},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := PauseWithResumeError(&models.Automation{Enabled: !tt.disabled, Conditions: &models.ActionConditions{Pause: tt.pause, Resume: tt.resume}})
+			if tt.wantMsg == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, tt.wantMsg)
+		})
+	}
+}
+
 func TestValidateRule(t *testing.T) {
 	cond := func(field ConditionField) *models.RuleCondition { return &models.RuleCondition{Field: field} }
 	pause := func() *models.ActionConditions {
