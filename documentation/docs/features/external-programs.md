@@ -71,7 +71,7 @@ qui parses arguments with shell-style quoting and replaces each placeholder with
 "D:\Upload Assistant\upload.py" "{save_path}\{name}"
 ```
 
-qui splits the template into arguments before it runs substitutions. Quotes keep a path with spaces as one argument. qui removes the quotes, so the program receives the value without them. If the program requires literal quotes, put a different quote type inside the outer pair, for example `'"{name}"'`.
+qui splits the template into arguments before it runs substitutions. Quotes keep a path with spaces as one argument. qui removes the quotes, so the program receives the value without them. If the program requires literal quotes, put a different quote type inside the outer pair, for example `'"{name}"'`. Empty quotes (`""` or `''`) pass an empty argument.
 
 ## Path mappings
 
