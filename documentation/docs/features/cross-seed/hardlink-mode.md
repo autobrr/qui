@@ -38,6 +38,7 @@ Example: `/mnt/disk1/cross-seed, /mnt/disk2/cross-seed, /mnt/disk3/cross-seed`
 - If qui cannot create a hardlink (due to missing filesystem access, an SSH server that cannot create hardlinks, a filesystem mismatch, or an invalid base directory), the cross-seed **fails** by default.
 - If you want failed hardlink operations to use regular cross-seed mode instead of failing, enable **"Fallback to regular mode on error"**. A link target that already holds a different file is the exception: it fails the cross-seed even with fallback on. Two more failures never fall back, in Dir Scan too: a lost connection to a remote instance, and a failed cleanup that can leave a partial link tree. The error names the lost connection or the folder of the partial tree. Filesystem fallback uses a full recheck, except for a [byte-complete match](./rules.md#skip-cross-seeds-with-extra-files) when **Skip recheck** is on. See [troubleshooting](./troubleshooting.md#when-rechecks-are-required-reuse-mode).
 - If qBittorrent returns an unsafe file path, qui rejects the cross-seed without regular-mode fallback. This applies to hardlink and reflink modes.
+- If a linked file would have the same path as another file of the torrent, ignoring upper and lower case, qui skips the cross-seed without regular-mode fallback, in Dir Scan too. qBittorrent can write one file over the other, and with a hardlink that changes your original file. qui does this on a case-sensitive filesystem too, because it cannot tell which kind it has.
 - When fallback handles a partial or non-perfect match, qui runs a piece-boundary safety check before it adds the torrent to qBittorrent. qui always enforces this fallback check, even when the **Piece boundary safety check** in **Cross-Seed > Matching rules > Safety & validation** is off (the default).
 - qui categorizes hardlinked torrents with your existing cross-seed category rules (category affix, indexer name, or custom category). The hardlink preset only affects the on-disk folder layout.
 
@@ -222,14 +223,14 @@ Before a change removes this protection, qui asks you to confirm, and shows the 
 A Cross-seed instance is unavailable when it is offline or turned off in qui. Then:
 
 - Routed adds and season pack apply stop with "Cross-seed instance unavailable". qui does not add to the Source instance instead.
-- A Library Scan on the Source instance does not start.
+- A Library Scan leaves the Source instance out and searches the other selected instances. When no selected instance can be searched, the run does not start.
 - The orphan scan of the Source instance fails.
 - Hardlink scope rules on the Source instance read unknown, and their deletes wait.
 - If the target of a Dir Scan is a Source instance, Dir Scan skips the match and logs a warning. The next scan tries again.
 
 To end this, enable the Cross-seed instance or clear the route.
 
-If the qBittorrent of the Cross-seed instance is older than 5.0, routed adds, Test route, and the start of a Library Scan also stop with "Cross-seed instance unavailable". Upgrade it to 5.0 or later, or clear the route.
+If the qBittorrent of the Cross-seed instance is older than 5.0, routed adds and Test route also stop with "Cross-seed instance unavailable", and a Library Scan leaves the Source instance out. Upgrade it to 5.0 or later, or clear the route.
 
 An add to a Cross-seed instance also looks for the torrent on each of its Source instances. If a Source instance is offline, adds to the Cross-seed instance fail and name the Source instance. To end this, enable the Source instance or clear its route. qui skips a Source instance that is turned off in qui.
 

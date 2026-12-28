@@ -67,6 +67,32 @@ describe("CreateCategoryDialog subcategory", () => {
 
     await vi.waitFor(() => expect(createCategory).toHaveBeenCalledWith(1, "Planted Parent/HD", undefined))
   })
+
+  it("keeps the typed text while closed and starts over on each open", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const dialog = (open: boolean, parent?: string) => (
+      <QueryClientProvider client={client}>
+        <CreateCategoryDialog open={open} onOpenChange={vi.fn()} instanceId={1} parent={parent} />
+      </QueryClientProvider>
+    )
+    const { rerender } = render(dialog(true, "Planted Parent"))
+    const name = () => document.getElementById("categoryName") as HTMLInputElement
+    const savePath = () => document.getElementById("savePath") as HTMLInputElement
+
+    fireEvent.change(name(), { target: { value: "Planted Parent/HD" } })
+    fireEvent.change(savePath(), { target: { value: "/srv/planted/hd" } })
+    rerender(dialog(true, "Planted Parent"))
+    expect(name().value).toBe("Planted Parent/HD")
+
+    rerender(dialog(true, "Other Parent"))
+    expect(name().value).toBe("Other Parent/")
+    expect(savePath().value).toBe("")
+
+    fireEvent.change(name(), { target: { value: "Other Parent/SD" } })
+    rerender(dialog(false, "Other Parent"))
+    rerender(dialog(true, "Other Parent"))
+    expect(name().value).toBe("Other Parent/")
+  })
 })
 
 describe("EditCategoryDialog", () => {

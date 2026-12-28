@@ -25,7 +25,9 @@ If you change `backupDir` on an existing install, stop qui and move the contents
 
 ## Restore modes
 
-If you enable backups for an instance, each run in the **Backup history** list has a restore icon button (tooltip: **Restore torrents from this backup**). The header also has a **Restore from latest** button. Restores support three modes:
+If you enable backups for an instance, each run in the **Backup history** list has a restore icon button (tooltip: **Restore torrents from this backup**). The header also has a **Restore from latest** button. Restores support three modes.
+
+You can restore only from a backup that succeeded. qui also refuses a backup that counts torrents but has no saved torrent list, because a Complete restore from it would remove every torrent.
 
 ### Incremental
 

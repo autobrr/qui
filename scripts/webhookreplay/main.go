@@ -16,6 +16,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/autobrr/qui/pkg/httphelpers"
 )
 
 const usage = `usage: webhookreplay -old <url> -new <url> -announces <file> [flags]
@@ -94,7 +96,7 @@ func parseConfig(args []string, stdout, stderr io.Writer) (config, error) {
 		}
 		c.instanceIDs = append(c.instanceIDs, id)
 	}
-	c.client = &http.Client{Timeout: c.requestTimeout}
+	c.client = httphelpers.NewClient(c.requestTimeout, nil)
 	return c, nil
 }
 

@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/api/ctxkeys"
+	"github.com/autobrr/qui/internal/models"
 	quiqbt "github.com/autobrr/qui/internal/qbittorrent"
 )
 
@@ -42,6 +43,26 @@ func TestGetTorrentField_ReaderWithNoAudienceGetsMagnetsHiddenAndOtherFieldsPlai
 			var response quiqbt.TorrentFieldResponse
 			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &response))
 			require.Equal(t, []string{tc.want}, response.Values)
+		})
+	}
+}
+
+func TestGetTorrentField_OnlyMagnetsNeedTorrentsWrite(t *testing.T) {
+	t.Parallel()
+
+	instanceStore, syncManager, instanceIDs := createTorrentFieldTestHarness(t, map[string][]qbt.Torrent{
+		"alpha": {{Name: "Alpha", Hash: "aaa0000000000000000000000000000000000000", MagnetURI: "magnet:?xt=urn:btih:aaa0000000000000000000000000000000000000"}},
+	})
+	handler := NewTorrentsHandler(syncManager, nil, instanceStore, nil)
+	readKey := context.WithValue(context.Background(), ctxkeys.APIKey, &models.APIKey{
+		Permissions: []models.Permission{{Area: models.AreaTorrents, Level: models.LevelRead}},
+	})
+
+	for field, wantCode := range map[string]int{"magnet_uri": http.StatusForbidden, "name": http.StatusOK} {
+		t.Run(field, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			handler.GetTorrentField(rec, newTorrentFieldRequestWithContext(readKey, t, instanceIDs["alpha"], map[string]any{"field": field, "hashes": []string{"aaa0000000000000000000000000000000000000"}}))
+			require.Equal(t, wantCode, rec.Code, rec.Body.String())
 		})
 	}
 }

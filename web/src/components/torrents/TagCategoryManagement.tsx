@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label"
 import { api } from "@/lib/api"
 import { useIncognito } from "@/lib/incognito"
 import type { Category } from "@/types"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useMetadataEdit, withCategory, withoutCategories, withoutTags, withTags } from "./metadata-edits"
 
@@ -125,17 +125,15 @@ export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }:
   const hiddenParent = parent && incognito.on ? `${parent}/` : ""
   const [name, setName] = useState("")
   const [savePath, setSavePath] = useState("")
-
-  useEffect(() => {
-    if (open) {
-      if (parent && !incognito.on) {
-        setName(parent + "/")
-      } else {
-        setName("")
-      }
+  const [filledFor, setFilledFor] = useState<string | null>(null)
+  const formFor = open ? `${incognito.on}:${parent ?? ""}` : null
+  if (formFor !== filledFor) {
+    setFilledFor(formFor)
+    if (formFor !== null) {
+      setName(parent && !incognito.on ? `${parent}/` : "")
       setSavePath("")
     }
-  }, [incognito.on, open, parent])
+  }
 
   const { mutate: createCategory } = useMetadataEdit({
     instanceId,

@@ -2247,6 +2247,7 @@
       "executed": "Restauração executada",
       "failedToExecute": "Falha ao executar a restauração",
       "alreadyRunning": "Uma restauração desta instância já está em andamento",
+      "noTorrentList": "Este backup não tem uma lista de torrents salva, então o qui não pode restaurá-lo",
       "applying": "Adicionando {{add}}, atualizando {{update}}, removendo {{delete}}…",
       "addOptions": "Para torrents adicionados",
       "planSummary": "{{add}} para adicionar, {{update}} para atualizar, {{delete}} para remover",

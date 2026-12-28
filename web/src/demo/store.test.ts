@@ -207,6 +207,16 @@ describe("createStore", () => {
     expect(store.details(1, t.hash)!.trackers.at(-1)!.url).toBe("https://new.example/announce")
   })
 
+  it("removes the selected torrent’s tracker and keeps its peer sources", () => {
+    const demo = createStore({ seed: 7, counts: [2, 0] })
+    const [target, other] = demo.instances[0].torrents
+    const before = demo.details(1, target.hash)!.trackers
+    demo.bulkAction(1, { hashes: [target.hash], action: "removeTrackers", trackerURLs: target.tracker })
+    expect(demo.details(1, target.hash)!.trackers).toEqual(before.filter(row => row.url.startsWith("**")))
+    expect(target.trackers_count).toBe(0)
+    expect(other.trackers_count).toBe(1)
+  })
+
   it("overlays file priorities and banned peers on derived details", () => {
     const t = all().find(x => x.num_seeds + x.num_leechs > 0)!
     store.setFilePriority(1, t.hash, [0], 0)

@@ -100,6 +100,7 @@ func lookupStatus(value string) (def statusDef, ok bool) {
 type trackerSources struct {
 	mapping       map[string][]string
 	exclusions    map[string]map[string]struct{}
+	removedURLs   map[string][]string
 	mainData      *qbt.MainData
 	extractDomain func(string) string
 }
@@ -128,7 +129,7 @@ func (r *trackerResolver) mainDataEntries(hash string) []trackerURLDomain {
 				continue
 			}
 			for _, h := range hashes {
-				if r.want != nil && !r.want(h) {
+				if r.want != nil && !r.want(h) || len(r.removedURLs) != 0 && slices.Contains(r.removedURLs[h], trackerURL) {
 					continue
 				}
 				entries := r.mainDataByHash[h]
@@ -166,8 +167,9 @@ func (r *trackerResolver) fallback(t *qbt.Torrent, visit func(domain, url string
 		}
 		return found
 	}
-	if primary := strings.TrimSpace(t.Tracker); primary == "" || IsPseudoTrackerLabel(primary) {
-		return !visitEntries() && t.TrackersCount == 0
+	removed := r.removedURLs[t.Hash]
+	if primary := strings.TrimSpace(t.Tracker); primary == "" || IsPseudoTrackerLabel(primary) || slices.Contains(removed, primary) {
+		return !visitEntries() && t.TrackersCount <= int64(len(removed))
 	}
 	domain := r.extractDomain(t.Tracker)
 	if slices.ContainsFunc(entries, func(e trackerURLDomain) bool { return e.domain == domain }) {

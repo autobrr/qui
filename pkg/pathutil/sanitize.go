@@ -5,12 +5,12 @@ package pathutil
 
 import (
 	"errors"
+	"math/bits"
 	"regexp"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/autobrr/qui/pkg/infohash"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 var illegalCharsRegex = regexp.MustCompile(`[<>:"/\\|?*]`)
@@ -108,7 +108,7 @@ func TorrentPathName(name string) string {
 
 func writeTorrentPathName(b *strings.Builder, name string) {
 	if !utf8.ValidString(name) {
-		name = stringutils.SanitizeUTF8(name)
+		name = repairUTF8AsLibtorrent(name)
 	}
 	for {
 		i := indexTorrentPathControl(name)
@@ -119,6 +119,29 @@ func writeTorrentPathName(b *strings.Builder, name string) {
 		b.WriteString(name[:i])
 		name = name[i+torrentPathControlLen:]
 	}
+}
+
+func repairUTF8AsLibtorrent(name string) string {
+	var b strings.Builder
+	b.Grow(len(name))
+	for name != "" {
+		r, size := utf8.DecodeRuneInString(name)
+		if r == utf8.RuneError && size == 1 {
+			b.WriteByte('_')
+			size = min(announcedSequenceLen(name[0]), len(name))
+		} else {
+			b.WriteString(name[:size])
+		}
+		name = name[size:]
+	}
+	return b.String()
+}
+
+func announcedSequenceLen(lead byte) int {
+	if n := bits.LeadingZeros8(^lead); n >= 2 && n <= 5 {
+		return n
+	}
+	return 1
 }
 
 const torrentPathControlLen = 3

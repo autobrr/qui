@@ -4,7 +4,6 @@
 package crossseed
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"strings"
@@ -12,11 +11,11 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 var errHeldUnreachable = errors.New("instance does not answer")
@@ -47,10 +46,7 @@ func TestCheckLogsAnInstanceThatHeldTitlesCannotReadAndAnswersFromTheOthers(t *t
 	svc, _ := rig.heldTitles(t.Context())
 	rig.waitReady(svc)
 	svc.syncManager = unreachableInstance{qbittorrentSync: svc.syncManager, id: 2}
-	previousLogger := log.Logger
-	var logs bytes.Buffer
-	log.Logger = zerolog.New(&logs).Level(zerolog.WarnLevel)
-	t.Cleanup(func() { log.Logger = previousLogger })
+	logs := logbudget.Capture(t, zerolog.WarnLevel)
 
 	resp := checkAnnounce(t, svc, held.Name, uint64(held.Size))
 

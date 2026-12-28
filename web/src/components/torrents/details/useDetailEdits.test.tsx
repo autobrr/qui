@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query"
 import { act, renderHook, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
 import type { TorrentFile, TorrentTracker } from "@/types"
 
 const mocks = vi.hoisted(() => ({
@@ -98,5 +98,79 @@ describe("useDetailEdits", () => {
 
     await waitFor(() => expect(queryClient.getQueryData<TorrentTracker[]>(trackersKey)?.[0].url).toBe(tracker.url))
     expect(mocks.toast.error).toHaveBeenCalledWith("detailsPanel.toast.trackerUpdateFailed", { description: "edit failed" })
+  })
+
+  it("rolls a failed edit back without restoring a tracker removed in the meantime", async () => {
+    const hash = "a".repeat(40)
+    const key = ["torrent-trackers", 1, hash]
+    const request = deferred()
+    const { queryClient, result } = setup(vi.fn().mockReturnValueOnce(request.promise).mockResolvedValue(undefined))
+    const other = { ...tracker, url: tracker.url + "?other" }
+    queryClient.setQueryData(key, [other, tracker])
+
+    act(() => result.current.editTracker.mutate({ hash, oldURL: tracker.url, newURL: "https://new.invalid/announce" }))
+    await waitFor(() => expect(result.current.editTracker.isPending).toBe(true))
+    await act(async () => result.current.removeTracker.mutateAsync({ hash, url: other.url }))
+    expect(queryClient.getQueryData(key)).toHaveLength(1)
+
+    await act(async () => request.reject(new Error("edit failed")))
+    await waitFor(() => expect(result.current.editTracker.isError).toBe(true))
+    expect(queryClient.getQueryData(key)).toEqual([tracker])
+  })
+
+  it("shows the saved tracker when the reply to an earlier removal arrives after the edit", async () => {
+    const hash = "c".repeat(40)
+    const edit = deferred()
+    const removal = deferred()
+    const read = deferred()
+    const { queryClient, result } = setup(vi.fn().mockReturnValueOnce(edit.promise).mockReturnValueOnce(removal.promise))
+    const saved = { ...tracker, url: "https://new.example.invalid/announce" }
+    const query = new QueryObserver(queryClient, {
+      queryKey: ["torrent-trackers", 1, hash], initialData: [tracker], staleTime: 30000,
+      queryFn: () => read.promise.then(() => [saved]),
+    })
+    onTestFinished(query.subscribe(() => {}))
+
+    act(() => result.current.editTracker.mutate({ hash, oldURL: tracker.url, newURL: saved.url }))
+    await waitFor(() => expect(query.getCurrentResult().data?.[0].url).toBe(saved.url))
+    await act(async () => result.current.removeTracker.mutate({ hash, url: saved.url }))
+    await act(async () => edit.resolve())
+    expect(query.getCurrentResult().isFetching).toBe(true)
+    await act(async () => removal.resolve())
+    await act(async () => read.resolve())
+    expect(query.getCurrentResult().data).toEqual([saved])
+  })
+
+  it("keeps the existing tracker when an edit to its URL is refused", async () => {
+    const hash = "a".repeat(40)
+    const key = ["torrent-trackers", 1, hash]
+    const { queryClient, result } = setup(vi.fn().mockRejectedValue(new Error("duplicate")))
+    const other = { ...tracker, url: tracker.url + "?other" }
+    queryClient.setQueryData(key, [tracker, other])
+
+    act(() => result.current.editTracker.mutate({ hash, oldURL: tracker.url, newURL: other.url }))
+
+    await waitFor(() => expect(result.current.editTracker.isError).toBe(true))
+    expect(queryClient.getQueryData(key)).toEqual([tracker, other])
+  })
+
+  it("keeps a refused tracker and drops only the accepted URL on retry", async () => {
+    const hash = "b".repeat(40)
+    const key = ["torrent-trackers", 1, hash]
+    const request = deferred()
+    const { queryClient, result } = setup(vi.fn().mockReturnValueOnce(request.promise).mockResolvedValue(undefined))
+    const other = { ...tracker, url: tracker.url + "?other" }
+    queryClient.setQueryData(key, [tracker, other])
+    const remove = () => result.current.removeTracker.mutate({ hash, url: tracker.url })
+
+    act(remove)
+    await act(async () => request.reject(new Error(tracker.url)))
+    await waitFor(() => expect(result.current.removeTracker.isError).toBe(true))
+    expect(mocks.toast.error).toHaveBeenCalledWith("detailsPanel.toast.trackerRemovalFailed")
+    expect(queryClient.getQueryData(key)).toEqual([tracker, other])
+
+    act(remove)
+    await waitFor(() => expect(queryClient.getQueryData(key)).toEqual([other]))
+    expect(queryClient.getQueryData(trackersKey)).toEqual([tracker])
   })
 })

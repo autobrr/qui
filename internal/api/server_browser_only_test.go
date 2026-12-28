@@ -59,6 +59,7 @@ var browserOnlyRoutes = []browserOnlyRoute{
 	{http.MethodPost, "/api/instances/1/ssh-host-key", http.StatusNotFound},
 	{http.MethodPost, "/api/instances/1/ssh-host-key/replace", http.StatusNotFound},
 	{http.MethodPut, "/api/auth/change-password", http.StatusUnauthorized},
+	{http.MethodPost, "/api/auth/pair/approve", http.StatusBadRequest},
 	{http.MethodGet, "/api/license/licensed", http.StatusOK},
 	{http.MethodGet, "/api/license/licenses", http.StatusOK},
 	{http.MethodPost, "/api/license/activate", http.StatusBadRequest},

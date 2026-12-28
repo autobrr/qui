@@ -23,6 +23,8 @@ func (c *collectedResults) Add(_ context.Context, results ...runhistory.Result) 
 
 func (*collectedResults) Progressed(context.Context) {}
 
+func (*collectedResults) Commit(context.Context) bool { return true }
+
 func (*collectedResults) Close(context.Context) {}
 
 func (c *collectedResults) all() []runhistory.Result {

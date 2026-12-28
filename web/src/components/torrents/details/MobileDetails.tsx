@@ -11,13 +11,15 @@ import { TapMenu } from "@/components/ui/tap-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { renderTextWithLinks } from "@/lib/linkUtils"
-import { getTrackerStatusBadge, isValidTrackerUrl } from "@/lib/tracker-utils"
+import { getTrackerStatusBadge } from "@/lib/tracker-utils"
 import { breakableName, cn, copyTextToClipboard } from "@/lib/utils"
 import type { TorrentTracker } from "@/types"
-import { ChevronLeft, Copy, Edit } from "lucide-react"
+import { ChevronLeft, Copy } from "lucide-react"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { DropdownMenuActions } from "./RowActions"
+import { PSEUDO_TRACKER, trackerRowActions, type TrackerAction } from "./tracker-row-actions"
 
 export function MobilePane({ header, footer, children }: { header?: ReactNode; footer?: ReactNode; children: ReactNode }) {
   return (
@@ -103,8 +105,6 @@ export function MobileDetailsHeader({ name, status, progress, size, ratio, onBac
   )
 }
 
-const PSEUDO_TRACKER = /^\*\* \[(DHT|PeX|LSD)\] \*\*$/
-
 function trackerHost(url: string): string {
   try {
     return new URL(url).host
@@ -119,11 +119,11 @@ function trackerRank(status: number): number {
 
 interface MobileTrackerListProps {
   trackers: TorrentTracker[]
-  onEditTracker: (tracker: TorrentTracker) => void
+  onTrackerAction: (action: TrackerAction) => void
   supportsTrackerEditing: boolean
 }
 
-export function MobileTrackerList({ trackers, onEditTracker, supportsTrackerEditing }: MobileTrackerListProps) {
+export function MobileTrackerList({ trackers, onTrackerAction, supportsTrackerEditing }: MobileTrackerListProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
   const indexed = trackers.map((tracker, index) => ({ tracker, index }))
@@ -155,20 +155,10 @@ export function MobileTrackerList({ trackers, onEditTracker, supportsTrackerEdit
                 {msg && <p className={cn("break-words text-xs", tracker.status >= 4 ? "text-destructive" : "text-muted-foreground")}>{renderTextWithLinks(msg)}</p>}
               </div>
             )
-            if (!isValidTrackerUrl(tracker.url)) return <div key={index}>{row}</div>
+            const actions = trackerRowActions(tracker, onTrackerAction, supportsTrackerEditing, t)
+            if (actions.length === 0) return <div key={index}>{row}</div>
             return (
-              <TapMenu
-                key={index}
-                content={
-                  <DropdownMenuItem disabled={!supportsTrackerEditing} onClick={() => onEditTracker(tracker)}>
-                    <Edit className="mr-2 size-4" />
-                    <span className="flex flex-col">
-                      <span>{t("trackerContextMenu.editTrackerUrl")}</span>
-                      {!supportsTrackerEditing && <span className="text-xs text-muted-foreground">{t("trackerContextMenu.editUnsupported")}</span>}
-                    </span>
-                  </DropdownMenuItem>
-                }
-              >
+              <TapMenu key={index} content={<DropdownMenuActions actions={actions} />}>
                 {row}
               </TapMenu>
             )

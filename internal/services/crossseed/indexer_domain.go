@@ -64,7 +64,7 @@ func (s *Service) filterIndexersByExistingContent(ctx context.Context, instanceI
 
 	sourceRelease := s.releaseCache.Parse(sourceTorrent.Name)
 
-	instanceTorrents, err := s.syncManager.GetCachedInstanceTorrents(ctx, instanceID)
+	instanceTorrents, err := s.libraryRows(ctx, instanceID)
 	if err != nil {
 		return indexerIDs, nil, nil, nil, fmt.Errorf("failed to get cached instance torrents: %w", err)
 	}

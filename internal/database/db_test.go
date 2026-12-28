@@ -68,7 +68,6 @@ func TestPostgresMigrationNumbering(t *testing.T) {
 }
 
 func TestMigrationIdempotency(t *testing.T) {
-	log.Logger = log.Output(io.Discard)
 	ctx := t.Context()
 	dbPath := filepath.Join(t.TempDir(), "test.db")
 
@@ -560,7 +559,6 @@ func verifyTriggers(ctx context.Context, t *testing.T, conn *sql.DB) {
 }
 
 func TestCleanupUnusedStrings(t *testing.T) {
-	log.Logger = log.Output(io.Discard)
 	ctx := t.Context()
 	db := openTestDatabase(t)
 	conn := db.Conn()
@@ -597,7 +595,6 @@ func TestCleanupUnusedStrings(t *testing.T) {
 }
 
 func TestCleanupUnusedStrings_BasicAuthStringRefs(t *testing.T) {
-	log.Logger = log.Output(io.Discard)
 	ctx := t.Context()
 	db := openTestDatabase(t)
 	conn := db.Conn()
@@ -643,7 +640,6 @@ func TestCleanupUnusedStrings_BasicAuthStringRefs(t *testing.T) {
 }
 
 func TestStringPoolFKColumnsAreIndexed(t *testing.T) {
-	log.Logger = log.Output(io.Discard)
 	ctx := t.Context()
 	db := openTestDatabase(t)
 	conn := db.Conn()
@@ -767,7 +763,6 @@ func TestTempTableNameParsingWithoutSpaceBeforeColumns(t *testing.T) {
 }
 
 func TestTransactionCommitSuccessMutexRelease(t *testing.T) {
-	log.Logger = log.Output(io.Discard)
 	ctx := t.Context()
 	db := openTestDatabase(t)
 
@@ -789,7 +784,6 @@ func TestTransactionCommitSuccessMutexRelease(t *testing.T) {
 }
 
 func TestTransactionRollbackReleasesMutex(t *testing.T) {
-	log.Logger = log.Output(io.Discard)
 	ctx := t.Context()
 	db := openTestDatabase(t)
 
@@ -810,7 +804,6 @@ func TestTransactionRollbackReleasesMutex(t *testing.T) {
 }
 
 func TestTransactionDoubleRollbackSafe(t *testing.T) {
-	log.Logger = log.Output(io.Discard)
 	ctx := t.Context()
 	db := openTestDatabase(t)
 
@@ -829,7 +822,6 @@ func TestTransactionDoubleRollbackSafe(t *testing.T) {
 }
 
 func TestTransactionCommitThenRollbackSafe(t *testing.T) {
-	log.Logger = log.Output(io.Discard)
 	ctx := t.Context()
 	db := openTestDatabase(t)
 
@@ -851,7 +843,6 @@ func TestTransactionCommitThenRollbackSafe(t *testing.T) {
 }
 
 func TestTransactionSerialization(t *testing.T) {
-	log.Logger = log.Output(io.Discard)
 	ctx := t.Context()
 	db := openTestDatabase(t)
 
@@ -915,7 +906,6 @@ func TestTransactionSerialization(t *testing.T) {
 }
 
 func TestReadOnlyTransactionConcurrency(t *testing.T) {
-	log.Logger = log.Output(io.Discard)
 	ctx := t.Context()
 	db := openTestDatabase(t)
 
@@ -949,7 +939,6 @@ func TestSQLiteReaderPoolSizeFollowsCPUsWithinBounds(t *testing.T) {
 }
 
 func TestReaderPoolCapsOpenConnections(t *testing.T) {
-	log.Logger = log.Output(io.Discard)
 	db := openTestDatabase(t)
 	ctx := t.Context()
 	limit := sqliteReaderPoolSize()
@@ -995,7 +984,6 @@ func TestReaderPoolCapsOpenConnections(t *testing.T) {
 }
 
 func TestReadOnlyTransactionsFillingPoolRunUnpreparedQueries(t *testing.T) {
-	log.Logger = log.Output(io.Discard)
 	db := openTestDatabase(t)
 	limit := sqliteReaderPoolSize()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
@@ -1059,7 +1047,6 @@ func TestGetStmtConcurrentMissSharesOneStatement(t *testing.T) {
 }
 
 func TestWriterLockWaitHonorsContext(t *testing.T) {
-	log.Logger = log.Output(io.Discard)
 	dbPath := filepath.Join(t.TempDir(), "test.db")
 	db, err := New(dbPath, "")
 	require.NoError(t, err)

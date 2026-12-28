@@ -4,7 +4,6 @@
 package handlers
 
 import (
-	"bytes"
 	"encoding/json"
 	"io"
 	"net"
@@ -15,9 +14,10 @@ import (
 	"testing"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func encodingJSONLine(t *testing.T, v any) string {
@@ -111,20 +111,10 @@ func (w *failingWriter) WriteHeader(status int) { w.status = status }
 
 func (w *failingWriter) Write([]byte) (int, error) { return 0, w.err }
 
-func captureLogs(t *testing.T) *bytes.Buffer {
+func captureLogs(t *testing.T) *logbudget.Log {
 	t.Helper()
 
-	var buf bytes.Buffer
-	origLogger := log.Logger
-	origLevel := zerolog.GlobalLevel()
-	log.Logger = zerolog.New(&buf).Level(zerolog.TraceLevel)
-	zerolog.SetGlobalLevel(zerolog.TraceLevel)
-	t.Cleanup(func() {
-		log.Logger = origLogger
-		zerolog.SetGlobalLevel(origLevel)
-	})
-
-	return &buf
+	return logbudget.Capture(t, zerolog.TraceLevel)
 }
 
 func TestRespondJSON_ClientDisconnectLogsDebug(t *testing.T) {

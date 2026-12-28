@@ -4,16 +4,15 @@
 package automations
 
 import (
-	"bytes"
 	"testing"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestBuildEvalContext_GatesCategoryIndexesOnNeeds(t *testing.T) {
@@ -104,10 +103,7 @@ func TestContainsInCategory_NameAtMinimumLength(t *testing.T) {
 }
 
 func TestCheckMove_ConditionBeforeTemplateAndCaching(t *testing.T) {
-	var logs bytes.Buffer
-	previous := log.Logger
-	log.Logger = zerolog.New(&logs)
-	t.Cleanup(func() { log.Logger = previous })
+	logs := logbudget.Capture(t, zerolog.TraceLevel)
 
 	evalCtx := &EvalContext{}
 	torrent := qbt.Torrent{

@@ -12,6 +12,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -174,6 +175,7 @@ func (o *optionalInt) UnmarshalJSON(data []byte) error {
 
 type searchSettingsPatchRequest struct {
 	InstanceID             optionalInt `json:"instanceId"`
+	InstanceIDs            *[]int      `json:"instanceIds,omitempty"`
 	Categories             *[]string   `json:"categories,omitempty"`
 	Tags                   *[]string   `json:"tags,omitempty"`
 	ExcludeCategories      *[]string   `json:"excludeCategories,omitempty"`
@@ -192,6 +194,7 @@ type searchSettingsPatchRequest struct {
 
 func (r searchSettingsPatchRequest) isEmpty() bool {
 	return !r.InstanceID.Set &&
+		r.InstanceIDs == nil &&
 		r.Categories == nil &&
 		r.Tags == nil &&
 		r.ExcludeCategories == nil &&
@@ -277,136 +280,60 @@ func (r automationSettingsPatchRequest) isEmpty() bool {
 		r.SeasonPackTVDBPIN == nil
 }
 
+func setIfPresent[T any](target, value *T) {
+	if value != nil {
+		*target = *value
+	}
+}
+
 func applyAutomationSettingsPatch(settings *models.CrossSeedAutomationSettings, patch automationSettingsPatchRequest) {
-	if patch.Enabled != nil {
-		settings.Enabled = *patch.Enabled
-	}
-	if patch.RunIntervalMinutes != nil {
-		settings.RunIntervalMinutes = *patch.RunIntervalMinutes
-	}
-	if patch.TargetInstanceIDs != nil {
-		settings.TargetInstanceIDs = *patch.TargetInstanceIDs
-	}
-	if patch.TargetIndexerIDs != nil {
-		settings.TargetIndexerIDs = *patch.TargetIndexerIDs
-	}
-	if patch.MaxResultsPerRun != nil {
-		settings.MaxResultsPerRun = *patch.MaxResultsPerRun
-	}
-	if patch.RSSSourceCategories != nil {
-		settings.RSSSourceCategories = *patch.RSSSourceCategories
-	}
-	if patch.RSSSourceTags != nil {
-		settings.RSSSourceTags = *patch.RSSSourceTags
-	}
-	if patch.RSSSourceExcludeCategories != nil {
-		settings.RSSSourceExcludeCategories = *patch.RSSSourceExcludeCategories
-	}
-	if patch.RSSSourceExcludeTags != nil {
-		settings.RSSSourceExcludeTags = *patch.RSSSourceExcludeTags
-	}
-	if patch.WebhookSourceCategories != nil {
-		settings.WebhookSourceCategories = *patch.WebhookSourceCategories
-	}
-	if patch.WebhookSourceTags != nil {
-		settings.WebhookSourceTags = *patch.WebhookSourceTags
-	}
-	if patch.WebhookSourceExcludeCategories != nil {
-		settings.WebhookSourceExcludeCategories = *patch.WebhookSourceExcludeCategories
-	}
-	if patch.WebhookSourceExcludeTags != nil {
-		settings.WebhookSourceExcludeTags = *patch.WebhookSourceExcludeTags
-	}
-	if patch.FindIndividualEpisodes != nil {
-		settings.FindIndividualEpisodes = *patch.FindIndividualEpisodes
-	}
-	if patch.AutoResumeMaxDownloadMB != nil {
-		settings.AutoResumeMaxDownloadMB = *patch.AutoResumeMaxDownloadMB
-	}
-	if patch.PooledPartialCompletionEnabled != nil {
-		settings.PooledPartialCompletionEnabled = *patch.PooledPartialCompletionEnabled
-	}
-	if patch.UseCategoryFromIndexer != nil {
-		settings.UseCategoryFromIndexer = *patch.UseCategoryFromIndexer
-	}
-	if patch.UseCrossCategoryAffix != nil {
-		settings.UseCrossCategoryAffix = *patch.UseCrossCategoryAffix
-	}
-	if patch.CategoryAffixMode != nil {
-		settings.CategoryAffixMode = *patch.CategoryAffixMode
-	}
+	setIfPresent(&settings.Enabled, patch.Enabled)
+	setIfPresent(&settings.RunIntervalMinutes, patch.RunIntervalMinutes)
+	setIfPresent(&settings.TargetInstanceIDs, patch.TargetInstanceIDs)
+	setIfPresent(&settings.TargetIndexerIDs, patch.TargetIndexerIDs)
+	setIfPresent(&settings.MaxResultsPerRun, patch.MaxResultsPerRun)
+	setIfPresent(&settings.RSSSourceCategories, patch.RSSSourceCategories)
+	setIfPresent(&settings.RSSSourceTags, patch.RSSSourceTags)
+	setIfPresent(&settings.RSSSourceExcludeCategories, patch.RSSSourceExcludeCategories)
+	setIfPresent(&settings.RSSSourceExcludeTags, patch.RSSSourceExcludeTags)
+	setIfPresent(&settings.WebhookSourceCategories, patch.WebhookSourceCategories)
+	setIfPresent(&settings.WebhookSourceTags, patch.WebhookSourceTags)
+	setIfPresent(&settings.WebhookSourceExcludeCategories, patch.WebhookSourceExcludeCategories)
+	setIfPresent(&settings.WebhookSourceExcludeTags, patch.WebhookSourceExcludeTags)
+	setIfPresent(&settings.FindIndividualEpisodes, patch.FindIndividualEpisodes)
+	setIfPresent(&settings.AutoResumeMaxDownloadMB, patch.AutoResumeMaxDownloadMB)
+	setIfPresent(&settings.PooledPartialCompletionEnabled, patch.PooledPartialCompletionEnabled)
+	setIfPresent(&settings.UseCategoryFromIndexer, patch.UseCategoryFromIndexer)
+	setIfPresent(&settings.UseCrossCategoryAffix, patch.UseCrossCategoryAffix)
+	setIfPresent(&settings.CategoryAffixMode, patch.CategoryAffixMode)
 	if patch.CategoryAffix != nil {
 		settings.CategoryAffix = strings.TrimSpace(*patch.CategoryAffix)
 	}
-	if patch.UseCustomCategory != nil {
-		settings.UseCustomCategory = *patch.UseCustomCategory
-	}
-	if patch.CustomCategory != nil {
-		settings.CustomCategory = *patch.CustomCategory
-	}
+	setIfPresent(&settings.UseCustomCategory, patch.UseCustomCategory)
+	setIfPresent(&settings.CustomCategory, patch.CustomCategory)
 	if patch.RunExternalProgramID.Set {
 		settings.RunExternalProgramID = patch.RunExternalProgramID.Value
 	}
-	if patch.RSSAutomationTags != nil {
-		settings.RSSAutomationTags = *patch.RSSAutomationTags
-	}
-	if patch.SeededSearchTags != nil {
-		settings.SeededSearchTags = *patch.SeededSearchTags
-	}
-	if patch.CompletionSearchTags != nil {
-		settings.CompletionSearchTags = *patch.CompletionSearchTags
-	}
-	if patch.WebhookTags != nil {
-		settings.WebhookTags = *patch.WebhookTags
-	}
-	if patch.InheritSourceTags != nil {
-		settings.InheritSourceTags = *patch.InheritSourceTags
-	}
-	if patch.SkipAutoResumeRSS != nil {
-		settings.SkipAutoResumeRSS = *patch.SkipAutoResumeRSS
-	}
-	if patch.SkipAutoResumeSeededSearch != nil {
-		settings.SkipAutoResumeSeededSearch = *patch.SkipAutoResumeSeededSearch
-	}
-	if patch.SkipAutoResumeCompletion != nil {
-		settings.SkipAutoResumeCompletion = *patch.SkipAutoResumeCompletion
-	}
-	if patch.SkipAutoResumeWebhook != nil {
-		settings.SkipAutoResumeWebhook = *patch.SkipAutoResumeWebhook
-	}
-	if patch.SkipRecheck != nil {
-		settings.SkipRecheck = *patch.SkipRecheck
-	}
-	if patch.RescueTitleMismatches != nil {
-		settings.RescueTitleMismatches = *patch.RescueTitleMismatches
-	}
-	if patch.SkipPieceBoundarySafetyCheck != nil {
-		settings.SkipPieceBoundarySafetyCheck = *patch.SkipPieceBoundarySafetyCheck
-	}
-	if patch.SeasonPackEnabled != nil {
-		settings.SeasonPackEnabled = *patch.SeasonPackEnabled
-	}
-	if patch.SeasonPackAutomationEnabled != nil {
-		settings.SeasonPackAutomationEnabled = *patch.SeasonPackAutomationEnabled
-	}
-	if patch.SeasonPackSkipRepackCompare != nil {
-		settings.SeasonPackSkipRepackCompare = *patch.SeasonPackSkipRepackCompare
-	}
-	if patch.SeasonPackSimplifyHDRCompare != nil {
-		settings.SeasonPackSimplifyHDRCompare = *patch.SeasonPackSimplifyHDRCompare
-	}
-	if patch.SeasonPackSimplifyWEBCompare != nil {
-		settings.SeasonPackSimplifyWEBCompare = *patch.SeasonPackSimplifyWEBCompare
-	}
-	if patch.SeasonPackSkipYearCompare != nil {
-		settings.SeasonPackSkipYearCompare = *patch.SeasonPackSkipYearCompare
-	}
-	if patch.SeasonPackCoverageThreshold != nil {
-		settings.SeasonPackCoverageThreshold = *patch.SeasonPackCoverageThreshold
-	}
-	if patch.SeasonPackTags != nil {
-		settings.SeasonPackTags = *patch.SeasonPackTags
-	}
+	setIfPresent(&settings.RSSAutomationTags, patch.RSSAutomationTags)
+	setIfPresent(&settings.SeededSearchTags, patch.SeededSearchTags)
+	setIfPresent(&settings.CompletionSearchTags, patch.CompletionSearchTags)
+	setIfPresent(&settings.WebhookTags, patch.WebhookTags)
+	setIfPresent(&settings.InheritSourceTags, patch.InheritSourceTags)
+	setIfPresent(&settings.SkipAutoResumeRSS, patch.SkipAutoResumeRSS)
+	setIfPresent(&settings.SkipAutoResumeSeededSearch, patch.SkipAutoResumeSeededSearch)
+	setIfPresent(&settings.SkipAutoResumeCompletion, patch.SkipAutoResumeCompletion)
+	setIfPresent(&settings.SkipAutoResumeWebhook, patch.SkipAutoResumeWebhook)
+	setIfPresent(&settings.SkipRecheck, patch.SkipRecheck)
+	setIfPresent(&settings.RescueTitleMismatches, patch.RescueTitleMismatches)
+	setIfPresent(&settings.SkipPieceBoundarySafetyCheck, patch.SkipPieceBoundarySafetyCheck)
+	setIfPresent(&settings.SeasonPackEnabled, patch.SeasonPackEnabled)
+	setIfPresent(&settings.SeasonPackAutomationEnabled, patch.SeasonPackAutomationEnabled)
+	setIfPresent(&settings.SeasonPackSkipRepackCompare, patch.SeasonPackSkipRepackCompare)
+	setIfPresent(&settings.SeasonPackSimplifyHDRCompare, patch.SeasonPackSimplifyHDRCompare)
+	setIfPresent(&settings.SeasonPackSimplifyWEBCompare, patch.SeasonPackSimplifyWEBCompare)
+	setIfPresent(&settings.SeasonPackSkipYearCompare, patch.SeasonPackSkipYearCompare)
+	setIfPresent(&settings.SeasonPackCoverageThreshold, patch.SeasonPackCoverageThreshold)
+	setIfPresent(&settings.SeasonPackTags, patch.SeasonPackTags)
 	if patch.SeasonPackCategory != nil {
 		settings.SeasonPackCategory = strings.TrimSpace(*patch.SeasonPackCategory)
 	}
@@ -416,9 +343,7 @@ func applyAutomationSettingsPatch(settings *models.CrossSeedAutomationSettings, 
 	if patch.CategoryMappingRules != nil {
 		settings.CategoryMappingRules = normalizeCategoryMappingRules(*patch.CategoryMappingRules)
 	}
-	if patch.GazelleEnabled != nil {
-		settings.GazelleEnabled = *patch.GazelleEnabled
-	}
+	setIfPresent(&settings.GazelleEnabled, patch.GazelleEnabled)
 	setGazelleKeys(settings, patch.RedactedAPIKey, patch.OrpheusAPIKey)
 	settings.SeasonPackTVDBAPIKey = patchSecret(patch.SeasonPackTVDBAPIKey)
 	settings.SeasonPackTVDBPIN = patchSecret(patch.SeasonPackTVDBPIN)
@@ -509,15 +434,35 @@ type automationRunRequest struct {
 
 type searchRunRequest struct {
 	InstanceID        int      `json:"instanceId"`
+	InstanceIDs       *[]int   `json:"instanceIds"`
 	Categories        []string `json:"categories"`
 	Tags              []string `json:"tags"`
 	ExcludeCategories []string `json:"excludeCategories"`
 	ExcludeTags       []string `json:"excludeTags"`
 	IntervalSeconds   int      `json:"intervalSeconds"`
 	models.SitePick
-	CooldownMinutes        int  `json:"cooldownMinutes"`
-	SkipIndividualEpisodes bool `json:"skipIndividualEpisodes"`
-	MaxAddedAgeDays        int  `json:"maxAddedAgeDays"`
+	CooldownMinutes            int       `json:"cooldownMinutes"`
+	SkipIndividualEpisodes     bool      `json:"skipIndividualEpisodes"`
+	MaxAddedAgeDays            int       `json:"maxAddedAgeDays"`
+	SeededSearchTags           *[]string `json:"seededSearchTags"`
+	SkipAutoResumeSeededSearch *bool     `json:"skipAutoResumeSeededSearch"`
+}
+
+func (r *searchRunRequest) selection() ([]int, error) {
+	if r.InstanceIDs == nil {
+		if r.InstanceID <= 0 {
+			return nil, errors.New("instanceId must be a positive integer")
+		}
+		return []int{r.InstanceID}, nil
+	}
+	ids := *r.InstanceIDs
+	if len(ids) == 0 {
+		return nil, errors.New("instanceIds must name at least one instance")
+	}
+	if r.InstanceID != 0 && slices.ContainsFunc(ids, func(id int) bool { return id != r.InstanceID }) {
+		return nil, errors.New("instanceId and instanceIds select different instances")
+	}
+	return ids, nil
 }
 
 type CrossSeedBlocklistRequest struct {
@@ -879,23 +824,9 @@ func (h *CrossSeedHandler) UpdateAutomationSettings(w http.ResponseWriter, r *ht
 
 	req.CategoryAffix = strings.TrimSpace(req.CategoryAffix)
 
-	if req.CategoryAffix != "" {
-		if strings.Contains(req.CategoryAffix, "\\") {
-			RespondError(w, http.StatusBadRequest, "Category affix cannot contain backslashes")
-			return
-		}
-		if strings.Contains(req.CategoryAffix, "//") {
-			RespondError(w, http.StatusBadRequest, "Category affix cannot contain double slashes")
-			return
-		}
-		if req.CategoryAffixMode == models.CategoryAffixModePrefix && strings.HasPrefix(req.CategoryAffix, "/") {
-			RespondError(w, http.StatusBadRequest, "Category prefix cannot start with a slash")
-			return
-		}
-		if req.CategoryAffixMode == models.CategoryAffixModeSuffix && strings.HasSuffix(req.CategoryAffix, "/") {
-			RespondError(w, http.StatusBadRequest, "Category suffix cannot end with a slash")
-			return
-		}
+	if message := categoryAffixError(req.CategoryAffix, req.CategoryAffixMode); message != "" {
+		RespondError(w, http.StatusBadRequest, message)
+		return
 	}
 
 	enabledModes := 0
@@ -1000,6 +931,21 @@ func (h *CrossSeedHandler) UpdateAutomationSettings(w http.ResponseWriter, r *ht
 	RespondJSON(w, r, http.StatusOK, automationSettingsSaveResponse{CrossSeedAutomationSettings: updated, Warning: warning})
 }
 
+func categoryAffixError(affix, mode string) string {
+	switch {
+	case strings.Contains(affix, "\\"):
+		return "Category affix cannot contain backslashes"
+	case strings.Contains(affix, "//"):
+		return "Category affix cannot contain double slashes"
+	case mode == models.CategoryAffixModePrefix && strings.HasPrefix(affix, "/"):
+		return "Category prefix cannot start with a slash"
+	case mode == models.CategoryAffixModeSuffix && strings.HasSuffix(affix, "/"):
+		return "Category suffix cannot end with a slash"
+	default:
+		return ""
+	}
+}
+
 func (h *CrossSeedHandler) PatchAutomationSettings(w http.ResponseWriter, r *http.Request) {
 	var req automationSettingsPatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -1050,23 +996,9 @@ func (h *CrossSeedHandler) PatchAutomationSettings(w http.ResponseWriter, r *htt
 	merged := *current
 	applyAutomationSettingsPatch(&merged, req)
 
-	if merged.CategoryAffix != "" {
-		if strings.Contains(merged.CategoryAffix, "\\") {
-			RespondError(w, http.StatusBadRequest, "Category affix cannot contain backslashes")
-			return
-		}
-		if strings.Contains(merged.CategoryAffix, "//") {
-			RespondError(w, http.StatusBadRequest, "Category affix cannot contain double slashes")
-			return
-		}
-		if merged.CategoryAffixMode == models.CategoryAffixModePrefix && strings.HasPrefix(merged.CategoryAffix, "/") {
-			RespondError(w, http.StatusBadRequest, "Category prefix cannot start with a slash")
-			return
-		}
-		if merged.CategoryAffixMode == models.CategoryAffixModeSuffix && strings.HasSuffix(merged.CategoryAffix, "/") {
-			RespondError(w, http.StatusBadRequest, "Category suffix cannot end with a slash")
-			return
-		}
+	if message := categoryAffixError(merged.CategoryAffix, merged.CategoryAffixMode); message != "" {
+		RespondError(w, http.StatusBadRequest, message)
+		return
 	}
 
 	if merged.UseCrossCategoryAffix && merged.CategoryAffixMode != models.CategoryAffixModePrefix && merged.CategoryAffixMode != models.CategoryAffixModeSuffix {
@@ -1391,6 +1323,7 @@ func (h *CrossSeedHandler) PatchSearchSettings(w http.ResponseWriter, r *http.Re
 	updated, err := h.service.PatchSearchSettings(r.Context(), crossseed.SearchSettingsPatch{
 		InstanceIDSet:          patch.InstanceID.Set,
 		InstanceID:             patch.InstanceID.Value,
+		InstanceIDs:            patch.InstanceIDs,
 		Categories:             patch.Categories,
 		Tags:                   patch.Tags,
 		ExcludeCategories:      patch.ExcludeCategories,
@@ -1421,13 +1354,17 @@ func (h *CrossSeedHandler) StartSearchRun(w http.ResponseWriter, r *http.Request
 		RespondError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	if req.InstanceID <= 0 {
-		RespondError(w, http.StatusBadRequest, "instanceId must be a positive integer")
+	if req.SkipAutoResumeSeededSearch != nil && !middleware.HasPermission(w, r, models.AreaCrossSeed, models.LevelWrite) {
+		return
+	}
+	selection, err := req.selection()
+	if err != nil {
+		RespondError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	run, err := h.service.StartSearchRun(context.WithoutCancel(r.Context()), crossseed.SearchRunOptions{
-		InstanceID:             req.InstanceID,
+		InstanceIDs:            selection,
 		Categories:             req.Categories,
 		Tags:                   req.Tags,
 		ExcludeCategories:      req.ExcludeCategories,
@@ -1438,6 +1375,9 @@ func (h *CrossSeedHandler) StartSearchRun(w http.ResponseWriter, r *http.Request
 		SkipIndividualEpisodes: req.SkipIndividualEpisodes,
 		MaxAddedAgeDays:        req.MaxAddedAgeDays,
 		RequestedBy:            "api",
+
+		SeededSearchTags:           req.SeededSearchTags,
+		SkipAutoResumeSeededSearch: req.SkipAutoResumeSeededSearch,
 	})
 	if err != nil {
 		if errors.Is(err, crossseed.ErrSearchRunActive) {
@@ -1493,17 +1433,10 @@ func (h *CrossSeedHandler) GetSearchRunStatus(w http.ResponseWriter, r *http.Req
 }
 
 func (h *CrossSeedHandler) ListSearchRunHistory(w http.ResponseWriter, r *http.Request) {
-	instanceStr := r.URL.Query().Get("instanceId")
-	if strings.TrimSpace(instanceStr) == "" {
-		RespondError(w, http.StatusBadRequest, "instanceId query parameter is required")
+	instanceID, ok := librarySourceQuery(w, r)
+	if !ok {
 		return
 	}
-	instanceID, err := strconv.Atoi(instanceStr)
-	if err != nil || instanceID <= 0 {
-		RespondError(w, http.StatusBadRequest, "instanceId must be a positive integer")
-		return
-	}
-
 	filter, limit, offset, ok := runListQuery(w, r)
 	if !ok {
 		return
@@ -1524,9 +1457,25 @@ func (h *CrossSeedHandler) ListSearchRunHistory(w http.ResponseWriter, r *http.R
 	RespondJSON(w, r, http.StatusOK, runs)
 }
 
+func librarySourceQuery(w http.ResponseWriter, r *http.Request) (int, bool) {
+	raw := strings.TrimSpace(r.URL.Query().Get("instanceId"))
+	if raw == "" {
+		return 0, true
+	}
+	instanceID, err := strconv.Atoi(raw)
+	if err != nil || instanceID <= 0 {
+		RespondError(w, http.StatusBadRequest, "instanceId must be a positive integer")
+		return 0, false
+	}
+	return instanceID, true
+}
+
 func (h *CrossSeedHandler) ListSearchRunResults(w http.ResponseWriter, r *http.Request) {
 	runID, query, ok := runResultsQuery(w, r)
 	if !ok {
+		return
+	}
+	if query.SourceID, ok = librarySourceQuery(w, r); !ok {
 		return
 	}
 

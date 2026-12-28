@@ -15,10 +15,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/database"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestPostgresDSNWithSearchPath(t *testing.T) {
@@ -222,21 +221,13 @@ func assertIsolationProbe(ctx context.Context, t *testing.T, db *database.DB, wa
 func disableTestLogs(t *testing.T) {
 	t.Helper()
 
-	original := log.Logger
-	log.Logger = zerolog.Nop()
-	t.Cleanup(func() {
-		log.Logger = original
-	})
+	logbudget.Silence(t)
 }
 
 func disableBenchmarkLogs(b *testing.B) {
 	b.Helper()
 
-	original := log.Logger
-	log.Logger = zerolog.Nop()
-	b.Cleanup(func() {
-		log.Logger = original
-	})
+	logbudget.Silence(b)
 }
 
 func TestSchemaNamesDifferWithinOneClockTick(t *testing.T) {

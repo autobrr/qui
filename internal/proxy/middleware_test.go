@@ -4,7 +4,6 @@
 package proxy
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -13,10 +12,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -26,10 +25,7 @@ func TestClientAPIKeyMiddlewareLogsAShortUserAgentForAnUnknownKey(t *testing.T) 
 	router.With(ClientAPIKeyMiddleware(models.NewClientAPIKeyStore(db))).
 		Get("/proxy/{api-key}/*", func(http.ResponseWriter, *http.Request) {})
 
-	var logs bytes.Buffer
-	previous := log.Logger
-	log.Logger = zerolog.New(&logs)
-	t.Cleanup(func() { log.Logger = previous })
+	logs := logbudget.Capture(t, zerolog.TraceLevel)
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/proxy/unknown/api/v2/app/version", nil)
 	req.Header.Set("User-Agent", "qui-test/"+strings.Repeat("a", 1<<20))

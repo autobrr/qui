@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -222,27 +223,38 @@ func TestStaleSearchWork(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			opts := tt.opts
-			opts.InstanceID = env.instanceID
 			resolved := env.indexerIDs
 			if tt.gazelleOnly {
 				resolved = nil
 			}
 			state := &searchRunState{
 				history:                   &collectedResults{},
-				opts:                      opts,
+				opts:                      tt.opts,
 				resolvedTorznabIndexerIDs: resolved,
 				gazelleClients:            tt.gazelle,
-				duplicateHashes:           map[string][]string{tt.hash: tt.duplicates},
 			}
 			torrent := &qbt.Torrent{Hash: tt.hash, AddedOn: tt.addedOn}
 
-			work, err := service.staleSearchWork(ctx, state, torrent)
+			source := &searchSource{instanceID: env.instanceID, duplicateHashes: map[string][]string{tt.hash: tt.duplicates}}
+
+			work, err := service.staleSearchWork(ctx, state, searchCandidate{source, torrent})
 			require.NoError(t, err)
 			require.Equal(t, tt.wantIndexers, work.indexerIDs)
 			require.Equal(t, tt.wantGazelle, work.gazelle)
 		})
 	}
+}
+
+func TestStaleSearchWork_IsDueTheMomentTheCooldownEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const hash = "abcdef0123456789abcdef0123456789abcdef01"
+		ended := time.Now().Add(-12 * time.Hour)
+		source := &searchSource{historySnapshot: &searchHistorySnapshot{indexer: map[string]map[int]time.Time{hash: {1: ended, 2: ended.Add(1)}}}}
+		state := &searchRunState{opts: SearchRunOptions{CooldownMinutes: 720}, resolvedTorznabIndexerIDs: []int{1, 2}}
+		work, err := testService(t, Parts{}).staleSearchWork(t.Context(), state, searchCandidate{source, &qbt.Torrent{Hash: hash}})
+		require.NoError(t, err)
+		require.Equal(t, []int{1}, work.indexerIDs)
+	})
 }
 
 func TestShouldSkipCandidatePseudoKeyKeepsWholeEntryGate(t *testing.T) {
@@ -257,28 +269,31 @@ func TestShouldSkipCandidatePseudoKeyKeepsWholeEntryGate(t *testing.T) {
 
 	state := &searchRunState{
 		history:                   &collectedResults{},
-		opts:                      SearchRunOptions{InstanceID: env.instanceID, CooldownMinutes: 720},
+		opts:                      SearchRunOptions{CooldownMinutes: 720},
 		resolvedTorznabIndexerIDs: env.indexerIDs,
-		skipCache:                 map[string]bool{},
-		staleWork:                 map[string]candidateStaleWork{},
+	}
+	source := &searchSource{
+		instanceID: env.instanceID,
+		skipCache:  map[string]bool{},
+		staleWork:  map[string]candidateStaleWork{},
 	}
 
-	skip, err := service.shouldSkipCandidate(ctx, state, &qbt.Torrent{Hash: pseudo, Progress: 1.0})
+	skip, err := service.shouldSkipCandidate(ctx, state, searchCandidate{source, &qbt.Torrent{Hash: pseudo, Progress: 1.0}})
 	require.NoError(t, err)
 	require.True(t, skip, "fresh pseudo-key must skip even though its per-indexer table is empty")
 
 	virgin := "ffffffffffffffffffffffffffffffffffffffff"
-	skip, err = service.shouldSkipCandidate(ctx, state, &qbt.Torrent{Hash: virgin, Progress: 1.0})
+	skip, err = service.shouldSkipCandidate(ctx, state, searchCandidate{source, &qbt.Torrent{Hash: virgin, Progress: 1.0}})
 	require.NoError(t, err)
 	require.False(t, skip)
-	require.Equal(t, env.indexerIDs, state.staleWork[strings.ToLower(virgin)].indexerIDs)
+	require.Equal(t, env.indexerIDs, source.staleWork[strings.ToLower(virgin)].indexerIDs)
 
 	fresh := "1111111111111111111111111111111111111111"
 	require.NoError(t, env.store.UpsertIndexerSearchHistory(ctx, env.instanceID, fresh, env.indexerIDs, time.Now().UTC()))
-	skip, err = service.shouldSkipCandidate(ctx, state, &qbt.Torrent{Hash: fresh, Progress: 1.0})
+	skip, err = service.shouldSkipCandidate(ctx, state, searchCandidate{source, &qbt.Torrent{Hash: fresh, Progress: 1.0}})
 	require.NoError(t, err)
 	require.True(t, skip)
-	_, hasWork := state.staleWork[fresh]
+	_, hasWork := source.staleWork[fresh]
 	require.False(t, hasWork)
 }
 
@@ -296,17 +311,17 @@ func TestPropagateDuplicateIndexerSearchHistory(t *testing.T) {
 		Settings:       env.store,
 	})
 
-	state := &searchRunState{
-		history: &collectedResults{},
-		opts:    SearchRunOptions{InstanceID: env.instanceID},
+	representative := strings.Repeat("a", 40)
+	source := &searchSource{
+		instanceID: env.instanceID,
 		duplicateHashes: map[string][]string{
-			"rep-hash": {"dup-hash-a"},
+			representative: {"dup-hash-a"},
 		},
 	}
 
 	now := time.Now().UTC()
 	covered := env.indexerIDs[:1]
-	service.propagateDuplicateSearchHistory(ctx, state, "rep-hash", now, covered, false)
+	service.propagateDuplicateSearchHistory(ctx, searchCandidate{source, &qbt.Torrent{Hash: representative}}, now, covered, false)
 
 	history, err := env.store.GetIndexerSearchHistory(ctx, env.instanceID, "dup-hash-a")
 	require.NoError(t, err)

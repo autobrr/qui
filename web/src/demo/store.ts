@@ -216,6 +216,7 @@ export interface BulkActionBody {
   location?: string
   trackerOldURL?: string
   trackerNewURL?: string
+  trackerURLs?: string
 }
 
 export interface TorrentDetails {
@@ -598,7 +599,9 @@ function buildDetails(t: Torrent, now: number): TorrentDetails {
     { url: "** [DHT] **", status: t.private ? 0 : 2, num_peers: 0, num_seeds: 0, num_leeches: 0, num_downloaded: 0, msg: t.private ? "This torrent is private" : "" },
     { url: "** [PeX] **", status: t.private ? 0 : 2, num_peers: 0, num_seeds: 0, num_leeches: 0, num_downloaded: 0, msg: t.private ? "This torrent is private" : "" },
     { url: "** [LSD] **", status: t.private ? 0 : 2, num_peers: 0, num_seeds: 0, num_leeches: 0, num_downloaded: 0, msg: t.private ? "This torrent is private" : "" },
-    {
+  ]
+  if (t.tracker) {
+    trackers.push({
       url: t.tracker,
       status: trackerStatus,
       num_peers: t.num_seeds + t.num_leechs,
@@ -606,8 +609,8 @@ function buildDetails(t: Torrent, now: number): TorrentDetails {
       num_leeches: t.num_incomplete,
       num_downloaded: Math.floor(rng() * 5000),
       msg: t.tracker_health === "unregistered" ? "Unregistered torrent" : t.tracker_health === "tracker_down" ? `Connection to ${domain} timed out` : t.tracker_health === "tracker_error" ? "Internal tracker error" : "",
-    },
-  ]
+    })
+  }
 
   const peerCount = t.num_seeds + t.num_leechs
   const peers: SortedPeersResponse = { rid: 1, show_flags: true, peers: {}, sorted_peers: [] }
@@ -824,6 +827,13 @@ export function createStore(options: { seed?: number; counts?: [number, number] 
         break
       case "setComment":
         inst.comments.set(t.hash, body.comment ?? "")
+        break
+      case "removeTrackers":
+        if (body.trackerURLs === t.tracker) {
+          t.tracker = ""
+          t.trackers_count = 0
+          t.tracker_health = undefined
+        }
         break
       case "editTrackers":
         if (body.trackerNewURL && t.tracker === body.trackerOldURL) t.tracker = body.trackerNewURL

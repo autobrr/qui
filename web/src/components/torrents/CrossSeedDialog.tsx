@@ -961,6 +961,8 @@ function getInstanceStatusDisplay(
       return { text: t("crossSeedDialog.status.belowThreshold"), variant: "destructive" }
     case "skipped_unsafe_pieces":
       return { text: t("crossSeedDialog.status.skippedUnsafePieces"), variant: "destructive" }
+    case "path_conflict":
+      return { text: t("crossSeedDialog.status.skippedPathConflict"), variant: "destructive" }
     case "requires_hardlink_reflink":
       return { text: t("crossSeedDialog.status.requiresHardlinkReflink"), variant: "destructive" }
     case "error":

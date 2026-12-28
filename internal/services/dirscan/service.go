@@ -30,6 +30,7 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/services/linktree"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -2142,6 +2143,10 @@ func shouldAcceptDirScanMatch(match *MatchResult, parsed *ParsedTorrent, setting
 		return dirScanMatchDecision{Accept: false, Reason: "no files matched"}
 	}
 
+	if shared := matchedPathOfTwoFiles(match, parsed); shared != "" {
+		return dirScanMatchDecision{Accept: false, Reason: fmt.Sprintf("%v: %s", linktree.ErrSharedPath, shared)}
+	}
+
 	if match.IsPerfectMatch {
 		return dirScanMatchDecision{Accept: true, Reason: "perfect match", PieceMatchPercent: 100}
 	}
@@ -2176,6 +2181,19 @@ func shouldAcceptDirScanMatch(match *MatchResult, parsed *ParsedTorrent, setting
 	decision.Accept = true
 	decision.Reason = "partial match accepted"
 	return decision
+}
+
+func matchedPathOfTwoFiles(match *MatchResult, parsed *ParsedTorrent) string {
+	filesAt := make(map[string]int, len(parsed.Files))
+	for _, f := range parsed.Files {
+		filesAt[fsops.NormalizePath(fsops.SlashPaths, f.Path)]++
+	}
+	for _, pair := range match.MatchedFiles {
+		if filesAt[fsops.NormalizePath(fsops.SlashPaths, pair.TorrentFile.Path)] > 1 {
+			return pair.TorrentFile.Path
+		}
+	}
+	return ""
 }
 
 func refineDirScanMatchDecision(

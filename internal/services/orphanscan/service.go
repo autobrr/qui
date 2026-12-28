@@ -947,6 +947,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 
 	progress.setStage(ScanStageChecking)
 	allOrphans = dropAliasOrphans(ctx, backend, instance, dedupeOrphans(d, allOrphans), keys)
+	filesFound := len(allOrphans)
 	if err := s.store.UpdateRunIdentityComplete(ctx, runID, !keys.incomplete); err != nil {
 		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to record file identity")
 	}
@@ -1132,12 +1133,6 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		})
 	}
 
-	filesFound := 0
-	for i := range allOrphans {
-		if !allOrphans[i].IsAbandonedDir {
-			filesFound++
-		}
-	}
 	s.maybeAutoCleanup(ctx, instanceID, runID, settings, filesFound)
 }
 

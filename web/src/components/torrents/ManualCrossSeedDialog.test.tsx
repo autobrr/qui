@@ -25,7 +25,7 @@ vi.mock("@/lib/api", () => ({ api: {
   listCrossSeedRoutes: vi.fn(), getInstances: vi.fn(),
 } }))
 vi.mock("@/hooks/useInstanceMetadata", () => ({ useInstanceMetadata: () => metadataResult }))
-vi.mock("@/lib/manual-cross-seed", () => ({ fileToBase64: async () => "torrent", overlapPercent: (fraction: number) => Math.round(fraction * 100) }))
+vi.mock("@/lib/manual-cross-seed", () => ({ fileToBase64: (file: File) => file.text(), overlapPercent: (fraction: number) => Math.round(fraction * 100) }))
 vi.mock("react-i18next", async (importOriginal) => ({ ...await importOriginal<typeof import("react-i18next")>(), useTranslation: () => translationResult }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
 
@@ -219,4 +219,27 @@ it("names the torrent it was opened on before a .torrent file is picked", () => 
   expect(ui.getByText("Cedar Harbor episode 1")).toBeTruthy()
   expect(ui.getByRole("button", { name: "manualCrossSeed.apply" }).hasAttribute("disabled")).toBe(true)
   expect(api.getManualCrossSeedProposals).not.toHaveBeenCalled()
+})
+
+it("sends the bytes of a new file that has the name, size, and date of the last one", async () => {
+  vi.mocked(api.getManualCrossSeedProposals).mockResolvedValue(singleProposals)
+  vi.mocked(api.applyManualCrossSeed).mockResolvedValue({ success: true, results: [] })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+  const dialog = (open: boolean, file: File | null) => (
+    <RouterContextProvider router={router}>
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <ManualCrossSeedDialog instanceId={1} open={open} onOpenChange={() => {}} initialFile={file} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </RouterContextProvider>
+  )
+  const ui = render(dialog(true, new File(["first"], "pack.torrent", { lastModified: 1 })))
+  await waitFor(() => expect(ui.getByRole("button", { name: "manualCrossSeed.apply" }).hasAttribute("disabled")).toBe(false))
+  ui.rerender(dialog(false, null))
+  ui.rerender(dialog(true, new File(["other"], "pack.torrent", { lastModified: 1 })))
+  await waitFor(() => expect(ui.getByRole("button", { name: "manualCrossSeed.apply" }).hasAttribute("disabled")).toBe(false))
+  fireEvent.click(ui.getByRole("button", { name: "manualCrossSeed.apply" }))
+  await waitFor(() => expect(api.applyManualCrossSeed).toHaveBeenCalledWith(expect.objectContaining({ torrentData: "other" })))
 })

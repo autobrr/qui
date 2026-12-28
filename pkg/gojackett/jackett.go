@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"golang.org/x/net/publicsuffix"
+
+	"github.com/autobrr/qui/pkg/httphelpers"
 )
 
 var (
@@ -63,10 +65,8 @@ func NewClient(cfg Config) *Client {
 		c.log.Println("new client cookie error")
 	}
 
-	c.http = &http.Client{
-		Timeout: c.timeout,
-		Jar:     jar,
-	}
+	c.http = httphelpers.NewClient(c.timeout, nil)
+	c.http.Jar = jar
 
 	return c
 }

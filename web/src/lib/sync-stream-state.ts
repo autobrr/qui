@@ -9,6 +9,8 @@ export const STREAM_ERROR_UNSUPPORTED = "client:eventsource-unsupported"
 export const STREAM_ERROR_DISCONNECTED = "client:disconnected"
 export const STREAM_ERROR_RETRY_EXHAUSTED = "client:retry-exhausted"
 
+export const STREAM_HIDDEN_PAUSE_MS = 30000
+
 const CLIENT_CONNECTION_ERROR_CODES: ReadonlySet<string> = new Set([
   STREAM_ERROR_UNSUPPORTED,
   STREAM_ERROR_DISCONNECTED,

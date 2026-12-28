@@ -275,8 +275,8 @@ func TestRefreshSearchQueue_EnsembleInjection(t *testing.T) {
 
 		require.NoError(t, service.refreshSearchQueue(ctx, state))
 
-		require.Len(t, state.queue, 4)
-		require.Equal(t, pseudoHash, state.queue[3].Hash, "virtual entry must queue last")
+		require.Len(t, state.source.queue, 4)
+		require.Equal(t, pseudoHash, state.source.queue[3].Hash, "virtual entry must queue last")
 		require.Equal(t, 4, state.run.TotalTorrents)
 	})
 
@@ -287,7 +287,7 @@ func TestRefreshSearchQueue_EnsembleInjection(t *testing.T) {
 
 		require.NoError(t, service.refreshSearchQueue(ctx, state))
 
-		require.Len(t, state.queue, 3)
+		require.Len(t, state.source.queue, 3)
 	})
 
 	t.Run("existing search history cools down the virtual entry", func(t *testing.T) {
@@ -300,9 +300,9 @@ func TestRefreshSearchQueue_EnsembleInjection(t *testing.T) {
 
 		require.NoError(t, service.refreshSearchQueue(ctx, state))
 
-		require.Len(t, state.queue, 4)
+		require.Len(t, state.source.queue, 4)
 		require.Equal(t, 3, state.run.TotalTorrents, "cooled-down virtual entry must not count as eligible")
-		require.True(t, state.skipCache[stringutils.DefaultNormalizer.Normalize(pseudoHash)])
+		require.True(t, state.source.skipCache[stringutils.DefaultNormalizer.Normalize(pseudoHash)])
 	})
 }
 
@@ -319,9 +319,9 @@ func TestRefreshSearchQueue_SkipIndividualEpisodes(t *testing.T) {
 	pseudoHash := "season:" + stringutils.NewDefaultNormalizer().Normalize("Show Title") + ":s01"
 
 	queueHashes := func(state *searchRunState) []string {
-		hashes := make([]string, 0, len(state.queue))
-		for i := range state.queue {
-			hashes = append(hashes, state.queue[i].Hash)
+		hashes := make([]string, 0, len(state.source.queue))
+		for i := range state.source.queue {
+			hashes = append(hashes, state.source.queue[i].Hash)
 		}
 		return hashes
 	}
@@ -356,7 +356,7 @@ func TestProcessEnsembleSeasonCandidate_NoIndexers(t *testing.T) {
 	state.resolvedTorznabIndexerIDs = []int{}
 
 	torrent := &qbt.Torrent{Hash: "season:show title:s01", Name: "Show Title S01", Progress: 1.0}
-	delay, err := service.processEnsembleSeasonCandidate(ctx, state, torrent, time.Now().UTC())
+	delay, err := service.processEnsembleSeasonCandidate(ctx, state, searchCandidate{&searchSource{instanceID: state.opts.InstanceID}, torrent}, time.Now().UTC())
 	require.NoError(t, err)
 	require.False(t, delay)
 	require.Equal(t, 1, state.run.TorrentsSkipped)
@@ -372,7 +372,7 @@ func TestProcessEnsembleSeasonCandidate_FailedSearchIsNotTorznabSearch(t *testin
 	service.jackettService = jackett.NewService(&failingListIndexerStore{failingEnabledIndexerStore{err: errors.New("unreachable")}})
 
 	torrent := &qbt.Torrent{Hash: "season:show title:s01", Name: "Show Title S01", Progress: 1.0}
-	_, _ = service.processEnsembleSeasonCandidate(t.Context(), state, torrent, time.Now().UTC())
+	_, _ = service.processEnsembleSeasonCandidate(t.Context(), state, searchCandidate{&searchSource{instanceID: state.opts.InstanceID}, torrent}, time.Now().UTC())
 	require.False(t, state.torznabSearched)
 }
 
@@ -412,7 +412,7 @@ func TestProcessEnsembleSeasonCandidate_WireRequest(t *testing.T) {
 		Name:     "Azure and Compass II S02",
 		Progress: 1.0,
 	}
-	_, err := service.processEnsembleSeasonCandidate(t.Context(), state, torrent, time.Now().UTC())
+	_, err := service.processEnsembleSeasonCandidate(t.Context(), state, searchCandidate{&searchSource{instanceID: state.opts.InstanceID}, torrent}, time.Now().UTC())
 	require.NoError(t, err)
 
 	mu.Lock()
@@ -579,7 +579,7 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 			})
 
 			groupTorrent := &qbt.Torrent{Hash: ensembleSeasonPseudoHash(tt.key), Name: torrent.Name, Progress: 1.0}
-			service.applyEnsembleSearchResults(ctx, state, groupTorrent, tt.key, "query", &jackett.SearchResponse{Results: torznab.downloadFromGUIDs(tt.results)}, time.Now().UTC())
+			service.applyEnsembleSearchResults(ctx, state, searchCandidate{&searchSource{instanceID: state.opts.InstanceID}, groupTorrent}, tt.key, "query", &jackett.SearchResponse{Results: torznab.downloadFromGUIDs(tt.results)}, time.Now().UTC())
 
 			require.Equal(t, tt.wantDownloads, torznab.downloads(), "downloaded candidates mismatch")
 			require.Equal(t, tt.wantAdded, state.run.CrossSeedsAdded)

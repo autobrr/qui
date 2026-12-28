@@ -545,8 +545,12 @@ func TestExecuteScan_KeepsFilesOfAPeerBehindASymlink(t *testing.T) {
 				parent := filepath.Dir(root)
 				foldedParent := filepath.Join(filepath.Dir(parent), strings.ToUpper(filepath.Base(parent)))
 				require.NotEqual(t, parent, foldedParent)
-				require.NoError(t, os.Symlink(parent, foldedParent))
-				t.Cleanup(func() { _ = os.Remove(foldedParent) })
+				parentInfo, err := os.Stat(parent)
+				require.NoError(t, err)
+				if foldedInfo, err := os.Stat(foldedParent); err != nil || !os.SameFile(parentInfo, foldedInfo) {
+					require.NoError(t, os.Symlink(parent, foldedParent))
+					t.Cleanup(func() { _ = os.Remove(foldedParent) })
+				}
 				folded := filepath.Join(foldedParent, filepath.Base(root))
 				save = func(p string) string { return strings.Replace(p, root, folded, 1) }
 			}

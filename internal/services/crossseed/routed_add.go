@@ -48,6 +48,8 @@ type candidateRoute struct {
 	crossSeed *models.Instance
 	source    *models.Instance
 	backend   fsops.Backend
+
+	linkedReads *linkedReads
 }
 
 func (r *candidateRoute) receiverOf(instanceID int) int {
@@ -88,12 +90,17 @@ func (c CrossSeedCandidate) refuse(result *InstanceCrossSeedResult, refused AddR
 	}
 }
 
-func (s *placement) routeOf(ctx context.Context, instanceID int) (*candidateRoute, error) {
+func (s *placement) routeOf(ctx context.Context, instanceID int, reads *linkedReads) (*candidateRoute, error) {
 	route, saved, err := s.savedRouteOf(ctx, instanceID)
 	if err != nil || route == nil {
 		return nil, err
 	}
-	return route, s.crossSeedRoutes.Check(ctx, saved)
+	route.linkedReads = reads
+	err = s.crossSeedRoutes.Check(ctx, saved)
+	if errors.Is(err, crossseedroute.ErrUnavailable) {
+		reads.note(ctx, route.crossSeed, errors.Unwrap(err))
+	}
+	return route, err
 }
 
 func (s *placement) savedRouteOf(ctx context.Context, instanceID int) (*candidateRoute, *models.CrossSeedRoute, error) {
@@ -183,6 +190,7 @@ func (s *placement) checkVisible(ctx context.Context, route *candidateRoute, d f
 		case ctx.Err() != nil:
 			return stopped()
 		case err != nil && !errors.Is(err, crossseedroute.ErrCannotSeeFolder):
+			route.linkedReads.note(ctx, route.crossSeed, err)
 			cause := strings.TrimPrefix(err.Error(), crossseedroute.ErrUnavailable.Error()+": ")
 			return runresult.CrossSeedUnavailable, crossSeedUnavailablePrefix + route.crossSeed.Name + ": " + cause, true
 		case attempt < retries:

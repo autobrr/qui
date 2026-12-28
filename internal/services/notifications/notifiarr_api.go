@@ -155,7 +155,7 @@ func ValidateNotifiarrAPIKey(ctx context.Context, rawURL string) error {
 	req.Header.Set("User-Agent", "qui")
 	req.Header.Set("X-API-Key", config.apiKey)
 
-	client := &http.Client{Timeout: notifiarrAPIValidateTimeout}
+	client := httphelpers.NewClient(notifiarrAPIValidateTimeout, nil)
 	res, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("notifiarr api validation failed: %w", err)
@@ -209,7 +209,7 @@ func (s *Service) sendNotifiarrAPI(ctx context.Context, rawURL string, event Eve
 	req.Header.Set("User-Agent", "qui")
 	req.Header.Set("X-API-Key", config.apiKey)
 
-	client := &http.Client{Timeout: notifiarrAPITimeout}
+	client := httphelpers.NewClient(notifiarrAPITimeout, nil)
 	res, err := client.Do(req)
 	if err != nil {
 		return err

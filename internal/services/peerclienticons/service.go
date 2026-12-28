@@ -21,6 +21,8 @@ import (
 
 	"github.com/rs/zerolog/log"
 	"golang.org/x/sync/singleflight"
+
+	"github.com/autobrr/qui/pkg/httphelpers"
 )
 
 const (
@@ -61,13 +63,12 @@ func NewService(dataDir, userAgent string, icons []Icon) (*Service, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = http.ProxyFromEnvironment
 
+	client := httphelpers.NewClient(fetchTimeout, transport)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
 	s := &Service{
-		dir: dir,
-		client: &http.Client{
-			Timeout:       fetchTimeout,
-			Transport:     transport,
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
+		dir:      dir,
+		client:   client,
 		ua:       userAgent,
 		icons:    make(map[string]Icon, len(icons)),
 		failures: make(map[string]failureState),

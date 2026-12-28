@@ -18,6 +18,7 @@ import (
 	"time"
 
 	gojackett "github.com/autobrr/qui/pkg/gojackett"
+	"github.com/autobrr/qui/pkg/httphelpers"
 	"github.com/autobrr/qui/pkg/redact"
 )
 
@@ -72,7 +73,7 @@ func NewClient(cfg Config) *Client {
 
 	client := cfg.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: timeout}
+		client = httphelpers.NewClient(timeout, nil)
 	}
 
 	ua := strings.TrimSpace(cfg.UserAgent)
@@ -89,23 +90,15 @@ func NewClient(cfg Config) *Client {
 		apiKey:     cfg.APIKey,
 		basicUser:  strings.TrimSpace(cfg.BasicUser),
 		basicPass:  strings.TrimSpace(cfg.BasicPass),
-		httpClient: withoutAPIKeyOffHost(client),
+		httpClient: keepingCredentialsOnHost(client),
 		userAgent:  ua,
 		version:    version,
 	}
 }
 
-func withoutAPIKeyOffHost(client *http.Client) *http.Client {
+func keepingCredentialsOnHost(client *http.Client) *http.Client {
 	guarded := *client
-	guarded.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if !strings.EqualFold(req.URL.Hostname(), via[0].URL.Hostname()) {
-			req.Header.Del("X-Api-Key")
-		}
-		if len(via) >= 10 {
-			return errors.New("stopped after 10 redirects")
-		}
-		return nil
-	}
+	guarded.CheckRedirect = httphelpers.KeepCredentialsOnHost
 	return &guarded
 }
 

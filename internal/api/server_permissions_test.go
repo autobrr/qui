@@ -30,14 +30,16 @@ const (
 )
 
 var openToEveryKey = map[routeKey]struct{}{
-	{http.MethodPost, "/api/auth/setup"}:      {},
-	{http.MethodPost, "/api/auth/login"}:      {},
-	{http.MethodGet, "/api/auth/check-setup"}: {},
-	{http.MethodGet, "/api/auth/validate"}:    {},
-	{http.MethodGet, "/api/themes"}:           {},
-	{http.MethodGet, "/api/themes/settings"}:  {},
-	{http.MethodGet, "/api/docs"}:             {},
-	{http.MethodGet, "/api/openapi.json"}:     {},
+	{http.MethodPost, "/api/auth/setup"}:         {},
+	{http.MethodPost, "/api/auth/login"}:         {},
+	{http.MethodGet, "/api/auth/check-setup"}:    {},
+	{http.MethodGet, "/api/auth/validate"}:       {},
+	{http.MethodGet, "/api/auth/pair"}:           {},
+	{http.MethodPost, "/api/auth/pair/exchange"}: {},
+	{http.MethodGet, "/api/themes"}:              {},
+	{http.MethodGet, "/api/themes/settings"}:     {},
+	{http.MethodGet, "/api/docs"}:                {},
+	{http.MethodGet, "/api/openapi.json"}:        {},
 
 	{http.MethodGet, "/api/auth/me"}:                  {},
 	{http.MethodGet, "/api/tracker-icons"}:            {},

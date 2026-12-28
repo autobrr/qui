@@ -201,18 +201,18 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 ## Cross-seed scans
 
 - **Dir Scan**: The cross-seed search that reads content from folders on disk and searches indexers for releases that match it. It needs no torrent in qBittorrent. _Avoid_: Directory scan (outside UI copy), dirscan.
-- **Library Scan**: The cross-seed search that goes through the torrents an instance already seeds and searches indexers for each one. _Avoid_: Seeded search, search run.
-- **Library Scan schedule**: The setting that starts a Library Scan run every few hours with the saved Library settings. It searches only recently added torrents, up to a set number of searches. Torrents that an indexer never searched go first, and each group goes newest first. _Avoid_: auto search, daily search, seeded search.
-- **Library Scan run**: One pass of a Library Scan over the Search candidates of one instance. _Avoid_: search run, seeded search run.
+- **Library Scan**: Searches indexers for cross-seeds of torrents already seeded on one or more selected qBittorrent instances. _Avoid_: Seeded search, search run.
+- **Library Scan schedule**: Starts Library Scan runs at a shared interval using the saved Library settings. It limits the age of eligible torrents and shares one search budget across the selected instances. Torrents that an indexer never searched go first, and each group goes newest first. _Avoid_: auto search, daily search, seeded search.
+- **Library Scan run**: One manual or scheduled pass over the Search candidates of the selected instances, with one outcome and results by source. _Avoid_: search run, seeded search run.
 - **RSS run**: One pass of RSS over the feeds of the enabled indexers, started by the schedule or by Run now. _Avoid_: automation run, feed run.
 - **Feed item**: One release in the RSS feed of an indexer. _Avoid_: item (alone), announce.
 - **Run result**: One release that an RSS run or a Library Scan run added, found already there, skipped, or failed on, or one Feed item or Search candidate that gave no release to try. It has a Result class and a Result reason. One Feed item or Search candidate can give several. _Avoid_: item, log line, run item.
 - **Result reason**: Why a Run result has its Result class, from a fixed list, for example no match or needs a recheck. Each reason belongs to one Result class. _Avoid_: message, status.
-- **Run history**: The RSS runs and the Library Scan runs that qui keeps, with their Run results. qui keeps a run for 7 days or while it is among the 10 newest, and the skipped Run results of the 10 newest runs. _Avoid_: run log, recent runs (outside UI copy).
-- **Quiet run**: An RSS run or a Library Scan run with no added, stranded, or failed Run result. _Avoid_: empty run, no-op run.
+- **Run history**: Contains RSS runs and Library Scan runs with their Run results. qui keeps a run for 7 days or while it is among the 10 newest, and the skipped Run results of the 10 newest runs. A combined Library Scan run remains whole while any participating instance would retain it. _Avoid_: run log, recent runs (outside UI copy).
+- **Quiet run**: An RSS run or a Library Scan run with no added, stranded, or failed Run result and no warning requiring attention. _Avoid_: empty run, no-op run.
 - **Scheduled run**: An RSS run or a Library Scan run that its schedule starts, also from "Run schedule now". _Avoid_: automatic run.
 - **Manual run**: An RSS run that the user starts with Run now, or a Library Scan run that the user starts with Start, with the values on the card. _Avoid_: on-demand run.
-- **Search candidate**: The unit of work in a Library Scan run: an Existing torrent, or a season group formed by season pack automation. A run counts candidates, not torrents. _Avoid_: Torrent (when the count is meant), item.
+- **Search candidate**: The unit of work in a Library Scan run: an Existing torrent, or a season group formed by season pack automation, on one instance. The same content on another instance is a separate candidate. A run counts candidates, not torrents. _Avoid_: Torrent (when the count is meant), item.
 - **Due candidate**: A Search candidate that still needs a search. _Avoid_: Total torrents, pending, remaining.
 - **Cross-seed added**: One successful apply into the client. One Search candidate can produce several. _Avoid_: Match, torrent added.
 - **Searchee**: A top-level folder or file in a Dir Scan directory that Dir Scan tries to match to a release.
@@ -246,6 +246,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Piece boundary check**: The check that refuses an add when a Pending file shares a torrent piece with a file on disk, because the download can change that file. A setting turns it off, but not after a link mode fallback. Reflink mode does not need it. _Avoid_: piece check, unsafe extras.
 - **Partial pool**: Related partial cross-seeds that share one Existing torrent. qui lets one member download at a time and links each completed file into the other members. _Avoid_: Pooled group.
 - **Pool member**: One torrent in a partial pool.
+- **Pool reason**: Why a Pool member or one of its files is in its current status, from a fixed list, for example a requested recheck or a changed save path. A reason outside the list is kept as text and starts no action by itself. _Avoid_: last error, error text.
 - **Pool admission**: The step that makes a new partial add a pool member, and the window after it during which more members can join. _Avoid_: Admission alone (see Admitted Execution and Pre-add check).
 
 ## Cross-seed instance

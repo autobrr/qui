@@ -63,4 +63,18 @@ func runSeasonPackCooldownStore(t *testing.T, db *database.DB) {
 	require.False(t, found, "a write deletes timed rows older than 12 hours")
 	_, found = get(models.SeasonPackCooldownRelease, "release")
 	require.True(t, found)
+
+	for _, key := range []string{"1:release", "2:release", "3:release"} {
+		record(models.SeasonPackCooldown{Scope: models.SeasonPackCooldownSkipRecheck, Key: key, FailedAt: now})
+	}
+	require.NoError(t, store.DeleteSeasonPackCooldowns(ctx, models.SeasonPackCooldownSkipRecheck, []string{"1:release", "3:release", "release"}))
+	var left []string
+	for _, key := range []string{"1:release", "2:release", "3:release"} {
+		if _, found := get(models.SeasonPackCooldownSkipRecheck, key); found {
+			left = append(left, key)
+		}
+	}
+	require.Equal(t, []string{"2:release"}, left)
+	_, found = get(models.SeasonPackCooldownRelease, "release")
+	require.True(t, found, "a delete leaves the rows of another scope")
 }

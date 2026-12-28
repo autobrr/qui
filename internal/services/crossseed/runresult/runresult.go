@@ -55,6 +55,7 @@ var (
 	SkippedRecheckFixTag = declare("skipped_recheck_fix_tag", ClassSkipped)
 	UnsafePieces         = declare("skipped_unsafe_pieces", ClassSkipped)
 	ContentMismatch      = declare("content_mismatch", ClassSkipped)
+	PathConflict         = declare("path_conflict", ClassSkipped)
 	SeasonPackCooldown   = declareStored("season_pack_cooldown", "skipped", ClassSkipped)
 	WouldAdd             = declareStored("would_add", "dry-run", ClassSkipped)
 	NoInstance           = declareStored("no_instance", "no_result", ClassSkipped)

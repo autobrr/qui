@@ -116,7 +116,7 @@ func BuildFilesForBoundaryCheck(
 	}
 
 	if len(info.Files) == 0 {
-		name := pathutil.TorrentPathName(info.Name)
+		name := pathutil.TorrentPathName(info.BestName())
 		return []TorrentFileForBoundaryCheck{
 			{
 				Path:      name,
@@ -127,7 +127,7 @@ func BuildFilesForBoundaryCheck(
 	}
 
 	files := make([]TorrentFileForBoundaryCheck, 0, len(info.Files))
-	rootName := pathutil.TorrentPathName(info.Name)
+	rootName := pathutil.TorrentPathName(info.BestName())
 	for i := range info.Files {
 		path, _ := torrentFilePath(info, &info.Files[i], rootName)
 		files = append(files, TorrentFileForBoundaryCheck{
@@ -164,35 +164,17 @@ func HasUnsafeIgnoredExtras(
 	return !result.Safe, result
 }
 
-func unmaterializedSourceFilePaths(sourceFiles, candidateFiles qbt.TorrentFiles) map[string]bool {
-	matches, _ := matchMaterializedSourceFilesToCandidates(sourceFiles, candidateFiles)
-	materialized := make(map[string]bool, len(matches))
-	for _, match := range matches {
-		materialized[match.sourcePath] = true
-	}
-
-	unmaterialized := make(map[string]bool)
-	for _, file := range sourceFiles {
-		if !materialized[file.Name] {
-			unmaterialized[file.Name] = true
-		}
-	}
-	return unmaterialized
-}
-
 func HasUnsafeUnmaterializedSourcePieces(
 	info *metainfo.Info,
 	sourceFiles,
 	candidateFiles qbt.TorrentFiles,
 ) (unsafe bool, result PieceBoundarySafetyResult) {
-	unmaterialized := unmaterializedSourceFilePaths(sourceFiles, candidateFiles)
-	if len(unmaterialized) == 0 {
-		return false, PieceBoundarySafetyResult{Safe: true, Reason: "no unmaterialized files"}
+	matches, _ := matchMaterializedSourceFilesToCandidates(sourceFiles, candidateFiles)
+	materialized := make(map[int]bool, len(matches))
+	for _, match := range matches {
+		materialized[match.sourceIndex] = true
 	}
-
-	return HasUnsafeIgnoredExtras(info, func(path string) bool {
-		return unmaterialized[path]
-	})
+	return hasUnsafeMissingFiles(info, materialized)
 }
 
 func hasUnsafeUnmaterializedPieces(
@@ -202,31 +184,32 @@ func hasUnsafeUnmaterializedPieces(
 	pairs []catalogFilePair,
 ) (unsafe bool, result PieceBoundarySafetyResult) {
 	if len(pairs) > 0 {
-		return HasUnsafeUnmaterializedPairs(info, sourceFiles, pairs)
+		return HasUnsafeUnmaterializedPairs(info, pairs)
 	}
 	return HasUnsafeUnmaterializedSourcePieces(info, sourceFiles, candidateFiles)
 }
 
-func HasUnsafeUnmaterializedPairs(
-	info *metainfo.Info,
-	sourceFiles qbt.TorrentFiles,
-	pairs []catalogFilePair,
-) (unsafe bool, result PieceBoundarySafetyResult) {
-	materialized := make(map[string]bool, len(pairs))
+func HasUnsafeUnmaterializedPairs(info *metainfo.Info, pairs []catalogFilePair) (unsafe bool, result PieceBoundarySafetyResult) {
+	materialized := make(map[int]bool, len(pairs))
 	for _, pair := range pairs {
-		materialized[pair.sourcePath] = true
+		materialized[pair.sourceIndex] = true
 	}
-	unmaterialized := make(map[string]bool)
-	for _, file := range sourceFiles {
-		if !materialized[file.Name] {
-			unmaterialized[file.Name] = true
-		}
+	return hasUnsafeMissingFiles(info, materialized)
+}
+
+func hasUnsafeMissingFiles(info *metainfo.Info, materialized map[int]bool) (unsafe bool, result PieceBoundarySafetyResult) {
+	if info == nil {
+		return false, PieceBoundarySafetyResult{Safe: true, Reason: "nil torrent info"}
 	}
-	if len(unmaterialized) == 0 {
+	files := BuildFilesForBoundaryCheck(info, func(string) bool { return true })
+	missing := false
+	for i := range files {
+		files[i].IsContent = materialized[i]
+		missing = missing || !materialized[i]
+	}
+	if !missing {
 		return false, PieceBoundarySafetyResult{Safe: true, Reason: "no unmaterialized files"}
 	}
-
-	return HasUnsafeIgnoredExtras(info, func(path string) bool {
-		return unmaterialized[path]
-	})
+	result = CheckPieceBoundarySafety(files, info.PieceLength)
+	return !result.Safe, result
 }

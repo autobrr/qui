@@ -4,10 +4,10 @@
 package runhistory_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -15,11 +15,11 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/runhistory"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestALiveRunPublishesAtMostOnceASecond(t *testing.T) {
@@ -145,10 +145,7 @@ func TestAnIdleRunStopsItsTimer(t *testing.T) {
 }
 
 func TestAFailingProgressSaveWarnsOnceUntilItSucceedsAgain(t *testing.T) {
-	var out bytes.Buffer
-	previous := log.Logger
-	log.Logger = zerolog.New(&out)
-	t.Cleanup(func() { log.Logger = previous })
+	out := logbudget.Capture(t, zerolog.TraceLevel)
 
 	synctest.Test(t, func(t *testing.T) {
 		outcomes := []error{errors.New("database is locked"), errors.New("database is locked"), nil, errors.New("database is locked"), errors.New("database is locked"), nil}
@@ -217,5 +214,31 @@ func TestTheLastProgressSaveOfARunIsTriedAgainWhenItFails(t *testing.T) {
 		recorder.Close(t.Context())
 
 		require.Equal(t, []runhistory.ClassCounts{{Failed: 1}}, saved, "the failed count of a closed run reaches its row")
+	})
+}
+
+func TestRecorderBySourceSavesOnlyOnCommit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var saves []int
+		var refused error
+		recorder := runhistory.RecordInto(func(_ context.Context, results int) error {
+			saves = append(saves, results)
+			return refused
+		}).BySource().WithRowFacts(func(context.Context, runhistory.ClassCounts) error { return nil })
+		recorder.Add(t.Context(), slices.Repeat([]runhistory.Result{{Reason: runresult.Added}}, 150)...)
+		recorder.Progressed(t.Context())
+		time.Sleep(time.Minute)
+		require.Empty(t, saves, "no batch and no timer saves a result without its source")
+		require.False(t, recorder.Ticking())
+
+		require.True(t, recorder.Commit(t.Context()))
+		refused = errors.New("database is locked")
+		require.False(t, recorder.Commit(t.Context()), "the state of a source can get lost without a result")
+		require.Equal(t, []int{150, 0}, saves)
+
+		refused = nil
+		recorder.Close(t.Context())
+		require.True(t, recorder.Commit(t.Context()))
+		require.Equal(t, []int{150, 0, 0}, saves, "after the end, it only tells how the last save went")
 	})
 }

@@ -622,3 +622,37 @@ func TestParseMusicReleaseFromTorrentName_EpisodeRangeKeepsArtist(t *testing.T) 
 	require.Equal(t, "Some Band", release.Artist)
 	require.Equal(t, "Podcast Series", release.Title)
 }
+
+func TestParseTorrentMetadata_TakesTheRootFromTheUTF8Name(t *testing.T) {
+	const rawName, utf8Name = "Pifar\xe9ly 2020", "Pifarély 2020"
+	tests := map[string]struct {
+		files    []metainfo.FileInfo
+		wantPath string
+	}{
+		"single file": {nil, utf8Name},
+		"folder":      {[]metainfo.FileInfo{{Path: []string{"01.flac"}, Length: 1}}, utf8Name + "/01.flac"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			info := metainfo.Info{Name: rawName, NameUtf8: utf8Name, PieceLength: 16384, Files: tt.files}
+			if tt.files == nil {
+				info.Length = 1
+			}
+			infoBytes, err := bencode.Marshal(info)
+			require.NoError(t, err)
+			var buf bytes.Buffer
+			mi := metainfo.MetaInfo{InfoBytes: infoBytes}
+			require.NoError(t, mi.Write(&buf))
+
+			meta, err := ParseTorrentMetadataWithInfo(buf.Bytes())
+			require.NoError(t, err)
+			require.Equal(t, utf8Name, meta.Name)
+			require.Len(t, meta.Files, 1)
+			require.Equal(t, tt.wantPath, meta.Files[0].Name)
+
+			boundaries := BuildFilesForBoundaryCheck(meta.Info, func(string) bool { return true })
+			require.Len(t, boundaries, 1)
+			require.Equal(t, tt.wantPath, boundaries[0].Path)
+		})
+	}
+}

@@ -61,14 +61,15 @@ updates:
       semver-minor-days: 7
       semver-major-days: 14
 
+  # Dependabot cannot push an npm update under .github/, so this package is here.
   - package-ecosystem: npm
-    directory: /.github/scripts/triage
+    directory: /scripts/triage
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
-      # A new Claude model needs a newer SDK, so the SDK does not wait.
-      # Change the model in run.mjs in the same pull request.
+      # run.mjs uses the `opus` alias, and the SDK version decides which model
+      # that is. The SDK does not wait, so a new model arrives with its update.
       exclude:
         - "@anthropic-ai/*"
 

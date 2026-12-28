@@ -157,6 +157,7 @@ const layers = ['types', 'utils', 'config', 'i18n', 'lib', 'contexts', 'hooks', 
 
 const effectHooks = {
   'src/hooks/useActivityListener.ts': 'Passes each activity event of the sync stream to a listener while the component is mounted.',
+  'src/hooks/useBackgroundInterval.ts': 'Runs a callback at an interval that the browser does not slow down in a hidden tab.',
   'src/hooks/useCloseOnBack.ts': 'Routes browser close requests to the top open panel.',
   'src/hooks/useCommandOwner.ts': 'Registers a Command owner with the shortcut listener while the owner is mounted.',
   'src/hooks/useCrossSeedFilter.ts': 'Discards a pending cross-seed filter when the user leaves the instance.',
@@ -169,6 +170,7 @@ const effectHooks = {
   'src/hooks/useShortcutListener.ts': 'Attaches the window keydown listener for keyboard shortcuts while the app shell is mounted.',
   'src/hooks/useTabTitle.ts': 'Writes the browser tab title.',
   'src/components/support/useFirstDueTime.ts': 'Stores the first due time of the support reminder once the client settings have loaded and the setup time of the server is known.',
+  'src/components/torrents/useSelectAllHotkey.ts': 'Selects all torrents on Ctrl+A, or Cmd+A on a Mac, while the torrent table is mounted and the hotkey is on.',
   'src/components/torrents/useTorrentEntryCommands.ts': 'Cancels the lookup of a selected torrent when the list or selection changes.',
   'src/hooks/useToastCenter.ts': 'Runs the clock of each toast on screen, and forgets the toasts when Incognito mode turns on.',
   'src/hooks/useBrowserErrors.ts': 'Collects browser errors for Problem reports outside Incognito mode and clears them on cleanup.',
@@ -349,7 +351,7 @@ export default withModalGuard(tseslint.config([
   },
   {
     files: ['src/pages/*.tsx'],
-    ignores: ['**/*.test.tsx', 'src/pages/{Login,NotFound,Setup,Torrents}.tsx'],
+    ignores: ['**/*.test.tsx', 'src/pages/{Login,NotFound,Pair,Setup,Torrents}.tsx'],
     rules: {
       'no-restricted-syntax': ['error', ...pageSelectors],
     },

@@ -11,6 +11,8 @@ import (
 	"github.com/autobrr/go-torrent/bencode"
 	"github.com/autobrr/go-torrent/metainfo"
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/models"
 )
 
 func buildTorrentBytes(t *testing.T, info *metainfo.Info) []byte {
@@ -82,9 +84,9 @@ func TestParseTorrentBytes_SanitizesInvalidUTF8(t *testing.T) {
 
 	parsed, err := ParseTorrentBytes(torrentBytes)
 	require.NoError(t, err)
-	require.Equal(t, "Movie.\uFFFD.2024.1080p-GROUP", parsed.Name)
+	require.Equal(t, "Movie._024.1080p-GROUP", parsed.Name)
 	require.Len(t, parsed.Files, 1)
-	require.Equal(t, "Movie.\uFFFD.2024.1080p-GROUP/Movie.\uFFFD.2024.1080p-GROUP.mkv", parsed.Files[0].Path)
+	require.Equal(t, "Movie._024.1080p-GROUP/Movie._024.1080p-GROUP.mkv", parsed.Files[0].Path)
 }
 
 func TestParseTorrentBytes_InvalidUTF8PreservesMatchingChildFolder(t *testing.T) {
@@ -99,7 +101,7 @@ func TestParseTorrentBytes_InvalidUTF8PreservesMatchingChildFolder(t *testing.T)
 	parsed, err := ParseTorrentBytes(torrentBytes)
 	require.NoError(t, err)
 	require.Len(t, parsed.Files, 1)
-	require.Equal(t, "Movie.\uFFFD.2024.1080p-GROUP/Movie.\uFFFD.2024.1080p-GROUP/file.mkv", parsed.Files[0].Path)
+	require.Equal(t, "Movie._024.1080p-GROUP/Movie._024.1080p-GROUP/file.mkv", parsed.Files[0].Path)
 }
 
 func TestParseTorrentBytes_DirectionalControls(t *testing.T) {
@@ -163,6 +165,39 @@ func TestParseTorrentBytes_MultiFileNormalizesEmptyPathComponents(t *testing.T) 
 			parsed, err := ParseTorrentBytes(torrentBytes)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantPath, parsed.Files[0].Path)
+		})
+	}
+}
+
+func TestShouldAcceptDirScanMatch_RefusesAFileWhosePathAnotherFileHas(t *testing.T) {
+	parsed, err := ParseTorrentBytes(buildTorrentBytes(t, &metainfo.Info{
+		Name:        "Course",
+		PieceLength: 16384,
+		Files: []metainfo.FileInfo{
+			{Path: []string{"Lecci\xf3n 1.mp4"}, Length: 1000005},
+			{Path: []string{"Lecci\xf3n 2.mp4"}, Length: 9000},
+			{Path: []string{"Outro.mp4"}, Length: 1000000},
+			{Path: []string{"Intro.mp4"}, Length: 800000},
+			{Path: []string{"intro.mp4"}, Length: 9001},
+		},
+	}))
+	require.NoError(t, err)
+	settings := &models.DirScanSettings{AllowPartial: true, MinPieceRatio: 10, SkipPieceBoundarySafetyCheck: true}
+
+	for local, want := range map[string]struct {
+		size   int64
+		accept bool
+	}{
+		"Lecci_.mp4": {1000005, false},
+		"Outro.mp4":  {1000000, true},
+		"Intro.mp4":  {800000, false},
+	} {
+		t.Run(local, func(t *testing.T) {
+			searchee := &Searchee{Name: "Course", Files: []*ScannedFile{{Path: "/data/Course/" + local, RelPath: local, Size: want.size}}}
+			match := NewMatcher(MatchModeStrict, 0).Match(searchee, parsed.Files)
+			require.Len(t, match.MatchedFiles, 1)
+			decision := shouldAcceptDirScanMatch(match, parsed, settings)
+			require.Equal(t, want.accept, decision.Accept, decision.Reason)
 		})
 	}
 }

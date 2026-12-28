@@ -8,6 +8,7 @@ import type { CrossSeedGazelleSiteSummary, CrossSeedSearchFilters } from "@/type
 import { useTranslation } from "react-i18next"
 
 import type { LibraryRunDetails } from "./run-facts"
+import { RunSources, SourceOutage } from "./RunSources"
 
 const gazelleReasonKeys: Record<string, string> = {
   cooldown: "scan.gazelleSummary.reasons.cooldown",
@@ -20,6 +21,8 @@ export function LibraryRunHead({ details }: { details: LibraryRunDetails }) {
   const { t } = useTranslation("crossseed")
   return (
     <>
+      {details.source && <SourceOutage source={details.source} />}
+      {details.sources.length > 0 && <RunSources sources={details.sources} />}
       {details.waitingTorrents > 0 && (
         <span className="block">{t("scan.stoppedAtLimit", { limit: details.searchLimit, count: details.waitingTorrents })}</span>
       )}

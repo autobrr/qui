@@ -62,7 +62,6 @@ export function FilterCompactPanel({
     instanceId,
     instanceIds,
     readOnly,
-    supportsTrackerHealth: data.supportsTrackerHealth,
     subcategoriesEnabled: data.subcategoriesEnabled,
     categories: data.effectiveCategories,
     hasReceivedCategoriesData: data.hasReceivedCategoriesData,

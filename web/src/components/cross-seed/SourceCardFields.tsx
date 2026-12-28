@@ -75,10 +75,11 @@ interface SourceFilterFieldsProps {
   filters: SourceFilters
   onChange: (filters: SourceFilters) => void
   metadata?: { categories: Record<string, Category>; tags: string[] }
+  missingFrom?: string[]
   disabled?: boolean
 }
 
-export function SourceFilterFields({ filters, onChange, metadata, disabled = false }: SourceFilterFieldsProps) {
+export function SourceFilterFields({ filters, onChange, metadata, missingFrom = [], disabled = false }: SourceFilterFieldsProps) {
   const { t } = useTranslation("crossseed")
 
   const categoryOptions = useMemo(
@@ -103,6 +104,9 @@ export function SourceFilterFields({ filters, onChange, metadata, disabled = fal
       summary={setCount === 0 ? t("sourceFilters.noneSet") : t("sourceFilters.someSet", { count: setCount })}
       defaultOpen={setCount > 0}
     >
+      {missingFrom.length > 0 && (
+        <p role="status" className="text-xs text-warning">{t("sourceFilters.missingFrom", { instances: missingFrom.join(", ") })}</p>
+      )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <FilterPicker
           label={t("automation.includeCategories")}

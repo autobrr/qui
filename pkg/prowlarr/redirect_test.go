@@ -87,6 +87,27 @@ func TestAPIKeyFollowsRedirectOnlyOnProwlarrHost(t *testing.T) {
 	}
 }
 
+func TestSearchRedirectDoesNotCarryAPIKeyInReferer(t *testing.T) {
+	t.Parallel()
+
+	transport := &redirectTransport{location: "http://sso.example.invalid/login", body: "<rss></rss>"}
+	client := NewClient(Config{
+		Host:       "http://127.0.0.1:9696",
+		APIKey:     fakeAPIKey,
+		HTTPClient: &http.Client{Transport: transport},
+	})
+
+	if _, err := client.SearchIndexer(t.Context(), "7", nil); err != nil {
+		t.Fatalf("SearchIndexer() error = %v", err)
+	}
+	if transport.redirectedHeads == nil {
+		t.Fatal("redirect target got no request")
+	}
+	if got := transport.redirectedHeads.Get("Referer"); got != "" {
+		t.Errorf("Referer = %q, want none", got)
+	}
+}
+
 type hopsTransport struct {
 	hops int
 	sent int

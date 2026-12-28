@@ -148,7 +148,7 @@ func TestLogRSSPathsHidesNamesThatHoldALink(t *testing.T) {
 
 		assert.NotContains(t, logs.String(), "made-up", tt.name)
 		var line map[string]string
-		require.NoError(t, json.Unmarshal(logs.Bytes(), &line), tt.name)
+		require.NoError(t, json.Unmarshal([]byte(logs.String()), &line), tt.name)
 		delete(line, "level")
 		delete(line, "message")
 		assert.Equal(t, tt.want, line, tt.name)

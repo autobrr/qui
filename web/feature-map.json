@@ -112,6 +112,9 @@
         "Tick a box under \"Status\", \"Categories\", or \"Tags\" in the \"Filters\" panel to filter the list.",
         "Type in \"Search torrents...\" in the top bar. The address gets ?q=<text>.",
         "Click a torrent. Its details open with the tabs General, Trackers, Peers, Content, and Cross-Seed.",
+        "In Trackers, right-click a tracker URL or tap it on a phone.",
+        "Choose \"Remove Tracker…\" to check which URL will be removed.",
+        "Click \"Remove tracker\" to remove that URL from this torrent.",
         "Right-click a torrent for its actions, such as Pause, Force Recheck, Set Category, and Set Location.",
         "Click \"Add torrent\" in the top bar. A menu lists the instances.",
         "Open /instances?torrent=<hash>&instance=<id>&tab=peers to open the details of one torrent on one tab. qui removes the three parameters from the address after it opens them.",
@@ -285,6 +288,21 @@
         "Click \"Sign in\". qui opens /dashboard.",
         "Open /login while signed in. qui opens /dashboard.",
         "Open /login on an install that has no user yet. qui opens /setup."
+      ]
+    },
+    "/pair": {
+      "url": "/pair",
+      "source": "web/src/routes/pair.tsx",
+      "search": {
+        "code_challenge": "string",
+        "state": "string"
+      },
+      "steps": [
+        "Start the connection in the qui app on an iPhone. The app opens /pair with a state and a code challenge.",
+        "Open such a link while signed out. qui opens /login, and opens /pair again after you sign in.",
+        "Turn on \"Allow torrent management\" to let the app change torrents.",
+        "Click \"Connect iPhone\" to return to the app with a code, or \"Cancel\" to return with a refusal.",
+        "Open /pair with a value that is missing or not valid. qui shows no button."
       ]
     },
     "/setup": {

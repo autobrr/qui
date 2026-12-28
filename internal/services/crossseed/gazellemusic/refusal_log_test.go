@@ -4,18 +4,19 @@
 package gazellemusic
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 type refusalLogLine struct {
@@ -68,10 +69,7 @@ func TestRefusalWritesAWarningWithTheActionAndTheLimiterCounters(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var logs bytes.Buffer
-			previous := log.Logger
-			log.Logger = zerolog.New(&logs).Level(zerolog.WarnLevel)
-			t.Cleanup(func() { log.Logger = previous })
+			logs := logbudget.Capture(t, zerolog.WarnLevel)
 			synctest.Test(t, func(t *testing.T) {
 				site := newFakeGazelleSite(t, tt.answer)
 				client := site.client(tt.host, NewUnpacedRequestSlots())
@@ -80,7 +78,7 @@ func TestRefusalWritesAWarningWithTheActionAndTheLimiterCounters(t *testing.T) {
 				_ = tt.request(ctx, client)
 			})
 
-			decoder := json.NewDecoder(&logs)
+			decoder := json.NewDecoder(strings.NewReader(logs.String()))
 			decoder.DisallowUnknownFields()
 			var line refusalLogLine
 			if err := decoder.Decode(&line); err != nil {

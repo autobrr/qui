@@ -14,7 +14,7 @@ import type {
   CrossSeedAutomationStatus,
   CrossSeedSearchStatus
 } from "@/types"
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -107,18 +107,18 @@ export function usePatchCrossSeedSettings() {
 
 const CROSS_SEED_SEARCH_STATUS_KEY = ["cross-seed", "search-status"] as const
 
-function runningInstanceId(status: CrossSeedSearchStatus | undefined): number | undefined {
-  return status?.running ? status.run?.instanceId : undefined
+function runningRun(status: CrossSeedSearchStatus | undefined) {
+  return status?.running ? status.run : undefined
 }
 
 export const crossSeedSearchStatusQuery = queryOptions({
   queryKey: CROSS_SEED_SEARCH_STATUS_KEY,
   queryFn: async ({ client, signal }) => {
-    const endedInstanceId = runningInstanceId(client.getQueryData<CrossSeedSearchStatus>(CROSS_SEED_SEARCH_STATUS_KEY))
+    const endedRun = runningRun(client.getQueryData<CrossSeedSearchStatus>(CROSS_SEED_SEARCH_STATUS_KEY))
     const status = await api.getCrossSeedSearchStatus()
-    if (endedInstanceId != null && runningInstanceId(status) == null && !signal.aborted) {
+    if (endedRun && !runningRun(status) && !signal.aborted) {
       void client.invalidateQueries({ queryKey: LIBRARY_RUNS_KEY, refetchType: "none", predicate: query => query.queryKey[2] !== "list" })
-      void client.invalidateQueries({ queryKey: [...LIBRARY_RUN_LIST_KEY, endedInstanceId] })
+      void client.invalidateQueries({ queryKey: LIBRARY_RUN_LIST_KEY })
       void client.invalidateQueries({ queryKey: LIBRARY_RUN_LIVE_KEY })
     }
     return status
@@ -143,33 +143,31 @@ export function useActiveInstances() {
   return { instances, activeInstances, activeInstanceIds }
 }
 
-type AggregatedInstanceMetadata = { categories: Record<string, Category>; tags: string[] }
+const instanceMetadataQuery = (instanceId: number) => queryOptions({
+  queryKey: ["cross-seed", "instance-metadata", instanceId],
+  queryFn: async () => {
+    const [categories, tags] = await Promise.all([api.getCategories(instanceId), api.getTags(instanceId)])
+    return { categories, tags }
+  },
+  staleTime: 5 * 60 * 1000,
+})
+
+type InstanceMetadataResult = UseQueryResult<{ categories: Record<string, Category>; tags: string[] }>
+
+function combineInstanceMetadata(results: InstanceMetadataResult[]) {
+  const loaded = results.flatMap(result => result.data ?? [])
+  return {
+    data: loaded.length === 0 ? undefined : {
+      categories: loaded.reduce<Record<string, Category>>((all, { categories }) => Object.assign(all, categories), {}),
+      tags: Array.from(new Set(loaded.flatMap(({ tags }) => tags))),
+    },
+    failed: results.map(result => result.isError),
+  }
+}
 
 export function useAggregatedInstanceMetadata(instanceIds: number[]) {
-  return useQuery({
-    queryKey: ["cross-seed", "instance-metadata", instanceIds],
-    queryFn: async (): Promise<AggregatedInstanceMetadata> => {
-      const results = await Promise.all(
-        instanceIds.map(async (instanceId) => {
-          const [categories, tags] = await Promise.all([
-            api.getCategories(instanceId),
-            api.getTags(instanceId),
-          ])
-          return { categories, tags }
-        })
-      )
-      const categories: AggregatedInstanceMetadata["categories"] = {}
-      const tags = new Set<string>()
-      for (const result of results) {
-        Object.assign(categories, result.categories)
-        for (const tag of result.tags) tags.add(tag)
-      }
-      return { categories, tags: Array.from(tags) }
-    },
-    enabled: instanceIds.length > 0,
-    placeholderData: (previous) => instanceIds.length > 0 ? previous : undefined,
-    staleTime: 5 * 60 * 1000,
-  })
+  const { data, failed } = useQueries({ queries: instanceIds.map(instanceMetadataQuery), combine: combineInstanceMetadata })
+  return { data, failedInstanceIds: instanceIds.filter((_, index) => failed[index]) }
 }
 
 export function useFormatDateValue() {

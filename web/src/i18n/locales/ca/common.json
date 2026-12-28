@@ -582,8 +582,16 @@
             "menuFix": "Activa un indexador"
           },
           "instance_missing": {
-            "fix": "La instància de la configuració desada de l'exploració de la biblioteca no existeix. Tria una instància a la configuració de l'exploració de la biblioteca i desa. qui ho torna a provar cada hora.",
+            "fix": "No hi ha cap instància d'origen triada a la configuració desada de l'exploració de la biblioteca, o les triades ja no existeixen. Tria com a mínim una instància a la configuració de l'exploració de la biblioteca i desa. qui ho torna a provar cada hora.",
             "menuFix": "Tria una instància i desa"
+          },
+          "instances_disabled": {
+            "fix": "Totes les instàncies de la configuració desada de l'exploració de la biblioteca estan desactivades a qui. Activa'n com a mínim una, o tria una instància activada a la configuració de l'exploració de la biblioteca i desa. qui ho torna a provar cada hora.",
+            "menuFix": "Activa una instància o tria'n una altra"
+          },
+          "instances_unavailable": {
+            "fix": "No es pot cercar a cap instància de la configuració desada de l'exploració de la biblioteca. Comprova que qBittorrent i les instàncies de cross-seed estiguin en línia, o tria una altra instància a la configuració de l'exploració de la biblioteca i desa. qui ho torna a provar cada hora.",
+            "menuFix": "Comprova que qBittorrent estigui en línia"
           }
         }
       }
