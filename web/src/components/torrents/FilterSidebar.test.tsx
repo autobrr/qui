@@ -12,6 +12,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { instanceCapabilitiesQuery } from "@/hooks/useInstanceCapabilities"
 import { _resetClientSettingsForTests } from "@/lib/client-settings"
 import { makeFilters } from "@/test/mockFilters"
+import type { InstanceCapabilities } from "@/types"
 
 vi.mock("react-i18next", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-i18next")>()),
@@ -46,6 +47,8 @@ const lastInstance = {
   tags: ["keep"],
   torrentCounts: { "category:movies": 3, "category:movies/hd": 2, "tag:keep": 2, "tracker:tracker.example.invalid": 5 },
 }
+
+const known = { supportsSubcategories: true, webAPIVersion: "2.11.4" }
 
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
@@ -105,14 +108,15 @@ describe("FilterSidebar while the next instance loads", () => {
 
   it.each([
     { waitsFor: "the capabilities", instanceId: 2, before: { preferences: true, list: true } },
-    { waitsFor: "the subcategory preference", instanceId: 2, before: { capabilities: true, list: true } },
-    { waitsFor: "the category list", instanceId: 2, before: { capabilities: true, preferences: true } },
+    { waitsFor: "the qBittorrent version", instanceId: 2, before: { capabilities: { supportsSubcategories: false }, preferences: true, list: true } },
+    { waitsFor: "the subcategory preference", instanceId: 2, before: { capabilities: known, list: true } },
+    { waitsFor: "the category list", instanceId: 2, before: { capabilities: known, preferences: true } },
     { waitsFor: "the category list of the unified view", instanceId: 0, before: {} },
   ])("keeps the stored subcategories after a reload until $waitsFor arrives, then adds the new one", ({ instanceId, before }) => {
     const onFilterChange = vi.fn()
     const client = newClient()
-    const arrive = ({ capabilities, preferences, list }: { capabilities?: boolean, preferences?: boolean, list?: boolean }) => {
-      if (capabilities) client.setQueryData(instanceCapabilitiesQuery(2).queryKey, { supportsSubcategories: true })
+    const arrive = ({ capabilities, preferences, list }: { capabilities?: Partial<InstanceCapabilities>, preferences?: boolean, list?: boolean }) => {
+      if (capabilities) client.setQueryData(instanceCapabilitiesQuery(2).queryKey, capabilities)
       if (preferences) client.setQueryData(["instance-preferences", 2], { use_subcategories: true })
       return sidebar({
         instanceId,
@@ -125,7 +129,7 @@ describe("FilterSidebar while the next instance loads", () => {
 
     expect(onFilterChange).not.toHaveBeenCalled()
 
-    act(() => rerender(arrive({ capabilities: true, preferences: true, list: true })))
+    act(() => rerender(arrive({ capabilities: known, preferences: true, list: true })))
 
     expect(onFilterChange).toHaveBeenLastCalledWith(expect.objectContaining({ expandedCategories: ["movies", "movies/hd"] }))
   })

@@ -15,6 +15,6 @@ export function useSubcategoriesSettled(
   const { isPending: preferencesPending } = useQuery({ ...instancePreferencesQuery(instanceId), enabled: false })
   if (!hasReceivedCategoriesData) return false
   if (instanceId <= 0) return true
-  if (!capabilities) return false
+  if (!capabilities?.webAPIVersion) return false
   return !capabilities.supportsSubcategories || Boolean(capabilities.subcategoriesAlwaysEnabled) || !preferencesPending
 }
