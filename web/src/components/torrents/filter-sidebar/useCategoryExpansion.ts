@@ -4,7 +4,8 @@
  */
 
 import type { TorrentFilters } from "@/types"
-import { useCallback, useEffect } from "react"
+import { useCallback, useMemo } from "react"
+import { useStoredExpansion } from "./useStoredExpansion"
 
 function arraysEqual(a?: readonly string[], b?: readonly string[]): boolean {
   if (a === b) return true
@@ -51,58 +52,30 @@ export function useCategoryExpansion({
     return uniqueBase
   }, [allowSubcategories, categoryNames])
 
-  const applyFilterChange = useCallback((next: TorrentFilters) => {
-    const updated: TorrentFilters = { ...next }
-    if (allowSubcategories) {
-      updated.expandedCategories = expandCategoryList(next.categories)
-      updated.expandedExcludeCategories = expandCategoryList(next.excludeCategories)
-    } else {
-      updated.expandedCategories = undefined
-      updated.expandedExcludeCategories = undefined
-    }
-    onFilterChange(updated)
-  }, [allowSubcategories, expandCategoryList, onFilterChange])
+  const withExpansion = useCallback((next: TorrentFilters): TorrentFilters => ({
+    ...next,
+    expandedCategories: allowSubcategories ? expandCategoryList(next.categories) : undefined,
+    expandedExcludeCategories: allowSubcategories ? expandCategoryList(next.excludeCategories) : undefined,
+  }), [allowSubcategories, expandCategoryList])
 
-  const selectedCategories = filters.categories
-  const selectedExcludeCategories = filters.excludeCategories
-  const selectedExpandedCategories = filters.expandedCategories
-  const selectedExpandedExcludeCategories = filters.expandedExcludeCategories
+  const applyFilterChange = useCallback(
+    (next: TorrentFilters) => onFilterChange(withExpansion(next)),
+    [onFilterChange, withExpansion]
+  )
 
-  useEffect(() => {
-    if (isStaleData || !subcategoriesSettled) return
-
+  const update = useMemo(() => {
+    if (isStaleData || !subcategoriesSettled) return null
     if (!allowSubcategories) {
-      if (selectedExpandedCategories !== undefined || selectedExpandedExcludeCategories !== undefined) {
-        applyFilterChange({
-          ...filters,
-          categories: [...selectedCategories],
-          excludeCategories: [...selectedExcludeCategories],
-        })
-      }
-      return
+      const stored = filters.expandedCategories !== undefined || filters.expandedExcludeCategories !== undefined
+      return stored ? withExpansion(filters) : null
     }
+    const expanded = withExpansion(filters)
+    const current = arraysEqual(filters.expandedCategories, expanded.expandedCategories)
+      && arraysEqual(filters.expandedExcludeCategories, expanded.expandedExcludeCategories)
+    return current ? null : expanded
+  }, [allowSubcategories, filters, isStaleData, subcategoriesSettled, withExpansion])
 
-    const expandedIncluded = expandCategoryList(selectedCategories)
-    const expandedExcluded = expandCategoryList(selectedExcludeCategories)
-    if (!arraysEqual(selectedExpandedCategories, expandedIncluded) || !arraysEqual(selectedExpandedExcludeCategories, expandedExcluded)) {
-      applyFilterChange({
-        ...filters,
-        categories: [...selectedCategories],
-        excludeCategories: [...selectedExcludeCategories],
-      })
-    }
-  }, [
-    allowSubcategories,
-    applyFilterChange,
-    expandCategoryList,
-    filters,
-    isStaleData,
-    selectedCategories,
-    selectedExcludeCategories,
-    selectedExpandedCategories,
-    selectedExpandedExcludeCategories,
-    subcategoriesSettled,
-  ])
+  useStoredExpansion(update, onFilterChange)
 
   return { applyFilterChange }
 }

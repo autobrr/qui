@@ -1273,11 +1273,6 @@
       "count": 1
     }
   },
-  "src/components/torrents/filter-sidebar/useCategoryExpansion.ts": {
-    "qui/no-direct-effect": {
-      "count": 1
-    }
-  },
   "src/components/torrents/mobile-actions/MobileTorrentActionsSheet.test.tsx": {
     "qui/fixture-hash": {
       "count": 5
