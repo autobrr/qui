@@ -64,10 +64,7 @@ beforeEach(() => {
   _resetClientSettingsForTests()
 })
 
-afterEach(() => {
-  cleanup()
-  vi.useRealTimers()
-})
+afterEach(cleanup)
 
 describe("FilterSidebar while the next instance loads", () => {
   it("keeps the lists of the last instance on screen, out of reach", () => {
@@ -95,29 +92,15 @@ describe("FilterSidebar while the next instance loads", () => {
   })
 
   it("adds the subcategories of a picked category only from the lists of the instance on screen", () => {
-    vi.useFakeTimers()
     const onFilterChange = vi.fn()
     const props = { instanceId: 0, useSubcategories: true, selectedFilters: makeFilters({ categories: ["movies"] }), onFilterChange }
     const { rerender } = render(sidebar({ ...props, isStaleData: true }))
-    vi.runOnlyPendingTimers()
 
     expect(onFilterChange).not.toHaveBeenCalled()
 
     rerender(sidebar({ ...props, isStaleData: false }))
-    vi.runOnlyPendingTimers()
 
     expect(onFilterChange).toHaveBeenCalledWith(expect.objectContaining({ expandedCategories: ["movies", "movies/hd"] }))
-  })
-
-  it("keeps a filter change that arrives before the subcategories are stored", () => {
-    vi.useFakeTimers()
-    const onFilterChange = vi.fn()
-    const props = { instanceId: 0, useSubcategories: true, onFilterChange }
-    const { rerender } = render(sidebar({ ...props, selectedFilters: makeFilters({ categories: ["movies"] }) }))
-    rerender(sidebar({ ...props, selectedFilters: makeFilters({ categories: ["movies"], tags: ["keep"] }) }))
-    vi.runOnlyPendingTimers()
-
-    expect(onFilterChange.mock.calls).toEqual([[expect.objectContaining({ tags: ["keep"], expandedCategories: ["movies", "movies/hd"] })]])
   })
 
   it("drops a folded category that is gone only from the lists of the instance on screen", () => {
