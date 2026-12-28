@@ -73,6 +73,7 @@ import {
 } from "./filter-sidebar/FilterItemContextMenus"
 import { SCHEDULED_DELETE_STATUS } from "./filter-sidebar/metadata"
 import { useCategoryExpansion } from "./filter-sidebar/useCategoryExpansion"
+import { useSubcategoriesSettled } from "./filter-sidebar/useSubcategoriesSettled"
 import { useFilterItemManagement } from "./filter-sidebar/useFilterItemManagement"
 import { FilterViewsSection } from "./FilterViewsSection"
 import { SidebarListPlaceholder } from "./SidebarListPlaceholder"
@@ -340,11 +341,14 @@ const FilterSidebarComponent = ({
 
   const categoryNames = useMemo(() => categoryEntries.map(([name]) => name), [categoryEntries])
 
+  const subcategoriesSettled = useSubcategoriesSettled(instanceId, capabilities, hasReceivedCategoriesData)
+
   const { applyFilterChange } = useCategoryExpansion({
     filters: selectedFilters,
     onFilterChange,
     categoryNames,
     allowSubcategories,
+    subcategoriesSettled,
     isStaleData,
   })
 
