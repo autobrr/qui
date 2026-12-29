@@ -5,6 +5,7 @@ package handlers
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -78,9 +79,7 @@ func TestGetTorrentField_EachIdentifierReturnsOnlyItsOwnValue(t *testing.T) {
 		} {
 			t.Run(name+" "+field, func(t *testing.T) {
 				body := map[string]any{"field": field}
-				for key, value := range scope.body {
-					body[key] = value
-				}
+				maps.Copy(body, scope.body)
 				code, got := requestTorrentField(t, handler, scope.instanceID, body)
 				require.Equal(t, http.StatusOK, code, got)
 				require.JSONEq(t, want, got)
@@ -152,9 +151,7 @@ func TestGetTorrentField_IdentifiersKeepCopiesAndDropExclusions(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			body := map[string]any{"field": "infohash_v2"}
-			for key, value := range tc.body {
-				body[key] = value
-			}
+			maps.Copy(body, tc.body)
 			code, got := requestTorrentField(t, handler, allInstancesID, body)
 			require.Equal(t, http.StatusOK, code, got)
 			require.JSONEq(t, tc.want, got)
