@@ -22,7 +22,7 @@ import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { AlertTriangle, ChevronDown, Info, Loader2, ShieldCheck } from "lucide-react"
-import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react"
+import { useCallback, useId, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { TransferForm } from "./TransferForm"
@@ -206,8 +206,7 @@ function SummaryPanel({ state, hash, className }: { state: SummaryState; hash: s
   const shown = state.kind === "summary" ? state.summary : null
   const loading = loadingOf(state)
   const dim = dimOf(state)
-  const list = useRef<HTMLDivElement>(null)
-  const more = useMoreBelow(list, shown)
+  const [watchList, more] = useMoreBelow()
 
   return (
     <section
@@ -234,22 +233,24 @@ function SummaryPanel({ state, hash, className }: { state: SummaryState; hash: s
       <SummaryNotes state={state} className="border-t px-4 py-3" />
 
       <div
-        ref={list}
+        ref={watchList}
         className={cn(
           "min-h-0 flex-1 overflow-y-auto border-t px-4 py-3 text-sm transition-opacity",
           dim,
           more && fadeBelow
         )}
       >
-        {state.kind === "pickTarget" && <p className="text-muted-foreground">{t("summary.pickTarget")}</p>}
-        {state.kind === "loading" && (
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-4/5 rounded bg-muted" />
-            <Skeleton className="h-4 w-3/5 rounded bg-muted" />
-          </div>
-        )}
-        {state.kind === "refused" && <p role="alert" className="text-destructive">{t("summary.refused", { message: state.message })}</p>}
-        {shown && state.kind === "summary" && <MemberList summary={shown} hash={hash} targetInstanceId={state.targetInstanceId} />}
+        <div>
+          {state.kind === "pickTarget" && <p className="text-muted-foreground">{t("summary.pickTarget")}</p>}
+          {state.kind === "loading" && (
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-4/5 rounded bg-muted" />
+              <Skeleton className="h-4 w-3/5 rounded bg-muted" />
+            </div>
+          )}
+          {state.kind === "refused" && <p role="alert" className="text-destructive">{t("summary.refused", { message: state.message })}</p>}
+          {shown && state.kind === "summary" && <MemberList summary={shown} hash={hash} targetInstanceId={state.targetInstanceId} />}
+        </div>
       </div>
     </section>
   )
@@ -373,23 +374,21 @@ export function Planning() {
   )
 }
 
-function useMoreBelow(ref: RefObject<HTMLElement | null>, content: unknown): boolean {
+function useMoreBelow() {
   const [more, setMore] = useState(false)
-  useEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const measure = () => setMore(element.scrollTop + element.clientHeight < element.scrollHeight - 4)
-    measure()
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
-    observer?.observe(element)
-    if (element.firstElementChild) observer?.observe(element.firstElementChild)
-    element.addEventListener("scroll", measure, { passive: true })
+  const watch = useCallback((list: HTMLElement | null) => {
+    if (!list) return
+    const measure = () => setMore(list.scrollTop + list.clientHeight < list.scrollHeight - 4)
+    const observer = new ResizeObserver(measure)
+    observer.observe(list)
+    if (list.firstElementChild) observer.observe(list.firstElementChild)
+    list.addEventListener("scroll", measure, { passive: true })
     return () => {
-      observer?.disconnect()
-      element.removeEventListener("scroll", measure)
+      observer.disconnect()
+      list.removeEventListener("scroll", measure)
     }
-  }, [ref, content])
-  return more
+  }, [])
+  return [watch, more] as const
 }
 
 export function Warnings({ warnings }: { warnings: string[] }) {
