@@ -75,6 +75,8 @@ export type TorrentEntryId =
   | "torrent.view-details"
   | "torrent.copy-name"
   | "torrent.copy-hash"
+  | "torrent.copy-infohash-v2"
+  | "torrent.copy-qbittorrent-id"
   | "torrent.copy-full-path"
   | "torrent.copy-magnet-link"
 
@@ -128,6 +130,8 @@ const TORRENT_ACTION_COMMAND_BY_ID: { readonly [Id in TorrentActionCommandId]: T
   "torrent.view-details": torrentEntry("torrent.view-details", { labelKey: "torrents:contextMenu.viewDetails", subgroup: "copyAndShare" }),
   "torrent.copy-name": torrentEntry("torrent.copy-name", { labelKey: "torrents:contextMenu.copyName", subgroup: "copyAndShare" }),
   "torrent.copy-hash": torrentEntry("torrent.copy-hash", { labelKey: "torrents:contextMenu.copyHash", subgroup: "copyAndShare" }),
+  "torrent.copy-infohash-v2": torrentEntry("torrent.copy-infohash-v2", { labelKey: "torrents:contextMenu.copyInfohashV2", subgroup: "copyAndShare" }),
+  "torrent.copy-qbittorrent-id": torrentEntry("torrent.copy-qbittorrent-id", { labelKey: "torrents:contextMenu.copyQbittorrentId", subgroup: "copyAndShare" }),
   "torrent.copy-full-path": torrentEntry("torrent.copy-full-path", { labelKey: "torrents:contextMenu.copyFullPath", subgroup: "copyAndShare" }),
   "torrent.copy-magnet-link": torrentEntry("torrent.copy-magnet-link", { labelKey: "torrents:contextMenu.copyMagnetLink", subgroup: "copyAndShare" }),
   "torrent.export": torrentAction("torrent.export", "shortcuts.commands.export", "copyAndShare"),

@@ -7,6 +7,7 @@ import { api } from "@/lib/api"
 import { _resetClientSettingsForTests, markClientSettingsUnavailable } from "@/lib/client-settings"
 import type { BulkActionCanRun, BulkActionId } from "@/lib/bulk-actions"
 import type { ActionTarget } from "@/lib/torrent-selection"
+import { HYBRID_ID, HYBRID_V1, HYBRID_V2, hybridTorrent, legacyTorrent } from "@/test/identifierTorrents"
 import { makeTorrent } from "@/test/mockTorrent"
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react"
 import { useState, type ComponentProps } from "react"
@@ -215,6 +216,34 @@ describe("MobileTorrentActionsSheet runs each entry through its Command", () => 
     expect(copyText).toHaveBeenCalledWith(ALPHA_HASH)
     expect(props.onOpenChange).toHaveBeenCalledWith(false)
     expect(props.onPickBulkAction).not.toHaveBeenCalled()
+  })
+
+  it("copies each identifier from the sheet, and v1 from a stored Copy Hash pin", () => {
+    localStorage.setItem(MOBILE_PINNED_ACTIONS_KEY, JSON.stringify(["copyHash"]))
+    const { dialog, reopen } = renderSheet({ selectedTorrents: [hybridTorrent] })
+    copyText.mockClear()
+
+    fireEvent.click(dialog().getByRole("button", { name: "contextMenu.copyHash" }))
+    expect(copyText).toHaveBeenLastCalledWith(HYBRID_V1)
+
+    for (const [label, value] of [["contextMenu.copyInfohashV2", HYBRID_V2], ["contextMenu.copyQbittorrentId", HYBRID_ID]]) {
+      reopen()
+      fireEvent.click(dialog().getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.edit/ }))
+      fireEvent.click(dialog().getByRole("button", { name: label }))
+      expect(copyText).toHaveBeenLastCalledWith(value)
+    }
+  })
+
+  it("disables an identifier that no selected torrent has, also when it is pinned", () => {
+    localStorage.setItem(MOBILE_PINNED_ACTIONS_KEY, JSON.stringify(["copyInfohashV2", "copyQbittorrentId"]))
+    const { dialog } = renderSheet({ selectedTorrents: [legacyTorrent] })
+    const disabled = (name: string) => dialog().getByRole<HTMLButtonElement>("button", { name }).disabled
+
+    expect(disabled("contextMenu.copyInfohashV2")).toBe(true)
+    expect(disabled("contextMenu.copyQbittorrentId")).toBe(false)
+    fireEvent.click(dialog().getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.edit/ }))
+    expect(disabled("contextMenu.copyInfohashV2")).toBe(true)
+    expect(disabled("contextMenu.copyHash")).toBe(false)
   })
 
   it("loads stored MobileActionId pins and dispatches their BulkActionIds", async () => {

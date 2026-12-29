@@ -257,7 +257,7 @@ describe("torrent action Shortcuts on the torrent list", () => {
     tick(container, "Bravo")
     press("h")
     await waitFor(() => expect(clipboard).toHaveBeenCalledWith(values.join("\n")))
-    expect(api.getTorrentField).toHaveBeenCalledExactlyOnceWith(1, "hash", expect.objectContaining({ excludeHashes: [HASH_B] }))
+    expect(api.getTorrentField).toHaveBeenCalledExactlyOnceWith(1, "infohash_v1", expect.objectContaining({ excludeHashes: [HASH_B] }))
   })
 
   it("copies the magnet link for the ticked torrent with one field request", async () => {

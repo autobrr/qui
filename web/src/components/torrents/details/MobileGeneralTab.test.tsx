@@ -36,6 +36,7 @@ function renderTab(pending: boolean, rowTells = false) {
         onRetry={() => {}}
         speedUnit="bytes"
         queueLimits={QUEUE_OFF}
+        qbittorrentId="abc123"
       />
     </TooltipProvider>
   )

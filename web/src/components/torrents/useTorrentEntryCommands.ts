@@ -11,8 +11,9 @@ import { crossSeedAnalysisQueryOptions } from "@/lib/cross-seed-utils"
 import { queryClient } from "@/lib/query-client"
 import { TORRENT_ACTION_COMMANDS, type TorrentEntryId } from "@/lib/shortcuts/commands"
 import type { ActionTarget } from "@/lib/torrent-selection"
+import { availableTorrentIdentifiers, type TorrentIdentifier } from "@/lib/torrent-utils"
 import type { Torrent, TorrentFilters } from "@/types"
-import { useCallback, useLayoutEffect, useRef } from "react"
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react"
 import { toast } from "sonner"
 import type { TorrentCommand } from "./bulk-actions/useBulkActionCommands"
 import { useTorrentCopyActions } from "./useTorrentCopyActions"
@@ -66,18 +67,30 @@ export function useTorrentEntryCommands({
     }
   }, [instanceId, lookup?.listKey, lookup?.excluded, isSwitching, actionTarget.count, canCrossSeedSearch, isCrossSeedSearching, readOnly])
 
+  const selectionIdentifiers = useMemo(
+    () => actionTarget.previewTorrents.length < actionTarget.count ? undefined : availableTorrentIdentifiers(actionTarget.previewTorrents),
+    [actionTarget]
+  )
+
   const commandsFor = useCallback((row?: Torrent, resolved?: Torrent): TorrentEntries => {
     const readOnlyRow = readOnly ? row : undefined
     const single = resolved ?? (actionTarget.count === 1 && actionTarget.previewTorrents.length === 1 ? actionTarget.previewTorrents[0] : undefined)
     const torrent = row ?? single
     const selection = isSwitching ? "switching" : actionTarget.count <= 0 ? "empty" : undefined
     const copyReason = readOnlyRow && !isSwitching ? undefined : selection
+    const identifiers = readOnlyRow ? availableTorrentIdentifiers([readOnlyRow]) : selectionIdentifiers
+    const copyIdentifier = (identifier: TorrentIdentifier) => entry(
+      copyReason ?? (identifiers && !identifiers.has(identifier) ? "no-value" : undefined),
+      () => void copy(identifier, readOnlyRow)
+    )
     const singleReason = selection ?? (single ? undefined : missing ? "unloaded" : "single-only")
     const rowReason = row && !isSwitching ? undefined : singleReason
     const instanceTools = !readOnly && instanceId > 0
     return {
       "torrent.copy-name": entry(copyReason, () => void copy("name", readOnlyRow)),
-      "torrent.copy-hash": entry(copyReason, () => void copy("hash", readOnlyRow)),
+      "torrent.copy-hash": copyIdentifier("infohash_v1"),
+      "torrent.copy-infohash-v2": copyIdentifier("infohash_v2"),
+      "torrent.copy-qbittorrent-id": copyIdentifier("qbittorrent_id"),
       "torrent.copy-full-path": entry(copyReason, () => void copy("full_path", readOnlyRow)),
       "torrent.copy-magnet-link": entry(copyReason, () => void copy("magnet_uri", readOnlyRow)),
       "torrent.view-details": entry(!onTorrentSelect ? "not-offered" : rowReason, () => {
@@ -103,7 +116,7 @@ export function useTorrentEntryCommands({
         () => { if (single) void filterCrossSeeds([single]) }
       ),
     }
-  }, [actionTarget, canCrossSeedSearch, copy, filterCrossSeeds, instanceId, isCrossSeedSearching, isFilteringCrossSeeds, isSwitching, missing, onCrossSeedSearch, onFilterChange, onManualCrossSeed, onTorrentSelect, readOnly])
+  }, [actionTarget, canCrossSeedSearch, copy, filterCrossSeeds, instanceId, isCrossSeedSearching, isFilteringCrossSeeds, isSwitching, missing, onCrossSeedSearch, onFilterChange, onManualCrossSeed, onTorrentSelect, readOnly, selectionIdentifiers])
 
   const handlers = commandsFor()
   if (missing && lookup) {

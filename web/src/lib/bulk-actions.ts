@@ -60,6 +60,7 @@ export type BulkActionBlockedReason =
   | "incomplete"
   | "not-offered"
   | "pending"
+  | "no-value"
 
 export type BulkActionAvailability =
   | { canRun: true }

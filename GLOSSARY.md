@@ -63,7 +63,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Stalled view**: A torrent view on an open stream that got no data for 2 minutes. It polls qui until data comes again. The other views on the same connection are not affected. A server error is not a stall. _Avoid_: dead stream, stale connection (that is when the whole connection stops, and the browser reconnects).
 - **Sync snapshot**: The torrents of one instance as one sync left them. Every reader of that sync shares it, and no reader changes it. _Avoid_: copy, sync cache, snapshot alone (a backup run is also a snapshot).
 - **Infohash**: The BitTorrent hash that identifies a torrent: 40 hex characters for v1, 64 for v2, or both for a hybrid. qui finds a torrent by any of its hashes, in any case. _Avoid_: Torrent hash (when the v1 or v2 form matters).
-- **Torrent hash**: The 40-character key qBittorrent uses for a torrent: the v1 Infohash, or the first 40 hex characters of the v2 Infohash for v2-only torrents (and hybrids on libtorrent 2). _Avoid_: torrent ID (that is a tracker's numeric ID for a torrent).
+- **Torrent hash**: The 40-character key qBittorrent uses for a torrent, either the v1 Infohash or the first 40 hex characters of the v2 Infohash for v2-only torrents and hybrids on libtorrent 2. qui calls it **qBittorrent ID** in the interface. _Avoid_: unqualified torrent ID (a tracker's numeric ID for a torrent).
 
 ## Torrent details
 

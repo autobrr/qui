@@ -201,6 +201,16 @@ To change Delete, Backspace, or F2, or to give a key to another torrent action s
 
 On phones, swipe a card to the left to show two buttons for that torrent: **Pause** or **Resume**, and **Delete**. **Delete** opens the delete dialog. To hide the buttons, swipe the card to the right, or tap anywhere outside the buttons. A card does not swipe while torrents are selected.
 
+## Copy a qBittorrent ID or infohash
+
+To look up a torrent in the qBittorrent Web API, right-click the torrent and choose **Copy** › **Copy qBittorrent ID**. Use that value for the API’s `hashes` filter. On a hybrid torrent, the ID can differ from both full infohashes.
+
+For a tracker lookup, choose **Copy Info Hash v1** or **Copy Info Hash v2** to match the version the tracker uses. You can also copy each available value from **General** or from the action sheet on your phone.
+
+When you select several torrents, qui copies one value per line and tells you how many torrents lack the requested hash. If none have it, your clipboard stays unchanged.
+
+Existing **Copy Hash** shortcuts and pinned actions now run **Copy Info Hash v1**. You can assign a separate shortcut or pin to each action.
+
 ## Table columns
 
 **Toggle columns** in the table toolbar shows or hides columns. Drag the handle next to a column in that menu to change its position, or drag a column header directly.

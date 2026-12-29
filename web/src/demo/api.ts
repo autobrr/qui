@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { resolveTorrentIdentifiers } from "@/lib/torrent-utils"
 import type { TorrentFilters } from "@/types/torrents"
 import { CAPABILITIES, PREFERENCE_VIEW, trackerDomain, type BulkActionBody, type DemoStore, type ListParams } from "./store"
 import { changeDemoSubscriptions, type StreamEntry } from "./stream"
@@ -160,12 +161,23 @@ export function createRoutes(store: DemoStore): Route[] {
       .map(t => {
         switch (body.field) {
           case "hash": return t.hash
+          case "infohash_v1":
+          case "infohash_v2":
+          case "qbittorrent_id": return resolveTorrentIdentifiers(t)[body.field]
           case "full_path": return t.content_path
           case "tags": return t.tags
           case "magnet_uri": return `magnet:?xt=urn:btih:${t.hash}&dn=${encodeURIComponent(t.name)}`
           default: return t.name
         }
       })
+    switch (body.field) {
+      case "infohash_v1":
+      case "infohash_v2":
+      case "qbittorrent_id": {
+        const available = values.filter(Boolean)
+        return json({ values: available, total: available.length, skipped: values.length - available.length })
+      }
+    }
     return json({ values, total: values.length })
   })
   on("POST", "/instances/:instanceId/torrents/bulk-action", async ({ params, request }) => {

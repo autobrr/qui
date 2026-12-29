@@ -115,10 +115,10 @@ afterEach(() => {
 describe("torrent actions in the command palette", () => {
   it("lists each torrent action that can run, with the count and its first key", () => {
     writeClientSetting(shortcutSettingKey("torrent.pause"), { added: ["p", "shift+p"], removed: [] })
-    renderPalette({ count: 3, runnable: ["torrent.pause", "torrent.delete", "torrent.copy-hash"] })
+    renderPalette({ count: 3, runnable: ["torrent.pause", "torrent.delete", "torrent.copy-hash", "torrent.copy-infohash-v2", "torrent.copy-qbittorrent-id"] })
 
     const group = screen.getByRole("group", { name: "Torrent actions" })
-    expect(within(group).getAllByRole("option").map(row => row.querySelector(".font-medium")?.textContent)).toEqual(["Pause", "Delete", "Copy Hash"])
+    expect(within(group).getAllByRole("option").map(row => row.querySelector(".font-medium")?.textContent)).toEqual(["Pause", "Delete", "Copy Info Hash v1", "Copy Info Hash v2", "Copy qBittorrent ID"])
     const pause = within(group).getByRole("option", { name: /Pause/ })
     expect(pause.textContent).toBe("Pause3 torrentsP")
     expect(within(group).getByRole("option", { name: /Delete/ }).textContent).toBe("Delete3 torrentsDelete")
@@ -200,12 +200,16 @@ describe("torrent actions in the command palette", () => {
     await waitFor(() => expect(runs).toEqual([{ id: "torrent.pause", paletteShown: false }]))
   })
 
-  it("copies as the direct answer to Enter, before the palette closes", async () => {
+  it.each([
+    ["torrent.copy-hash", "hash"],
+    ["torrent.copy-infohash-v2", "v2"],
+    ["torrent.copy-qbittorrent-id", "qbittorrent"],
+  ] as const)("copies with %s as the direct answer to Enter, before the palette closes", async (id, query) => {
     const runs: { id: TorrentActionCommandId; paletteShown: boolean }[] = []
-    renderPalette({ count: 1, runnable: ["torrent.copy-hash"], run: id => runs.push({ id, paletteShown: palette() !== null }) })
-    type("hash")
+    renderPalette({ count: 1, runnable: [id], run: id => runs.push({ id, paletteShown: palette() !== null }) })
+    type(query)
     fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" })
-    expect(runs).toEqual([{ id: "torrent.copy-hash", paletteShown: true }])
+    expect(runs).toEqual([{ id, paletteShown: true }])
 
     await waitFor(() => expect(palette()).toBeNull())
     expect(runs).toHaveLength(1)

@@ -31,7 +31,7 @@ import { formatSpeedWithUnit, useSpeedUnits } from "@/lib/speedUnits"
 import { canBanPeer } from "@/lib/torrent-peer-address"
 import { getStatusBadgeProps } from "@/lib/torrent-table/row-display"
 import { themeArea } from "@/lib/theme-areas"
-import { resolveTorrentHashes } from "@/lib/torrent-utils"
+import { resolveTorrentIdentifiers } from "@/lib/torrent-utils"
 import { formatReannounceIn } from "@/lib/torrent-state-utils"
 import { breakableName, cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
 import type { SortedPeer, Torrent, TorrentFile } from "@/types"
@@ -199,7 +199,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
   const propertiesPending = !loadedProperties
   const commentPending = propertiesPending && !capabilities?.supportsListFieldsV5
   const createdByPending = propertiesPending && !capabilities?.supportsListCreatedBy
-  const { infohashV1: resolvedInfohashV1, infohashV2: resolvedInfohashV2 } = resolveTorrentHashes(properties, torrent ?? undefined)
+  const identifiers = resolveTorrentIdentifiers(displayTorrent, properties)
   const reannounceIn = displayTorrent?.reannounce !== undefined
     ? formatReannounceIn(displayTorrent.state, displayTorrent.reannounce, t)
     : undefined
@@ -814,8 +814,9 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                 createdByPending={createdByPending}
                 error={general.error}
                 onRetry={general.retry}
-                infohashV1={resolvedInfohashV1}
-                infohashV2={resolvedInfohashV2}
+                infohashV1={identifiers.infohash_v1}
+                infohashV2={identifiers.infohash_v2}
+                qbittorrentId={identifiers.qbittorrent_id}
                 speedUnit={speedUnit}
                 queueLimits={queueLimits}
                 reannounceIn={reannounceIn}
@@ -1123,8 +1124,9 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
               downloadLimit={properties.dl_limit}
               uploadLimit={properties.up_limit}
               tempPathEnabled={tempPathEnabled}
-              infohashV1={resolvedInfohashV1 ?? ""}
-              infohashV2={resolvedInfohashV2}
+              infohashV1={identifiers.infohash_v1}
+              infohashV2={identifiers.infohash_v2}
+              qbittorrentId={identifiers.qbittorrent_id}
               queueingEnabled={queueLimits.enabled}
               reannounceIn={reannounceIn}
             />

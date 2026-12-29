@@ -30,6 +30,7 @@ describe("parsePinnedMobileActions", () => {
     ["transfer", "share", "export"],
     ["renameTorrent", "setComment", "copyName"],
     ["copyHash", "copyFullPath", "copyMagnetLink"],
+    ["copyInfohashV2", "copyQbittorrentId", "copyHash"],
   ])("reads the stored pins %s, %s, %s back unchanged", (...pins) => {
     expect(parsePinnedMobileActions(JSON.stringify(pins))).toEqual(pins)
   })

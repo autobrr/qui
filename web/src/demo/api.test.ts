@@ -73,6 +73,16 @@ describe("createDemoFetch", () => {
     await expect(res.json()).resolves.toEqual({ values: [h], total: 1 })
   })
 
+  it("counts the torrents that lack a copied identifier", async () => {
+    const h = hash()
+    const copy = async (field: string) => (await fetch("http://localhost/demo/api/instances/1/torrents/field", {
+      method: "POST", body: JSON.stringify({ field, hashes: [h] }),
+    })).json()
+    await expect(copy("infohash_v1")).resolves.toEqual({ values: [h], total: 1, skipped: 0 })
+    await expect(copy("qbittorrent_id")).resolves.toEqual({ values: [h], total: 1, skipped: 0 })
+    await expect(copy("infohash_v2")).resolves.toEqual({ values: [], total: 0, skipped: 1 })
+  })
+
   it("adds a torrent from a magnet form", async () => {
     const form = new FormData()
     form.set("urls", "magnet:?xt=urn:btih:abc&dn=fresh%20iso")

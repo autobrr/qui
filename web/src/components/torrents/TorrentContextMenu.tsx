@@ -133,6 +133,12 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
       <CommandEntry commands={commands} id="torrent.copy-hash">
         {t("contextMenu.copyHash")}
       </CommandEntry>
+      <CommandEntry commands={commands} id="torrent.copy-infohash-v2">
+        {t("contextMenu.copyInfohashV2")}
+      </CommandEntry>
+      <CommandEntry commands={commands} id="torrent.copy-qbittorrent-id">
+        {t("contextMenu.copyQbittorrentId")}
+      </CommandEntry>
       <CommandEntry commands={commands} id="torrent.copy-full-path">
         {t("contextMenu.copyFullPath")}
       </CommandEntry>
