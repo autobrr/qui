@@ -116,16 +116,10 @@ func (c *SortingConfig) Validate() error {
 		if c.Field == "" {
 			return errors.New("simple sort requires field")
 		}
+		return nil
 	case SortingTypeScore:
-
 		if len(c.ScoreRules) == 0 {
 			return errors.New("score sort requires at least one rule")
-		}
-
-		for i, r := range c.ScoreRules {
-			if err := r.validate(i); err != nil {
-				return err
-			}
 		}
 	case "":
 		return errors.New("sorting config type is required")
@@ -133,27 +127,25 @@ func (c *SortingConfig) Validate() error {
 		return fmt.Errorf("unknown sorting type: %s", c.Type)
 	}
 
-	return nil
-}
-
-func (r ScoreRule) validate(index int) error {
-	switch r.Type {
-	case ScoreRuleTypeFieldMultiplier:
-		if r.FieldMultiplier == nil {
-			return fmt.Errorf("score rule %d: content missing for field multiplier", index)
+	for i, r := range c.ScoreRules {
+		switch r.Type {
+		case ScoreRuleTypeFieldMultiplier:
+			if r.FieldMultiplier == nil {
+				return fmt.Errorf("score rule %d: content missing for field multiplier", i)
+			}
+			if r.FieldMultiplier.Field == "" {
+				return fmt.Errorf("score rule %d: field required for field multiplier", i)
+			}
+		case ScoreRuleTypeConditional:
+			if r.Conditional == nil {
+				return fmt.Errorf("score rule %d: content missing for conditional", i)
+			}
+			if r.Conditional.Condition == nil {
+				return fmt.Errorf("score rule %d: condition missing", i)
+			}
+		default:
+			return fmt.Errorf("score rule %d: unknown type %s", i, r.Type)
 		}
-		if r.FieldMultiplier.Field == "" {
-			return fmt.Errorf("score rule %d: field required for field multiplier", index)
-		}
-	case ScoreRuleTypeConditional:
-		if r.Conditional == nil {
-			return fmt.Errorf("score rule %d: content missing for conditional", index)
-		}
-		if r.Conditional.Condition == nil {
-			return fmt.Errorf("score rule %d: condition missing", index)
-		}
-	default:
-		return fmt.Errorf("score rule %d: unknown type %s", index, r.Type)
 	}
 	return nil
 }
@@ -1066,30 +1058,30 @@ func (ac *ActionConditions) Conditions() iter.Seq[ActionCondition] {
 	}
 }
 
-func yieldActionCondition(yield func(ActionCondition) bool, name string, enabled bool, cond *RuleCondition) bool {
-	return yield(ActionCondition{Path: "/conditions/" + name + "/condition", Enabled: enabled, Condition: cond})
+func yieldActionCondition(yield func(ActionCondition) bool, path string, enabled bool, cond *RuleCondition) bool {
+	return yield(ActionCondition{Path: path, Enabled: enabled, Condition: cond})
 }
 
 func (ac *ActionConditions) yieldBeforeTags(yield func(ActionCondition) bool) bool {
-	if ac.SpeedLimits != nil && !yieldActionCondition(yield, "speedLimits", ac.SpeedLimits.Enabled, ac.SpeedLimits.Condition) {
+	if ac.SpeedLimits != nil && !yieldActionCondition(yield, "/conditions/speedLimits/condition", ac.SpeedLimits.Enabled, ac.SpeedLimits.Condition) {
 		return false
 	}
-	if ac.ShareLimits != nil && !yieldActionCondition(yield, "shareLimits", ac.ShareLimits.Enabled, ac.ShareLimits.Condition) {
+	if ac.ShareLimits != nil && !yieldActionCondition(yield, "/conditions/shareLimits/condition", ac.ShareLimits.Enabled, ac.ShareLimits.Condition) {
 		return false
 	}
-	if ac.Pause != nil && !yieldActionCondition(yield, "pause", ac.Pause.Enabled, ac.Pause.Condition) {
+	if ac.Pause != nil && !yieldActionCondition(yield, "/conditions/pause/condition", ac.Pause.Enabled, ac.Pause.Condition) {
 		return false
 	}
-	if ac.Resume != nil && !yieldActionCondition(yield, "resume", ac.Resume.Enabled, ac.Resume.Condition) {
+	if ac.Resume != nil && !yieldActionCondition(yield, "/conditions/resume/condition", ac.Resume.Enabled, ac.Resume.Condition) {
 		return false
 	}
-	if ac.Recheck != nil && !yieldActionCondition(yield, "recheck", ac.Recheck.Enabled, ac.Recheck.Condition) {
+	if ac.Recheck != nil && !yieldActionCondition(yield, "/conditions/recheck/condition", ac.Recheck.Enabled, ac.Recheck.Condition) {
 		return false
 	}
-	if ac.Reannounce != nil && !yieldActionCondition(yield, "reannounce", ac.Reannounce.Enabled, ac.Reannounce.Condition) {
+	if ac.Reannounce != nil && !yieldActionCondition(yield, "/conditions/reannounce/condition", ac.Reannounce.Enabled, ac.Reannounce.Condition) {
 		return false
 	}
-	return ac.Delete == nil || yieldActionCondition(yield, "delete", ac.Delete.Enabled, ac.Delete.Condition)
+	return ac.Delete == nil || yieldActionCondition(yield, "/conditions/delete/condition", ac.Delete.Enabled, ac.Delete.Condition)
 }
 
 func (ac *ActionConditions) yieldTags(yield func(ActionCondition) bool) bool {
@@ -1099,7 +1091,7 @@ func (ac *ActionConditions) yieldTags(yield func(ActionCondition) bool) bool {
 		if tag != nil {
 			enabled, cond = tag.Enabled, tag.Condition
 		}
-		if !yieldActionCondition(yield, "tags/"+strconv.Itoa(i), enabled, cond) {
+		if !yieldActionCondition(yield, "/conditions/tags/"+strconv.Itoa(i)+"/condition", enabled, cond) {
 			return false
 		}
 	}
@@ -1107,22 +1099,22 @@ func (ac *ActionConditions) yieldTags(yield func(ActionCondition) bool) bool {
 }
 
 func (ac *ActionConditions) yieldAfterTags(yield func(ActionCondition) bool) bool {
-	if ac.Category != nil && !yieldActionCondition(yield, "category", ac.Category.Enabled, ac.Category.Condition) {
+	if ac.Category != nil && !yieldActionCondition(yield, "/conditions/category/condition", ac.Category.Enabled, ac.Category.Condition) {
 		return false
 	}
-	if ac.Move != nil && !yieldActionCondition(yield, "move", ac.Move.Enabled, ac.Move.Condition) {
+	if ac.Move != nil && !yieldActionCondition(yield, "/conditions/move/condition", ac.Move.Enabled, ac.Move.Condition) {
 		return false
 	}
-	if ac.ExternalProgram != nil && !yieldActionCondition(yield, "externalProgram", ac.ExternalProgram.Enabled, ac.ExternalProgram.Condition) {
+	if ac.ExternalProgram != nil && !yieldActionCondition(yield, "/conditions/externalProgram/condition", ac.ExternalProgram.Enabled, ac.ExternalProgram.Condition) {
 		return false
 	}
-	if ac.AutoManagement != nil && !yieldActionCondition(yield, "autoManagement", true, ac.AutoManagement.Condition) {
+	if ac.AutoManagement != nil && !yieldActionCondition(yield, "/conditions/autoManagement/condition", true, ac.AutoManagement.Condition) {
 		return false
 	}
-	if ac.ExportToInstance != nil && !yieldActionCondition(yield, "exportToInstance", ac.ExportToInstance.Enabled, ac.ExportToInstance.Condition) {
+	if ac.ExportToInstance != nil && !yieldActionCondition(yield, "/conditions/exportToInstance/condition", ac.ExportToInstance.Enabled, ac.ExportToInstance.Condition) {
 		return false
 	}
-	return ac.TransferToInstance == nil || yieldActionCondition(yield, "transferToInstance", ac.TransferToInstance.Enabled, ac.TransferToInstance.Condition)
+	return ac.TransferToInstance == nil || yieldActionCondition(yield, "/conditions/transferToInstance/condition", ac.TransferToInstance.Enabled, ac.TransferToInstance.Condition)
 }
 
 func (ac *ActionConditions) Normalize() {
