@@ -75,7 +75,7 @@ describe.each(["horizontal", "mobile"] as const)("identifiers in General on the 
     renderGeneral(torrent, layout)
     expect(copied("Info Hash v1")).toBe(v1)
     expect(copied("Info Hash v2")).toBe(v2)
-    expect(copied("qBittorrent ID")).toBe(id)
+    expect(copied("Torrent ID (qBittorrent)")).toBe(id)
     for (const value of [v1, v2, id].filter(Boolean)) expect(screen.getAllByText(value).length).toBeGreaterThan(0)
   })
 
@@ -83,14 +83,14 @@ describe.each(["horizontal", "mobile"] as const)("identifiers in General on the 
     renderGeneral({ ...v2Torrent, infohash_v2: "" }, layout, { infohash_v2: PURE_V2 })
     expect(copied("Info Hash v1")).toBe("")
     expect(copied("Info Hash v2")).toBe(PURE_V2)
-    expect(copied("qBittorrent ID")).toBe(PURE_V2_ID)
+    expect(copied("Torrent ID (qBittorrent)")).toBe(PURE_V2_ID)
   })
 
   it("takes the explicit values from the list row when the properties lack them", () => {
     renderGeneral(hybridTorrent, layout, { hash: "", infohash_v1: "", infohash_v2: "" })
     expect(copied("Info Hash v1")).toBe(HYBRID_V1)
     expect(copied("Info Hash v2")).toBe(HYBRID_V2)
-    expect(copied("qBittorrent ID")).toBe(HYBRID_ID)
+    expect(copied("Torrent ID (qBittorrent)")).toBe(HYBRID_ID)
   })
 
   it("masks the ID in incognito mode and copies the real one", () => {
@@ -99,6 +99,6 @@ describe.each(["horizontal", "mobile"] as const)("identifiers in General on the 
     const { container } = renderGeneral(hybridTorrent, layout)
     expect(screen.getByText(fake)).toBeTruthy()
     expect(container.textContent).not.toContain(HYBRID_ID)
-    expect(copied("qBittorrent ID")).toBe(HYBRID_ID)
+    expect(copied("Torrent ID (qBittorrent)")).toBe(HYBRID_ID)
   })
 })

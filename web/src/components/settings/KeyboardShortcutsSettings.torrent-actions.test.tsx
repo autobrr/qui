@@ -62,7 +62,7 @@ describe("KeyboardShortcutsSettings torrent actions", () => {
     ])
     expect(rowNames("Cross-Seed")).toEqual(["Search Cross-Seeds…", "Add Cross-Seed Manually…", "Filter Cross-Seeds"])
     expect(rowNames("Copy and share")).toEqual([
-      "View Details", "Copy Name", "Copy Info Hash v1", "Copy Info Hash v2", "Copy qBittorrent ID", "Copy Full Path", "Copy Magnet Link",
+      "View Details", "Copy Name", "Copy Info Hash v1", "Copy Info Hash v2", "Copy Torrent ID (qBittorrent)", "Copy Full Path", "Copy Magnet Link",
       "Export Torrent", "Transfer to instance", "Share with someone",
     ])
     expect(screen.getByRole("button", { name: "Change Backspace for Delete" })).toBeTruthy()

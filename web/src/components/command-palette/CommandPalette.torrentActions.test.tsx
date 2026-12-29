@@ -118,7 +118,7 @@ describe("torrent actions in the command palette", () => {
     renderPalette({ count: 3, runnable: ["torrent.pause", "torrent.delete", "torrent.copy-hash", "torrent.copy-infohash-v2", "torrent.copy-qbittorrent-id"] })
 
     const group = screen.getByRole("group", { name: "Torrent actions" })
-    expect(within(group).getAllByRole("option").map(row => row.querySelector(".font-medium")?.textContent)).toEqual(["Pause", "Delete", "Copy Info Hash v1", "Copy Info Hash v2", "Copy qBittorrent ID"])
+    expect(within(group).getAllByRole("option").map(row => row.querySelector(".font-medium")?.textContent)).toEqual(["Pause", "Delete", "Copy Info Hash v1", "Copy Info Hash v2", "Copy Torrent ID (qBittorrent)"])
     const pause = within(group).getByRole("option", { name: /Pause/ })
     expect(pause.textContent).toBe("Pause3 torrentsP")
     expect(within(group).getByRole("option", { name: /Delete/ }).textContent).toBe("Delete3 torrentsDelete")

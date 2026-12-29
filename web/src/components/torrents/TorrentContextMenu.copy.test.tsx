@@ -75,7 +75,7 @@ describe("copying an identifier from the menu", () => {
     it.each([
       ["Copy Info Hash v1", v1],
       ["Copy Info Hash v2", v2],
-      ["Copy qBittorrent ID", id],
+      ["Copy Torrent ID (qBittorrent)", id],
     ])("%s", async (label, expected) => {
       openCopyMenu(ticks([torrent]))
       expect(item(label).getAttribute("aria-disabled")).toBe(expected ? null : "true")
@@ -87,7 +87,7 @@ describe("copying an identifier from the menu", () => {
 
   it("follows the right-clicked row of a read-only list", () => {
     openCopyMenu({ kind: "ticks", hashes: [], count: 0, previewTorrents: [] }, hybridTorrent)
-    fireEvent.click(item("Copy qBittorrent ID"))
+    fireEvent.click(item("Copy Torrent ID (qBittorrent)"))
     expect(writeText).toHaveBeenCalledExactlyOnceWith(HYBRID_ID)
   })
 
@@ -102,15 +102,15 @@ describe("copying an identifier from the menu", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(message, expect.anything()))
   })
 
-  it("names the v1 infohash and the qBittorrent ID in their own messages", async () => {
+  it("names the v1 infohash and the Torrent ID (qBittorrent) in their own messages", async () => {
     openCopyMenu(ticks([v1Torrent, v2Torrent]))
     fireEvent.click(item("Copy Info Hash v1"))
     await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith("Copied 1 v1 infohash. 1 torrent has no v1 infohash.", expect.anything()))
     cleanup()
     openCopyMenu(ticks([v1Torrent, legacyTorrent]))
-    fireEvent.click(item("Copy qBittorrent ID"))
+    fireEvent.click(item("Copy Torrent ID (qBittorrent)"))
     expect(writeText).toHaveBeenLastCalledWith(`${PLAIN_V1}\n${LEGACY_ID}`)
-    await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith("Copied 2 qBittorrent IDs.", expect.anything()))
+    await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith("Copied 2 torrent IDs (qBittorrent).", expect.anything()))
   })
 
   it("counts from the resolved selection when rows are unloaded", async () => {
@@ -126,7 +126,7 @@ describe("copying an identifier from the menu", () => {
   it.each([
     ["Copy Info Hash v1", "No v1 infohash available."],
     ["Copy Info Hash v2", "No v2 infohash available."],
-    ["Copy qBittorrent ID", "No qBittorrent ID available."],
+    ["Copy Torrent ID (qBittorrent)", "No torrent ID available for qBittorrent."],
   ])("leaves the clipboard alone when %s resolves nothing", async (label, message) => {
     vi.spyOn(api, "getTorrentField").mockResolvedValue({ values: [], total: 0, skipped: 3 })
     openCopyMenu(selectAll([v1Torrent], 3))
@@ -140,7 +140,7 @@ describe("copying an identifier from the menu", () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     vi.spyOn(api, "getTorrentField").mockRejectedValue(new Error("unavailable"))
     openCopyMenu(selectAll([v1Torrent], 3))
-    fireEvent.click(item("Copy qBittorrent ID"))
+    fireEvent.click(item("Copy Torrent ID (qBittorrent)"))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to fetch torrent hashes", { id: 7 }))
     expect(writeText).not.toHaveBeenCalled()
   })
