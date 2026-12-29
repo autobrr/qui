@@ -2061,7 +2061,7 @@
   },
   "src/lib/__tests__/torrent-utils.test.ts": {
     "qui/fixture-hash": {
-      "count": 30
+      "count": 3
     }
   },
   "src/lib/__tests__/workflow-activity.test.ts": {

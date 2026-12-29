@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { buildTorrentFieldRequest } from "@/lib/torrent-field-request"
 import { describe, expect, it, vi } from "vitest"
 import { createDemoFetch } from "./api"
 import { createStore } from "./store"
@@ -71,6 +72,38 @@ describe("createDemoFetch", () => {
       method: "POST", body: JSON.stringify({ field: "hash", hashes: [h] }),
     })
     await expect(res.json()).resolves.toEqual({ values: [h], total: 1 })
+  })
+
+  it("counts the torrents that lack a copied identifier", async () => {
+    const h = hash()
+    const copy = async (field: string) => (await fetch("http://localhost/demo/api/instances/1/torrents/field", {
+      method: "POST", body: JSON.stringify({ field, hashes: [h] }),
+    })).json()
+    await expect(copy("infohash_v1")).resolves.toEqual({ values: [h], total: 1, skipped: 0 })
+    await expect(copy("qbittorrent_id")).resolves.toEqual({ values: [h], total: 1, skipped: 0 })
+    await expect(copy("infohash_v2")).resolves.toEqual({ values: [], total: 0, skipped: 1 })
+  })
+
+  it("copies explicit Unified targets without a separate instance list", async () => {
+    const targets = store.instances[1].torrents.slice(0, 2).map(t => ({ instanceId: 2, hash: t.hash }))
+    const selection = buildTorrentFieldRequest({ isCrossInstance: true }, { targets, hashes: [] })
+    const res = await fetch("http://localhost/demo/api/instances/0/torrents/field", {
+      method: "POST", body: JSON.stringify({ field: "qbittorrent_id", ...selection }),
+    })
+    const result = await res.json()
+    expect(result.values.sort()).toEqual(targets.map(t => t.hash).sort())
+    expect(result).toMatchObject({ total: 2, skipped: 0 })
+  })
+
+  it("copies a Unified Select All request across instances except excluded rows", async () => {
+    const selection = buildTorrentFieldRequest({ isCrossInstance: true, excludeTargets: [{ instanceId: 1, hash: hash() }] })
+    const res = await fetch("http://localhost/demo/api/instances/0/torrents/field", {
+      method: "POST", body: JSON.stringify({ field: "infohash_v1", ...selection }),
+    })
+    const result = await res.json()
+    expect(result).toMatchObject({ total: 39, skipped: 0 })
+    expect(result.values).not.toContain(hash())
+    expect(result.values).toContain(store.instances[1].torrents[0].hash)
   })
 
   it("adds a torrent from a magnet form", async () => {

@@ -1492,8 +1492,9 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 }
 
 type TorrentFieldResponse struct {
-	Values []string `json:"values"`
-	Total  int      `json:"total"`
+	Values  []string `json:"values"`
+	Total   int      `json:"total"`
+	Skipped *int     `json:"skipped,omitempty"`
 }
 
 type TorrentMagnetResponse struct {

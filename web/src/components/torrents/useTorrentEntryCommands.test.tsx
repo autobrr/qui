@@ -13,6 +13,7 @@ import { buildActionTarget, EMPTY_SELECTION, type TorrentSelectionState } from "
 import { makeFilters } from "@/test/mockFilters"
 import { usePersistedFilters } from "@/hooks/usePersistedFilters"
 import { api } from "@/lib/api"
+import { HYBRID_ID, HYBRID_V1, HYBRID_V2, LEGACY_ID, hybridTorrent, legacyTorrent } from "@/test/identifierTorrents"
 import { makeTorrent } from "@/test/mockTorrent"
 import { act, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
@@ -131,4 +132,26 @@ it("keeps manual cross-seeding disabled when the missing row is incomplete", asy
   const { open } = renderSelection("torrent.manual-cross-seed")
   await act(async () => {})
   expect(open).not.toHaveBeenCalled()
+})
+
+it.each([
+  ["torrent.copy-hash", hybridTorrent, HYBRID_V1],
+  ["torrent.copy-infohash-v2", hybridTorrent, HYBRID_V2],
+  ["torrent.copy-qbittorrent-id", hybridTorrent, HYBRID_ID],
+  ["torrent.copy-hash", legacyTorrent, LEGACY_ID],
+  ["torrent.copy-infohash-v2", legacyTorrent, undefined],
+] as const)("copies only the identifier that the key of %s names", (command, torrent, expected) => {
+  const writeText = vi.fn(async () => {})
+  vi.stubGlobal("isSecureContext", true)
+  vi.stubGlobal("navigator", { userAgent: navigator.userAgent, platform: navigator.platform, clipboard: { writeText } })
+  seedAndMarkReady({})
+  writeClientSetting(shortcutSettingKey(command), { added: ["v"], removed: [] })
+  renderHook(() => useTorrentEntryCommands({
+    instanceId: 1, listFacts, actionTarget: { kind: "ticks", hashes: [torrent.hash], count: 1, previewTorrents: [torrent] },
+  }))
+  const detach = attachShortcutListener({ getPlatform: () => "other", getOnTorrentList: () => true })
+  act(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "v", code: "KeyV", bubbles: true, cancelable: true })) })
+  detach()
+  vi.unstubAllGlobals()
+  expect(writeText.mock.calls).toEqual(expected ? [[expected]] : [])
 })

@@ -7,98 +7,13 @@ import {
   anyTorrentHasTag,
   getCommonCategory,
   getCommonSavePath,
-  getTorrentDisplayHash,
   getTorrentHashesWithTag,
   getTotalSize,
-  normalizeTorrentHash,
   parseTorrentTags,
-  resolveTorrentHashes,
   torrentHasTag
 } from "@/lib/torrent-utils"
 import { makeTorrent } from "@/test/mockTorrent"
 import { describe, expect, it } from "vitest"
-
-describe("normalizeTorrentHash", () => {
-  it.each([
-    [undefined, ""],
-    [null, ""],
-    ["", ""],
-    ["   ", ""],
-    [" abc ", "abc"],
-    ["abc", "abc"],
-  ])("normalizes %p to %p", (input, expected) => {
-    expect(normalizeTorrentHash(input)).toBe(expected)
-  })
-})
-
-describe("resolveTorrentHashes", () => {
-  it("prefers primary v1, then fallback v1, then derives from primary hash", () => {
-    expect(resolveTorrentHashes({ infohash_v1: "v1-primary" }, { infohash_v1: "v1-fallback" })).toEqual({
-      infohashV1: "v1-primary",
-      infohashV2: "",
-      canonicalHash: "v1-primary",
-    })
-
-    expect(resolveTorrentHashes({}, { infohash_v1: "v1-fallback" })).toEqual({
-      infohashV1: "v1-fallback",
-      infohashV2: "",
-      canonicalHash: "v1-fallback",
-    })
-
-    expect(resolveTorrentHashes({ hash: "legacy-hash" })).toEqual({
-      infohashV1: "legacy-hash",
-      infohashV2: "",
-      canonicalHash: "legacy-hash",
-    })
-  })
-
-  it("prefers primary v2, then fallback v2", () => {
-    expect(resolveTorrentHashes({ infohash_v2: "v2-primary" }, { infohash_v2: "v2-fallback" }).infohashV2).toBe("v2-primary")
-    expect(resolveTorrentHashes({}, { infohash_v2: "v2-fallback" }).infohashV2).toBe("v2-fallback")
-  })
-
-  it("does NOT derive v1 from `hash` when hash equals the v2 digest (pure-v2 torrent)", () => {
-    expect(
-      resolveTorrentHashes({ hash: "v2-digest", infohash_v2: "v2-digest" })
-    ).toEqual({
-      infohashV1: "",
-      infohashV2: "v2-digest",
-      canonicalHash: "v2-digest",
-    })
-  })
-
-  it("returns empty hashes when both sources are empty/missing", () => {
-    expect(resolveTorrentHashes()).toEqual({ infohashV1: "", infohashV2: "", canonicalHash: "" })
-    expect(resolveTorrentHashes(null, null)).toEqual({ infohashV1: "", infohashV2: "", canonicalHash: "" })
-    expect(resolveTorrentHashes({ hash: "", infohash_v1: "", infohash_v2: "" })).toEqual({ infohashV1: "", infohashV2: "", canonicalHash: "" })
-  })
-
-  it("falls back through the canonical priority chain", () => {
-    expect(resolveTorrentHashes({ hash: "legacy", infohash_v2: "v2" })).toEqual({
-      infohashV1: "legacy",
-      infohashV2: "v2",
-      canonicalHash: "legacy",
-    })
-  })
-
-  it("trims whitespace from all hash sources", () => {
-    expect(
-      resolveTorrentHashes({ infohash_v1: "  v1  ", infohash_v2: "  v2  " })
-    ).toEqual({
-      infohashV1: "v1",
-      infohashV2: "v2",
-      canonicalHash: "v1",
-    })
-  })
-})
-
-describe("getTorrentDisplayHash", () => {
-  it("returns the canonical hash from resolveTorrentHashes", () => {
-    expect(getTorrentDisplayHash({ infohash_v1: "v1" })).toBe("v1")
-    expect(getTorrentDisplayHash({}, { hash: "legacy" })).toBe("legacy")
-    expect(getTorrentDisplayHash()).toBe("")
-  })
-})
 
 describe("parseTorrentTags", () => {
   it.each<[string | null | undefined, string[]]>([

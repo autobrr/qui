@@ -209,6 +209,7 @@ import { readBlobWithProgress, type DownloadProgress } from "./read-with-progres
 import { readZipCountingEntries, type ZipEntryProgress } from "./read-zip-entries"
 import { toTorznabSearchResponse, type RawTorznabSearchResponse } from "./torznab-search-result"
 import i18n from "i18next"
+import type { TorrentFieldName } from "./torrent-field-request"
 
 const API_BASE = getApiBaseUrl()
 
@@ -1319,7 +1320,7 @@ class ApiClient {
 
   async getTorrentField(
     instanceId: number,
-    field: "name" | "hash" | "full_path" | "tags" | "magnet_uri" | "count",
+    field: TorrentFieldName | "tags" | "count",
     params: {
       sort?: string
       order?: "asc" | "desc"
@@ -1333,7 +1334,7 @@ class ApiClient {
       instanceIds?: number[]
     },
     signal?: AbortSignal
-  ): Promise<{ values: string[]; total: number }> {
+  ): Promise<{ values: string[]; total: number; skipped?: number }> {
     return this.request(
       `/instances/${instanceId}/torrents/field`,
       {

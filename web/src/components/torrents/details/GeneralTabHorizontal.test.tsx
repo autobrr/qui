@@ -67,6 +67,7 @@ function renderGeneralTab(comment?: string, createdBy?: string, torrent: Partial
           uploadLimit={0}
           tempPathEnabled={false}
           infohashV1="abcdef"
+          qbittorrentId="abcdef"
         />
       </TooltipProvider>
     </QueryClientProvider>

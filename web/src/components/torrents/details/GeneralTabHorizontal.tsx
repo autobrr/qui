@@ -37,6 +37,7 @@ interface GeneralTabHorizontalProps {
   tempPathEnabled: boolean
   infohashV1: string
   infohashV2?: string
+  qbittorrentId: string
   queueingEnabled?: boolean
   reannounceIn?: string
 }
@@ -56,6 +57,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
   tempPathEnabled,
   infohashV1,
   infohashV2,
+  qbittorrentId,
   queueingEnabled,
   reannounceIn,
 }: GeneralTabHorizontalProps) {
@@ -169,6 +171,20 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
               <CopyButton value={infohashV2 ?? ""} label={t("detailsPanel.labels.infoHashV2")} className="h-5 w-5" iconClassName="h-4 w-4" />
             </div>
           )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-6 h-5">
+          <div className="flex items-start gap-2 min-w-0">
+            <span className="text-10 font-semibold uppercase tracking-wider text-muted-foreground shrink-0 whitespace-nowrap">
+              {t("generalTab.qbittorrentId")}
+            </span>
+            <TruncatedText className="text-xs font-mono text-muted-foreground">
+              {incognito.hash(qbittorrentId) || t("generalTab.na")}
+            </TruncatedText>
+            {qbittorrentId && (
+              <CopyButton value={qbittorrentId} label={t("detailsPanel.labels.qbittorrentId")} className="h-5 w-5" iconClassName="h-4 w-4" />
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-6 h-5">

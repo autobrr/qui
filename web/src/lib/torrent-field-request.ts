@@ -6,8 +6,9 @@
 import type { TorrentFilters } from "@/types"
 
 import type { TorrentActionTarget } from "./torrent-action-targets"
+import type { TorrentIdentifier } from "./torrent-utils"
 
-export type TorrentFieldName = "name" | "hash" | "full_path" | "magnet_uri"
+export type TorrentFieldName = "name" | "full_path" | "magnet_uri" | TorrentIdentifier
 
 export interface TorrentFieldScope {
   isCrossInstance: boolean
