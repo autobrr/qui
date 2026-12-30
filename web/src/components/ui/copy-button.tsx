@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn, copyTextToClipboard } from "@/lib/utils"
 import { Check, Copy } from "lucide-react"
-import { type MouseEvent, useRef, useState } from "react"
+import { type MouseEvent, useCallback, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -24,6 +24,7 @@ export function CopyButton({ value, label, className, iconClassName = "size-3.5"
   const { t } = useTranslation("common")
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const clearOnUnmount = useCallback(() => () => clearTimeout(timer.current), [])
 
   const handleClick = async (e: MouseEvent) => {
     e.stopPropagation()
@@ -52,7 +53,7 @@ export function CopyButton({ value, label, className, iconClassName = "size-3.5"
           aria-label={name}
           data-state={copied ? "copied" : "idle"}
         >
-          <span className="relative inline-flex">
+          <span ref={clearOnUnmount} className="relative inline-flex">
             <Copy className={cn(iconClassName, "transition-all duration-200", copied && "scale-50 opacity-0")} />
             <Check className={cn(iconClassName, "absolute inset-0 text-success transition-all duration-200", !copied && "scale-50 opacity-0")} />
           </span>
