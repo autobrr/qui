@@ -66,11 +66,11 @@ func TestCancelRun_DuringAutoCleanupDeletionReturnsConflict(t *testing.T) {
 	backend := &cancelBlockingBackend{Backend: newTestBackend(), started: make(chan struct{}), resume: make(chan struct{})}
 	var releaseOnce sync.Once
 	release := func() { releaseOnce.Do(func() { close(backend.resume) }) }
-	t.Cleanup(release)
 
 	f := newModeFixture(t, "orphanscan-cancel-autocleanup-deletion", models.FilesystemModeRemote, func(*models.Instance) fsops.Backend {
 		return backend
 	})
+	t.Cleanup(release)
 	f.setTier(models.SSHTierExec)
 
 	runID, err := f.svc.TriggerScan(t.Context(), 1, "scheduled")
