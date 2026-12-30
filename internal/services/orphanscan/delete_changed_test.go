@@ -8,9 +8,19 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/autobrr/qui/internal/models"
 	"github.com/stretchr/testify/require"
 )
+
+func TestModifiedBeyondTolerance_LocalUsesPersistedMicrosecondPrecision(t *testing.T) {
+	stored := time.Date(2026, 12, 30, 12, 0, 0, 123456000, time.UTC)
+	require.False(t, modifiedBeyondTolerance(&stored, stored.Add(789*time.Nanosecond), models.FilesystemModeLocal))
+	require.True(t, modifiedBeyondTolerance(&stored, stored.Add(time.Microsecond), models.FilesystemModeLocal))
+	require.False(t, modifiedBeyondTolerance(&stored, stored.Add(900*time.Millisecond), models.FilesystemModeRemote))
+	require.True(t, modifiedBeyondTolerance(&stored, stored.Add(2*time.Second), models.FilesystemModeRemote))
+}
 
 func TestExecuteDeletion_SkipsFileChangedSinceScan(t *testing.T) {
 	var orphan string

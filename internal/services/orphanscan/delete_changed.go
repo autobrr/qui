@@ -58,15 +58,17 @@ func modifiedBeyondTolerance(stored *time.Time, current time.Time, mode models.F
 	if stored == nil || stored.IsZero() {
 		return false
 	}
-	tolerance := time.Duration(0)
-	if mode == models.FilesystemModeRemote {
-		tolerance = time.Second
-	}
 	diff := current.Sub(*stored)
 	if diff < 0 {
 		diff = -diff
 	}
-	return diff > tolerance
+	if mode == models.FilesystemModeRemote {
+		return diff > time.Second
+	}
+	// PostgreSQL stores modified_at as TIMESTAMP with microsecond precision.
+	// Compare local filesystem times at that persisted precision so an
+	// unchanged file with nanosecond mtime components is not skipped.
+	return !current.Truncate(time.Microsecond).Equal(stored.Truncate(time.Microsecond))
 }
 
 func isDiscUnitDirectory(ctx context.Context, target string, backend fsops.Backend) bool {
