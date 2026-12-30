@@ -1448,6 +1448,16 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			continue
 		}
 
+		if changed, reason, err := entryChangedSinceScan(ctx, f, mode, deleteBackend); err != nil {
+			s.updateFileStatus(ctx, f.ID, "failed", err.Error())
+			failedDeletes++
+			classifyFailure(err)
+			continue
+		} else if changed {
+			s.updateFileStatus(ctx, f.ID, "skipped", reason)
+			continue
+		}
+
 		disp, err := safeDeleteTarget(ctx, scanRoot, f.FilePath, protected, deleteBackend)
 		if err != nil {
 			s.updateFileStatus(ctx, f.ID, "failed", err.Error())
