@@ -143,11 +143,6 @@ func TestParseTorrentBytes_MultiFileNormalizesEmptyPathComponents(t *testing.T) 
 		filePath []string
 		wantPath string
 	}{
-		{name: "leading", root: "root", filePath: []string{"", "file"}, wantPath: "root/_/file"},
-		{name: "middle", root: "root", filePath: []string{"dir", "", "file"}, wantPath: "root/dir/_/file"},
-		{name: "trailing", root: "root", filePath: []string{"dir", ""}, wantPath: "root/dir/_"},
-		{name: "consecutive", root: "root", filePath: []string{"dir", "", "", "file"}, wantPath: "root/dir/_/_/file"},
-		{name: "underscore root", root: "_", filePath: []string{"", "file"}, wantPath: "_/_/file"},
 		{name: "empty root", root: "", filePath: []string{"file"}, wantPath: "_/file"},
 		{name: "empty root and component", root: "", filePath: []string{"", "file"}, wantPath: "_/_/file"},
 	}

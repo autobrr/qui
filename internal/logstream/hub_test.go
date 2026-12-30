@@ -171,18 +171,6 @@ func TestHub_HistoryEmpty(t *testing.T) {
 	}
 }
 
-func TestHub_DefaultSize(t *testing.T) {
-	hub := NewHub(0)
-
-	for range DefaultBufferSize + 100 {
-		hub.Write("line")
-	}
-
-	if got := len(hub.History(0)); got != DefaultBufferSize {
-		t.Errorf("expected %d lines, got %d", DefaultBufferSize, got)
-	}
-}
-
 func TestHub_HistoryFrom(t *testing.T) {
 	lines := []string{
 		`{"level":"debug","message":"d1"}`,

@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { getTorrentTargetInstanceId, type TorrentActionTarget } from "@/lib/torrent-action-targets"
+import { resolveTorrentIdentifiers } from "@/lib/torrent-utils"
 import type { TorrentFilters } from "@/types/torrents"
 import { CAPABILITIES, PREFERENCE_VIEW, trackerDomain, type BulkActionBody, type DemoStore, type ListParams } from "./store"
 import { changeDemoSubscriptions, type StreamEntry } from "./stream"
@@ -147,25 +149,46 @@ export function createRoutes(store: DemoStore): Route[] {
   })
   on("POST", "/instances/:instanceId/torrents/field", async ({ params, request }) => {
     const body = await bodyJSON<BulkActionBody & { field: string; sort?: string; order?: "asc" | "desc" }>(request)
-    const ids = body.instanceIds?.length ? body.instanceIds : [id(params)]
+    const instanceId = id(params)
+    let ids = instanceId ? [instanceId] : store.instances.map(i => i.id)
+    if (body.instanceIds?.length) ids = body.instanceIds
+    if (body.targets?.length) ids = [...new Set(body.targets.map(t => t.instanceId))]
     const rows = store.query(ids, {
       page: 0, limit: Number.MAX_SAFE_INTEGER, sort: body.sort ?? "added_on", order: body.order ?? "desc",
       search: body.search ?? "", filters: body.filters ?? null,
     }, ids.length > 1)
     const list = ids.length > 1 ? rows.crossInstanceTorrents ?? [] : rows.torrents
-    const wanted = body.selectAll ? null : new Set([...(body.hashes ?? []), ...(body.targets ?? []).map(t => t.hash)])
-    const excluded = new Set([...(body.excludeHashes ?? []), ...(body.excludeTargets ?? []).map(t => t.hash)])
+    const targetKey = (t: TorrentActionTarget) => `${t.instanceId}:${t.hash}`
+    const wanted = body.selectAll || (!body.hashes && !body.targets)
+      ? null
+      : new Set([...(body.hashes ?? []), ...(body.targets ?? []).map(targetKey)])
+    const excluded = new Set([...(body.excludeHashes ?? []), ...(body.excludeTargets ?? []).map(targetKey)])
     const values = list
-      .filter(t => (wanted ? wanted.has(t.hash) : true) && !excluded.has(t.hash))
+      .filter(t => {
+        if (!wanted && !excluded.size) return true
+        const key = `${getTorrentTargetInstanceId(t, ids[0])}:${t.hash}`
+        return (!wanted || wanted.has(t.hash) || wanted.has(key)) && !excluded.has(t.hash) && !excluded.has(key)
+      })
       .map(t => {
         switch (body.field) {
           case "hash": return t.hash
+          case "infohash_v1":
+          case "infohash_v2":
+          case "qbittorrent_id": return resolveTorrentIdentifiers(t)[body.field]
           case "full_path": return t.content_path
           case "tags": return t.tags
           case "magnet_uri": return `magnet:?xt=urn:btih:${t.hash}&dn=${encodeURIComponent(t.name)}`
           default: return t.name
         }
       })
+    switch (body.field) {
+      case "infohash_v1":
+      case "infohash_v2":
+      case "qbittorrent_id": {
+        const available = values.filter(Boolean)
+        return json({ values: available, total: available.length, skipped: values.length - available.length })
+      }
+    }
     return json({ values, total: values.length })
   })
   on("POST", "/instances/:instanceId/torrents/bulk-action", async ({ params, request }) => {

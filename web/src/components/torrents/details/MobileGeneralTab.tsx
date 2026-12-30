@@ -33,12 +33,13 @@ interface MobileGeneralTabProps {
   onRetry: () => void
   infohashV1?: string
   infohashV2?: string
+  qbittorrentId: string
   speedUnit: SpeedUnit
   queueLimits: QueueLimits
   reannounceIn?: string
 }
 
-export function MobileGeneralTab({ torrent, properties, pending, commentPending, createdByPending, error, onRetry, infohashV1, infohashV2, speedUnit, queueLimits, reannounceIn }: MobileGeneralTabProps) {
+export function MobileGeneralTab({ torrent, properties, pending, commentPending, createdByPending, error, onRetry, infohashV1, infohashV2, qbittorrentId, speedUnit, queueLimits, reannounceIn }: MobileGeneralTabProps) {
   const { t } = useTranslation("torrents")
   const { formatTimestamp } = useDateTimeFormatters()
   const incognito = useIncognito()
@@ -71,6 +72,9 @@ export function MobileGeneralTab({ torrent, properties, pending, commentPending,
             {displayInfohashV2}
           </MobileInfoBlock>
         )}
+        <MobileInfoBlock label={t("detailsPanel.labels.qbittorrentId")} mono copyValue={qbittorrentId}>
+          {incognito.hash(qbittorrentId) || t("generalTab.na")}
+        </MobileInfoBlock>
         <MobileInfoBlock label={t("detailsPanel.labels.savePath")} mono copyValue={properties.save_path}>
           {displaySavePath || t("generalTab.na")}
         </MobileInfoBlock>

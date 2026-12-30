@@ -43,19 +43,6 @@ func testMakeMediaInfoHandler(t *testing.T, hasLocalAccess bool, resolver *mockC
 	return instanceID, resolver, handler
 }
 
-func TestGetTorrentFileMediaInfo_ReturnsServerErrorWithoutInstanceStore(t *testing.T) {
-	t.Parallel()
-
-	handler := &TorrentsHandler{}
-	rec := httptest.NewRecorder()
-	req := newMediaInfoRequest(t, 1, "hash123", "0")
-
-	handler.GetTorrentFileMediaInfo(rec, req)
-
-	require.Equal(t, http.StatusInternalServerError, rec.Code)
-	require.Contains(t, rec.Body.String(), "Instance store not configured")
-}
-
 func TestGetTorrentFileMediaInfo_RejectsInvalidFileIndex(t *testing.T) {
 	t.Parallel()
 

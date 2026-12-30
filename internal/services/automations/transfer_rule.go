@@ -183,9 +183,6 @@ func (p pendingTransfer) request(instanceID int) transfer.Request {
 }
 
 func (s *Service) edits(source, target int) [2]uint64 {
-	if s.syncManager == nil {
-		return [2]uint64{}
-	}
 	return [2]uint64{s.syncManager.Edits(source), s.syncManager.Edits(target)}
 }
 

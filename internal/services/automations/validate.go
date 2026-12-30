@@ -315,7 +315,7 @@ func validateMovePath(move *models.MoveAction) error {
 }
 
 func deleteUsesKeepFilesWithFreeSpace(conditions *models.ActionConditions) bool {
-	if conditions == nil || conditions.Delete == nil || !conditions.Delete.Enabled {
+	if conditions.Delete == nil || !conditions.Delete.Enabled {
 		return false
 	}
 
@@ -328,7 +328,7 @@ func deleteUsesKeepFilesWithFreeSpace(conditions *models.ActionConditions) bool 
 }
 
 func deleteUsesGroupIDOutsideKeepFiles(conditions *models.ActionConditions) bool {
-	if conditions == nil || conditions.Delete == nil || !conditions.Delete.Enabled {
+	if conditions.Delete == nil || !conditions.Delete.Enabled {
 		return false
 	}
 
@@ -341,9 +341,6 @@ func deleteUsesGroupIDOutsideKeepFiles(conditions *models.ActionConditions) bool
 }
 
 func validateTagDeleteFromClientConfig(conditions *models.ActionConditions) (string, error) {
-	if conditions == nil {
-		return "", nil
-	}
 	for index, tagAction := range conditions.TagActions() {
 		if tagAction == nil || !tagAction.Enabled || !tagAction.DeleteFromClient {
 			continue
@@ -361,6 +358,17 @@ func validateTagDeleteFromClientConfig(conditions *models.ActionConditions) (str
 
 func groupIDKnown(grouping *models.GroupingConfig) func(string) bool {
 	return func(id string) bool { return groupDefinition(grouping, id) != nil }
+}
+
+func PauseWithResumeError(rule *models.Automation) error {
+	conditions := rule.Conditions
+	if !rule.Enabled || conditions == nil || conditions.Pause == nil || conditions.Resume == nil {
+		return nil
+	}
+	if conditions.Pause.Enabled && conditions.Resume.Enabled {
+		return ruleError("Pause and Resume cancel each other out. Use only one of them in a workflow.")
+	}
+	return nil
 }
 
 func ConditionGroupIDsError(conditions *models.ActionConditions) error {

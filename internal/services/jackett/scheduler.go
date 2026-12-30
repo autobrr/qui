@@ -162,16 +162,13 @@ type searchScheduler struct {
 }
 
 func (s *searchScheduler) setActivityPublisher(publisher activity.Publisher) {
-	if s == nil || publisher == nil {
+	if publisher == nil {
 		return
 	}
 	s.activityPublisher.Store(&publisher)
 }
 
 func (s *searchScheduler) publishActivity(kind activity.Kind) {
-	if s == nil {
-		return
-	}
 	if p := s.activityPublisher.Load(); p != nil && *p != nil {
 		(*p).Publish(activity.Event{Kind: kind})
 	}
@@ -220,10 +217,6 @@ func (s *searchScheduler) Submit(ctx context.Context, req SubmitRequest) (uint64
 	var dedupSkipped []*models.TorznabIndexer
 
 	for _, idx := range req.Indexers {
-		if idx == nil {
-			continue
-		}
-
 		if req.Meta != nil && req.Meta.rateLimit != nil && req.Meta.rateLimit.Priority == RateLimitPriorityRSS {
 			s.mu.Lock()
 			if _, exists := s.pendingRSS[idx.ID]; exists {

@@ -54,9 +54,6 @@ func (source *searchSource) lostInstance() (id int, lost bool) {
 }
 
 func (s *Service) settleOutageAlerts(ctx context.Context, state *searchRunState) {
-	if s.automationStore == nil {
-		return
-	}
 	scheduled := state.opts.Kind == models.CrossSeedSearchRunKindScheduled
 	s.updateOutageAlerts(ctx, func(alerts outageAlerts) {
 		if !state.opts.combined() {

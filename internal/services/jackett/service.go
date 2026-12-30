@@ -294,7 +294,7 @@ func (s *Service) Close() {
 }
 
 func (s *Service) SetActivityPublisher(publisher activity.Publisher) {
-	if s == nil || publisher == nil {
+	if publisher == nil {
 		return
 	}
 	s.activityPublisher = publisher
@@ -304,7 +304,7 @@ func (s *Service) SetActivityPublisher(publisher activity.Publisher) {
 }
 
 func (s *Service) emitIndexerActivity() {
-	if s == nil || s.activityPublisher == nil {
+	if s.activityPublisher == nil {
 		return
 	}
 	s.activityPublisher.Publish(activity.Event{Kind: activity.KindIndexerActivity})
@@ -322,7 +322,7 @@ func (s *Service) executeQueuedSearch(ctx context.Context, indexers []*models.To
 		ctx = context.Background()
 	}
 	meta = finalizeSearchContext(ctx, meta, RateLimitPriorityBackground)
-	if s.searchExecutor != nil || s.searchScheduler == nil {
+	if s.searchExecutor != nil {
 		execCtx, cancel := context.WithTimeout(ctx, searchExecutionTimeout(indexers, meta))
 		defer cancel()
 		results, coverage, err := s.executeSearch(execCtx, indexers, params, meta)
@@ -536,12 +536,6 @@ func (s *Service) SearchGeneric(ctx context.Context, req *TorznabSearchRequest) 
 
 func (s *Service) SearchWithScope(ctx context.Context, req *TorznabSearchRequest, scope string) error {
 	scope = strings.TrimSpace(scope)
-	if scope == "" {
-		return errors.New("invalid scope: empty")
-	}
-	if s == nil {
-		return errors.New("nil service")
-	}
 	return s.performSearch(ctx, req, scope)
 }
 
@@ -1023,9 +1017,6 @@ func isRetryableDownloadError(err error) bool {
 }
 
 func (s *Service) basicAuthForIndexer(indexer *models.TorznabIndexer) (*string, *string, error) {
-	if s == nil || s.indexerStore == nil {
-		return nil, nil, nil
-	}
 	return indexerBasicAuth(s.indexerStore, indexer)
 }
 
@@ -1063,7 +1054,7 @@ func collectIndexerIDs(indexers []*models.TorznabIndexer) []int {
 }
 
 func (s *Service) shouldUseSearchCache() bool {
-	if s == nil || s.searchCache == nil {
+	if s.searchCache == nil {
 		return false
 	}
 	enabled, ttl := s.cacheConfig()
@@ -1071,9 +1062,6 @@ func (s *Service) shouldUseSearchCache() bool {
 }
 
 func (s *Service) cacheConfig() (bool, time.Duration) {
-	if s == nil {
-		return false, 0
-	}
 	s.searchCacheConfigMu.RLock()
 	enabled := s.searchCacheEnabled
 	ttl := s.searchCacheTTL
@@ -1484,7 +1472,7 @@ func (s *Service) maybeScheduleSearchCacheCleanup() {
 }
 
 func (s *Service) maybeScheduleTorrentCacheCleanup() {
-	if s == nil || s.torrentCache == nil {
+	if s.torrentCache == nil {
 		return
 	}
 
@@ -1509,10 +1497,6 @@ func (s *Service) maybeScheduleTorrentCacheCleanup() {
 }
 
 func (s *Service) maybeScheduleLatencyCleanup() {
-	if s == nil || s.indexerStore == nil {
-		return
-	}
-
 	s.latencyCleanupMu.Lock()
 	if time.Now().Before(s.nextLatencyCleanup) {
 		s.latencyCleanupMu.Unlock()
@@ -1567,14 +1551,14 @@ func (s *Service) GetSearchCacheStats(ctx context.Context) (*models.TorznabSearc
 }
 
 func (s *Service) GetRecentSearches(ctx context.Context, scope string, limit int) ([]*models.TorznabRecentSearch, error) {
-	if s == nil || !s.shouldUseSearchCache() || s.searchCache == nil {
+	if !s.shouldUseSearchCache() || s.searchCache == nil {
 		return []*models.TorznabRecentSearch{}, nil
 	}
 	return s.searchCache.RecentSearches(ctx, scope, limit)
 }
 
 func (s *Service) UpdateSearchCacheSettings(ctx context.Context, ttlMinutes int) (*models.TorznabSearchCacheSettings, error) {
-	if s == nil || s.searchCache == nil {
+	if s.searchCache == nil {
 		return nil, errors.New("search cache is not configured")
 	}
 	if ttlMinutes < MinSearchCacheTTLMinutes {
@@ -2360,7 +2344,7 @@ func (s *Service) IndexerIDsWithIDSearchCaps(ctx context.Context, req *TorznabSe
 }
 
 func (s *Service) applyCapabilitySpecificParams(idx *models.TorznabIndexer, meta *searchContext, params map[string]string) {
-	if meta == nil || len(params) == 0 {
+	if len(params) == 0 {
 		return
 	}
 	if len(idx.Capabilities) == 0 {

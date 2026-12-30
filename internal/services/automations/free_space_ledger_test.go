@@ -91,14 +91,6 @@ func TestFreeSpaceLedger_Count(t *testing.T) {
 		require.Equal(t, int64(80000000000), ledger.projectedFreedBytes())
 	})
 
-	t.Run("a rule without a ledger counts nothing", func(t *testing.T) {
-		var ledger *freeSpaceLedger
-		torrent := qbt.Torrent{Hash: "abc123", Size: 50000000000, ContentPath: "/data/movie", SavePath: "/data"}
-
-		require.True(t, ledger.count(torrent, nil, nil))
-		require.Zero(t, ledger.projectedFreedBytes())
-	})
-
 	t.Run("does not add size for DeleteModeKeepFiles", func(t *testing.T) {
 		ledger := countingLedger(DeleteModeKeepFiles, true)
 		torrent := qbt.Torrent{Hash: "abc123", Size: 50000000000, ContentPath: "/data/movie", SavePath: "/data"}

@@ -117,7 +117,7 @@ func (f *knownField) knownFor(hash string, ctx *EvalContext) bool {
 func NeedsFor(rules []*models.Automation) RuleNeeds {
 	var needs RuleNeeds
 	for _, rule := range rules {
-		if rule == nil || !rule.Enabled {
+		if !rule.Enabled {
 			continue
 		}
 		for c := range rule.Conditions.Conditions() {

@@ -165,18 +165,6 @@ func TestListSeasonPackRuns_ReturnsEmptyArrayWhenNoRuns(t *testing.T) {
 	require.JSONEq(t, `[]`, resp.Body.String())
 }
 
-func TestListSeasonPackRuns_Returns503WhenStoreMissing(t *testing.T) {
-	handler := &CrossSeedHandler{}
-
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/cross-seed/season-pack/runs", nil)
-	resp := httptest.NewRecorder()
-
-	handler.ListSeasonPackRuns(resp, req)
-
-	require.Equal(t, http.StatusServiceUnavailable, resp.Code)
-	require.Contains(t, resp.Body.String(), "Season pack run store not configured")
-}
-
 func TestPatchAutomationSettings_RejectsInvalidSeasonPackThreshold(t *testing.T) {
 	tests := []struct {
 		name    string

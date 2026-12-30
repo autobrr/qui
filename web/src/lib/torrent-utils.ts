@@ -11,65 +11,41 @@ type HashSource = {
   infohash_v2?: string | null
 }
 
-export function normalizeTorrentHash(value?: string | null): string {
-  if (!value) return ""
-  const trimmed = value.trim()
-  return trimmed.length > 0 ? trimmed : ""
+const TORRENT_IDENTIFIERS = ["infohash_v1", "infohash_v2", "qbittorrent_id"] as const
+
+export type TorrentIdentifier = (typeof TORRENT_IDENTIFIERS)[number]
+
+const HASH_PATTERN = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
+
+function firstHash(sources: (HashSource | null | undefined)[], key: keyof HashSource): string {
+  for (const source of sources) {
+    const hash = source?.[key]?.trim().toLowerCase()
+    if (hash && HASH_PATTERN.test(hash)) return hash
+  }
+  return ""
 }
 
-function toHashSource(source?: HashSource | null): HashSource | undefined {
-  if (!source) return undefined
-
-  const { hash, infohash_v1, infohash_v2 } = source
-  const hasValue = [hash, infohash_v1, infohash_v2].some(value => normalizeTorrentHash(value) !== "")
-  if (!hasValue) return undefined
-
-  return { hash, infohash_v1, infohash_v2 }
-}
-
-function deriveLegacyInfohashV1(source?: HashSource | null): string | undefined {
-  if (!source) return undefined
-
-  const candidate = normalizeTorrentHash(source.hash)
-  if (!candidate) return undefined
-
-  const v2 = normalizeTorrentHash(source.infohash_v2)
-  if (v2 && v2 === candidate) return undefined
-
-  return candidate
-}
-
-export function resolveTorrentHashes(primary?: HashSource | null, fallback?: HashSource | null) {
-  const primarySource = toHashSource(primary)
-  const fallbackSource = toHashSource(fallback)
-
-  const infohashV1 = [
-    primarySource?.infohash_v1,
-    fallbackSource?.infohash_v1,
-    deriveLegacyInfohashV1(primarySource),
-    deriveLegacyInfohashV1(fallbackSource),
-  ].map(normalizeTorrentHash).find(Boolean) || ""
-
-  const infohashV2 = [
-    primarySource?.infohash_v2,
-    fallbackSource?.infohash_v2,
-  ].map(normalizeTorrentHash).find(Boolean) || ""
-
-  const canonicalHash =
-    infohashV1 ||
-    infohashV2 ||
-    normalizeTorrentHash(primarySource?.hash) ||
-    normalizeTorrentHash(fallbackSource?.hash)
-
+export function resolveTorrentIdentifiers(...sources: (HashSource | null | undefined)[]): Record<TorrentIdentifier, string> {
+  const id = firstHash(sources, "hash")
+  const v1 = firstHash(sources, "infohash_v1")
+  const v2 = firstHash(sources, "infohash_v2")
   return {
-    infohashV1,
-    infohashV2,
-    canonicalHash,
+    infohash_v1: v1 || (!v2 && id.length === 40 ? id : ""),
+    infohash_v2: v2,
+    qbittorrent_id: id,
   }
 }
 
-export function getTorrentDisplayHash(primary?: HashSource | null, fallback?: HashSource | null): string {
-  return resolveTorrentHashes(primary, fallback).canonicalHash
+export function availableTorrentIdentifiers(torrents: Torrent[]): ReadonlySet<TorrentIdentifier> {
+  const available = new Set<TorrentIdentifier>()
+  for (const torrent of torrents) {
+    const identifiers = resolveTorrentIdentifiers(torrent)
+    for (const identifier of TORRENT_IDENTIFIERS) {
+      if (identifiers[identifier]) available.add(identifier)
+    }
+    if (available.size === TORRENT_IDENTIFIERS.length) break
+  }
+  return available
 }
 
 export function getTorrentFullPaths(torrents: Torrent[]): string[] {

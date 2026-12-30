@@ -1143,7 +1143,6 @@
       "off": "Off",
       "today": "{{count}} aujourd'hui",
       "failed": "{{count}} échoués",
-      "notConfigured": "Non configuré",
       "summaryWait": "Attendre {{seconds}}s",
       "summaryRetry": "Réessayer {{seconds}}s",
       "summaryMax": "Max {{count}}x",

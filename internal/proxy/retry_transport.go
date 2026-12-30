@@ -169,7 +169,7 @@ func closeResponseBody(resp *http.Response) {
 }
 
 func canRetryForbidden(req *http.Request, proxyCtx *proxyContext, replay requestReplayState, authRetried bool) bool {
-	if authRetried || proxyCtx == nil || proxyCtx.session == nil {
+	if authRetried || proxyCtx == nil {
 		return false
 	}
 

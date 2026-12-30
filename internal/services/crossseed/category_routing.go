@@ -20,10 +20,6 @@ func canonicalResolution(s string) string {
 }
 
 func sourceClass(release *rls.Release) string {
-	if release == nil {
-		return ""
-	}
-
 	for _, other := range release.Other {
 		if strings.EqualFold(other, "REMUX") {
 			return "REMUX"

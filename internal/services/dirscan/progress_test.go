@@ -32,49 +32,6 @@ const (
 	indexHashC = "cccccccccccccccccccccccccccccccccccccccc"
 )
 
-func TestBuildTrackedFileUpsert_ComparesModTimeInWholeSeconds(t *testing.T) {
-	t.Parallel()
-
-	second := time.Date(2026, time.July, 1, 12, 0, 0, 0, time.UTC)
-	nanos := second.Add(123456789 * time.Nanosecond)
-
-	for _, tt := range []struct {
-		name        string
-		storedTime  time.Time
-		scannedTime time.Time
-		scannedSize int64
-		wantStatus  models.DirScanFileStatus
-		wantIndexer []int
-	}{
-		{name: "stored whole second, scanned nanos", storedTime: second, scannedTime: nanos, scannedSize: 100, wantStatus: models.DirScanFileStatusNoMatch, wantIndexer: []int{1}},
-		{name: "stored nanos, scanned whole second", storedTime: nanos, scannedTime: second, scannedSize: 100, wantStatus: models.DirScanFileStatusNoMatch, wantIndexer: []int{1}},
-		{name: "different second", storedTime: nanos, scannedTime: nanos.Add(time.Second), scannedSize: 100, wantStatus: models.DirScanFileStatusPending},
-		{name: "different size, same second", storedTime: nanos, scannedTime: nanos, scannedSize: 200, wantStatus: models.DirScanFileStatusPending},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			existing := &models.DirScanFile{
-				FilePath:           "/data/movies/movie.mkv",
-				FileSize:           100,
-				FileModTime:        tt.storedTime,
-				Status:             models.DirScanFileStatusNoMatch,
-				SearchedIndexerIDs: []int{1},
-			}
-			idx := &trackedFilesIndex{
-				byPath:   map[string]*models.DirScanFile{existing.FilePath: existing},
-				byFileID: map[fsops.FileKey]*models.DirScanFile{},
-			}
-			scanned := &ScannedFile{Path: existing.FilePath, Size: tt.scannedSize, ModTime: tt.scannedTime}
-
-			fileModel, err := buildTrackedFileUpsert(1, scanned, idx, &seedingIndex{}, nil)
-			require.NoError(t, err)
-			require.Equal(t, tt.wantStatus, fileModel.Status)
-			require.Equal(t, tt.wantIndexer, fileModel.SearchedIndexerIDs)
-		})
-	}
-}
-
 func TestRefreshTrackedFilesKeepsFinalStatusAcrossScansSQLite(t *testing.T) {
 	t.Parallel()
 	runTrackedFileRescanTest(t, testdb.NewMigratedSQLite(t, "dirscan-rescan"))

@@ -107,20 +107,6 @@ func TestMaterializeGroupResponseOmitsInstanceScopedMetaWithoutSingleConcreteIns
 				crossInstanceErr: errors.New("boom"),
 			},
 		},
-		{
-			name: "empty ids with zero instance",
-			opts: StreamOptions{View: qbittorrent.TorrentListView{Limit: 100}},
-			provider: &fakeSyncProvider{
-				torrentsErr: errors.New("boom"),
-			},
-		},
-		{
-			name: "zero representative aggregate",
-			opts: StreamOptions{View: qbittorrent.TorrentListView{Unified: true, InstanceIDs: []int{0}, Limit: 100}},
-			provider: &fakeSyncProvider{
-				crossInstanceErr: errors.New("boom"),
-			},
-		},
 	}
 
 	for _, tt := range tests {

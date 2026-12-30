@@ -553,16 +553,6 @@ func TestEvaluateCondition_NumericFields(t *testing.T) {
 			expected: true,
 		},
 		{
-			name: "free space returns false with nil context",
-			cond: &RuleCondition{
-				Field:    FieldFreeSpace,
-				Operator: OperatorGreaterThan,
-				Value:    "1073741824",
-			},
-			evalCtx:  nil,
-			expected: false,
-		},
-		{
 			name: "free space greater than is false for a rule without a ledger",
 			cond: &RuleCondition{
 				Field:    FieldFreeSpace,
@@ -876,7 +866,6 @@ func TestEvaluateCondition_NegateFilesystemData(t *testing.T) {
 				known   bool
 				matches bool
 			}{
-				{name: "nil context"},
 				{name: "nil maps", ctx: &EvalContext{InstanceCanRead: true, InstanceHasTrustedIdentity: true}},
 				{name: "missing hash", ctx: &EvalContext{
 					InstanceCanRead:            true,
@@ -1436,13 +1425,6 @@ func TestEvaluateCondition_RlsYear(t *testing.T) {
 			cond:     &RuleCondition{Field: FieldRlsYear, Operator: OperatorGreaterThan, Value: "1900"},
 			torrent:  qbt.Torrent{Name: noYear},
 			ctx:      parsed,
-			expected: false,
-		},
-		{
-			name:     "nil parser treats year as unknown",
-			cond:     &RuleCondition{Field: FieldRlsYear, Operator: OperatorEqual, Value: "2021"},
-			torrent:  qbt.Torrent{Name: movie},
-			ctx:      &EvalContext{},
 			expected: false,
 		},
 		{
@@ -3219,17 +3201,6 @@ func TestEvaluateCondition_CrossInstanceFields(t *testing.T) {
 			expected: true,
 		},
 		{
-			name: "exists on other instance - nil context returns false",
-			cond: &RuleCondition{
-				Field:    FieldExistsOnOtherInstance,
-				Operator: OperatorEqual,
-				Value:    "true",
-			},
-			torrent:  qbt.Torrent{Hash: "abc123"},
-			ctx:      nil,
-			expected: false,
-		},
-		{
 			name: "exists on other instance - nil hash set returns false",
 			cond: &RuleCondition{
 				Field:    FieldExistsOnOtherInstance,
@@ -3278,17 +3249,6 @@ func TestEvaluateCondition_CrossInstanceFields(t *testing.T) {
 			ctx: &EvalContext{
 				CrossInstanceSeedingHashSet: map[string]struct{}{"other": {}},
 			},
-			expected: false,
-		},
-		{
-			name: "seeding on other instance - nil context returns false",
-			cond: &RuleCondition{
-				Field:    FieldSeedingOnOtherInstance,
-				Operator: OperatorEqual,
-				Value:    "true",
-			},
-			torrent:  qbt.Torrent{Hash: "abc123"},
-			ctx:      nil,
 			expected: false,
 		},
 		{
@@ -3355,17 +3315,6 @@ func TestEvaluateCondition_CrossInstanceFields(t *testing.T) {
 				SameInstanceCrossSeedHashSet: map[string]struct{}{},
 			},
 			expected: true,
-		},
-		{
-			name: "exists on same instance - nil context returns false",
-			cond: &RuleCondition{
-				Field:    FieldExistsOnSameInstance,
-				Operator: OperatorEqual,
-				Value:    "true",
-			},
-			torrent:  qbt.Torrent{Hash: "abc123"},
-			ctx:      nil,
-			expected: false,
 		},
 		{
 			name: "exists on same instance - nil hash set returns false",
@@ -3458,17 +3407,6 @@ func TestEvaluateCondition_CrossInstanceFields(t *testing.T) {
 				SameInstanceCrossSeedSeedingHashSet: map[string]struct{}{},
 			},
 			expected: true,
-		},
-		{
-			name: "seeding on same instance - nil context returns false",
-			cond: &RuleCondition{
-				Field:    FieldSeedingOnSameInstance,
-				Operator: OperatorEqual,
-				Value:    "true",
-			},
-			torrent:  qbt.Torrent{Hash: "abc123"},
-			ctx:      nil,
-			expected: false,
 		},
 		{
 			name: "seeding on same instance - nil hash set returns false",
@@ -3797,7 +3735,6 @@ func TestEvaluateCondition_SeasonPackStatus(t *testing.T) {
 		{"unbuilt set never matches", &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorNotEqual, Value: "packed"}, episode, unbuiltCtx, false},
 		{"unbuilt set never matches through NOT", &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "packed", Negate: true}, episode, unbuiltCtx, false},
 		{"unbuilt any-instance set never matches", &RuleCondition{Field: FieldSeasonPackStatusAnyInstance, Operator: OperatorEqual, Value: "pack"}, qbt.Torrent{Hash: sessionC, Name: pack}, sameCtx, false},
-		{"nil ctx never matches", &RuleCondition{Field: FieldSeasonPackStatus, Operator: OperatorEqual, Value: "packed"}, episode, nil, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -3822,13 +3759,6 @@ func TestEvaluateCondition_CrossSeedTags(t *testing.T) {
 		ctx      *EvalContext
 		expected bool
 	}{
-		{
-			name:     "nil ctx leaves the field unknown",
-			cond:     &RuleCondition{Field: FieldCrossSeedTags, Operator: OperatorEqual, Value: "noHL"},
-			torrent:  qbt.Torrent{Hash: "abc123", Tags: "cross-seed, noHL"},
-			ctx:      nil,
-			expected: false,
-		},
 		{
 			name:     "self-only fallback with empty ctx",
 			cond:     &RuleCondition{Field: FieldCrossSeedTags, Operator: OperatorEqual, Value: "noHL"},

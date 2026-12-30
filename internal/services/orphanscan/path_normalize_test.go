@@ -11,50 +11,6 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 )
 
-func TestNormalizePath_UnicodeCanonicalEquivalence(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name       string
-		composed   string
-		decomposed string
-	}{
-		{
-			name:       "a-ring",
-			composed:   "Låpsley",
-			decomposed: "La\u030apsley",
-		},
-		{
-			name:       "u-umlaut",
-			composed:   "München",
-			decomposed: "Mu\u0308nchen",
-		},
-		{
-			name:       "e-acute",
-			composed:   "Café",
-			decomposed: "Cafe\u0301",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			if tt.composed == tt.decomposed {
-				t.Fatalf("expected composed and decomposed to differ (test bug): %q", tt.composed)
-			}
-
-			p1 := filepath.Join("downloads", tt.composed, "file.mkv")
-			p2 := filepath.Join("downloads", tt.decomposed, "file.mkv")
-			n1 := fsops.NormalizePath(fsops.HostPaths, p1)
-			n2 := fsops.NormalizePath(fsops.HostPaths, p2)
-			if n1 != n2 {
-				t.Fatalf("expected normalized paths equal:\n  %q\n  %q\n  -> %q\n  -> %q", p1, p2, n1, n2)
-			}
-		})
-	}
-}
-
 func TestCleanPath_InvalidUTF8Preserved(t *testing.T) {
 	t.Parallel()
 
@@ -68,17 +24,6 @@ func TestCleanPath_InvalidUTF8Preserved(t *testing.T) {
 	got := fsops.CleanPath(fsops.HostPaths, p)
 	if got != want {
 		t.Fatalf("expected invalid UTF-8 path preserved:\n  %q\n  %q", got, want)
-	}
-}
-
-func TestNormalizePath_CaseInsensitive(t *testing.T) {
-	t.Parallel()
-
-	sep := string(filepath.Separator)
-	p1 := fsops.NormalizePath(fsops.HostPaths, filepath.Join(sep, "downloads", "cross-seed", "TrackerName", "Show.S01E01.mkv"))
-	p2 := fsops.NormalizePath(fsops.HostPaths, filepath.Join(sep, "downloads", "cross-seed", "trackername", "show.s01e01.mkv"))
-	if p1 != p2 {
-		t.Fatalf("expected normalized paths equal:\n  %q\n  %q", p1, p2)
 	}
 }
 

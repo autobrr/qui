@@ -27,13 +27,6 @@ func TestRequireAuthDisabledIPAllowlist(t *testing.T) {
 		wantStatus int
 	}{
 		{
-			name:       "passes through when config is nil",
-			cfg:        nil,
-			path:       "/api/instances",
-			remoteAddr: "203.0.113.10:12345",
-			wantStatus: http.StatusOK,
-		},
-		{
 			name:       "passes when auth-disabled mode is off",
 			cfg:        &domain.Config{},
 			path:       "/api/instances",

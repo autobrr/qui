@@ -91,12 +91,6 @@ func TestResolveRootlessContentDir(t *testing.T) {
 		expected       string
 	}{
 		{
-			name:           "nil torrent",
-			torrent:        nil,
-			candidateFiles: qbt.TorrentFiles{{Name: "f.mkv"}},
-			expected:       "",
-		},
-		{
 			name:           "empty content path",
 			torrent:        &qbt.Torrent{ContentPath: ""},
 			candidateFiles: qbt.TorrentFiles{{Name: "f.mkv"}},

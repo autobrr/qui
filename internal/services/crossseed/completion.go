@@ -49,7 +49,7 @@ type completionWaitSnapshot struct {
 }
 
 func (s *Service) getCompletionPollInterval() time.Duration {
-	if s != nil && s.completionPollInterval > 0 {
+	if s.completionPollInterval > 0 {
 		return s.completionPollInterval
 	}
 
@@ -57,7 +57,7 @@ func (s *Service) getCompletionPollInterval() time.Duration {
 }
 
 func (s *Service) getCompletionTimeout() time.Duration {
-	if s != nil && s.completionTimeout > 0 {
+	if s.completionTimeout > 0 {
 		return s.completionTimeout
 	}
 
@@ -65,7 +65,7 @@ func (s *Service) getCompletionTimeout() time.Duration {
 }
 
 func (s *Service) getCompletionRetryDelay() time.Duration {
-	if s != nil && s.completionRetryDelay > 0 {
+	if s.completionRetryDelay > 0 {
 		return s.completionRetryDelay
 	}
 
@@ -73,7 +73,7 @@ func (s *Service) getCompletionRetryDelay() time.Duration {
 }
 
 func (s *Service) getCompletionMaxAttempts() int {
-	if s != nil && s.completionMaxAttempts > 0 {
+	if s.completionMaxAttempts > 0 {
 		return s.completionMaxAttempts
 	}
 
@@ -81,7 +81,7 @@ func (s *Service) getCompletionMaxAttempts() int {
 }
 
 func (s *Service) HandleTorrentCompletion(ctx context.Context, instanceID int, torrent qbt.Torrent) {
-	if s == nil || instanceID <= 0 {
+	if instanceID <= 0 {
 		return
 	}
 	s.partialPool.wake(partialPoolWake{instanceID: instanceID, hash: partialPoolCanonicalTorrentKey(&torrent)})
@@ -90,14 +90,6 @@ func (s *Service) HandleTorrentCompletion(ctx context.Context, instanceID int, t
 		ctx = context.Background()
 	} else {
 		ctx = context.WithoutCancel(ctx)
-	}
-
-	if s.completionStore == nil {
-		log.Error().
-			Int("instanceID", instanceID).
-			Str("hash", torrent.Hash).
-			Msg("[CROSSSEED-COMPLETION] Completion store not configured")
-		return
 	}
 
 	completionSettings, err := s.completionStore.Get(ctx, instanceID)

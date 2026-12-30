@@ -211,14 +211,14 @@ func NewService(store *models.BackupStore, reader backupReader, cfg Config, noti
 }
 
 func (s *Service) SetActivityPublisher(publisher activity.Publisher) {
-	if s == nil || publisher == nil {
+	if publisher == nil {
 		return
 	}
 	s.activityPublisher = publisher
 }
 
 func (s *Service) emitRunActivity(instanceID int, runID int64) {
-	if s == nil || s.activityPublisher == nil {
+	if s.activityPublisher == nil {
 		return
 	}
 	s.activityPublisher.Publish(activity.Event{
@@ -516,29 +516,6 @@ func (s *Service) worker(ctx context.Context) {
 }
 
 func (s *Service) handleJob(ctx context.Context, j job) {
-	if s.reader == nil {
-		now := s.now()
-		msg := "sync manager not configured"
-		_ = s.store.UpdateRunMetadata(ctx, j.runID, func(run *models.BackupRun) error {
-			run.Status = models.BackupRunStatusFailed
-			run.CompletedAt = &now
-			run.ErrorMessage = &msg
-			return nil
-		})
-		s.clearInstance(j.instanceID, j.runID)
-		log.Error().Int("instanceID", j.instanceID).Msg("Backup run failed: sync manager not configured")
-		s.notify(ctx, notifications.Event{
-			Type:         notifications.EventBackupFailed,
-			InstanceID:   j.instanceID,
-			BackupKind:   j.kind,
-			BackupRunID:  j.runID,
-			ErrorMessage: msg,
-			CompletedAt:  &now,
-		})
-		s.emitRunActivity(j.instanceID, j.runID)
-		return
-	}
-
 	start := s.now()
 	err := s.store.UpdateRunMetadata(ctx, j.runID, func(run *models.BackupRun) error {
 		run.Status = models.BackupRunStatusRunning
@@ -620,7 +597,7 @@ func (s *Service) handleJob(ctx context.Context, j job) {
 }
 
 func (s *Service) notify(ctx context.Context, event notifications.Event) {
-	if s == nil || s.notifier == nil {
+	if s.notifier == nil {
 		return
 	}
 	s.notifier.Notify(ctx, event)
@@ -1841,12 +1818,6 @@ func (s *Service) copyTorrentFromTemp(srcPath, rootDir, relPath string) error {
 }
 
 func (s *Service) downloadMissingTorrents(runID int64, instanceID int, rootDir string, missing []missingTorrent) {
-	if s.reader == nil {
-		log.Warn().Int64("runID", runID).Msg("No sync manager available for background torrent downloads")
-		s.markImportComplete(instanceID, runID)
-		return
-	}
-
 	total := len(missing)
 	log.Info().Int("total", total).Int64("runID", runID).Int("instanceID", instanceID).Msg("Starting background download of missing torrent blobs")
 
@@ -1945,7 +1916,7 @@ func backupRelPath(rel string) string {
 
 func (s *Service) ResolveBackupPath(rel string) string {
 	slash := backupRelPath(rel)
-	if slash == "" || s.root == "" {
+	if slash == "" {
 		return ""
 	}
 	return filepath.Join(s.root, filepath.FromSlash(slash))

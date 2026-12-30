@@ -14,21 +14,39 @@ import (
 func TestSplitArgs(t *testing.T) {
 	t.Parallel()
 
-	in := `-s --form-string "token=abc" --form-string 'user=def' --form-string "message=Cross-Seed added {name}" https://api.example.com/1/messages.json`
-	want := []string{
-		"-s",
-		"--form-string",
-		"token=abc",
-		"--form-string",
-		"user=def",
-		"--form-string",
-		"message=Cross-Seed added {name}",
-		"https://api.example.com/1/messages.json",
+	tests := []struct {
+		name string
+		in   string
+		want []string
+	}{
+		{
+			name: "quoted values",
+			in:   `-s --form-string "token=abc" --form-string 'user=def' --form-string "message=Cross-Seed added {name}" https://api.example.com/1/messages.json`,
+			want: []string{
+				"-s",
+				"--form-string",
+				"token=abc",
+				"--form-string",
+				"user=def",
+				"--form-string",
+				"message=Cross-Seed added {name}",
+				"https://api.example.com/1/messages.json",
+			},
+		},
+		{name: "empty double quotes", in: `--label "" tail`, want: []string{"--label", "", "tail"}},
+		{name: "empty single quotes at the end", in: `--label ''`, want: []string{"--label", ""}},
+		{name: "empty quotes inside an argument", in: `a""b c`, want: []string{"ab", "c"}},
+		{name: "repeated spaces", in: ` a  b `, want: []string{"a", "b"}},
+		{name: "unclosed quote with no text", in: `a "`, want: []string{"a"}},
 	}
 
-	got := SplitArgs(in)
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("SplitArgs() mismatch\nwant: %#v\ngot:  %#v", want, got)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := SplitArgs(tt.in); !slices.Equal(got, tt.want) {
+				t.Fatalf("SplitArgs() mismatch\nwant: %#v\ngot:  %#v", tt.want, got)
+			}
+		})
 	}
 }
 

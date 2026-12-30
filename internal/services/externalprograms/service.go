@@ -105,9 +105,6 @@ func (r ExecuteRequest) Validate() error {
 	if r.Program == nil && r.ProgramID <= 0 {
 		return errors.New("either programID or program must be provided")
 	}
-	if r.Torrent == nil {
-		return errors.New("torrent is required")
-	}
 	if r.InstanceID <= 0 {
 		return errors.New("instanceID must be positive")
 	}
@@ -159,10 +156,6 @@ func (s *Service) Execute(ctx context.Context, req ExecuteRequest) ExecuteResult
 func (s *Service) executeProgram(ctx context.Context, program *models.ExternalProgram, req ExecuteRequest) ExecuteResult {
 	if program == nil {
 		return FailureResult(errors.New("program is nil"))
-	}
-
-	if req.Torrent == nil {
-		return FailureResult(errors.New("torrent is nil"))
 	}
 
 	if !program.Enabled {
@@ -445,7 +438,7 @@ func (s *Service) IsPathAllowed(programPath string) bool {
 		return false
 	}
 
-	if s == nil || s.config == nil {
+	if s.config == nil {
 		return true
 	}
 

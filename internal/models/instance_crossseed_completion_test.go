@@ -53,12 +53,6 @@ func insertTestInstance(t *testing.T, db *database.DB, name string) int {
 	return int(id)
 }
 
-func TestNewInstanceCrossSeedCompletionStore_PanicsOnNilDB(t *testing.T) {
-	assert.Panics(t, func() {
-		models.NewInstanceCrossSeedCompletionStore(nil)
-	})
-}
-
 func TestInstanceCrossSeedCompletionStore_GetReturnsDefaults(t *testing.T) {
 	db := setupCompletionTestDB(t)
 	store := models.NewInstanceCrossSeedCompletionStore(db)
@@ -206,16 +200,6 @@ func TestInstanceCrossSeedCompletionStore_UpsertSanitizesInput(t *testing.T) {
 	assert.Empty(t, saved.ExcludeCategories)
 	assert.Empty(t, saved.ExcludeTags)
 	assert.ElementsMatch(t, []int{3, 11}, saved.IndexerIDs)
-}
-
-func TestInstanceCrossSeedCompletionStore_UpsertRejectsNil(t *testing.T) {
-	db := setupCompletionTestDB(t)
-	store := models.NewInstanceCrossSeedCompletionStore(db)
-	ctx := context.Background()
-
-	_, err := store.Upsert(ctx, nil)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "nil")
 }
 
 func TestInstanceCrossSeedCompletionStore_List(t *testing.T) {

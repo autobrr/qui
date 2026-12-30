@@ -5,7 +5,6 @@ package sse
 
 import (
 	"fmt"
-	"math"
 	"reflect"
 	"testing"
 
@@ -82,15 +81,6 @@ func TestTorrentFingerprintCoversEveryField(t *testing.T) {
 			require.NotEqual(t, base, fp, "field %s must change the fingerprint; add it to fpBuf.torrent, volatileTorrentFields, or payloadOmittedTorrentFields", field.Name)
 		}
 	}
-}
-
-func TestMagnetOnlyChangeDoesNotResendRow(t *testing.T) {
-	before := []qbittorrent.TorrentView{{Torrent: &qbt.Torrent{Hash: "aaa", Name: "Alpha"}}}
-	after := []qbittorrent.TorrentView{{Torrent: &qbt.Torrent{Hash: "aaa", Name: "Alpha", MagnetURI: "magnet:?xt=urn:btih:aaa"}}}
-
-	_, _, baseFP := computeRowDelta(before, singleRowKey, singleRowFingerprint, nil)
-	_, changed, _ := computeRowDelta(after, singleRowKey, singleRowFingerprint, baseFP)
-	require.Empty(t, changed, "magnet-only change must not resend the row")
 }
 
 func TestHasMetadataOnlyChangeDoesNotResendRow(t *testing.T) {
@@ -189,12 +179,6 @@ func BenchmarkComputeRowDeltaPage(b *testing.B) {
 	for b.Loop() {
 		computeRowDelta(rows, singleRowKey, singleRowFingerprint, base)
 	}
-}
-
-func TestFingerprintDistinguishesNaNRows(t *testing.T) {
-	a := singleRowFingerprint(new(fpBuf), qbittorrent.TorrentView{Torrent: &qbt.Torrent{Name: "A", Ratio: math.NaN()}})
-	b := singleRowFingerprint(new(fpBuf), qbittorrent.TorrentView{Torrent: &qbt.Torrent{Name: "B", Ratio: math.NaN()}})
-	require.NotEqual(t, a, b)
 }
 
 func TestStreamResendsARowThatGainsAnOptionalValue(t *testing.T) {

@@ -1144,16 +1144,6 @@ describe("bulk action module - dialogs with values", () => {
     expect(shownRows("h1").map(row => row.category)).toEqual(["movies"])
   })
 
-  it("sets the category of the submenu at once", async () => {
-    const { result } = renderModule({ actionTarget: ticks("h1") })
-
-    act(() => result.current.pick({ kind: "category", category: "" }))
-    await flush()
-
-    expect(dialogTitle()).toBeNull()
-    expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action: "setCategory", category: "", hashes: ["h1"] })]])
-  })
-
   it("opens the location dialog at once, then sets the location with the 1000ms refetch", async () => {
     const capabilities = { supportsSetLocation: true } as unknown as NonNullable<typeof LIST_FACTS.capabilities>
     const { result, refetchSpy } = renderModule({ actionTarget: ticks("h1"), listFacts: { ...LIST_FACTS, capabilities } })

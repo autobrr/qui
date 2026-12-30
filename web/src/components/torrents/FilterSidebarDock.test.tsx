@@ -101,6 +101,7 @@ beforeEach(() => {
       supportsTrackerHealth: true,
       supportsSubcategories: true,
       supportsTrackerEditing: true,
+      webAPIVersion: "2.11.4",
     })),
     http.get("*/api/instances/:id/preferences", () => HttpResponse.json([{ key: "use_subcategories", value: true }])),
     http.get("*/api/tracker-customizations", () => HttpResponse.json([

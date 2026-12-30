@@ -37,9 +37,6 @@ type InstanceCrossSeedCompletionStore struct {
 }
 
 func NewInstanceCrossSeedCompletionStore(db dbinterface.Querier) *InstanceCrossSeedCompletionStore {
-	if db == nil {
-		panic("db cannot be nil")
-	}
 	return &InstanceCrossSeedCompletionStore{db: db, cache: make(map[int]InstanceCrossSeedCompletionSettings)}
 }
 
@@ -116,10 +113,6 @@ func (s *InstanceCrossSeedCompletionStore) List(ctx context.Context) ([]*Instanc
 }
 
 func (s *InstanceCrossSeedCompletionStore) Upsert(ctx context.Context, settings *InstanceCrossSeedCompletionSettings) (*InstanceCrossSeedCompletionSettings, error) {
-	if settings == nil {
-		return nil, errors.New("settings cannot be nil")
-	}
-
 	coerced := sanitizeInstanceCrossSeedCompletionSettings(settings)
 	catJSON, err := EncodeStringSliceJSON(coerced.Categories)
 	if err != nil {

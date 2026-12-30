@@ -691,7 +691,7 @@ func NewService(cfg Config, instanceStore *models.InstanceStore, ruleStore *mode
 }
 
 func (s *Service) SetActivityPublisher(publisher activity.Publisher) {
-	if s == nil || publisher == nil {
+	if publisher == nil {
 		return
 	}
 	s.activityPublisher = publisher
@@ -723,9 +723,6 @@ func (s *Service) cleanupStaleEntries() {
 }
 
 func (s *Service) Start(ctx context.Context) {
-	if s == nil {
-		return
-	}
 	go s.loop(ctx)
 }
 
@@ -766,10 +763,6 @@ func (s *Service) loop(ctx context.Context) {
 }
 
 func (s *Service) applyAll(ctx context.Context) {
-	if s == nil || s.syncManager == nil || s.ruleStore == nil || s.instanceStore == nil {
-		return
-	}
-
 	instances, err := s.instanceStore.List(ctx)
 	if err != nil {
 		log.Error().Err(err).Msg("automations: failed to list instances")
@@ -814,9 +807,6 @@ func (s *Service) unlockRun(instanceID int) {
 }
 
 func (s *Service) ApplyRuleNow(ctx context.Context, instanceID int, rule *models.Automation) ([]*models.AutomationActivity, error) {
-	if s.instanceStore == nil {
-		return nil, nil
-	}
 	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
 		return nil, err
 	}
@@ -864,10 +854,7 @@ func (s *Service) publishActivity(instanceID int, activities []*models.Automatio
 }
 
 func (s *Service) ApplyRuleDryRun(ctx context.Context, instanceID int, rule *models.Automation) ([]*models.AutomationActivity, error) {
-	if s == nil || rule == nil {
-		return nil, nil
-	}
-	if s.syncManager == nil || s.instanceStore == nil {
+	if s.instanceStore == nil {
 		return nil, nil
 	}
 
@@ -1119,7 +1106,7 @@ func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance
 }
 
 func (s *Service) PreviewDeleteRule(ctx context.Context, instanceID int, rule *models.Automation, limit, offset int, previewView string) (*PreviewResult, error) {
-	if s == nil || s.syncManager == nil || rule == nil {
+	if rule == nil {
 		return &PreviewResult{}, nil
 	}
 	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
@@ -1339,9 +1326,6 @@ func (s *Service) PreviewTagRule(ctx context.Context, instanceID int, rule *mode
 }
 
 func (s *Service) previewPlanPart(ctx context.Context, instanceID int, rule *models.Automation, keep models.ActionConditions, limit, offset int, part func(runPlan) []string) (*PreviewResult, error) {
-	if s == nil || s.syncManager == nil {
-		return &PreviewResult{}, nil
-	}
 	if err := s.requireSelected(ctx, instanceID, rule); err != nil {
 		return nil, err
 	}
@@ -2025,7 +2009,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 }
 
 func (s *Service) notifyAutomationSummary(ctx context.Context, instanceID int, summary *automationSummary, rules []*models.Automation) {
-	if s == nil || s.notifier == nil || summary == nil || !summary.hasActivity() {
+	if s.notifier == nil || summary == nil || !summary.hasActivity() {
 		return
 	}
 
@@ -2153,7 +2137,7 @@ func buildAutomationRuleSummaries(summary *automationSummary) []notifications.Au
 }
 
 func (s *Service) notifyAutomationFailure(ctx context.Context, instanceID int, err error) {
-	if s == nil || s.notifier == nil || err == nil {
+	if s.notifier == nil || err == nil {
 		return
 	}
 
@@ -2716,9 +2700,6 @@ func expandTagStatesForCrossSeeds(states map[string]*torrentDesiredState, rules 
 		state := states[hash]
 		for _, tag := range slices.Sorted(maps.Keys(state.tagExpandByTag)) {
 			intent := state.tagExpandByTag[tag]
-			if rules.byID[intent.rule.id] == nil {
-				continue
-			}
 			for _, sibTorrent := range crossSeeds.members(hash) {
 				if sibTorrent.Hash != hash {
 					exp.inject(*sibTorrent, tag, intent)
@@ -2831,10 +2812,6 @@ func (s *Service) groupAmbiguityPolicy(rule *models.Automation, groupID string, 
 		policy = groupAmbiguousVerifyOverlap
 	}
 	if policy == groupAmbiguousSkip {
-		return false, false, 0
-	}
-
-	if s == nil || s.filesReader == nil {
 		return false, false, 0
 	}
 
@@ -3096,7 +3073,7 @@ func rulesNeedHardlinkSignatureMap(rules []*models.Automation) bool {
 }
 
 func ruleUsesHardlinkSignatureGrouping(rule *models.Automation) bool {
-	if rule == nil || rule.Conditions == nil {
+	if rule.Conditions == nil {
 		return false
 	}
 
@@ -3174,10 +3151,6 @@ func hasWindowsDrivePrefix(p string) bool {
 }
 
 func (s *Service) recordDryRunNoMatch(ctx context.Context, instanceID int) []*models.AutomationActivity {
-	if s == nil || s.activityStore == nil {
-		return nil
-	}
-
 	detailsJSON, _ := json.Marshal(map[string]int{"count": 0}) //nolint:errchkjson // string keys and int values cannot fail to encode
 	activity := &models.AutomationActivity{
 		InstanceID: instanceID,
@@ -3202,10 +3175,6 @@ func (s *Service) recordDryRunActivities(
 	scope *ruleScope,
 	recordNoMatch bool,
 ) []*models.AutomationActivity {
-	if s.activityStore == nil {
-		return nil
-	}
-
 	r := &stepRun{s: s, instanceID: instanceID, torrentByHash: torrentByHash, scope: scope, dryRun: true}
 	r.runSteps(ctx, &plan)
 	createActivity := func(action models.ActivityAction, details map[string]any, buildItems func() []models.ActivityTorrent) {

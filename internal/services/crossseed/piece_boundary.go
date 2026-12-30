@@ -143,10 +143,6 @@ func HasUnsafeIgnoredExtras(
 	info *metainfo.Info,
 	isIgnored func(path string) bool,
 ) (unsafe bool, result PieceBoundarySafetyResult) {
-	if info == nil {
-		return false, PieceBoundarySafetyResult{Safe: true, Reason: "nil torrent info"}
-	}
-
 	hasIgnored := false
 	files := BuildFilesForBoundaryCheck(info, func(path string) bool {
 		if isIgnored(path) {

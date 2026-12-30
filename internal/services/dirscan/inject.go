@@ -144,10 +144,6 @@ func (i *Injector) Inject(ctx context.Context, req *InjectRequest) (*InjectResul
 	if err := i.validateInjectRequest(req); err != nil {
 		return result, err
 	}
-	if i.adder == nil {
-		return result, errors.New("torrent adder is nil")
-	}
-
 	backend, instance, err := i.resolveTarget(ctx, req)
 	if err != nil {
 		result.ErrorMessage = err.Error()
@@ -263,9 +259,6 @@ func (i *Injector) validateInjectRequest(req *InjectRequest) error {
 	if req == nil {
 		return errors.New("inject request is nil")
 	}
-	if req.ScanInstance == nil {
-		return errors.New("inject request missing scan instance")
-	}
 	if req.ParsedTorrent == nil || len(req.TorrentBytes) == 0 {
 		return errors.New("inject request missing torrent bytes or parsed torrent")
 	}
@@ -279,9 +272,6 @@ func (i *Injector) validateInjectRequest(req *InjectRequest) error {
 }
 
 func (i *Injector) resolveTarget(ctx context.Context, req *InjectRequest) (fsops.Backend, *models.Instance, error) {
-	if i.backendPool == nil {
-		return nil, nil, errors.New("filesystem backend pool not configured")
-	}
 	backend, instance, err := i.backendPool.Require(ctx, req.InstanceID, models.CapabilityRead)
 	if err != nil && !errors.Is(err, fsops.ErrNotCapable) {
 		return nil, nil, fmt.Errorf("get filesystem backend: %w", err)

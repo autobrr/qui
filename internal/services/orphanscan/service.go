@@ -121,7 +121,7 @@ func NewService(cfg Config, instanceStore *models.InstanceStore, store *models.O
 }
 
 func (s *Service) SetActivityPublisher(publisher activity.Publisher) {
-	if s == nil || publisher == nil {
+	if publisher == nil {
 		return
 	}
 	s.activityPublisher = publisher
@@ -132,7 +132,7 @@ func (s *Service) SetCrossSeedRoutes(routes *crossseedroute.Service) {
 }
 
 func (s *Service) emitRun(instanceID int, runID int64) {
-	if s == nil || s.activityPublisher == nil {
+	if s.activityPublisher == nil {
 		return
 	}
 	s.activityPublisher.Publish(activity.Event{
@@ -393,9 +393,6 @@ func scanRootsOverlap(d fsops.PathDialect, a, b []string) bool {
 }
 
 func (s *Service) Start(ctx context.Context) {
-	if s == nil {
-		return
-	}
 	if err := s.recoverStuckRuns(ctx); err != nil {
 		log.Error().Err(err).Msg("orphanscan: failed to recover stuck runs")
 	}
@@ -722,9 +719,6 @@ func (s *Service) failChangedPreview(ctx context.Context, instanceID int, runID 
 }
 
 func (s *Service) PathDialect(ctx context.Context, instanceID int) (fsops.PathDialect, error) {
-	if s.backendPool == nil {
-		return nil, errors.New("backend pool not configured")
-	}
 	backend, _, err := s.backendPool.Resolve(ctx, instanceID)
 	if err != nil {
 		return nil, err
@@ -1661,14 +1655,14 @@ func (s *Service) failRun(ctx context.Context, runID int64, instanceID int, mess
 }
 
 func (s *Service) notify(ctx context.Context, event notifications.Event) {
-	if s == nil || s.notifier == nil {
+	if s.notifier == nil {
 		return
 	}
 	s.notifier.Notify(ctx, event)
 }
 
 func (s *Service) getRunTimes(ctx context.Context, runID int64) (*time.Time, *time.Time) {
-	if s == nil || s.store == nil || runID <= 0 {
+	if runID <= 0 {
 		return nil, nil
 	}
 	if ctx == nil {

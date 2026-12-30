@@ -1198,7 +1198,7 @@
   },
   "src/components/torrents/bulk-actions/__tests__/BulkActionProvider.test.tsx": {
     "qui/fixture-hash": {
-      "count": 134
+      "count": 133
     }
   },
   "src/components/torrents/bulk-actions/__tests__/bulk-action-state.test.ts": {
@@ -1270,11 +1270,6 @@
   },
   "src/components/torrents/filter-sidebar/FilterSidebarFlyout.tsx": {
     "qui/no-key-listener": {
-      "count": 1
-    }
-  },
-  "src/components/torrents/filter-sidebar/useCategoryExpansion.ts": {
-    "qui/no-direct-effect": {
       "count": 1
     }
   },
@@ -1383,9 +1378,6 @@
   "src/components/transfers/TransferDialog.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "qui/no-direct-effect": {
-      "count": 1
     }
   },
   "src/components/transfers/TransferForm.tsx": {
@@ -2069,7 +2061,7 @@
   },
   "src/lib/__tests__/torrent-utils.test.ts": {
     "qui/fixture-hash": {
-      "count": 30
+      "count": 3
     }
   },
   "src/lib/__tests__/workflow-activity.test.ts": {

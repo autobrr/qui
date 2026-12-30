@@ -408,6 +408,16 @@ func TestAutomationStrictDecode(t *testing.T) {
 		require.Equal(t, []string{"Unknown grouping ID 'my_group' in grouped condition"}, errorLines(t, rec))
 	})
 
+	t.Run("pause with resume", func(t *testing.T) {
+		const both = `{"name":"rule","trackerPattern":"*","conditions":{"schemaVersion":"1","pause":{"enabled":true},"resume":{"enabled":true}}}`
+		want := []string{"Pause and Resume cancel each other out. Use only one of them in a workflow."}
+		require.Equal(t, want, errorLines(t, serve(handler.Create, both)))
+		require.Equal(t, want, errorLines(t, serve(handler.Update, both)))
+
+		rec := serve(handler.DryRunNow, both)
+		require.Equal(t, http.StatusAccepted, rec.Code, rec.Body.String())
+	})
+
 	t.Run("a saved rule has one condition for its running actions", func(t *testing.T) {
 		const packed = `{"field":"NAME","operator":"CONTAINS","value":"packed"}`
 		const unpacked = `{"field":"NAME","operator":"CONTAINS","value":"unpacked"}`

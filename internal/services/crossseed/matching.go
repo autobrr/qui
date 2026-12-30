@@ -1135,10 +1135,6 @@ func (m matcher) isSizeWithinTolerance(sourceSize, candidateSize int64, toleranc
 		return sourceSize == candidateSize
 	}
 
-	if tolerancePercent < 0 {
-		tolerancePercent = 0
-	}
-
 	if tolerancePercent == 0 {
 		return sourceSize == candidateSize
 	}

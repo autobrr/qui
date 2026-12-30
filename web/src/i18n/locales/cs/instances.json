@@ -1217,7 +1217,6 @@
       "off": "Vypnuto",
       "today": "{{count}} dnes",
       "failed": "{{count}} selhalo",
-      "notConfigured": "Nenastaveno",
       "summaryWait": "Čekejte {{seconds}}s",
       "summaryRetry": "Zkusit znovu {{seconds}}s",
       "summaryMax": "Max {{count}}x",

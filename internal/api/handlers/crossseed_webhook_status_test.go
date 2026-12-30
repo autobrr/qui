@@ -19,11 +19,6 @@ func TestWebhookResponseStatus(t *testing.T) {
 		want     int
 	}{
 		{
-			name:     "nil response treated as server error",
-			response: nil,
-			want:     http.StatusInternalServerError,
-		},
-		{
 			name: "completed matches return 200",
 			response: &crossseed.WebhookCheckResponse{
 				CanCrossSeed: true,

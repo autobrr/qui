@@ -513,9 +513,6 @@ func (sm *SyncManager) GetClient(ctx context.Context, instanceID int) (*Client, 
 }
 
 func (sm *SyncManager) GetClientOffline(ctx context.Context, instanceID int) (*Client, error) {
-	if sm == nil || sm.clientPool == nil {
-		return nil, errors.New("client pool unavailable")
-	}
 	return sm.clientPool.GetClientOffline(ctx, instanceID)
 }
 
@@ -528,16 +525,13 @@ func (sm *SyncManager) getFilesManager() FilesManager {
 }
 
 func (sm *SyncManager) InvalidateTrackerDisplayNameCache() {
-	if sm == nil || sm.trackerDisplayNameCache == nil {
-		return
-	}
 	sm.trackerDisplayNameCache.Delete("tracker_display_names")
 }
 
 func (sm *SyncManager) getTrackerDisplayNameMap() map[string]string {
 	const cacheKey = "tracker_display_names"
 
-	if sm == nil || sm.trackerDisplayNameCache == nil {
+	if sm.trackerDisplayNameCache == nil {
 		return make(map[string]string)
 	}
 
@@ -1032,10 +1026,6 @@ func (sm *SyncManager) removeHashFromAllTrackerMappings(instanceID int, hashes [
 }
 
 func (sm *SyncManager) getTorrentFilesClient(ctx context.Context, instanceID int) (torrentFilesClient, error) {
-	if sm == nil {
-		return nil, errors.New("sync manager unavailable")
-	}
-
 	if sm.torrentFilesClientProvider != nil {
 		return sm.torrentFilesClientProvider(ctx, instanceID)
 	}
@@ -1056,16 +1046,10 @@ func (c clientTorrentFiles) GetFilesInformationCtx(ctx context.Context, hash str
 }
 
 func (sm *SyncManager) SetTorrentCompletionHandler(notify, handler TorrentCompletionHandler) {
-	if sm == nil || sm.clientPool == nil {
-		return
-	}
 	sm.clientPool.SetTorrentCompletionHandler(sm.skipHelperFinish(notify), sm.skipHelperFinish(handler))
 }
 
 func (sm *SyncManager) SetTorrentAddedHandler(handler TorrentAddedHandler) {
-	if sm == nil || sm.clientPool == nil {
-		return
-	}
 	sm.clientPool.SetTorrentAddedHandler(sm.skipHelperAdds(handler))
 }
 
@@ -1121,10 +1105,6 @@ func (sm *SyncManager) GetTorrentRefsWithin(ctx context.Context, instanceID int,
 }
 
 func (sm *SyncManager) OmitsTrackersOnExport(ctx context.Context, instanceID int) (bool, error) {
-	if sm == nil || sm.clientPool == nil {
-		return false, errors.New("client pool unavailable")
-	}
-
 	client, err := sm.clientPool.GetClientOffline(ctx, instanceID)
 	if err != nil {
 		if client, err = sm.clientPool.GetClient(ctx, instanceID); err != nil {
@@ -1512,8 +1492,9 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 }
 
 type TorrentFieldResponse struct {
-	Values []string `json:"values"`
-	Total  int      `json:"total"`
+	Values  []string `json:"values"`
+	Total   int      `json:"total"`
+	Skipped *int     `json:"skipped,omitempty"`
 }
 
 type TorrentMagnetResponse struct {
@@ -2739,9 +2720,6 @@ func (sm *SyncManager) GetTorrentFiles(ctx context.Context, instanceID int, hash
 }
 
 func (sm *SyncManager) HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error) {
-	if sm == nil {
-		return nil, false, errors.New("sync manager unavailable")
-	}
 	if sm.torrentLookupProvider != nil {
 		lookup, err := sm.torrentLookupProvider(ctx, instanceID)
 		if err != nil {
@@ -3164,9 +3142,6 @@ func (sm *SyncManager) applyOptimisticCacheUpdate(instanceID int, hashes []infoh
 const syncDebounceMaxWait = time.Second
 
 func (sm *SyncManager) syncAfterModification(instanceID int, client *Client, operation string) {
-	if sm == nil {
-		return
-	}
 	sm.NoteWrite(instanceID)
 	sm.scheduleSync(instanceID, client, operation)
 }
@@ -3286,10 +3261,6 @@ func (sm *SyncManager) clearDebouncedSyncTimer(instanceID int, timer *time.Timer
 }
 
 func (sm *SyncManager) acquireFileFetchSlot(ctx context.Context, instanceID int) (func(), error) {
-	if sm == nil {
-		return func() {}, nil
-	}
-
 	sem := sm.getFileFetchSemaphore(instanceID)
 	select {
 	case sem <- struct{}{}:
@@ -3325,7 +3296,7 @@ func (sm *SyncManager) getFileFetchSemaphore(instanceID int) chan struct{} {
 }
 
 func (sm *SyncManager) ResumeWhenComplete(instanceID int, hashes []string, opts ResumeWhenCompleteOptions) {
-	if sm == nil || len(hashes) == 0 {
+	if len(hashes) == 0 {
 		return
 	}
 

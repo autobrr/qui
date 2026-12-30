@@ -30,7 +30,6 @@ func TestAudienceOf(t *testing.T) {
 		r    *http.Request
 		want secrets.Audience
 	}{
-		{"no request", nil, secrets.Audience{}},
 		{"no API key", httptest.NewRequest(http.MethodGet, "/", nil), secrets.Full()},
 		{"a key with read Permissions", withKey(models.Permission{Area: models.AreaTorrents, Level: models.LevelRead}, models.Permission{Area: models.AreaNotifications, Level: models.LevelRead}), secrets.Audience{}},
 		{"a key with Torrents: write", withKey(models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite}), secrets.NewAudience(secrets.TrackerPasskey)},

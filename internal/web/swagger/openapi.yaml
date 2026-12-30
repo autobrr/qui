@@ -3006,10 +3006,13 @@ paths:
               properties:
                 field:
                   type: string
-                  description: The torrent field to retrieve. When set to `tags`, the 200 response `values` array contains one raw comma-separated tag string per matching torrent, and empty strings represent untagged torrents. `magnet_uri` is only available here; torrent list responses omit it. An API key needs write access to torrents for `magnet_uri`, because the link holds the announce URL with the tracker passkey.
+                  description: The torrent field to retrieve. When set to `tags`, the 200 response `values` array contains one raw comma-separated tag string per matching torrent, and empty strings represent untagged torrents. `magnet_uri` is only available here; torrent list responses omit it. An API key needs write access to torrents for `magnet_uri`, because the link holds the announce URL with the tracker passkey. `hash` returns the v1 infohash when the torrent has one, in uppercase. `infohash_v1`, `infohash_v2` and `qbittorrent_id` return only the named identifier, in lowercase. `qbittorrent_id` is the 40-character key that qBittorrent uses for the torrent. When qBittorrent reports neither versioned infohash, `infohash_v1` returns that key.
                   enum:
                     - name
                     - hash
+                    - infohash_v1
+                    - infohash_v2
+                    - qbittorrent_id
                     - full_path
                     - tags
                     - magnet_uri
@@ -3106,6 +3109,9 @@ paths:
                       List of per-torrent field values for the matching torrents. When `field=tags`, each item is the raw
                       comma-separated tag string returned for one matching torrent, and an empty string indicates
                       an untagged torrent. For `field=count`, this array is empty.
+                  skipped:
+                    type: integer
+                    description: Number of matching torrents without the requested identifier. Present only for `infohash_v1`, `infohash_v2` and `qbittorrent_id`.
         '400':
           description: Invalid field or selection
         '500':

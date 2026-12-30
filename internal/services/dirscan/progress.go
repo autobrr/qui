@@ -47,10 +47,6 @@ func (idx *trackedFilesIndex) keyOfStored(stored []byte) (fsops.FileKey, bool) {
 }
 
 func (s *Service) loadTrackedFilesIndex(ctx context.Context, directoryID int, instance *models.Instance) (*trackedFilesIndex, error) {
-	if s == nil || s.store == nil {
-		return nil, nil
-	}
-
 	const pageSize = 5000
 
 	idx := &trackedFilesIndex{
@@ -96,7 +92,7 @@ func (s *Service) refreshTrackedFilesFromScan(
 	fileIDIndex *seedingIndex,
 	l *zerolog.Logger,
 ) (*trackedFilesIndex, error) {
-	if s == nil || s.store == nil || scanResult == nil {
+	if scanResult == nil {
 		return nil, nil
 	}
 

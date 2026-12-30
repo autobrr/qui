@@ -690,10 +690,6 @@ func (c *Client) dispatchTorrentsRemoved(hashes []string) {
 }
 
 func (c *Client) dispatchSyncError(err error) {
-	if err == nil {
-		return
-	}
-
 	if sink := c.getSyncEventSink(); sink != nil {
 		sink.HandleSyncError(c.instanceID, err)
 	}

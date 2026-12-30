@@ -16,6 +16,7 @@ import {
   Download,
   FastForward,
   FileUp,
+  Fingerprint,
   FolderOpen,
   Gauge,
   GitBranch,
@@ -80,7 +81,10 @@ export function renderActionIcon(id: MobileActionId, className: string) {
     case "copyName":
       return <Type className={className} aria-hidden="true" />
     case "copyHash":
+    case "copyInfohashV2":
       return <Hash className={className} aria-hidden="true" />
+    case "copyQbittorrentId":
+      return <Fingerprint className={className} aria-hidden="true" />
     case "copyFullPath":
       return <Route className={className} aria-hidden="true" />
     case "copyMagnetLink":
@@ -169,6 +173,10 @@ export function actionLabel(id: MobileActionId, count: number, t: TFunction<"tor
       return t("contextMenu.copyName")
     case "copyHash":
       return t("contextMenu.copyHash")
+    case "copyInfohashV2":
+      return t("contextMenu.copyInfohashV2")
+    case "copyQbittorrentId":
+      return t("contextMenu.copyQbittorrentId")
     case "copyFullPath":
       return t("contextMenu.copyFullPath")
     case "copyMagnetLink":
@@ -232,6 +240,10 @@ export function actionShortLabel(id: MobileActionId, count: number, t: TFunction
       return t("mobileCards.actionsSheet.shortLabels.copyName")
     case "copyHash":
       return t("mobileCards.actionsSheet.shortLabels.copyHash")
+    case "copyInfohashV2":
+      return t("mobileCards.actionsSheet.shortLabels.copyInfohashV2")
+    case "copyQbittorrentId":
+      return t("mobileCards.actionsSheet.shortLabels.copyQbittorrentId")
     case "copyFullPath":
       return t("mobileCards.actionsSheet.shortLabels.copyFullPath")
     case "copyMagnetLink":

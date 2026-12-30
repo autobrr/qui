@@ -6,14 +6,12 @@
 import { useFilterViews } from "@/hooks/useFilterViews"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
-import { instancePreferencesQuery } from "@/hooks/useInstancePreferences"
 import { useSubcategoriesEnabled } from "@/hooks/usePreferenceValues"
 import { buildTrackerCustomizationMaps, trackerGroupKey, useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { filterViewsEqual, toViewFilters } from "@/lib/filter-views"
 import { useIncognito } from "@/lib/incognito"
 import { formatBytes } from "@/lib/utils"
 import type { Category, FilterView, TorrentFilters } from "@/types"
-import { useQuery } from "@tanstack/react-query"
 import { useCallback, useMemo, useRef, type MouseEvent, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -24,6 +22,7 @@ import {
   type TriState
 } from "./metadata"
 import { useCategoryExpansion } from "./useCategoryExpansion"
+import { useSubcategoriesSettled } from "./useSubcategoriesSettled"
 
 const LONG_PRESS_DURATION = 400
 
@@ -163,16 +162,11 @@ export function useAdaptiveFilterData({
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
   const isConcreteInstance = instanceId > 0
-  const { data: capabilities, isPending: capabilitiesPending } = useInstanceCapabilities(instanceId, { enabled: isConcreteInstance })
-  const { isPending: preferencesPending } = useQuery({ ...instancePreferencesQuery(instanceId), enabled: isConcreteInstance })
+  const { data: capabilities } = useInstanceCapabilities(instanceId, { enabled: isConcreteInstance })
   const supportsTrackerHealth = supportsTrackerHealthProp ?? capabilities?.supportsTrackerHealth ?? false
   const instanceSubcategories = useSubcategoriesEnabled(instanceId, capabilities, useSubcategories, { enabled: isConcreteInstance })
   const subcategoriesEnabled = isConcreteInstance ? instanceSubcategories : Boolean(useSubcategories)
   const allowSubcategories = subcategoriesEnabled && !isStaleData
-  const subcategoriesSettled = !isConcreteInstance || (
-    !capabilitiesPending &&
-    (!capabilities?.supportsSubcategories || Boolean(capabilities.subcategoriesAlwaysEnabled) || !preferencesPending)
-  )
   const { data: cachedMetadata } = useInstanceMetadata(isConcreteInstance ? instanceId : 0, {
     fallbackDelayMs: Number.POSITIVE_INFINITY,
   })
@@ -185,6 +179,7 @@ export function useAdaptiveFilterData({
     [cachedMetadata, isStaleData, tags]
   )
   const hasReceivedCategoriesData = categories !== undefined
+  const subcategoriesSettled = useSubcategoriesSettled(instanceId, capabilities, hasReceivedCategoriesData)
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: filterViews } = useFilterViews()
 

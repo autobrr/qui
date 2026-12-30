@@ -100,7 +100,7 @@ func trackerHealthOf(torrent *qbt.Torrent, trackers []qbt.TorrentTracker, now ti
 }
 
 func trackerVerdictOf(torrent *qbt.Torrent, trackers []qbt.TorrentTracker, now time.Time) (TrackerHealth, int) {
-	if torrent == nil || len(trackers) == 0 {
+	if len(trackers) == 0 {
 		return "", -1
 	}
 

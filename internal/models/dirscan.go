@@ -1234,7 +1234,7 @@ func scanRunInjectionFromScanner(scanner sqlScanner) (*DirScanRunInjection, erro
 }
 
 func (s *DirScanStore) deleteDuplicateFileIDRows(ctx context.Context, directoryID int, fileID []byte, keepPath string) error {
-	if s == nil || s.db == nil || directoryID <= 0 || len(fileID) == 0 || keepPath == "" {
+	if directoryID <= 0 || len(fileID) == 0 || keepPath == "" {
 		return nil
 	}
 
@@ -1352,7 +1352,7 @@ const (
 )
 
 func (s *DirScanStore) TouchFilesLastProcessed(ctx context.Context, directoryID int, ids []int64) error {
-	if s == nil || s.db == nil || directoryID <= 0 || len(ids) == 0 {
+	if directoryID <= 0 || len(ids) == 0 {
 		return nil
 	}
 
@@ -1385,7 +1385,7 @@ func (s *DirScanStore) TouchFilesLastProcessed(ctx context.Context, directoryID 
 }
 
 func (s *DirScanStore) UpsertFilesBatch(ctx context.Context, files []*DirScanFile) error {
-	if s == nil || s.db == nil || len(files) == 0 {
+	if len(files) == 0 {
 		return nil
 	}
 
@@ -1751,7 +1751,7 @@ const dirScanPruneGraceRuns = 3
 const dirScanPruneMinRefreshPercent = 50
 
 func (s *DirScanStore) PruneMissingFiles(ctx context.Context, directoryID int) (int64, error) {
-	if s == nil || s.db == nil || directoryID <= 0 {
+	if directoryID <= 0 {
 		return 0, nil
 	}
 

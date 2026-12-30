@@ -1106,7 +1106,6 @@
       "off": "꺼짐",
       "today": "오늘 {{count}}개",
       "failed": "실패 {{count}}개",
-      "notConfigured": "구성되지 않음",
       "summaryWait": "대기 {{seconds}}초",
       "summaryRetry": "재시도 {{seconds}}초",
       "summaryMax": "최대 {{count}}회",

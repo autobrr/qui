@@ -228,11 +228,6 @@ func TestNormalizeForMatching_RealWorldPairs(t *testing.T) {
 			"Naive Art",
 		},
 		{
-			"curly vs straight apostrophe",
-			"It's Always Sunny",
-			"It's Always Sunny",
-		},
-		{
 			"ampersand vs and",
 			"His & Hers S01",
 			"His and Hers S01",

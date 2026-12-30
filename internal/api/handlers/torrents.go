@@ -311,6 +311,16 @@ func uniqueSizeParam(r *http.Request) bool {
 	return uniqueSize
 }
 
+const (
+	fieldInfohashV1    = "infohash_v1"
+	fieldInfohashV2    = "infohash_v2"
+	fieldQBittorrentID = "qbittorrent_id"
+)
+
+func isTorrentIdentifier(field string) bool {
+	return field == fieldInfohashV1 || field == fieldInfohashV2 || field == fieldQBittorrentID
+}
+
 type torrentFieldRequest struct {
 	Field          string                    `json:"field"`
 	Sort           string                    `json:"sort"`
@@ -346,8 +356,10 @@ func validateTorrentFieldRequest(w http.ResponseWriter, r *http.Request, req *to
 		RespondError(w, http.StatusBadRequest, "Counting torrents requires selectAll")
 		return false
 	}
-	if req.Field != "count" && req.Field != "name" && req.Field != "hash" && req.Field != "full_path" && req.Field != "tags" && req.Field != "magnet_uri" {
-		RespondError(w, http.StatusBadRequest, "Invalid field: must be name, hash, full_path, tags, magnet_uri, or count")
+	switch req.Field {
+	case "name", "hash", "full_path", "tags", "magnet_uri", "count", fieldInfohashV1, fieldInfohashV2, fieldQBittorrentID:
+	default:
+		RespondError(w, http.StatusBadRequest, "Invalid field: must be name, hash, infohash_v1, infohash_v2, qbittorrent_id, full_path, tags, magnet_uri, or count")
 		return false
 	}
 	return req.Field != "magnet_uri" || middleware.HasPermission(w, r, models.AreaTorrents, models.LevelWrite)
@@ -399,15 +411,13 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 		RespondJSON(w, r, http.StatusOK, &qbittorrent.TorrentFieldResponse{Values: []string{}, Total: len(torrents)})
 		return
 	}
-	values := make([]string, 0, len(torrents))
+	result := torrentFieldResult{values: make([]string, 0, len(torrents))}
 	for _, torrent := range torrents {
 		value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.Torrent.MagnetURI) //nolint:forbidigo // a magnet_uri request without Torrents: write got its 403 above
-		if shouldIncludeTorrentFieldValue(req.Field, value) {
-			values = append(values, value)
-		}
+		result.add(req.Field, value)
 	}
 
-	respondTorrentField(w, r, req.Field, values)
+	respondTorrentField(w, r, req.Field, result)
 }
 
 func (h *TorrentsHandler) respondExplicitTorrentField(w http.ResponseWriter, r *http.Request, instanceID int, req *torrentFieldRequest) {
@@ -428,12 +438,15 @@ func (h *TorrentsHandler) respondExplicitTorrentField(w http.ResponseWriter, r *
 	}
 	slices.Sort(targetInstanceIDs)
 
-	values := make([]string, 0, len(flattenTargetHashes(targetsByInstance)))
+	result := torrentFieldResult{values: make([]string, 0, len(flattenTargetHashes(targetsByInstance)))}
 	requestedCount := 0
 	for _, targetInstanceID := range targetInstanceIDs {
 		hashes := targetsByInstance[targetInstanceID]
-		values, err = h.appendExplicitFieldValues(r, values, targetInstanceID, req.Field, hashes)
-		if err != nil {
+		if err = h.addExplicitFieldValues(r, &result, targetInstanceID, req.Field, hashes); err != nil {
+			if instanceID == allInstancesID && isTorrentIdentifier(req.Field) {
+				respondTorrentFieldSelectionError(w, fmt.Errorf("%w: %w", errPartialResults, err), req.Field, targetInstanceIDs)
+				return
+			}
 			if instanceID != allInstancesID && respondIfInstanceDisabled(w, err, targetInstanceID, "torrents:metadata") {
 				return
 			}
@@ -447,12 +460,12 @@ func (h *TorrentsHandler) respondExplicitTorrentField(w http.ResponseWriter, r *
 		}
 		requestedCount += len(hashes)
 	}
-	if req.Field == "tags" && len(values) < requestedCount {
+	if req.Field == "tags" && len(result.values) < requestedCount {
 		RespondError(w, http.StatusConflict, "Could not resolve the full tag baseline for the selected torrents")
 		return
 	}
 
-	respondTorrentField(w, r, req.Field, values)
+	respondTorrentField(w, r, req.Field, result)
 }
 
 func (h *TorrentsHandler) explicitFieldTargets(r *http.Request, instanceID int, req *torrentFieldRequest) (map[int][]string, error) {
@@ -477,10 +490,10 @@ func (h *TorrentsHandler) explicitFieldTargets(r *http.Request, instanceID int, 
 	return targetsByInstance, nil
 }
 
-func (h *TorrentsHandler) appendExplicitFieldValues(r *http.Request, values []string, instanceID int, field string, hashes []string) ([]string, error) {
+func (h *TorrentsHandler) addExplicitFieldValues(r *http.Request, result *torrentFieldResult, instanceID int, field string, hashes []string) error {
 	torrents, err := h.syncManager.GetTorrentRefs(r.Context(), instanceID, qbittorrent.TorrentRefFilter{WithHelperTorrents: true})
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	byHash := infohash.Compare(middleware.HasNoAudience(r))
@@ -494,19 +507,34 @@ func (h *TorrentsHandler) appendExplicitFieldValues(r *http.Request, values []st
 		}
 
 		value := torrentFieldValue(field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.MagnetURI) //nolint:forbidigo // a magnet_uri request without Torrents: write got its 403 above
-		if shouldIncludeTorrentFieldValue(field, value) {
-			values = append(values, value)
-		}
+		result.add(field, value)
 	}
-	return values, nil
+	return nil
 }
 
-func respondTorrentField(w http.ResponseWriter, r *http.Request, field string, values []string) {
-	if field == "magnet_uri" {
-		RespondJSON(w, r, http.StatusOK, &qbittorrent.TorrentMagnetResponse{Values: values, Total: len(values)})
+type torrentFieldResult struct {
+	values  []string
+	skipped int
+}
+
+func (result *torrentFieldResult) add(field, value string) {
+	if value == "" && field != "tags" {
+		result.skipped++
 		return
 	}
-	RespondJSON(w, r, http.StatusOK, &qbittorrent.TorrentFieldResponse{Values: values, Total: len(values)})
+	result.values = append(result.values, value)
+}
+
+func respondTorrentField(w http.ResponseWriter, r *http.Request, field string, result torrentFieldResult) {
+	if field == "magnet_uri" {
+		RespondJSON(w, r, http.StatusOK, &qbittorrent.TorrentMagnetResponse{Values: result.values, Total: len(result.values)})
+		return
+	}
+	response := &qbittorrent.TorrentFieldResponse{Values: result.values, Total: len(result.values)}
+	if isTorrentIdentifier(field) {
+		response.Skipped = &result.skipped
+	}
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func torrentFieldValue(field, name, hash, infohashV1, infohashV2, contentPath, tags, magnetURI string) string {
@@ -518,6 +546,8 @@ func torrentFieldValue(field, name, hash, infohashV1, infohashV2, contentPath, t
 			return preferred.Upper()
 		}
 		return ""
+	case fieldInfohashV1, fieldInfohashV2, fieldQBittorrentID:
+		return torrentIdentifier(field, hash, infohashV1, infohashV2).String()
 	case "full_path":
 		return strings.TrimSpace(contentPath)
 	case "tags":
@@ -529,8 +559,20 @@ func torrentFieldValue(field, name, hash, infohashV1, infohashV2, contentPath, t
 	}
 }
 
-func shouldIncludeTorrentFieldValue(field, value string) bool {
-	return field == "tags" || value != ""
+func torrentIdentifier(field, hash, infohashV1, infohashV2 string) infohash.Hash {
+	hashes := torrentHashes(hash, infohashV1, infohashV2)
+	id, v1, v2 := hashes[0], hashes[1], hashes[2]
+	switch field {
+	case fieldInfohashV1:
+		if v1.IsZero() && v2.IsZero() && !id.IsV2() {
+			return id
+		}
+		return v1
+	case fieldInfohashV2:
+		return v2
+	default:
+		return id
+	}
 }
 
 func resolvedTorrentFieldHash(hash, infohashV1, infohashV2 string) string {
@@ -926,14 +968,6 @@ func (h *TorrentsHandler) addUploadedTorrents(ctx context.Context, run *torrentA
 }
 
 func (h *TorrentsHandler) addTorrentURLs(ctx context.Context, run *torrentAddRun, urls []string) (answered bool) {
-	if run.indexerID > 0 && h.torrentDownloader == nil {
-		log.Error().Int("indexerID", run.indexerID).Int("instanceID", run.instanceID).
-			Msg("Indexer download requested but jackett service is not available")
-		RespondError(run.w, http.StatusServiceUnavailable,
-			"Indexer service is not available. Configure an indexer or remove indexer_id to use direct URL method.")
-		return true
-	}
-
 	var skippedEmpty int
 	for _, url := range urls {
 		url = strings.TrimSpace(url)
@@ -2793,12 +2827,6 @@ func parseDirectoryContentMode(raw string) (qbt.DirectoryContentMode, bool) {
 }
 
 func (h *TorrentsHandler) requireContentAccess(w http.ResponseWriter, r *http.Request, instanceID int) bool {
-	if h.instanceStore == nil {
-		log.Error().Msg("Instance store not configured")
-		RespondError(w, http.StatusInternalServerError, "Instance store not configured")
-		return false
-	}
-
 	instance, err := h.instanceStore.Get(r.Context(), instanceID)
 	if err != nil {
 		if errors.Is(err, models.ErrInstanceNotFound) {
@@ -2973,11 +3001,6 @@ func fetchTorrentFilesAndPropsForContentFile(ctx context.Context, resolver torre
 			return "", 0, nil, false
 		}
 		log.Error().Err(err).Int("instanceID", instanceID).Str("hash", hash).Msg("Failed to get torrent properties")
-		RespondError(w, http.StatusInternalServerError, "Failed to get torrent properties")
-		return "", 0, nil, false
-	}
-	if props == nil {
-		log.Error().Int("instanceID", instanceID).Str("hash", hash).Msg("Torrent properties are nil")
 		RespondError(w, http.StatusInternalServerError, "Failed to get torrent properties")
 		return "", 0, nil, false
 	}

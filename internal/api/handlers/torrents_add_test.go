@@ -93,31 +93,6 @@ func TestAddTorrentHandler_ZeroIndexerID_Returns400(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "must be a positive integer")
 }
 
-func TestAddTorrentHandler_JackettServiceUnavailable_Returns503(t *testing.T) {
-	t.Parallel()
-
-	handler := NewTorrentsHandler(nil, nil, nil, nil)
-
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
-	_ = writer.WriteField("urls", "http://example.com/torrent.torrent")
-	_ = writer.WriteField("indexer_id", "42")
-	_ = writer.Close()
-
-	req := httptest.NewRequest(http.MethodPost, "/api/instances/1/torrents", body)
-	req.Header.Set("Content-Type", writer.FormDataContentType())
-
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("instanceID", "1")
-	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
-
-	w := httptest.NewRecorder()
-	handler.AddTorrent(w, req)
-
-	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
-	assert.Contains(t, w.Body.String(), "Indexer service is not available")
-}
-
 func TestAddTorrentHandler_NoURLsOrFiles_Returns400(t *testing.T) {
 	t.Parallel()
 

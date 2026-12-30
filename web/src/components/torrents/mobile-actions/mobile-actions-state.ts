@@ -33,6 +33,8 @@ export type MobileActionId =
   | "setComment"
   | "copyName"
   | "copyHash"
+  | "copyInfohashV2"
+  | "copyQbittorrentId"
   | "copyFullPath"
   | "copyMagnetLink"
 
@@ -66,6 +68,8 @@ export const MOBILE_ACTION_COMMANDS: {
   setComment: "torrent.set-comment",
   copyName: "torrent.copy-name",
   copyHash: "torrent.copy-hash",
+  copyInfohashV2: "torrent.copy-infohash-v2",
+  copyQbittorrentId: "torrent.copy-qbittorrent-id",
   copyFullPath: "torrent.copy-full-path",
   copyMagnetLink: "torrent.copy-magnet-link",
 }
@@ -89,7 +93,7 @@ export const MOBILE_ACTION_GROUPS: readonly { id: MobileActionGroupId; items: re
   { id: "crossseed", items: ["filterCrossSeeds", "searchCrossSeeds", "manualCrossSeed"] },
   { id: "limits", items: ["setShareLimit", "setSpeedLimits", "setLocation"] },
   { id: "transfer", items: ["transfer", "share", "export"] },
-  { id: "edit", items: ["renameTorrent", "setComment", "copyName", "copyHash", "copyFullPath", "copyMagnetLink"] },
+  { id: "edit", items: ["renameTorrent", "setComment", "copyName", "copyHash", "copyInfohashV2", "copyQbittorrentId", "copyFullPath", "copyMagnetLink"] },
 ]
 
 export function isMobileActionId(value: unknown): value is MobileActionId {

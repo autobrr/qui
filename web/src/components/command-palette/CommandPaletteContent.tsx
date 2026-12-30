@@ -44,7 +44,7 @@ function Hint({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-const RUNS_AT_ONCE: ReadonlySet<TorrentActionCommandId> = new Set(["torrent.copy-name", "torrent.copy-hash", "torrent.copy-full-path", "torrent.copy-magnet-link"])
+const RUNS_AT_ONCE: ReadonlySet<TorrentActionCommandId> = new Set(["torrent.copy-name", "torrent.copy-hash", "torrent.copy-infohash-v2", "torrent.copy-qbittorrent-id", "torrent.copy-full-path", "torrent.copy-magnet-link"])
 
 function runCommand(commandId: TorrentActionCommandId) {
   const handler = getCommandHandler(commandId)

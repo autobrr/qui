@@ -46,15 +46,6 @@ func TestAutomationDryRunNow(t *testing.T) {
 		"conditions":{"schemaVersion":"1","pause":{"enabled":true}}
 	}`
 
-	t.Run("returns 503 when service is unavailable", func(t *testing.T) {
-		handler := NewAutomationHandler(nil, nil, nil, nil, nil)
-		rec := httptest.NewRecorder()
-
-		handler.DryRunNow(rec, newRequest(validPayload))
-
-		require.Equal(t, http.StatusServiceUnavailable, rec.Code)
-	})
-
 	t.Run("returns 400 on invalid JSON payload", func(t *testing.T) {
 		handler := NewAutomationHandler(nil, nil, nil, nil, &automations.Service{})
 		rec := httptest.NewRecorder()
@@ -102,11 +93,6 @@ func TestAutomationApplyRuleNow(t *testing.T) {
 		return rec
 	}
 	handler := NewAutomationHandler(store, nil, nil, nil, &automations.Service{})
-
-	t.Run("returns 503 when service is unavailable", func(t *testing.T) {
-		rec := serve(NewAutomationHandler(store, nil, nil, nil, nil), strconv.Itoa(rule.ID))
-		require.Equal(t, http.StatusServiceUnavailable, rec.Code)
-	})
 
 	t.Run("returns 400 on invalid rule ID", func(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, serve(handler, "abc").Code)

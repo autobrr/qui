@@ -167,18 +167,6 @@ func TestAugmentCrossInstanceScope_NoDeficits(t *testing.T) {
 	}
 }
 
-func TestAugmentCrossInstanceScope_NilIndex(t *testing.T) {
-	t.Parallel()
-	s := &Service{}
-	s.augmentCrossInstanceScope(t.Context(), 1, nil)
-
-	index := &HardlinkIndex{}
-	s.augmentCrossInstanceScope(t.Context(), 1, index)
-	if index.CrossScopeByHash != nil {
-		t.Error("expected CrossScopeByHash to remain nil with nil buildState")
-	}
-}
-
 func TestAugmentCrossInstanceScope_DeficitWithNoOtherInstances(t *testing.T) {
 	t.Parallel()
 	fid := createFile(t, filepath.Join(t.TempDir(), "deficit-file"))

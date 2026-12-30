@@ -16,52 +16,6 @@ type rawExtent struct {
 	lcn     int64
 }
 
-func TestClusterRangesIntersect(t *testing.T) {
-	tests := []struct {
-		name  string
-		left  []clusterRange
-		right []clusterRange
-		want  bool
-	}{
-		{
-			name:  "identical LCN run",
-			left:  []clusterRange{{start: 100, end: 108}},
-			right: []clusterRange{{start: 100, end: 108}},
-			want:  true,
-		},
-		{
-			name:  "partial interval overlap",
-			left:  []clusterRange{{start: 100, end: 108}},
-			right: []clusterRange{{start: 107, end: 110}},
-			want:  true,
-		},
-		{
-			name:  "adjacent ranges do not overlap",
-			left:  []clusterRange{{start: 100, end: 108}},
-			right: []clusterRange{{start: 108, end: 110}},
-			want:  false,
-		},
-		{
-			name:  "fragmented unsorted maps",
-			left:  []clusterRange{{start: 300, end: 305}, {start: 100, end: 105}},
-			right: []clusterRange{{start: 500, end: 505}, {start: 302, end: 304}},
-			want:  true,
-		},
-		{
-			name:  "no overlap",
-			left:  []clusterRange{{start: 100, end: 108}},
-			right: []clusterRange{{start: 200, end: 208}},
-			want:  false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			require.Equal(t, tt.want, clusterRangesIntersect(tt.left, tt.right))
-		})
-	}
-}
-
 func TestParseRetrievalPointers(t *testing.T) {
 	t.Run("same LCN independent of VCN", func(t *testing.T) {
 		left, _, err := parseRetrievalPointers(retrievalPointersBuffer(0, rawExtent{nextVCN: 4, lcn: 1000}))

@@ -558,6 +558,8 @@ Pause matching torrents. qui pauses only torrents that are not already stopped.
 
 Resume matching torrents. qui resumes only torrents that are not already running.
 
+An enabled workflow cannot use Pause and Resume together, because each run would stop the running torrents and start the stopped ones. If you already have such a workflow, it keeps running until you edit it or turn it off.
+
 ### Force recheck
 
 Force recheck matching torrents.

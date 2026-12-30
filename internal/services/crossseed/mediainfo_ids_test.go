@@ -230,11 +230,6 @@ func TestLookupMediaFileIDs(t *testing.T) {
 	ctx := context.Background()
 	imdbReport := generalReport(mediainfo.Field{Name: "IMDB", Value: "tt0111161"})
 
-	t.Run("nil store disables the fallback", func(t *testing.T) {
-		svc := testService(t, Parts{})
-		require.Nil(t, svc.lookupMediaFileIDs(ctx, &models.Instance{HasLocalFilesystemAccess: true}, &qbt.Torrent{Hash: "abc"}, nil, "movie"))
-	})
-
 	t.Run("unsupported content type is skipped", func(t *testing.T) {
 		svc, cache, instance, torrent, files, calls := mediaIDTestFixture(t, imdbReport, nil)
 		require.Nil(t, svc.lookupMediaFileIDs(ctx, instance, torrent, files, "music"))
