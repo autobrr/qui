@@ -499,6 +499,63 @@ func (s *OrphanScanStore) UpdateRunStatus(ctx context.Context, runID int64, stat
 	return err
 }
 
+func (s *OrphanScanStore) StartRunScanning(ctx context.Context, runID int64) (bool, error) {
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE orphan_scan_runs SET status = 'scanning' WHERE id = ? AND status = 'pending'
+	`, runID)
+	if err != nil {
+		return false, err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return rows > 0, nil
+}
+
+func (s *OrphanScanStore) MarkRunPreviewReady(ctx context.Context, runID int64) (bool, error) {
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE orphan_scan_runs SET status = 'preview_ready' WHERE id = ? AND status = 'scanning'
+	`, runID)
+	if err != nil {
+		return false, err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return rows > 0, nil
+}
+
+func (s *OrphanScanStore) CancelRunIfCancelable(ctx context.Context, runID int64) (bool, error) {
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE orphan_scan_runs SET status = 'canceled'
+		WHERE id = ? AND status IN ('pending', 'scanning', 'preview_ready')
+	`, runID)
+	if err != nil {
+		return false, err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return rows > 0, nil
+}
+
+func (s *OrphanScanStore) CancelInterruptedDeletion(ctx context.Context, runID int64, warningMessage string) (bool, error) {
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE orphan_scan_runs SET status = 'canceled', error_message = ? WHERE id = ? AND status = 'deleting'
+	`, warningMessage, runID)
+	if err != nil {
+		return false, err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return rows > 0, nil
+}
+
 func (s *OrphanScanStore) UpdateRunFilesystemMode(ctx context.Context, runID int64, mode FilesystemMode, endpoint string) error {
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE orphan_scan_runs SET filesystem_mode = ?, filesystem_endpoint = ? WHERE id = ?
@@ -537,7 +594,7 @@ func (s *OrphanScanStore) UpdateRunCompleted(ctx context.Context, runID int64, f
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE orphan_scan_runs
 		SET status = 'completed', files_deleted = ?, folders_deleted = ?, bytes_reclaimed = ?, error_message = ?, completed_at = CURRENT_TIMESTAMP
-		WHERE id = ?
+		WHERE id = ? AND status IN ('pending', 'scanning', 'deleting')
 	`, filesDeleted, foldersDeleted, bytesReclaimed, warningMessage, runID)
 	return err
 }
@@ -546,7 +603,7 @@ func (s *OrphanScanStore) UpdateRunFailed(ctx context.Context, runID int64, erro
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE orphan_scan_runs
 		SET status = 'failed', error_message = ?, completed_at = CURRENT_TIMESTAMP
-		WHERE id = ?
+		WHERE id = ? AND status IN ('pending', 'scanning', 'preview_ready', 'deleting')
 	`, errorMessage, runID)
 	return err
 }
