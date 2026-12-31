@@ -89,6 +89,9 @@ func decodeHash(encodedHash string) (*Argon2Params, []byte, []byte, error) {
 	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &params.Memory, &params.Iterations, &params.Parallelism); err != nil {
 		return nil, nil, nil, fmt.Errorf("failed to parse parameters: %w", err)
 	}
+	if params.Memory == 0 || params.Iterations == 0 || params.Parallelism == 0 {
+		return nil, nil, nil, errors.New("invalid argon2 parameters")
+	}
 
 	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
 	if err != nil {
@@ -99,6 +102,9 @@ func decodeHash(encodedHash string) (*Argon2Params, []byte, []byte, error) {
 	hash, err := base64.RawStdEncoding.DecodeString(parts[5])
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("failed to decode hash: %w", err)
+	}
+	if len(hash) == 0 {
+		return nil, nil, nil, errors.New("invalid hash length")
 	}
 	params.KeyLength = uint32(len(hash))
 
