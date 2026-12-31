@@ -58,6 +58,17 @@ describe("CopyButton", () => {
     expect(button.getAttribute("data-state")).toBe("idle")
   })
 
+  it("leaves no timer behind when it unmounts during the check", async () => {
+    mocks.copy.mockResolvedValue()
+    const { unmount } = render(<CopyButton value="/data/show" label="Save Path" />, { wrapper: TooltipProvider })
+
+    await clickCopy()
+    expect(screen.getByRole("button").getAttribute("data-state")).toBe("copied")
+    unmount()
+
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it("shows the error toast and no check when the copy fails", async () => {
     mocks.copy.mockRejectedValue(new Error("denied"))
     render(<CopyButton value="/data/show" label="Save Path" />, { wrapper: TooltipProvider })
