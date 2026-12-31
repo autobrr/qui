@@ -129,12 +129,20 @@ func Permissions(area models.PermissionArea) AreaPermissions {
 }
 
 func HasPermission(w http.ResponseWriter, r *http.Request, area models.PermissionArea, level models.PermissionLevel) bool {
-	key, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
-	if !ok || key.Allows(area, level) {
+	if Holds(r, area, level) {
 		return true
 	}
-	http.Error(w, "API key needs "+models.Permission{Area: area, Level: level}.String(), http.StatusForbidden)
+	http.Error(w, NeedsPermission(area, level), http.StatusForbidden)
 	return false
+}
+
+func Holds(r *http.Request, area models.PermissionArea, level models.PermissionLevel) bool {
+	key, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
+	return !ok || key.Allows(area, level)
+}
+
+func NeedsPermission(area models.PermissionArea, level models.PermissionLevel) string {
+	return "API key needs " + models.Permission{Area: area, Level: level}.String()
 }
 
 func ReachesInstance(r *http.Request, instanceID int) bool {

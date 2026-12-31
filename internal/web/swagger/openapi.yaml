@@ -1154,11 +1154,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The API key has an Instance limit
+          description: 'The API key has an Instance limit, or the key needs `External programs: run` because the rule runs a program'
           content:
             text/plain:
               schema:
                 type: string
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: The rule could not be saved
           content:
@@ -1231,11 +1234,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The API key has an Instance limit
+          description: 'The API key has an Instance limit, or the key needs `External programs: run` because the rule runs a program'
           content:
             text/plain:
               schema:
                 type: string
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: No Global rule has this ID
           content:
@@ -1652,11 +1658,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The API key has an Instance limit
+          description: 'The API key has an Instance limit, or the key needs `External programs: run` because the rule runs a program'
           content:
             text/plain:
               schema:
                 type: string
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: The instance has no rule with this ID
           content:
@@ -4937,7 +4946,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The API key cannot reach an instance that the rule sends torrents to
+          description: 'The API key cannot reach an instance that the rule sends torrents to, or the key needs `External programs: run` because the rule runs a program'
           content:
             application/json:
               schema:
@@ -5160,7 +5169,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The API key cannot reach an instance that the rule sends torrents to
+          description: 'The API key cannot reach an instance that the rule sends torrents to, or the key needs `External programs: run` because the rule runs a program'
           content:
             application/json:
               schema:
@@ -5381,7 +5390,8 @@ paths:
         or platform gate does not match. qBittorrent ignores or stores that value, and the
         value has no effect. An empty password field keeps the saved password. A patch that
         holds `add_trackers` or `add_trackers_url` needs an API key with `Torrents: write`,
-        because those lines can hold tracker passkeys.
+        because those lines can hold tracker passkeys. An API key cannot change a preference that
+        starts with `autorun_`, because it sets a program that qBittorrent runs.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       requestBody:
@@ -5404,7 +5414,7 @@ paths:
         '400':
           description: The patch has a rejected key or value. The body names the key and the reason.
         '403':
-          description: 'The patch holds `add_trackers` or `add_trackers_url`, and the API key needs `Torrents: write`. qui checks this before it checks the values, and saves nothing.'
+          description: 'The patch holds `add_trackers` or `add_trackers_url`, and the API key needs `Torrents: write`. Or the patch holds a preference that starts with `autorun_`, and the request uses an API key. qui checks this before it checks the values, and saves nothing.'
         '409':
           description: The patch sets a new `save_path` or `temp_path`, and a Transfer or a Share holds a torrent with Auto TMM on, which the new path would move or take out of Auto TMM. qui saves nothing of the patch. The message says why, and `code` is `torrent_held`. A disabled instance also answers 409, with no `code`.
         '500':
@@ -6364,6 +6374,8 @@ paths:
                         description: Set when qui saved a new OPS or RED API key but could not check it with the tracker
         '400':
           description: Invalid request body, or the tracker rejected a new OPS or RED API key
+        '403':
+          description: 'The request sets `runExternalProgramId` to another program, and the API key needs `External programs: run`'
         '500':
           description: Failed to update automation settings
     patch:
@@ -6392,6 +6404,8 @@ paths:
                         description: Set when qui saved a new OPS or RED API key but could not check it with the tracker
         '400':
           description: Invalid request body, or the tracker rejected a new OPS or RED API key
+        '403':
+          description: 'The request sets `runExternalProgramId` to another program, and the API key needs `External programs: run`'
         '500':
           description: Failed to update automation settings
 

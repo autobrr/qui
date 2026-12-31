@@ -13,6 +13,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/api/middleware"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/automations"
 )
@@ -133,17 +134,27 @@ func (h *AutomationHandler) CheckGlobal(w http.ResponseWriter, r *http.Request) 
 	RespondJSON(w, r, http.StatusOK, answer)
 }
 
+var errKeyCannotRunProgram = errors.New("the API key cannot run a program")
+
 func (h *AutomationHandler) MoveToGlobal(w http.ResponseWriter, r *http.Request) {
 	var payload MoveToGlobalRequest
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || payload.InstanceID <= 0 || payload.RuleID <= 0 {
 		RespondError(w, http.StatusBadRequest, "Send the instanceId and the ruleId of the rule to move")
 		return
 	}
-	moved, err := h.store.MoveToGlobal(r.Context(), payload.InstanceID, payload.RuleID, automations.GlobalRuleError)
+	moved, err := h.store.MoveToGlobal(r.Context(), payload.InstanceID, payload.RuleID, func(rule *models.Automation) error {
+		if runsProgram(rule.Conditions) && !middleware.Holds(r, models.AreaExternalPrograms, models.LevelRun) {
+			return errKeyCannotRunProgram
+		}
+		return automations.GlobalRuleError(rule)
+	})
 	var refusal *automations.RuleError
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		RespondError(w, http.StatusNotFound, "Automation not found")
+		return
+	case errors.Is(err, errKeyCannotRunProgram):
+		RespondError(w, http.StatusForbidden, middleware.NeedsPermission(models.AreaExternalPrograms, models.LevelRun))
 		return
 	case errors.As(err, &refusal):
 		RespondError(w, http.StatusBadRequest, refusal.Error())

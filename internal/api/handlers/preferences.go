@@ -6,8 +6,11 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/go-chi/chi/v5"
@@ -52,6 +55,13 @@ func (h *PreferencesHandler) UpdatePreferences(w http.ResponseWriter, r *http.Re
 	if err := json.NewDecoder(r.Body).Decode(&prefs); err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("Invalid request body")
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	setsAutorunProgram := slices.ContainsFunc(slices.Collect(maps.Keys(prefs)), func(key string) bool {
+		return strings.HasPrefix(key, "autorun_")
+	})
+	if setsAutorunProgram && !middleware.PassesBrowserOnly(w, r) {
 		return
 	}
 

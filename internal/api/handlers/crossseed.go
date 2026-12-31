@@ -814,6 +814,9 @@ func (h *CrossSeedHandler) UpdateAutomationSettings(w http.ResponseWriter, r *ht
 		RespondError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
+	if !h.maySetProgram(w, r, req.RunExternalProgramID) {
+		return
+	}
 
 	if req.CategoryAffixMode != "" || req.UseCrossCategoryAffix {
 		if req.CategoryAffixMode != models.CategoryAffixModePrefix && req.CategoryAffixMode != models.CategoryAffixModeSuffix {
@@ -931,6 +934,22 @@ func (h *CrossSeedHandler) UpdateAutomationSettings(w http.ResponseWriter, r *ht
 	RespondJSON(w, r, http.StatusOK, automationSettingsSaveResponse{CrossSeedAutomationSettings: updated, Warning: warning})
 }
 
+func (h *CrossSeedHandler) maySetProgram(w http.ResponseWriter, r *http.Request, programID *int) bool {
+	if programID == nil || middleware.Holds(r, models.AreaExternalPrograms, models.LevelRun) {
+		return true
+	}
+	current, err := h.service.GetAutomationSettings(r.Context())
+	if err != nil {
+		log.Error().Err(err).Msg("Failed to load cross-seed automation settings for the program check")
+		RespondError(w, http.StatusInternalServerError, "Failed to load automation settings")
+		return false
+	}
+	if current.RunExternalProgramID != nil && *current.RunExternalProgramID == *programID {
+		return true
+	}
+	return middleware.HasPermission(w, r, models.AreaExternalPrograms, models.LevelRun)
+}
+
 func categoryAffixError(affix, mode string) string {
 	switch {
 	case strings.Contains(affix, "\\"):
@@ -950,6 +969,9 @@ func (h *CrossSeedHandler) PatchAutomationSettings(w http.ResponseWriter, r *htt
 	var req automationSettingsPatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		RespondError(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if !h.maySetProgram(w, r, req.RunExternalProgramID.Value) {
 		return
 	}
 	if req.isEmpty() {

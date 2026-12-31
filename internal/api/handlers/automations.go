@@ -470,13 +470,20 @@ func (h *AutomationHandler) decodeAndCheckPayload(r *http.Request, instanceID in
 		}
 	}
 
-	if status, message := h.checkProgram(r, payload.Conditions); status != 0 {
+	if status, message := h.checkProgram(r, payload.Conditions, saves); status != 0 {
 		return nil, status, message
 	}
 	return payload, 0, ""
 }
 
-func (h *AutomationHandler) checkProgram(r *http.Request, conditions *models.ActionConditions) (int, string) {
+func runsProgram(conditions *models.ActionConditions) bool {
+	return conditions != nil && conditions.ExternalProgram != nil && conditions.ExternalProgram.Enabled
+}
+
+func (h *AutomationHandler) checkProgram(r *http.Request, conditions *models.ActionConditions, saves bool) (int, string) {
+	if saves && runsProgram(conditions) && !middleware.Holds(r, models.AreaExternalPrograms, models.LevelRun) {
+		return http.StatusForbidden, middleware.NeedsPermission(models.AreaExternalPrograms, models.LevelRun)
+	}
 	program := conditions.ExternalProgram
 	if program == nil || !program.Enabled || program.ProgramID <= 0 {
 		return 0, ""

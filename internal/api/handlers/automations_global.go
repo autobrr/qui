@@ -132,7 +132,7 @@ func (h *AutomationHandler) decodeGlobalPayload(r *http.Request, stored *models.
 	if status, msg := h.checkSelection(r, payload, models.GlobalRuleOwner(), stored, saves); status != 0 {
 		return nil, status, msg
 	}
-	if status, message := h.checkProgram(r, payload.Conditions); status != 0 {
+	if status, message := h.checkProgram(r, payload.Conditions, saves); status != 0 {
 		return nil, status, message
 	}
 	return payload, 0, ""
