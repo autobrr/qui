@@ -16,7 +16,9 @@ import (
 	"github.com/autobrr/qui/internal/models"
 )
 
-func entryChangedSinceScan(ctx context.Context, f *models.OrphanScanFile, mode models.FilesystemMode, backend fsops.Backend) (bool, string, error) {
+const postgresTimePrecision = time.Microsecond
+
+func entryChangedSinceScan(ctx context.Context, f *models.OrphanScanFile, mode models.FilesystemMode, backend fsops.Backend, instance *models.Instance) (bool, string, error) {
 	info, err := backend.Lstat(ctx, f.FilePath)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -25,14 +27,14 @@ func entryChangedSinceScan(ctx context.Context, f *models.OrphanScanFile, mode m
 		return false, "", fmt.Errorf("stat target: %w", err)
 	}
 	if info.IsSymlink || (!info.IsDir && !info.Mode.IsRegular()) {
-		return false, "", nil
+		return true, "path is no longer a regular file", nil
 	}
 
 	if info.IsDir {
 		if !isDiscUnitDirectory(ctx, f.FilePath, backend) {
 			return true, "file is now a directory", nil
 		}
-		size, newest, err := discUnitStats(ctx, f.FilePath, backend)
+		size, newest, err := discUnitStats(ctx, f.FilePath, backend, instance)
 		if err != nil {
 			return false, "", err
 		}
@@ -65,10 +67,7 @@ func modifiedBeyondTolerance(stored *time.Time, current time.Time, mode models.F
 	if mode == models.FilesystemModeRemote {
 		return diff > time.Second
 	}
-	// PostgreSQL stores modified_at as TIMESTAMP with microsecond precision.
-	// Compare local filesystem times at that persisted precision so an
-	// unchanged file with nanosecond mtime components is not skipped.
-	return !current.Truncate(time.Microsecond).Equal(stored.Truncate(time.Microsecond))
+	return !current.Truncate(postgresTimePrecision).Equal(stored.Truncate(postgresTimePrecision))
 }
 
 func isDiscUnitDirectory(ctx context.Context, target string, backend fsops.Backend) bool {
@@ -88,11 +87,12 @@ func isDiscUnitDirectory(ctx context.Context, target string, backend fsops.Backe
 	return false
 }
 
-func discUnitStats(ctx context.Context, target string, backend fsops.Backend) (int64, time.Time, error) {
+func discUnitStats(ctx context.Context, target string, backend fsops.Backend, instance *models.Instance) (int64, time.Time, error) {
 	d := backend.Paths()
 	ch, err := backend.WalkDir(ctx, target, fsops.WalkOptions{
 		IgnoreDirNames:        ignoredOrphanDirNames,
 		IgnoreDirNamePrefixes: ignoredOrphanDirNamePrefixes,
+		WantFileID:            true,
 	})
 	if err != nil {
 		return 0, time.Time{}, fmt.Errorf("walk directory: %w", err)
@@ -104,6 +104,7 @@ func discUnitStats(ctx context.Context, target string, backend fsops.Backend) (i
 
 	var total int64
 	var newest time.Time
+	countedAliases := make(map[fsops.FileKey]struct{})
 	for entry := range ch {
 		if entry.Err != nil {
 			if errors.Is(entry.Err, fs.ErrNotExist) {
@@ -117,10 +118,16 @@ func discUnitStats(ctx context.Context, target string, backend fsops.Backend) (i
 		if isIgnoredOrphanFileName(d.Base(entry.Path)) {
 			continue
 		}
-		total += entry.Size
 		if entry.ModTime.After(newest) {
 			newest = entry.ModTime
 		}
+		if key, ok := fsops.FileKeyOf(entry.FileID, instance); ok && entry.Nlinks <= 1 {
+			if _, counted := countedAliases[key]; counted {
+				continue
+			}
+			countedAliases[key] = struct{}{}
+		}
+		total += entry.Size
 	}
 	return total, newest, nil
 }

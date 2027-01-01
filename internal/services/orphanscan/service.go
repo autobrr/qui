@@ -1482,7 +1482,7 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			continue
 		}
 
-		if changed, reason, err := entryChangedSinceScan(ctx, f, mode, deleteBackend); err != nil {
+		if changed, reason, err := entryChangedSinceScan(ctx, f, mode, deleteBackend, instance); err != nil {
 			s.updateFileStatus(ctx, f.ID, "failed", err.Error())
 			failedDeletes++
 			classifyFailure(err)
