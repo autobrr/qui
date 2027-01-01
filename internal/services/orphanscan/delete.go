@@ -33,6 +33,7 @@ const (
 	deleteDispositionSkippedNotEmpty
 	deleteDispositionSkippedNotDirectory
 	deleteDispositionSkippedDirInUseThroughAlias
+	deleteDispositionSkippedChanged
 )
 
 func withinScanRoot(d fsops.PathDialect, scanRoot, target string) error {
@@ -378,30 +379,42 @@ func fileKey(info *fsops.LstatInfo, instance *models.Instance) (fsops.FileKey, e
 	return key, nil
 }
 
-func safeDeleteTarget(ctx context.Context, scanRoot, target string, protected *protectedPaths, backend fsops.Backend) (deleteDisposition, error) {
+type changeCheck func(info *fsops.LstatInfo) (reason string, err error)
+
+func safeDeleteUnchanged(ctx context.Context, scanRoot, target string, protected *protectedPaths, backend fsops.Backend, changed changeCheck) (disp deleteDisposition, reason string, err error) {
 	d := backend.Paths()
 	if err := withinScanRoot(d, scanRoot, target); err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	if protected.ignoredOrHoldsIgnored(target) {
-		return deleteDispositionSkippedIgnored, nil
+		return deleteDispositionSkippedIgnored, "", nil
 	}
 
 	info, err := backend.Lstat(ctx, target)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return deleteDispositionSkippedMissing, nil
+			return deleteDispositionSkippedMissing, "", nil
 		}
-		return 0, fmt.Errorf("stat target: %w", err)
+		return 0, "", fmt.Errorf("stat target: %w", err)
 	}
 
-	if info.IsSymlink {
-		return safeDeleteSymlink(ctx, target, protected, backend)
+	reason, err = changed(info)
+	if err != nil {
+		return 0, "", err
 	}
-	if !info.IsDir {
-		return safeDeleteFileWithInfo(ctx, target, info, protected, backend)
+	if reason != "" {
+		return deleteDispositionSkippedChanged, reason, nil
 	}
-	return safeDeleteDirectory(ctx, target, protected, backend)
+
+	switch {
+	case info.IsSymlink:
+		disp, err = safeDeleteSymlink(ctx, target, protected, backend)
+	case !info.IsDir:
+		disp, err = safeDeleteFileWithInfo(ctx, target, info, protected, backend)
+	default:
+		disp, err = safeDeleteDirectory(ctx, target, protected, backend)
+	}
+	return disp, "", err
 }
 
 func safeDeleteSymlink(ctx context.Context, target string, protected *protectedPaths, backend fsops.Backend) (deleteDisposition, error) {

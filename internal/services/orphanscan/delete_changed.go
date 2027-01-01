@@ -16,75 +16,67 @@ import (
 	"github.com/autobrr/qui/internal/models"
 )
 
-const postgresTimePrecision = time.Microsecond
+const (
+	postgresTimePrecision    = time.Microsecond
+	remoteLstatTimePrecision = time.Second
+)
 
-func entryChangedSinceScan(ctx context.Context, f *models.OrphanScanFile, mode models.FilesystemMode, backend fsops.Backend, instance *models.Instance) (bool, string, error) {
-	info, err := backend.Lstat(ctx, f.FilePath)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return false, "", nil
-		}
-		return false, "", fmt.Errorf("stat target: %w", err)
-	}
+func entryChange(ctx context.Context, f *models.OrphanScanFile, info *fsops.LstatInfo, mode models.FilesystemMode, backend fsops.Backend, instance *models.Instance) (reason string, err error) {
 	if info.IsSymlink || (!info.IsDir && !info.Mode.IsRegular()) {
-		return true, "path is no longer a regular file", nil
+		return "path is no longer a regular file", nil
 	}
 
+	kind, size, modified := "file", info.Size, info.ModTime
 	if info.IsDir {
-		if !isDiscUnitDirectory(ctx, f.FilePath, backend) {
-			return true, "file is now a directory", nil
-		}
-		size, newest, err := discUnitStats(ctx, f.FilePath, backend, instance)
+		isUnit, err := isDiscUnitDirectory(ctx, f.FilePath, backend)
 		if err != nil {
-			return false, "", err
+			return "", err
 		}
-		if size != f.FileSize {
-			return true, fmt.Sprintf("disc unit changed since the scan: size changed from %d to %d", f.FileSize, size), nil
+		if !isUnit {
+			return "file is now a directory", nil
 		}
-		if modifiedBeyondTolerance(f.ModifiedAt, newest, mode) {
-			return true, "disc unit changed since the scan: modification time differs", nil
+		kind = "disc unit"
+		size, modified, err = discUnitStats(ctx, f.FilePath, backend, instance)
+		if err != nil {
+			return "", err
 		}
-		return false, "", nil
 	}
 
-	if info.Size != f.FileSize {
-		return true, fmt.Sprintf("file changed since the scan: size changed from %d to %d", f.FileSize, info.Size), nil
+	if size != f.FileSize {
+		return fmt.Sprintf("%s changed since the scan: size changed from %d to %d", kind, f.FileSize, size), nil
 	}
-	if modifiedBeyondTolerance(f.ModifiedAt, info.ModTime, mode) {
-		return true, "file changed since the scan: modification time differs", nil
+	if modifiedSinceScan(f.ModifiedAt, modified, mode) {
+		return kind + " changed since the scan: modification time differs", nil
 	}
-	return false, "", nil
+	return "", nil
 }
 
-func modifiedBeyondTolerance(stored *time.Time, current time.Time, mode models.FilesystemMode) bool {
+func modifiedSinceScan(stored *time.Time, current time.Time, mode models.FilesystemMode) bool {
 	if stored == nil || stored.IsZero() {
 		return false
 	}
-	diff := current.Sub(*stored)
-	if diff < 0 {
-		diff = -diff
-	}
+	precision := postgresTimePrecision
 	if mode == models.FilesystemModeRemote {
-		return diff > time.Second
+		precision = remoteLstatTimePrecision
 	}
-	return !current.Truncate(postgresTimePrecision).Equal(stored.Truncate(postgresTimePrecision))
+	return !current.Truncate(precision).Equal(stored.Truncate(precision))
 }
 
-func isDiscUnitDirectory(ctx context.Context, target string, backend fsops.Backend) bool {
+func isDiscUnitDirectory(ctx context.Context, target string, backend fsops.Backend) (bool, error) {
 	base := strings.ToUpper(backend.Paths().Base(target))
 	if slices.Contains(discLayoutMarkers, base) {
-		return true
+		return true, nil
 	}
 	entries, err := backend.ReadDir(ctx, target)
 	if err != nil {
-		return false
+		return false, fmt.Errorf("read directory: %w", err)
 	}
 	for _, entry := range entries {
 		if entry.IsDir && slices.Contains(discLayoutMarkers, strings.ToUpper(entry.Name)) {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 func discUnitStats(ctx context.Context, target string, backend fsops.Backend, instance *models.Instance) (int64, time.Time, error) {

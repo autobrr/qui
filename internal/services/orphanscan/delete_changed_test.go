@@ -6,6 +6,7 @@ package orphanscan
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -18,12 +19,13 @@ import (
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
-func TestModifiedBeyondTolerance_LocalUsesPersistedMicrosecondPrecision(t *testing.T) {
-	stored := time.Date(2026, 12, 30, 12, 0, 0, 123456000, time.UTC)
-	require.False(t, modifiedBeyondTolerance(&stored, stored.Add(789*time.Nanosecond), models.FilesystemModeLocal))
-	require.True(t, modifiedBeyondTolerance(&stored, stored.Add(time.Microsecond), models.FilesystemModeLocal))
-	require.False(t, modifiedBeyondTolerance(&stored, stored.Add(900*time.Millisecond), models.FilesystemModeRemote))
-	require.True(t, modifiedBeyondTolerance(&stored, stored.Add(2*time.Second), models.FilesystemModeRemote))
+func TestModifiedSinceScan_ComparesAtTheCoarsestPrecision(t *testing.T) {
+	stored := time.Date(2026, 12, 30, 12, 0, 20, 123456000, time.UTC)
+	wholeSecond := stored.Truncate(time.Second)
+	require.False(t, modifiedSinceScan(&stored, stored.Add(789*time.Nanosecond), models.FilesystemModeLocal))
+	require.True(t, modifiedSinceScan(&stored, stored.Add(time.Microsecond), models.FilesystemModeLocal))
+	require.False(t, modifiedSinceScan(&stored, wholeSecond, models.FilesystemModeRemote))
+	require.True(t, modifiedSinceScan(&stored, wholeSecond.Add(time.Second), models.FilesystemModeRemote))
 }
 
 func TestExecuteDeletion_SkipsFileChangedSinceScan(t *testing.T) {
@@ -181,4 +183,27 @@ func runDeletesUnchangedEntriesWithNanosecondTimes(t *testing.T, newDB func(test
 	require.Equal(t, "deleted: ", statuses[unit])
 	require.NoFileExists(t, orphan)
 	require.NoDirExists(t, unit)
+}
+
+func TestExecuteDeletion_UnreadableDiscUnitFails(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("permission-based read failure is not reproducible via chmod on Windows")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root bypasses permission checks")
+	}
+
+	var unit string
+	f := newOrphanOnlyFixture(t, "orphanscan-delete-disc-unreadable", orphanOnlyOptions{}, func(defaultSavePath string) {
+		unit = filepath.Join(defaultSavePath, "Movie")
+		writeFile(t, filepath.Join(unit, "BDMV", "STREAM", "00000.m2ts"))
+	})
+	require.Contains(t, fileStatuses(t, f.store, f.runID), unit, "the scan lists the disc unit")
+
+	require.NoError(t, os.Chmod(unit, 0o000))
+	t.Cleanup(func() { _ = os.Chmod(unit, 0o750) })
+	f.svc.executeDeletion(t.Context(), 1, f.runID)
+
+	require.DirExists(t, unit)
+	require.Contains(t, fileStatuses(t, f.store, f.runID)[unit], "failed: read directory")
 }
