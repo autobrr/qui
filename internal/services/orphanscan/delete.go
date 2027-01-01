@@ -33,6 +33,7 @@ const (
 	deleteDispositionSkippedNotEmpty
 	deleteDispositionSkippedNotDirectory
 	deleteDispositionSkippedDirInUseThroughAlias
+	deleteDispositionSkippedHoldsLinkBaseDir
 )
 
 func withinScanRoot(d fsops.PathDialect, scanRoot, target string) error {
@@ -418,6 +419,9 @@ func safeDeleteSymlink(ctx context.Context, target string, protected *protectedP
 }
 
 func safeDeleteDirectory(ctx context.Context, target string, protected *protectedPaths, backend fsops.Backend) (deleteDisposition, error) {
+	if protected.holdsLinkBaseDir(target) {
+		return deleteDispositionSkippedHoldsLinkBaseDir, nil
+	}
 	if protected.torrentFileIn(target) {
 		return deleteDispositionSkippedInUse, nil
 	}

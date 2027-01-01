@@ -701,12 +701,10 @@ func TestBuildFileMap_StaleNonOverlappingRootsDoNotBypassSafety(t *testing.T) {
 		}, nil
 	}
 
-	_, err := svc.buildFileMap(context.Background(), localInstance(1), newTestBackend(), scanScope{})
-	if err == nil {
-		t.Fatalf("expected error")
-	}
-	if !errors.Is(err, offlineErr) {
-		t.Fatalf("expected offline error, got %v", err)
+	for _, scope := range []scanScope{{}, {LinkBaseDirs: []string{rootB}}} {
+		if _, err := svc.buildFileMap(context.Background(), localInstance(1), newTestBackend(), scope); !errors.Is(err, offlineErr) {
+			t.Fatalf("expected offline error, got %v", err)
+		}
 	}
 }
 

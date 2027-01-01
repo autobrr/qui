@@ -43,6 +43,8 @@ function run(status: OrphanScanRun["status"]): OrphanScanRun {
   return {
     id: 1, instanceId: 1, status, triggeredBy: "manual", scanPathCount: 1, filesFound: 0, filesDeleted: 0, foldersDeleted: 0,
     bytesReclaimed: 0, truncated: false, startedAt: "2026-12-03T12:00:00Z", filesystemMode: "local", identityComplete: true,
+    linkBaseDirCount: 0,
+    filesKept: 0,
   }
 }
 

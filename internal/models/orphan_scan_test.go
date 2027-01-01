@@ -469,6 +469,7 @@ func runListRunsScanPathCount(t *testing.T, newDB func(testing.TB, string) *data
 		require.NoError(t, err)
 		if write {
 			require.NoError(t, store.UpdateRunScanPaths(ctx, id, paths))
+			require.NoError(t, store.UpdateRunLinkBaseDirs(ctx, id, append(paths, paths...)))
 		}
 		require.NoError(t, store.UpdateRunCompleted(ctx, id, 0, 0, 0, ""))
 		return id
@@ -485,7 +486,9 @@ func runListRunsScanPathCount(t *testing.T, newDB func(testing.TB, string) *data
 	require.Len(t, runs, len(want))
 	for _, run := range runs {
 		require.Equal(t, want[run.ID], run.ScanPathCount, "run %d", run.ID)
+		require.Equal(t, 2*want[run.ID], run.LinkBaseDirCount, "run %d", run.ID)
 		require.Nil(t, run.ScanPaths, "run %d: the list must not read the paths", run.ID)
+		require.Nil(t, run.LinkBaseDirs, "run %d: the list must not read the paths", run.ID)
 	}
 
 	for id, count := range want {
@@ -493,5 +496,7 @@ func runListRunsScanPathCount(t *testing.T, newDB func(testing.TB, string) *data
 		require.NoError(t, err)
 		require.Equal(t, count, run.ScanPathCount, "run %d", id)
 		require.Len(t, run.ScanPaths, count, "run %d", id)
+		require.Equal(t, 2*count, run.LinkBaseDirCount, "run %d", id)
+		require.Len(t, run.LinkBaseDirs, 2*count, "run %d", id)
 	}
 }

@@ -94,6 +94,37 @@ If qui cannot read the default save path or the category list from qBittorrent, 
 These paths come from qBittorrent, so they are paths as qBittorrent sees them. If qui runs in a different container, they must resolve to the same directories on the host that runs qui.
 :::
 
+## Link base directories
+
+In [hardlink or reflink mode](./cross-seed/hardlink-mode.md), qui builds the files of a cross-seed below a link base directory of the instance, for example `/data/links/TrackerA/Some.Show.S01E01.mkv/`. When the torrent is gone and its files stay, often no scan path reaches that folder. Each scan therefore also walks every link base directory that the instance has configured. This holds for each directory in the comma-separated list, and also when link mode is now off but the directory is still configured. There is no setting for it. If a link base directory is itself a symbolic link, qui does not walk it and says so in the run details. Set the folder that the link points to instead.
+
+qui keeps no record of the files that it linked, so it cannot tell a leftover cross-seed from a file that you put there yourself. For this reason the files that only a link base directory brings into the scan are handled with more care:
+
+- The preview marks each of them with **Link base directory only**, and says how many there are. The CSV export has a **Link base directory only** column. **Delete** removes them with the rest of the list, so review them first.
+- Auto-cleanup never deletes them. A scheduled run deletes the other orphans as before, keeps these for review, and then completes. The run details and the notification show how many it kept. qui stores the list of these files only for the latest such run. With auto-cleanup on, a scheduled run that finds only such files completes too, also when it is a partial scan, so it never blocks the next scan. With auto-cleanup off, it waits for your review like any other scan.
+- They do not count toward **Max files threshold**.
+- **Max items per run** drops them first, so they never push an orphan from your other scan paths out of the list.
+
+A file that your other scan paths reach is handled as before, also when it is inside a link base directory. This is the case when a link base directory is inside the default save path and **Scan Default Save Path** is on.
+
+Ignore paths, the grace period, and the protection of files that other instances and a [cross-seed route](./cross-seed/hardlink-mode.md#cross-seed-instance) use apply below a link base directory as they do elsewhere. So does the protection of a torrent that still waits for its metadata, of a torrent of another instance that has no file list yet, and of a running [Transfer](./transfers.md): the scan lists nothing that is in a link base directory and also in their folder. This does not make the scan a partial scan.
+
+To keep your own files below a link base directory out of the list, add an ignore path for their folder. qui never deletes a folder that is or contains a configured link base directory. A scan can still list a Blu-ray or DVD folder that contains one, and the deletion keeps it. This goes by the path that you configured, not by another name for the same folder.
+
+A link base directory is not a scan path. A scan still runs when no scan path is left, for example after you remove the last torrent, as long as it has a link base directory to walk. Otherwise it fails. A missing link base directory is skipped without a word. The run details list the link base directories that the scan walked. If qui cannot read a link base directory completely, including the file identity of every file in it, it lists nothing from that directory and says so in the run details. Neither case makes the scan a [partial scan](#partial-scans), and qui still cleans up your other scan paths.
+
+Another active instance whose torrents live below a link base directory protects them there, as described in [How it works](#how-it-works). If that instance shares only a link base directory with the scan, and qui knows its save paths but cannot read its torrent files, the scan lists nothing from the link base directories, says so in the run details, and cleans up your other scan paths as before.
+
+A torrent can also reach a link base directory under a different name, through a bind mount or a symbolic link. The scan does not see that for the torrents of another instance, so qui checks again when you confirm a deletion that holds rows from a link base directory. It reads the torrents and their file lists from the scanned instance and from every other active instance that shares the filesystem, and compares file identity. This includes the helper torrents of [Transfers](./transfers.md) and [Shares](./shares.md), also one that a canceled Transfer left behind. This check affects only the rows from a link base directory. The deletion treats the rows from your scan paths as before.
+
+- qui keeps a row if a torrent uses its file, or uses a file or folder in it. qui also keeps a row that it could not check.
+- qui keeps every link base directory row of the deletion if it can list the torrents, but not the torrent files, of an instance that shares no scan path with the scan, or if it is not allowed to look up a path that a torrent uses.
+- qui keeps every link base directory row of the deletion while the scanned instance or one of the others has a torrent whose files qBittorrent cannot list yet, for example a magnet link that waits for its metadata, or while a [Transfer](./transfers.md) runs there. The run details name the reason. The scan already warns about it when it knows of such a torrent or Transfer. Wait until the torrent or the Transfer is done, or remove it, then run a new scan.
+
+If qui cannot reach one of these instances at all, or cannot read the torrent files of one that shares a scan path, the deletion fails and deletes nothing, as it always did.
+
+On a [remote instance](./ssh-access.md) that qui reaches over SFTP only, qui cannot read file identity. It lists the files in a link base directory without that check, as it lists the files of your scan paths. Such a scan can be previewed and exported, but not deleted.
+
 ## Abandoned directories
 
 Moves and deletions leave empty directories behind. qui removes the leftover folders of the deletes and moves it makes or proxies itself (see [Deleting and moving torrents](./torrent-management.md#deleting-and-moving-torrents)). Deletes made in the qBittorrent WebUI, by qBittorrent's share limits, or by a client that bypasses the proxy still leave them. Orphan scan reports files, so an empty directory is never flagged, and the tree fills up with them over time.
@@ -105,6 +136,7 @@ A single file that survives the run keeps its whole chain of parent directories.
 These are never reported, even when empty:
 
 - A scan root itself.
+- A link base directory.
 - A category destination, or any directory above one. qBittorrent will save into it again. qui works out a category's directory the same way qBittorrent does, including one that inherits from a parent category.
 - The download path while it is turned on, a category's download folder, or any directory above one. qBittorrent will download into it again. qui works out a category's download folder the same way qBittorrent does: its own download path, the one it takes from its parent category, or its folder in its parent category's download folder or in the download path, even when the download path is turned off.
 - A folder that qBittorrent monitors for `.torrent` files, the save path set for it, or any directory above one. If qui removes a monitored folder, qBittorrent stops watching it until qBittorrent restarts.
@@ -168,7 +200,7 @@ This includes a stopped torrent with nothing downloaded, a checking, moving or e
 | Including category paths | Also walk every category destination, explicit or inherited | Disabled |
 | Delete abandoned directories | Report directories this run empties | Disabled |
 | Auto-cleanup | Delete orphans from complete scheduled scans without manual confirmation | Disabled |
-| Max files threshold | If the orphan file count is at or below this threshold, auto-delete orphans. If the scan finds more, it deletes nothing and waits for your review. qui counts every orphan file that the scan finds, also the ones beyond `Max items per run`. A Blu-ray or DVD folder counts as one file. Other directories do not count. | 100 |
+| Max files threshold | If the orphan file count is at or below this threshold, auto-delete orphans. If the scan finds more, it deletes nothing and waits for your review. qui counts every orphan file that the scan finds, also the ones beyond `Max items per run`. A Blu-ray or DVD folder counts as one file. Other directories do not count, and neither do the files that only a [link base directory](#link-base-directories) brings into the scan. | 100 |
 
 <OrphanScanDefaultIgnores />
 

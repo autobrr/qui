@@ -66,7 +66,7 @@ type OrphanScanSettingsPayload struct {
 	PreviewSort         *models.OrphanScanPreviewSort `json:"previewSort" api:"enum"`
 	MaxFilesPerRun      *int                          `json:"maxFilesPerRun" minimum:"1"`
 	AutoCleanupEnabled  *bool                         `json:"autoCleanupEnabled" desc:"Auto-Cleanup for Scheduled Scans. When enabled, scheduled scans will automatically delete orphans without requiring manual confirmation. Manual scans will always show a preview first."`
-	AutoCleanupMaxFiles *int                          `json:"autoCleanupMaxFiles" minimum:"1" desc:"Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories do not count toward it."`
+	AutoCleanupMaxFiles *int                          `json:"autoCleanupMaxFiles" minimum:"1" desc:"Max Files Threshold. Safety limit: if a scheduled scan finds more orphan files than this threshold, it will skip auto-cleanup and require manual review. qui counts every orphan file that the scan finds, also the ones that Max Items leaves out of the preview. A Blu-ray or DVD folder counts as one file. Abandoned directories, and files that only a link base directory brings into the scan, do not count toward it."`
 	ScanDefaultSavePath *bool                         `json:"scanDefaultSavePath"`
 	ScanCategoryPaths   *bool                         `json:"scanCategoryPaths" desc:"Cleared when scanDefaultSavePath is false"`
 	DeleteAbandonedDirs *bool                         `json:"deleteAbandonedDirs"`

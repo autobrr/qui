@@ -539,6 +539,7 @@ orphan_scan_files.file_path
 orphan_scan_files.file_size
 orphan_scan_files.id
 orphan_scan_files.is_abandoned_dir
+orphan_scan_files.link_base_dir_only
 orphan_scan_files.modified_at
 orphan_scan_files.run_id
 orphan_scan_files.status
@@ -547,12 +548,14 @@ orphan_scan_runs.completed_at
 orphan_scan_runs.error_message
 orphan_scan_runs.files_deleted
 orphan_scan_runs.files_found
+orphan_scan_runs.files_kept
 orphan_scan_runs.filesystem_endpoint
 orphan_scan_runs.filesystem_mode
 orphan_scan_runs.folders_deleted
 orphan_scan_runs.id
 orphan_scan_runs.identity_complete
 orphan_scan_runs.instance_id
+orphan_scan_runs.link_base_dirs
 orphan_scan_runs.partial
 orphan_scan_runs.scan_paths
 orphan_scan_runs.started_at

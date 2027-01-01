@@ -242,3 +242,35 @@ func TestBuildFileMap_NoRouteKeepsTheScan(t *testing.T) {
 	require.Empty(t, result.skippedRoots)
 	require.Equal(t, []string{filepath.Join(f.root, "library")}, result.scanRoots)
 }
+
+func TestExecuteScan_ProtectsRoutedFilesBelowTheLinkBaseDirectory(t *testing.T) {
+	t.Parallel()
+
+	f := newRouteFixture(t, false)
+	f.torrents = []qbt.Torrent{{Hash: hPending, SavePath: "/seeds/links/tracker", ContentPath: "/seeds/links/tracker/Show", State: qbt.TorrentStatePausedUp}}
+	f.files[hPending] = qbt.TorrentFiles{{Name: "Show/e01.mkv", Size: 1}}
+	writeFile(t, filepath.Join(f.root, "library", "own.mkv"))
+	writeFile(t, filepath.Join(f.baseDir, "tracker", "Show", "e01.mkv"))
+	stray := filepath.Join(f.baseDir, "stray.mkv")
+	writeFile(t, stray)
+	_, err := f.store.UpsertSettings(t.Context(), &models.OrphanScanSettings{
+		InstanceID:          f.source.ID,
+		IgnorePaths:         []string{},
+		ScanIntervalHours:   24,
+		PreviewSort:         "size_desc",
+		MaxFilesPerRun:      1000,
+		AutoCleanupMaxFiles: 100,
+	})
+	require.NoError(t, err)
+	stubSync(f.svc).folders(qbittorrent.InstanceFolders{})
+
+	runID, err := f.store.CreateRunIfNoActive(t.Context(), f.source.ID, "manual")
+	require.NoError(t, err)
+	f.svc.executeScan(t.Context(), f.source.ID, runID)
+
+	files, err := f.store.GetFilesForDeletion(t.Context(), runID)
+	require.NoError(t, err)
+	require.Len(t, files, 1)
+	require.Equal(t, stray, files[0].FilePath)
+	require.True(t, files[0].LinkBaseDirOnly)
+}

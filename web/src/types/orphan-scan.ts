@@ -17,7 +17,7 @@ export type OrphanScanRunStatus =
 
 export type OrphanScanTriggerType = "manual" | "scheduled"
 
-export type OrphanScanFileStatus = "pending" | "deleted" | "skipped" | "failed"
+export type OrphanScanFileStatus = "pending" | "deleted" | "skipped" | "failed" | "kept"
 
 export type OrphanScanPreviewSort = "size_desc" | "directory_size_desc"
 
@@ -71,6 +71,10 @@ export interface OrphanScanRun {
   completedAt?: string | null
   filesystemMode: FilesystemMode
   identityComplete: boolean
+  linkBaseDirs?: string[]
+  linkBaseDirCount: number
+  linkBaseDirFiles?: number
+  filesKept: number
   progress?: OrphanScanProgress
 }
 
@@ -91,6 +95,7 @@ export interface OrphanScanFile {
   filePath: FilePath
   fileSize: number
   isAbandonedDir: boolean
+  linkBaseDirOnly: boolean
   modifiedAt?: string | null
   status: OrphanScanFileStatus
   errorMessage?: string | null

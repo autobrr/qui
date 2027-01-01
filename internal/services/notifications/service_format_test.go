@@ -5,6 +5,7 @@ package notifications
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -193,6 +194,14 @@ func TestFormatEventPartialOrphanScan(t *testing.T) {
 	require.Contains(t, message, "Warning:")
 	require.Contains(t, message, "/data/missing")
 	require.Contains(t, message, "Automatic cleanup is disabled")
+}
+
+func TestFormatEventOrphanScanNamesKeptFiles(t *testing.T) {
+	t.Parallel()
+	for kept, want := range map[int]bool{0: false, 1: true} {
+		_, message := (&Service{}).formatEvent(t.Context(), Event{Type: EventOrphanScanCompleted, InstanceName: "Test instance", OrphanScanFilesKept: kept}, true)
+		require.Equal(t, want, strings.Contains(message, "Kept for review: "+strconv.Itoa(kept)))
+	}
 }
 
 func TestFormatEventSystemNoticeNamesNoInstance(t *testing.T) {
