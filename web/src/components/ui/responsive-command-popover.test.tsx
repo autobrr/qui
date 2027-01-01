@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
@@ -14,19 +14,21 @@ import { ResponsiveCommand, ResponsiveCommandInput, ResponsiveCommandItem, Respo
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn()
+  Element.prototype.setPointerCapture = vi.fn()
 })
 
 afterEach(() => {
   Reflect.deleteProperty(Element.prototype, "scrollIntoView")
+  Reflect.deleteProperty(Element.prototype, "setPointerCapture")
 })
 
-function renderPicker() {
+function renderPicker(onSelect?: (value: string) => void) {
   return render(
     <ResponsiveCommandPopover open onOpenChange={() => {}} title="Category" trigger={<button type="button">Pick</button>}>
       <ResponsiveCommand>
         <ResponsiveCommandInput aria-label="Search categories" />
         <ResponsiveCommandList>
-          <ResponsiveCommandItem value="movies">Movies</ResponsiveCommandItem>
+          <ResponsiveCommandItem value="movies" onSelect={onSelect}>Movies</ResponsiveCommandItem>
         </ResponsiveCommandList>
       </ResponsiveCommand>
     </ResponsiveCommandPopover>
@@ -58,6 +60,22 @@ describe("ResponsiveCommandPopover", () => {
 
     await waitFor(() => expect(document.activeElement).not.toBe(document.body))
     expect(document.activeElement === search).toBe(searchFocused)
+  })
+
+  it.each([
+    ["tap", 4, ["movies"]],
+    ["scroll", 40, []],
+  ])("on a phone, a %s on an item picks the right values", (_gesture, moved, picked) => {
+    stubPhone("upright")
+    const onSelect = vi.fn()
+    renderPicker(onSelect)
+    const item = screen.getByRole("option", { name: "Movies" })
+
+    fireEvent.pointerDown(item, { pointerType: "touch", clientX: 100, clientY: 100 })
+    fireEvent.pointerUp(item, { pointerType: "touch", clientX: 100, clientY: 100 + moved })
+    fireEvent.click(item)
+
+    expect(onSelect.mock.calls.flat()).toEqual(picked)
   })
 
   it("lifts its drawer above the keyboard", () => {
