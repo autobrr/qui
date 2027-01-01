@@ -84,14 +84,12 @@ func TestCancelRun_DuringAutoCleanupDeletionReturnsConflict(t *testing.T) {
 		run, err := f.store.GetRun(t.Context(), 1)
 		return err == nil && run != nil && run.Status == "deleting"
 	}, 5*time.Second, 10*time.Millisecond)
-	// Wait for TriggerScan's scan cleanup to remove the scan cancel entry.
-	// With a shared map this is where the deletion entry used to be lost.
 	require.Eventually(t, func() bool {
 		f.svc.cancelMu.Lock()
 		defer f.svc.cancelMu.Unlock()
 		_, ok := f.svc.cancelFuncs[runID]
 		return !ok
-	}, 5*time.Second, 10*time.Millisecond)
+	}, 5*time.Second, 10*time.Millisecond, "the scan must drop its cancel entry while the deletion runs")
 
 	require.ErrorIs(t, f.svc.CancelRun(t.Context(), 1), ErrCannotCancelDuringDeletion)
 	require.Equal(t, "deleting", string(f.run(t, 1).Status))
@@ -121,8 +119,6 @@ func TestCancelRun_DuringPreviewRaceKeepsCanceled(t *testing.T) {
 	require.NoError(t, err)
 	<-blocked
 
-	// Write the canceled state while the worker's context is still live,
-	// then let the worker reach MarkRunPreviewReady.
 	updated, err := f.store.CancelRunIfCancelable(t.Context(), runID)
 	require.NoError(t, err)
 	require.True(t, updated)
@@ -169,9 +165,9 @@ func TestCancelRun_LosesRaceKeepsNewStatus(t *testing.T) {
 			run := f.scan(t, "manual")
 			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
 
-			// CancelRun calls this after it reads the status and before it writes canceled.
 			var raceErr error
-			f.svc.cancelFuncs[run.ID] = func() { raceErr = tt.race(t.Context(), f.store, run.ID) }
+			raceBetweenStatusReadAndWrite := func() { raceErr = tt.race(t.Context(), f.store, run.ID) }
+			f.svc.cancelFuncs[run.ID] = raceBetweenStatusReadAndWrite
 
 			err := f.svc.CancelRun(t.Context(), run.ID)
 			require.NoError(t, raceErr)
