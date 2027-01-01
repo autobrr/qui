@@ -1482,7 +1482,10 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			continue
 		}
 
-		disp, err := safeDeleteTarget(ctx, scanRoot, f.FilePath, protected, deleteBackend)
+		changedSinceScan := func(info *fsops.LstatInfo) (string, error) {
+			return entryChange(ctx, f, info, mode, deleteBackend, instance)
+		}
+		disp, changeReason, err := safeDeleteUnchanged(ctx, scanRoot, f.FilePath, protected, deleteBackend, changedSinceScan)
 		if err != nil {
 			s.updateFileStatus(ctx, f.ID, "failed", err.Error())
 			log.Warn().Err(err).Str("path", f.FilePath).Msg("orphanscan: failed to delete target")
@@ -1502,6 +1505,8 @@ func (s *Service) executeDeletion(ctx context.Context, instanceID int, runID int
 			s.updateFileStatus(ctx, f.ID, "skipped", "file no longer exists")
 		case deleteDispositionSkippedIgnored:
 			s.updateFileStatus(ctx, f.ID, "skipped", "path is protected by ignore paths")
+		case deleteDispositionSkippedChanged:
+			s.updateFileStatus(ctx, f.ID, "skipped", changeReason)
 		case deleteDispositionDeleted:
 			s.updateFileStatus(ctx, f.ID, "deleted", "")
 			filesDeleted++

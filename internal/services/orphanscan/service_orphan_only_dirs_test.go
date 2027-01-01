@@ -14,6 +14,7 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
@@ -46,6 +47,7 @@ type orphanOnlyOptions struct {
 	savePath            func(defaultSavePath string) string
 	ignorePaths         func(defaultSavePath string) []string
 	events              chan notifications.Event
+	newDB               func(t testing.TB, name string) *database.DB
 	beforeScan          func(svc *Service, torrentSavePath string)
 }
 
@@ -68,7 +70,11 @@ func newOrphanOnlyFixture(t *testing.T, dbName string, opts orphanOnlyOptions, b
 	require.NoError(t, os.WriteFile(ownedFile, []byte("x"), 0o600))
 	build(defaultSavePath)
 
-	db := testdb.NewMigratedSQLite(t, dbName)
+	newDB := opts.newDB
+	if newDB == nil {
+		newDB = testdb.NewMigratedSQLite
+	}
+	db := newDB(t, dbName)
 	instanceStore, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
 	require.NoError(t, err)
 	_, err = instanceStore.Create(t.Context(), "test", "http://127.0.0.1:8080", "user", "pass", nil, nil, false, nil)

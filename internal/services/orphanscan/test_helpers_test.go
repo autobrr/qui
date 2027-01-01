@@ -78,3 +78,9 @@ func sameFile(paths ...string) map[string]hardlink.FileID {
 	}
 	return ids
 }
+
+func safeDeleteTarget(ctx context.Context, scanRoot, target string, protected *protectedPaths, backend fsops.Backend) (deleteDisposition, error) {
+	unchanged := func(*fsops.LstatInfo) (string, error) { return "", nil }
+	disp, _, err := safeDeleteUnchanged(ctx, scanRoot, target, protected, backend, unchanged)
+	return disp, err
+}
