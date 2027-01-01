@@ -224,28 +224,18 @@ const ResponsiveCommandItem = React.forwardRef<
     }
   }, []);
 
-  const onSelectRef = React.useRef(onSelect);
-  const valueRef = React.useRef(props.value);
-  React.useEffect(() => {
-    onSelectRef.current = onSelect;
-    valueRef.current = props.value;
-  });
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (isMobile && onSelect && e.pointerType === "touch" && touchStart.current) {
+      const dx = Math.abs(e.clientX - touchStart.current.x);
+      const dy = Math.abs(e.clientY - touchStart.current.y);
 
-  const handlePointerUp = React.useCallback(
-    (e: React.PointerEvent) => {
-      if (isMobile && onSelectRef.current && e.pointerType === "touch" && touchStart.current) {
-        const dx = Math.abs(e.clientX - touchStart.current.x);
-        const dy = Math.abs(e.clientY - touchStart.current.y);
-
-        if (dx < TOUCH_SLOP && dy < TOUCH_SLOP) {
-          e.preventDefault();
-          onSelectRef.current(valueRef.current ?? "");
-        }
+      if (dx < TOUCH_SLOP && dy < TOUCH_SLOP) {
+        e.preventDefault();
+        onSelect(props.value ?? "");
       }
-      touchStart.current = null;
-    },
-    [isMobile]
-  );
+    }
+    touchStart.current = null;
+  };
 
   const handleSelect = React.useCallback(
     (value: string) => {

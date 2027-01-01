@@ -179,6 +179,42 @@ func filterRecheckBlockedSource(candidate CrossSeedCandidate, req *CrossSeedRequ
 	return filtered, len(filtered.Torrents) != len(candidate.Torrents)
 }
 
+type addAttempt struct {
+	s             *singleAdd
+	candidate     CrossSeedCandidate
+	torrentBytes  []byte
+	torrentHash   infohash.Hash
+	torrentHashV2 infohash.Hash
+	torrentName   string
+	req           *CrossSeedRequest
+	sourceRelease *rls.Release
+	sourceFiles   qbt.TorrentFiles
+	torrentInfo   *metainfo.Info
+
+	result InstanceCrossSeedResult
+	check  PreAddCheck
+	facts  AddFacts
+	plan   *crossSeedAddPlan
+	props  *qbt.TorrentProperties
+
+	useReflinkMode     bool
+	useHardlinkMode    bool
+	fileSizeMismatches []contentFileSizeMismatch
+	pieceSafety        PieceBoundarySafetyResult
+	sourceRoot         string
+	candidateRoot      string
+	rootlessContentDir string
+
+	baseCategory                string
+	crossCategory               string
+	categorySavePath            string
+	actualCategorySavePath      string
+	crossCategoryActualSavePath string
+	categoryCreationFailed      bool
+
+	placement AddPlacement
+}
+
 func (s *singleAdd) process(
 	ctx context.Context,
 	candidate CrossSeedCandidate,
@@ -212,517 +248,591 @@ func (s *singleAdd) process(
 		return result
 	}
 
-	facts := AddFacts{
-		SizeOnlyAlbum:          isSizeOnlyGazelleAlbum(req),
-		SkipRecheck:            req.SkipRecheck,
-		SkipAutoResume:         req.SkipAutoResume,
-		StartRunning:           req.StartPaused != nil && !*req.StartPaused,
-		SkipPieceBoundaryCheck: req.SkipPieceBoundarySafetyCheck,
+	a := &addAttempt{
+		result:        result,
+		check:         check,
+		s:             s,
+		candidate:     candidate,
+		torrentBytes:  torrentBytes,
+		torrentHash:   torrentHash,
+		torrentHashV2: torrentHashV2,
+		torrentName:   torrentName,
+		req:           req,
+		sourceRelease: sourceRelease,
+		sourceFiles:   sourceFiles,
+		torrentInfo:   torrentInfo,
 	}
-	refused := func(f AddFacts) bool {
-		v := f.Verdict()
-		if v.Refused {
-			result.Status = v.Status
-			result.Message = v.Message
-		}
-		return v.Refused
+	if !a.checkRequest() || !a.choosePlan(ctx) || !a.loadProperties(ctx) {
+		return a.result
 	}
+	a.compareFiles()
+	if !a.chooseLinkMode(ctx) || !a.checkSafety() {
+		return a.result
+	}
+	a.detectRoots()
+	a.resolveCategory(ctx)
+	if a.tryLinkModes(ctx) || !a.checkRegularAdd(ctx) || !a.place(ctx) {
+		return a.result
+	}
+	a.add(ctx)
+	return a.result
+}
 
-	if candidate.titleRescue {
-		facts.Verify = VerifyTitleRescue
-		if refused(facts) {
-			return result
-		}
+func (a *addAttempt) refused(facts AddFacts) bool {
+	v := facts.Verdict()
+	if v.Refused {
+		a.result.Status = v.Status
+		a.result.Message = v.Message
 	}
+	return v.Refused
+}
 
+func (a *addAttempt) checkRequest() bool {
+	a.facts = AddFacts{
+		SizeOnlyAlbum:          isSizeOnlyGazelleAlbum(a.req),
+		SkipRecheck:            a.req.SkipRecheck,
+		SkipAutoResume:         a.req.SkipAutoResume,
+		StartRunning:           a.req.StartPaused != nil && !*a.req.StartPaused,
+		SkipPieceBoundaryCheck: a.req.SkipPieceBoundarySafetyCheck,
+	}
+	if a.candidate.titleRescue {
+		a.facts.Verify = VerifyTitleRescue
+		return !a.refused(a.facts)
+	}
+	return true
+}
+
+func (a *addAttempt) verifyReasonFor(plan *crossSeedAddPlan) VerifyReason {
+	crossesFixTag := a.s.matcher().crossesFixTag(a.candidate, a.req, fixTagSides{
+		local:         &plan.torrent,
+		localFiles:    plan.files,
+		incoming:      a.sourceRelease,
+		incomingName:  a.torrentName,
+		incomingFiles: a.sourceFiles,
+	})
+	return verifyReason(a.candidate, plan.torrent.Hash, a.req, crossesFixTag)
+}
+
+func (a *addAttempt) choosePlan(ctx context.Context) bool {
+	s, candidate := a.s, a.candidate
 	var candidateRead qbittorrent.FileListRead
-	if req.SearchDecision.catalog() {
+	if a.req.SearchDecision.catalog() {
 		candidateRead.Freshness = qbittorrent.FilesFresh()
 	}
 	candidateFilesByHash := batchLoadCandidateFiles(ctx, s.syncManager, candidate.InstanceID, candidate.Torrents, candidateRead)
 	tolerancePercent := defaultSizeMismatchTolerancePercent
-	planCandidate, verificationSourceExcluded := filterRecheckBlockedSource(candidate, req)
-	addPlan, rejectReason := s.selectBestCandidateAddPlan(ctx, planCandidate, sourceRelease, sourceFiles, candidateFilesByHash, tolerancePercent, req)
+	planCandidate, verificationSourceExcluded := filterRecheckBlockedSource(candidate, a.req)
+	addPlan, rejectReason := s.selectBestCandidateAddPlan(ctx, planCandidate, a.sourceRelease, a.sourceFiles, candidateFilesByHash, tolerancePercent, a.req)
 	if addPlan == nil && verificationSourceExcluded {
-		blockedPlan, blockedReason := s.selectBestCandidateAddPlan(ctx, candidate, sourceRelease, sourceFiles, candidateFilesByHash, tolerancePercent, req)
+		blockedPlan, blockedReason := s.selectBestCandidateAddPlan(ctx, candidate, a.sourceRelease, a.sourceFiles, candidateFilesByHash, tolerancePercent, a.req)
 		if blockedPlan != nil {
-			blockedFacts := facts
-			blockedFacts.Verify = verifyReason(candidate, blockedPlan.torrent.Hash, req, s.matcher().crossesFixTag(candidate, req, fixTagSides{local: &blockedPlan.torrent, localFiles: blockedPlan.files, incoming: sourceRelease, incomingName: torrentName, incomingFiles: sourceFiles}))
-			if refused(blockedFacts) {
-				return result
+			blockedFacts := a.facts
+			blockedFacts.Verify = a.verifyReasonFor(blockedPlan)
+			if a.refused(blockedFacts) {
+				return false
 			}
 		}
-		if rejectReason == "" {
-			rejectReason = blockedReason
-		}
+		rejectReason = cmp.Or(rejectReason, blockedReason)
 	}
 	if addPlan == nil {
-		result.Status = runresult.NoMatch
-		result.Message = rejectReason
+		a.result.Status = runresult.NoMatch
+		a.result.Message = rejectReason
 
 		log.Debug().
 			Int("instanceID", candidate.InstanceID).
 			Str("instanceName", candidate.InstanceName).
-			Stringer("torrentHash", torrentHash).
+			Stringer("torrentHash", a.torrentHash).
 			Str("reason", rejectReason).
 			Msg("Cross-seed apply skipped: no best candidate match after file-level validation")
 
-		return result
+		return false
 	}
-	candidate.filePairs = addPlan.filePairs
-	facts.MappedFiles = len(addPlan.filePairs) > 0
-	matchedTorrent := &addPlan.torrent
-	candidateFiles := addPlan.files
-	matchType := addPlan.matchType
-	manualUnvalidated := matchType == manualMatchType
-	facts.Verify = verifyReason(candidate, matchedTorrent.Hash, req, s.matcher().crossesFixTag(candidate, req, fixTagSides{local: matchedTorrent, localFiles: addPlan.files, incoming: sourceRelease, incomingName: torrentName, incomingFiles: sourceFiles}))
-	facts.ExactMatch = matchType == "exact"
-	facts.UnvalidatedManual = manualUnvalidated
-	if refused(facts) {
-		return result
-	}
+	a.plan = addPlan
+	a.candidate.filePairs = addPlan.filePairs
+	a.facts.MappedFiles = len(addPlan.filePairs) > 0
+	a.facts.Verify = a.verifyReasonFor(addPlan)
+	a.facts.ExactMatch = addPlan.matchType == "exact"
+	a.facts.UnvalidatedManual = addPlan.matchType == manualMatchType
+	return !a.refused(a.facts)
+}
 
-	props, err := s.syncManager.GetTorrentProperties(ctx, candidate.InstanceID, matchedTorrent.Hash)
+func (a *addAttempt) loadProperties(ctx context.Context) bool {
+	props, err := a.s.syncManager.GetTorrentProperties(ctx, a.candidate.InstanceID, a.plan.torrent.Hash)
 	if err != nil {
-		result.Message = fmt.Sprintf("Failed to get torrent properties: %v", err)
-		return result
+		a.result.Message = fmt.Sprintf("Failed to get torrent properties: %v", err)
+		return false
 	}
+	a.props = props
+	return true
+}
 
-	addPolicy := PolicyForSourceFiles(sourceFiles)
-	facts.DiscMarker = addPolicy.DiscMarker
+func (a *addAttempt) compareFiles() {
+	addPolicy := PolicyForSourceFiles(a.sourceFiles)
+	a.facts.DiscMarker = addPolicy.DiscMarker
 
 	if addPolicy.DiscLayout {
 		log.Info().
-			Int("instanceID", candidate.InstanceID).
-			Str("instanceName", candidate.InstanceName).
-			Stringer("torrentHash", torrentHash).
+			Int("instanceID", a.candidate.InstanceID).
+			Str("instanceName", a.candidate.InstanceName).
+			Stringer("torrentHash", a.torrentHash).
 			Str("discMarker", addPolicy.DiscMarker).
 			Msg("[CROSSSEED] Disc layout detected - torrent will be added paused and only resumed after full recheck")
 	}
 
-	requiresAlignment := !manualUnvalidated && needsRenameAlignment(torrentName, matchedTorrent.Name, sourceFiles, candidateFiles)
-	if facts.MappedFiles {
-		requiresAlignment = false
-		for _, pair := range addPlan.filePairs {
-			if pair.sourcePath != pair.candidatePath {
-				requiresAlignment = true
-				break
-			}
-		}
+	a.facts.Align = !a.facts.UnvalidatedManual && needsRenameAlignment(a.torrentName, a.plan.torrent.Name, a.sourceFiles, a.plan.files)
+	if a.facts.MappedFiles {
+		a.facts.Align = slices.ContainsFunc(a.plan.filePairs, func(pair catalogFilePair) bool {
+			return pair.sourcePath != pair.candidatePath
+		})
 	}
-
-	hasExtraFiles := hasExtraSourceFiles(sourceFiles, candidateFiles)
-	if len(addPlan.filePairs) > 0 {
-		hasExtraFiles = len(addPlan.filePairs) < len(sourceFiles)
+	a.facts.PendingFiles = hasExtraSourceFiles(a.sourceFiles, a.plan.files)
+	if a.facts.MappedFiles {
+		a.facts.PendingFiles = len(a.plan.filePairs) < len(a.sourceFiles)
 	}
+	a.facts.RenameOnly = a.facts.Align && !a.facts.PendingFiles &&
+		shouldAlignFilesWithCandidate(a.sourceRelease, a.plan.candidateRelease)
+}
 
-	matchedRelease := addPlan.candidateRelease
-	renameOnlyAlignment := requiresAlignment && !hasExtraFiles &&
-		shouldAlignFilesWithCandidate(sourceRelease, matchedRelease)
-	facts.Align = requiresAlignment
-	facts.RenameOnly = renameOnlyAlignment
-	facts.PendingFiles = hasExtraFiles
-
+func (a *addAttempt) chooseLinkMode(ctx context.Context) bool {
 	var instance *models.Instance
 	var instanceErr error
-	if candidate.route != nil {
-		if manualUnvalidated {
-			result.Message = "A routed cross-seed needs hardlink or reflink mode, and an unvalidated Manual match cannot use it"
-			return result
+	if a.candidate.route != nil {
+		if a.facts.UnvalidatedManual {
+			a.result.Message = "A routed cross-seed needs hardlink or reflink mode, and an unvalidated Manual match cannot use it"
+			return false
 		}
-		if status, message, refused := s.placement.loadSource(ctx, candidate.route, candidate.InstanceID); refused {
-			return candidate.newResult(status, message)
+		if status, message, refused := a.s.placement.loadSource(ctx, a.candidate.route, a.candidate.InstanceID); refused {
+			a.result = a.candidate.newResult(status, message)
+			return false
 		}
-		instance = candidate.route.source
+		instance = a.candidate.route.source
 	} else {
-		instance, instanceErr = s.instanceStore.Get(ctx, candidate.InstanceID)
+		instance, instanceErr = a.s.instanceStore.Get(ctx, a.candidate.InstanceID)
 	}
-	useReflinkMode := instanceErr == nil && instance != nil && instance.UseReflinks && !manualUnvalidated
-	useHardlinkMode := instanceErr == nil && instance != nil && instance.UseHardlinks && !instance.UseReflinks && !manualUnvalidated
-
-	facts.ReflinkAdd = useReflinkMode
-
-	var fileSizeMismatches []contentFileSizeMismatch
-	facts.SizeMismatch, fileSizeMismatches = hasContentFileSizeMismatch(sourceFiles, candidateFiles, s.stringNormalizer)
-	if len(addPlan.filePairs) > 0 {
-		facts.SizeMismatch = false
-		fileSizeMismatches = nil
+	if instanceErr == nil && instance != nil && !a.facts.UnvalidatedManual {
+		a.useReflinkMode = instance.UseReflinks
+		a.useHardlinkMode = instance.UseHardlinks && !instance.UseReflinks
 	}
+	a.facts.ReflinkAdd = a.useReflinkMode
+	return true
+}
 
-	var pieceSafety PieceBoundarySafetyResult
-	if hasExtraFiles && torrentInfo != nil {
-		facts.UnsafePieces, pieceSafety = hasUnsafeUnmaterializedPieces(torrentInfo, sourceFiles, candidateFiles, addPlan.filePairs)
+func (a *addAttempt) checkSafety() bool {
+	a.facts.SizeMismatch, a.fileSizeMismatches = hasContentFileSizeMismatch(a.sourceFiles, a.plan.files, a.s.stringNormalizer)
+	if a.facts.MappedFiles {
+		a.facts.SizeMismatch = false
+		a.fileSizeMismatches = nil
 	}
-
-	logSafetyRefusal := func() {
-		switch result.Status {
-		case runresult.Rejected:
-			log.WithLevel(s.sizeMismatchLogLevel(torrentHash.String(), matchedTorrent.Hash)).
-				Int("instanceID", candidate.InstanceID).
-				Str("instanceName", candidate.InstanceName).
-				Stringer("torrentHash", torrentHash).
-				Str("matchedHash", matchedTorrent.Hash).
-				Str("matchType", matchType).
-				Strs("mismatchedFiles", contentFileSizeMismatchSourceFiles(fileSizeMismatches)).
-				Interface("fileSizeMismatches", fileSizeMismatches).
-				Msg("Cross-seed rejected: content file size mismatch - refusing to proceed to avoid potential data corruption")
-		case runresult.UnsafePieces:
-			log.Warn().
-				Int("instanceID", candidate.InstanceID).
-				Stringer("torrentHash", torrentHash).
-				Str("matchedHash", matchedTorrent.Hash).
-				Str("matchType", matchType).
-				Int("violationCount", len(pieceSafety.UnsafeBoundaries)).
-				Int64("pieceLength", torrentInfo.PieceLength).
-				Msg("[CROSSSEED] Skipped: piece boundary violation - extra files share pieces with content files")
-
-			if len(pieceSafety.UnsafeBoundaries) > 0 {
-				v := pieceSafety.UnsafeBoundaries[0]
-				log.Debug().
-					Int64("boundaryOffset", v.Offset).
-					Int("pieceIndex", v.PieceIndex).
-					Str("contentFile", v.ContentFile).
-					Str("ignoredFile", v.IgnoredFile).
-					Msg("[CROSSSEED] First piece boundary violation detail")
-			}
-		}
-	}
-	logPieceBoundaryCheckOff := func() {
-		if hasExtraFiles && torrentInfo != nil && req.SkipPieceBoundarySafetyCheck {
-			log.Debug().
-				Int("instanceID", candidate.InstanceID).
-				Stringer("torrentHash", torrentHash).
-				Msg("[CROSSSEED] Piece boundary safety check skipped by user setting")
-		}
+	if a.facts.PendingFiles && a.torrentInfo != nil {
+		a.facts.UnsafePieces, a.pieceSafety = hasUnsafeUnmaterializedPieces(a.torrentInfo, a.sourceFiles, a.plan.files, a.plan.filePairs)
 	}
 
-	if refused(facts) {
-		if result.Status == runresult.SkippedRecheck {
+	if a.refused(a.facts) {
+		if a.result.Status == runresult.SkippedRecheck {
 			log.Info().
-				Int("instanceID", candidate.InstanceID).
-				Stringer("torrentHash", torrentHash).
-				Str("discMarker", addPolicy.DiscMarker).
-				Bool("requiresAlignment", requiresAlignment).
-				Bool("hasExtraFiles", hasExtraFiles).
+				Int("instanceID", a.candidate.InstanceID).
+				Stringer("torrentHash", a.torrentHash).
+				Str("discMarker", a.facts.DiscMarker).
+				Bool("requiresAlignment", a.facts.Align).
+				Bool("hasExtraFiles", a.facts.PendingFiles).
 				Msg("Cross-seed skipped because recheck is required and skip recheck is enabled")
 		}
-		logSafetyRefusal()
-		return result
+		a.logSafetyRefusal()
+		return false
 	}
-	if !useReflinkMode {
-		logPieceBoundaryCheckOff()
+	if !a.useReflinkMode {
+		a.logPieceBoundaryCheckOff()
 	}
+	return true
+}
 
-	sourceRoot := detectCommonRoot(sourceFiles)
-	candidateRoot := detectCommonRoot(candidateFiles)
+func (a *addAttempt) logSafetyRefusal() {
+	switch a.result.Status {
+	case runresult.Rejected:
+		log.WithLevel(a.s.sizeMismatchLogLevel(a.torrentHash.String(), a.plan.torrent.Hash)).
+			Int("instanceID", a.candidate.InstanceID).
+			Str("instanceName", a.candidate.InstanceName).
+			Stringer("torrentHash", a.torrentHash).
+			Str("matchedHash", a.plan.torrent.Hash).
+			Str("matchType", a.plan.matchType).
+			Strs("mismatchedFiles", contentFileSizeMismatchSourceFiles(a.fileSizeMismatches)).
+			Interface("fileSizeMismatches", a.fileSizeMismatches).
+			Msg("Cross-seed rejected: content file size mismatch - refusing to proceed to avoid potential data corruption")
+	case runresult.UnsafePieces:
+		log.Warn().
+			Int("instanceID", a.candidate.InstanceID).
+			Stringer("torrentHash", a.torrentHash).
+			Str("matchedHash", a.plan.torrent.Hash).
+			Str("matchType", a.plan.matchType).
+			Int("violationCount", len(a.pieceSafety.UnsafeBoundaries)).
+			Int64("pieceLength", a.torrentInfo.PieceLength).
+			Msg("[CROSSSEED] Skipped: piece boundary violation - extra files share pieces with content files")
+
+		if len(a.pieceSafety.UnsafeBoundaries) > 0 {
+			v := a.pieceSafety.UnsafeBoundaries[0]
+			log.Debug().
+				Int64("boundaryOffset", v.Offset).
+				Int("pieceIndex", v.PieceIndex).
+				Str("contentFile", v.ContentFile).
+				Str("ignoredFile", v.IgnoredFile).
+				Msg("[CROSSSEED] First piece boundary violation detail")
+		}
+	}
+}
+
+func (a *addAttempt) logPieceBoundaryCheckOff() {
+	if a.facts.PendingFiles && a.torrentInfo != nil && a.req.SkipPieceBoundarySafetyCheck {
+		log.Debug().
+			Int("instanceID", a.candidate.InstanceID).
+			Stringer("torrentHash", a.torrentHash).
+			Msg("[CROSSSEED] Piece boundary safety check skipped by user setting")
+	}
+}
+
+func (a *addAttempt) detectRoots() {
+	candidateFiles := a.plan.files
+	a.sourceRoot = detectCommonRoot(a.sourceFiles)
+	a.candidateRoot = detectCommonRoot(candidateFiles)
 
 	sourceFirstFile := ""
-	if len(sourceFiles) > 0 {
-		sourceFirstFile = sourceFiles[0].Name
+	if len(a.sourceFiles) > 0 {
+		sourceFirstFile = a.sourceFiles[0].Name
 	}
 	candidateFirstFile := ""
 	if len(candidateFiles) > 0 {
 		candidateFirstFile = candidateFiles[0].Name
 	}
 	log.Debug().
-		Str("sourceRoot", sourceRoot).
-		Str("candidateRoot", candidateRoot).
-		Int("sourceFileCount", len(sourceFiles)).
+		Str("sourceRoot", a.sourceRoot).
+		Str("candidateRoot", a.candidateRoot).
+		Int("sourceFileCount", len(a.sourceFiles)).
 		Int("candidateFileCount", len(candidateFiles)).
 		Str("sourceFirstFile", sourceFirstFile).
 		Str("candidateFirstFile", candidateFirstFile).
 		Msg("[CROSSSEED] Detected folder structure for layout decision")
 
-	isEpisodeInPack := addPlan.isEpisodeInPack
-	rootlessContentDir := rootlessDestDir(matchedTorrent, candidateFiles, isEpisodeInPack)
-	if facts.MappedFiles {
-		rootlessContentDir = ""
+	a.rootlessContentDir = rootlessDestDir(&a.plan.torrent, candidateFiles, a.plan.isEpisodeInPack)
+	if a.facts.MappedFiles {
+		a.rootlessContentDir = ""
+	}
+}
+
+func (a *addAttempt) resolveCategory(ctx context.Context) {
+	a.baseCategory, a.crossCategory = a.s.placement.determineCrossSeedCategory(ctx, a.req, &a.plan.torrent, nil)
+	if a.crossCategory == "" {
+		return
+	}
+	a.actualCategorySavePath = a.s.placement.baseCategorySavePath(ctx, a.candidate.InstanceID, a.baseCategory)
+	a.categorySavePath = a.actualCategorySavePath
+	if a.categorySavePath == "" {
+		a.categorySavePath = a.props.SavePath
+	}
+	if a.useReflinkMode || a.useHardlinkMode {
+		return
 	}
 
-	baseCategory, crossCategory := s.placement.determineCrossSeedCategory(ctx, req, matchedTorrent, nil)
-
-	var categorySavePath string
-	var actualCategorySavePath string
-	var crossCategoryActualSavePath string
-	var categoryCreationFailed bool
-	if crossCategory != "" {
-		actualCategorySavePath = s.placement.baseCategorySavePath(ctx, candidate.InstanceID, baseCategory)
-		categorySavePath = actualCategorySavePath
-		if categorySavePath == "" {
-			categorySavePath = props.SavePath
-		}
-
-		if !useReflinkMode && !useHardlinkMode {
-			actualPath, err := s.placement.ensureCrossCategory(ctx, candidate.InstanceID, crossCategory, categorySavePath, true)
-			if err != nil {
-				log.Warn().Err(err).
-					Str("category", crossCategory).
-					Str("savePath", categorySavePath).
-					Msg("[CROSSSEED] Failed to ensure category exists, continuing without category")
-				crossCategory = ""
-				categoryCreationFailed = true
-			} else {
-				crossCategoryActualSavePath = actualPath
-			}
-		}
+	actualPath, err := a.s.placement.ensureCrossCategory(ctx, a.candidate.InstanceID, a.crossCategory, a.categorySavePath, true)
+	if err != nil {
+		log.Warn().Err(err).
+			Str("category", a.crossCategory).
+			Str("savePath", a.categorySavePath).
+			Msg("[CROSSSEED] Failed to ensure category exists, continuing without category")
+		a.crossCategory = ""
+		a.categoryCreationFailed = true
+		return
 	}
+	a.crossCategoryActualSavePath = actualPath
+}
 
-	if useReflinkMode {
-		rlResult := s.processReflinkMode(
-			ctx, check, candidate, torrentBytes, torrentHash.String(), torrentName, req,
-			matchedTorrent, matchType, sourceFiles, candidateFiles, props,
-			baseCategory, crossCategory,
+func (a *addAttempt) tryLinkModes(ctx context.Context) bool {
+	if a.useReflinkMode {
+		rlResult := a.s.processReflinkMode(
+			ctx, a.check, a.candidate, a.torrentBytes, a.torrentHash.String(), a.torrentName, a.req,
+			&a.plan.torrent, a.plan.matchType, a.sourceFiles, a.plan.files, a.props,
+			a.baseCategory, a.crossCategory,
 		)
-		if rlResult.Used {
-			return rlResult.Result
+		if a.finishedBy(rlResult) {
+			return true
 		}
-		facts.LinkFallbackRecheck = facts.LinkFallbackRecheck || rlResult.RequiresFullRecheck
-		facts.LinkFallback = facts.LinkFallback || rlResult.FallbackToRegular
-
-		facts.ReflinkAdd = false
-		logPieceBoundaryCheckOff()
+		a.facts.ReflinkAdd = false
+		a.logPieceBoundaryCheckOff()
 	}
 
-	if useHardlinkMode {
-		hlResult := s.processHardlinkMode(
-			ctx, check, candidate, torrentBytes, torrentHash.String(), torrentName, req,
-			matchedTorrent, matchType, sourceFiles, candidateFiles, props,
-			baseCategory, crossCategory,
+	if a.useHardlinkMode {
+		hlResult := a.s.processHardlinkMode(
+			ctx, a.check, a.candidate, a.torrentBytes, a.torrentHash.String(), a.torrentName, a.req,
+			&a.plan.torrent, a.plan.matchType, a.sourceFiles, a.plan.files, a.props,
+			a.baseCategory, a.crossCategory,
 		)
-		if hlResult.Used {
-			return hlResult.Result
-		}
-		facts.LinkFallbackRecheck = facts.LinkFallbackRecheck || hlResult.RequiresFullRecheck
-		facts.LinkFallback = facts.LinkFallback || hlResult.FallbackToRegular
+		return a.finishedBy(hlResult)
 	}
-	if candidate.route != nil {
-		result.Message = "A routed cross-seed never falls back to a regular add"
-		return result
+	return false
+}
+
+func (a *addAttempt) finishedBy(link linkModeResult) bool {
+	if link.Used {
+		a.result = link.Result
+		return true
+	}
+	a.facts.LinkFallbackRecheck = a.facts.LinkFallbackRecheck || link.RequiresFullRecheck
+	a.facts.LinkFallback = a.facts.LinkFallback || link.FallbackToRegular
+	return false
+}
+
+func (a *addAttempt) checkRegularAdd(ctx context.Context) bool {
+	if a.candidate.route != nil {
+		a.result.Message = "A routed cross-seed never falls back to a regular add"
+		return false
 	}
 
-	if crossCategory != "" && (useReflinkMode || useHardlinkMode) {
+	if a.crossCategory != "" && (a.useReflinkMode || a.useHardlinkMode) {
 		log.Debug().
-			Str("category", crossCategory).
+			Str("category", a.crossCategory).
 			Msg("[CROSSSEED] Link-mode fallback to regular: skipping category to avoid inheriting link-mode save_path")
-		crossCategory = ""
-		categoryCreationFailed = true
+		a.crossCategory = ""
+		a.categoryCreationFailed = true
 	}
 
-	if facts.LinkFallback && torrentInfo != nil {
-		facts.UnsafeFallbackPieces, pieceSafety = hasUnsafeUnmaterializedPieces(torrentInfo, sourceFiles, candidateFiles, addPlan.filePairs)
-	} else if facts.LinkFallback && !facts.exactInPlace() {
+	if a.facts.LinkFallback && a.torrentInfo != nil {
+		a.facts.UnsafeFallbackPieces, a.pieceSafety = hasUnsafeUnmaterializedPieces(a.torrentInfo, a.sourceFiles, a.plan.files, a.plan.filePairs)
+	} else if a.facts.LinkFallback && !a.facts.exactInPlace() {
 		log.Debug().
-			Int("instanceID", candidate.InstanceID).
-			Stringer("torrentHash", torrentHash).
-			Str("matchType", matchType).
+			Int("instanceID", a.candidate.InstanceID).
+			Stringer("torrentHash", a.torrentHash).
+			Str("matchType", a.plan.matchType).
 			Msg("[CROSSSEED] Link-mode fallback piece boundary check skipped because torrent metadata is unavailable")
 	}
 
-	facts.FolderToRootless = sourceRoot != "" && candidateRoot == "" && hasExtraFiles
-	if len(addPlan.filePairs) > 0 && hasExtraFiles {
-		facts.LinkedPaths = catalogPairedLinkedPaths(addPlan.filePairs)
-		collision, collisionErr := s.checkPendingCatalogCollision(ctx, candidate.InstanceID, matchedTorrent.Hash, cmp.Or(addPlan.savePathOverride, props.SavePath, categorySavePath), addPlan)
-		if collisionErr != nil {
-			log.Warn().Err(collisionErr).Int("instanceID", candidate.InstanceID).Stringer("torrentHash", torrentHash).
-				Msg("[CROSSSEED] Could not verify pending file collisions")
-			facts.PendingFileCollision = true
-		} else {
-			facts.PendingFileCollision = collision
+	a.facts.FolderToRootless = a.sourceRoot != "" && a.candidateRoot == "" && a.facts.PendingFiles
+	if a.facts.MappedFiles && a.facts.PendingFiles {
+		a.checkPendingFiles(ctx)
+	}
+
+	if a.refused(a.facts) {
+		a.logRegularAddRefusal()
+		return false
+	}
+	return true
+}
+
+func (a *addAttempt) checkPendingFiles(ctx context.Context) {
+	a.facts.LinkedPaths = catalogPairedLinkedPaths(a.plan.filePairs)
+	collision, err := a.s.checkPendingCatalogCollision(ctx, a.candidate.InstanceID, a.plan.torrent.Hash, cmp.Or(a.plan.savePathOverride, a.props.SavePath, a.categorySavePath), a.plan)
+	if err != nil {
+		log.Warn().Err(err).Int("instanceID", a.candidate.InstanceID).Stringer("torrentHash", a.torrentHash).
+			Msg("[CROSSSEED] Could not verify pending file collisions")
+	}
+	a.facts.PendingFileCollision = collision || err != nil
+}
+
+func (a *addAttempt) logRegularAddRefusal() {
+	switch a.result.Status {
+	case runresult.SkippedRecheck:
+		log.Info().
+			Int("instanceID", a.candidate.InstanceID).
+			Stringer("torrentHash", a.torrentHash).
+			Msg("[CROSSSEED] Link-mode filesystem fallback requires recheck and skip recheck is enabled")
+	case runresult.RequiresLinkMode:
+		msg := "[CROSSSEED] Skipped folder->rootless regular add: NoSubfolder would scatter extra files in base directory. Enable hardlink or reflink mode."
+		if a.facts.PendingFileCollision {
+			msg = "[CROSSSEED] Skipped regular add: a pending file collides with an existing file or cannot be verified safely. Enable hardlink or reflink mode."
 		}
+		log.Warn().
+			Int("instanceID", a.candidate.InstanceID).
+			Stringer("torrentHash", a.torrentHash).
+			Str("matchedHash", a.plan.torrent.Hash).
+			Str("matchType", a.plan.matchType).
+			Str("sourceRoot", a.sourceRoot).
+			Str("candidateRoot", a.candidateRoot).
+			Bool("hasExtraFiles", a.facts.PendingFiles).
+			Bool("pendingFileCollision", a.facts.PendingFileCollision).
+			Msg(msg)
+	default:
+		a.logSafetyRefusal()
 	}
+}
 
-	if refused(facts) {
-		switch result.Status {
-		case runresult.SkippedRecheck:
-			log.Info().
-				Int("instanceID", candidate.InstanceID).
-				Stringer("torrentHash", torrentHash).
-				Msg("[CROSSSEED] Link-mode filesystem fallback requires recheck and skip recheck is enabled")
-		case runresult.RequiresLinkMode:
-			msg := "[CROSSSEED] Skipped folder->rootless regular add: NoSubfolder would scatter extra files in base directory. Enable hardlink or reflink mode."
-			if facts.PendingFileCollision {
-				msg = "[CROSSSEED] Skipped regular add: a pending file collides with an existing file or cannot be verified safely. Enable hardlink or reflink mode."
-			}
-			log.Warn().
-				Int("instanceID", candidate.InstanceID).
-				Stringer("torrentHash", torrentHash).
-				Str("matchedHash", matchedTorrent.Hash).
-				Str("matchType", matchType).
-				Str("sourceRoot", sourceRoot).
-				Str("candidateRoot", candidateRoot).
-				Bool("hasExtraFiles", hasExtraFiles).
-				Bool("pendingFileCollision", facts.PendingFileCollision).
-				Msg(msg)
-		default:
-			logSafetyRefusal()
-		}
-		return result
+func (a *addAttempt) place(ctx context.Context) bool {
+	matchedTorrent := &a.plan.torrent
+	a.placement = AddPlacement{
+		Category:      a.crossCategory,
+		Tags:          buildCrossSeedTags(a.req.Tags, matchedTorrent.Tags, a.req.InheritSourceTags),
+		ContentLayout: a.plan.contentLayout,
 	}
-
-	placement := AddPlacement{
-		Category:      crossCategory,
-		Tags:          buildCrossSeedTags(req.Tags, matchedTorrent.Tags, req.InheritSourceTags),
-		ContentLayout: addPlan.contentLayout,
-	}
-
-	switch addPlan.contentLayout {
-	case "Subfolder":
-		log.Debug().
-			Str("sourceRoot", sourceRoot).
-			Str("candidateRoot", candidateRoot).
-			Bool("isEpisodeInPack", isEpisodeInPack).
-			Str("contentLayout", addPlan.contentLayout).
-			Msg("[CROSSSEED] Layout mismatch: bare file source, folder candidate - wrapping in subfolder")
-	case "NoSubfolder":
-		log.Debug().
-			Str("sourceRoot", sourceRoot).
-			Str("candidateRoot", candidateRoot).
-			Str("contentLayout", addPlan.contentLayout).
-			Msg("[CROSSSEED] Layout mismatch: folder source, bare file candidate - stripping folder")
-	}
+	a.logLayoutMismatch()
 
 	var useCategoryFromIndexer, useCustomCategory bool
-	if settings, err := s.GetAutomationSettings(ctx); err == nil && settings != nil {
+	if settings, err := a.s.GetAutomationSettings(ctx); err == nil && settings != nil {
 		useCategoryFromIndexer = settings.UseCategoryFromIndexer
 		useCustomCategory = settings.UseCustomCategory
 	}
 
-	if isEpisodeInPack && matchedTorrent.ContentPath == "" {
-		result.Status = runresult.InvalidContentPath
-		result.Message = fmt.Sprintf("Episode-in-pack match but matched torrent has no ContentPath (matchedHash=%s). This may indicate the matched torrent is incomplete or was added without proper metadata.", matchedTorrent.Hash)
+	if !a.plan.isEpisodeInPack {
+		a.placeWithMatch(useCategoryFromIndexer, useCustomCategory)
+		return a.checkSavePath()
+	}
+	if matchedTorrent.ContentPath == "" {
+		a.result.Status = runresult.InvalidContentPath
+		a.result.Message = fmt.Sprintf("Episode-in-pack match but matched torrent has no ContentPath (matchedHash=%s). This may indicate the matched torrent is incomplete or was added without proper metadata.", matchedTorrent.Hash)
 		log.Error().
-			Int("instanceID", candidate.InstanceID).
-			Stringer("torrentHash", torrentHash).
+			Int("instanceID", a.candidate.InstanceID).
+			Stringer("torrentHash", a.torrentHash).
 			Str("matchedHash", matchedTorrent.Hash).
 			Str("matchedName", matchedTorrent.Name).
-			Bool("isEpisodeInPack", isEpisodeInPack).
+			Bool("isEpisodeInPack", a.plan.isEpisodeInPack).
 			Msg("[CROSSSEED] Episode-in-pack match but matched torrent has no ContentPath - refusing to add")
-		return result
+		return false
 	}
+	a.placement.SavePath = matchedTorrent.ContentPath
+	return true
+}
 
-	var hasValidSavePath bool
-	if isEpisodeInPack && matchedTorrent.ContentPath != "" {
-		placement.SavePath = matchedTorrent.ContentPath
-		hasValidSavePath = true
-	} else {
-		savePath := props.SavePath
-		if savePath == "" {
-			savePath = categorySavePath
-		}
-
-		forceManualSavePath := false
-		switch {
-		case addPlan.savePathOverride != "":
-			savePath = addPlan.savePathOverride
-			forceManualSavePath = true
-		case rootlessContentDir != "":
-			normalizedSavePath := normalizePath(savePath)
-			normalizedRootlessDir := normalizePath(rootlessContentDir)
-			if normalizedRootlessDir != "" && normalizedRootlessDir != normalizedSavePath {
-				savePath = rootlessContentDir
-				forceManualSavePath = true
-			}
-		}
-
-		tmmDecision := shouldEnableAutoTMM(crossCategory, matchedTorrent.AutoManaged, useCategoryFromIndexer, useCustomCategory, actualCategorySavePath, props.SavePath)
-		if forceManualSavePath {
-			tmmDecision.Enabled = false
-		}
-
-		if tmmDecision.Enabled && crossCategory != "" {
-			if crossCategoryActualSavePath == "" || normalizePathForComparison(crossCategoryActualSavePath) != normalizePathForComparison(savePath) {
-				tmmDecision.Enabled = false
-				log.Debug().
-					Int("instanceID", candidate.InstanceID).
-					Str("crossCategory", crossCategory).
-					Str("crossCategorySavePath", crossCategoryActualSavePath).
-					Str("matchedSavePath", savePath).
-					Msg("[CROSSSEED] Cross category save path diverges from matched torrent; pinning explicit savepath instead of autoTMM")
-			}
-		}
-
+func (a *addAttempt) logLayoutMismatch() {
+	switch a.plan.contentLayout {
+	case "Subfolder":
 		log.Debug().
-			Bool("enabled", tmmDecision.Enabled).
-			Str("crossCategory", tmmDecision.CrossCategory).
-			Bool("matchedAutoManaged", tmmDecision.MatchedAutoManaged).
-			Bool("useIndexerCategory", tmmDecision.UseIndexerCategory).
-			Bool("useCustomCategory", tmmDecision.UseCustomCategory).
-			Str("categorySavePath", tmmDecision.CategorySavePath).
-			Str("matchedSavePath", tmmDecision.MatchedSavePath).
-			Bool("pathsMatch", tmmDecision.PathsMatch).
-			Bool("forceManualSavePath", forceManualSavePath).
-			Str("rootlessContentDir", rootlessContentDir).
-			Msg("[CROSSSEED] autoTMM decision factors")
+			Str("sourceRoot", a.sourceRoot).
+			Str("candidateRoot", a.candidateRoot).
+			Bool("isEpisodeInPack", a.plan.isEpisodeInPack).
+			Str("contentLayout", a.plan.contentLayout).
+			Msg("[CROSSSEED] Layout mismatch: bare file source, folder candidate - wrapping in subfolder")
+	case "NoSubfolder":
+		log.Debug().
+			Str("sourceRoot", a.sourceRoot).
+			Str("candidateRoot", a.candidateRoot).
+			Str("contentLayout", a.plan.contentLayout).
+			Msg("[CROSSSEED] Layout mismatch: folder source, bare file candidate - stripping folder")
+	}
+}
 
-		if tmmDecision.Enabled {
-			placement.AutoTMM = true
-			hasValidSavePath = true
-		} else if savePath != "" {
-			placement.SavePath = savePath
-			hasValidSavePath = true
+func (a *addAttempt) placeWithMatch(useCategoryFromIndexer, useCustomCategory bool) {
+	rootlessContentDir := a.rootlessContentDir
+	savePath := cmp.Or(a.props.SavePath, a.categorySavePath)
+	forceManualSavePath := false
+	switch {
+	case a.plan.savePathOverride != "":
+		savePath = a.plan.savePathOverride
+		forceManualSavePath = true
+	case rootlessContentDir != "":
+		normalizedSavePath := normalizePath(savePath)
+		normalizedRootlessDir := normalizePath(rootlessContentDir)
+		if normalizedRootlessDir != "" && normalizedRootlessDir != normalizedSavePath {
+			savePath = rootlessContentDir
+			forceManualSavePath = true
 		}
 	}
 
-	if !hasValidSavePath {
-		result.Status = runresult.NoSavePath
-		result.Message = fmt.Sprintf("No valid save path available. Ensure the matched torrent has a SavePath or the category has an explicit SavePath configured. (matchedSavePath=%q, categorySavePath=%q)", props.SavePath, categorySavePath)
-		log.Warn().
-			Int("instanceID", candidate.InstanceID).
-			Str("torrentName", torrentName).
-			Stringer("torrentHash", torrentHash).
-			Str("matchedName", matchedTorrent.Name).
-			Str("matchedHash", matchedTorrent.Hash).
-			Str("propsSavePath", props.SavePath).
-			Str("categorySavePath", categorySavePath).
-			Str("crossCategory", crossCategory).
-			Bool("isEpisodeInPack", isEpisodeInPack).
-			Msg("[CROSSSEED] No valid save path available, refusing to add torrent")
-		return result
+	tmmDecision := shouldEnableAutoTMM(a.crossCategory, a.plan.torrent.AutoManaged, useCategoryFromIndexer, useCustomCategory, a.actualCategorySavePath, a.props.SavePath)
+	if forceManualSavePath {
+		tmmDecision.Enabled = false
+	}
+
+	if tmmDecision.Enabled && a.crossCategory != "" && a.crossCategoryDiverges(savePath) {
+		tmmDecision.Enabled = false
+		log.Debug().
+			Int("instanceID", a.candidate.InstanceID).
+			Str("crossCategory", a.crossCategory).
+			Str("crossCategorySavePath", a.crossCategoryActualSavePath).
+			Str("matchedSavePath", savePath).
+			Msg("[CROSSSEED] Cross category save path diverges from matched torrent; pinning explicit savepath instead of autoTMM")
 	}
 
 	log.Debug().
-		Int("instanceID", candidate.InstanceID).
-		Str("torrentName", torrentName).
-		Str("baseCategory", baseCategory).
-		Str("crossCategory", crossCategory).
-		Str("savePath", placement.SavePath).
-		Bool("autoTMM", placement.AutoTMM).
+		Bool("enabled", tmmDecision.Enabled).
+		Str("crossCategory", tmmDecision.CrossCategory).
+		Bool("matchedAutoManaged", tmmDecision.MatchedAutoManaged).
+		Bool("useIndexerCategory", tmmDecision.UseIndexerCategory).
+		Bool("useCustomCategory", tmmDecision.UseCustomCategory).
+		Str("categorySavePath", tmmDecision.CategorySavePath).
+		Str("matchedSavePath", tmmDecision.MatchedSavePath).
+		Bool("pathsMatch", tmmDecision.PathsMatch).
+		Bool("forceManualSavePath", forceManualSavePath).
+		Str("rootlessContentDir", rootlessContentDir).
+		Msg("[CROSSSEED] autoTMM decision factors")
+
+	if tmmDecision.Enabled {
+		a.placement.AutoTMM = true
+	} else {
+		a.placement.SavePath = savePath
+	}
+}
+
+func (a *addAttempt) crossCategoryDiverges(savePath string) bool {
+	return a.crossCategoryActualSavePath == "" ||
+		normalizePathForComparison(a.crossCategoryActualSavePath) != normalizePathForComparison(savePath)
+}
+
+func (a *addAttempt) checkSavePath() bool {
+	if a.placement.AutoTMM || a.placement.SavePath != "" {
+		return true
+	}
+	a.result.Status = runresult.NoSavePath
+	a.result.Message = fmt.Sprintf("No valid save path available. Ensure the matched torrent has a SavePath or the category has an explicit SavePath configured. (matchedSavePath=%q, categorySavePath=%q)", a.props.SavePath, a.categorySavePath)
+	log.Warn().
+		Int("instanceID", a.candidate.InstanceID).
+		Str("torrentName", a.torrentName).
+		Stringer("torrentHash", a.torrentHash).
+		Str("matchedName", a.plan.torrent.Name).
+		Str("matchedHash", a.plan.torrent.Hash).
+		Str("propsSavePath", a.props.SavePath).
+		Str("categorySavePath", a.categorySavePath).
+		Str("crossCategory", a.crossCategory).
+		Bool("isEpisodeInPack", a.plan.isEpisodeInPack).
+		Msg("[CROSSSEED] No valid save path available, refusing to add torrent")
+	return false
+}
+
+func (a *addAttempt) add(ctx context.Context) {
+	matchedTorrent := &a.plan.torrent
+	log.Debug().
+		Int("instanceID", a.candidate.InstanceID).
+		Str("torrentName", a.torrentName).
+		Str("baseCategory", a.baseCategory).
+		Str("crossCategory", a.crossCategory).
+		Str("savePath", a.placement.SavePath).
+		Bool("autoTMM", a.placement.AutoTMM).
 		Str("matchedTorrent", matchedTorrent.Name).
-		Bool("isEpisodeInPack", isEpisodeInPack).
-		Bool("hasValidSavePath", hasValidSavePath).
-		Bool("categoryCreationFailed", categoryCreationFailed).
+		Bool("isEpisodeInPack", a.plan.isEpisodeInPack).
+		Bool("hasValidSavePath", true).
+		Bool("categoryCreationFailed", a.categoryCreationFailed).
 		Msg("[CROSSSEED] Adding cross-seed torrent")
 
 	var afterAdd func(context.Context, []string) (string, bool)
-	if !manualUnvalidated {
+	if !a.facts.UnvalidatedManual {
+		s, instanceID, plan := a.s, a.candidate.InstanceID, a.plan
+		hash, hashV2, name := a.torrentHash, a.torrentHashV2, a.torrentName
 		afterAdd = func(ctx context.Context, _ []string) (string, bool) {
-			ok, activeHash := s.alignCrossSeed(ctx, candidate.InstanceID, torrentHash, torrentHashV2, torrentName, addPlan)
+			ok, activeHash := s.alignCrossSeed(ctx, instanceID, hash, hashV2, name, plan)
 			return activeHash, ok
 		}
 	}
-	if s.sourceGate().scheduledForDelete(candidate.InstanceID, matchedTorrent) {
-		result.Status, result.Message = runresult.SourceRefused, ErrSourceScheduledDelete.Error()
-		return result
+	if a.s.sourceGate().scheduledForDelete(a.candidate.InstanceID, matchedTorrent) {
+		a.result.Status, a.result.Message = runresult.SourceRefused, ErrSourceScheduledDelete.Error()
+		return
 	}
-	added := s.adder.Add(ctx, AddRequest{
-		Check:     check,
-		Torrent:   torrentBytes,
-		Facts:     facts,
-		Placement: placement,
+	added := a.s.adder.Add(ctx, AddRequest{
+		Check:     a.check,
+		Torrent:   a.torrentBytes,
+		Facts:     a.facts,
+		Placement: a.placement,
 		AfterAdd:  afterAdd,
 	})
 	if added.Outcome == AddRefused {
-		candidate.refuse(&result, added)
-		return result
+		a.candidate.refuse(&a.result, added)
+		return
 	}
+	a.report(added)
+}
 
-	if categoryCreationFailed {
-		result.Message = fmt.Sprintf("Added torrent paused WITHOUT category isolation (match: %s)", matchType)
+func (a *addAttempt) report(added AddResult) {
+	matchedTorrent := &a.plan.torrent
+	if a.categoryCreationFailed {
+		a.result.Message = fmt.Sprintf("Added torrent paused WITHOUT category isolation (match: %s)", a.plan.matchType)
 	} else {
-		result.Message = fmt.Sprintf("Added torrent paused (match: %s, category: %s)", matchType, crossCategory)
+		a.result.Message = fmt.Sprintf("Added torrent paused (match: %s, category: %s)", a.plan.matchType, a.crossCategory)
 	}
-	result.Message += added.Message
-	result.MatchedTorrent = &MatchedTorrent{
+	a.result.Message += added.Message
+	a.result.MatchedTorrent = &MatchedTorrent{
 		Hash:     matchedTorrent.Hash,
 		Name:     matchedTorrent.Name,
 		Progress: matchedTorrent.Progress,
@@ -730,43 +840,45 @@ func (s *singleAdd) process(
 	}
 
 	if added.Outcome == AddLeftPaused {
-		if added.PauseErr != nil {
-			log.Warn().
-				Err(added.PauseErr).
-				Int("instanceID", candidate.InstanceID).
-				Stringer("torrentHash", torrentHash).
-				Msg("Failed to pause misaligned cross-seed torrent")
-			result.Message += fmt.Sprintf(" - alignment failed and failed to pause torrent: %v", added.PauseErr)
-			result.Status = runresult.PauseFailed
-			return result
-		}
-		result.Message += " - alignment failed, left paused"
-		result.Status = runresult.AlignmentFailed
-		log.Warn().
-			Int("instanceID", candidate.InstanceID).
-			Stringer("torrentHash", torrentHash).
-			Msg("Cross-seed alignment failed, leaving torrent paused to prevent download")
-		return result
+		a.reportLeftPaused(added.PauseErr)
+		return
 	}
 
-	result.Success = true
-	result.recheck = added.Settled.recheck
-	result.Status = runresult.Added
+	a.result.Success = true
+	a.result.recheck = added.Settled.recheck
+	a.result.Status = runresult.Added
 	log.Info().
-		Int("instanceID", candidate.InstanceID).
-		Str("instanceName", candidate.InstanceName).
-		Str("torrentName", torrentName).
-		Stringer("torrentHash", torrentHash).
+		Int("instanceID", a.candidate.InstanceID).
+		Str("instanceName", a.candidate.InstanceName).
+		Str("torrentName", a.torrentName).
+		Stringer("torrentHash", a.torrentHash).
 		Str("matchedHash", matchedTorrent.Hash).
-		Str("matchType", matchType).
-		Str("baseCategory", baseCategory).
-		Str("crossCategory", crossCategory).
-		Bool("isEpisodeInPack", isEpisodeInPack).
-		Bool("hasExtraFiles", hasExtraFiles).
+		Str("matchType", a.plan.matchType).
+		Str("baseCategory", a.baseCategory).
+		Str("crossCategory", a.crossCategory).
+		Bool("isEpisodeInPack", a.plan.isEpisodeInPack).
+		Bool("hasExtraFiles", a.facts.PendingFiles).
 		Bool("settling", added.Outcome == AddSettling).
 		Msg("Successfully added cross-seed torrent")
+}
 
-	return result
+func (a *addAttempt) reportLeftPaused(pauseErr error) {
+	if pauseErr != nil {
+		log.Warn().
+			Err(pauseErr).
+			Int("instanceID", a.candidate.InstanceID).
+			Stringer("torrentHash", a.torrentHash).
+			Msg("Failed to pause misaligned cross-seed torrent")
+		a.result.Message += fmt.Sprintf(" - alignment failed and failed to pause torrent: %v", pauseErr)
+		a.result.Status = runresult.PauseFailed
+		return
+	}
+	a.result.Message += " - alignment failed, left paused"
+	a.result.Status = runresult.AlignmentFailed
+	log.Warn().
+		Int("instanceID", a.candidate.InstanceID).
+		Stringer("torrentHash", a.torrentHash).
+		Msg("Cross-seed alignment failed, leaving torrent paused to prevent download")
 }
 
 func matchTypePriority(matchType string) int {
@@ -790,6 +902,25 @@ func matchTypePriority(matchType string) int {
 	}
 }
 
+type addPlanPick struct {
+	best         crossSeedAddPlan
+	found        bool
+	rejectReason string
+}
+
+func (p *addPlanPick) reject(reason string) {
+	if len(reason) > len(p.rejectReason) {
+		p.rejectReason = reason
+	}
+}
+
+func (p *addPlanPick) offer(plan *crossSeedAddPlan) {
+	if plan.betterThan(p.best, p.found) {
+		p.best = *plan
+		p.found = true
+	}
+}
+
 func (s *singleAdd) selectBestCandidateAddPlan(
 	ctx context.Context,
 	candidate CrossSeedCandidate,
@@ -802,11 +933,6 @@ func (s *singleAdd) selectBestCandidateAddPlan(
 	if req != nil && req.SearchDecision.catalog() {
 		return s.catalogAddPlan(candidate, sourceRelease, sourceFiles, filesByHash, req)
 	}
-	var (
-		bestPlan         crossSeedAddPlan
-		hasBestPlan      bool
-		bestRejectReason string
-	)
 
 	if len(filesByHash) == 0 {
 		return nil, "No candidate torrents with files to match against"
@@ -816,6 +942,7 @@ func (s *singleAdd) selectBestCandidateAddPlan(
 	if req != nil {
 		manualHash = parseHash(req.ManualTargetHash)
 	}
+	var pick addPlanPick
 	incompleteTorrents := 0
 	for _, torrent := range candidate.Torrents {
 		if torrent.Progress < 1.0 {
@@ -823,75 +950,73 @@ func (s *singleAdd) selectBestCandidateAddPlan(
 			continue
 		}
 
-		files, ok := filesByHash[torrent.Hash]
-		if !ok || len(files) == 0 {
+		files := filesByHash[torrent.Hash]
+		if len(files) == 0 {
 			continue
 		}
 
-		var candidateRead namedRelease
-		if req != nil && req.SearchDecision.admitted() &&
-			candidate.InstanceID == req.SearchDecision.SourceInstanceID &&
-			req.SearchDecision.SourceHash.Is(torrent.Hash) {
-			candidateRead, _ = s.readSearchSource(ctx, torrent, files)
-		} else {
-			candidateRead = s.readSeason(torrent.Name, files)
-		}
-		candidateRelease := candidateRead.release
-
+		candidateRelease := s.readCandidate(ctx, candidate.InstanceID, torrent, files, req).release
 		manualTarget := torrentHasHash(torrent, manualHash)
-
-		if reject, reason := rejectSeasonPackFromEpisode(sourceRelease, candidateRelease); reject && !manualTarget {
-			if reason != "" && (bestRejectReason == "" || len(reason) > len(bestRejectReason)) {
-				bestRejectReason = reason
-			}
+		matchType := s.candidateMatchType(&pick, candidate.titleRescue, manualTarget, sourceRelease, candidateRelease, sourceFiles, files, tolerancePercent)
+		if matchTypePriority(matchType) == 0 {
 			continue
 		}
 
-		actualMatchType := "size"
-		if candidate.titleRescue {
-			if !exactUsableFilePairing(sourceFiles, files, s.matcher().normalizer()) {
-				bestRejectReason = "Title rescue requires one exact-size partner for every usable file"
-				continue
-			}
-		} else {
-			matchResult := s.matcher().getMatchTypeWithReason(candidateRelease, sourceRelease, files, sourceFiles, tolerancePercent)
-			if matchResult.MatchType == "" && !manualTarget {
-				if matchResult.Reason != "" && (bestRejectReason == "" || len(matchResult.Reason) > len(bestRejectReason)) {
-					bestRejectReason = matchResult.Reason
-				}
-				continue
-			}
-
-			actualMatchType = cmp.Or(matchResult.MatchType, manualMatchType)
-		}
-
-		score := matchTypePriority(actualMatchType)
-		if score == 0 {
-			continue
-		}
-
-		plan := buildCrossSeedAddPlan(*torrent, files, actualMatchType, sourceRelease, candidateRelease, sourceFiles)
-		if actualMatchType == manualMatchType {
+		plan := buildCrossSeedAddPlan(*torrent, files, matchType, sourceRelease, candidateRelease, sourceFiles)
+		if matchType == manualMatchType {
 			plan.contentLayout = "Original"
 			plan.savePathOverride = ""
 		}
-		if plan.betterThan(bestPlan, hasBestPlan) {
-			bestPlan = plan
-			hasBestPlan = true
+		pick.offer(&plan)
+	}
+
+	if pick.found {
+		best := pick.best
+		return &best, pick.rejectReason
+	}
+	if pick.rejectReason != "" {
+		return nil, pick.rejectReason
+	}
+	if incompleteTorrents > 0 && incompleteTorrents == len(candidate.Torrents) {
+		return nil, "All candidate torrents are incomplete (still downloading)"
+	}
+	return nil, "No matching torrents found with required files"
+}
+
+func (s *singleAdd) readCandidate(ctx context.Context, instanceID int, torrent *qbt.Torrent, files qbt.TorrentFiles, req *CrossSeedRequest) namedRelease {
+	if req != nil && req.SearchDecision.admitted() &&
+		instanceID == req.SearchDecision.SourceInstanceID &&
+		req.SearchDecision.SourceHash.Is(torrent.Hash) {
+		read, _ := s.readSearchSource(ctx, torrent, files)
+		return read
+	}
+	return s.readSeason(torrent.Name, files)
+}
+
+func (s *singleAdd) candidateMatchType(
+	pick *addPlanPick,
+	titleRescue, manualTarget bool,
+	sourceRelease, candidateRelease *rls.Release,
+	sourceFiles, files qbt.TorrentFiles,
+	tolerancePercent float64,
+) string {
+	if reject, reason := rejectSeasonPackFromEpisode(sourceRelease, candidateRelease); reject && !manualTarget {
+		pick.reject(reason)
+		return ""
+	}
+
+	if titleRescue {
+		if !exactUsableFilePairing(sourceFiles, files, s.matcher().normalizer()) {
+			pick.rejectReason = "Title rescue requires one exact-size partner for every usable file"
+			return ""
 		}
+		return "size"
 	}
 
-	if !hasBestPlan && bestRejectReason == "" {
-		if incompleteTorrents > 0 && incompleteTorrents == len(candidate.Torrents) {
-			bestRejectReason = "All candidate torrents are incomplete (still downloading)"
-		} else {
-			bestRejectReason = "No matching torrents found with required files"
-		}
+	matchResult := s.matcher().getMatchTypeWithReason(candidateRelease, sourceRelease, files, sourceFiles, tolerancePercent)
+	if matchResult.MatchType == "" && !manualTarget {
+		pick.reject(matchResult.Reason)
+		return ""
 	}
-
-	if !hasBestPlan {
-		return nil, bestRejectReason
-	}
-
-	return &bestPlan, bestRejectReason
+	return cmp.Or(matchResult.MatchType, manualMatchType)
 }

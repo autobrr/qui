@@ -1457,9 +1457,6 @@
     }
   },
   "src/components/ui/responsive-command-popover.tsx": {
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "react-refresh/only-export-components": {
       "count": 1
     }
