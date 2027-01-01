@@ -87,9 +87,10 @@ type Service struct {
 	beforeDeletionStart func()
 	beforePreviewReady  func()
 
-	cancelFuncs map[int64]context.CancelFunc
-	progress    map[int64]*scanProgress
-	cancelMu    sync.Mutex
+	cancelFuncs   map[int64]context.CancelFunc
+	deletionFuncs map[int64]context.CancelFunc
+	progress      map[int64]*scanProgress
+	cancelMu      sync.Mutex
 
 	runs sync.WaitGroup
 }
@@ -116,6 +117,7 @@ func NewService(cfg Config, instanceStore *models.InstanceStore, store *models.O
 		sshMu:             make(map[int]*sync.Mutex),
 		sshChanges:        make(map[int]uint64),
 		cancelFuncs:       make(map[int64]context.CancelFunc),
+		deletionFuncs:     make(map[int64]context.CancelFunc),
 		progress:          make(map[int64]*scanProgress),
 	}
 }
@@ -578,24 +580,29 @@ func (s *Service) CancelRun(ctx context.Context, runID int64) error {
 		}
 		s.cancelMu.Unlock()
 
-		if err := s.store.UpdateRunStatus(ctx, runID, "canceled"); err != nil {
+		updated, err := s.store.CancelRunIfCancelable(ctx, runID)
+		if err != nil {
 			return err
+		}
+		if !updated {
+			return s.cancelRunStatusError(ctx, runID)
 		}
 		s.emitRun(run.InstanceID, runID)
 		return nil
 
 	case "deleting":
 		s.cancelMu.Lock()
-		_, inProgress := s.cancelFuncs[runID]
+		_, inProgress := s.deletionFuncs[runID]
 		s.cancelMu.Unlock()
 		if inProgress {
 			return ErrCannotCancelDuringDeletion
 		}
-		if warnErr := s.store.UpdateRunWarning(ctx, runID, "Deletion was interrupted; marked canceled"); warnErr != nil {
-			log.Warn().Err(warnErr).Int64("runID", runID).Msg("orphanscan: failed to set warning on interrupted deletion")
-		}
-		if err := s.store.UpdateRunStatus(ctx, runID, "canceled"); err != nil {
+		updated, err := s.store.CancelInterruptedDeletion(ctx, runID, "Deletion was interrupted; marked canceled")
+		if err != nil {
 			return fmt.Errorf("update run status: %w", err)
+		}
+		if !updated {
+			return s.cancelRunStatusError(ctx, runID)
 		}
 		s.emitRun(run.InstanceID, runID)
 		return nil
@@ -605,6 +612,24 @@ func (s *Service) CancelRun(ctx context.Context, runID int64) error {
 
 	default:
 		return fmt.Errorf("%w: %s", ErrInvalidRunStatus, run.Status)
+	}
+}
+
+func (s *Service) cancelRunStatusError(ctx context.Context, runID int64) error {
+	latest, err := s.store.GetRun(ctx, runID)
+	if err != nil {
+		return err
+	}
+	if latest == nil {
+		return ErrRunNotFound
+	}
+	switch latest.Status {
+	case "deleting":
+		return ErrCannotCancelDuringDeletion
+	case "completed", "failed", "canceled":
+		return fmt.Errorf("%w: %s", ErrRunAlreadyFinished, latest.Status)
+	default:
+		return fmt.Errorf("%w: %s", ErrInvalidRunStatus, latest.Status)
 	}
 }
 
@@ -643,14 +668,14 @@ func (s *Service) ConfirmDeletion(ctx context.Context, instanceID int, runID int
 
 	runCtx, cancel := context.WithCancel(context.Background())
 	s.cancelMu.Lock()
-	s.cancelFuncs[runID] = cancel
+	s.deletionFuncs[runID] = cancel
 	s.cancelMu.Unlock()
 
 	s.runs.Go(func() {
 		defer mu.Unlock()
 		defer func() {
 			s.cancelMu.Lock()
-			delete(s.cancelFuncs, runID)
+			delete(s.deletionFuncs, runID)
 			s.cancelMu.Unlock()
 		}()
 		s.executeDeletion(runCtx, instanceID, runID)
@@ -747,12 +772,17 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	progress, untrack := s.trackProgress(runID)
 	defer untrack()
 
-	if err := s.store.UpdateRunStatus(ctx, runID, "scanning"); err != nil {
+	started, err := s.store.StartRunScanning(ctx, runID)
+	if err != nil {
 		if ctx.Err() != nil {
 			log.Info().Int64("run", runID).Msg("orphanscan: scan canceled before marking scanning")
 			return
 		}
 		log.Error().Err(err).Msg("orphanscan: failed to update run status")
+		return
+	}
+	if !started {
+		log.Info().Int64("run", runID).Msg("orphanscan: run canceled before marking scanning")
 		return
 	}
 	s.emitRun(instanceID, runID)
@@ -1100,7 +1130,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		s.failRun(ctx, runID, instanceID, ScanModeChangedMessage)
 		return
 	}
-	err = s.store.UpdateRunStatus(ctx, runID, "preview_ready")
+	ready, err := s.store.MarkRunPreviewReady(ctx, runID)
 	sshMu.Unlock()
 	if err != nil {
 		if ctx.Err() != nil {
@@ -1108,6 +1138,10 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 			return
 		}
 		log.Error().Err(err).Msg("orphanscan: failed to update run status to preview_ready")
+		return
+	}
+	if !ready {
+		log.Info().Int64("run", runID).Msg("orphanscan: run canceled before marking preview_ready")
 		return
 	}
 	s.emitRun(instanceID, runID)
