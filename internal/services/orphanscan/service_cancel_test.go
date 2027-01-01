@@ -36,13 +36,13 @@ func TestCancelRun_DuringDeletionReturnsConflict(t *testing.T) {
 	backend := &cancelBlockingBackend{Backend: newTestBackend(), started: make(chan struct{}), resume: make(chan struct{})}
 	var releaseOnce sync.Once
 	release := func() { releaseOnce.Do(func() { close(backend.resume) }) }
-	t.Cleanup(release)
 
 	var f *modeFixture
 	f = newModeFixture(t, "orphanscan-cancel-confirmed-deletion", models.FilesystemModeRemote, func(*models.Instance) fsops.Backend {
 		backend.Backend = countingBackend{Backend: newTestBackend(), removes: f.removes}
 		return backend
 	})
+	t.Cleanup(release)
 	f.setTier(models.SSHTierExec)
 	run := f.scan(t, "manual")
 	require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
@@ -127,6 +127,69 @@ func TestCancelRun_DuringPreviewRaceKeepsCanceled(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, updated)
 	unblock()
+	f.svc.runs.Wait()
+
+	require.Equal(t, "canceled", string(f.run(t, runID).Status))
+	f.requireNothingDeleted(t)
+}
+
+func TestCancelRun_LosesRaceKeepsNewStatus(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		race    func(ctx context.Context, store *models.OrphanScanStore, runID int64) error
+		status  string
+		wantErr error
+	}{
+		{
+			name: "deletion started",
+			race: func(ctx context.Context, store *models.OrphanScanStore, runID int64) error {
+				_, err := store.StartRunDeletion(ctx, runID)
+				return err
+			},
+			status:  "deleting",
+			wantErr: ErrCannotCancelDuringDeletion,
+		},
+		{
+			name: "run failed",
+			race: func(ctx context.Context, store *models.OrphanScanStore, runID int64) error {
+				return store.UpdateRunFailed(ctx, runID, "scan failed")
+			},
+			status:  "failed",
+			wantErr: ErrRunAlreadyFinished,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			f := newModeFixture(t, "orphanscan-cancel-loses-race", models.FilesystemModeLocal, nil)
+			run := f.scan(t, "manual")
+			require.Equal(t, "preview_ready", string(run.Status), "run error: %s", run.ErrorMessage)
+
+			// CancelRun calls this after it reads the status and before it writes canceled.
+			var raceErr error
+			f.svc.cancelFuncs[run.ID] = func() { raceErr = tt.race(t.Context(), f.store, run.ID) }
+
+			err := f.svc.CancelRun(t.Context(), run.ID)
+			require.NoError(t, raceErr)
+			require.ErrorIs(t, err, tt.wantErr)
+			require.Equal(t, tt.status, string(f.run(t, run.ID).Status))
+		})
+	}
+}
+
+func TestExecuteScan_CanceledPendingRunStaysCanceled(t *testing.T) {
+	t.Parallel()
+
+	f := newModeFixture(t, "orphanscan-cancel-pending", models.FilesystemModeLocal, nil)
+	runID, err := f.store.CreateRunIfNoActive(t.Context(), 1, "scheduled")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.CancelRun(t.Context(), runID))
+
+	f.svc.executeScan(t.Context(), 1, runID)
 	f.svc.runs.Wait()
 
 	require.Equal(t, "canceled", string(f.run(t, runID).Status))
