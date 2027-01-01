@@ -410,6 +410,130 @@ func sharedPathGroups(torrents []qbittorrent.CrossInstanceTorrentView) [][]int {
 	return groups
 }
 
+type pickLinker struct {
+	torrents     []qbittorrent.CrossInstanceTorrentView
+	picks        [][]*candidatePick
+	picked       map[int]map[string]struct{}
+	needsSeeding bool
+}
+
+func (l *pickLinker) link(i, j int) {
+	if i == j {
+		return
+	}
+	have := l.picked[i]
+	if have == nil {
+		have = make(map[string]struct{}, len(l.picks[i])+1)
+		for _, p := range l.picks[i] {
+			have[p.entry.hash] = struct{}{}
+		}
+		l.picked[i] = have
+	}
+	entry := newCandidateEntry(&l.torrents[j], l.needsSeeding)
+	if _, ok := have[entry.hash]; ok {
+		return
+	}
+	have[entry.hash] = struct{}{}
+	l.picks[i] = append(l.picks[i], &candidatePick{entry: entry})
+}
+
+func (l *pickLinker) linkAll(sharing []int) {
+	for _, i := range sharing {
+		for _, j := range sharing {
+			l.link(i, j)
+		}
+	}
+}
+
+type contentSharing struct {
+	torrents    []qbittorrent.CrossInstanceTorrentView
+	hashes      map[string][]string
+	parent      []int
+	firstByPath map[string]int
+}
+
+func newContentSharing(torrents []qbittorrent.CrossInstanceTorrentView, capacity int) *contentSharing {
+	c := &contentSharing{
+		torrents:    torrents,
+		hashes:      make(map[string][]string, capacity),
+		firstByPath: make(map[string]int, capacity),
+	}
+	if capacity > 0 {
+		c.parent = indexesOf(len(torrents))
+	}
+	return c
+}
+
+func (c *contentSharing) root(i int) int {
+	for c.parent[i] != i {
+		c.parent[i] = c.parent[c.parent[i]]
+		i = c.parent[i]
+	}
+	return i
+}
+
+func (c *contentSharing) share(i, j int) {
+	if c == nil || i == j {
+		return
+	}
+	a, z := c.root(i), c.root(j)
+	if a == z {
+		return
+	}
+	c.parent[z] = a
+	first, next := c.torrents[i].Hash, c.torrents[j].Hash
+	c.hashes[first] = append(c.hashes[first], next)
+	c.hashes[next] = append(c.hashes[next], first)
+}
+
+func (c *contentSharing) addPaths(i int, filePaths []string) {
+	for _, p := range filePaths {
+		if first, exists := c.firstByPath[p]; exists {
+			c.share(first, i)
+		} else {
+			c.firstByPath[p] = i
+		}
+	}
+}
+
+func (c *contentSharing) sorted() map[string][]string {
+	if c == nil {
+		return nil
+	}
+	for _, hashes := range c.hashes {
+		slices.Sort(hashes)
+	}
+	return c.hashes
+}
+
+func (b *batchFiles) readPathGroups(
+	ctx context.Context,
+	instanceID int,
+	torrents []qbittorrent.CrossInstanceTorrentView,
+	pathGroups [][]int,
+	capacity int,
+	content *contentSharing,
+) (read map[int]bool, byPath map[string][]int) {
+	read = make(map[int]bool, capacity)
+	byPath = make(map[string][]int, capacity)
+	for _, group := range pathGroups {
+		for _, i := range group {
+			if _, done := read[i]; done {
+				continue
+			}
+			data, ok := b.get(ctx, instanceID, torrents[i].Hash, torrents[i].SavePath)
+			read[i] = ok
+			for p := range data.data.paths {
+				byPath[p] = append(byPath[p], i)
+			}
+			if content != nil && ok {
+				content.addPaths(i, data.data.filePaths)
+			}
+		}
+	}
+	return read, byPath
+}
+
 func (b *batchFiles) addSharedPathPicks(
 	ctx context.Context,
 	instanceID int,
@@ -422,92 +546,20 @@ func (b *batchFiles) addSharedPathPicks(
 	for _, group := range pathGroups {
 		capacity = max(capacity, len(group))
 	}
-	var sharedPaths map[string][]string
+	var content *contentSharing
 	if needs.SameContent {
-		sharedPaths = make(map[string][]string, capacity)
+		content = newContentSharing(torrents, capacity)
+	}
+	linker := &pickLinker{
+		torrents:     torrents,
+		picks:        picks,
+		picked:       make(map[int]map[string]struct{}),
+		needsSeeding: needs.SameSeeding,
 	}
 
-	picked := make(map[int]map[string]struct{})
-	link := func(i, j int) {
-		if i == j {
-			return
-		}
-		have := picked[i]
-		if have == nil {
-			have = make(map[string]struct{}, len(picks[i])+1)
-			for _, p := range picks[i] {
-				have[p.entry.hash] = struct{}{}
-			}
-			picked[i] = have
-		}
-		entry := newCandidateEntry(&torrents[j], needs.SameSeeding)
-		if _, ok := have[entry.hash]; ok {
-			return
-		}
-		have[entry.hash] = struct{}{}
-		picks[i] = append(picks[i], &candidatePick{entry: entry})
-	}
-
-	var parent []int
-	if sharedPaths != nil && len(pathGroups) > 0 {
-		parent = make([]int, len(torrents))
-		for i := range parent {
-			parent[i] = i
-		}
-	}
-	root := func(i int) int {
-		for parent[i] != i {
-			parent[i] = parent[parent[i]]
-			i = parent[i]
-		}
-		return i
-	}
-	share := func(i, j int) {
-		if sharedPaths == nil || i == j {
-			return
-		}
-		a, z := root(i), root(j)
-		if a == z {
-			return
-		}
-		parent[z] = a
-		first, next := torrents[i].Hash, torrents[j].Hash
-		sharedPaths[first] = append(sharedPaths[first], next)
-		sharedPaths[next] = append(sharedPaths[next], first)
-	}
-	var firstByPath map[string]int
-	if needs.SameContent {
-		firstByPath = make(map[string]int, capacity)
-	}
-	read := make(map[int]bool, capacity)
-	byPath := make(map[string][]int, capacity)
-	for _, group := range pathGroups {
-		for _, i := range group {
-			if _, done := read[i]; done {
-				continue
-			}
-			data, ok := b.get(ctx, instanceID, torrents[i].Hash, torrents[i].SavePath)
-			read[i] = ok
-			for p := range data.data.paths {
-				byPath[p] = append(byPath[p], i)
-			}
-			if sharedPaths != nil && ok {
-				for _, p := range data.data.filePaths {
-					if first, exists := firstByPath[p]; exists {
-						share(first, i)
-					} else {
-						firstByPath[p] = i
-					}
-				}
-			}
-		}
-	}
+	read, byPath := b.readPathGroups(ctx, instanceID, torrents, pathGroups, capacity, content)
 	for _, sharing := range byPath {
-		for _, i := range sharing {
-			for _, j := range sharing {
-				link(i, j)
-			}
-		}
+		linker.linkAll(sharing)
 	}
 	for _, group := range pathGroups {
 		for _, i := range group {
@@ -515,16 +567,13 @@ func (b *batchFiles) addSharedPathPicks(
 				continue
 			}
 			for _, j := range group {
-				link(i, j)
-				link(j, i)
-				share(i, j)
+				linker.link(i, j)
+				linker.link(j, i)
+				content.share(i, j)
 			}
 		}
 	}
-	for _, hashes := range sharedPaths {
-		slices.Sort(hashes)
-	}
-	return sharedPaths
+	return content.sorted()
 }
 
 type folderEntry struct {
@@ -991,14 +1040,8 @@ func (s *Service) classifyCandidates(
 	if len(picks) == 0 || source.ContentPath == "" {
 		return result
 	}
-	matchPath := func(savePath string) string {
-		if sameInstance {
-			return savePath
-		}
-		return ""
-	}
 	sourceOf := sync.OnceValues(func() (batchFileData, error) {
-		data, ok := files.get(ctx, sourceInstanceID, source.Hash, matchPath(source.SavePath))
+		data, ok := files.get(ctx, sourceInstanceID, source.Hash, matchSavePath(sameInstance, source.SavePath))
 		if !ok {
 			return data, fmt.Errorf("read the file list of torrent %s", source.Hash)
 		}
@@ -1009,33 +1052,22 @@ func (s *Service) classifyCandidates(
 		if c.view.ContentPath == "" {
 			continue
 		}
-		var tier string
+		var match localLinkResult
 		if p.episodeFile {
-			var err error
-			tier, err = files.episodeTier(ctx, source, sourceInstanceID, sourceOf, c)
-			result.unread = result.unread || err != nil
+			match.tier, match.err = files.episodeTier(ctx, source, sourceInstanceID, sourceOf, c)
 		} else {
-			sourceData, err := sourceOf()
-			var candidateData batchFileData
-			ok := err == nil
-			if ok {
-				candidateData, ok = files.get(ctx, c.instanceID, c.hash, matchPath(c.savePath))
-			}
-			if !ok {
+			var read bool
+			match, read = files.fileListTier(ctx, source, sourceInstanceID, sourceOf, p, sameInstance)
+			if !read {
 				result.unread = true
 				if sameInstance {
 					result.unreadCandidates = append(result.unreadCandidates, c.hash)
 				}
 				continue
 			}
-			tier = localMatchTier(sameInstance, p.nameOrRelease, sourceData.data, candidateData.data, nil)
-			if tier == "" && p.nameOrRelease != "" {
-				linked := files.linkedTier(ctx, source, sourceInstanceID, c)
-				tier = linked.tier
-				result.unread = result.unread || linked.err != nil
-			}
 		}
-		if tier == "" {
+		result.unread = result.unread || match.err != nil
+		if match.tier == "" {
 			continue
 		}
 		result.matched = true
@@ -1049,6 +1081,37 @@ func (s *Service) classifyCandidates(
 
 	slices.Sort(result.memberTags)
 	return result
+}
+
+func matchSavePath(sameInstance bool, savePath string) string {
+	if sameInstance {
+		return savePath
+	}
+	return ""
+}
+
+func (b *batchFiles) fileListTier(
+	ctx context.Context,
+	source *qbt.Torrent,
+	sourceInstanceID int,
+	sourceOf func() (batchFileData, error),
+	p *candidatePick,
+	sameInstance bool,
+) (result localLinkResult, read bool) {
+	c := p.entry
+	sourceData, err := sourceOf()
+	if err != nil {
+		return localLinkResult{}, false
+	}
+	candidateData, ok := b.get(ctx, c.instanceID, c.hash, matchSavePath(sameInstance, c.savePath))
+	if !ok {
+		return localLinkResult{}, false
+	}
+	tier := localMatchTier(sameInstance, p.nameOrRelease, sourceData.data, candidateData.data, nil)
+	if tier == "" && p.nameOrRelease != "" {
+		return b.linkedTier(ctx, source, sourceInstanceID, c), true
+	}
+	return localLinkResult{tier: tier}, true
 }
 
 func isTorrentViewSeeding(view *qbittorrent.CrossInstanceTorrentView) bool {
