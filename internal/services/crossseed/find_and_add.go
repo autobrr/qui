@@ -203,6 +203,7 @@ type addAttempt struct {
 	pieceSafety        PieceBoundarySafetyResult
 	sourceRoot         string
 	candidateRoot      string
+	rootlessContentDir string
 
 	baseCategory                string
 	crossCategory               string
@@ -227,7 +228,29 @@ func (s *singleAdd) process(
 	torrentInfo *metainfo.Info,
 	addedTo map[int]struct{},
 ) InstanceCrossSeedResult {
+	route, routeErr := s.placement.routeOf(ctx, candidate.InstanceID, req.linkedReads)
+	candidate.route = route
+	result := candidate.newResult(runresult.Error, "")
+	if routeErr != nil {
+		result.Status, result.Message = routeFailure(routeErr)
+		return result
+	}
+
+	receiverID, receiverName := candidate.receiver()
+	if _, added := addedTo[receiverID]; added {
+		result.Status = runresult.Exists
+		result.Message = "Torrent already added to " + receiverName + " in this run"
+		return result
+	}
+	check, refusal := s.adder.Check(ctx, receiverID, AddFacts{LinkedReads: req.linkedReads}, torrentHash, torrentHashV2)
+	if refusal != nil {
+		candidate.refuse(&result, *refusal)
+		return result
+	}
+
 	a := &addAttempt{
+		result:        result,
+		check:         check,
 		s:             s,
 		candidate:     candidate,
 		torrentBytes:  torrentBytes,
@@ -239,7 +262,7 @@ func (s *singleAdd) process(
 		sourceFiles:   sourceFiles,
 		torrentInfo:   torrentInfo,
 	}
-	if !a.checkReceiver(ctx, addedTo) || !a.choosePlan(ctx) || !a.loadProperties(ctx) {
+	if !a.checkRequest() || !a.choosePlan(ctx) || !a.loadProperties(ctx) {
 		return a.result
 	}
 	a.compareFiles()
@@ -264,28 +287,7 @@ func (a *addAttempt) refused(facts AddFacts) bool {
 	return v.Refused
 }
 
-func (a *addAttempt) checkReceiver(ctx context.Context, addedTo map[int]struct{}) bool {
-	route, routeErr := a.s.placement.routeOf(ctx, a.candidate.InstanceID, a.req.linkedReads)
-	a.candidate.route = route
-	a.result = a.candidate.newResult(runresult.Error, "")
-	if routeErr != nil {
-		a.result.Status, a.result.Message = routeFailure(routeErr)
-		return false
-	}
-
-	receiverID, receiverName := a.candidate.receiver()
-	if _, added := addedTo[receiverID]; added {
-		a.result.Status = runresult.Exists
-		a.result.Message = "Torrent already added to " + receiverName + " in this run"
-		return false
-	}
-	check, refusal := a.s.adder.Check(ctx, receiverID, AddFacts{LinkedReads: a.req.linkedReads}, a.torrentHash, a.torrentHashV2)
-	if refusal != nil {
-		a.candidate.refuse(&a.result, *refusal)
-		return false
-	}
-	a.check = check
-
+func (a *addAttempt) checkRequest() bool {
 	a.facts = AddFacts{
 		SizeOnlyAlbum:          isSizeOnlyGazelleAlbum(a.req),
 		SkipRecheck:            a.req.SkipRecheck,
@@ -377,14 +379,15 @@ func (a *addAttempt) compareFiles() {
 			Msg("[CROSSSEED] Disc layout detected - torrent will be added paused and only resumed after full recheck")
 	}
 
+	a.facts.Align = !a.facts.UnvalidatedManual && needsRenameAlignment(a.torrentName, a.plan.torrent.Name, a.sourceFiles, a.plan.files)
 	if a.facts.MappedFiles {
 		a.facts.Align = slices.ContainsFunc(a.plan.filePairs, func(pair catalogFilePair) bool {
 			return pair.sourcePath != pair.candidatePath
 		})
+	}
+	a.facts.PendingFiles = hasExtraSourceFiles(a.sourceFiles, a.plan.files)
+	if a.facts.MappedFiles {
 		a.facts.PendingFiles = len(a.plan.filePairs) < len(a.sourceFiles)
-	} else {
-		a.facts.Align = !a.facts.UnvalidatedManual && needsRenameAlignment(a.torrentName, a.plan.torrent.Name, a.sourceFiles, a.plan.files)
-		a.facts.PendingFiles = hasExtraSourceFiles(a.sourceFiles, a.plan.files)
 	}
 	a.facts.RenameOnly = a.facts.Align && !a.facts.PendingFiles &&
 		shouldAlignFilesWithCandidate(a.sourceRelease, a.plan.candidateRelease)
@@ -415,8 +418,10 @@ func (a *addAttempt) chooseLinkMode(ctx context.Context) bool {
 }
 
 func (a *addAttempt) checkSafety() bool {
-	if !a.facts.MappedFiles {
-		a.facts.SizeMismatch, a.fileSizeMismatches = hasContentFileSizeMismatch(a.sourceFiles, a.plan.files, a.s.stringNormalizer)
+	a.facts.SizeMismatch, a.fileSizeMismatches = hasContentFileSizeMismatch(a.sourceFiles, a.plan.files, a.s.stringNormalizer)
+	if a.facts.MappedFiles {
+		a.facts.SizeMismatch = false
+		a.fileSizeMismatches = nil
 	}
 	if a.facts.PendingFiles && a.torrentInfo != nil {
 		a.facts.UnsafePieces, a.pieceSafety = hasUnsafeUnmaterializedPieces(a.torrentInfo, a.sourceFiles, a.plan.files, a.plan.filePairs)
@@ -505,6 +510,11 @@ func (a *addAttempt) detectRoots() {
 		Str("sourceFirstFile", sourceFirstFile).
 		Str("candidateFirstFile", candidateFirstFile).
 		Msg("[CROSSSEED] Detected folder structure for layout decision")
+
+	a.rootlessContentDir = rootlessDestDir(&a.plan.torrent, candidateFiles, a.plan.isEpisodeInPack)
+	if a.facts.MappedFiles {
+		a.rootlessContentDir = ""
+	}
 }
 
 func (a *addAttempt) resolveCategory(ctx context.Context) {
@@ -513,7 +523,10 @@ func (a *addAttempt) resolveCategory(ctx context.Context) {
 		return
 	}
 	a.actualCategorySavePath = a.s.placement.baseCategorySavePath(ctx, a.candidate.InstanceID, a.baseCategory)
-	a.categorySavePath = cmp.Or(a.actualCategorySavePath, a.props.SavePath)
+	a.categorySavePath = a.actualCategorySavePath
+	if a.categorySavePath == "" {
+		a.categorySavePath = a.props.SavePath
+	}
 	if a.useReflinkMode || a.useHardlinkMode {
 		return
 	}
@@ -693,11 +706,7 @@ func (a *addAttempt) logLayoutMismatch() {
 }
 
 func (a *addAttempt) placeWithMatch(useCategoryFromIndexer, useCustomCategory bool) {
-	rootlessContentDir := ""
-	if !a.facts.MappedFiles {
-		rootlessContentDir = rootlessDestDir(&a.plan.torrent, a.plan.files, a.plan.isEpisodeInPack)
-	}
-
+	rootlessContentDir := a.rootlessContentDir
 	savePath := cmp.Or(a.props.SavePath, a.categorySavePath)
 	forceManualSavePath := false
 	switch {
@@ -790,8 +799,10 @@ func (a *addAttempt) add(ctx context.Context) {
 
 	var afterAdd func(context.Context, []string) (string, bool)
 	if !a.facts.UnvalidatedManual {
+		s, instanceID, plan := a.s, a.candidate.InstanceID, a.plan
+		hash, hashV2, name := a.torrentHash, a.torrentHashV2, a.torrentName
 		afterAdd = func(ctx context.Context, _ []string) (string, bool) {
-			ok, activeHash := a.s.alignCrossSeed(ctx, a.candidate.InstanceID, a.torrentHash, a.torrentHashV2, a.torrentName, a.plan)
+			ok, activeHash := s.alignCrossSeed(ctx, instanceID, hash, hashV2, name, plan)
 			return activeHash, ok
 		}
 	}
@@ -903,9 +914,9 @@ func (p *addPlanPick) reject(reason string) {
 	}
 }
 
-func (p *addPlanPick) offer(plan crossSeedAddPlan) {
+func (p *addPlanPick) offer(plan *crossSeedAddPlan) {
 	if plan.betterThan(p.best, p.found) {
-		p.best = plan
+		p.best = *plan
 		p.found = true
 	}
 }
@@ -956,11 +967,12 @@ func (s *singleAdd) selectBestCandidateAddPlan(
 			plan.contentLayout = "Original"
 			plan.savePathOverride = ""
 		}
-		pick.offer(plan)
+		pick.offer(&plan)
 	}
 
 	if pick.found {
-		return &pick.best, pick.rejectReason
+		best := pick.best
+		return &best, pick.rejectReason
 	}
 	if pick.rejectReason != "" {
 		return nil, pick.rejectReason
