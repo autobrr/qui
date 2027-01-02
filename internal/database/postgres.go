@@ -36,7 +36,7 @@ func newPostgres(dsn string, opts OpenOptions) (*DB, error) {
 		return nil, err
 	}
 
-	writerConn := openPostgresDB(connConfig)
+	pool := openPostgresDB(connConfig)
 
 	maxOpenConns := opts.MaxOpenConns
 	if maxOpenConns <= 0 {
@@ -51,41 +51,29 @@ func newPostgres(dsn string, opts OpenOptions) (*DB, error) {
 		connMaxLifetime = 5 * time.Minute
 	}
 
-	writerConn.SetMaxOpenConns(maxOpenConns)
-	writerConn.SetMaxIdleConns(maxIdleConns)
-	writerConn.SetConnMaxLifetime(connMaxLifetime)
+	pool.SetMaxOpenConns(maxOpenConns)
+	pool.SetMaxIdleConns(maxIdleConns)
+	pool.SetConnMaxLifetime(connMaxLifetime)
 
 	ctx, cancel := context.WithTimeout(context.Background(), connectionSetupTimeout)
 	defer cancel()
-	if err := writerConn.PingContext(ctx); err != nil {
-		_ = writerConn.Close()
+	if err := pool.PingContext(ctx); err != nil {
+		_ = pool.Close()
 		return nil, fmt.Errorf("ping postgres: %w", err)
 	}
 
-	readerPool := openPostgresDB(connConfig)
-	readerPool.SetMaxOpenConns(maxOpenConns)
-	readerPool.SetMaxIdleConns(maxIdleConns)
-	readerPool.SetConnMaxLifetime(connMaxLifetime)
-	if err := readerPool.PingContext(ctx); err != nil {
-		_ = writerConn.Close()
-		_ = readerPool.Close()
-		return nil, fmt.Errorf("ping postgres reader pool: %w", err)
-	}
-
-	writerStmtsCache := newStmtCache()
-	readerStmtsCache := newStmtCache()
+	stmts := newStmtCache()
 
 	db := &DB{
-		writerConn:  writerConn,
-		readerPool:  readerPool,
-		writerStmts: writerStmtsCache,
-		readerStmts: readerStmtsCache,
+		writerConn:  pool,
+		readerPool:  pool,
+		writerStmts: stmts,
+		readerStmts: stmts,
 		dialect:     DialectPostgres,
 	}
 
 	if err := db.migratePostgres(opts.Migrations.Postgres, opts.Version); err != nil {
-		_ = writerConn.Close()
-		_ = readerPool.Close()
+		_ = pool.Close()
 		return nil, fmt.Errorf("run postgres migrations: %w", err)
 	}
 

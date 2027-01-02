@@ -86,8 +86,8 @@ QUI__DATABASE_PASSWORD=...             # Postgres password when not using DATABA
 QUI__DATABASE_NAME=qui                 # Postgres database name when not using DATABASE_DSN
 QUI__DATABASE_SSL_MODE=disable         # disable, require, verify-ca, verify-full
 QUI__DATABASE_CONNECT_TIMEOUT=10       # Connect timeout in seconds
-QUI__DATABASE_MAX_OPEN_CONNS=25        # Postgres pool max open connections
-QUI__DATABASE_MAX_IDLE_CONNS=5         # Postgres pool max idle connections
+QUI__DATABASE_MAX_OPEN_CONNS=25        # Most Postgres connections qui opens in total
+QUI__DATABASE_MAX_IDLE_CONNS=5         # Most idle Postgres connections qui keeps in total
 QUI__DATABASE_CONN_MAX_LIFETIME=300    # Max connection lifetime in seconds
 ```
 
