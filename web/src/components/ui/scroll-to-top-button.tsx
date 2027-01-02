@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useEffect, useState, useRef } from "react"
+import { useCallback, useSyncExternalStore } from "react"
 import { ArrowUp } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
@@ -32,45 +32,20 @@ export function ScrollToTopButton({
   const { selection } = useTorrentSelectionContext()
   const barsRem = (isFooterVisible && !hasSelection(selection) ? 4 : 0) + extraBottomBarsRem
   const gapRem = barsRem > 0 ? 1 : 1.5
-  const [observedVisible, setObservedVisible] = useState(false)
-  const observedVisibleRef = useRef(false)
-  const animationFrameRef = useRef<number | undefined>(undefined)
   const isControlled = visible !== undefined
-  const isVisible = isControlled ? visible : observedVisible
 
-  useEffect(() => {
-    if (isControlled) return
+  const subscribe = useCallback((onChange: () => void) => {
     const container = scrollContainerRef.current
-    if (!container) return
-
-    let scheduled = false
-    const handleScroll = () => {
-      if (scheduled) {
-        return
-      }
-      scheduled = true
-
-      animationFrameRef.current = requestAnimationFrame(() => {
-        scheduled = false
-        animationFrameRef.current = undefined
-        const next = container.scrollTop > threshold
-        if (next !== observedVisibleRef.current) {
-          observedVisibleRef.current = next
-          setObservedVisible(next)
-        }
-      })
-    }
-
-    container.addEventListener("scroll", handleScroll, { passive: true })
-
-    return () => {
-      container.removeEventListener("scroll", handleScroll)
-      if (animationFrameRef.current !== undefined) {
-        cancelAnimationFrame(animationFrameRef.current)
-        animationFrameRef.current = undefined
-      }
-    }
+    if (isControlled || !container) return () => {}
+    container.addEventListener("scroll", onChange, { passive: true })
+    return () => container.removeEventListener("scroll", onChange)
   }, [isControlled, scrollContainerRef])
+  const isPastThreshold = useCallback(
+    () => !isControlled && (scrollContainerRef.current?.scrollTop ?? 0) > threshold,
+    [isControlled, scrollContainerRef]
+  )
+  const scrolledPastThreshold = useSyncExternalStore(subscribe, isPastThreshold)
+  const isVisible = visible ?? scrolledPastThreshold
 
   const scrollToTop = () => {
     scrollContainerRef.current?.scrollTo({

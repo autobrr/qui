@@ -66,15 +66,10 @@ describe("ScrollToTopButton", () => {
     state.isMobile = true
     state.mobileScroll = { isFooterVisible: true }
     state.selectionContext = { selection: noSelection }
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation(cb => {
-      cb(0)
-      return 1
-    })
   })
 
   afterEach(() => {
     cleanup()
-    vi.restoreAllMocks()
   })
 
   it("shows only past the scroll threshold, and stays out of the tab order until then", () => {
