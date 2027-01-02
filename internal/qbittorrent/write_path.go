@@ -291,6 +291,58 @@ func (sm *SyncManager) checkRemovedTrackerDomains(ctx context.Context, instanceI
 	}
 }
 
+func (sm *SyncManager) clearTrackerHealthAndRefetch(ctx context.Context, instanceID int, hashes []string) {
+	sm.forgetTrackerHealth(ctx, instanceID, hashes, true)
+}
+
+func (sm *SyncManager) recordTrackerTransition(client *Client, oldURL, newURL string, hashes []string) {
+	if client == nil || len(hashes) == 0 {
+		return
+	}
+
+	newDomain := sm.ExtractDomainFromURL(newURL)
+	if newDomain != "" {
+		client.removeTrackerExclusions(newDomain, hashes)
+	}
+
+	oldDomain := sm.ExtractDomainFromURL(oldURL)
+	if oldDomain == "" {
+		return
+	}
+
+	if oldDomain == newDomain {
+		return
+	}
+
+	client.addTrackerExclusions(oldDomain, hashes)
+}
+
+func (sm *SyncManager) updateTrackerMappingForEdit(instanceID int, hash, oldDomain, newDomain string) {
+	sm.validatedTrackerMu.Lock()
+	defer sm.validatedTrackerMu.Unlock()
+
+	sm.trackerMappingGen.Add(1)
+	mapping := sm.validatedTrackerMapping[instanceID]
+	if mapping == nil {
+		return
+	}
+
+	if knownDomain(oldDomain) && oldDomain != newDomain {
+		mapping.remove(hash, oldDomain)
+	}
+	if knownDomain(newDomain) {
+		mapping.add(hash, newDomain)
+	}
+}
+
+func (sm *SyncManager) addHashToTrackerMapping(instanceID int, hash, domain string) {
+	sm.updateTrackerMappingForEdit(instanceID, hash, "", domain)
+}
+
+func (sm *SyncManager) removeHashFromTrackerMapping(instanceID int, hash, domain string) {
+	sm.updateTrackerMappingForEdit(instanceID, hash, domain, "")
+}
+
 func knownDomain(domain string) bool {
 	return domain != "" && domain != "Unknown"
 }

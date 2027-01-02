@@ -28,4 +28,8 @@ When qBittorrent did not accept the write, or its answer never came, only the Fi
 - The Files cache step acts on the torrents of the Change as the write path found them, also for a write to all torrents and for either hash of a hybrid torrent.
 - The files-changed notice goes out after a delete and a rename, and not after a Set location or a file priority change.
 - When the instance has no Hold and no active Share, the Client proxy forwards most writes that it cannot read, and no step runs for them. It always refuses a delete that it cannot read (ADR 0066).
-- No lint rule keeps the step functions to the write path yet. Ticket #5426 adds it. Until then, only review stops a caller that runs a step by hand.
+- Until 2027-01-02, review alone kept callers from running a step by hand.
+
+## Amendment, 2027-01-02
+
+The `forbidigo` rule now guards the write-path helpers and the operations they call. A caller that needs an after-write step states it through the Change. The write path can call the steps directly. Tracker health may forget health and mark trackers edited when it observes a stopped torrent. The tracker counts drop stale hashes from the tracker mapping through their own method, because no write causes that step. The rule also allows the Folder cleanup trigger to prepare cleanup and the listed test files to call the steps directly.

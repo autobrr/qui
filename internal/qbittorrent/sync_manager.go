@@ -771,10 +771,6 @@ func (sm *SyncManager) GetTrackerHealthSnapshot(instanceID int) *TrackerHealthSn
 	return sm.trackerHealthCache[instanceID]
 }
 
-func (sm *SyncManager) clearTrackerHealthAndRefetch(ctx context.Context, instanceID int, hashes []string) {
-	sm.forgetTrackerHealth(ctx, instanceID, hashes, true)
-}
-
 func (sm *SyncManager) trackerDomainsForFilter(instanceID int) map[string][]string {
 	sm.validatedTrackerMu.RLock()
 	original := sm.validatedTrackerMapping[instanceID]
@@ -951,7 +947,10 @@ func (sm *SyncManager) storeTrackerMapping(instanceID int, mapping *ValidatedTra
 	return true
 }
 
-func (sm *SyncManager) updateTrackerMappingForEdit(instanceID int, hash, oldDomain, newDomain string) {
+func (sm *SyncManager) unmapTrackerHashes(instanceID int, unmap map[string][]string) {
+	if len(unmap) == 0 {
+		return
+	}
 	sm.validatedTrackerMu.Lock()
 	defer sm.validatedTrackerMu.Unlock()
 
@@ -960,21 +959,14 @@ func (sm *SyncManager) updateTrackerMappingForEdit(instanceID int, hash, oldDoma
 	if mapping == nil {
 		return
 	}
-
-	if knownDomain(oldDomain) && oldDomain != newDomain {
-		mapping.remove(hash, oldDomain)
+	for domain, hashes := range unmap {
+		if !knownDomain(domain) {
+			continue
+		}
+		for _, hash := range hashes {
+			mapping.remove(hash, domain)
+		}
 	}
-	if knownDomain(newDomain) {
-		mapping.add(hash, newDomain)
-	}
-}
-
-func (sm *SyncManager) addHashToTrackerMapping(instanceID int, hash, domain string) {
-	sm.updateTrackerMappingForEdit(instanceID, hash, "", domain)
-}
-
-func (sm *SyncManager) removeHashFromTrackerMapping(instanceID int, hash, domain string) {
-	sm.updateTrackerMappingForEdit(instanceID, hash, domain, "")
 }
 
 func (m *ValidatedTrackerMapping) add(hash, domain string) {
@@ -2938,28 +2930,6 @@ func IsPseudoTrackerLabel(value string) bool {
 	return secrets.IsPseudoTrackerLabel(value)
 }
 
-func (sm *SyncManager) recordTrackerTransition(client *Client, oldURL, newURL string, hashes []string) {
-	if client == nil || len(hashes) == 0 {
-		return
-	}
-
-	newDomain := sm.ExtractDomainFromURL(newURL)
-	if newDomain != "" {
-		client.removeTrackerExclusions(newDomain, hashes)
-	}
-
-	oldDomain := sm.ExtractDomainFromURL(oldURL)
-	if oldDomain == "" {
-		return
-	}
-
-	if oldDomain == newDomain {
-		return
-	}
-
-	client.addTrackerExclusions(oldDomain, hashes)
-}
-
 type cachedInstanceCounts struct {
 	clientGen              uint64
 	mappingGen             uint64
@@ -3020,11 +2990,7 @@ func (sm *SyncManager) calculateCountsFromTorrentsWithTrackers(_ context.Context
 		trackericons.QueueFetch(domain, trackerURL)
 	}
 	if client != nil && len(result.emptiedDomains) > 0 {
-		for domain, hashes := range result.unmap {
-			for _, hash := range hashes {
-				sm.removeHashFromTrackerMapping(client.instanceID, hash, domain)
-			}
-		}
+		sm.unmapTrackerHashes(client.instanceID, result.unmap)
 		client.clearTrackerExclusions(result.emptiedDomains)
 	}
 	return result.counts

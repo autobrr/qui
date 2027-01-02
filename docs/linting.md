@@ -32,6 +32,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 
 | Rule | Check |
 |---|---|
+| A step after a write is stated one time, by the kind of its Change. | The exhaustive `ChangeKind.afterWrite` switch, the Client proxy route walk (`TestProxyParsesEachQBittorrentWriteThatCanChangeATorrent`), and the ADR 0132 `forbidigo` rule |
 | No code comments | `make lint-ratchet`, ESLint `qui/no-comments` |
 | No real `time.Sleep` in a Go test | `make lint-ratchet` (`testsleep`) |
 | A test reads the log through `logbudget.Capture`, `Watch`, or `Count`, and never replaces `log.Logger`, which races with each goroutine that still logs. `internal/config` sets the logger in production, so its tests may | `make lint-ratchet` (`logswap`), `TestCaptureHearsAGoroutineThatOutlivesAnEarlierCapture` |
