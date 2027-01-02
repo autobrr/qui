@@ -212,6 +212,84 @@ func benchmarkPlanRun(b *testing.B, rule *models.Automation, want int, planned f
 	b.ReportMetric(float64(fileReads.Load())/float64(b.N), "fileReads/op")
 }
 
+func BenchmarkRunSessionWholePass50k10Rules(b *testing.B) {
+	quietBenchLogs(b)
+	const moveTarget = "/data/moved"
+	torrents := bench50kTorrentRefs()
+	var destinations [9]string
+	rules := make([]*models.Automation, 0, len(destinations)+1)
+	for i := range len(destinations) + 1 {
+		source := fmt.Sprintf("source-%d", i)
+		savePath := "/data/" + source
+		for j := i; j < len(torrents); j += len(destinations) + 1 {
+			t := torrents[j]
+			t.Category = source
+			t.SavePath = savePath
+			t.ContentPath = savePath + "/" + t.Name
+			t.Tracker = "https://main.test"
+		}
+
+		match := &models.RuleCondition{Field: FieldCategory, Operator: models.OperatorEqual, Value: source}
+		conditions := &models.ActionConditions{}
+		if i == len(destinations) {
+			conditions.Move = &models.MoveAction{Enabled: true, Path: moveTarget, Condition: match}
+		} else {
+			destinations[i] = fmt.Sprintf("destination-%d", i)
+			conditions.Category = &models.CategoryAction{Enabled: true, Category: destinations[i], Condition: match}
+			if i == 0 {
+				conditions.Grouping = &models.GroupingConfig{Groups: []models.GroupDefinition{{ID: "save_path", Keys: []string{groupKeySavePath}}}}
+				conditions.Category.GroupID = "save_path"
+				conditions.Category.Condition = &models.RuleCondition{Operator: models.OperatorAnd, Conditions: []*models.RuleCondition{
+					match,
+					{Field: FieldGroupSize, GroupID: "save_path", Operator: models.OperatorGreaterThan, Value: "1"},
+				}}
+			}
+		}
+		rules = append(rules, &models.Automation{
+			ID: i + 1, Name: source, Enabled: true, TrackerPattern: "*", Conditions: conditions,
+		})
+	}
+
+	svc := &Service{crossMatcher: sharedFilesMatcher{}}
+	instance := &models.Instance{ID: 1, SelectionKey: "main"}
+	ctx := b.Context()
+	needs := NeedsFor(rules)
+	order := storedOrder(rules...)
+	b.ReportAllocs()
+	for b.Loop() {
+		evalCtx, _, err := svc.buildEvalContext(ctx, instance.ID, instance, torrents, needs, nil)
+		if err != nil {
+			b.Fatal(err)
+		}
+		groups := buildCrossSeedGroups(torrents, evalCtx)
+		states := make(map[string]*torrentDesiredState)
+		scope := noSkipWindow(rules...)
+		buildAndExecuteBatches(instance.ID, rules, torrents, evalCtx, groups, scope, make(map[int]*ruleRunStats), states)
+		torrentByHash := make(map[string]*qbt.Torrent, len(torrents))
+		for _, t := range torrents {
+			torrentByHash[t.Hash] = t
+		}
+		plan := svc.buildRunPlan(ctx, runPlanInput{
+			instanceID: instance.ID, states: states, deletions: &deletionSelection{}, torrents: torrents, torrentByHash: torrentByHash,
+			rules: order, crossSeeds: groups, evalCtx: evalCtx, scope: scope,
+		})
+
+		for _, destination := range destinations {
+			require.Len(b, plan.category.byTarget[destination], 5000, destination)
+		}
+		require.Len(b, plan.move.byTarget[moveTarget], 5000)
+		var categories, moves int
+		for _, hashes := range plan.category.byTarget {
+			categories += len(hashes)
+		}
+		for _, hashes := range plan.move.byTarget {
+			moves += len(hashes)
+		}
+		require.Equal(b, 45000, categories)
+		require.Equal(b, 5000, moves)
+	}
+}
+
 func BenchmarkRunSessionCrossSeedFacts(b *testing.B) {
 	quietBenchLogs(b)
 	rule := deleteRule(DeleteModeKeepFiles, &models.RuleCondition{Field: FieldExistsOnSameInstance, Operator: models.OperatorEqual, Value: "true"})
