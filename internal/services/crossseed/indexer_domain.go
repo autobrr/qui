@@ -138,6 +138,7 @@ func (s *Service) existingContentExclusionReason(hash string, instanceID, indexe
 
 	for _, match := range matchedContent {
 		if matched, trackerDomain := s.trackerDomainsMatchIndexerWithDomain(match.trackerDomains, indexerName, indexerDomain); matched {
+			reason := fmt.Sprintf("has matching content from %s (%s)", match.view.InstanceName, match.view.Name)
 			log.Trace().
 				Str("torrentHash", hash).
 				Int("instanceID", instanceID).
@@ -151,7 +152,7 @@ func (s *Service) existingContentExclusionReason(hash string, instanceID, indexe
 				Str("existingTorrentInstance", match.view.InstanceName).
 				Str("matchType", match.matchType).
 				Msg("crossseed: excluding indexer because matching content already exists from this tracker")
-			return fmt.Sprintf("has matching content from %s (%s)", match.view.InstanceName, match.view.Name), true
+			return reason, true
 		}
 	}
 
@@ -223,30 +224,28 @@ func (s *Service) trackerDomainsMatchIndexerDomain(trackerDomains []string, inde
 	}
 
 	for _, trackerDomain := range trackerDomains {
-		if s.mappedDomainMatchesIndexer(trackerDomain, normalizedIndexerName, specificIndexerDomain) {
-			return true
+		for _, mappedDomain := range s.domainMappings[normalizeLowerTrim(trackerDomain)] {
+			normalizedMappedDomain := normalizeLowerTrim(mappedDomain)
+			if normalizedMappedDomain == normalizedIndexerName ||
+				(specificIndexerDomain != "" && strings.EqualFold(normalizedMappedDomain, specificIndexerDomain)) {
+				return true
+			}
 		}
 	}
 
-	normalizedSpecificDomain := normalizeLowerTrim(specificIndexerDomain)
 	for _, trackerDomain := range trackerDomains {
-		if s.trackerDomainResemblesIndexer(normalizeLowerTrim(trackerDomain), normalizedIndexerName, normalizedSpecificDomain) {
+		domain := normalizeLowerTrim(trackerDomain)
+		if normalizedIndexerName != "" && normalizedIndexerName == domain {
+			return true
+		}
+		if specificIndexerDomain != "" && domain == normalizeLowerTrim(specificIndexerDomain) {
+			return true
+		}
+		if s.trackerDomainResemblesIndexer(domain, normalizedIndexerName, specificIndexerDomain) {
 			return true
 		}
 	}
 
-	return false
-}
-
-func (s *Service) mappedDomainMatchesIndexer(trackerDomain, normalizedIndexerName, specificIndexerDomain string) bool {
-	for _, mappedDomain := range s.domainMappings[normalizeLowerTrim(trackerDomain)] {
-		normalizedMappedDomain := normalizeLowerTrim(mappedDomain)
-
-		if normalizedMappedDomain == normalizedIndexerName ||
-			(specificIndexerDomain != "" && strings.EqualFold(normalizedMappedDomain, specificIndexerDomain)) {
-			return true
-		}
-	}
 	return false
 }
 
@@ -254,7 +253,7 @@ func (s *Service) trackerDomainResemblesIndexer(trackerDomain, indexerName, inde
 	if indexerName != "" && eitherContains(trackerDomain, indexerName) {
 		return true
 	}
-	if indexerDomain != "" && eitherContains(trackerDomain, indexerDomain) {
+	if indexerDomain != "" && eitherContains(trackerDomain, normalizeLowerTrim(indexerDomain)) {
 		return true
 	}
 
@@ -262,11 +261,18 @@ func (s *Service) trackerDomainResemblesIndexer(trackerDomain, indexerName, inde
 	if indexerName != "" && eitherContains(trackerDomainName, indexerName) {
 		return true
 	}
-	return indexerDomain != "" && eitherContains(trackerDomainName, s.normalizeDomainName(trimKnownTLD(indexerDomain)))
+	if indexerDomain == "" {
+		return false
+	}
+	indexerDomainName := s.normalizeDomainName(trimKnownTLD(normalizeLowerTrim(indexerDomain)))
+	return eitherContains(trackerDomainName, indexerDomainName)
 }
 
 func eitherContains(a, b string) bool {
-	return strings.Contains(a, b) || strings.Contains(b, a)
+	if len(a) < len(b) {
+		return strings.Contains(b, a)
+	}
+	return strings.Contains(a, b)
 }
 
 func trimKnownTLD(domain string) string {
