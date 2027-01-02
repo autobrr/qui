@@ -98,7 +98,7 @@ export function DraggableTableHeader({ header, columnFilters = [], viewMode = "n
   const applyFilter = useCallback((filter: ColumnFilter | null) => onFilterChange?.(columnId, filter), [onFilterChange, columnId])
   const primaryInputCanHover = useMediaQuery("(hover: hover)")
   const hideFilterUntilHover = primaryInputCanHover && !columnHasActiveFilter
-  const columnFilterIconVisibilityClassName = hideFilterUntilHover ? "hidden group-hover:block focus-within:block [&:has(button[data-state=open])]:block" : undefined
+  const columnFilterIconVisibilityClassName = hideFilterUntilHover ? "hidden group-hover:block focus-within:block [&:has(button[aria-expanded=true])]:block" : undefined
   const centerSelect = isSelectHeader && centersSelectCheckbox(header.getSize())
   const style = {
     transform: CSS.Transform.toString(transform),
