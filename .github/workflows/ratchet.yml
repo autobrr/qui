@@ -102,7 +102,7 @@ jobs:
 
       - name: Install golangci-lint
         if: steps.pick.outputs.file
-        uses: golangci/golangci-lint-action@v9.3.0
+        uses: golangci/golangci-lint-action@v10.0.0
         with:
           version: v2.15.0
           install-only: true
