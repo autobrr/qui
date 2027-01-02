@@ -1,0 +1,227 @@
+{
+  "title": "Panel",
+  "description": "Resumen de todas tus instancias de qBittorrent",
+  "stream": {
+    "day": "24 h",
+    "live": "En directo",
+    "noHistory": "Ninguna instancia ha registrado transferencias en las últimas 24 horas. «En directo» muestra la velocidad mientras esta página está abierta.",
+    "uploadSpeed": "Velocidad de subida",
+    "downloadSpeed": "Velocidad de descarga",
+    "dayUploaded": "{{size}} subidos en 24 h, {{percent}} de cross-seeds",
+    "dayDownloaded": "{{size}} descargados en 24 h",
+    "liveSeeding": "Sembrando: {{seeding}} · Pares: {{peers}}",
+    "liveDownloading": "Descargando: {{downloading}} · Pendiente: {{size}}",
+    "peakHour": "Hora con más tráfico: {{size}}",
+    "peakSpeed": "Pico: {{speed}}",
+    "dayLabel": "Subida y descarga de todas las instancias en cada una de las últimas 24 horas",
+    "liveLabel": "Velocidad de subida y descarga de todas las instancias en los últimos 3 minutos",
+    "liveStart": "hace 3 min",
+    "now": "Ahora",
+    "loadError": "No se pudo cargar el historial: {{message}}"
+  },
+  "instances": {
+    "title": "Instancias",
+    "instance": "Instancia",
+    "uploaded24h": "Subido, 24 h",
+    "upload": "Subida",
+    "download": "Descarga",
+    "torrents": "Torrents",
+    "issues": "Problemas",
+    "noIssues": "Ninguno",
+    "loading": "Cargando",
+    "expandAll": "Expandir todo",
+    "collapseAll": "Contraer todo",
+    "altSpeedOff": "Los límites de velocidad alternativos están desactivados",
+    "altSpeedTurnOn": "Activar límites de velocidad alternativos",
+    "altSpeedTurnOff": "Desactivar límites de velocidad alternativos",
+    "streamStatus": {
+      "cached": "Mostrando una instantánea en caché del panel mientras se actualiza",
+      "error": "Problema con el stream; usando actualización alternativa"
+    }
+  },
+  "offline": {
+    "password": "Sin conexión: qui necesita de nuevo la contraseña de la instancia",
+    "cause": "Sin conexión: {{cause}}",
+    "noAnswer": "Sin conexión: qBittorrent no responde",
+    "hidden": "Sin conexión. El modo incógnito oculta la causa."
+  },
+  "issues": {
+    "unregistered_one": "{{count}} no registrado",
+    "unregistered_other": "{{count}} no registrados",
+    "tracker_down_one": "{{count}} tracker caído",
+    "tracker_down_other": "{{count}} trackers caídos",
+    "tracker_error_one": "{{count}} error de tracker",
+    "tracker_error_other": "{{count}} errores de tracker",
+    "errored_one": "{{count}} error",
+    "errored_other": "{{count}} errores",
+    "opensList": "Abre la lista de torrents filtrada por estos torrents"
+  },
+  "details": {
+    "host": "Host",
+    "torrents": "Torrents",
+    "active": "Activos",
+    "downloading": "Descargando",
+    "seeding": "Sembrando",
+    "size": "Tamaño",
+    "freeSpace": "Espacio libre (ruta predeterminada)",
+    "peers": "Pares",
+    "uptime": "Tiempo en marcha",
+    "version": "qBittorrent",
+    "libtorrent": "libtorrent",
+    "connection": "Conexión",
+    "externalAddresses": "Direcciones externas",
+    "unknown": "Desconocido",
+    "last24h": "Últimas 24 h",
+    "allTime": "Total",
+    "uploaded": "Subido",
+    "downloaded": "Descargado",
+    "ratio": "ratio {{ratio}}",
+    "uploadSpeed": "Velocidad de subida",
+    "downloadSpeed": "Velocidad de descarga",
+    "chartLabel": "Subida y descarga de {{name}} en cada una de las últimas 24 horas",
+    "altSpeed": "Límites de velocidad alternativos",
+    "altSpeedOn": "Los límites de velocidad alternativos están activados",
+    "addTorrent": "Añadir torrent",
+    "openTorrents": "Abrir torrents",
+    "openSettings": "Abrir ajustes de la instancia"
+  },
+  "connection": {
+    "connected": "Conectable",
+    "firewalled": "Tras cortafuegos",
+    "disconnected": "Desconectado",
+    "other": "Otro"
+  },
+  "trackers": {
+    "title": "Trackers principales, últimas 24 h",
+    "statistics": "Estadísticas",
+    "empty": "Sin subida en las últimas 24 horas."
+  },
+  "attention": {
+    "title": "Requiere atención",
+    "offline": "{{name}} no tiene conexión",
+    "lowDisk": "{{name}}: {{free}} libres",
+    "firewalled": "{{name}} está tras un cortafuegos"
+  },
+  "storage": {
+    "title": "Almacenamiento",
+    "help": "Una o más barras son estimaciones. Cuando qui no puede leer el disco de una instancia, la parte llena muestra sus torrents y la vacía, el espacio libre. Para ver el uso real del disco, activa el acceso a archivos locales, o configura el acceso SSH, en los ajustes de la instancia.",
+    "free": "{{size}} libres"
+  },
+  "library": {
+    "title": "Biblioteca",
+    "torrents": "Torrents",
+    "totalSize": "Tamaño total",
+    "seedingSize": "Tamaño en siembra",
+    "instances": "Instancias conectadas",
+    "allTime": "Total",
+    "uploaded": "Subido",
+    "downloaded": "Descargado",
+    "ratio": "Ratio"
+  },
+  "uniqueSize": {
+    "calculating": "calculando",
+    "calculatingTooltip": "qui está leyendo las listas de archivos para encontrar las copias de cada release. Hasta que termine, este tamaño cuenta entero cada cross-seed enlazado."
+  },
+  "quickActions": {
+    "addTorrent": "Añadir torrent",
+    "addTo": "Añadir a {{name}}"
+  },
+  "addInstance": "Añadir instancia",
+  "emptyState": {
+    "noInstances": "No hay instancias configuradas",
+    "getStarted": "Empieza añadiendo tu primera instancia de qBittorrent",
+    "allDisabled": "Todas las instancias están desactivadas",
+    "enableInstance": "Activa una instancia en Ajustes → Instancias para ver las estadísticas del panel.",
+    "enableAction": "Abrir ajustes de instancias"
+  },
+  "layout": {
+    "edit": "Editar diseño",
+    "editing": "Editando diseño",
+    "dockLabel": "Controles del diseño del panel",
+    "columnsLabel": "Diseño de columnas",
+    "columns": {
+      "one": "1 col.",
+      "two": "2 col.",
+      "three": "3 col."
+    },
+    "presets": {
+      "button": "Plantillas",
+      "title": "Diseños iniciales",
+      "default": {
+        "title": "Predeterminado",
+        "description": "Tarjetas principales a la izquierda y paneles laterales agrupados a la derecha"
+      },
+      "instancesFirst": {
+        "title": "Instancias primero",
+        "description": "Alertas e instancias a todo el ancho arriba y estadísticas repartidas debajo"
+      },
+      "threeColumn": {
+        "title": "Resumen en 3 columnas",
+        "description": "Banner de la biblioteca arriba y tres columnas debajo"
+      },
+      "calmFocus": {
+        "title": "Enfoque mínimo",
+        "description": "Una sola columna con solo velocidad e instancias"
+      }
+    },
+    "cardsButton": "Tarjetas",
+    "newCard": "Nueva",
+    "shelfTitle": "Selecciona una tarjeta para volver a añadirla",
+    "shelfAllPlaced": "Todas las tarjetas están en tu panel",
+    "shelfEmptyHint": "Oculta cualquier tarjeta desde su cabecera. Las nuevas tarjetas del panel que lleguen en futuras actualizaciones aparecerán aquí.",
+    "closeShelf": "Cerrar bandeja de tarjetas",
+    "emptySaveHint": "Añade al menos una tarjeta para guardar el diseño.",
+    "reset": "Restablecer",
+    "cancel": "Cancelar",
+    "done": "Hecho",
+    "savedToast": "Diseño del panel guardado",
+    "resizeSplit": "Cambiar el reparto de columnas",
+    "autoHides": "Se oculta si está vacía",
+    "dragCard": "Arrastrar {{card}}",
+    "moveToZone": "Mover {{card}} a otra sección",
+    "moveToZoneShort": "Mover a sección",
+    "moveUp": "Subir {{card}}",
+    "moveDown": "Bajar {{card}}",
+    "hideCard": "Ocultar {{card}}",
+    "hideCardShort": "Ocultar tarjeta",
+    "chartHeight": {
+      "label": "Altura del gráfico",
+      "compact": "S",
+      "standard": "M",
+      "tall": "L"
+    },
+    "cards": {
+      "speed-chart": "Velocidad y gráfico",
+      "instances": "Instancias",
+      "top-trackers": "Trackers principales, últimas 24 h",
+      "needs-attention": "Requiere atención",
+      "storage": "Almacenamiento",
+      "library": "Biblioteca"
+    },
+    "zones": {
+      "top": "Arriba, a todo el ancho",
+      "col1": "Columna principal",
+      "col2": "Columna lateral",
+      "col3": "Tercera columna",
+      "bottom": "Abajo, a todo el ancho"
+    },
+    "emptyZone": {
+      "top": "Suelta aquí una tarjeta para una sección superior a todo el ancho",
+      "col1": "Suelta tarjetas en la columna principal",
+      "col2": "Suelta tarjetas en la columna lateral",
+      "col3": "Suelta tarjetas en la tercera columna",
+      "bottom": "Suelta aquí una tarjeta para una sección inferior a todo el ancho"
+    },
+    "emptyHints": {
+      "needs-attention": "Todo en orden. Solo se muestra cuando hay alertas.",
+      "storage": "Se muestra cuando las instancias informan del espacio libre.",
+      "top-trackers": "Se muestra cuando hay historial de subida de 24 h."
+    }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "Personaliza tu panel",
+      "description": "Reordena u oculta tarjetas y elige de 1 a 3 columnas. Cada perfil de visualización guarda su propio diseño."
+    }
+  }
+}

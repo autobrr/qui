@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 
 const checker = new URL("./check-locale-coverage.mjs", import.meta.url)
 const namespaces = fs.readdirSync(new URL("../src/i18n/locales/en/", import.meta.url))
-const allLocales = ["fr", "de", "it", "ko", "pt-BR", "ca", "cs", "uk", "zh-CN", "zh-TW"]
+const allLocales = ["fr", "de", "it", "ko", "pt-BR", "ca", "es", "cs", "uk", "zh-CN", "zh-TW"]
 
 function fixture(t, locale) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "qui-locale-coverage-"))
@@ -120,7 +120,7 @@ for (const locale of allLocales) {
   })
 }
 
-for (const locale of ["fr", "de", "it", "pt-BR", "ca", "cs", "uk"]) {
+for (const locale of ["fr", "de", "it", "pt-BR", "ca", "es", "cs", "uk"]) {
   test(`${locale}: _one is required`, (t) => {
     const f = fixture(t, locale)
     f.write(english, { items_other: "{{count}} x", items_few: "{{count}} f", items_many: "{{count}} m" })

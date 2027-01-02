@@ -1,0 +1,218 @@
+{
+  "indexerSheet": {
+    "backend": {
+      "prowlarr": "Prowlarr",
+      "native": "Nativo",
+      "jackett": "Jackett"
+    }
+  },
+  "instanceSelector": {
+    "offline": "Sin conexión"
+  },
+  "picker": {
+    "indexersTitle": "Indexadores donde buscar",
+    "filter": "Filtrar",
+    "all": "Todos",
+    "none": "Ninguno",
+    "done": "Hecho",
+    "noMatch": "Nada coincide con el filtro"
+  },
+  "form": {
+    "indexers": "Indexadores",
+    "indexerCount": "{{selected}}/{{total}}",
+    "removeParam": "Quitar {{label}}",
+    "clearFields": "Borrar campos",
+    "clearQuery": "Borrar la consulta",
+    "recentSearches": "Búsquedas recientes",
+    "noIndexersTitle": "Aún no hay indexadores",
+    "noIndexersBody": "Añade un indexador para buscar en él desde esta página.",
+    "noIndexersAction": "Añadir indexadores",
+    "indexersFailed": "No se pudieron cargar los indexadores",
+    "allOffTitle_one": "Tu indexador está desactivado",
+    "allOffTitle_other": "Los {{count}} indexadores están desactivados",
+    "allOffBody": "Activa un indexador para buscar en él desde esta página.",
+    "allOffAction": "Gestionar indexadores en Ajustes"
+  },
+  "searchForm": {
+    "advanced": "Avanzado",
+    "searching": "Buscando...",
+    "search": "Buscar",
+    "advancedNote": "Los ID y números hacen que la búsqueda sea exacta en los indexadores que los admiten.",
+    "searchType": "Tipo de búsqueda",
+    "searchQuery": "Consulta de búsqueda"
+  },
+  "searchTypes": {
+    "movies": {
+      "label": "Películas",
+      "placeholder": "p. ej., \"Sample Movie 2024\", \"Another Film 1999\", \"tt1234567\""
+    },
+    "tv": {
+      "label": "Series",
+      "placeholder": "p. ej., \"Sample Show S01E01\", \"tvdb 123456\", \"Fictional Series S02\""
+    },
+    "music": {
+      "label": "Música",
+      "placeholder": "p. ej., \"Example Artist – Example Album\", \"Sample Band – Debut EP\""
+    },
+    "books": {
+      "label": "Libros y cómics",
+      "placeholder": "p. ej., \"Example Book Title\", \"Fictional Series Book 1\""
+    },
+    "apps": {
+      "label": "Apps y juegos",
+      "placeholder": "p. ej., \"Sample OS ISO\", \"Example App 2025\""
+    },
+    "xxx": {
+      "label": "Adultos",
+      "placeholder": "Introduce el nombre exacto de una release para adultos"
+    }
+  },
+  "advanced": {
+    "imdbId": {
+      "label": "IMDb ID",
+      "placeholder": "tt1234567"
+    },
+    "tvdbId": {
+      "label": "TVDb ID",
+      "placeholder": "12345"
+    },
+    "year": {
+      "label": "Año",
+      "placeholder": "2024"
+    },
+    "season": {
+      "label": "Temporada",
+      "placeholder": "1"
+    },
+    "episode": {
+      "label": "Episodio",
+      "placeholder": "2"
+    },
+    "artist": {
+      "label": "Artista",
+      "placeholder": "Nine Inch Nails"
+    },
+    "album": {
+      "label": "Álbum",
+      "placeholder": "The Fragile"
+    },
+    "limit": {
+      "label": "Límite",
+      "placeholder": "100"
+    },
+    "offset": {
+      "label": "Desplazamiento",
+      "placeholder": "0"
+    },
+    "paging": "Paginación"
+  },
+  "results": {
+    "count_one": "{{count}} resultado",
+    "count_other": "{{count}} resultados",
+    "filteredCount_one": "{{shown}} de {{count}} resultado",
+    "filteredCount_other": "{{shown}} de {{count}} resultados",
+    "searching_one": "Buscando en {{count}} indexador...",
+    "searching_other": "Buscando en {{count}} indexadores...",
+    "filterPlaceholder": "Filtrar resultados...",
+    "clearFilters": "Borrar filtros",
+    "noMatches": "Ningún resultado coincide con los filtros.",
+    "cachedSummary": "En caché {{cached}} · Caduca {{expires}}",
+    "cachedAgo": "En caché · {{age}}",
+    "live": "En directo",
+    "partial": "Incompleto",
+    "partialHint": "Algunos indexadores no respondieron. Actualiza para volver a preguntarles.",
+    "refresh": "Actualizar",
+    "refreshFromIndexers": "Actualizar desde los indexadores",
+    "showMore": "Mostrar más",
+    "shownOf": "{{shown}} de {{total}} mostrados",
+    "categoryFallback": "Categoría {{id}}",
+    "noResults": "No se encontraron resultados",
+    "noResultsFor": "No se encontraron resultados para \"{{query}}\"",
+    "noResultsHint": "Revisa la ortografía, elige otro tipo de búsqueda o busca en más indexadores.",
+    "searchAllIndexers": "Buscar en todos los indexadores",
+    "failed": "La búsqueda ha fallado",
+    "retry": "Reintentar",
+    "idleTitle": "Busca en tus indexadores",
+    "idleHint": "Introduce un título, un IMDb ID como tt1234567 o un TVDb ID como tvdb 123456.",
+    "free": "Gratis",
+    "progress_one": "{{answered}} de {{count}} indexador ha respondido",
+    "progress_other": "{{answered}} de {{count}} indexadores han respondido",
+    "waitingOn": "Esperando a",
+    "waitingMore": "+{{count}} más",
+    "waitQueued": "en cola",
+    "waitRateLimited": "límite de peticiones, quedan {{time}}",
+    "partialNamed_one": "{{count}} indexador no respondió:",
+    "partialNamed_other": "{{count}} indexadores no respondieron:",
+    "retryMissing_one": "Volver a preguntarle",
+    "retryMissing_other": "Volver a preguntar a estos {{count}}",
+    "refreshCooldownIn": "Podrás actualizar de nuevo en {{seconds}} s",
+    "retryMissingShort": "Volver a preguntar"
+  },
+  "facets": {
+    "collection": "Servicio",
+    "normal": "Normal"
+  },
+  "sort": {
+    "label": "Ordenar",
+    "seeders": "Más seeders",
+    "newest": "Más recientes",
+    "oldest": "Más antiguos",
+    "largest": "Más grandes",
+    "smallest": "Más pequeños",
+    "title": "Título A–Z",
+    "indexer": "Indexador A–Z"
+  },
+  "columns": {
+    "age": "Antigüedad"
+  },
+  "row": {
+    "add": "Añadir",
+    "addTo": "Añadir a",
+    "more": "Más acciones",
+    "openIndexer": "Abrir en el indexador",
+    "copyTitle": "Copiar título",
+    "discount": "{{percent}}%",
+    "upload": "subida {{factor}}×",
+    "addedTo": "Añadido a {{name}}"
+  },
+  "bulk": {
+    "label": "Resultados seleccionados",
+    "selected_one": "{{count}} seleccionado",
+    "selected_other": "{{count}} seleccionados",
+    "selectShown": "Seleccionar todos los mostrados",
+    "addCount_one": "Añadir {{count}}",
+    "addCount_other": "Añadir {{count}}",
+    "addCountTo_one": "Añadir {{count}} a {{name}}",
+    "addCountTo_other": "Añadir {{count}} a {{name}}"
+  },
+  "historyMeta": "{{type}} · {{count}} resultados · {{timestamp}}",
+  "table": {
+    "title": "Título",
+    "indexer": "Indexador",
+    "size": "Tamaño",
+    "seeders": "Seeders",
+    "leechers": "Leechers",
+    "category": "Categoría",
+    "source": "Origen",
+    "group": "Grupo",
+    "freeleech": "Freeleech",
+    "actions": "Acciones",
+    "downloadTorrent": "Descargar .torrent"
+  },
+  "refreshDialog": {
+    "title": "¿Saltarse la caché?",
+    "description": "La petición se enviará directamente a cada indexador seleccionado. Úsalo con moderación para evitar límites de peticiones. Podrás volver a actualizar tras una breve espera.",
+    "refreshNow": "Actualizar ahora"
+  },
+  "cache": {
+    "cacheAndLive": "Caché + en directo"
+  },
+  "card": {
+    "addToNamed": "Añadir a {{name}}"
+  },
+  "toast": {
+    "noDownloadUrl": "No hay URL de descarga para este resultado",
+    "invalidProtocol": "Protocolo de URL no válido",
+    "invalidUrl": "Formato de URL no válido"
+  }
+}

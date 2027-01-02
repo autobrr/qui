@@ -71,6 +71,8 @@ describe("browser language detection", () => {
     ["zh", "zh-CN"],
     ["pt-PT", "pt-BR"],
     ["fr-FR", "fr"],
+    ["es-ES", "es"],
+    ["es-MX", "es"],
     ["en-US", "en"],
     ["sv-SE", "en"],
   ])("maps %s to %s", async (tag, expected) => {
