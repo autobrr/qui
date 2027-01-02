@@ -694,50 +694,10 @@ func joinNormalizedCodecSlice(slice []string) string {
 
 func (m matcher) getMatchTypeFromTitle(targetRelease, candidateRelease *rls.Release, candidateFiles qbt.TorrentFiles) string {
 	candidateReleases := make(map[releaseKey]int64)
-	seasonlessEpisodes := false
-	for _, cf := range candidateFiles {
-		if !shouldIgnoreFile(cf.Name, m.normalizer()) {
-			fileRelease := m.fileReleaseForTorrent(cf.Name, candidateRelease)
-			seasonlessEpisodes = seasonlessEpisodes || (fileRelease.Series == 0 && fileRelease.Episode > 0)
-			enrichedRelease := enrichReleaseFromTorrent(fileRelease, candidateRelease)
+	seasonlessEpisodes := m.collectCandidateReleaseKeys(candidateReleases, candidateRelease, candidateFiles)
 
-			key := makeReleaseKey(enrichedRelease)
-			if key != (releaseKey{}) {
-				candidateReleases[key] = cf.Size
-			}
-		}
-	}
-
-	if targetRelease.Series > 0 && targetRelease.Episode > 0 {
-		targetKey := releaseKey{
-			series:  targetRelease.Series,
-			episode: targetRelease.Episode,
-		}
-		if _, exists := candidateReleases[targetKey]; exists {
-			return "partial-in-pack"
-		}
-	} else if targetRelease.Series > 0 {
-		for key := range candidateReleases {
-			if key.series == targetRelease.Series && key.episode > 0 {
-				return "partial-contains"
-			}
-		}
-	} else if targetRelease.Year > 0 && targetRelease.Month > 0 && targetRelease.Day > 0 {
-		targetKey := releaseKey{
-			year:  targetRelease.Year,
-			month: targetRelease.Month,
-			day:   targetRelease.Day,
-		}
-		if _, exists := candidateReleases[targetKey]; exists {
-			return "partial-in-pack"
-		}
-	} else {
-		targetYear := makeReleaseKey(targetRelease).year
-		for key := range candidateReleases {
-			if key.series == 0 && key.month == 0 && (targetYear == 0 || key.year == targetYear) {
-				return "partial-in-pack"
-			}
-		}
+	if matchType := releaseKeyMatchType(targetRelease, candidateReleases); matchType != "" {
+		return matchType
 	}
 
 	candidateSeries := candidateRelease.Series
@@ -750,26 +710,74 @@ func (m matcher) getMatchTypeFromTitle(targetRelease, candidateRelease *rls.Rele
 	}
 
 	if len(candidateReleases) == 0 {
-		targetTitle := stringutils.NormalizeForMatching(targetRelease.Title)
-		candidateTitle := stringutils.NormalizeForMatching(candidateRelease.Title)
-		if targetTitle != "" && targetTitle == candidateTitle {
-			targetEp := absoluteEpisode(targetRelease)
-			candidateEp := absoluteEpisode(candidateRelease)
+		return titleFallbackMatchType(targetRelease, candidateRelease)
+	}
 
-			if targetEp > 0 && targetEp == candidateEp {
-				log.Debug().
-					Str("title", targetRelease.Title).
-					Int("episode", targetEp).
-					Msg("Falling back to title+episode candidate match")
-				return "partial-in-pack"
-			}
+	return ""
+}
 
-			targetKey := makeReleaseKey(targetRelease)
-			if targetKey.series == 0 && targetKey.month == 0 && targetEp == 0 && candidateEp == 0 &&
-				slices.EqualFunc(targetRelease.SeriesEpisodes(), candidateRelease.SeriesEpisodes(), slices.Equal[[]int]) {
-				return "release-match"
+func (m matcher) collectCandidateReleaseKeys(keys map[releaseKey]int64, candidateRelease *rls.Release, candidateFiles qbt.TorrentFiles) (seasonlessEpisodes bool) {
+	for _, cf := range candidateFiles {
+		if shouldIgnoreFile(cf.Name, m.normalizer()) {
+			continue
+		}
+		fileRelease := m.fileReleaseForTorrent(cf.Name, candidateRelease)
+		seasonlessEpisodes = seasonlessEpisodes || (fileRelease.Series == 0 && fileRelease.Episode > 0)
+		enrichedRelease := enrichReleaseFromTorrent(fileRelease, candidateRelease)
+
+		key := makeReleaseKey(enrichedRelease)
+		if key != (releaseKey{}) {
+			keys[key] = cf.Size
+		}
+	}
+	return seasonlessEpisodes
+}
+
+func releaseKeyMatchType(targetRelease *rls.Release, candidateReleases map[releaseKey]int64) string {
+	targetKey := makeReleaseKey(targetRelease)
+	switch {
+	case targetKey.episode > 0 || targetKey.day > 0:
+		if _, exists := candidateReleases[targetKey]; exists {
+			return "partial-in-pack"
+		}
+	case targetKey.series > 0:
+		for key := range candidateReleases {
+			if key.series == targetKey.series && key.episode > 0 {
+				return "partial-contains"
 			}
 		}
+	default:
+		for key := range candidateReleases {
+			if key.series == 0 && key.month == 0 && (targetKey.year == 0 || key.year == targetKey.year) {
+				return "partial-in-pack"
+			}
+		}
+	}
+	return ""
+}
+
+func titleFallbackMatchType(targetRelease, candidateRelease *rls.Release) string {
+	targetTitle := stringutils.NormalizeForMatching(targetRelease.Title)
+	candidateTitle := stringutils.NormalizeForMatching(candidateRelease.Title)
+	if targetTitle == "" || targetTitle != candidateTitle {
+		return ""
+	}
+
+	targetEp := absoluteEpisode(targetRelease)
+	candidateEp := absoluteEpisode(candidateRelease)
+
+	if targetEp > 0 && targetEp == candidateEp {
+		log.Debug().
+			Str("title", targetRelease.Title).
+			Int("episode", targetEp).
+			Msg("Falling back to title+episode candidate match")
+		return "partial-in-pack"
+	}
+
+	targetKey := makeReleaseKey(targetRelease)
+	if targetKey.series == 0 && targetKey.month == 0 && targetEp == 0 && candidateEp == 0 &&
+		slices.EqualFunc(targetRelease.SeriesEpisodes(), candidateRelease.SeriesEpisodes(), slices.Equal[[]int]) {
+		return "release-match"
 	}
 
 	return ""
@@ -790,125 +798,71 @@ type MatchResult struct {
 }
 
 func (m matcher) getMatchTypeWithReason(localRelease, newRelease *rls.Release, localFiles, newFiles qbt.TorrentFiles, tolerancePercent float64) MatchResult {
-	var timer *prometheus.Timer
-	if m.metrics != nil {
-		timer = prometheus.NewTimer(m.metrics.GetMatchTypeDuration)
-		defer timer.ObserveDuration()
-		m.metrics.GetMatchTypeCalls.Inc()
+	if m.metrics == nil {
+		return m.matchTorrentFiles(localRelease, newRelease, localFiles, newFiles, tolerancePercent)
 	}
 
+	timer := prometheus.NewTimer(m.metrics.GetMatchTypeDuration)
+	defer timer.ObserveDuration()
+	m.metrics.GetMatchTypeCalls.Inc()
+
+	result := m.matchTorrentFiles(localRelease, newRelease, localFiles, newFiles, tolerancePercent)
+	m.metrics.countMatchType(result.MatchType)
+	return result
+}
+
+func (m *ServiceMetrics) countMatchType(matchType string) {
+	switch matchType {
+	case "":
+		m.GetMatchTypeNoMatch.Inc()
+	case "exact":
+		m.GetMatchTypeExactMatch.Inc()
+	case "partial-contains", "partial-in-pack":
+		m.GetMatchTypePartialMatch.Inc()
+	default:
+		m.GetMatchTypeSizeMatch.Inc()
+	}
+}
+
+func (m matcher) matchTorrentFiles(localRelease, newRelease *rls.Release, localFiles, newFiles qbt.TorrentFiles, tolerancePercent float64) MatchResult {
 	normalizer := m.normalizer()
 
 	localLayout := classifyTorrentLayout(localFiles, normalizer)
 	newLayout := classifyTorrentLayout(newFiles, normalizer)
 	if localLayout != LayoutUnknown && newLayout != LayoutUnknown && localLayout != newLayout {
-		if m.metrics != nil {
-			m.metrics.GetMatchTypeNoMatch.Inc()
-		}
 		reason := fmt.Sprintf("Layout mismatch: source is %s, candidate is %s", layoutDescription(localLayout), layoutDescription(newLayout))
 		return MatchResult{MatchType: "", Reason: reason}
 	}
 
-	var (
-		filteredLocalFiles []TorrentFile
-		filteredNewFiles   []TorrentFile
-		totalLocalSize     int64
-		totalNewSize       int64
-		localReleaseKeys   = make(map[releaseKey]int64)
-		newReleaseKeys     = make(map[releaseKey]int64)
-	)
-
-	for _, lf := range localFiles {
-		if !shouldIgnoreFile(lf.Name, normalizer) {
-			filteredLocalFiles = append(filteredLocalFiles, TorrentFile{
-				Name: lf.Name,
-				Size: lf.Size,
-			})
-			totalLocalSize += lf.Size
-
-			fileRelease := m.fileReleaseForTorrent(lf.Name, localRelease)
-			enrichedRelease := enrichReleaseFromTorrent(fileRelease, localRelease)
-			key := makeReleaseKey(enrichedRelease)
-			if key != (releaseKey{}) {
-				if existingSize, exists := localReleaseKeys[key]; !exists || lf.Size > existingSize {
-					localReleaseKeys[key] = lf.Size
-				}
-			}
-		}
-	}
-
-	for _, nf := range newFiles {
-		if !shouldIgnoreFile(nf.Name, normalizer) {
-			filteredNewFiles = append(filteredNewFiles, TorrentFile{
-				Name: nf.Name,
-				Size: nf.Size,
-			})
-			totalNewSize += nf.Size
-
-			fileRelease := m.fileReleaseForTorrent(nf.Name, newRelease)
-			enrichedRelease := enrichReleaseFromTorrent(fileRelease, newRelease)
-			key := makeReleaseKey(enrichedRelease)
-			if key != (releaseKey{}) {
-				if existingSize, exists := newReleaseKeys[key]; !exists || nf.Size > existingSize {
-					newReleaseKeys[key] = nf.Size
-				}
-			}
-		}
-	}
+	localReleaseKeys := make(map[releaseKey]int64)
+	newReleaseKeys := make(map[releaseKey]int64)
+	filteredLocalFiles, totalLocalSize := m.collectUsableFiles(localReleaseKeys, localRelease, localFiles)
+	filteredNewFiles, totalNewSize := m.collectUsableFiles(newReleaseKeys, newRelease, newFiles)
 
 	if m.streamingExactMatch(filteredLocalFiles, filteredNewFiles) {
-		if m.metrics != nil {
-			m.metrics.GetMatchTypeExactMatch.Inc()
-		}
 		return MatchResult{MatchType: "exact", Reason: ""}
 	}
 
-	if len(localReleaseKeys) > 0 && len(newReleaseKeys) > 0 {
-		if m.checkPartialMatch(localReleaseKeys, newReleaseKeys) {
-			if m.metrics != nil {
-				m.metrics.GetMatchTypePartialMatch.Inc()
-			}
-			return MatchResult{MatchType: "partial-contains", Reason: ""}
-		}
-
-		if m.checkPartialMatch(newReleaseKeys, localReleaseKeys) {
-			if m.metrics != nil {
-				m.metrics.GetMatchTypePartialMatch.Inc()
-			}
-			return MatchResult{MatchType: "partial-in-pack", Reason: ""}
-		}
+	if m.checkPartialMatch(localReleaseKeys, newReleaseKeys) {
+		return MatchResult{MatchType: "partial-contains", Reason: ""}
+	}
+	if m.checkPartialMatch(newReleaseKeys, localReleaseKeys) {
+		return MatchResult{MatchType: "partial-in-pack", Reason: ""}
 	}
 
 	if len(filteredLocalFiles) != len(filteredNewFiles) {
 		if containment := sizeContainmentMatchType(filteredLocalFiles, filteredNewFiles); containment != "" {
-			if m.metrics != nil {
-				m.metrics.GetMatchTypeSizeMatch.Inc()
-			}
 			return MatchResult{MatchType: containment, Reason: ""}
 		}
 	}
 
-	if totalLocalSize > 0 && len(filteredLocalFiles) > 0 {
-		if m.isSizeWithinTolerance(totalLocalSize, totalNewSize, tolerancePercent) {
-			if m.metrics != nil {
-				m.metrics.GetMatchTypeSizeMatch.Inc()
-			}
-			return MatchResult{MatchType: "size", Reason: ""}
-		}
+	if totalLocalSize > 0 && m.isSizeWithinTolerance(totalLocalSize, totalNewSize, tolerancePercent) {
+		return MatchResult{MatchType: "size", Reason: ""}
 	}
 
 	if len(localReleaseKeys) == 0 && len(newReleaseKeys) == 0 &&
-		len(filteredLocalFiles) > 0 && len(filteredNewFiles) > 0 {
-		if m.streamingLargestFileMatch(filteredLocalFiles, filteredNewFiles) {
-			if m.metrics != nil {
-				m.metrics.GetMatchTypeSizeMatch.Inc()
-			}
-			return MatchResult{MatchType: "size", Reason: ""}
-		}
-	}
-
-	if m.metrics != nil {
-		m.metrics.GetMatchTypeNoMatch.Inc()
+		m.streamingLargestFileMatch(filteredLocalFiles, filteredNewFiles) {
+		return MatchResult{MatchType: "size", Reason: ""}
 	}
 
 	reason := buildNoMatchReason(
@@ -918,6 +872,30 @@ func (m matcher) getMatchTypeWithReason(localRelease, newRelease *rls.Release, l
 		tolerancePercent,
 	)
 	return MatchResult{MatchType: "", Reason: reason}
+}
+
+func (m matcher) collectUsableFiles(keys map[releaseKey]int64, release *rls.Release, files qbt.TorrentFiles) (usable []TorrentFile, totalSize int64) {
+	normalizer := m.normalizer()
+	for _, file := range files {
+		if shouldIgnoreFile(file.Name, normalizer) {
+			continue
+		}
+		usable = append(usable, TorrentFile{
+			Name: file.Name,
+			Size: file.Size,
+		})
+		totalSize += file.Size
+
+		fileRelease := m.fileReleaseForTorrent(file.Name, release)
+		key := makeReleaseKey(enrichReleaseFromTorrent(fileRelease, release))
+		if key == (releaseKey{}) {
+			continue
+		}
+		if existingSize, exists := keys[key]; !exists || file.Size > existingSize {
+			keys[key] = file.Size
+		}
+	}
+	return usable, totalSize
 }
 
 func layoutDescription(layout TorrentLayout) string {
