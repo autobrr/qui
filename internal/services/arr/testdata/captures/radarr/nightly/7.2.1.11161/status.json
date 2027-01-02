@@ -1,8 +1,8 @@
 {
   "appName": "Radarr",
   "instanceName": "Radarr",
-  "version": "7.2.0.11105",
-  "buildTime": "2026-12-20T21:07:43Z",
+  "version": "7.2.1.11161",
+  "buildTime": "2026-12-28T00:02:59Z",
   "isDebug": false,
   "isProduction": true,
   "isAdmin": false,
@@ -22,12 +22,12 @@
   "databaseType": "sqLite",
   "databaseVersion": "3.55.0",
   "authentication": "external",
-  "migrationVersion": 243,
+  "migrationVersion": 245,
   "urlBase": "",
   "runtimeVersion": "10.0.16",
   "runtimeName": "netcore",
   "startTime": "2000-01-01T00:00:00Z",
-  "packageVersion": "7.2.0.11105-ls44",
+  "packageVersion": "7.2.1.11161-ls46",
   "packageAuthor": "[linuxserver.io](https://www.linuxserver.io/)",
   "packageUpdateMechanism": "docker"
 }
