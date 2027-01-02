@@ -139,7 +139,7 @@ linters:
         - pattern: ^qbittorrent\.(SyncManager\.(PrepareFolderCleanup|prepareFolderCleanup|noteDelete|followWrite)|FolderCleanupBatch\.Queue)$
           pkg: ^github\.com/autobrr/qui/internal/qbittorrent$
           msg: Run after-write steps through the write path in internal/qbittorrent/write_path.go (ADR 0132).
-        - pattern: ^qbittorrent\.Client\.(InvalidateAppPreferencesCache|invalidateTrackerCache|recordTrackerRemovals|addTrackerExclusions|removeTrackerExclusions)$
+        - pattern: ^qbittorrent\.Client\.(invalidateTrackerCache|recordTrackerRemovals|addTrackerExclusions|removeTrackerExclusions)$
           pkg: ^github\.com/autobrr/qui/internal/qbittorrent$
           msg: Run after-write steps through the write path in internal/qbittorrent/write_path.go (ADR 0132).
         - pattern: ^qbittorrent\.Client\.(SetPreferences\w*|SetMonitoredFolders(Ctx)?|SetRSS(AutoDownloading|Processing)Enabled(Ctx)?)$

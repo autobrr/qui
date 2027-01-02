@@ -947,6 +947,28 @@ func (sm *SyncManager) storeTrackerMapping(instanceID int, mapping *ValidatedTra
 	return true
 }
 
+func (sm *SyncManager) unmapTrackerHashes(instanceID int, unmap map[string][]string) {
+	if len(unmap) == 0 {
+		return
+	}
+	sm.validatedTrackerMu.Lock()
+	defer sm.validatedTrackerMu.Unlock()
+
+	sm.trackerMappingGen.Add(1)
+	mapping := sm.validatedTrackerMapping[instanceID]
+	if mapping == nil {
+		return
+	}
+	for domain, hashes := range unmap {
+		if !knownDomain(domain) {
+			continue
+		}
+		for _, hash := range hashes {
+			mapping.remove(hash, domain)
+		}
+	}
+}
+
 func (m *ValidatedTrackerMapping) add(hash, domain string) {
 	delete(m.checks, trackerMembership{hash, domain})
 	if m.DomainToHashes[domain] == nil {
@@ -2968,11 +2990,7 @@ func (sm *SyncManager) calculateCountsFromTorrentsWithTrackers(_ context.Context
 		trackericons.QueueFetch(domain, trackerURL)
 	}
 	if client != nil && len(result.emptiedDomains) > 0 {
-		for domain, hashes := range result.unmap {
-			for _, hash := range hashes {
-				sm.removeHashFromTrackerMapping(client.instanceID, hash, domain) //nolint:forbidigo // Reconcile tracker membership while calculating counts.
-			}
-		}
+		sm.unmapTrackerHashes(client.instanceID, result.unmap)
 		client.clearTrackerExclusions(result.emptiedDomains)
 	}
 	return result.counts
@@ -4866,7 +4884,7 @@ func (sm *SyncManager) ReprocessRSSRules(ctx context.Context, instanceID int) (r
 	setAutoDownloading := func(enabled bool) error {
 		return prefcatalog.Apply(ctx, client.api, map[string]any{"rss_auto_downloading_enabled": enabled})
 	}
-	defer client.InvalidateAppPreferencesCache() //nolint:forbidigo // RSS reprocessing temporarily changes the auto-downloading preference.
+	defer client.InvalidateAppPreferencesCache()
 
 	defer func() {
 		if retErr == nil {
