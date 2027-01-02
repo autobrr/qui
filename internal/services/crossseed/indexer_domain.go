@@ -79,9 +79,6 @@ func (s *Service) filterIndexersByExistingContent(ctx context.Context, instanceI
 	excludedIndexers := make(map[int]string)
 
 	for _, indexerID := range indexerIDs {
-		shouldIncludeIndexer := true
-		exclusionReason := ""
-
 		indexerName := jackett.GetIndexerNameFromInfo(indexerInfo, indexerID)
 		indexerDomain := jackett.GetIndexerDomainFromInfo(indexerInfo, indexerID)
 		if indexerDomain == "" {
@@ -105,51 +102,11 @@ func (s *Service) filterIndexersByExistingContent(ctx context.Context, instanceI
 			Str("indexerDomain", indexerDomain).
 			Msg("crossseed: evaluating indexer for existing content")
 
-		if sourceTorrent != nil {
-			if matched, trackerDomain := s.torrentMatchesIndexerDomain(sourceTorrent, indexerName, indexerDomain); matched {
-				log.Trace().
-					Str("torrentHash", hash).
-					Int("instanceID", instanceID).
-					Int("indexerID", indexerID).
-					Str("indexerName", indexerName).
-					Str("indexerDomain", indexerDomain).
-					Str("matchedTrackerDomain", trackerDomain).
-					Str("existingTorrentHash", sourceTorrent.Hash).
-					Str("existingTorrentName", sourceTorrent.Name).
-					Msg("crossseed: excluding indexer because source torrent already uses this tracker")
-				shouldIncludeIndexer = false
-				exclusionReason = "already seeded from this tracker"
-			}
+		if reason, excluded := s.existingContentExclusionReason(hash, instanceID, indexerID, indexerName, indexerDomain, sourceTorrent, matchedContent); excluded {
+			excludedIndexers[indexerID] = reason
+			continue
 		}
-
-		if shouldIncludeIndexer && len(matchedContent) > 0 {
-			for _, match := range matchedContent {
-				if matched, trackerDomain := s.trackerDomainsMatchIndexerWithDomain(match.trackerDomains, indexerName, indexerDomain); matched {
-					exclusionReason = fmt.Sprintf("has matching content from %s (%s)", match.view.InstanceName, match.view.Name)
-					shouldIncludeIndexer = false
-					log.Trace().
-						Str("torrentHash", hash).
-						Int("instanceID", instanceID).
-						Int("indexerID", indexerID).
-						Str("indexerName", indexerName).
-						Str("indexerDomain", indexerDomain).
-						Str("matchedTrackerDomain", trackerDomain).
-						Strs("trackerDomains", match.trackerDomains).
-						Str("existingTorrentHash", match.view.Hash).
-						Str("existingTorrentName", match.view.Name).
-						Str("existingTorrentInstance", match.view.InstanceName).
-						Str("matchType", match.matchType).
-						Msg("crossseed: excluding indexer because matching content already exists from this tracker")
-					break
-				}
-			}
-		}
-
-		if shouldIncludeIndexer {
-			filteredIndexerIDs = append(filteredIndexerIDs, indexerID)
-		} else {
-			excludedIndexers[indexerID] = exclusionReason
-		}
+		filteredIndexerIDs = append(filteredIndexerIDs, indexerID)
 	}
 
 	if len(excludedIndexers) > 0 {
@@ -162,6 +119,44 @@ func (s *Service) filterIndexersByExistingContent(ctx context.Context, instanceI
 	}
 
 	return filteredIndexerIDs, excludedIndexers, contentMatches, rejectedContent, nil
+}
+
+func (s *Service) existingContentExclusionReason(hash string, instanceID, indexerID int, indexerName, indexerDomain string, sourceTorrent *qbt.Torrent, matchedContent []contentPrefilterMatchedTorrent) (string, bool) {
+	if matched, trackerDomain := s.torrentMatchesIndexerDomain(sourceTorrent, indexerName, indexerDomain); matched {
+		log.Trace().
+			Str("torrentHash", hash).
+			Int("instanceID", instanceID).
+			Int("indexerID", indexerID).
+			Str("indexerName", indexerName).
+			Str("indexerDomain", indexerDomain).
+			Str("matchedTrackerDomain", trackerDomain).
+			Str("existingTorrentHash", sourceTorrent.Hash).
+			Str("existingTorrentName", sourceTorrent.Name).
+			Msg("crossseed: excluding indexer because source torrent already uses this tracker")
+		return "already seeded from this tracker", true
+	}
+
+	for _, match := range matchedContent {
+		if matched, trackerDomain := s.trackerDomainsMatchIndexerWithDomain(match.trackerDomains, indexerName, indexerDomain); matched {
+			reason := fmt.Sprintf("has matching content from %s (%s)", match.view.InstanceName, match.view.Name)
+			log.Trace().
+				Str("torrentHash", hash).
+				Int("instanceID", instanceID).
+				Int("indexerID", indexerID).
+				Str("indexerName", indexerName).
+				Str("indexerDomain", indexerDomain).
+				Str("matchedTrackerDomain", trackerDomain).
+				Strs("trackerDomains", match.trackerDomains).
+				Str("existingTorrentHash", match.view.Hash).
+				Str("existingTorrentName", match.view.Name).
+				Str("existingTorrentInstance", match.view.InstanceName).
+				Str("matchType", match.matchType).
+				Msg("crossseed: excluding indexer because matching content already exists from this tracker")
+			return reason, true
+		}
+	}
+
+	return "", false
 }
 
 func (s *Service) scopeContentPrefilterRejectionsByIndexer(rejectedByHash map[infohash.Hash]contentPrefilterRejectedTorrent, indexerIDs []int, indexerInfo map[int]jackett.EnabledIndexerInfo) map[string]contentPrefilterRejectedTorrent {
@@ -229,107 +224,64 @@ func (s *Service) trackerDomainsMatchIndexerDomain(trackerDomains []string, inde
 	}
 
 	for _, trackerDomain := range trackerDomains {
-		normalizedTrackerDomain := normalizeLowerTrim(trackerDomain)
-
-		if mappedDomains, exists := s.domainMappings[normalizedTrackerDomain]; exists {
-			for _, mappedDomain := range mappedDomains {
-				normalizedMappedDomain := normalizeLowerTrim(mappedDomain)
-
-				if normalizedMappedDomain == normalizedIndexerName ||
-					(specificIndexerDomain != "" && strings.EqualFold(normalizedMappedDomain, specificIndexerDomain)) {
-					return true
-				}
+		for _, mappedDomain := range s.domainMappings[normalizeLowerTrim(trackerDomain)] {
+			normalizedMappedDomain := normalizeLowerTrim(mappedDomain)
+			if normalizedMappedDomain == normalizedIndexerName ||
+				(specificIndexerDomain != "" && strings.EqualFold(normalizedMappedDomain, specificIndexerDomain)) {
+				return true
 			}
 		}
 	}
 
-	for _, domain := range trackerDomains {
-		normalizedDomain := normalizeLowerTrim(domain)
-
-		if normalizedIndexerName != "" && normalizedIndexerName == normalizedDomain {
+	for _, trackerDomain := range trackerDomains {
+		domain := normalizeLowerTrim(trackerDomain)
+		if normalizedIndexerName != "" && normalizedIndexerName == domain {
 			return true
 		}
-
-		if specificIndexerDomain != "" {
-			normalizedSpecificDomain := normalizeLowerTrim(specificIndexerDomain)
-
-			if normalizedDomain == normalizedSpecificDomain {
-				return true
-			}
-		}
-
-		if normalizedIndexerName != "" && strings.Contains(normalizedDomain, normalizedIndexerName) {
+		if specificIndexerDomain != "" && domain == normalizeLowerTrim(specificIndexerDomain) {
 			return true
 		}
-		if normalizedIndexerName != "" && strings.Contains(normalizedIndexerName, normalizedDomain) {
-			return true
-		}
-
-		if specificIndexerDomain != "" {
-			normalizedSpecificDomain := normalizeLowerTrim(specificIndexerDomain)
-
-			if strings.Contains(normalizedDomain, normalizedSpecificDomain) {
-				return true
-			}
-			if strings.Contains(normalizedSpecificDomain, normalizedDomain) {
-				return true
-			}
-		}
-		domainWithoutTLD := normalizedDomain
-		for _, suffix := range []string{".cc", ".org", ".net", ".com", ".to", ".me", ".tv", ".xyz"} {
-			if before, ok := strings.CutSuffix(domainWithoutTLD, suffix); ok {
-				domainWithoutTLD = before
-				break
-			}
-		}
-
-		normalizedDomainName := s.normalizeDomainName(domainWithoutTLD)
-
-		if normalizedIndexerName != "" && normalizedIndexerName == normalizedDomainName {
-			return true
-		}
-
-		if normalizedIndexerName != "" && strings.Contains(normalizedDomainName, normalizedIndexerName) {
-			return true
-		}
-		if normalizedIndexerName != "" && strings.Contains(normalizedIndexerName, normalizedDomainName) {
-			return true
-		}
-
-		if specificIndexerDomain != "" {
-			normalizedSpecificDomain := normalizeLowerTrim(specificIndexerDomain)
-
-			indexerDomainWithoutTLD := normalizedSpecificDomain
-			for _, suffix := range []string{".cc", ".org", ".net", ".com", ".to", ".me", ".tv", ".xyz"} {
-				if before, ok := strings.CutSuffix(indexerDomainWithoutTLD, suffix); ok {
-					indexerDomainWithoutTLD = before
-					break
-				}
-			}
-
-			normalizedIndexerDomainName := s.normalizeDomainName(indexerDomainWithoutTLD)
-
-			if normalizedDomainName == normalizedIndexerDomainName {
-				return true
-			}
-
-			if strings.Contains(normalizedDomainName, normalizedIndexerDomainName) {
-				return true
-			}
-			if strings.Contains(normalizedIndexerDomainName, normalizedDomainName) {
-				return true
-			}
-
-			if domainWithoutTLD == indexerDomainWithoutTLD {
-				return true
-			}
-		}
-		if normalizedIndexerName != "" && normalizedIndexerName == domainWithoutTLD {
+		if s.trackerDomainResemblesIndexer(domain, normalizedIndexerName, specificIndexerDomain) {
 			return true
 		}
 	}
 
 	return false
+}
+
+func (s *Service) trackerDomainResemblesIndexer(trackerDomain, indexerName, indexerDomain string) bool {
+	if indexerName != "" && eitherContains(trackerDomain, indexerName) {
+		return true
+	}
+	if indexerDomain != "" && eitherContains(trackerDomain, normalizeLowerTrim(indexerDomain)) {
+		return true
+	}
+
+	trackerDomainName := s.normalizeDomainName(trimKnownTLD(trackerDomain))
+	if indexerName != "" && eitherContains(trackerDomainName, indexerName) {
+		return true
+	}
+	if indexerDomain == "" {
+		return false
+	}
+	indexerDomainName := s.normalizeDomainName(trimKnownTLD(normalizeLowerTrim(indexerDomain)))
+	return eitherContains(trackerDomainName, indexerDomainName)
+}
+
+func eitherContains(a, b string) bool {
+	if len(a) < len(b) {
+		return strings.Contains(b, a)
+	}
+	return strings.Contains(a, b)
+}
+
+func trimKnownTLD(domain string) string {
+	for _, suffix := range []string{".cc", ".org", ".net", ".com", ".to", ".me", ".tv", ".xyz"} {
+		if before, ok := strings.CutSuffix(domain, suffix); ok {
+			return before
+		}
+	}
+	return domain
 }
 
 func (s *Service) getCachedIndexerDomain(indexerName string) string {
